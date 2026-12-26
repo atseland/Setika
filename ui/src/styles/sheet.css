@@ -566,7 +566,9 @@ dialog.dialog:has(.stats) .dialog-subtitle {
 .sheet-chart {
   position: absolute;
   z-index: 5;
-  width: 480px;
+  /* Bredden settes i ChartFrame.tsx: 480 px, eller panelets bredde når det er smalere (#186).
+     Kanten regnes med, så diagrammet ikke stikker 2 px ut. */
+  box-sizing: border-box;
   border: 1px solid var(--kant-tydelig);
   background: white;
   color: var(--navy);

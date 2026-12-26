@@ -464,6 +464,51 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     }
   });
 
+  // #186: ved 1280 px stakk diagrammet ut av panelet. Det krymper nå ved cellen sin, og flyttes mot
+  // venstre bare når det ikke holder, også når vinduet blir smalere; aksetallene står inni.
+  it("diagrammet holder seg inni regnearkpanelet ved 1280 px og i smalere vinduer (#186)", async () => {
+    await t.page.setViewportSize({ width: 1280, height: 800 });
+    await paste("A1", "N\tV\np\t3\nq\t5\nr\t2");
+    await makeChart("A1:B4", "column");
+    const measure = () =>
+      t.page.evaluate(() => {
+        const body = document.querySelector(".sheet-body");
+        const chart = document.querySelector(".sheet-chart").getBoundingClientRect();
+        const b = body.getBoundingClientRect();
+        const numbers = [...document.querySelectorAll(".sheet-chart .sheet-axis-number")].map((n) =>
+          n.getBoundingClientRect(),
+        );
+        return {
+          chart: { left: chart.left, right: chart.right, width: chart.width },
+          body: { left: b.left, right: b.left + body.clientWidth },
+          columnB: document.querySelector('[data-cell="B1"]').getBoundingClientRect().right,
+          numbers: numbers.map((n) => ({ left: n.left, right: n.right })),
+        };
+      });
+    const inside = (m, label) => {
+      assert.ok(m.chart.left >= m.body.left - 0.5, `${label}: ${JSON.stringify(m)}`);
+      assert.ok(m.chart.right <= m.body.right + 0.5, `${label}: ${JSON.stringify(m)}`);
+      assert.ok(m.numbers.length > 1, `${label}: aksetallene`);
+      for (const n of m.numbers)
+        assert.ok(
+          n.left >= m.chart.left && n.right <= m.chart.right,
+          `${label}: ${JSON.stringify(n)}`,
+        );
+    };
+    const wide = await measure();
+    inside(wide, "1280 px");
+    // Det er plass ved siden av dataene, så diagrammet dekker ikke kolonne B.
+    assert.ok(wide.chart.left >= wide.columnB - 0.5, JSON.stringify(wide));
+    for (const width of [900, 400]) {
+      await t.page.setViewportSize({ width, height: 800 });
+      await t.until(async () => {
+        const m = await measure();
+        return m.chart.right <= m.body.right + 0.5;
+      }, `diagrammet inni panelet ved ${width} px`);
+      inside(await measure(), `${width} px`);
+    }
+  });
+
   it("sender linjediagrammet til grafikken, koblet til cellene (B30 Q49)", async () => {
     await paste("A1", "Uke\tElever\n1\t20\n2\t35\n4\t30");
     await makeChart("A1:B4", "line");

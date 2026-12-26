@@ -17,6 +17,10 @@ type Text = "title" | "x" | "y";
 /** Diagrammet står 480 px bredt i arket (640 enheter): tekstene gjøres større, så aksetallene og
  * kategoriene leses som ca. 13 px, ikke skalert ned med tegningen (som `CHART_TEXT` i besvarelsen). */
 const SHEET_TEXT = 1.25;
+/** Bredden diagrammet står med i arket når panelet har plass. */
+const CHART_PX = 480;
+/** Smaleste diagrammet krymper til før det heller flyttes mot venstre (tekstene blir da ca. 11 px). */
+const CHART_MIN_PX = 400;
 
 const PLACE: Record<Text, { left?: string; top: string; key: Key; empty: Key }> = {
   title: { left: "50%", top: "1%", key: "sheet.chartTitle", empty: "sheet.chartTitleEmpty" },
@@ -80,6 +84,8 @@ export default function ChartFrame(props: {
   index: number;
   left: number;
   top: number;
+  /** Den synlige delen av arket: venstre kant (rullet) og bredde, i piksler. */
+  visible: { left: number; width: number };
   /** Cellen øverst til venstre for et punkt i arket, for flyttingen. */
   cellAt: (x: number, y: number) => string;
   content: () => HTMLElement;
@@ -90,6 +96,13 @@ export default function ChartFrame(props: {
   const selected = () => chartIndex() === props.index;
   const hist = () => props.chart.kind === "histogram";
   const axes = () => props.chart.kind !== "pie";
+  // Diagrammet går aldri ut over høyre kant av panelet (#186). Mangler det plass, krymper det
+  // først ned mot `CHART_MIN_PX`, så det blir stående ved cellen sin og ikke dekker dataene til
+  // venstre; holder ikke det, flyttes det mot venstre. Hele tegningen krymper, aksetallene med.
+  const right = () => props.visible.left + props.visible.width;
+  const width = () =>
+    Math.min(props.visible.width, Math.max(CHART_MIN_PX, Math.min(CHART_PX, right() - props.left)));
+  const placed = (left: number) => Math.max(0, Math.min(left, right() - width()));
 
   // Klikk utenfor diagrammet (og utenfor «Diagram ▾») opphever markeringen.
   createEffect(selected, (on) => {
@@ -178,7 +191,7 @@ export default function ChartFrame(props: {
     <div
       ref={frame}
       class={["sheet-chart", { "er-valgt": selected() }]}
-      style={{ left: `${props.left}px`, top: `${props.top}px` }}
+      style={{ left: `${placed(props.left)}px`, top: `${props.top}px`, width: `${width()}px` }}
       tabindex={0}
       role="group"
       aria-label={props.chart.title || t(`sheet.${props.chart.kind}` as "sheet.column")}
@@ -211,7 +224,7 @@ export default function ChartFrame(props: {
       onPointerMove={(e) => {
         if (!grab) return;
         const box = props.content().getBoundingClientRect();
-        e.currentTarget.style.left = Math.max(0, e.clientX - box.left - grab.x) + "px";
+        e.currentTarget.style.left = placed(e.clientX - box.left - grab.x) + "px";
         e.currentTarget.style.top = Math.max(0, e.clientY - box.top - grab.y) + "px";
       }}
       onPointerUp={(e) => {
