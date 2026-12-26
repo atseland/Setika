@@ -317,6 +317,14 @@ fn a_point_near_the_asymptote_shows_the_exact_digits() {
     let x = put(&mut s, "x(B)");
     assert_eq!(lines(&x)[0].1, "10000000000*sqrt(19999999999)/19999999999");
     assert_eq!(lines(&x)[1], (ResultSign::Approx, "70710.678".to_owned()));
+    // K2: linjestykket mellom punktene står med den eksakte lengden avrundet, ikke figurens tall,
+    // som ville gitt 199999.9917 med ti siffer.
+    let mut s = crate::common::ten_digits();
+    put(&mut s, "h: x^2 - y^2 = 1");
+    put(&mut s, "Skjæring(h, y = 9999999999/10000000000 x)");
+    let segment = lines(&put(&mut s, "s = Linjestykke(A, B)"));
+    assert_eq!(segment[0].1, "s = 2*sqrt(3999999999400000000039999999999)/19999999999");
+    assert_eq!(segment[1].1, "s ≈ 200000", "{segment:?}");
 }
 
 /// #7: ≈-linjen under et eksakt punkt regnes av den eksakte formen, som står i radianer, også i
