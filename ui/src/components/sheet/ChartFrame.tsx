@@ -17,6 +17,10 @@ type Text = "title" | "x" | "y";
 /** Diagrammet står 480 px bredt i arket (640 enheter): tekstene gjøres større, så aksetallene og
  * kategoriene leses som ca. 13 px, ikke skalert ned med tegningen (som `CHART_TEXT` i besvarelsen). */
 const SHEET_TEXT = 1.25;
+/** Bredden diagrammet står med i arket når panelet har plass. */
+const CHART_PX = 480;
+/** Smaleste diagrammet krymper til før det heller flyttes mot venstre (tekstene blir da ca. 11 px). */
+const CHART_MIN_PX = 400;
 
 const PLACE: Record<Text, { left?: string; top: string; key: Key; empty: Key }> = {
   title: { left: "50%", top: "1%", key: "sheet.chartTitle", empty: "sheet.chartTitleEmpty" },
@@ -80,16 +84,41 @@ export default function ChartFrame(props: {
   index: number;
   left: number;
   top: number;
+  /** Den synlige delen av arket: venstre kant (rullet) og bredde, i piksler. */
+  visible: { left: number; width: number };
   /** Cellen øverst til venstre for et punkt i arket, for flyttingen. */
   cellAt: (x: number, y: number) => string;
   content: () => HTMLElement;
 }) {
   let frame!: HTMLDivElement;
-  let grab: { x: number; y: number } | undefined;
+  /** Der pekeren tok tak i diagrammet, og om den har flyttet seg mer enn et skjelv (3 px). */
+  let grab: { from: [number, number]; moved: boolean } | undefined;
   const [menu, setMenu] = createSignal<{ x: number; y: number; opener: HTMLElement }>();
   const selected = () => chartIndex() === props.index;
   const hist = () => props.chart.kind === "histogram";
   const axes = () => props.chart.kind !== "pie";
+  // Et diagram med venstrekanten i den synlige delen av arket går aldri ut over høyre kant av
+  // panelet (#186). Mangler det plass, krymper det først ned mot `CHART_MIN_PX`, så det blir
+  // stående ved cellen og ikke dekker dataene til venstre; holder ikke det, flyttes det mot venstre.
+  // Hele tegningen krymper, aksetallene med. Står cellen utenfor synet, står diagrammet ved den.
+  // Under et drag regnes det samme fra posisjonen pekeren foreslår, så diagrammet kan dras dit det
+  // får plass når det krymper.
+  const fit = (left: number) => {
+    const right = props.visible.left + props.visible.width;
+    if (left < props.visible.left || left >= right)
+      return { left: Math.max(0, left), width: CHART_PX };
+    const width = Math.min(
+      props.visible.width,
+      Math.max(CHART_MIN_PX, Math.min(CHART_PX, right - left)),
+    );
+    return { left: Math.max(0, Math.min(left, right - width)), width };
+  };
+  /** Posisjonen under et drag, til motoren har lagret flyttingen. */
+  const [drag, setDrag] = createSignal<{ left: number; top: number }>();
+  const shown = () => {
+    const at = drag();
+    return at ? { ...fit(at.left), top: at.top } : { ...fit(props.left), top: props.top };
+  };
 
   // Klikk utenfor diagrammet (og utenfor «Diagram ▾») opphever markeringen.
   createEffect(selected, (on) => {
@@ -178,7 +207,11 @@ export default function ChartFrame(props: {
     <div
       ref={frame}
       class={["sheet-chart", { "er-valgt": selected() }]}
-      style={{ left: `${props.left}px`, top: `${props.top}px` }}
+      style={{
+        left: `${shown().left}px`,
+        top: `${shown().top}px`,
+        width: `${shown().width}px`,
+      }}
       tabindex={0}
       role="group"
       aria-label={props.chart.title || t(`sheet.${props.chart.kind}` as "sheet.column")}
@@ -204,23 +237,39 @@ export default function ChartFrame(props: {
         e.stopPropagation();
         setChartIndex(props.index);
         if (e.button !== 0 || e.target.closest("button, input")) return;
-        const rect = e.currentTarget.getBoundingClientRect();
-        grab = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        grab = { from: [e.clientX, e.clientY], moved: false };
         e.currentTarget.setPointerCapture(e.pointerId);
       }}
       onPointerMove={(e) => {
         if (!grab) return;
-        const box = props.content().getBoundingClientRect();
-        e.currentTarget.style.left = Math.max(0, e.clientX - box.left - grab.x) + "px";
-        e.currentTarget.style.top = Math.max(0, e.clientY - box.top - grab.y) + "px";
+        grab.moved ||= Math.hypot(e.clientX - grab.from[0], e.clientY - grab.from[1]) > 3;
+        if (!grab.moved) return;
+        // Flyttingen regnes fra cellen diagrammet står ved, ikke fra den klemte visningen, så et
+        // rent loddrett drag beholder kolonnen og et rent vannrett drag raden.
+        setDrag({
+          left: props.left + e.clientX - grab.from[0],
+          top: Math.max(0, props.top + e.clientY - grab.from[1]),
+        });
       }}
-      onPointerUp={(e) => {
-        if (!grab) return;
-        const rect = e.currentTarget.getBoundingClientRect();
+      onPointerCancel={() => {
         grab = undefined;
-        const cell = props.cellAt(rect.left + 1, rect.top + 1);
+        setDrag(undefined);
+      }}
+      onPointerUp={() => {
+        if (!grab) return;
+        const moved = grab.moved;
+        grab = undefined;
+        // Et klikk uten drag flytter ikke diagrammet: den viste kanten kan være klemt inn fra
+        // cellen, og cellen skal stå til eleven drar (#186). Den nye cellen er der den foreslåtte
+        // posisjonen havner, ikke der den klemte visningen står.
+        const to = drag();
+        if (!moved || !to) return setDrag(undefined);
+        const box = props.content().getBoundingClientRect();
+        const cell = props.cellAt(box.left + to.left + 1, box.top + to.top + 1);
         const index = props.index;
-        void edit(() => sheetApi.style(cell, "moveChart", String(index)));
+        void edit(() => sheetApi.style(cell, "moveChart", String(index))).finally(() =>
+          setDrag(undefined),
+        );
       }}
     >
       <SheetChart data={{ ...props.chart, title: "", x: "", y: "" }} textScale={SHEET_TEXT} />

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { start, VIEWPORT } from "./harness.mjs";
+import { BROWSER, CLICK_ERROR, start, VIEWPORT } from "./harness.mjs";
 
 let t;
 
@@ -33,6 +33,20 @@ describe("CAS og kalkulator i nettleseren", () => {
 
   /** Skriv i en CAS-rad og trykk en tast. */
   const enter = (row, text, key = "Enter") => t.casEnter(row, text, key);
+  /**
+   * WebKit gir pekeren i hele piksler, så et klikk kan havne `CLICK_ERROR` fra målet (origo ligger
+   * på en halv piksel). Der flyttes punktene verktøyet laget, til målet, så svarene er eksakte (#177).
+   * Chromium treffer målet og lar dem stå.
+   */
+  const onTarget = async (points) => {
+    if (BROWSER !== "webkit") return;
+    for (const [name, x, y] of points) {
+      const [px, py] = (await t.drawn(name)).find((i) => i.type === "point").pos;
+      assert.ok(Math.hypot(px - x, py - y) < CLICK_ERROR, `${name} = (${px}, ${py})`);
+      await t.rpc("move_point", { id: (await t.named(name)).id, x, y, unitsPerPx: 0.02 });
+    }
+    await t.idle();
+  };
 
   for (const space of [false, true]) {
     const surface = space ? "3D" : "2D";
@@ -400,6 +414,10 @@ describe("CAS og kalkulator i nettleseren", () => {
   it("merker CAS-svar som bruker punkter fra figuren, også når punktet flyttes", async () => {
     await t.app("2D");
     assert.equal(await t.casConstruct("Sirkel", [0, 0], [2, 0]), 1, "raden fra sirkelverktøyet");
+    await onTarget([
+      ["A", 0, 0],
+      ["B", 2, 0],
+    ]);
     await enter(2, "Avstand(A, B)");
     const second = (wanted, what) => t.until(async () => (await outputs())[1] === wanted, what);
     await second("2", "avstanden");
@@ -671,6 +689,10 @@ describe("CAS og kalkulator i nettleseren", () => {
     const toolbar = t.page.getByRole("toolbar", { name: "Matematikk og konstruksjon" });
     await toolbar.getByRole("button", { name: "Alle verktøy", exact: true }).waitFor();
     assert.equal(await t.casConstruct("Sirkel", [0, 0], [2, 0]), 1, "raden fra sirkelverktøyet");
+    await onTarget([
+      ["A", 0, 0],
+      ["B", 2, 0],
+    ]);
     const [row] = await rows();
     // Verktøyrader skrives med `:=`, så de leses inn igjen som definisjon (V3 i en-flate.md).
     assert.equal(row.input, "c := Sirkel(A, B)");
