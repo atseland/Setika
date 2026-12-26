@@ -123,7 +123,6 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[
             with(CUBIC, "Ekstremalpunkt(f)").gives("→ {Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}\n→ A = (-1, 2)\n→ B = (1, -2)"),
-            with(CUBIC, "E = Ekstremalpunkt(f)").gives("→ {Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}\n→ E = (-1, 2)\n→ A = (1, -2)"),
             ex(C | K, "Ekstremalpunkt(x^2 - 4x + 1)").gives("→ {Bunnpunkt = (2, -3)}"),
             with(&["f(x) := x^2, -1 <= x <= 2"], "Ekstremalpunkt(f)").gives("→ {Bunnpunkt = (0, 0)}\n→ A = (0, 0)"),
         ],

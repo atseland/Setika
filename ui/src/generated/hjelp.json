@@ -1601,44 +1601,12 @@
           }
         },
         {
-          "answer": "→ {Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}\n→ E = (-1, 2)\n→ A = (1, -2)",
-          "fields": [
-            "cas"
-          ],
-          "index": 1,
-          "line": "E = Ekstremalpunkt(f)",
-          "setup": [
-            "f(x) = x^3 - 3x"
-          ],
-          "shown": {
-            "answer": [
-              {
-                "latex": "\\{\\mathrm{Toppunkt} = ({-1}, 2), \\mathrm{Bunnpunkt} = (1, {-2})\\}",
-                "sign": "→",
-                "text": "{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}"
-              },
-              {
-                "latex": "E = ({-1}, 2)",
-                "sign": "→",
-                "text": "E = (-1, 2)"
-              },
-              {
-                "latex": "A = (1, {-2})",
-                "sign": "→",
-                "text": "A = (1, -2)"
-              }
-            ],
-            "error": null,
-            "note": null
-          }
-        },
-        {
           "answer": "→ {Bunnpunkt = (2, -3)}",
           "fields": [
             "cas",
             "calculator"
           ],
-          "index": 2,
+          "index": 1,
           "line": "Ekstremalpunkt(x^2 - 4x + 1)",
           "setup": [],
           "shown": {
@@ -1658,7 +1626,7 @@
           "fields": [
             "cas"
           ],
-          "index": 3,
+          "index": 2,
           "line": "Ekstremalpunkt(f)",
           "setup": [
             "f(x) := x^2, -1 <= x <= 2"
