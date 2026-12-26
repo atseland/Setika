@@ -86,14 +86,15 @@ pub(super) fn in_degrees(saved: &Row, mut outcome: Outcome, c: &Construction) ->
                 lost.set(rounded_away(&full));
                 format::short_expr(&full)
             }
-            // Svaret radene under får, har 15 sifre (E35 (1)); raden viser `DIGITS`.
-            false => super::references::rewrite(e, &|n| {
+            // Svaret radene under får, har 15 sifre (E35 (1)); raden viser dem med svarrundingen,
+            // som andre desimalsvar (D374, #8 (d)).
+            false => format::rounded_expr(&super::references::rewrite(e, &|n| {
                 let Expr::Number(setika_expr::Number::Decimal { value, .. }) = n else {
                     return None;
                 };
                 let rounded = setika_expr::format::round_significant(*value, engine::DIGITS);
                 setika_expr::Number::decimal(rounded).map(Expr::Number)
-            }),
+            })),
         };
         Some(Expr::Unary { op: UnaryOp::Degree, expr: Box::new(e) })
     };
@@ -457,6 +458,21 @@ pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Op
             let number = setika_expr::Number::decimal(length).map(Expr::Number)?;
             Some((number, true))
         }
+        // En vinkel er vinkelen i figuren med alle sifrene, i vinkelmålet appen står i: i
+        // gradmodus regner motoren med antall grader, ellers med radianer. Eksakt bare et helt
+        // antall grader (`90°` er `π/2`) som ikke bygger på et punkt funnet numerisk.
+        ObjectKind::Angle => {
+            let radians = object.value.as_number()?;
+            let degrees = radians.to_degrees();
+            let whole = degrees.fract() == 0.0 && !super::measure::found_numerically(c, object.id);
+            let value = match (whole, c.degrees()) {
+                (true, true) => Expr::int(degrees as i64),
+                (true, false) => Expr::unary(UnaryOp::Degree, Expr::int(degrees as i64)),
+                (false, true) => Expr::Number(setika_expr::Number::decimal(degrees)?),
+                (false, false) => Expr::Number(setika_expr::Number::decimal(radians)?),
+            };
+            Some((value, !whole))
+        }
         ObjectKind::Circle => circle_answer(c, object.id, &cas, &Definitions::new(), false)
             .map(|(_, exact, e)| (e, !exact)),
         ObjectKind::Line => super::measure::plane_exact_value(c, object, &cas)
@@ -474,7 +490,11 @@ pub(crate) fn name_is_approximate(c: &Construction, name: &str) -> bool {
         .filter(|o| {
             matches!(
                 o.kind,
-                ObjectKind::Segment | ObjectKind::Segment3 | ObjectKind::Arc | ObjectKind::Circle
+                ObjectKind::Segment
+                    | ObjectKind::Segment3
+                    | ObjectKind::Arc
+                    | ObjectKind::Angle
+                    | ObjectKind::Circle
             )
         })
         .and_then(|o| name_value(c, o))

@@ -202,14 +202,17 @@ pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
     }
 }
 
-/// Desimallikningen til en linje, eller et punkt, slik et CAS-svar viser det: med svarrundingen,
-/// som andre ≈-svar (E145, #87). [`decimal_value`] har ti gjeldende siffer for Egenskaper.
+/// Desimallikningen til en linje, et punkt eller en vinkel, slik et CAS-svar viser det: med
+/// svarrundingen, som andre ≈-svar (E145, #87, #8 (d)). [`decimal_value`] har ti gjeldende siffer for Egenskaper.
 /// `None` for andre objekter.
 pub(crate) fn rounded_line_value(object: &GeoObject) -> Option<ValueDto> {
     use setika_geo::SpaceValue;
     matches!(
         object.value,
-        GeoValue::Line(_) | GeoValue::Point(_) | GeoValue::Space(SpaceValue::Point(_))
+        GeoValue::Line(_)
+            | GeoValue::Point(_)
+            | GeoValue::Angle(_)
+            | GeoValue::Space(SpaceValue::Point(_))
     )
     .then(|| value_dto(object))
     .flatten()

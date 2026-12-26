@@ -171,3 +171,55 @@ fn a_line_and_a_circle_with_a_slider_follow_the_slider() {
     put_at(&mut s, 1, "a = 3");
     assert_eq!(shown(&s), ["y = 3*x", "x^2 + y^2 = 9", "x^2 + y^2 = 10", "sqrt(10)"]);
 }
+
+/// R3 (review av #176): en navngitt vinkel svarer med vinkelen, som raden uten navn, og navnet er
+/// vinkelen i regning, i vinkelmålet appen står i. En vinkel med siffer som faller bort, står med
+/// ≈ og svarrundingen (#8 (d)); `90°` står med =. Vinkelen fra verktøyet er også vinkelen, ikke
+/// lista med punkter.
+#[test]
+fn a_named_angle_is_its_value_in_the_angle_unit() {
+    use setika_doc::AngleUnit;
+    let session = |unit| {
+        let mut s = Session::new();
+        let mut settings = s.settings();
+        settings.angle_unit = unit;
+        s.set_settings(settings);
+        for text in ["A = (0, 0)", "B = (3, 4)"] {
+            put(&mut s, text);
+        }
+        s
+    };
+    let lines = |row: &setika_api::CasRowDto| {
+        row.result.iter().map(|l| (l.sign, l.value.text.clone())).collect::<Vec<_>>()
+    };
+    use setika_api::ResultSign::{Approx, Equals, Gives};
+    for (unit, shown, value, plus_one, right) in [
+        (AngleUnit::Degrees, "v ≈ 53.13°", "53.13", "54.13", "90"),
+        (AngleUnit::Standard, "v ≈ 53.13°", "0.927", "1.927", "π/2"),
+        (AngleUnit::Radians, "v ≈ 0.927 rad", "0.927", "1.927", "π/2"),
+    ] {
+        let mut s = session(unit);
+        assert_eq!(lines(&put(&mut s, "v = Vinkel(B, A, (1, 0))")), [(Gives, shown.into())]);
+        assert_eq!(lines(&put(&mut s, "v")), [(Approx, value.into())], "{unit:?}");
+        assert_eq!(lines(&put(&mut s, "v + 1")), [(Approx, plus_one.into())], "{unit:?}");
+        // `sin` leser vinkelen i samme vinkelmål.
+        assert_eq!(lines(&put(&mut s, "sin(v)")), [(Approx, "0.8".into())], "{unit:?}");
+        put(&mut s, "w = Vinkel((1, 0), A, (0, 1))");
+        assert_eq!(lines(&put(&mut s, "w")), [(Equals, right.into())], "{unit:?}");
+    }
+    // Uten navn: samme svarlinje, og navnet fra verktøyet er vinkelen.
+    let mut s = session(AngleUnit::Degrees);
+    assert_eq!(lines(&put(&mut s, "Vinkel(B, A, (1, 0))")), [(Gives, "α ≈ 53.13°".into())]);
+    assert_eq!(lines(&put(&mut s, "α + 1")), [(Approx, "54.13".into())]);
+    assert_eq!(lines(&put(&mut s, "Vinkel((1, 0), A, (0, 1))")), [(Gives, "β = 90°".into())]);
+    // Med punkter som alle har navn, regner motoren vinkelen selv; svaret står likt.
+    put(&mut s, "C = (1, 0)");
+    assert_eq!(lines(&put(&mut s, "u := Vinkel(B, A, C)")), [(Gives, "u ≈ 53.13°".into())]);
+    assert_eq!(lines(&put(&mut s, "u + 1")), [(Approx, "54.13".into())]);
+    // Vinkelen følger et flyttet punkt.
+    let mut s = session(AngleUnit::Degrees);
+    put(&mut s, "v = Vinkel(B, A, (1, 0))");
+    put(&mut s, "v + 1");
+    put_at(&mut s, 2, "B = (0, 4)");
+    assert_eq!(answer(&s.cas_rows()[3]), "91");
+}

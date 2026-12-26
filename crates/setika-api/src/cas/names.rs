@@ -279,13 +279,16 @@ fn name_lines(
 ) {
     // Raden som gir navnet selv, viser ikke navnet på nytt. Unntaket er linjestykket og buen
     // (#104, #8): `s = Linjestykke(A, B)` svarer med lengden, som raden uten navn, og navnet er
-    // lengden i regning (#176).
+    // lengden i regning (#176). Likeså vinkelen når raden ellers ikke viser noe
+    // (`v = Vinkel(B, A, (1, 0))`); motoren svarer selv på `α := Vinkel(A, B, C)`.
+    let unanswered = dto.result.is_empty();
     let named: Vec<&GeoObject> = shown
         .iter()
         .copied()
         .filter(|o| {
             Some(o.name.as_str()) != dto.defines.as_deref()
                 || matches!(o.kind, ObjectKind::Segment | ObjectKind::Segment3 | ObjectKind::Arc)
+                || (o.kind == ObjectKind::Angle && unanswered)
         })
         .collect();
     // E61 (7)/(8): en navngitt parameterlinje (`l := P + t*v`) vises som den automatisk
