@@ -901,6 +901,12 @@ fn the_root_point_with_another_variable_a_hidden_point_and_a_number() {
     assert_eq!(lines(&row), ["t = -2 ∨ t = 2", "N = (-2, 0)", "A = (2, 0)"], "{row:?}");
     assert_eq!(lines(&put(&mut s, "N")), ["(-2, 0)"]);
     assert_eq!(lines(&put(&mut s, "x(N)")), ["-2"]);
+    // Punktet heter som variabelen: løsningen `t = -2` er ikke punktet, så det står under.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(t) := t^2 - 4");
+    let row = put(&mut s, "t := Nullpunkt(f)");
+    assert_eq!(lines(&row), ["t = -2 ∨ t = 2", "t = (-2, 0)", "A = (2, 0)"], "{row:?}");
+    assert_eq!(lines(&put(&mut s, "t")), ["(-2, 0)"]);
     let mut s = session_on(Plane);
     put(&mut s, "f(t) := t^3 - 3t");
     put(&mut s, "E = Ekstremalpunkt(f)");

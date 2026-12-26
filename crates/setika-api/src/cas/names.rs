@@ -457,7 +457,14 @@ fn name_row(
         && matches!(main.kind, ObjectKind::Point)
         && points::made_by_command(c, main)
         && dto.result.first().is_some_and(|l| {
-            let named = |sign: &str| l.value.text.starts_with(&format!("{}{sign}", main.name));
+            // Linjen er punktet med navnet foran (`N = (-2, 0)`), ikke bare en linje som begynner
+            // med navnet: heter punktet som variabelen, er `t = -2` en løsning.
+            let named = |sign: &str| {
+                l.value
+                    .text
+                    .strip_prefix(&format!("{}{sign}", main.name))
+                    .is_some_and(|rest| answers_value(main, rest.trim_start_matches(['=', ' '])))
+            };
             !answers_value(main, &l.value.text) && !named(" ") && !named(":")
         })
     {
