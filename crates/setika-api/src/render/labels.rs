@@ -19,6 +19,8 @@ pub(crate) fn value_text(c: &Construction, o: &GeoObject) -> Option<String> {
         GeoValue::Number(v) => decimal_text(*v),
         GeoValue::Space(_) if object::decimal_value(o).is_some() => object::decimal_value(o)?.text,
         GeoValue::Segment { start, end } => decimal_text(start.distance(*end)),
+        // En bue er lengden sin og en sektor arealet, rundet som linjestykket (#8).
+        GeoValue::Arc(a) => decimal_text(if a.sector { a.area() } else { a.length() }),
         GeoValue::Vector { start, end } => {
             let [x, y] = tidy_coordinates([end.x - start.x, end.y - start.y]);
             format!("({}, {})", decimal_text(x), decimal_text(y))

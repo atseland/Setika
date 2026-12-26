@@ -4,7 +4,7 @@ kommando: Sirkelbue
 
 ## Svaret
 
-Lager buen i grafikken, og svarlinja viser lengden av buen, for eksempel $c = 4.99618309$.
+Lager buen i grafikken, og svarlinja viser lengden av buen, for eksempel $c \approx 4.996$.
 
 ## Se også
 

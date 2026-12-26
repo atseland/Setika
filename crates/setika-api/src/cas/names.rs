@@ -277,14 +277,18 @@ fn name_lines(
     shown: &[&GeoObject],
     decimal_first: bool,
 ) {
-    // Raden som gir navnet selv, viser ikke navnet på nytt. Unntaket er linjestykket (#104):
-    // `s = Linjestykke(A, B)` svarer med lengden, som raden uten navn.
+    // Raden som gir navnet selv, viser ikke navnet på nytt. Unntaket er linjestykket og buen
+    // (#104, #8): `s = Linjestykke(A, B)` svarer med lengden, som raden uten navn, og navnet er
+    // lengden i regning (#176). Likeså vinkelen når raden ellers ikke viser noe
+    // (`v = Vinkel(B, A, (1, 0))`); motoren svarer selv på `α := Vinkel(A, B, C)`.
+    let unanswered = dto.result.is_empty();
     let named: Vec<&GeoObject> = shown
         .iter()
         .copied()
         .filter(|o| {
             Some(o.name.as_str()) != dto.defines.as_deref()
-                || matches!(o.kind, ObjectKind::Segment | ObjectKind::Segment3)
+                || matches!(o.kind, ObjectKind::Segment | ObjectKind::Segment3 | ObjectKind::Arc)
+                || (o.kind == ObjectKind::Angle && unanswered)
         })
         .collect();
     // E61 (7)/(8): en navngitt parameterlinje (`l := P + t*v`) vises som den automatisk
@@ -607,6 +611,21 @@ fn exact_first(
     // Objektets egne linjer er tall som er rundet av; bare ≈-linjene står ved siden av den
     // eksakte verdien. En avrundet verdi med `=` (`(1, 2)` for `1 + 10^-13`) er ikke lik den.
     lines.retain(|l| l.sign == ResultSign::Approx && l.value.text != line.value.text);
+    // ≈-linjen under et eksakt punkt er det eksakte punktet avrundet, ikke figurens flyttall: nær
+    // asymptoten kan de skille seg i tredje desimal (#7).
+    if let Expr::Tuple(items) = exact
+        && let Some(xs) = items
+            .iter()
+            .map(|e| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok())
+            .collect::<Option<Vec<f64>>>()
+    {
+        let rounded =
+            crate::format::Value::Tuple(xs.into_iter().map(crate::format::Value::Number).collect())
+                .dto();
+        for l in &mut lines {
+            result::set_value(l, prefixed(c, o, &rounded));
+        }
+    }
     // En linje med hele tall (`y = 2 - x`) har ingen avrundet form ved siden av seg.
     if let Expr::Equation { lhs, rhs } = exact {
         let prefix = format!("{}: ", o.name);
@@ -836,6 +855,9 @@ fn object_line(
     o: &GeoObject,
     decimal_first: bool,
 ) -> Vec<ResultLine> {
+    if let Some(line) = angle_line(c, cas, o) {
+        return vec![line];
+    }
     let value = object_value(c, cas, o, decimal_first);
     if let Some(full) = object::decimal_value(o)
         && value.text == prefixed(c, o, &full).text
@@ -844,11 +866,24 @@ fn object_line(
     {
         return vec![result::line(ResultSign::Approx, prefixed(c, o, &rounded))];
     }
-    if measured_number(o).is_some() {
+    if let Some(measured) = measured_number(o) {
         // Tallet er regnet med flyttall i figuren. Det er bare vist å være svaret når motoren
         // avgjør at det er lik den eksakte formen; et tall som ser rundt ut, eller som ligger
-        // innenfor en toleranse, står med ≈ (#8 (d)).
-        let exact = rows::exact_number(c, o, cas);
+        // innenfor en toleranse, står med ≈ (#8 (d)). Tallet står med svarrundingen, som andre
+        // desimalsvar (D5); de ti sifrene i rommet er for Egenskaper (#8).
+        // Har motoren den eksakte lengden, er avrundingen den eksakte lengden avrundet, ikke
+        // figurens tall: et linjestykke mellom dårlig betingede punkter kan avvike (K2).
+        let exact = rows::exact_length(c, o, cas);
+        let measured = exact
+            .as_ref()
+            .and_then(|e| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok())
+            .filter(|v| v.is_finite())
+            .unwrap_or(measured);
+        let bare = value.text.strip_prefix(&format!("{} = ", o.name)).unwrap_or(&value.text);
+        let value = match bare.parse::<f64>() {
+            Ok(_) => prefixed(c, o, &crate::format::Value::Number(measured).dto()),
+            Err(_) => value,
+        };
         let shown = value.text.strip_prefix(&format!("{} = ", o.name)).unwrap_or(&value.text);
         let proved = exact.as_ref().is_some_and(|e| result::same_value(e, shown));
         let sign = if proved { ResultSign::Gives } else { ResultSign::Approx };
@@ -870,6 +905,56 @@ fn object_line(
         false => ResultSign::Gives,
     };
     vec![result::line(sign, value)]
+}
+
+/// Svarlinjen til en vinkel fra `Vinkel` (K1, K2): tallet med svarrundingen, i grader eller i
+/// radianer slik vinkelen vises, og `=` bare når motoren har regnet vinkelen eksakt
+/// ([`rows::exact_angle`]) og den er lik tallet som vises. Et helt antall grader i flyttall er ikke
+/// et bevis: `atan2` gir 90° også for en vinkel litt under. Med den eksakte vinkelen er tallet den
+/// avrundet, ikke figurens tall. `None` for andre objekter og for en vinkel skrevet med tall.
+fn angle_line(c: &Construction, cas: &SymbolicCas, o: &GeoObject) -> Option<ResultLine> {
+    if o.kind != ObjectKind::Angle || !rows::measured_angle(o) {
+        return None;
+    }
+    let exact = rows::exact_angle(c, o, cas);
+    let radians = exact
+        .as_ref()
+        .and_then(|e| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok())
+        .or_else(|| o.value.as_number())
+        .filter(|v| v.is_finite())?;
+    let radian_unit = crate::format::radians();
+    let shown = crate::format::Value::Number(match radian_unit {
+        true => radians,
+        false => radians.to_degrees(),
+    })
+    .dto();
+    let proved = exact.is_some_and(|exact| {
+        let exact = match radian_unit {
+            true => exact,
+            false => Expr::binary(
+                setika_expr::BinaryOp::Mul,
+                exact,
+                Expr::binary(
+                    setika_expr::BinaryOp::Div,
+                    Expr::int(180),
+                    Expr::Constant(setika_expr::Constant::Pi),
+                ),
+            ),
+        };
+        result::same_value(&exact, &shown.text)
+    });
+    let value = match radian_unit {
+        true => ValueDto {
+            text: format!("{} rad", shown.text),
+            latex: format!(r"{}\,\text{{rad}}", shown.latex),
+        },
+        false => ValueDto {
+            text: format!("{}°", shown.text),
+            latex: format!(r"{}^{{\circ}}", shown.latex),
+        },
+    };
+    let sign = if proved { ResultSign::Gives } else { ResultSign::Approx };
+    Some(result::line(sign, prefixed(c, o, &value)))
 }
 
 /// Tallet figuren måler for objektet, med flyttall: lengden av et linjestykke eller en bue,

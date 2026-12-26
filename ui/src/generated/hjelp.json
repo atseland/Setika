@@ -12075,7 +12075,7 @@
       "description": "Buen med sentrum i det første punktet, fra det andre mot klokka til retningen mot det tredje.",
       "examples": [
         {
-          "answer": "→ c ≈ 4.99618309",
+          "answer": "→ c ≈ 4.996",
           "fields": [
             "cas"
           ],
@@ -12089,9 +12089,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "c \\approx 4.99618309",
+                "latex": "c \\approx 4.996",
                 "sign": "→",
-                "text": "c ≈ 4.99618309"
+                "text": "c ≈ 4.996"
               }
             ],
             "error": null,
@@ -12120,7 +12120,7 @@
       "description": "Sirkelsektoren med sentrum i det første punktet, fra det andre mot klokka til retningen mot det tredje.",
       "examples": [
         {
-          "answer": "→ sektor1 ≈ 9.992366179",
+          "answer": "→ sektor1 ≈ 9.992",
           "fields": [
             "cas"
           ],
@@ -12134,9 +12134,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "\\mathrm{sektor1} \\approx 9.992366179",
+                "latex": "\\mathrm{sektor1} \\approx 9.992",
                 "sign": "→",
-                "text": "sektor1 ≈ 9.992366179"
+                "text": "sektor1 ≈ 9.992"
               }
             ],
             "error": null,
@@ -12165,7 +12165,7 @@
       "description": "Sirkelbuen fra det første punktet gjennom det andre til det tredje.",
       "examples": [
         {
-          "answer": "→ c ≈ 10.5372221",
+          "answer": "→ c ≈ 10.537",
           "fields": [
             "cas"
           ],
@@ -12179,9 +12179,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "c \\approx 10.5372221",
+                "latex": "c \\approx 10.537",
                 "sign": "→",
-                "text": "c ≈ 10.5372221"
+                "text": "c ≈ 10.537"
               }
             ],
             "error": null,
@@ -12210,7 +12210,7 @@
       "description": "Sektoren med buen fra det første punktet gjennom det andre til det tredje.",
       "examples": [
         {
-          "answer": "→ sektor1 ≈ 11.78097245",
+          "answer": "→ sektor1 ≈ 11.781",
           "fields": [
             "cas"
           ],
@@ -12224,9 +12224,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "\\mathrm{sektor1} \\approx 11.78097245",
+                "latex": "\\mathrm{sektor1} \\approx 11.781",
                 "sign": "→",
-                "text": "sektor1 ≈ 11.78097245"
+                "text": "sektor1 ≈ 11.781"
               }
             ],
             "error": null,
@@ -12255,7 +12255,7 @@
       "description": "Halvsirkelen over linjestykket mellom to punkter.",
       "examples": [
         {
-          "answer": "→ c = sqrt(5)*π\n→ c ≈ 7.024814731",
+          "answer": "→ c = sqrt(5)*π\n→ c ≈ 7.025",
           "fields": [
             "cas"
           ],
@@ -12273,9 +12273,9 @@
                 "text": "c = sqrt(5)*π"
               },
               {
-                "latex": "c \\approx 7.024814731",
+                "latex": "c \\approx 7.025",
                 "sign": "→",
-                "text": "c ≈ 7.024814731"
+                "text": "c ≈ 7.025"
               }
             ],
             "error": null,

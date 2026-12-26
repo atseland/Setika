@@ -4,7 +4,7 @@ kommando: Sektor
 
 ## Svaret
 
-Lager sektoren i grafikken, og svarlinja viser arealet, for eksempel $sektor1 = 9.992366179$.
+Lager sektoren i grafikken, og svarlinja viser arealet, for eksempel $sektor1 \approx 9.992$.
 
 ## Se også
 

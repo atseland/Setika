@@ -165,7 +165,7 @@ pub(super) fn measured_from(
         if let Some(midpoint) = symbolic_midpoint(name, args, c, definitions) {
             return Some(midpoint);
         }
-        let object = |a: &Expr| matches!(a, Expr::Symbol(s) if c.find(s).is_some());
+        let object = |a: &Expr| matches!(a, Expr::Symbol(s) if c.find(s).is_some() && !for_solutions(s, c, definitions));
         // Avstanden fra et punkt til en sirkel skrevet rett inn regnes her (E64 (6)).
         let distance = commands::named(name).any(|r| r.op == Op::Measure(MeasureOp::Distance));
         // En linje eller sirkel i planet blant argumentene: et punkt skrevet som tallpar måles mot den.
@@ -223,6 +223,16 @@ pub(super) fn measured_from(
         }));
         Some(value)
     })
+}
+
+/// Står navnet på punktet `name` for løsningene raden ga (`N = Nullpunkt(sin)`, V1 i #174)? Da
+/// måles ikke punktet i figuren: det er bare ett av dem, valgt av utsnittet (#176).
+pub(super) fn for_solutions(name: &str, c: &Construction, definitions: &Definitions) -> bool {
+    c.find(name).and_then(|id| c.get(id)).is_some_and(|o| o.kind == ObjectKind::Point)
+        && definitions.get(name).is_some_and(|d| {
+            d.params.is_none()
+                && matches!(d.pieces.as_slice(), [p] if result::is_statement(&p.value))
+        })
 }
 
 /// Objektet som uttrykk motoren kan regne eksakt med: et punkt som tallpar og en mangekant som
@@ -1210,6 +1220,14 @@ pub(super) fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Opti
     let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
     match forms.as_slice() {
         [Expr::Tuple(_), Expr::Tuple(_)] if is(MeasureOp::Distance) => {
+            Some(Expr::call(name, forms))
+        }
+        // `Vinkel(Q, O, P)` mellom punkter skrevet med tall regnes eksakt fra punktene, som
+        // vinkelen mellom skrevne tallpar: et helt antall grader i figurens flyttall er ikke et
+        // bevis (`atan2` gir 90° også for en vinkel litt under, K1).
+        [Expr::Tuple(_), Expr::Tuple(_), Expr::Tuple(_)]
+            if is(MeasureOp::Angle) && forms.iter().all(|f| f.free_symbols().is_empty()) =>
+        {
             Some(Expr::call(name, forms))
         }
         [polygon @ Expr::Call { .. }] if is(MeasureOp::Area) => {

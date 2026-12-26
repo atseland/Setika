@@ -289,7 +289,7 @@ fn a_written_decimal_is_an_exact_number() {
     assert_eq!(space(&["Linjestykke((0, 0, 0), (3, 4, 0))"]), ["→ a = 5"]);
     assert_eq!(space(&["Linjestykke((0, 0, 0), (2.5, 0, 0))"]), ["→ a = 2.5"]);
     let root = space(&["Linjestykke((0, 0, 0), (1, 1, 1))"]);
-    assert_eq!(root, ["→ a = sqrt(3)", "→ a ≈ 1.732050808"]);
+    assert_eq!(root, ["→ a = sqrt(3)", "→ a ≈ 1.732"]);
     // Også når raden regnes numerisk.
     let mut s = Session::new();
     s.cas_eval(1, "Midtpunkt((0, 0), (3, 0))", CasMode::Numeric);

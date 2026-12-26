@@ -245,3 +245,98 @@ fn figure_answers_have_equals_when_nothing_is_rounded() {
     let typed = put_at(&mut s, 7, "T := (1.5, 2.25)");
     assert_eq!(lines(&typed), [(ResultSign::Gives, "T = (1.5, 2.25)".into())]);
 }
+
+/// #184: en asymptote i en avgrenset definisjonsmengde og et linjestykke mellom punkter med eksakt
+/// form står eksakt med `=`; bare det som er funnet numerisk, har ≈.
+#[test]
+fn an_exact_asymptote_and_length_have_equals() {
+    use ResultSign::Gives;
+    let mut s = Session::new();
+    put(&mut s, "f(x) := (x - 1)/(x - 2), 0 <= x <= 5");
+    let row = put(&mut s, "Asymptote(f)");
+    assert_eq!(lines(&row), [(Gives, "x = 2".to_owned())]);
+    assert!(row.note.is_none(), "{:?}", row.note);
+    // Polen i sqrt(2) ble borte da den bare ble søkt etter som flyttall.
+    put(&mut s, "g(x) := 1/(x^2 - 2), 0 <= x <= 5");
+    assert_eq!(lines(&put(&mut s, "Asymptote(g)")), [(Gives, "x = sqrt(2)".to_owned())]);
+
+    let mut s = Session::new();
+    put(&mut s, "f(x) := x^2 - 2");
+    put(&mut s, "Nullpunkt(f)");
+    let row = put(&mut s, "s = Linjestykke(A, B)");
+    assert_eq!(lines(&row)[0], (Gives, "s = 2*sqrt(2)".to_owned()));
+    assert_eq!(lines(&row)[1].1, "s ≈ 2.828");
+
+    // Punktene fra issuen: avstanden og lengden er hele, med `=`.
+    let mut s = Session::new();
+    put(&mut s, "f(x) := x^2 - x - 2");
+    put(&mut s, "Nullpunkt(f)");
+    assert_eq!(lines(&put(&mut s, "Avstand(A, B)")), [(ResultSign::Equals, "3".to_owned())]);
+    assert_eq!(lines(&put(&mut s, "s = Linjestykke(A, B)")), [(Gives, "s = 3".to_owned())]);
+    assert_eq!(lines(&put(&mut s, "Lengde(s)")), [(ResultSign::Equals, "3".to_owned())]);
+
+    // Et punkt bare funnet numerisk gir fortsatt ≈.
+    let mut s = Session::new();
+    put(&mut s, "f(x) := 2^x");
+    put(&mut s, "g(x) := 3x - 2");
+    put(&mut s, "Skjæring(f, g)");
+    assert_eq!(lines(&put(&mut s, "s = Linjestykke(A, B)")), [(Gives, "s ≈ 0.71".to_owned())]);
+}
+
+/// #8: en bue og en sektor står med svarrundingen, ikke med de ti sifrene Egenskaper viser (D5),
+/// og raden som gir halvsirkelen navn, viser lengden som raden uten navn.
+#[test]
+fn an_arc_is_rounded_like_other_answers() {
+    use ResultSign::Gives;
+    let mut s = Session::new();
+    for text in ["A = (0, 0)", "B = (5, 0)", "C = (0, 5)"] {
+        put(&mut s, text);
+    }
+    let texts =
+        |row: &setika_api::CasRowDto| lines(row).into_iter().map(|l| l.1).collect::<Vec<_>>();
+    assert_eq!(texts(&put(&mut s, "Halvsirkel(A, B)")), ["c = 5*π/2", "c ≈ 7.854"]);
+    assert_eq!(lines(&put(&mut s, "Sirkelbue(A, B, C)")), [(Gives, "d ≈ 7.854".to_owned())]);
+    assert_eq!(texts(&put(&mut s, "Sektor(A, B, C)")), ["sektor1 ≈ 19.635"]);
+    let named = put(&mut s, "h = Halvsirkel(A, C)");
+    assert_eq!(lines(&named)[0], (Gives, "h = 5*π/2".to_owned()));
+    assert_eq!(texts(&named)[1], "h ≈ 7.854");
+    assert_eq!(crate::common::answer(&put(&mut s, "h + 1")), "1 + 5*π/2");
+}
+
+/// #7: et skjæringspunkt nær asymptoten til en hyperbel er dårlig betinget i figuren (tredje
+/// desimal feil). Har motoren den eksakte løsningen, står den, og ≈-linjen er den avrundet.
+#[test]
+fn a_point_near_the_asymptote_shows_the_exact_digits() {
+    let mut s = Session::new();
+    put(&mut s, "h: x^2 - y^2 = 1");
+    let row = put(&mut s, "Skjæring(h, y = 9999999999/10000000000 x)");
+    let texts: Vec<String> = lines(&row).into_iter().map(|l| l.1).collect();
+    assert!(texts.contains(&"A ≈ (-70710.678, -70710.678)".to_owned()), "{texts:?}");
+    assert!(texts.contains(&"B ≈ (70710.678, 70710.678)".to_owned()), "{texts:?}");
+    assert!(texts.iter().all(|t| !t.contains("70710.675")), "{texts:?}");
+    let x = put(&mut s, "x(B)");
+    assert_eq!(lines(&x)[0].1, "10000000000*sqrt(19999999999)/19999999999");
+    assert_eq!(lines(&x)[1], (ResultSign::Approx, "70710.678".to_owned()));
+    // K2: linjestykket mellom punktene står med den eksakte lengden avrundet, ikke figurens tall,
+    // som ville gitt 199999.9917 med ti siffer.
+    let mut s = crate::common::ten_digits();
+    put(&mut s, "h: x^2 - y^2 = 1");
+    put(&mut s, "Skjæring(h, y = 9999999999/10000000000 x)");
+    let segment = lines(&put(&mut s, "s = Linjestykke(A, B)"));
+    assert_eq!(segment[0].1, "s = 2*sqrt(3999999999400000000039999999999)/19999999999");
+    assert_eq!(segment[1].1, "s ≈ 200000", "{segment:?}");
+}
+
+/// #7: ≈-linjen under et eksakt punkt regnes av den eksakte formen, som står i radianer, også i
+/// gradmodus (`cos(π/9)`, ikke `cos(π/9°)`).
+#[test]
+fn the_rounded_line_of_an_exact_point_is_right_in_degree_mode() {
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.angle_unit = setika_doc::AngleUnit::Degrees;
+    s.set_settings(settings);
+    put(&mut s, "k: x^2 + y^2 = 4");
+    let texts: Vec<String> =
+        lines(&put(&mut s, "Skjæring(k, x = 2cos(20°))")).into_iter().map(|l| l.1).collect();
+    assert!(texts.contains(&"B ≈ (1.879, 0.684)".to_owned()), "{texts:?}");
+}

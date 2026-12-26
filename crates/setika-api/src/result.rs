@@ -348,7 +348,7 @@ fn approximate_binding(value: &ValueDto) -> Option<ValueDto> {
 
 /// `alternative` med `≈` mellom navnet og verdien, når det som står foran første ` = ` (eller
 /// `≈`), er et navn og det som står etter, er tall: et punkt, en vektor eller en løsning, ikke en
-/// likning som `y = 0.721x`.
+/// likning som `y = 0.721x`. En vinkel i radianer har enheten etter tallet (`α = 0.927 rad`).
 fn bound(alternative: &str, text: bool, approx: &str) -> Option<String> {
     let (name, value) = alternative.split_once(" = ").or_else(|| {
         let (n, v) = alternative.split_once(approx.trim())?;
@@ -356,7 +356,8 @@ fn bound(alternative: &str, text: bool, approx: &str) -> Option<String> {
     })?;
     let simple = |c: char| c.is_alphanumeric() || matches!(c, '_' | '\'' | '′');
     let named = !name.is_empty() && name.chars().all(simple);
-    let numbers = !value.chars().any(char::is_alphabetic);
+    let number = value.strip_suffix(" rad").or_else(|| value.strip_suffix(r"\,\text{rad}"));
+    let numbers = !number.unwrap_or(value).chars().any(char::is_alphabetic);
     (!text || named && numbers).then(|| format!("{name}{approx}{value}"))
 }
 

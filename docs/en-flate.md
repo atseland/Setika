@@ -239,6 +239,18 @@ Orkestratorens valg:
   (`Nullpunkt(x^2 - 9)`) og 3D gir navnet svaret slik raden viser det; uten nummer bindes navnet
   aldri til et punkt utsnittet har valgt (`rows/compute.rs::root_point`). `Toppunkt`, `Bunnpunkt`,
   `Vendepunkt` og `Terrassepunkt` lager én liste, og navnet er lista raden viser.
+- **Et navngitt objekt i regning (#176, orkestratorens valg 2026-12-26):** navnet gir det
+  definisjonsraden viste, eller en feil. `s = Linjestykke(A, B)` og en bue er lengden: `s + 1` gir
+  6, eksakt der lengden er eksakt (D53), og i geometrikommandoer (`Midtpunkt(s)`) er `s`
+  linjestykket. En lengde uten eksakt form er figurens tall med alle sifrene, og radene som
+  bruker navnet, står med ≈. En vinkel fra `Vinkel` er vinkelen i vinkelmålet appen står i
+  (antall grader i gradmodus, radianer ellers), eksakt bare for et helt antall grader. En sirkel
+  eller linje laget med en kommando eller et verktøy er likningen
+  (`k + 1` gir `cas.notRelation`). En mangekant, stråle eller annen figur uten ett tall gir
+  `fn.unusable`; appen velger aldri areal eller omkrets for eleven (D368), og `Areal(m)` står
+  som før. `x(N)` der `N` står for alle løsningene (en periodisk funksjon), gir
+  `cas.coordinateOfSolutions`, aldri punktet utsnittet valgte. Verdien kommer fra
+  `figure_answer.rs::name_value`, feilene fra `name_error`.
 - **Sletting (C5, orkestratorens valg 2026-12-09):** slettes raden til A, går A og
   alt som bygger på A, og radene som viser noe av det. Meldingen sier hva som gikk med
   (`flow.deletedOne/Many`), og angre gir alt tilbake (`cas_delete` svarer med `DeleteReport`).

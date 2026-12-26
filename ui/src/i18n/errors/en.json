@@ -970,6 +970,7 @@
   "error.parse.callOnResult": "{name}(…) gives a result, not a function. Name the result first, for example g(x) := {name}(…), and write g(2).",
   "error.parse.notAFunction": "{name} is not a function. Did you mean {suggestion}?",
   "error.cas.coordinateOfValue": "{name}(…) gives the coordinate of a point or a vector, and this is neither. Did you mean {suggestion}?",
+  "error.cas.coordinateOfSolutions": "«{name}» stands for all the solutions, not for one point.",
   "error.parse.spacedProduct": "A space is not a multiplication sign in {name}. Did you mean {suggestion}?",
   "error.parse.units": "CAS calculates without units. Write only the numbers.",
   "error.parse.inequality": "Write 0 <= x <= 5.",

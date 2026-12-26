@@ -13,9 +13,9 @@ use crate::cas::engine::{self, shown};
 use crate::cas::engine::{Definitions, SymbolicCas};
 use crate::format;
 use crate::result;
-use crate::{ResultSign, ValueDto};
+use crate::{ErrorDto, ResultSign, ValueDto};
 use setika_expr::Message;
-use setika_expr::commands::{self};
+use setika_expr::commands::{self, MeasureOp, Op};
 use setika_expr::{BinaryOp, Constant, Expr, UnaryOp};
 use setika_geo::{Construction, Definition as Built, ObjectId, ObjectKind};
 use setika_geo::{angles, symbolic};
@@ -77,23 +77,47 @@ pub(super) fn in_degrees(saved: &Row, mut outcome: Outcome, c: &Construction) ->
     // I Standard er svaret i radianer og avrundet; gradene tas av vinkelen i figuren, med alle
     // sifrene. Tegnet følger gradene: `≈` bare når siffer faller bort (`63.435°`), `=` for
     // `90°` (D374).
+    // Vinkelen mellom tre punkter står i grader som i figuren også når motoren har den eksakt;
+    // vinkelen mellom vektorer står eksakt (E138 (e)).
+    let between_points =
+        object.is_some_and(|o| matches!(o.definition, setika_geo::Definition::Angle { .. }));
     let lost = std::cell::Cell::new(false);
     let degrees = |e: &Expr| -> Option<Expr> {
         let e = match standard {
             true => {
                 let v = object?.value.as_number()?.to_degrees();
                 let full = Expr::Number(setika_expr::Number::decimal(v)?);
-                lost.set(rounded_away(&full));
-                format::short_expr(&full)
+                let short = format::short_expr(&full);
+                // Har motoren vinkelen eksakt (`atan(10^18)`), er `90°` fra flyttallet ikke et
+                // bevis: `=` bare når den eksakte vinkelen er lik gradene som vises (K1). Et
+                // svar med desimaltall har ingen eksakt form, og gradene står som før.
+                let factor =
+                    Expr::binary(BinaryOp::Div, Expr::int(180), Expr::Constant(Constant::Pi));
+                let unproved = !setika_cas::has_decimal(e)
+                    && !result::same_value(
+                        &Expr::binary(BinaryOp::Mul, e.clone(), factor),
+                        &setika_expr::to_text(&short),
+                    );
+                lost.set(rounded_away(&full) || unproved);
+                short
             }
-            // Svaret radene under får, har 15 sifre (E35 (1)); raden viser `DIGITS`.
-            false => super::references::rewrite(e, &|n| {
+            // Et eksakt svar som ikke er et tall (`atan(4/3)`), står i grader som vinkelen i
+            // figuren, med ≈ og svarrundingen; radene under regner med den eksakte vinkelen.
+            false if between_points && !matches!(e, Expr::Number(_)) => {
+                let v = object?.value.as_number()?.to_degrees();
+                let v = setika_expr::format::round_significant(v, engine::DIGITS);
+                lost.set(true);
+                format::rounded_expr(&Expr::Number(setika_expr::Number::decimal(v)?))
+            }
+            // Svaret radene under får, har 15 sifre (E35 (1)); raden viser dem med svarrundingen,
+            // som andre desimalsvar (D374, #8 (d)).
+            false => format::rounded_expr(&super::references::rewrite(e, &|n| {
                 let Expr::Number(setika_expr::Number::Decimal { value, .. }) = n else {
                     return None;
                 };
                 let rounded = setika_expr::format::round_significant(*value, engine::DIGITS);
                 setika_expr::Number::decimal(rounded).map(Expr::Number)
-            }),
+            })),
         };
         Some(Expr::Unary { op: UnaryOp::Degree, expr: Box::new(e) })
     };
@@ -135,12 +159,23 @@ pub(super) fn in_degrees(saved: &Row, mut outcome: Outcome, c: &Construction) ->
                 }
             }
         }
+        // Vinkelen mellom punkter skrevet med tall, eksakt (`atan(4/3)`): gradene som i figuren.
+        value if between_points && c.degrees() && value.free_symbols().is_empty() => {
+            match degrees(&value) {
+                Some(value) => value,
+                None => return outcome,
+            }
+        }
         _ => return outcome,
     };
     if outcome.error.is_some() {
         return outcome;
     }
     let value = shown(&read);
+    // Desimallinjen under er radianene eller den samme vinkelen; gradene står alene.
+    if standard || lost.get() {
+        outcome.lines.truncate(1);
+    }
     if let Some(line) = outcome.lines.first_mut() {
         result::set_value(line, value.clone());
         if rounded || lost.get() {
@@ -401,6 +436,14 @@ pub(super) fn figure_outcome(
         outcome.lines = vec![result::line(ResultSign::Approx, value.clone())];
         outcome.output = Some(value);
     }
+    // Navnet står for det raden viste, ikke for kallet motoren ikke regner med (#176).
+    if outcome.error.is_none()
+        && matches!(full, Expr::Assign { params: None, .. })
+        && let Some((value, approximate)) = object.and_then(|o| name_value(c, o))
+    {
+        outcome.result = Some(named_value(full, value));
+        outcome.approximate |= approximate;
+    }
     outcome
 }
 
@@ -412,7 +455,7 @@ fn figure_number(c: &Construction, e: &Expr) -> Option<f64> {
         return c.eval(e).ok();
     }
     let Expr::Call { name, .. } = e else { return None };
-    if !commands::named(name).any(|r| matches!(r.op, commands::Op::Construction { .. })) {
+    if !commands::named(name).any(|r| matches!(r.op, Op::Construction { .. })) {
         return None;
     }
     let mut trial = c.clone();
@@ -420,6 +463,237 @@ fn figure_number(c: &Construction, e: &Expr) -> Option<f64> {
     let [id] = ids.as_slice() else { return None };
     let object = trial.get(*id).filter(|o| o.kind == ObjectKind::Number)?;
     object.value.as_number()
+}
+
+/// Det navnet på figuren `object` står for i regningen (#176, orkestratorens valg 2026-12-26):
+/// det raden som lager figuren, viser, og om det er tilnærmet. Et linjestykke og en bue er
+/// lengden sin, eksakt når den kan avgjøres (D53), ellers figurens flyttall med full presisjon og
+/// merket tilnærmet, så radene som bruker navnet, arver ≈. En sirkel og en linje er likningen.
+/// `None` for figurene uten ett tall eller én likning (mangekant, stråle): de kan ikke brukes i
+/// regning.
+pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Option<(Expr, bool)> {
+    if !object.value.is_defined() {
+        return None;
+    }
+    let cas = SymbolicCas::default();
+    match object.kind {
+        ObjectKind::Segment | ObjectKind::Segment3 | ObjectKind::Arc => {
+            if let Some(exact) = exact_length(c, object, &cas) {
+                return Some((exact, false));
+            }
+            let length = match &object.value {
+                setika_geo::GeoValue::Arc(arc) => arc.length(),
+                setika_geo::GeoValue::Segment { start, end } => start.distance(*end),
+                setika_geo::GeoValue::Space(setika_geo::SpaceValue::Segment { a, b }) => {
+                    a.distance(*b)
+                }
+                _ => return None,
+            };
+            let number = setika_expr::Number::decimal(length).map(Expr::Number)?;
+            Some((number, true))
+        }
+        // En vinkel er vinkelen i vinkelmålet appen står i: i gradmodus regner motoren med antall
+        // grader, ellers med radianer. Eksakt bare når motoren regner den ut eksakt fra punktene
+        // ([`exact_angle`]); et helt antall grader i flyttall er ikke et bevis (`atan2` gir π/2
+        // for en vinkel litt under 90°). Ellers figurens tall med alle sifrene, merket tilnærmet.
+        ObjectKind::Angle => {
+            let radians = object.value.as_number()?;
+            if let Some(exact) = exact_angle(c, object, &cas) {
+                let value = match c.degrees() {
+                    true => {
+                        let factor = Expr::binary(
+                            BinaryOp::Div,
+                            Expr::int(180),
+                            Expr::Constant(Constant::Pi),
+                        );
+                        let turned = Expr::binary(BinaryOp::Mul, exact, factor);
+                        setika_cas::simplify(&turned).unwrap_or(turned)
+                    }
+                    false => exact,
+                };
+                return Some((value, false));
+            }
+            let value = match c.degrees() {
+                true => setika_expr::Number::decimal(radians.to_degrees())?,
+                false => setika_expr::Number::decimal(radians)?,
+            };
+            Some((Expr::Number(value), true))
+        }
+        ObjectKind::Circle => circle_answer(c, object.id, &cas, &Definitions::new(), false)
+            .map(|(_, exact, e)| (e, !exact)),
+        ObjectKind::Line => super::measure::plane_exact_value(c, object, &cas)
+            .filter(|e| matches!(e, Expr::Equation { .. }))
+            .map(|e| (e, false)),
+        _ => None,
+    }
+}
+
+/// Står navnet `name` for en figur med en tilnærmet verdi ([`name_value`])? Da er en rad som
+/// regner med navnet, tilnærmet.
+pub(crate) fn name_is_approximate(c: &Construction, name: &str) -> bool {
+    c.find(name)
+        .and_then(|id| c.get(id))
+        .filter(|o| {
+            matches!(
+                o.kind,
+                ObjectKind::Segment
+                    | ObjectKind::Segment3
+                    | ObjectKind::Arc
+                    | ObjectKind::Angle
+                    | ObjectKind::Circle
+            )
+        })
+        .and_then(|o| name_value(c, o))
+        .is_some_and(|(_, approximate)| approximate)
+}
+
+/// Den eksakte lengden til et linjestykke eller en bue: fra endepunktene når de er skrevet med
+/// tall ([`exact_number`](super::figure_exact::exact_number)), ellers målt slik `Lengde(s)` måles,
+/// når den målte lengden er eksakt (endepunkter som `(sqrt(2), 0)` fra `Nullpunkt`, #184).
+pub(crate) fn exact_length(
+    c: &Construction,
+    object: &setika_geo::GeoObject,
+    cas: &SymbolicCas,
+) -> Option<Expr> {
+    super::figure_exact::exact_number(c, object, cas).or_else(|| {
+        // Bare mellom to punkter med eksakt form uten desimaltall: med desimaltall står svaret
+        // med desimaler (D45), og et punkt funnet numerisk har ingen eksakt lengde.
+        let ends = match &object.definition {
+            Built::Segment { a, b } => [*a, *b],
+            _ => return None,
+        };
+        let exact_end = |id| exact_form(c, id).is_some_and(|e| !setika_cas::has_decimal(&e));
+        (ends.into_iter().all(exact_end) && !super::measure::found_numerically(c, object.id))
+            .then(|| {
+                // Målingen er en del av svarlinja, ikke av radens utregning: merkene står som før.
+                let (approx, caveat) = (setika_cas::approximation(), setika_cas::caveat());
+                setika_cas::clear_approximation();
+                let length = measured_length(c, object);
+                let answer = cas.evaluate(CasMode::Exact, &length, &Definitions::new());
+                let exact = !setika_cas::was_approximated() && !setika_cas::caveat().searched;
+                setika_cas::set_approximation(approx);
+                setika_cas::set_caveat(caveat);
+                answer.ok().filter(|_| exact)
+            })
+            .flatten()
+            .filter(|e| !setika_cas::has_decimal(e))
+    })
+}
+
+/// Er vinkelen målt av `Vinkel` mellom tre punkter (ikke skrevet med tall som `30°`)?
+pub(crate) fn measured_angle(object: &setika_geo::GeoObject) -> bool {
+    match &object.definition {
+        Built::Angle { .. } => true,
+        Built::Inline(inline) => inline.tool() == "Angle",
+        _ => false,
+    }
+}
+
+/// Den eksakte vinkelen i radianer, regnet av motoren fra de eksakte formene til punktene
+/// (`Vinkel((1, 0), (0, 0), (1/10^18, 1))` gir `atan(10^18)`, ikke `π/2`). Bare mellom punkter med
+/// eksakt form uten desimaltall, ikke funnet numerisk, og bare når svaret stemmer med vinkelen i
+/// figuren.
+pub(crate) fn exact_angle(
+    c: &Construction,
+    object: &setika_geo::GeoObject,
+    cas: &SymbolicCas,
+) -> Option<Expr> {
+    if super::measure::found_numerically(c, object.id) {
+        return None;
+    }
+    // Et punkt som objekt, eller skrevet inn i kallet (`Vinkel((1, 0), A, (0, 1))`).
+    let point = |e: &Expr| match e {
+        Expr::Symbol(name) => exact_form(c, c.find(name)?),
+        Expr::Tuple(_) if e.free_symbols().is_empty() => Some(e.clone()),
+        _ => None,
+    };
+    let forms: Vec<Expr> = match &object.definition {
+        Built::Angle { a, vertex, c: end } => {
+            [*a, *vertex, *end].into_iter().map(|id| exact_form(c, id)).collect::<Option<_>>()?
+        }
+        Built::Inline(inline) if inline.tool() == "Angle" => match object.definition.expr() {
+            Some(Expr::List(args)) if args.len() == 3 => {
+                args.iter().map(point).collect::<Option<_>>()?
+            }
+            _ => return None,
+        },
+        _ => return None,
+    };
+    if forms.iter().any(setika_cas::has_decimal) {
+        return None;
+    }
+    let call = Expr::call(commands::norwegian(Op::Measure(MeasureOp::Angle)), forms);
+    // Målingen er en del av svarlinja, ikke av radens utregning: merkene står som før.
+    let (approx, caveat) = (setika_cas::approximation(), setika_cas::caveat());
+    setika_cas::clear_approximation();
+    let answer = cas.evaluate(CasMode::Exact, &call, &Definitions::new());
+    let exact = !setika_cas::was_approximated() && !setika_cas::caveat().searched;
+    setika_cas::set_approximation(approx);
+    setika_cas::set_caveat(caveat);
+    let answer = answer.ok().filter(|e| exact && e.free_symbols().is_empty())?;
+    if setika_cas::has_decimal(&answer) {
+        return None;
+    }
+    // Et kall motoren ikke regnet ut, gir ikke noe tall her.
+    let radians = object.value.as_number()?;
+    let value = setika_expr::eval_f64(&answer, &setika_expr::EmptyEnv).ok()?;
+    ((value - radians).abs() <= 1e-9 * radians.abs().max(1.0)).then_some(answer)
+}
+
+fn measured_length(c: &Construction, object: &setika_geo::GeoObject) -> Expr {
+    let length = commands::norwegian(Op::Measure(MeasureOp::Length));
+    let call = Expr::call(length, vec![Expr::symbol(object.name.clone())]);
+    measured(&call, c, &Definitions::new())
+}
+
+/// Feilen raden får når et navn i `expr` står for noe motoren ikke regner med, der motorens egen feil
+/// ikke sier hva som er galt (#176): en figur uten ett tall eller én likning, som har kallet som
+/// lager den som definisjon (`m = Mangekant(A, B, C)`, [`name_value`]), og `x(N)` når `N` står for
+/// alle løsningene.
+pub(super) fn name_error(
+    expr: &Expr,
+    error: &ErrorDto,
+    definitions: &Definitions,
+    c: &Construction,
+) -> Option<Message> {
+    match error.code.as_str() {
+        "cas.notPoint" => {
+            let figure = |name: &String| {
+                definitions.get(name).is_some_and(|d| {
+                    d.params.is_none()
+                        && d.sequence.is_none()
+                        && matches!(d.pieces.as_slice(), [piece] if figure_call(&piece.value))
+                })
+            };
+            let name = expr.free_symbols().into_iter().find(figure)?;
+            Some(setika_expr::msg!("fn.unusable", name = name))
+        }
+        "cas.coordinateOfValue" => {
+            let name = coordinate_of(expr, &|n| super::measure::for_solutions(n, c, definitions))?;
+            Some(setika_expr::msg!("cas.coordinateOfSolutions", name = name))
+        }
+        _ => None,
+    }
+}
+
+/// Navnet i det første kallet `x(N)`, `y(N)` eller `z(N)` der `wanted(N)`.
+fn coordinate_of(expr: &Expr, wanted: &dyn Fn(&str) -> bool) -> Option<String> {
+    if let Expr::Call { name, args } = expr
+        && matches!(name.as_str(), "x" | "y" | "z")
+        && let [Expr::Symbol(n)] = args.as_slice()
+        && wanted(n)
+    {
+        return Some(n.clone());
+    }
+    expr.children().into_iter().find_map(|e| coordinate_of(e, wanted))
+}
+
+/// Et kall som bygger en figur i planet eller rommet (`Mangekant(A, B, C)`, `Stråle(A, B)`).
+fn figure_call(e: &Expr) -> bool {
+    use commands::Owner;
+    let Expr::Call { name, .. } = e else { return false };
+    commands::named(name).next().is_some()
+        && commands::named(name).all(|c| matches!(c.owner(), Owner::Construction | Owner::Space))
 }
 
 /// Verdien med navnet foran når raden har et (`A := …`), som svaret motoren ville gitt.

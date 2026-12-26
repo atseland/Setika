@@ -970,6 +970,7 @@
   "error.parse.callOnResult": "{name}(…) gir eit svar, ikkje ein funksjon. Gi svaret eit namn først, til dømes g(x) := {name}(…), og skriv g(2).",
   "error.parse.notAFunction": "{name} er ikkje ein funksjon. Meinte du {suggestion}?",
   "error.cas.coordinateOfValue": "{name}(…) gir koordinaten til eit punkt eller ein vektor, og dette er ingen av delane. Meinte du {suggestion}?",
+  "error.cas.coordinateOfSolutions": "«{name}» står for alle løysingane, ikkje for eitt punkt.",
   "error.parse.spacedProduct": "Mellomrom er ikkje gangeteikn i {name}. Meinte du {suggestion}?",
   "error.parse.units": "CAS reknar utan einingar. Skriv berre tala.",
   "error.parse.inequality": "Skriv 0 <= x <= 5.",
