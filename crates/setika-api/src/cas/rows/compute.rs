@@ -1473,6 +1473,8 @@ pub(super) fn pass(
             })
             || outcome.used.iter().any(|name| {
                 c.find(name).is_some_and(|id| super::measure::found_numerically(c, id))
+                    // Et figurnavn med tilnærmet lengde eller likning (#176).
+                    || super::name_is_approximate(c, name)
             });
         // Numerisk modus gir det eksakte svaret videre og merkes ikke; der er et heltall eksakt.
         if approximate {

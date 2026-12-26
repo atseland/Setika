@@ -105,3 +105,46 @@ fn the_length_follows_a_slider_and_a_segment_in_space_is_its_length() {
     put(&mut s, "s = Linjestykke((0, 0, 0), (1, 2, 2))");
     assert_eq!(answer_of(&mut s, "s + 1"), "4");
 }
+
+/// Tegnene i linjene til raden; `true` der linjen står med `=`.
+fn equals(row: &setika_api::CasRowDto) -> Vec<bool> {
+    row.result.iter().map(|l| l.sign == setika_api::ResultSign::Equals).collect()
+}
+
+/// R1 (review av #176): en lengde uten eksakt form er bundet med alle sifrene, og hver rad som
+/// bruker navnet, står med ≈. En eksakt lengde står fortsatt med =.
+#[test]
+fn an_approximate_length_makes_every_row_that_uses_it_approximate() {
+    let cases: [&[&str]; 3] = [
+        &["h = Sirkelbue((0, 0), (1, 0), (0, 1))"],
+        &["A = (0.5, 0)", "B = (0, 1)", "s = Linjestykke(A, B)"],
+        &["f(x) := 2^x", "g(x) := 3x - 2", "Skjæring(f, g)", "h = Linjestykke(A, B)"],
+    ];
+    for before in cases {
+        let mut s = rows(before);
+        let name = if before.len() == 3 { "s" } else { "h" };
+        for text in ["{n}", "2{n}", "10^11*{n}", "{n} - π/2", "Løs({n}*x = 1)"] {
+            let text = text.replace("{n}", name);
+            let row = put(&mut s, &text);
+            assert!(row.error.is_none(), "{before:?} {text}: {row:?}");
+            assert!(!equals(&row).contains(&true), "{before:?} {text}: {row:?}");
+        }
+    }
+    // Hele lengden er bundet, ikke de tolv sifrene: 10^11*h er ikke et heltall.
+    let mut s = rows(&["h = Sirkelbue((0, 0), (1, 0), (0, 1))"]);
+    assert_ne!(answer_of(&mut s, "10^11*h"), "157079632679");
+
+    let mut s = Session::new();
+    s.set_surface(setika_api::SurfaceKind::Space);
+    put(&mut s, "s = Linjestykke((0, 0, 0), (0.5, 1, 0))");
+    let row = put(&mut s, "10^11*s");
+    assert!(!equals(&row).contains(&true), "{row:?}");
+
+    // Eksakte lengder står med =.
+    let mut s = rows(&["h = Halvsirkel((0, 0), (5, 0))"]);
+    let row = put(&mut s, "2h");
+    assert_eq!(answer(&row), "5*π");
+    assert!(equals(&row).contains(&true), "{row:?}");
+    let mut s = rows(&["A = (0, 0)", "B = (1, 2)", "s = Linjestykke(A, B)"]);
+    assert!(equals(&put(&mut s, "10^11*s")).contains(&true));
+}

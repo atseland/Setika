@@ -442,7 +442,7 @@ pub(crate) fn definitions_of<'c>(
                             o.kind,
                             ObjectKind::Segment | ObjectKind::Segment3 | ObjectKind::Arc
                         ))
-                        && let Some(value) = rows::name_value(c, o) =>
+                        && let Some((value, _)) = rows::name_value(c, o) =>
                 {
                     Definition::plain(None, value)
                 }

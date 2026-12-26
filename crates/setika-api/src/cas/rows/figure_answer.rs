@@ -404,9 +404,10 @@ pub(super) fn figure_outcome(
     // Navnet står for det raden viste, ikke for kallet motoren ikke regner med (#176).
     if outcome.error.is_none()
         && matches!(full, Expr::Assign { params: None, .. })
-        && let Some(value) = object.and_then(|o| name_value(c, o))
+        && let Some((value, approximate)) = object.and_then(|o| name_value(c, o))
     {
         outcome.result = Some(named_value(full, value));
+        outcome.approximate |= approximate;
     }
     outcome
 }
@@ -430,29 +431,54 @@ fn figure_number(c: &Construction, e: &Expr) -> Option<f64> {
 }
 
 /// Det navnet på figuren `object` står for i regningen (#176, orkestratorens valg 2026-12-26):
-/// det raden som lager figuren, viser. Et linjestykke og en bue er lengden sin, eksakt når alt de
-/// bygger på er skrevet inn (D53), ellers tallet i figuren; en sirkel og en linje er likningen.
+/// det raden som lager figuren, viser, og om det er tilnærmet. Et linjestykke og en bue er
+/// lengden sin, eksakt når den kan avgjøres (D53), ellers figurens flyttall med full presisjon og
+/// merket tilnærmet, så radene som bruker navnet, arver ≈. En sirkel og en linje er likningen.
 /// `None` for figurene uten ett tall eller én likning (mangekant, stråle): de kan ikke brukes i
 /// regning.
-pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> {
+pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Option<(Expr, bool)> {
     if !object.value.is_defined() {
         return None;
     }
     let cas = SymbolicCas::default();
     match object.kind {
         ObjectKind::Segment | ObjectKind::Segment3 | ObjectKind::Arc => {
-            exact_length(c, object, &cas).or_else(|| match &object.value {
-                setika_geo::GeoValue::Arc(arc) => symbolic::number(arc.length()).ok(),
-                _ => Some(measured_length(c, object)),
-            })
+            if let Some(exact) = exact_length(c, object, &cas) {
+                return Some((exact, false));
+            }
+            let length = match &object.value {
+                setika_geo::GeoValue::Arc(arc) => arc.length(),
+                setika_geo::GeoValue::Segment { start, end } => start.distance(*end),
+                setika_geo::GeoValue::Space(setika_geo::SpaceValue::Segment { a, b }) => {
+                    a.distance(*b)
+                }
+                _ => return None,
+            };
+            let number = setika_expr::Number::decimal(length).map(Expr::Number)?;
+            Some((number, true))
         }
-        ObjectKind::Circle => {
-            circle_answer(c, object.id, &cas, &Definitions::new(), false).map(|(_, _, e)| e)
-        }
+        ObjectKind::Circle => circle_answer(c, object.id, &cas, &Definitions::new(), false)
+            .map(|(_, exact, e)| (e, !exact)),
         ObjectKind::Line => super::measure::plane_exact_value(c, object, &cas)
-            .filter(|e| matches!(e, Expr::Equation { .. })),
+            .filter(|e| matches!(e, Expr::Equation { .. }))
+            .map(|e| (e, false)),
         _ => None,
     }
+}
+
+/// Står navnet `name` for en figur med en tilnærmet verdi ([`name_value`])? Da er en rad som
+/// regner med navnet, tilnærmet.
+pub(crate) fn name_is_approximate(c: &Construction, name: &str) -> bool {
+    c.find(name)
+        .and_then(|id| c.get(id))
+        .filter(|o| {
+            matches!(
+                o.kind,
+                ObjectKind::Segment | ObjectKind::Segment3 | ObjectKind::Arc | ObjectKind::Circle
+            )
+        })
+        .and_then(|o| name_value(c, o))
+        .is_some_and(|(_, approximate)| approximate)
 }
 
 /// Den eksakte lengden til et linjestykke eller en bue: fra endepunktene når de er skrevet med
