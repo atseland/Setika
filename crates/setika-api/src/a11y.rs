@@ -406,6 +406,12 @@ fn anchor(c: &Construction, o: &GeoObject, vp: (f64, f64, f64, f64)) -> Point2 {
     }
 }
 
+// Hvor mange tolkekontekster opplesingen har bygget (bare i tester).
+#[cfg(test)]
+thread_local! {
+    static CONTEXTS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 impl Session {
     /// Uttrykk skrevet som tekst, lest opp. Tekst som ikke kan tolkes, gis tilbake uendret.
     pub fn a11y_speech(&self, texts: &[String], lang: Language) -> Vec<String> {
@@ -425,10 +431,13 @@ impl Session {
         // ikke én gang per tekst (E116: 9500 tekster i en fil med 5000 objekter tok 22–28 s, og
         // motoren svarte ikke på noe annet så lenge).
         let c = &self.surface.construction;
-        let base = std::cell::OnceCell::new();
-        let parse = |t: &str| {
-            c.parse_over(base.get_or_init(|| std::sync::Arc::new(c.parse_context())), t).ok()
+        let context = || {
+            #[cfg(test)]
+            CONTEXTS.with(|n| n.set(n.get() + 1));
+            std::sync::Arc::new(c.parse_context())
         };
+        let base = std::cell::OnceCell::new();
+        let parse = |t: &str| c.parse_over(base.get_or_init(context), t).ok();
         let say = |text: &str| {
             speak_conditions(text, lang, &parse)
                 .or_else(|| parse(text).map(|expr| speak(&expr, lang)))
@@ -721,20 +730,14 @@ mod tests {
             assert_eq!(s.objects().len(), objects);
             s
         };
-        let (few, many) = (with(100), with(1600));
-        let time = |s: &Session| {
-            let start = std::time::Instant::now();
+        // Tolkekonteksten koster like mye som antall objekter. Den skal bygges én gang for alle
+        // tekstene, ikke én gang per tekst; arbeidet telles, så testen tåler last (#180).
+        for s in [with(100), with(1600)] {
+            CONTEXTS.with(|n| n.set(0));
             let said = s.a11y_speech(&texts, Language::Nb);
             assert_eq!(said.len(), texts.len());
-            start.elapsed()
-        };
-        let (mut small, mut large) = (std::time::Duration::MAX, std::time::Duration::MAX);
-        for _ in 0..5 {
-            small = small.min(time(&few));
-            large = large.min(time(&many));
+            assert_eq!(CONTEXTS.with(std::cell::Cell::get), 1, "{} objekter", s.objects().len());
         }
-        eprintln!("100 objekter: {small:?}, 1600 objekter: {large:?}");
-        assert!(large < small * 4, "100 objekter: {small:?}, 1600 objekter: {large:?}");
     }
 
     #[test]
