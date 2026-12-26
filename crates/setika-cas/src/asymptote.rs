@@ -142,6 +142,20 @@ fn candidates(
     parts.retain(|p| !used.contains(p));
     let mut found: Vec<Expr> = Vec::new();
     for part in parts {
+        // En avgrenset mengde søkes numerisk, også der delen har eksakte nullpunkter: `x = 2` ble
+        // `x ≈ 2`, og `sqrt(2)` som flyttall ga ingen pol i det hele tatt (#184). Har delen en
+        // komplett eksakt liste uten avgrensning, brukes den; `find` tar bort dem utenfor.
+        if range.is_some()
+            && let Some(exact) = exact_roots(&part, var)
+        {
+            for rhs in exact {
+                let v = number(&rhs)?;
+                if !found.iter().any(|f| number(f).is_ok_and(|w| (v - w).abs() <= 1e-12)) {
+                    found.push(rhs);
+                }
+            }
+            continue;
+        }
         let equations = match crate::roots(&part, var, range) {
             Ok(found) => found,
             // Ingen nullpunkter i det oppgitte intervallet: ingen kandidater fra denne delen.
@@ -160,6 +174,25 @@ fn candidates(
         }
     }
     Ok(found)
+}
+
+/// Nullpunktene til `part` på hele tallinja som tall, når motoren fant dem eksakt og lista er
+/// komplett (ikke søkt, ikke tilnærmet, ingen familie). Ellers `None`, og merkene er som før.
+fn exact_roots(part: &Expr, var: &str) -> Option<Vec<Expr>> {
+    let (approx, caveat) = (crate::budget::peek_approximated(), crate::budget::peek_caveat());
+    let roots = crate::roots(part, var, None);
+    let clean =
+        crate::budget::peek_approximated() == approx && !crate::budget::peek_caveat().searched;
+    crate::budget::set_approximated(approx);
+    crate::budget::set_caveat(caveat);
+    let roots = roots.ok().filter(|_| clean)?;
+    roots
+        .into_iter()
+        .map(|e| match e {
+            Expr::Equation { rhs, .. } if number(&rhs).is_ok() => Some(*rhs),
+            _ => None,
+        })
+        .collect()
 }
 
 /// Familiene av loddrette asymptoter fra delene med `sin` og `cos` (polene til `tan`, `cot`, `sec`

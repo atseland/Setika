@@ -35,8 +35,7 @@ pub(crate) use above::{Above, graphics_source_seen, locals_for};
 pub(crate) use curve_points::{
     curve_point, follow_ranges, is_curve_function, place_slider, slider_ranges,
 };
-pub(crate) use figure_answer::name_value;
-pub(crate) use figure_exact::exact_number;
+pub(crate) use figure_answer::{exact_length, name_value};
 pub(crate) use give_rows::{
     follow_definitions, give_rows, give_rows_above, give_rows_replacing, shown_definitions,
 };

@@ -440,15 +440,12 @@ pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Op
     }
     let cas = SymbolicCas::default();
     match object.kind {
-        ObjectKind::Segment | ObjectKind::Arc => super::figure_exact::exact_number(c, object, &cas)
-            .or_else(|| match &object.value {
+        ObjectKind::Segment | ObjectKind::Arc => {
+            exact_length(c, object, &cas).or_else(|| match &object.value {
                 setika_geo::GeoValue::Arc(arc) => symbolic::number(arc.length()).ok(),
-                _ => {
-                    let length = commands::norwegian(Op::Measure(MeasureOp::Length));
-                    let call = Expr::call(length, vec![Expr::symbol(object.name.clone())]);
-                    Some(measured(&call, c, &Definitions::new()))
-                }
-            }),
+                _ => Some(measured_length(c, object)),
+            })
+        }
         ObjectKind::Circle => {
             circle_answer(c, object.id, &cas, &Definitions::new(), false).map(|(_, _, e)| e)
         }
@@ -456,6 +453,45 @@ pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Op
             .filter(|e| matches!(e, Expr::Equation { .. })),
         _ => None,
     }
+}
+
+/// Den eksakte lengden til et linjestykke eller en bue: fra endepunktene når de er skrevet med
+/// tall ([`exact_number`](super::figure_exact::exact_number)), ellers målt slik `Lengde(s)` måles,
+/// når den målte lengden er eksakt (endepunkter som `(sqrt(2), 0)` fra `Nullpunkt`, #184).
+pub(crate) fn exact_length(
+    c: &Construction,
+    object: &setika_geo::GeoObject,
+    cas: &SymbolicCas,
+) -> Option<Expr> {
+    super::figure_exact::exact_number(c, object, cas).or_else(|| {
+        // Bare mellom to punkter med eksakt form uten desimaltall: med desimaltall står svaret
+        // med desimaler (D45), og et punkt funnet numerisk har ingen eksakt lengde.
+        let ends = match &object.definition {
+            Built::Segment { a, b } => [*a, *b],
+            _ => return None,
+        };
+        let exact_end = |id| exact_form(c, id).is_some_and(|e| !setika_cas::has_decimal(&e));
+        (ends.into_iter().all(exact_end) && !super::measure::found_numerically(c, object.id))
+            .then(|| {
+                // Målingen er en del av svarlinja, ikke av radens utregning: merkene står som før.
+                let (approx, caveat) = (setika_cas::approximation(), setika_cas::caveat());
+                setika_cas::clear_approximation();
+                let length = measured_length(c, object);
+                let answer = cas.evaluate(CasMode::Exact, &length, &Definitions::new());
+                let exact = !setika_cas::was_approximated() && !setika_cas::caveat().searched;
+                setika_cas::set_approximation(approx);
+                setika_cas::set_caveat(caveat);
+                answer.ok().filter(|_| exact)
+            })
+            .flatten()
+            .filter(|e| !setika_cas::has_decimal(e))
+    })
+}
+
+fn measured_length(c: &Construction, object: &setika_geo::GeoObject) -> Expr {
+    let length = commands::norwegian(Op::Measure(MeasureOp::Length));
+    let call = Expr::call(length, vec![Expr::symbol(object.name.clone())]);
+    measured(&call, c, &Definitions::new())
 }
 
 /// Feilen raden får når et navn i `expr` står for noe motoren ikke regner med, der motorens egen feil

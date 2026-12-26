@@ -848,7 +848,7 @@ fn object_line(
         // Tallet er regnet med flyttall i figuren. Det er bare vist å være svaret når motoren
         // avgjør at det er lik den eksakte formen; et tall som ser rundt ut, eller som ligger
         // innenfor en toleranse, står med ≈ (#8 (d)).
-        let exact = rows::exact_number(c, o, cas);
+        let exact = rows::exact_length(c, o, cas);
         let shown = value.text.strip_prefix(&format!("{} = ", o.name)).unwrap_or(&value.text);
         let proved = exact.as_ref().is_some_and(|e| result::same_value(e, shown));
         let sign = if proved { ResultSign::Gives } else { ResultSign::Approx };

@@ -245,3 +245,40 @@ fn figure_answers_have_equals_when_nothing_is_rounded() {
     let typed = put_at(&mut s, 7, "T := (1.5, 2.25)");
     assert_eq!(lines(&typed), [(ResultSign::Gives, "T = (1.5, 2.25)".into())]);
 }
+
+/// #184: en asymptote i en avgrenset definisjonsmengde og et linjestykke mellom punkter med eksakt
+/// form står eksakt med `=`; bare det som er funnet numerisk, har ≈.
+#[test]
+fn an_exact_asymptote_and_length_have_equals() {
+    use ResultSign::Gives;
+    let mut s = Session::new();
+    put(&mut s, "f(x) := (x - 1)/(x - 2), 0 <= x <= 5");
+    let row = put(&mut s, "Asymptote(f)");
+    assert_eq!(lines(&row), [(Gives, "x = 2".to_owned())]);
+    assert!(row.note.is_none(), "{:?}", row.note);
+    // Polen i sqrt(2) ble borte da den bare ble søkt etter som flyttall.
+    put(&mut s, "g(x) := 1/(x^2 - 2), 0 <= x <= 5");
+    assert_eq!(lines(&put(&mut s, "Asymptote(g)")), [(Gives, "x = sqrt(2)".to_owned())]);
+
+    let mut s = Session::new();
+    put(&mut s, "f(x) := x^2 - 2");
+    put(&mut s, "Nullpunkt(f)");
+    let row = put(&mut s, "s = Linjestykke(A, B)");
+    assert_eq!(lines(&row)[0], (Gives, "s = 2*sqrt(2)".to_owned()));
+    assert_eq!(lines(&row)[1].1, "s ≈ 2.828");
+
+    // Punktene fra issuen: avstanden og lengden er hele, med `=`.
+    let mut s = Session::new();
+    put(&mut s, "f(x) := x^2 - x - 2");
+    put(&mut s, "Nullpunkt(f)");
+    assert_eq!(lines(&put(&mut s, "Avstand(A, B)")), [(ResultSign::Equals, "3".to_owned())]);
+    assert_eq!(lines(&put(&mut s, "s = Linjestykke(A, B)")), [(Gives, "s = 3".to_owned())]);
+    assert_eq!(lines(&put(&mut s, "Lengde(s)")), [(ResultSign::Equals, "3".to_owned())]);
+
+    // Et punkt bare funnet numerisk gir fortsatt ≈.
+    let mut s = Session::new();
+    put(&mut s, "f(x) := 2^x");
+    put(&mut s, "g(x) := 3x - 2");
+    put(&mut s, "Skjæring(f, g)");
+    assert_eq!(lines(&put(&mut s, "s = Linjestykke(A, B)")), [(Gives, "s ≈ 0.71".to_owned())]);
+}
