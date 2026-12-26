@@ -400,7 +400,13 @@ impl Value {
     }
 
     fn latex(&self) -> String {
-        let join = |v: &[Value]| v.iter().map(Value::latex).collect::<Vec<_>>().join(", ");
+        // Hvert ledd får fortegnsgruppen for seg (`({-1.642}, 0.5)`), som i `setika_expr::to_latex`;
+        // ellers la `fenced` den rundt hele innholdet (`({-1.642, 0.5})`).
+        let signed = |v: &Value| match v.latex() {
+            l if l.starts_with('-') => format!("{{{l}}}"),
+            l => l,
+        };
+        let join = |v: &[Value]| v.iter().map(signed).collect::<Vec<_>>().join(", ");
         match self {
             Value::Number(n) => decimal_latex(*n),
             Value::Vector(v) => setika_expr::fenced("[", "]", &join(v)),
