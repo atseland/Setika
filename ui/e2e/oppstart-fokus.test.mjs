@@ -54,7 +54,9 @@ describe("fokus ved oppstart", () => {
       await route.continue();
     });
     try {
-      await t.page.reload();
+      // WebKit fyrer ikke `load` mens den dynamiske importen av MathLive holdes tilbake, Chromium
+      // gjør det (#172). Siden er i bruk før det, så testen venter bare på DOM-en.
+      await t.page.reload({ waitUntil: "domcontentloaded" });
       const canvas = t.page.locator(".graphics canvas").first();
       await canvas.waitFor();
       await canvas.click({ position: { x: 20, y: 20 } });
