@@ -399,7 +399,8 @@ pub(super) fn pass(
                         let own = passed.as_ref().map(|(name, ..)| name.as_str());
                         unknown_command(&expr, &locals, own)
                             .or_else(|| unknown_function(&expr, saved.mode, c, &locals))
-                    });
+                    })
+                    .or_else(|| fixed_argument(&expr, rows, row, c));
                 // Raden hører til det andre rommet: den regnes ikke ut, men står med tilbudet om å
                 // flytte eller skrive den om (`offer`).
                 let wrong_room = room_error(c, saved, &expr, &locals, definitions).or_else(|| {
@@ -1858,10 +1859,53 @@ fn refused_arguments(
         return None;
     }
     let usage = commands::usage(name, args.len());
-    Some(match usage.is("cas.usageHelp") {
+    Some(match usage.is("cas.usageHelp") || is_fixed_argument(&error) {
         true => error.message(),
         false => usage,
     })
+}
+
+/// #185: et tall fra figuren (en glider) på en plass i en figurkommando som ikke kan følge det
+/// (`Skjæring(f, g, n)`, `RegulærMangekant(A, B, n)`, grensene i et søk) gir figurens feil, ikke
+/// et ekko fra CAS. Prøves bare når et argument nevner et tall i figuren.
+fn fixed_argument(
+    expr: &Expr,
+    rows: &[Row],
+    row: usize,
+    c: &Construction,
+) -> Option<setika_expr::Message> {
+    let call = match expr {
+        Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(expr),
+        other => other,
+    };
+    let Expr::Call { name, args } = call else { return None };
+    let number = |name: &String| {
+        c.find(name)
+            .and_then(|id| c.get(id))
+            .is_some_and(|o| matches!(o.kind, ObjectKind::Number | ObjectKind::Angle))
+    };
+    // Bare en figurkommando med en fast tallplass der argumentet nevner et tall i figuren; ellers
+    // kopieres ikke figuren (hver CAS-rad med en glider regnes på nytt mens den dras).
+    use commands::Param;
+    let fixed = |i: usize| {
+        commands::named(name).filter(|r| r.arity.accepts(args.len())).any(|r| match r.op {
+            Op::Construction { tag, params } => {
+                matches!(params.get(i), Some(Param::Index | Param::Count | Param::Number))
+                    && !commands::follows_number(tag, i)
+            }
+            _ => false,
+        })
+    };
+    if !args.iter().enumerate().any(|(i, a)| fixed(i) && a.free_symbols().iter().any(number)) {
+        return None;
+    }
+    let source = super::source::graphics_source(rows, row, c).ok()?;
+    let error = c.clone().input_with(source, setika_geo::Sliders::Reject).err()?;
+    is_fixed_argument(&error).then(|| error.message())
+}
+
+fn is_fixed_argument(error: &setika_geo::GeoError) -> bool {
+    matches!(error, setika_geo::GeoError::InvalidDefinition(m) if m.is("geo.argumentFixed"))
 }
 
 fn makes_object(rows: &[Row], row: usize, c: &Construction) -> bool {

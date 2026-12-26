@@ -1677,6 +1677,13 @@ pub fn fits(written: &str, args: &[crate::Expr]) -> bool {
     })
 }
 
+/// Kan tallet på plass nr. `i` (fra 0) i konstruksjonen `tag` følge et tall som endres, som en
+/// glider (D364, #185)? Parameteren i `PunktPå` og retningen i `PunktIAvstand` regnes på nytt fra
+/// uttrykket. De andre tallplassene (løsningsnummer, antall, grensene i et søk) tar et fast tall.
+pub fn follows_number(tag: &str, i: usize) -> bool {
+    matches!((tag, i), ("PointOnObject", 1) | ("PointAtDistance", 2))
+}
+
 /// Står et intervall der kommandoen ikke tar det: funksjonen og to ledd til
 /// (`Ekstremalpunkt(f, -1, 5)`), eller nummeret på punktet og to ledd til
 /// (`Nullpunkt(f, 1, -1, 5)`). Definisjonsmengden hører til funksjonen, og kallet gir

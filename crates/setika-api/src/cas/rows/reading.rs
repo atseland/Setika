@@ -81,7 +81,7 @@ pub(super) fn unknown_function(
                 && !locals.context().is_variable(n))
             .then(|| msg!("unknownName", name = n.clone()))
         };
-        return unknown_object(name, args)
+        return unknown_object(name, args, c)
             .iter()
             .filter(|(n, _)| !params.contains(n))
             .find_map(|(n, fixed)| match fixed {
@@ -147,20 +147,20 @@ fn nested_unknown(
 /// `Linje(A, B)`, `SkjæringYAkse(ln)`: konstruksjonskommandoene tar objekter, så et nakent navn på
 /// en plass der alle variantene av kommandoen tar et objekt, må være definert. Uten navnet sto
 /// raden som et ekko med = (E138 (f), E141). Det samme gjelder navnene i en plass der figuren bare
-/// tar et fast tall (parameteren i `PunktPå(f, 2b)`, antallet i `RegulærMangekant(A, B, n + 1)`,
-/// nummeret i `GrafSkjæring(f, g, k)`): en glider kan ikke styre den, så navnet gir «Ukjent
-/// navn», ikke et ekko eller en tom figurrad (#48). En plass der en variant tar et uttrykk
-/// (radien i `Sirkel(M, r)`), kan bli en glider (D364) og sjekkes ikke. Navnene som skal sjekkes,
-/// i rekkefølge, og om de står på en fast tallplass: der er heller ikke `x`, `y`, `z` og `t`
-/// variabler (`PunktPå(f, t)`).
-fn unknown_object(name: &str, args: &[Expr]) -> Vec<(String, bool)> {
+/// tar et fast tall (antallet i `RegulærMangekant(A, B, n + 1)`, nummeret i
+/// `GrafSkjæring(f, g, k)`): en glider kan ikke styre den, så navnet gir «Ukjent navn», ikke et
+/// ekko eller en tom figurrad (#48). En plass der en variant tar et uttrykk (radien i
+/// `Sirkel(M, r)`), eller et tall som kan følge en glider (parameteren i `PunktPå(f, b)`, #185),
+/// kan bli en glider (D364) og sjekkes ikke. Navnene som skal sjekkes, i rekkefølge, og om de
+/// står på en tallplass: der er heller ikke `x`, `y`, `z` og `t` variabler (`PunktPå(f, t)`).
+fn unknown_object(name: &str, args: &[Expr], c: &Construction) -> Vec<(String, bool)> {
     use commands::Param;
     // Bare variantene som tar så mange argumenter: `PunktPå(k, 0.5, b)` er punktet på en
     // implisitt kurve, ikke `PunktPå(f, b)` med en plass for lite.
-    let variants: Vec<&[Param]> = commands::named(name)
+    let variants: Vec<(&str, &[Param])> = commands::named(name)
         .filter(|r| r.arity.accepts(args.len()))
         .filter_map(|r| match r.op {
-            commands::Op::Construction { params, .. } => Some(params),
+            commands::Op::Construction { tag, params } => Some((tag, params)),
             _ => None,
         })
         .collect();
@@ -173,37 +173,49 @@ fn unknown_object(name: &str, args: &[Expr]) -> Vec<(String, bool)> {
         _ => None,
     });
     let every = |i: usize, place: fn(Option<&Param>, Option<&Param>) -> bool| {
-        only_constructions && variants.iter().all(|params| place(params.get(i), params.last()))
+        only_constructions && variants.iter().all(|(_, p)| place(p.get(i), p.last()))
     };
+    // Parameteren i `PunktPå(f, a)` kan følge en glider (#185), så den kan bli en.
+    let follows = |i: usize| variants.iter().any(|(tag, _)| follows_here(tag, i, args, c));
     let object_at = |i: usize| {
         use commands::ActionOp as A;
         if let Some(op) = action {
             return i == 0 || matches!(op, A::Show | A::Hide);
         }
-        every(i, |at, last| {
-            matches!(
-                (at, last),
-                (
-                    Some(
-                        Param::Object
-                            | Param::Objects
-                            | Param::Number
-                            | Param::Count
-                            | Param::Index
-                    ),
-                    _
-                ) | (None, Some(Param::Objects))
-            )
-        })
+        !follows(i)
+            && every(i, |at, last| {
+                matches!(
+                    (at, last),
+                    (
+                        Some(
+                            Param::Object
+                                | Param::Objects
+                                | Param::Number
+                                | Param::Count
+                                | Param::Index
+                        ),
+                        _
+                    ) | (None, Some(Param::Objects))
+                )
+            })
     };
     let fixed_at = |i: usize| {
         action.is_none()
+            && !follows(i)
             && every(i, |at, _| matches!(at, Some(Param::Number | Param::Count | Param::Index)))
     };
     let mut names = Vec::new();
     for (i, arg) in args.iter().enumerate() {
         match arg {
             _ if fixed_at(i) => names.extend(arg.free_symbols().into_iter().map(|n| (n, true))),
+            // En plass som følger en glider (#185): andre navn kan bli glidere (D364), men `x`, `y`,
+            // `z` og `t` er variabler og ingen tall.
+            _ if action.is_none() && only_constructions && follows(i) => names.extend(
+                arg.free_symbols()
+                    .into_iter()
+                    .filter(|n| UNKNOWNS.contains(&n.as_str()) || n == "t")
+                    .map(|n| (n, true)),
+            ),
             Expr::Symbol(name) if object_at(i) => names.push((name.clone(), false)),
             _ => {}
         }
@@ -217,7 +229,11 @@ fn unknown_object(name: &str, args: &[Expr]) -> Vec<(String, bool)> {
 /// plassen, ikke bokstaven (D357), så `B` i `Sirkel(A, B)` er også en radius når `B` mangler. En
 /// plass for et objekt gir fortsatt «Ukjent navn». `known` sier om et navn er definert. Kallet kan
 /// stå under et navn (`c := Sirkel(M, r)`).
-pub(crate) fn slider_places(expr: &Expr, known: impl Fn(&str) -> bool) -> Vec<String> {
+pub(crate) fn slider_places(
+    expr: &Expr,
+    known: impl Fn(&str) -> bool,
+    c: &Construction,
+) -> Vec<String> {
     let call = match expr {
         Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(expr),
         other => other,
@@ -225,7 +241,7 @@ pub(crate) fn slider_places(expr: &Expr, known: impl Fn(&str) -> bool) -> Vec<St
     let Expr::Call { name, args } = call else { return Vec::new() };
     let places: Vec<usize> = commands::named(name)
         .filter(|r| r.arity.accepts(args.len()))
-        .flat_map(|r| number_places(r.op, args.len()))
+        .flat_map(|r| number_places(r.op, args, c))
         .collect();
     let mut names = Vec::new();
     for (i, arg) in args.iter().enumerate() {
@@ -244,11 +260,17 @@ pub(crate) fn slider_places(expr: &Expr, known: impl Fn(&str) -> bool) -> Vec<St
 /// Plassene (fra 0) der kommandoen `op` med `len` argumenter tar et tall. Konstruksjonene i planet
 /// sier det i registeret; romkommandoene leser typene av argumentene selv
 /// (`setika_geo::space`), så plassene står her.
-fn number_places(op: commands::Op, len: usize) -> Vec<usize> {
+fn number_places(op: commands::Op, args: &[Expr], c: &Construction) -> Vec<usize> {
     use commands::{Op, Param, SpaceOp as S};
+    let len = args.len();
     match op {
-        Op::Construction { params, .. } => (0..len)
-            .filter(|&i| matches!(params.get(i), Some(Param::Number | Param::Expr | Param::Count)))
+        // Et løsningsnummer, et antall og grensene i et søk tar et fast tall (#185).
+        Op::Construction { tag, params } => (0..len)
+            .filter(|&i| match params.get(i) {
+                Some(Param::Expr) => true,
+                Some(Param::Number) => follows_here(tag, i, args, c),
+                _ => false,
+            })
             .collect(),
         // `Kule(M, r)`, `Kube(A, a)`: det andre argumentet er et punkt eller et tall.
         Op::Space(
@@ -260,6 +282,15 @@ fn number_places(op: commands::Op, len: usize) -> Vec<usize> {
         Op::Curve if len >= 4 => vec![len - 2, len - 1],
         _ => Vec::new(),
     }
+}
+
+/// Kan plass `i` i konstruksjonen `tag` følge en glider (#185)? Registeret sier hvilke plasser
+/// (`commands::follows_number`); på en implisitt kurve tar `PunktPå(k, a)` et fast x, så der kan
+/// den ikke (K2).
+fn follows_here(tag: &str, i: usize, args: &[Expr], c: &Construction) -> bool {
+    let implicit = |name: &str| c.find(name).is_some_and(|id| c.is_implicit_curve(id));
+    commands::follows_number(tag, i)
+        && !(tag == "PointOnObject" && matches!(args.first(), Some(Expr::Symbol(k)) if implicit(k)))
 }
 
 /// Likhetstegnet raden har på øverste nivå: `=` (definisjon eller likning) eller `==` (sjekken).

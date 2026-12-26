@@ -491,6 +491,7 @@
   "error.expect.vectorsOrLines": "to vektorar eller linjer",
   "error.expect.conic": "eit kjeglesnitt",
   "error.geo.argumentNumber": "argumentet må vere eit tal",
+  "error.geo.argumentFixed": "argumentet må vere eit fast tal her, ikkje eit tal som kan endrast, som ein glidar",
   "error.geo.argumentPositiveInteger": "argumentet må vere eit positivt heiltal",
   "error.geo.argumentName": "argumentet må vere eit objektnamn",
   "error.geo.commandArity": "feil tal på argument til kommandoen",

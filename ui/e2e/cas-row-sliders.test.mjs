@@ -182,6 +182,37 @@ describe("glidere som raden eier", () => {
     assert.ok(!JSON.stringify(await t.casRows()).includes("_r1"), "skjult navn i radene");
   });
 
+  it("et punkt på grafen med en glider som parameter følger glideren og dras ikke selv (#185)", async () => {
+    await t.casType("f(x) := x^2");
+    await t.casTypeWithSliders("P := PunktPå(f, a)");
+    const row = (await t.casRows()).length;
+    const slider = t.casLine(row).getByRole("slider", { name: "Glider a" });
+    await slider.waitFor();
+    for (const { value, text } of [
+      { value: "2", text: "(2, 4)" },
+      { value: "-1", text: "(-1, 1)" },
+    ]) {
+      await slider.fill(value);
+      await t.until(
+        async () => (await t.named("P"))?.decimalValue?.text === text,
+        `P ved a = ${value}`,
+      );
+      assert.equal((await outputs())[row - 1], text, `raden ved a = ${value}`);
+    }
+    // Kontroll: et punkt med et fast tall dras langs grafen.
+    await t.casType("Q := PunktPå(f, 2)");
+    await t.show("Verktøy");
+    await t.tool("Flytt");
+    await t.drag([2, 4], [1, 1]);
+    await t.until(async () => (await t.named("Q"))?.decimalValue?.text !== "(2, 4)", "Q flyttet");
+    // Punktet følger glideren: et drag i punktet flytter det ikke, og koblingen står.
+    await t.drag([-1, 1], [1, 3]);
+    assert.equal((await t.named("P")).decimalValue?.text, "(-1, 1)");
+    assert.equal((await t.casRows())[row - 1].input, "P := PunktPå(f, a)");
+    await slider.fill("1");
+    await t.until(async () => (await t.named("P"))?.decimalValue?.text === "(1, 1)", "P ved a = 1");
+  });
+
   it("en a eleven skriver selv under raden, slås aldri sammen med glideren a (#154)", async () => {
     await t.casTypeWithSliders("f(x) := a x");
     const slider = t.casLine(1).getByRole("slider", { name: "Glider a" });

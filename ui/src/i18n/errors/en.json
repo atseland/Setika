@@ -491,6 +491,7 @@
   "error.expect.vectorsOrLines": "two vectors or lines",
   "error.expect.conic": "a conic",
   "error.geo.argumentNumber": "the argument must be a number",
+  "error.geo.argumentFixed": "the argument must be a fixed number here, not a number that can change, such as a slider",
   "error.geo.argumentPositiveInteger": "the argument must be a positive integer",
   "error.geo.argumentName": "the argument must be the name of an object",
   "error.geo.commandArity": "wrong number of arguments for the command",

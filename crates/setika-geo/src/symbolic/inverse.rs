@@ -7,9 +7,9 @@
 //! løsninger eller ingen, er svaret en feil: `fn.notOneToOne` når to x-verdier er funnet med samme
 //! y-verdi, ellers `fn.inverseUnknown`. Svaret er aldri en gjetning.
 //!
-//! På et lukket intervall `a <= x <= b` kan `Løs` med mengden ofte ikke avgjøre betingelsene i y
-//! (`x^2` på `[0, 1]`, #164). Da prøves løsningene `Løs` gir uten mengden, én og én (se
-//! [`Evaluator::inverse_on_interval`]).
+//! På et intervall `a <= x <= b` (også med åpne ender, `0 < x <= 1`) kan `Løs` med mengden ofte
+//! ikke avgjøre betingelsene i y (`x^2` på `[0, 1]`, #164). Da prøves løsningene `Løs` gir uten
+//! mengden, én og én (se [`Evaluator::inverse_on_interval`]).
 
 use super::*;
 use setika_expr::RelOp;
@@ -202,13 +202,14 @@ impl Evaluator<'_> {
         }
     }
 
-    /// Den omvendte funksjonen til `body` på et lukket intervall `domain` (`a <= x <= b`, #164),
+    /// Den omvendte funksjonen til `body` på et intervall `domain` (`a <= x <= b`, #164),
     /// bevist uten å gjette. Verdimengden `R = [m, M]` er minste og største verdi av `body` på
     /// intervallet. En løsning `x = g(y)` av `body = y` (fra `Løs` uten mengden) godtas når `g` er
     /// definert på hele `R`, betingelsen fra `Løs` holder på hele `R`, og minste og største verdi
     /// av `g` på `R` er nøyaktig `a` og `b`. Da er `body(g(y)) = y` på `R`, og hver `x` i `[a, b]`
     /// er `g(y)` for en `y` i `R` (`g` er kontinuerlig), så `body` er én-til-én på intervallet og
     /// `g` er den omvendte. Svaret er `g` og `m <= y <= M`; `None` når noe ikke kan avgjøres.
+    /// En åpen ende der `body` er definert, regnes som lukket, og verdien der står utenfor.
     #[expect(clippy::too_many_arguments, reason = "samme oppslag som kalleren")]
     fn inverse_on_interval(
         &mut self,
@@ -223,9 +224,17 @@ impl Evaluator<'_> {
         use setika_expr::domain::{self as dom, Bounds};
         let b = dom::bounds(domain, var).ok()?;
         let (low, high) = (b.lower?, b.upper?);
-        if !low.closed || !high.closed {
+        // En åpen ende (`0 < x <= 1`): beviset gjøres på det lukkede intervallet, og verdien i
+        // den utelatte enden tas ut av verdimengden etterpå. Det krever at funksjonen er definert
+        // i enden; ellers kan ikke avgjøres (`1/x` på `0 < x <= 1`).
+        let open = [!low.closed, !high.closed];
+        if [&low, &high]
+            .iter()
+            .any(|end| !end.closed && cas::in_domain(body, var, &end.value) != Ok(true))
+        {
             return None;
         }
+        let domain = &Bounds::closed(low.value.clone(), high.value.clone()).to_expr(var)?;
         let name = commands::norwegian(Op::Cas(CasOp::Solve));
         let extreme = |f: &Expr, v: &str, within: &Expr, maximum: bool| {
             piecewise::global_value(
@@ -239,6 +248,25 @@ impl Evaluator<'_> {
         let range_low = extreme(body, var, domain, false)?;
         let range_high = extreme(body, var, domain, true)?;
         let range = Bounds::closed(range_low.clone(), range_high.clone()).to_expr(value)?;
+        // Funksjonen er én-til-én og kontinuerlig på `[a, b]`, så verdien i en ende er minste
+        // eller største verdi (D372: en avtakende funksjon bytter side). Den utelatte endens verdi
+        // blir en åpen ende av verdimengden.
+        let at = |end: &Expr| substitute(body, &[(var.to_owned(), end.clone())]);
+        let ends = [at(&low.value), at(&high.value)];
+        let equal =
+            |a: &Expr, b: &Expr| piecewise::exact_order(a, b) == Some(std::cmp::Ordering::Equal);
+        let mut shown = Bounds::closed(range_low.clone(), range_high.clone());
+        for (end, excluded) in ends.iter().zip(open) {
+            if !excluded {
+                continue;
+            }
+            match (&mut shown.lower, &mut shown.upper) {
+                (Some(l), _) if equal(end, &range_low) => l.closed = false,
+                (_, Some(h)) if equal(end, &range_high) => h.closed = false,
+                _ => return None,
+            }
+        }
+        let shown = shown.to_expr(value)?;
         let solve = Expr::call(
             name,
             vec![
@@ -248,8 +276,6 @@ impl Evaluator<'_> {
         );
         let answer = self.walk(&solve, bound, keep, depth).ok()?;
         let parts = solutions(&answer, var)?;
-        let equal =
-            |a: &Expr, b: &Expr| piecewise::exact_order(a, b) == Some(std::cmp::Ordering::Equal);
         let middle = Expr::binary(
             BinaryOp::Div,
             Expr::binary(BinaryOp::Add, range_low.clone(), range_high.clone()),
@@ -309,7 +335,7 @@ impl Evaluator<'_> {
                 continue;
             };
             if equal(&g_low, &low.value) && equal(&g_high, &high.value) {
-                return Some((g, Some(range)));
+                return Some((g, Some(shown)));
             }
         }
         None

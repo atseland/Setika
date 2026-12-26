@@ -763,7 +763,6 @@ fn the_inverse_of_a_function_lives_on_the_range() {
         (&["f(x) := x^2", "Invers(f)"], "ERR fn.notOneToOne"),
         (&["f(x) := abs(x)", "Invers(f)"], "ERR fn.notOneToOne"),
         // Kan ikke avgjøres sikkert: en feil, aldri en gjetning.
-        (&["f(x) := x^2, 0 < x <= 2", "Invers(f)"], "ERR fn.inverseUnknown"),
         (&["f(x) := tan(x)", "Invers(f)"], "ERR fn.inverseUnknown"),
         (&["f(x) := sin(x)", "Invers(f)"], "ERR fn.inverseUnknown"),
         (&["f(x, y) := x + y", "Invers(f)"], "ERR fn.notOneVariable"),
@@ -795,6 +794,25 @@ fn the_inverse_on_a_closed_interval_picks_the_proven_branch() {
         (&["f(x) := x^2, 0 <= x <= 1", "g(x) := Invers(f)", "Invers(g)"], "x^2, 0 <= x <= 1"),
         (&["f(x) := x^2, -1 <= x <= 1", "Invers(f)"], "ERR fn.inverseUnknown"),
         (&["f(x) := x^2 - 2x, 0 <= x <= 3", "Invers(f)"], "ERR fn.inverseUnknown"),
+    ]);
+}
+
+/// #164: en åpen ende der funksjonen er definert, bevises som den lukkede, og verdien i enden står
+/// utenfor verdimengden, på riktig side for en avtakende funksjon (D372). Er funksjonen ikke
+/// definert i den åpne enden, eller er enden uendelig, står feilen.
+#[test]
+fn the_inverse_on_an_interval_with_an_open_end_leaves_out_its_value() {
+    all(&[
+        (&["f(x) := x^2, 0 < x <= 1", "Invers(f)"], "sqrt(x), 0 < x <= 1"),
+        (&["f(x) := x^2, 0 < x <= 1", "Invers(f(x))"], "sqrt(x), 0 < x <= 1"),
+        (&["f(x) := x^2, 0 < x <= 2", "Invers(f)"], "sqrt(x), 0 < x <= 4"),
+        (&["f(x) := x^2, 0 <= x < 1", "Invers(f)"], "sqrt(x), 0 <= x < 1"),
+        (&["f(x) := x^2, 0 < x < 1", "Invers(f)"], "sqrt(x), 0 < x < 1"),
+        (&["f(x) := 2 - x, 0 < x <= 1", "Invers(f)"], "2 - x, 1 <= x < 2"),
+        (&["f(x) := 1/x, 1 < x <= 2", "Invers(f)"], "1/x, 1/2 <= x < 1"),
+        (&["f(x) := sqrt(x), -1 < x <= 4", "Invers(f)"], "ERR fn.inverseUnknown"),
+        (&["f(x) := x^2, x > 0", "Invers(f)"], "ERR fn.inverseUnknown"),
+        (&["f(x) := x^2, -1 < x <= 1", "Invers(f)"], "ERR fn.inverseUnknown"),
     ]);
 }
 
