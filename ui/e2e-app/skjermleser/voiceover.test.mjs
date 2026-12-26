@@ -23,14 +23,64 @@ let sr;
 /** Antall CAS-rader (den siste er inntastingsraden). */
 const rowCount = () => b.execute(() => document.querySelectorAll("[data-cas-row]").length);
 
-/** Tøm loggen (F5), gjør handlingen, og la VoiceOver lese. Loggen tømmes før HVER handling. */
-async function act(action) {
+/** CAS-raden som har fokus, eller `null`. */
+const activeRow = () =>
+  b.execute(() => {
+    const row = document.activeElement?.getAttribute("data-cas-row");
+    return row ? Number(row) : null;
+  });
+
+/** Handlingen `hear` gjør om når et annet vindu tok VoiceOver, eller `undefined` når den ikke kan. */
+let redo;
+
+/**
+ * Tøm loggen (F5), gjør handlingen, og la VoiceOver lese. Loggen tømmes før HVER handling. Startet
+ * handlingen i en CAS-rad, kan den gjøres om fra samme rad (`again` når den ikke er det).
+ */
+async function act(action, again) {
   sr.clear();
+  const start = again ? null : await activeRow();
+  redo =
+    again ??
+    (start === null
+      ? undefined
+      : async () => {
+          await b.execute(() => document.activeElement?.blur());
+          await casFocus(b, start);
+          sr.clear();
+          await action();
+        });
   await action();
 }
 
 /** Gi rad `row` fokus og la VoiceOver lese den. */
-const focusRow = (row) => act(() => casFocus(b, row));
+const focusRow = (row) =>
+  act(
+    () => casFocus(b, row),
+    async () => {
+      await b.execute(() => document.activeElement?.blur());
+      sr.clear();
+      await casFocus(b, row);
+    },
+  );
+
+/**
+ * `sr.heard`, men tok et annet vindu VoiceOver (et systemvindu, #170), gjøres handlingen om med appen
+ * fremst, høyst to ganger. Det som ble sagt i det andre vinduet, teller aldri.
+ */
+async function hear(pattern, options) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await sr.heard(pattern, options);
+    } catch (error) {
+      if (attempt === 3 || !redo || !sr.interrupted(app.pid)) throw error;
+      console.log(`# et annet vindu tok VoiceOver, forsøk ${attempt} gjøres om:\n${error.message}`);
+      bringToFront(app.pid);
+      await sleep(1500);
+      await redo();
+    }
+  }
+}
 
 /** Fyll rad `row` ferdig og trykk Enter. Fyllingen tømmer loggen først, så bare svaret teller. */
 async function enterRow(row, text) {
@@ -76,7 +126,7 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
       await b.execute(() => document.activeElement?.blur());
       await focusRow(1);
       try {
-        await sr.heard(/CAS-inntasting for rad 1/, { timeout: attempt < 3 ? 6000 : 15_000 });
+        await hear(/CAS-inntasting for rad 1/, { timeout: attempt < 3 ? 6000 : 15_000 });
         // B2 (KR7): MathLives SSML-merker skal ikke stå i navnet (NVDA leste dem 2026-12-19).
         assert.deepEqual(
           sr.log().filter((text) => /<mark|mark name/.test(text)),
@@ -96,7 +146,7 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
   it("leser tastaturhjelpen som beskrivelse av CAS-feltet", async () => {
     await b.execute(() => document.activeElement?.blur());
     await focusRow(1);
-    await sr.heard(/Enter regner ut/, { timeout: 20_000, what: "tastaturhjelpen" });
+    await hear(/Enter regner ut/, { timeout: 20_000, what: "tastaturhjelpen" });
   });
 
   it("leser svaret på en rad som tastes inn", async () => {
@@ -104,19 +154,19 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     // Tegn for tegn; svaret høres etter Enter, og loggen tømmes rett før Enter.
     await b.keys(["2", "+", "3"]);
     await act(() => b.keys("Enter"));
-    await sr.heard(/Rad 1: 5\b/);
+    await hear(/Rad 1: 5\b/);
   });
 
   it("leser en brøk som teller og nevner", async () => {
     await enterRow(2, "1/3 + 1/4");
-    await sr.heard(/Rad 2: brøk: teller 7, nevner 12/);
+    await hear(/Rad 2: brøk: teller 7, nevner 12/);
   });
 
   // Et omtrentlig svar leses «er omtrent lik» (E66, W26) med tallet slik det vises: tre desimaler
   // som standard (W22). Skilletegnet følger desimalvisningen, så begge godtas.
   it("leser et omtrentlig svar (desimaltall)", async () => {
     await enterRow(3, "Solve(x^3 + x = 1)");
-    const said = await sr.heard(/Rad 3:.*omtrent lik 0[.,]682\b/);
+    const said = await hear(/Rad 3:.*omtrent lik 0[.,]682\b/);
     assert.doesNotMatch(said, /undefined|NaN/);
   });
 
@@ -126,11 +176,11 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     const rows = await rowCount();
     await focusRow(rows);
     await act(() => b.keys("ArrowUp"));
-    await sr.heard(new RegExp(`CAS-inntasting for rad ${rows - 1}\\b`));
+    await hear(new RegExp(`CAS-inntasting for rad ${rows - 1}\\b`));
     await act(() => b.keys("ArrowUp"));
-    await sr.heard(new RegExp(`CAS-inntasting for rad ${rows - 2}\\b`));
-    await sr.heard(/en tredje pluss en fjerde/, { what: "inntastingen i feltets verdi" });
-    await sr.heard(/Rad 2: er lik brøk: teller 7, nevner 12/);
+    await hear(new RegExp(`CAS-inntasting for rad ${rows - 2}\\b`));
+    await hear(/en tredje pluss en fjerde/, { what: "inntastingen i feltets verdi" });
+    await hear(/Rad 2: er lik brøk: teller 7, nevner 12/);
     await sleep(1500);
     const log = sr.log();
     assert.equal(
@@ -140,7 +190,7 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     );
     assert.equal(log.filter((text) => /teller 7, nevner 12/.test(text)).length, 1, log.join(" | "));
     await act(() => b.keys("ArrowDown"));
-    await sr.heard(new RegExp(`CAS-inntasting for rad ${rows - 1}\\b`));
+    await hear(new RegExp(`CAS-inntasting for rad ${rows - 1}\\b`));
   });
 
   // Sjekklisten: dialogens tittel leses, og Escape gir fokus tilbake.
@@ -165,7 +215,7 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     );
     // Loggen ble tømt før klikket, så menyvalget kan stå i den. Det teller ikke (E135): setningen
     // med «Innstillinger» må være en annen enn den VoiceOver leser for et menyvalg.
-    await sr.heard(/^(?!.*(menyvalg|menu item|⌘|kommando)).*Innstillinger/i, {
+    await hear(/^(?!.*(menyvalg|menu item|⌘|kommando)).*Innstillinger/i, {
       what: "dialogtittelen (ikke menyvalget)",
     });
     await act(() => b.keys("Escape"));
@@ -188,7 +238,7 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
   it("leser en feilmelding når raden ikke kan regnes ut", async () => {
     const row = await rowCount();
     await enterRow(row, "1/0");
-    await sr.heard(new RegExp(`Rad ${row}: (Uttrykket er ikke|Ikke) definert`));
+    await hear(new RegExp(`Rad ${row}: (Uttrykket er ikke|Ikke) definert`));
   });
 
   // E74 (4): tilbudet om glidere står i raden og leses med svaret.
@@ -196,20 +246,20 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
   it("leser løsningene av Løs(x^2 = 4)", async () => {
     const row = await rowCount();
     await enterRow(row, "Løs(x^2 = 4)");
-    await sr.heard(new RegExp(`Rad ${row}:.*x er lik minus 2.*x er lik 2`), { what: "løsningene" });
+    await hear(new RegExp(`Rad ${row}:.*x er lik minus 2.*x er lik 2`), { what: "løsningene" });
   });
 
   it("leser tilbudet om glidere", async () => {
     const row = await rowCount();
     await enterRow(row, "f(x) := a x");
-    await sr.heard(new RegExp(`Rad ${row}: .*Lag glider a`));
+    await hear(new RegExp(`Rad ${row}: .*Lag glider a`));
   });
 
   // Q38: merknaden under svaret leses med, her om tallet i standardform.
   it("leser hintet i en CAS-rad", async () => {
     const row = await rowCount();
     await enterRow(row, "2e-1");
-    await sr.heard(new RegExp(`Rad ${row}: .*e-notasjon er en tierpotens`));
+    await hear(new RegExp(`Rad ${row}: .*e-notasjon er en tierpotens`));
   });
 
   it("leser deloppgaven når markøren kommer til raden etter et deloppgavemerke", async () => {
@@ -218,7 +268,7 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     // Fokus står nå i inntastingsraden under merket; pil opp går til merket.
     await focusRow(marker + 1);
     await act(() => b.keys("ArrowUp"));
-    await sr.heard(/Deloppgave a\)/, { what: "«Deloppgave a)»" });
+    await hear(/Deloppgave a\)/, { what: "«Deloppgave a)»" });
   });
 
   // E74 (2): forslaget som velges med piltastene i fullføringslisten, leses der fokus er.
@@ -232,7 +282,7 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     );
     await act(() => b.keys("ArrowDown"));
     const escaped = second.slice(0, 6).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    await sr.heard(new RegExp(escaped), { what: `forslaget «${second}»` });
+    await hear(new RegExp(escaped), { what: `forslaget «${second}»` });
     await b.keys("Escape");
     await casSet(b, row, "");
   });
@@ -242,14 +292,14 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
   it("leser svaret når en ny funksjon regnes ut", async () => {
     const row = await rowCount();
     await enterRow(row, "q(x) = x^2 - 3");
-    const said = await sr.heard(new RegExp(`Rad ${row}:`), { what: "svaret på raden" });
+    const said = await hear(new RegExp(`Rad ${row}:`), { what: "svaret på raden" });
     console.log(`# VoiceOver sa: ${said}`);
   });
 
   // Sjekklisten (#22): teller, nevner og rot er til å skille i det som leses.
   it("skiller teller og nevner i en funksjon", async () => {
     await enterRow(await rowCount(), "g(x) = (x + 1)/(x - 2)");
-    const fraction = await sr.heard(/teller.*nevner/, { what: "teller og nevner" });
+    const fraction = await hear(/teller.*nevner/, { what: "teller og nevner" });
     console.log(`# VoiceOver sa: ${fraction}`);
   });
 
@@ -257,7 +307,7 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
   // som `sqrt(x) + 1`.
   it("leser hvor roten slutter i svaret på en rad", async () => {
     await enterRow(await rowCount(), "h(x) = sqrt(x + 1)");
-    const root = await sr.heard(/kvadratroten av/, { what: "roten" });
+    const root = await hear(/kvadratroten av/, { what: "roten" });
     console.log(`# VoiceOver sa: ${root}`);
     assert.match(root, /kvadratroten av x pluss 1,? slutt rot/);
   });
@@ -339,9 +389,9 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     };
     const row = await rowCount();
     await enterRow(row, "123456.789*2");
-    await sr.heard(new RegExp(`Rad ${row}:.*2[.,]47`), { what: "svaret i standardform" });
+    await hear(new RegExp(`Rad ${row}:.*2[.,]47`), { what: "svaret i standardform" });
     await rounding("decimals", 3);
-    const said = await sr.heard(new RegExp(`Rad ${row}:.*246913[.,]578`), {
+    const said = await hear(new RegExp(`Rad ${row}:.*246913[.,]578`), {
       timeout: 15_000,
       what: "raden lest på nytt med tre desimaler",
     });
@@ -357,7 +407,7 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
       await b.execute(() => document.activeElement?.blur());
       await focusRow(1);
       try {
-        await sr.heard(/kvadratroten av x slutt rot pluss 1/, {
+        await hear(/kvadratroten av x slutt rot pluss 1/, {
           timeout: 8000,
           what: "formelen på bokmål",
         });

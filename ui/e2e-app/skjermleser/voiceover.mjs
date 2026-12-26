@@ -69,6 +69,29 @@ function explain(error, step) {
   return wrapped;
 }
 
+/**
+ * Det VoiceOver sier om systemet, ikke om appen: et vindu som dukker opp (et varsel, en dialog fra et
+ * annet program) og tar VoiceOver-markøren (#170). Slike setninger teller ikke som lest.
+ */
+const SYSTEM_PHRASE = /^system has new window$/i;
+
+/** PID-en til programmet som er fremst nå, eller `undefined` når System Events ikke svarer. */
+function frontPid() {
+  try {
+    const out = execFileSync(
+      "osascript",
+      [
+        "-e",
+        'tell application "System Events" to unix id of first process whose frontmost is true',
+      ],
+      { timeout: 10_000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+    );
+    return Number(out.trim());
+  } catch {
+    return undefined;
+  }
+}
+
 /** Gjør programmet med denne pid-en til det fremste, så VoiceOver og tastene går dit. */
 export function bringToFront(pid) {
   try {
@@ -162,8 +185,19 @@ class VoiceOver {
     this.entries = [];
   }
 
+  /** Det som er sagt siden `clear()`, uten VoiceOvers meldinger om systemet. */
   log() {
-    return this.entries.map((entry) => entry.text);
+    return this.entries.map((entry) => entry.text).filter((text) => !SYSTEM_PHRASE.test(text));
+  }
+
+  /**
+   * Tok et annet vindu VoiceOver siden `clear()`? Da meldte VoiceOver et nytt systemvindu, eller
+   * programmet med `pid` er ikke fremst lenger, og det appen sa, nådde ikke VoiceOver (#170).
+   */
+  interrupted(pid) {
+    if (this.entries.some((entry) => SYSTEM_PHRASE.test(entry.text))) return true;
+    const front = frontPid();
+    return front !== undefined && front !== Number(pid);
   }
 
   async itemText() {
@@ -186,7 +220,7 @@ class VoiceOver {
       if (hit) return hit;
       await sleep(100);
     } while (Date.now() < deadline);
-    const log = this.log();
+    const log = this.entries.map((entry) => entry.text);
     throw new Error(
       `VoiceOver sa ikke ${what} innen ${timeout} ms.\n  Sagt siden forrige tømming (${log.length}):\n    ${
         log.slice(-8).join("\n    ") || "(ingenting)"
