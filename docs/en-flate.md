@@ -242,7 +242,10 @@ Orkestratorens valg:
 - **Et navngitt objekt i regning (#176, orkestratorens valg 2026-12-26):** navnet gir det
   definisjonsraden viste, eller en feil. `s = Linjestykke(A, B)` og en bue er lengden: `s + 1` gir
   6, eksakt der lengden er eksakt (D53), og i geometrikommandoer (`Midtpunkt(s)`) er `s`
-  linjestykket. En sirkel eller linje laget med en kommando eller et verktøy er likningen
+  linjestykket. En lengde uten eksakt form er figurens tall med alle sifrene, og radene som
+  bruker navnet, står med ≈. En vinkel fra `Vinkel` er vinkelen i vinkelmålet appen står i
+  (antall grader i gradmodus, radianer ellers), eksakt bare for et helt antall grader. En sirkel
+  eller linje laget med en kommando eller et verktøy er likningen
   (`k + 1` gir `cas.notRelation`). En mangekant, stråle eller annen figur uten ett tall gir
   `fn.unusable`; appen velger aldri areal eller omkrets for eleven (D368), og `Areal(m)` står
   som før. `x(N)` der `N` står for alle løsningene (en periodisk funksjon), gir

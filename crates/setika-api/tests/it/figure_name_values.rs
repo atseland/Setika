@@ -216,6 +216,11 @@ fn a_named_angle_is_its_value_in_the_angle_unit() {
     put(&mut s, "C = (1, 0)");
     assert_eq!(lines(&put(&mut s, "u := Vinkel(B, A, C)")), [(Gives, "u ≈ 53.13°".into())]);
     assert_eq!(lines(&put(&mut s, "u + 1")), [(Approx, "54.13".into())]);
+    // En vinkel skrevet med tall er tallet eleven skrev, eksakt som før.
+    let mut s = session(AngleUnit::Degrees);
+    put(&mut s, "a := 30°");
+    assert_eq!(lines(&put(&mut s, "2a")), [(Equals, "60°".into())]);
+    assert_eq!(lines(&put(&mut s, "sin(a)")), [(Equals, "1/2".into())]);
     // Vinkelen følger et flyttet punkt.
     let mut s = session(AngleUnit::Degrees);
     put(&mut s, "v = Vinkel(B, A, (1, 0))");
