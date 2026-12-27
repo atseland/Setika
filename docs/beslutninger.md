@@ -2,7 +2,7 @@
 
 Fila sier hva eieren har bestemt om hvordan Setika skal oppføre seg. Et valg som står her, er tatt, og bare eieren kan endre det. Søk her før du spør.
 Endres et valg, skrives raden om i samme commit som endringen. Det legges ingen ny rad med «ERSTATTER», og historikken står i git.
-Et nytt valg får neste ledige D-nummer, nå D383. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
+Et nytt valg får neste ledige D-nummer, nå D384. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
 Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begynner med `e6019582:`, er en fil eller linje slik den var på den commiten (`git show e6019582:docs/…`); fila er slettet eller skrevet om siden. Sier kildene forskjellige ting om et valg, tas motstriden med eieren.
 
 ## Produkt og teknikk
@@ -305,7 +305,7 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | D235 | 2026-12-10 | Q8: Windows-appen bygges i GitHub Actions og testes i Windows 11-VM-en på hermes (ui/e2e-app). | docs/TESTING.md «Valg og hvem som tok dem» (Q8) |  |
 | D238 | 2026-12-08 | A9: designkildene ligger i det offentlige repoet. | e6019582:docs/design/AVVIK.md:90 |  |
 | D239 | ? | Safe Exam Browser startes aldri på macen (kiosk-modus tar over maskinen). | AGENTS.md «Det som aldri forhandles» |  |
-| D240 | ? | Endres CSP-en i `tauri.conf.json`, må Caddyfile i Math-RAG endres og rulles ut først. | eierens lokale oppsett («Push og utrulling») |  |
+| D240 | ? | Endres CSP-en i `tauri.conf.json`, må `oppsett/nettsteder/setika.caddy` i inngang-repoet endres og rulles ut først. | eierens lokale oppsett («Push og utrulling») |  |
 | D241 | ? | Q7: appen skal støtte Windows og macOS ved lansering. | docs/TESTING.md «Valg og hvem som tok dem» (Q7) |  |
 
 ### Design og UI

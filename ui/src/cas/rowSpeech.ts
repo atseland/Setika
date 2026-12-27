@@ -1,7 +1,6 @@
 // Hva en CAS-rad sier til skjermleseren (B29): svaret slik det leses og merknadene under det.
 // Selve ordene for matematikken lages i Rust (`a11y_speech`, `a11y_row`). Ren modul uten DOM, så
 // den testes i node (`ui/unit/row-speech.test.ts`).
-import { shownApproximate } from "./approximate";
 import type { CasRow, ResultSign } from "../backend/api";
 import type { Key } from "../i18n";
 import type { EngineError, ObjectDto } from "../generated/dto";
@@ -12,7 +11,7 @@ export interface SpokenLine {
   sign: ResultSign;
 }
 
-/** Svaret slik det leses: hele svaret og hver ekstra `≈`-linje. `verdict` er «sann»/«usann». */
+/** Svaret slik det leses: alle svarlinjene, så hvert punkt i raden blir hørt (D383). `verdict` er «sann»/«usann». */
 export function answerLines(
   row: Pick<CasRow, "output" | "result">,
   verdict?: string,
@@ -25,10 +24,7 @@ export function answerLines(
     : { text: row.output.text, sign };
   return [
     answer,
-    ...row.result
-      .slice(1)
-      .filter(shownApproximate)
-      .map((line) => ({ text: line.value.text, sign: line.sign })),
+    ...row.result.slice(1).map((line) => ({ text: line.value.text, sign: line.sign })),
   ];
 }
 

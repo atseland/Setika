@@ -29,7 +29,6 @@ Du tegner $f(x) = x^2 - 4x$ bare for $0 \le x \le 5$.
 
    ```cas
    Nullpunkt(f)
-   → x = 0 ∨ x = 4
    → A = (0, 0)
    → B = (4, 0)
    Ekstremalpunkt(f)

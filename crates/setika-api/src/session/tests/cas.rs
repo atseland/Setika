@@ -532,11 +532,7 @@ fn remembered_rows_follow_every_change() {
             SymbolicCas::default(),
         );
         let form = setika_doc::AnswerForm::Exact;
-        let mut fresh: Vec<_> = crate::cas::rows::evaluate(&rows, c, &cas, form)
-            .into_iter()
-            .map(std::sync::Arc::new)
-            .collect();
-        let mut names = crate::cas::names::Names::default();
+        let (mut fresh, mut names) = crate::cas::rows::evaluate_fresh(&rows, c, &cas, form);
         rows::shown_rows(&mut fresh, &rows, c, &cas, form, &mut names, None);
         let fresh: Vec<_> = fresh.into_iter().map(std::sync::Arc::unwrap_or_clone).collect();
         assert_eq!(remembered, fresh);

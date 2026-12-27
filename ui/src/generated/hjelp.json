@@ -1455,7 +1455,7 @@
       "description": "Finner nullpunktene til en funksjon.",
       "examples": [
         {
-          "answer": "→ x = -2 ∨ x = 2\n→ A = (-2, 0)\n→ B = (2, 0)",
+          "answer": "→ A = (-2, 0)\n→ B = (2, 0)",
           "fields": [
             "cas"
           ],
@@ -1466,11 +1466,6 @@
           ],
           "shown": {
             "answer": [
-              {
-                "latex": "x = {-2} \\lor x = 2",
-                "sign": "→",
-                "text": "x = -2 ∨ x = 2"
-              },
               {
                 "latex": "A = ({-2}, 0)",
                 "sign": "→",
@@ -1508,7 +1503,7 @@
           }
         },
         {
-          "answer": "→ x = -2 ∨ x = 2\n→ N = (-2, 0)\n→ A = (2, 0)",
+          "answer": "→ N = (-2, 0)\n→ A = (2, 0)",
           "fields": [
             "cas"
           ],
@@ -1519,11 +1514,6 @@
           ],
           "shown": {
             "answer": [
-              {
-                "latex": "x = {-2} \\lor x = 2",
-                "sign": "→",
-                "text": "x = -2 ∨ x = 2"
-              },
               {
                 "latex": "N = ({-2}, 0)",
                 "sign": "→",
@@ -1699,7 +1689,7 @@
           }
         },
         {
-          "answer": "= {(-1, 2)}\n→ T = (-1, 2)",
+          "answer": "→ T = (-1, 2)",
           "fields": [
             "cas"
           ],
@@ -1710,11 +1700,6 @@
           ],
           "shown": {
             "answer": [
-              {
-                "latex": "\\{({-1}, 2)\\}",
-                "sign": "=",
-                "text": "{(-1, 2)}"
-              },
               {
                 "latex": "T = ({-1}, 2)",
                 "sign": "→",
@@ -1798,7 +1783,7 @@
           }
         },
         {
-          "answer": "= {(1, -2)}\n→ B = (1, -2)",
+          "answer": "→ B = (1, -2)",
           "fields": [
             "cas"
           ],
@@ -1809,11 +1794,6 @@
           ],
           "shown": {
             "answer": [
-              {
-                "latex": "\\{(1, {-2})\\}",
-                "sign": "=",
-                "text": "{(1, -2)}"
-              },
               {
                 "latex": "B = (1, {-2})",
                 "sign": "→",
@@ -1897,7 +1877,7 @@
           }
         },
         {
-          "answer": "= {(0, 1)}\n→ T = (0, 1)",
+          "answer": "→ T = (0, 1)",
           "fields": [
             "cas"
           ],
@@ -1908,11 +1888,6 @@
           ],
           "shown": {
             "answer": [
-              {
-                "latex": "\\{(0, 1)\\}",
-                "sign": "=",
-                "text": "{(0, 1)}"
-              },
               {
                 "latex": "T = (0, 1)",
                 "sign": "→",
@@ -1974,7 +1949,7 @@
           }
         },
         {
-          "answer": "= {(0, 0)}\n→ V = (0, 0)",
+          "answer": "→ V = (0, 0)",
           "fields": [
             "cas"
           ],
@@ -1985,11 +1960,6 @@
           ],
           "shown": {
             "answer": [
-              {
-                "latex": "\\{(0, 0)\\}",
-                "sign": "=",
-                "text": "{(0, 0)}"
-              },
               {
                 "latex": "V = (0, 0)",
                 "sign": "→",
@@ -8999,7 +8969,7 @@
       "description": "En regulær mangekant med en gitt side.",
       "examples": [
         {
-          "answer": "→ C = (6 - sqrt(3), 3 + 2*sqrt(3))\n→ C ≈ (4.268, 6.464)\n→ D = (4 - 2*sqrt(3), 2 + 4*sqrt(3))\n→ D ≈ (0.536, 8.928)\n→ E = (-2*sqrt(3), 4*sqrt(3))\n→ E ≈ (-3.464, 6.928)\n→ F = (-2 - sqrt(3), 2*sqrt(3) - 1)\n→ F ≈ (-3.732, 2.464)",
+          "answer": "→ C = (6 - sqrt(3), 3 + 2*sqrt(3))\n→ D = (4 - 2*sqrt(3), 2 + 4*sqrt(3))\n→ E = (-2*sqrt(3), 4*sqrt(3))\n→ F = (-2 - sqrt(3), 2*sqrt(3) - 1)",
           "fields": [
             "cas"
           ],
@@ -9017,19 +8987,9 @@
                 "text": "C = (6 - sqrt(3), 3 + 2*sqrt(3))"
               },
               {
-                "latex": "C \\approx (4.268, 6.464)",
-                "sign": "→",
-                "text": "C ≈ (4.268, 6.464)"
-              },
-              {
                 "latex": "D = (4 - 2 \\sqrt{3}, 2 + 4 \\sqrt{3})",
                 "sign": "→",
                 "text": "D = (4 - 2*sqrt(3), 2 + 4*sqrt(3))"
-              },
-              {
-                "latex": "D \\approx (0.536, 8.928)",
-                "sign": "→",
-                "text": "D ≈ (0.536, 8.928)"
               },
               {
                 "latex": "E = ({-2 \\sqrt{3}}, 4 \\sqrt{3})",
@@ -9037,19 +8997,9 @@
                 "text": "E = (-2*sqrt(3), 4*sqrt(3))"
               },
               {
-                "latex": "E \\approx ({-3.464}, 6.928)",
-                "sign": "→",
-                "text": "E ≈ (-3.464, 6.928)"
-              },
-              {
                 "latex": "F = ({-2 - \\sqrt{3}}, 2 \\sqrt{3} - 1)",
                 "sign": "→",
                 "text": "F = (-2 - sqrt(3), 2*sqrt(3) - 1)"
-              },
-              {
-                "latex": "F \\approx ({-3.732}, 2.464)",
-                "sign": "→",
-                "text": "F ≈ (-3.732, 2.464)"
               }
             ],
             "error": null,
@@ -9992,7 +9942,7 @@
           }
         },
         {
-          "answer": "→ A = (-1 - sqrt(7), 1/2 - sqrt(7)/2)\n→ A ≈ (-3.646, -0.823)\n→ B = (sqrt(7) - 1, 1/2 + sqrt(7)/2)\n→ B ≈ (1.646, 1.823)",
+          "answer": "→ A = (-1 - sqrt(7), 1/2 - sqrt(7)/2)\n→ B = (sqrt(7) - 1, 1/2 + sqrt(7)/2)",
           "fields": [
             "cas"
           ],
@@ -10009,19 +9959,9 @@
                 "text": "A = (-1 - sqrt(7), 1/2 - sqrt(7)/2)"
               },
               {
-                "latex": "A \\approx ({-3.646}, {-0.823})",
-                "sign": "→",
-                "text": "A ≈ (-3.646, -0.823)"
-              },
-              {
                 "latex": "B = \\left(\\sqrt{7} - 1, \\frac{1}{2} + \\frac{\\sqrt{7}}{2}\\right)",
                 "sign": "→",
                 "text": "B = (sqrt(7) - 1, 1/2 + sqrt(7)/2)"
-              },
-              {
-                "latex": "B \\approx (1.646, 1.823)",
-                "sign": "→",
-                "text": "B ≈ (1.646, 1.823)"
               }
             ],
             "error": null,
@@ -14356,11 +14296,6 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "x = 0 \\lor x = 3",
-                  "sign": "→",
-                  "text": "x = 0 ∨ x = 3"
-                },
-                {
                   "latex": "A = (0, 0)",
                   "sign": "→",
                   "text": "A = (0, 0)"
@@ -15144,11 +15079,6 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\{(1, 4)\\}",
-                  "sign": "=",
-                  "text": "{(1, 4)}"
-                },
-                {
                   "latex": "T = (1, 4)",
                   "sign": "→",
                   "text": "T = (1, 4)"
@@ -15179,11 +15109,6 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\{(3, 0)\\}",
-                  "sign": "=",
-                  "text": "{(3, 0)}"
-                },
-                {
                   "latex": "C = (3, 0)",
                   "sign": "→",
                   "text": "C = (3, 0)"
@@ -15200,11 +15125,6 @@
             "input": "V = Vendepunkt(f)",
             "shown": {
               "answer": [
-                {
-                  "latex": "\\{(2, 2)\\}",
-                  "sign": "=",
-                  "text": "{(2, 2)}"
-                },
                 {
                   "latex": "V = (2, 2)",
                   "sign": "→",
@@ -15906,11 +15826,6 @@
             "input": "Nullpunkt(f)",
             "shown": {
               "answer": [
-                {
-                  "latex": "x = 0 \\lor x = 4",
-                  "sign": "→",
-                  "text": "x = 0 ∨ x = 4"
-                },
                 {
                   "latex": "A = (0, 0)",
                   "sign": "→",
@@ -16706,11 +16621,6 @@
                   "latex": "C = (\\sqrt{5}, 0)",
                   "sign": "→",
                   "text": "C = (sqrt(5), 0)"
-                },
-                {
-                  "latex": "C \\approx (2.236, 0)",
-                  "sign": "→",
-                  "text": "C ≈ (2.236, 0)"
                 }
               ],
               "error": null,
@@ -17604,19 +17514,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "x = {-\\sqrt{3}} \\lor x = 0 \\lor x = \\sqrt{3}",
-                  "sign": "→",
-                  "text": "x = -sqrt(3) ∨ x = 0 ∨ x = sqrt(3)"
-                },
-                {
                   "latex": "A = ({-\\sqrt{3}}, 0)",
                   "sign": "→",
                   "text": "A = (-sqrt(3), 0)"
-                },
-                {
-                  "latex": "A \\approx ({-1.732}, 0)",
-                  "sign": "→",
-                  "text": "A ≈ (-1.732, 0)"
                 },
                 {
                   "latex": "B = (0, 0)",
@@ -17627,11 +17527,6 @@
                   "latex": "C = (\\sqrt{3}, 0)",
                   "sign": "→",
                   "text": "C = (sqrt(3), 0)"
-                },
-                {
-                  "latex": "C \\approx (1.732, 0)",
-                  "sign": "→",
-                  "text": "C ≈ (1.732, 0)"
                 }
               ],
               "error": null,
@@ -20125,19 +20020,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "x = {-\\sqrt{3}} \\lor x = 0 \\lor x = \\sqrt{3}",
-                  "sign": "→",
-                  "text": "x = -sqrt(3) ∨ x = 0 ∨ x = sqrt(3)"
-                },
-                {
                   "latex": "A = ({-\\sqrt{3}}, 0)",
                   "sign": "→",
                   "text": "A = (-sqrt(3), 0)"
-                },
-                {
-                  "latex": "A \\approx ({-1.732}, 0)",
-                  "sign": "→",
-                  "text": "A ≈ (-1.732, 0)"
                 },
                 {
                   "latex": "B = (0, 0)",
@@ -20148,11 +20033,6 @@
                   "latex": "C = (\\sqrt{3}, 0)",
                   "sign": "→",
                   "text": "C = (sqrt(3), 0)"
-                },
-                {
-                  "latex": "C \\approx (1.732, 0)",
-                  "sign": "→",
-                  "text": "C ≈ (1.732, 0)"
                 }
               ],
               "error": null,
@@ -20189,11 +20069,6 @@
             "input": "Vendepunkt(f)",
             "shown": {
               "answer": [
-                {
-                  "latex": "\\{(0, 0)\\}",
-                  "sign": "=",
-                  "text": "{(0, 0)}"
-                },
                 {
                   "latex": "F = (0, 0)",
                   "sign": "→",

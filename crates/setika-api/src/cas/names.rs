@@ -9,6 +9,8 @@
 //!
 //! Punktene `Skjæring`, `Nullpunkt` og `Ekstremalpunkt` lager, får eksakt verdi fra `cas/points.rs`
 //! når motoren kan gi den (ellers ≈). Det gjelder også punktet raden har navnet på i inndataen.
+//! Hvert punkt har én linje, og punktene står i stedet for svarlinja når de sier det samme
+//! (D383, regelen eies av `cas/point_answer.rs`).
 //!
 //! Navnene legges på **etter** at radene er husket ([`name_rows`], kalt av `Session::rows_of`), ikke
 //! i utregningen: punktene en CAS-kommando tegner (`Nullpunkt(f)`) følger visningen, og den endrer
@@ -24,6 +26,7 @@ use setika_geo::{Construction, GeoObject, ObjectId, ObjectKind};
 
 use crate::cas::engine::SymbolicCas;
 use crate::cas::parts;
+use crate::cas::point_answer::{PointAnswer, Told};
 use crate::cas::points::{self, Found};
 
 use crate::cas::rows::{self, Above, Groups, Locals, Row, Start, follows_text};
@@ -39,6 +42,8 @@ pub(crate) struct Names {
     companions: Option<Vec<Vec<ObjectId>>>,
     /// Følger objektet raden viser, teksten ([`follows_text`])? `None`: ikke regnet ut.
     follows: Vec<Option<bool>>,
+    /// Løsningene i svaret til hver rad som finner punkter på en graf.
+    answers: Vec<Option<Arc<PointAnswer>>>,
     /// Hver rad med navn lagt på sist: raden før og etter, og objektene den viste.
     named: Vec<Option<Named>>,
     /// Objektene slik de var da `named` ble laget ([`rows::changed_since`]).
@@ -58,6 +63,7 @@ pub(crate) struct Names {
 #[derive(Debug, Clone)]
 struct Named {
     before: Arc<CasRowDto>,
+    answer: Option<Arc<PointAnswer>>,
     decimal_first: bool,
     objects: Vec<ObjectId>,
     after: Arc<CasRowDto>,
@@ -76,6 +82,7 @@ impl Names {
         Names {
             companions: None,
             follows,
+            answers: Vec::new(),
             named: self.named,
             seen: self.seen,
             seen_by: Vec::new(),
@@ -87,6 +94,11 @@ impl Names {
     /// Følgeobjektene gjennomgangen av radene alt har funnet.
     pub(crate) fn set_companions(&mut self, companions: Vec<Vec<ObjectId>>) {
         self.companions = Some(companions);
+    }
+
+    /// Løsningene gjennomgangen fant i svarene ([`PointAnswer`]).
+    pub(crate) fn set_answers(&mut self, answers: Vec<Option<Arc<PointAnswer>>>) {
+        self.answers = answers;
     }
 
     /// Det gjennomgangen startet med ([`Names::start`]).
@@ -195,13 +207,27 @@ pub(crate) fn name_rows(
             continue;
         }
         // Raden regnet numerisk (Ctrl/Cmd+Enter), eller svarformen er desimal: da gjelder
-        // desimalene også i punktlinjene.
+        // desimalene også i punktlinjene. Har svaret begge former, følger punktene formen det står i.
         let decimal_first = rows[index].mode == CasMode::Numeric
-            || (form == AnswerForm::Decimal) != rows[index].flipped;
+            || match dto.alternate {
+                true => dto.showing_decimal,
+                false => (form == AnswerForm::Decimal) != rows[index].flipped,
+            };
+        let answer = names.answers.get(index).cloned().flatten();
+        let row = NamedRow {
+            c,
+            cas,
+            saved: &rows[index],
+            main,
+            shown: &shown,
+            answer: answer.as_deref(),
+            decimal_first,
+        };
         let objects: Vec<ObjectId> = shown.iter().map(|o| o.id).collect();
         if let Some(named) = &names.named[index]
             && named.decimal_first == decimal_first
             && named.objects == objects
+            && named.answer == answer
             && !changed.contains(&main.id)
             && !objects.iter().any(|id| changed.contains(id))
             && (Arc::ptr_eq(&named.before, dto) || named.before == *dto)
@@ -209,7 +235,7 @@ pub(crate) fn name_rows(
             #[cfg(debug_assertions)]
             {
                 let mut fresh = (**dto).clone();
-                name_one(&mut fresh, &rows[index], c, cas, main, &shown, decimal_first);
+                name_one(&mut fresh, &row);
                 let json = |d: &CasRowDto| serde_json::to_string(d).unwrap_or_default();
                 assert_eq!(json(&named.after), json(&fresh), "rad {} med navn husket", index + 1);
             }
@@ -217,8 +243,9 @@ pub(crate) fn name_rows(
             continue;
         }
         let before = Arc::clone(dto);
-        name_one(Arc::make_mut(dto), &rows[index], c, cas, main, &shown, decimal_first);
-        names.named[index] = Some(Named { before, decimal_first, objects, after: Arc::clone(dto) });
+        name_one(Arc::make_mut(dto), &row);
+        names.named[index] =
+            Some(Named { before, answer, decimal_first, objects, after: Arc::clone(dto) });
     }
 }
 
@@ -227,24 +254,28 @@ pub(crate) fn name_rows(
 #[cfg(test)]
 thread_local!(pub(crate) static NAME_WALKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
 
-/// Legg navnene på rad `saved` (`dto`), som viser `main` og `shown`. Svaret kan da ha fått andre
-/// linjer, et navn eller en merknad, så knappen for svarformen regnes på nytt.
-fn name_one(
-    dto: &mut CasRowDto,
-    saved: &Row,
-    c: &Construction,
-    cas: &SymbolicCas,
-    main: &GeoObject,
-    shown: &[&GeoObject],
+/// En rad som får navnene lagt på: raden `saved`, som viser `main` og `shown`, løsningene i svaret,
+/// og om verdiene står med desimaler.
+struct NamedRow<'a> {
+    c: &'a Construction,
+    cas: &'a SymbolicCas,
+    saved: &'a Row,
+    main: &'a GeoObject,
+    shown: &'a [&'a GeoObject],
+    answer: Option<&'a PointAnswer>,
     decimal_first: bool,
-) {
-    name_lines(dto, saved, c, cas, main, shown, decimal_first);
-    equation_parts(dto, shown);
+}
+
+/// Legg navnene på raden (`dto`). Svaret kan da ha fått andre
+/// linjer, et navn eller en merknad, så knappen for svarformen regnes på nytt.
+fn name_one(dto: &mut CasRowDto, row: &NamedRow) {
+    name_lines(dto, row);
+    equation_parts(dto, row.shown);
     // Et svar med bare ≈ fra et objekt bygd på desimaltall eleven skrev, er tilnærmet av den
     // grunnen, som `Løs` med de samme tallene (#63).
     let from_decimals = !dto.result.is_empty()
         && dto.result.iter().all(|l| l.sign == ResultSign::Approx)
-        && rows::built_on_decimals(c, main.id);
+        && rows::built_on_decimals(row.c, row.main.id);
     let approximate = rows::form::from_inputs(dto.form.as_ref()) || from_decimals;
     dto.form = rows::form::of_row(dto, approximate);
 }
@@ -268,15 +299,8 @@ fn equation_parts(dto: &mut CasRowDto, shown: &[&GeoObject]) {
     }
 }
 
-fn name_lines(
-    dto: &mut CasRowDto,
-    saved: &Row,
-    c: &Construction,
-    cas: &SymbolicCas,
-    main: &GeoObject,
-    shown: &[&GeoObject],
-    decimal_first: bool,
-) {
+fn name_lines(dto: &mut CasRowDto, row: &NamedRow) {
+    let &NamedRow { c, cas, saved, main, shown, answer, decimal_first } = row;
     // Raden som gir navnet selv, viser ikke navnet på nytt. Unntaket er linjestykket og buen
     // (#104, #8): `s = Linjestykke(A, B)` svarer med lengden, som raden uten navn, og navnet er
     // lengden i regning (#176). Likeså vinkelen når raden ellers ikke viser noe
@@ -305,8 +329,40 @@ fn name_lines(
     // bare når raden ber om alle (R1).
     let mut found = points::solutions(c, main, shown);
     found.periodic &= asks_for_all(&saved.input);
-    let found = found.listed(shown.len());
-    name_row(dto, c, cas, main, found, &named, decimal_first);
+    let mut found = found.listed(shown.len());
+    let told = answer.map(|a| a.told_by(&mut found, shown)).unwrap_or_default();
+    // Alle løsningene er eksakte og står i raden, så ingen punkter kan mangle.
+    found.searched &= !told.complete;
+    let two_forms = shown.iter().any(|o| has_two_forms(c, cas, o, &found));
+    name_row(dto, row, found, told, &named);
+    // Knappen bytter punktene mellom eksakt og desimaltall også når raden ikke har noe annet svar
+    // (`Skjæring(f, g)`, D337).
+    if two_forms && !dto.alternate && !matches!(saved.mode, CasMode::Numeric | CasMode::Keep) {
+        dto.alternate = true;
+        dto.showing_decimal = decimal_first;
+    }
+}
+
+/// Har punktet en eksakt verdi som skrives annerledes med desimaltall?
+fn has_two_forms(c: &Construction, cas: &SymbolicCas, o: &GeoObject, found: &Found) -> bool {
+    matches!(o.kind, ObjectKind::Point | ObjectKind::Point3)
+        && exact_value(c, cas, o, found).is_some_and(|(value, _)| {
+            rows::decimal_form(value.clone()).is_none_or(|d| to_text(&d) != to_text(&value))
+        })
+}
+
+/// Den eksakte verdien til objektet, og hvor den ligger når den kommer fra motorens løsninger.
+fn exact_value(
+    c: &Construction,
+    cas: &SymbolicCas,
+    o: &GeoObject,
+    found: &Found,
+) -> Option<(Expr, Option<(f64, f64)>)> {
+    // Brennpunkt nr. 2 og de andre aksepunktene står eksakt som det første (#8 (d)).
+    found
+        .at(o)
+        .map(|e| (e.value.clone(), Some(e.at)))
+        .or_else(|| rows::plane_exact_value(c, o, cas).map(|value| (value, None)))
 }
 
 /// En linje skrevet som punkt pluss parameter ganger retning (`l := (1, 2, 3) + t*[1, 1, 1]`), som
@@ -409,15 +465,8 @@ fn shown_by<'c>(
         .collect()
 }
 
-fn name_row(
-    dto: &mut CasRowDto,
-    c: &Construction,
-    cas: &SymbolicCas,
-    main: &GeoObject,
-    found: Found,
-    named: &[&GeoObject],
-    decimal_first: bool,
-) {
+fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named: &[&GeoObject]) {
+    let &NamedRow { c, cas, main, shown, decimal_first, .. } = row;
     // Punktene som ikke finnes eksakt, står med ≈. Vises svaret med desimaler, står et eksakt punkt
     // med desimaler og → når ingen siffer er avrundet bort ([`point_lines`]). Om lista er komplett,
     // gjelder også i desimalform (E158).
@@ -435,9 +484,20 @@ fn name_row(
     // har regnet ut med flyttall, står med den av dem den ligger på (E100).
     let exact_lines = if decimal_first { Vec::new() } else { answer_equations(dto) };
     let lines_of = |o: &GeoObject| match exact_line(&exact_lines, o) {
-        Some(equation) => exact_first(c, cas, o, decimal_first, equation),
+        Some(equation) => exact_first(c, cas, o, decimal_first, equation, None),
         None => point_lines(c, cas, o, decimal_first, &exact),
     };
+    // Punktene sier alt svaret sier, og står i stedet for det (D383).
+    if told.replaces_answer {
+        // Punktet raden har navnet på, står først, også når andre rader har punkter samme sted.
+        let own = |o: &&&GeoObject| dto.defines.as_deref() == Some(o.name.as_str());
+        let ordered = shown.iter().filter(own).chain(shown.iter().filter(|o| !own(o)));
+        dto.result = ordered.flat_map(|o| lines_of(o)).collect();
+        dto.output = dto.result.first().map(|l| l.value.clone());
+        let defined = if shown.iter().any(|o| o.id == main.id) { main } else { shown[0] };
+        dto.defines = dto.defines.take().or_else(|| Some(defined.name.clone()));
+        return;
+    }
     // Hovedpunktet har navnet i inndataen (`P := Skjæring(c, l, 1)`): svaret står der fra før, men
     // får de eksakte koordinatene. Et punkt motoren bare fant med ≈, står med navnet foran, som de
     // eksakte (#175); svaret var tall fra før, så ingen form går tapt.
@@ -453,9 +513,9 @@ fn name_row(
         dto.output = lines.first().map(|l| l.value.clone());
         dto.result.splice(0..1, lines);
     }
-    // #174: `N = Nullpunkt(f)` og `E = Ekstremalpunkt(f)` svarer med løsningene uten navn
-    // (`rows/compute.rs::root_point`), og N er punktet: det står på egen linje under svaret, før de
-    // andre punktene.
+    // #174: `E = Ekstremalpunkt(f)` svarer med løsningene uten navn
+    // (`rows/compute.rs::root_point`), og E er punktet: det står på egen linje under svaret, før de
+    // andre punktene. Likeså `N = Nullpunkt(f)` når svarlinja står (D383).
     if named.iter().all(|o| o.id != main.id)
         && dto.defines.as_deref() == Some(main.name.as_str())
         && matches!(main.kind, ObjectKind::Point)
@@ -541,8 +601,6 @@ fn name_row(
     dto.defines = dto.defines.take().or_else(|| Some(defined.name.clone()));
 }
 
-/// Svarlinjene for et objekt ved siden av svaret. Har motoren en eksakt verdi for punktet, står den
-/// først (`A = (-sqrt(2), 0)`), og ≈-linjen under når den er en annen enn den eksakte.
 /// E157: linjene og merknaden for punkter raden viser uten å eie dem (punktene finnes fra før, se
 /// `existing_points`): navn og verdi som i raden som eier dem, og samme merknad om søket.
 pub(crate) fn existing_point_lines(
@@ -564,6 +622,8 @@ pub(crate) fn existing_point_lines(
     Some((lines, note))
 }
 
+/// Svarlinjene for et objekt ved siden av svaret. Har motoren en eksakt verdi for punktet, står den
+/// (`A = (-sqrt(2), 0)`), med ≈-linjen under bare når den er uhåndterlig (D81, D383).
 fn point_lines(
     c: &Construction,
     cas: &SymbolicCas,
@@ -571,56 +631,57 @@ fn point_lines(
     decimal_first: bool,
     exact: &Found,
 ) -> Vec<ResultLine> {
-    // Brennpunkt nr. 2 og de andre aksepunktene står eksakt som det første (#8 (d)).
-    let value =
-        exact.at(o).map(|found| found.value.clone()).or_else(|| rows::plane_exact_value(c, o, cas));
-    match value {
+    match exact_value(c, cas, o, exact) {
         // Med desimalsvar står punktet med desimaler, og med → bare når ingen siffer er avrundet.
         // En linje med samme likning i desimalform (`x = 0`, `y = 1.5x`) står også med → (#8 (d)).
-        Some(value) if decimal_first => {
+        Some((value, at)) if decimal_first => {
             match rows::decimal_form(value.clone()).or_else(|| rows::decimal_equation(&value)) {
                 Some(decimal) => {
                     let decimal = ValueDto { text: to_text(&decimal), latex: to_latex(&decimal) };
                     vec![result::line(ResultSign::Gives, prefixed(c, o, &decimal))]
                 }
-                None => object_lines(c, cas, o, decimal_first),
+                // Det eksakte punktet avrundet, også når figuren ikke har egne desimaler (3D).
+                None => match rounded_point(&value, at) {
+                    Some(rounded) => {
+                        vec![result::line(ResultSign::Approx, prefixed(c, o, &rounded))]
+                    }
+                    None => object_lines(c, cas, o, decimal_first),
+                },
             }
         }
-        Some(value) => exact_first(c, cas, o, decimal_first, &value),
+        Some((value, at)) => exact_first(c, cas, o, decimal_first, &value, at),
         None => object_lines(c, cas, o, decimal_first),
     }
 }
 
-/// Den eksakte verdien `value` for objektet først, og ≈-linjen under når den er en annen.
+/// Den eksakte verdien `value` for objektet først. For et punkt står ≈-linjen under bare når den
+/// eksakte verdien er uhåndterlig ([`result::unwieldy`]); ellers gir knappen i raden desimaltallet
+/// (D383). For andre objekter står den når den er en annen enn den eksakte. `at` er hvor den eksakte
+/// verdien ligger når den er lest i dokumentets vinkelenhet (`asin(3/5)` i grader).
 fn exact_first(
     c: &Construction,
     cas: &SymbolicCas,
     o: &GeoObject,
     decimal_first: bool,
     value: &Expr,
+    at: Option<(f64, f64)>,
 ) -> Vec<ResultLine> {
-    let mut lines = object_lines(c, cas, o, decimal_first);
     let exact = value;
     let value = ValueDto { text: to_text(value), latex: to_latex(value) };
     let line = result::line(ResultSign::Gives, prefixed(c, o, &value));
-    // Objektets egne linjer er tall som er rundet av; bare ≈-linjene står ved siden av den
-    // eksakte verdien. En avrundet verdi med `=` (`(1, 2)` for `1 + 10^-13`) er ikke lik den.
-    lines.retain(|l| l.sign == ResultSign::Approx && l.value.text != line.value.text);
     // ≈-linjen under et eksakt punkt er det eksakte punktet avrundet, ikke figurens flyttall: nær
     // asymptoten kan de skille seg i tredje desimal (#7).
-    if let Expr::Tuple(items) = exact
-        && let Some(xs) = items
-            .iter()
-            .map(|e| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok())
-            .collect::<Option<Vec<f64>>>()
-    {
-        let rounded =
-            crate::format::Value::Tuple(xs.into_iter().map(crate::format::Value::Number).collect())
-                .dto();
-        for l in &mut lines {
-            result::set_value(l, prefixed(c, o, &rounded));
-        }
+    if matches!(exact, Expr::Tuple(_)) {
+        let rounded = rounded_point(exact, at)
+            .filter(|_| result::unwieldy(exact))
+            .map(|r| result::line(ResultSign::Approx, prefixed(c, o, &r)))
+            .filter(|r| r.value.text != line.value.text);
+        return std::iter::once(line).chain(rounded).collect();
     }
+    let mut lines = object_lines(c, cas, o, decimal_first);
+    // Objektets egne linjer er tall som er rundet av; bare ≈-linjene står ved siden av den
+    // eksakte verdien.
+    lines.retain(|l| l.sign == ResultSign::Approx && l.value.text != line.value.text);
     // En linje med hele tall (`y = 2 - x`) har ingen avrundet form ved siden av seg.
     if let Expr::Equation { lhs, rhs } = exact {
         let prefix = format!("{}: ", o.name);
@@ -632,6 +693,21 @@ fn exact_first(
     }
     lines.insert(0, line);
     lines
+}
+
+/// Det eksakte punktet `exact` avrundet. `at` er hvor det ligger når verdien er lest i dokumentets
+/// vinkelenhet. `None` for noe annet enn et punkt med tall.
+fn rounded_point(exact: &Expr, at: Option<(f64, f64)>) -> Option<ValueDto> {
+    let Expr::Tuple(items) = exact else { return None };
+    let coordinates = match at {
+        Some((x, y)) => vec![x, y],
+        None => items
+            .iter()
+            .map(|e| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok())
+            .collect::<Option<Vec<f64>>>()?,
+    };
+    let numbers = coordinates.into_iter().map(crate::format::Value::Number).collect();
+    Some(crate::format::Value::Tuple(numbers).dto())
 }
 
 /// Er `a` og `b` samme uttrykk (`2 - x` og `-x + 2`)? Avgjort av motoren, ikke med flyttall.

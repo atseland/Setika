@@ -4,7 +4,7 @@ kommando: Vendepunkt
 
 ## Svaret
 
-Gir mengden av vendepunkter som koordinatpar, også terrassepunktene. For en funksjon du har definert, lager Vendepunkt også punktene i **Grafikk**. Har funksjonen ingen, er svaret $\{\}$, som for $x^4$: den andrederiverte er null i 0, men skifter ikke fortegn.
+For en funksjon du har definert, gir Vendepunkt vendepunktene, også terrassepunktene, ett per linje med navn, og lager dem i **Grafikk**. For et uttrykk gir den mengden av dem som koordinatpar. Har funksjonen ingen, er svaret $\{\}$, som for $x^4$: den andrederiverte er null i 0, men skifter ikke fortegn.
 
 ## Begrensninger
 

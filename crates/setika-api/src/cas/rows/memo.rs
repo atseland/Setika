@@ -23,6 +23,22 @@ pub(crate) fn evaluate(
     compute(rows, c, cas, form).0
 }
 
+/// Radene fra en full utregning og det navngivingen trenger fra den, som [`Memo::get`] uten noe
+/// husket.
+#[cfg(test)]
+pub(crate) fn evaluate_fresh(
+    rows: &[Row],
+    c: &Construction,
+    cas: &SymbolicCas,
+    form: AnswerForm,
+) -> (Vec<std::sync::Arc<CasRowDto>>, Names) {
+    let all = pass(rows, c, cas, form, None, &Start::new(rows, c))
+        .expect("uten gjenbruk gir gjennomgangen svar");
+    let mut names = Names::default();
+    names.set_answers(all.traces.iter().map(|t| t.points.clone()).collect());
+    (all.dtos, names)
+}
+
 /// #48: feilene som avviser en definisjon: verdien kan ikke regnes ut (`M = (A + C)/2` uten
 /// punktet `C`, en funksjon med en definisjonsmengde som ikke kan føres videre). Feilene om navnet
 /// selv (`cas.alreadyDefined`, `cas.nameTaken`), en rad som venter på et navn eller en glider, og
@@ -159,6 +175,7 @@ impl Memo {
             };
         let mut names = names;
         names.set_companions(all.companions);
+        names.set_answers(all.traces.iter().map(|t| t.points.clone()).collect());
         names.set_start(std::sync::Arc::clone(&start));
         // Etter en rettet gjetning kan en rad under lese `navn(` annerledes enn gjennomgangen
         // (`Above::reads_differently`); de radene går navngivingen gjennom på vanlig måte.

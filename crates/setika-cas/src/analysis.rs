@@ -356,6 +356,27 @@ fn exact_in_range(
     Ok(())
 }
 
+/// Nullpunktene i `range`, med eksakte verdier der de finnes ([`exact_in_range`]). Byttes alle ut,
+/// er de ikke lenger funnet ved søk (E147); det eksakte søket setter sine egne forbehold.
+fn zeros_in_range(
+    d: &Node,
+    var: &str,
+    range: (f64, f64),
+    sharp: &[f64],
+    periodic_only: bool,
+) -> Result<Vec<Root>> {
+    let before = crate::budget::peek_caveat();
+    let mut roots = zeros_of(d, var, Some(range), sharp)?;
+    let searched = crate::budget::peek_caveat();
+    crate::budget::set_caveat(before);
+    exact_in_range(&mut roots, d, var, range, sharp, periodic_only)?;
+    // Fant søket ingenting, er ingenting bekreftet eksakt, og merknaden står.
+    if roots.is_empty() || !roots.iter().all(|r| r.exact) {
+        crate::budget::set_caveat(crate::budget::peek_caveat().or(searched));
+    }
+    Ok(roots)
+}
+
 /// Punktene der den deriverte av orden `order` er null eller ikke finnes, med fortegnet på hver
 /// side. Med `inside` holdes endepunktene av `range` utenfor. `None` når den deriverte er null.
 fn scan(
@@ -375,20 +396,12 @@ fn scan(
     // Tett ved et knekkpunkt er `d` skrevet ut ren støy (`e^(2x) − 2e^x` ved `ln 2`), og der er
     // det uansett ingen andre punkter å finne.
     let sharp: Vec<f64> = corners.iter().filter_map(|k| numeric::value(&k.root.value)).collect();
-    let before = crate::budget::peek_caveat();
-    let mut roots = zeros_of(&d, var, range, &sharp)?;
     // Nullpunktene til den deriverte (topp, bunn, terrasse) og til den andre deriverte (vendepunkt)
-    // får eksakte svar i intervall. Byttes alle ut, er de ikke lenger funnet ved søk (E147); det
-    // eksakte søket setter sine egne forbehold.
-    if let (1 | 2, Some(range)) = (order, range) {
-        let searched = crate::budget::peek_caveat();
-        crate::budget::set_caveat(before);
-        exact_in_range(&mut roots, &d, var, range, &sharp, false)?;
-        // Fant søket ingenting, er ingenting bekreftet eksakt, og merknaden står.
-        if roots.is_empty() || !roots.iter().all(|r| r.exact) {
-            crate::budget::set_caveat(crate::budget::peek_caveat().or(searched));
-        }
-    }
+    // får eksakte svar i intervall.
+    let mut roots = match (order, range) {
+        (1 | 2, Some(range)) => zeros_in_range(&d, var, range, &sharp, false)?,
+        _ => zeros_of(&d, var, range, &sharp)?,
+    };
     drop_noise(&mut roots, &corners, &d, var)?;
     roots.extend(corners.iter().map(|k| k.root.clone()));
     let value = |r: &Root| numeric::value(&r.value).unwrap_or(f64::INFINITY);
@@ -541,10 +554,10 @@ pub(crate) fn roots(
     range: Option<(f64, f64)>,
     domain: &[Constraint],
 ) -> Result<Vec<Root>> {
-    let mut list = zeros_of(f, var, range, &[])?;
-    if let Some(range) = range {
-        exact_in_range(&mut list, f, var, range, &[], true)?;
-    }
+    let mut list = match range {
+        Some(range) => zeros_in_range(f, var, range, &[], true)?,
+        None => zeros_of(f, var, None, &[])?,
+    };
     // Forenklingen kan ha fjernet betingelser (`0·ln x`), så de hentes fra inndata.
     list.retain(|r| domain.iter().all(|c| c.holds(var, r)));
     if range.is_some() || list.is_empty() {

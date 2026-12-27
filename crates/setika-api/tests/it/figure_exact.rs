@@ -2,7 +2,7 @@
 //! figuren har målt og rundet av, står med ≈, ikke med →. Tallene er laget til testen.
 
 use crate::common::{id, put_at};
-use setika_api::{CasMode, ResultSign, Session, SurfaceKind};
+use setika_api::{CasMode, ObjectPatch, ResultSign, Session, SurfaceKind};
 
 /// Svarlinjene til den siste raden etter `rows`, med tegnet foran: `→ A = (-3, 0)`.
 fn lines_on(kind: SurfaceKind, rows: &[&str]) -> Vec<String> {
@@ -56,13 +56,13 @@ fn every_focus_vertex_and_axis_of_a_conic_given_by_its_foci_is_exact() {
         ["→ A = (-5, 0)", "→ B = (5, 0)", "→ C = (0, -4)", "→ D = (0, 4)"]
     );
     assert_eq!(with(&ELLIPSE, "Akse(k)"), ["→ l: y = 0", "→ m: x = 0"]);
-    // Skrå akser og røtter: aksepunktene står med røttene, og ≈ under.
+    // Skrå akser og røtter: aksepunktene står med røttene, uten ≈ under (D383).
     let tilted = ["F = (0, 0)", "G = (2, 2)", "k = Ellipse(F, G, 2)"];
     let vertices = with(&tilted, "Aksepunkt(k)");
     assert_eq!(vertices[0], "→ A = (1 - sqrt(2), 1 - sqrt(2))", "{vertices:?}");
     assert!(vertices.contains(&"→ B = (1 + sqrt(2), 1 + sqrt(2))".to_owned()), "{vertices:?}");
     assert!(vertices.contains(&"→ C = (2, 0)".to_owned()), "{vertices:?}");
-    assert!(vertices.iter().any(|l| l.starts_with("→ B ≈ (2.414")), "{vertices:?}");
+    assert_eq!(vertices.len(), 4, "{vertices:?}");
     assert_eq!(with(&tilted, "Akse(k)"), ["→ l: y = x", "→ m: y = 2 - x"]);
     // Hyperbelen gjennom et punkt: halvaksen regnes av avstandene.
     let hyperbola = ["F = (-5, 0)", "G = (5, 0)", "P = (3, 0)", "h = Hyperbel(F, G, P)"];
@@ -188,7 +188,7 @@ fn crossings_with_a_conic_given_by_its_foci_are_exact() {
     let crossing = with(&hyperbola, "Skjæring(h, y = x)");
     assert_eq!(crossing[0], "→ A = (-12*sqrt(7)/7, -12*sqrt(7)/7)", "{crossing:?}");
     assert!(crossing.contains(&"→ B = (12*sqrt(7)/7, 12*sqrt(7)/7)".to_owned()), "{crossing:?}");
-    assert!(crossing.iter().any(|l| l.starts_with("→ B ≈ (4.536")), "{crossing:?}");
+    assert_eq!(crossing.len(), 2, "{crossing:?}");
     let inline = lines(&["Skjæring(Hyperbel((-5, 0), (5, 0), 3), y = 2)"]);
     assert_eq!(inline[0], "→ A = (-3*sqrt(5)/2, 2)", "{inline:?}");
     let ellipse = lines(&["k = Ellipse((-1, 0), (1, 0), (0, sqrt(3)))", "Skjæring(k, x = 1)"]);
@@ -730,9 +730,19 @@ fn a_figure_point_shown_as_decimals_by_choice_is_not_only_a_decimal() {
         let form = row.form.expect("svarformen");
         (form.approximate, form.reason.map(|r| r.code))
     };
-    // Hintet sier at desimaltall er valgt, ikke at det ikke finnes noen annen form.
+    // Punktet har begge former og bytter med knappen (D383), så det trengs ingen begrunnelse.
     let chosen = form_of(&["Tyngdepunkt((0, 0), (4, 0), (1, 3))"], true);
-    assert_eq!(chosen, (false, Some("cas.decimalByChoice".to_owned())));
+    assert_eq!(chosen, (false, None));
+    // Et skjult punkt har ingen punktlinje å bytte: da sier hintet at desimaltall er valgt.
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.answer_form = setika_doc::AnswerForm::Decimal;
+    s.set_settings(settings);
+    put_at(&mut s, 1, "Tyngdepunkt((0, 0), (4, 0), (1, 3))");
+    let id = s.construction().find("A").expect("punktet").0;
+    s.update_objects(&[id], &ObjectPatch { visible: Some(false), ..Default::default() });
+    let form = s.cas_rows()[0].form.clone().expect("svarformen");
+    assert_eq!(form.reason.map(|r| r.code).as_deref(), Some("cas.decimalByChoice"));
     // Roten er funnet numerisk og er nøyaktig -1, så punktet står med `→` (D374); begrunnelsen
     // sier fortsatt at den er funnet numerisk.
     let searched = ["f(x) := x + e^(x + 1)", "Skjæring(f, y = 0)"];
@@ -810,10 +820,7 @@ fn a_conic_written_as_an_equation_has_exact_parts() {
         lines(&[h, "Styrelinje(h)"]),
         ["→ l: x = -4*sqrt(13)/13", "→ m: x = 4*sqrt(13)/13", "≈ m: x = 1.109"]
     );
-    assert_eq!(
-        lines(&[h, "Brennpunkt(h)"]),
-        ["→ A = (-sqrt(13), 0)", "→ B = (sqrt(13), 0)", "→ B ≈ (3.606, 0)"]
-    );
+    assert_eq!(lines(&[h, "Brennpunkt(h)"]), ["→ A = (-sqrt(13), 0)", "→ B = (sqrt(13), 0)"]);
     // Sentrum utenfor origo, og hovedaksen loddrett.
     let k = "k: 4x^2 + y^2 - 8x + 2y = 11";
     assert_eq!(

@@ -33,6 +33,7 @@ use crate::ErrorDto;
 use crate::ResultSign;
 use crate::cas::engine::{self};
 use crate::cas::engine::{Definition, Definitions, SymbolicCas};
+use crate::cas::point_answer::{PointAnswer, as_calculated, point_command, solution_points};
 use crate::cas::sequences;
 use crate::format;
 use crate::result;
@@ -254,6 +255,8 @@ pub(super) fn pass(
         // En definisjon motoren lot stå som skrevet (en rekursiv følge, en `Hvis`): `→`, og knappen
         // står på ✓ uten å kunne byttes (F3, E155).
         let mut kept_definition = false;
+        // Løsningene i svaret som punkter (D383).
+        let mut points: Option<PointAnswer> = None;
         let mut figure = BTreeSet::new();
         let mut sliders = Vec::new();
         let mut redefined = None;
@@ -1087,9 +1090,20 @@ pub(super) fn pass(
                             c,
                             cas,
                             &existing,
-                            saved.mode == CasMode::Numeric
-                                || (form == AnswerForm::Decimal) != saved.flipped,
+                            match saved.mode {
+                                CasMode::Numeric => true,
+                                CasMode::Keep => (form == AnswerForm::Decimal) != saved.flipped,
+                                _ => false,
+                            },
                         ) {
+                            // Knappen bytter punktene som i raden som eier dem (D383).
+                            let decimal = Some(saved.mode)
+                                .filter(|m| !matches!(m, CasMode::Numeric | CasMode::Keep))
+                                .and_then(|_| {
+                                    crate::cas::names::existing_point_lines(c, cas, &existing, true)
+                                })
+                                .map(|(decimal, _)| decimal)
+                                .filter(|decimal| *decimal != lines);
                             // Punktene følger grafene og utsnittet: raden regnes ut på nytt når de
                             // endres, som raden som eier dem.
                             reads.extend(
@@ -1100,6 +1114,7 @@ pub(super) fn pass(
                                 status: CasStatus::Ok,
                                 error: None,
                                 lines,
+                                decimal,
                                 note,
                                 ..outcome
                             }
@@ -1151,6 +1166,7 @@ pub(super) fn pass(
                         } else {
                             let outcome =
                                 in_degrees(saved, parameter_line_answer(saved, outcome, c), c);
+                            points = PointAnswer::read(full, outcome.result.as_ref(), c.degrees());
                             root_point(saved, full, outcome, c, cas, definitions)
                         }
                     }
@@ -1485,12 +1501,24 @@ pub(super) fn pass(
                 result::set_value(line, value);
             }
         }
+        // Løsningene til navngivingen, som setter punktene i stedet for svarlinja (D383).
+        let points = points.filter(|_| outcome.error.is_none()).map(|answer| {
+            let searched = outcome.note.as_ref().is_some_and(|n| n.code == "cas.searchedPoints");
+            Arc::new(answer.found(approximate, searched))
+        });
+        // Punktene i en rad uten eget svar i to former (`Skjæring(f, g)`) bytter form i
+        // navngivingen, og `$n` følger dem (T5).
+        let points_as_decimals = !alternate
+            && saved.mode != CasMode::Keep
+            && saved.object(c).is_some_and(|o| o.value.as_point().is_some())
+            && (form == AnswerForm::Decimal) != saved.flipped;
         let trace = Trace {
             approximate,
             angle,
-            shows_decimal: saved.mode == CasMode::Numeric || showing_decimal,
+            shows_decimal: saved.mode == CasMode::Numeric || showing_decimal || points_as_decimals,
             saved: saved.clone(),
             result,
+            points,
             question,
             counted,
             marks: figure,
@@ -2363,17 +2391,7 @@ fn root_point(
     else {
         return outcome;
     };
-    let roots = match setika_cas::command_op(command) {
-        Some(CasOp::Roots) => true,
-        Some(
-            CasOp::Extremum
-            | CasOp::LocalMaximum
-            | CasOp::LocalMinimum
-            | CasOp::StationaryInflection
-            | CasOp::Inflection,
-        ) => false,
-        _ => return outcome,
-    };
+    let Some(op) = point_command(command) else { return outcome };
     // Et skjult punkt (Egenskaper) står ikke i raden (`names.rs::shown_by`): navnet får svaret
     // slik raden viser det, som når raden er skjult.
     let Some(main) = saved.object(c).filter(|o| o.style.visible) else { return outcome };
@@ -2384,29 +2402,7 @@ fn root_point(
     let Some(Expr::List(solutions)) = outcome.result.as_ref().and_then(Expr::assigned_value) else {
         return outcome;
     };
-    // `x = -1` for et nullpunkt, `Toppunkt = (-1, 2)` for et ekstremalpunkt og `(-1, 2)` for
-    // et toppunkt.
-    let points: Option<Vec<Expr>> = solutions
-        .iter()
-        .map(|s| {
-            if let Expr::Tuple(parts) = s
-                && !roots
-                && parts.len() == 2
-            {
-                return s.free_symbols().is_empty().then(|| s.clone());
-            }
-            let Expr::Equation { lhs, rhs } = s else { return None };
-            let point = match (&**lhs, &**rhs) {
-                // Variabelen er funksjonens egen (`f(t) := t^2 - 4` gir `t = -2`).
-                (Expr::Symbol(_), value) if roots => Expr::Tuple(vec![value.clone(), Expr::int(0)]),
-                (Expr::Symbol(_), point @ Expr::Tuple(parts)) if !roots && parts.len() == 2 => {
-                    point.clone()
-                }
-                _ => return None,
-            };
-            point.free_symbols().is_empty().then_some(point)
-        })
-        .collect();
+    let points = solution_points(op, &as_calculated(solutions));
     let near = |e: &Expr, to: f64| {
         setika_expr::eval_f64(e, &setika_expr::EmptyEnv)
             .is_ok_and(|v| (v - to).abs() <= 1e-6 * (1.0 + to.abs()))
@@ -2437,17 +2433,8 @@ fn numbered_point(full: &Expr, saved: &Row, c: &Construction) -> bool {
     else {
         return false;
     };
-    matches!(
-        setika_cas::command_op(name),
-        Some(
-            CasOp::Roots
-                | CasOp::Extremum
-                | CasOp::LocalMaximum
-                | CasOp::LocalMinimum
-                | CasOp::StationaryInflection
-                | CasOp::Inflection
-        )
-    ) && args.len() == 2
+    point_command(name).is_some()
+        && args.len() == 2
         // Også skjult i Egenskaper står punktet i raden, så `N` er det.
         && saved.object(c).is_some_and(|o| o.value.as_point().is_some())
 }

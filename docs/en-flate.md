@@ -226,10 +226,13 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
 Orkestratorens valg:
 - **Mangekanter:** `Mangekant` og `RegulærMangekant` lager selv sider og hjørner, både skrevet og
   med verktøy, og raden eier dem (R5).
-- **`Nullpunkt`, `Ekstremalpunkt`, `Skjæring`, `Tangent` i CAS:** svaret står, og raden tegner også
-  punktene eller linjen (R6).
-- **Navnet foran `Nullpunkt`, `Ekstremalpunkt`, `Toppunkt`, `Bunnpunkt`, `Vendepunkt` og `Terrassepunkt` er punktet (#174, #200, D382):** `N = Nullpunkt(f)` viser svaret som raden uten navn (`x = -1 ∨ x = 2`), så
-  `N = (-1, 0)` på egen linje og de andre punktene med neste ledige navn. `N` under gir punktet,
+- **`Nullpunkt`, `Toppunkt`, `Bunnpunkt`, `Vendepunkt`, `Terrassepunkt` og `Skjæring` i CAS:** raden viser punktene den
+  tegner, én linje per punkt, og ikke løsningene i tillegg (D383). Svarlinja (`x = -1 ∨ x = 2`) står når ikke hver
+  løsning har sitt eget synlige punkt i raden: en familie (`x = k·π`), eksakte løsninger fra et søk som kan
+  ha oversett noen (da er punktene bare ≈, D380), et skjult punkt, et punkt en rad over alt eier, eller et
+  uttrykk uten graf. `Ekstremalpunkt` beholder den, for den sier hvilken type hvert punkt er. Regelen eies av `cas/point_answer.rs`.
+- **Navnet foran `Nullpunkt`, `Ekstremalpunkt`, `Toppunkt`, `Bunnpunkt`, `Vendepunkt` og `Terrassepunkt` er punktet (#174, #200, D382):** `N = Nullpunkt(f)` viser
+  `N = (-1, 0)` først og de andre punktene med neste ledige navn under. `N` under gir punktet,
   som `D = Skjæring(f, g)` (#105), og et punkt funnet numerisk står med ≈ også i
   definisjonsraden (#175). Variabelen er funksjonens egen (`f(t)` gir `t = -2`), og
   `N = Nullpunkt(f, 1)` gir punktet raden viser, også når det er valgt i utsnittet (en periodisk
@@ -464,6 +467,6 @@ Orkestratorens valg:
   raden fra verktøyet, og hvert annet utdata sin egen rad. Ingenting eleven har valgt som utdata,
   slettes. Innebygde verktøy følger «det samme som teksten».
 - **CAS-kommandoer svarer og tegner** (orkestratorens valg, R6): `Nullpunkt(f)`,
-  `Ekstremalpunkt(f)`, `Skjæring(f, g)` og `Tangent(1, f)` svarer med løsningene og tegner punktene
-  eller linja ved Enter. Raden eier alle punktene.
+  `Ekstremalpunkt(f)`, `Skjæring(f, g)` og `Tangent(1, f)` svarer og tegner punktene
+  eller linja ved Enter; punktene er selve svaret når de viser alle løsningene (D383). Raden eier alle punktene.
 - **Rader holder objektets id** i minnet; filen bruker navn (`CasRow.graphics`).

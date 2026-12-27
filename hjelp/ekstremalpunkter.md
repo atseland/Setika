@@ -26,12 +26,10 @@ Toppunkt og Bunnpunkt gir bare den ene sorten. Med et navn foran er navnet punkt
 
 ```cas
 T = Toppunkt(f)
-= {(1, 4)}
 → T = (1, 4)
 x(T)
 = 1
 Bunnpunkt(f)
-= {(3, 0)}
 → C = (3, 0)
 ```
 
@@ -41,7 +39,6 @@ Med et nummer velger du ett av punktene: `Toppunkt(f, 2)` er det andre toppunkte
 
 ```cas
 V = Vendepunkt(f)
-= {(2, 2)}
 → V = (2, 2)
 ```
 

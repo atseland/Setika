@@ -10,6 +10,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use setika_doc::{export_cas_rows_markdown, export_objects_csv};
 
+use crate::dto::ResultLine;
 use crate::render::svg;
 use crate::rpc::{FileChooser, lock};
 use crate::storage::deep;
@@ -94,14 +95,14 @@ impl Session {
     /// CAS-radene på den valgte flaten som Markdown-tabeller, med deloppgavemerkene som
     /// overskrifter.
     pub fn export_markdown(&self) -> Result<String, Message> {
-        let (marks, subtasks): (Vec<Option<Message>>, Vec<Option<String>>) = self
-            .cas_rows()
-            .into_iter()
-            .map(|r| (r.from_figure.map(Message::from), r.subtask))
-            .unzip();
+        let shown = self.cas_rows();
+        let more: Vec<Vec<String>> =
+            shown.iter().map(|r| r.result.iter().skip(1).map(marked_line).collect()).collect();
+        let (marks, subtasks): (Vec<Option<Message>>, Vec<Option<String>>) =
+            shown.into_iter().map(|r| (r.from_figure.map(Message::from), r.subtask)).unzip();
         let document = self.to_task()?;
         let rows = &crate::storage::document::content(&document, self.selected_surface()).cas_rows;
-        Ok(export_cas_rows_markdown(rows, &marks, &subtasks, self.language))
+        Ok(export_cas_rows_markdown(rows, &more, &marks, &subtasks, self.language))
     }
 
     /// Objektene på den valgte flaten som CSV.
@@ -110,6 +111,16 @@ impl Session {
         Ok(export_objects_csv(
             &crate::storage::document::content(&document, self.selected_surface()).objects,
         ))
+    }
+}
+
+/// Svarlinja med `≈` når den er avrundet, som i raden: `0.693` alene ville sett eksakt ut (D374).
+fn marked_line(line: &ResultLine) -> String {
+    let text = &line.value.text;
+    if line.shown_approximate() && !text.contains(" ≈ ") {
+        format!("≈ {text}")
+    } else {
+        text.clone()
     }
 }
 

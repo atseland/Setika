@@ -83,15 +83,16 @@ fn decimal_answers_have_approx_when_rounded() {
     put(&mut s, "f(x) := x^2 - 2");
     let zeros = put(&mut s, "Nullpunkt(f)");
     let texts: Vec<_> = lines(&zeros).into_iter().map(|(_, t)| t).collect();
-    assert_eq!(texts, ["x ≈ -1.414 ∨ x ≈ 1.414", "C ≈ (-1.414, 0)", "D ≈ (1.414, 0)"]);
+    assert_eq!(texts, ["C ≈ (-1.414, 0)", "D ≈ (1.414, 0)"]);
     // En vektor og en liste med blandet eksakte og avrundede tall.
     assert_eq!(lines(&put(&mut s, "Vektor((1, sqrt(2)))")), [(Gives, "u ≈ [1, 1.414]".to_owned())]);
     assert_eq!(lines(&put(&mut s, "{sqrt(2), 1/2}")), [(Approx, "{1.414, 0.5}".to_owned())]);
 }
 
-/// #114 (D81): med eksakt svar står ≈-linjen under med ≈ mellom navnet og verdien.
+/// D383 (D81): et eksakt punkt har ≈-linje under seg bare når den eksakte verdien er uhåndterlig, og
+/// da med ≈ mellom navnet og verdien (#114). Ellers gir knappen i raden desimaltallet.
 #[test]
-fn the_decimal_line_under_an_exact_answer_has_approx_in_the_answer() {
+fn only_an_unwieldy_point_has_a_decimal_line_below() {
     use ResultSign::Gives;
     let mut s = Session::new();
     let cut = put(&mut s, "Skjæring(x^2 + y^2 = 4, y = x)");
@@ -99,10 +100,18 @@ fn the_decimal_line_under_an_exact_answer_has_approx_in_the_answer() {
         lines(&cut),
         [
             (Gives, "A = (-sqrt(2), -sqrt(2))".to_owned()),
-            (Gives, "A ≈ (-1.414, -1.414)".to_owned()),
             (Gives, "B = (sqrt(2), sqrt(2))".to_owned()),
-            (Gives, "B ≈ (1.414, 1.414)".to_owned()),
         ]
+    );
+    s.cas_flip(1);
+    assert_eq!(
+        lines(&s.cas_rows()[0]),
+        [(Gives, "A ≈ (-1.414, -1.414)".to_owned()), (Gives, "B ≈ (1.414, 1.414)".to_owned())]
+    );
+    put(&mut s, "f(x) := sin(x) + 2cos(x), 0 <= x <= 6");
+    assert_eq!(
+        lines(&put(&mut s, "Toppunkt(f)")),
+        [(Gives, "C = (atan(1/2), sqrt(5))".to_owned()), (Gives, "C ≈ (0.464, 2.236)".to_owned()),]
     );
 }
 
@@ -179,9 +188,7 @@ fn the_screen_reader_says_approximately_where_approx_is_shown() {
     ] {
         // Ny økt per språk: navnene er ledige.
         let mut s = Session::new();
-        for row in
-            ["a := 1.23456", "Løs(x^3 + x = 1)", "y = 0.9996x", "Skjæring(x^2 + y^2 = 4, y = x)"]
-        {
+        for row in ["a := 1.23456", "Løs(x^3 + x = 1)", "y = 0.9996x", "Skjæring(x^2, e^x)"] {
             let said = read_row(&mut s, row, lang);
             assert!(said.contains(approx), "{lang:?} {row}: {said}");
         }

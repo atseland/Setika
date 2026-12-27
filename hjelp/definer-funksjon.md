@@ -25,13 +25,12 @@ f(a + 1)
 = a^2 - a - 2
 ```
 
-Navnet virker også i kommandoer. Løs finner x-verdiene der funksjonen har en bestemt verdi, og Nullpunkt finner nullpunktene som både x-verdier og punkter:
+Navnet virker også i kommandoer. Løs finner x-verdiene der funksjonen har en bestemt verdi, og Nullpunkt finner nullpunktene som punkter på grafen:
 
 ```cas
 Løs(f(x) = 4)
 → x = -1 ∨ x = 4
 Nullpunkt(f)
-→ x = 0 ∨ x = 3
 → A = (0, 0)
 → B = (3, 0)
 ```

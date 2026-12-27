@@ -74,7 +74,7 @@ fn false_solutions_are_removed_by_the_domain() {
     // Åpen ende: nullpunktet ved 0 er ikke med.
     assert_eq!(run(&["f(x) := x^2 - 4x, 0 < x < 5", "Løs(f(x) = 0)"]), "x = 4");
     assert_eq!(run(&["f(x) := (x-1)^2, 0 <= x < 1", "Nullpunkt(f)"]), "{}");
-    assert_eq!(run(&[f, "Nullpunkt(f)"]), "x = 0");
+    assert_eq!(run(&[f, "Nullpunkt(f)"]), "A = (0, 0)");
 }
 
 #[test]

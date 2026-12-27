@@ -28,7 +28,7 @@ fn the_graph_of_a_derivative_is_named_with_primes_and_follows_the_function() {
     // Bruk av `f'` betyr det samme som før.
     assert_eq!(answer(&put(&mut s, "f'(2)")), "9");
     assert_eq!(answer(&put(&mut s, "Løs(f'(x) = 0)")), "x = -1 ∨ x = 1");
-    assert_eq!(answer(&put(&mut s, "Bunnpunkt(f')")), "{(0, -3)}");
+    assert_eq!(answer(&put(&mut s, "Bunnpunkt(f')")), "A = (0, -3)");
     // `f` endres: `f'` følger.
     put_at(&mut s, 1, "f(x) := x^2");
     assert_eq!(shown(&s, 2), "f'(x) = 2*x");

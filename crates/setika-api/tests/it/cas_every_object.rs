@@ -184,7 +184,7 @@ fn roots_extrema_and_tangent_answer_and_are_drawn_on_enter() {
             (r.output.map(|o| o.text).unwrap_or_default(), r.shown)
         })
         .collect();
-    assert_eq!(answers[0], ("x = -1 ∨ x = 1".to_owned(), true));
+    assert_eq!(answers[0], ("A = (-1, 0)".to_owned(), true));
     assert!(answers[1].1 && answers[1].0.contains("(0, -1)"), "{answers:?}");
     assert_eq!(answers[2], ("l: y = 2*x - 2".to_owned(), true));
     assert_eq!(point_names(&host).len(), 3);
@@ -382,7 +382,7 @@ fn a_custom_tool_with_several_outputs_gets_rows_in_cas() {
 }
 
 /// R4 og R6: et punkt fra `Nullpunkt(f)` som får nytt navn, lar raden stå; den svarer fortsatt
-/// med begge løsningene og eier begge punktene.
+/// med begge punktene og eier begge punktene.
 #[test]
 fn renaming_a_root_keeps_the_row_that_makes_all_roots() {
     let mut host = Host::new(None);
@@ -391,7 +391,8 @@ fn renaming_a_root_keeps_the_row_that_makes_all_roots() {
     call(&mut host, "update_object", json!({ "ids": [root], "patch": { "name": "N" } })).unwrap();
     let row = &rows(&host)[1];
     assert_eq!(row.input, "Nullpunkt(f)");
-    assert_eq!(row.output.as_ref().map(|o| o.text.as_str()), Some("x = -1 ∨ x = 1"));
+    let shown: Vec<_> = row.result.iter().map(|l| l.value.text.as_str()).collect();
+    assert_eq!(shown, ["N = (-1, 0)", "B = (1, 0)"]);
     assert!(host.session.cas_delete(2));
     assert!(point_names(&host).is_empty(), "{:?}", point_names(&host));
 }
