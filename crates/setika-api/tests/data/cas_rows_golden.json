@@ -107,35 +107,13 @@
         "mode": "exact",
         "object": 4,
         "output": {
-          "latex": "x = 0",
-          "text": "x = 0"
+          "latex": "A = (0, 0)",
+          "text": "A = (0, 0)"
         },
         "owns": [
           4
         ],
         "result": [
-          {
-            "insert": "x = 0",
-            "parts": [
-              {
-                "latex": "x = "
-              },
-              {
-                "latex": "0",
-                "pick": {
-                  "at": 4,
-                  "kind": "value",
-                  "said": "0",
-                  "text": "0"
-                }
-              }
-            ],
-            "sign": "gives",
-            "value": {
-              "latex": "x = 0",
-              "text": "x = 0"
-            }
-          },
           {
             "insert": "A = (0, 0)",
             "parts": [
@@ -339,35 +317,13 @@
           "mode": "exact",
           "object": 4,
           "output": {
-            "latex": "x = 0",
-            "text": "x = 0"
+            "latex": "A = (0, 0)",
+            "text": "A = (0, 0)"
           },
           "owns": [
             4
           ],
           "result": [
-            {
-              "insert": "x = 0",
-              "parts": [
-                {
-                  "latex": "x = "
-                },
-                {
-                  "latex": "0",
-                  "pick": {
-                    "at": 4,
-                    "kind": "value",
-                    "said": "0",
-                    "text": "0"
-                  }
-                }
-              ],
-              "sign": "gives",
-              "value": {
-                "latex": "x = 0",
-                "text": "x = 0"
-              }
-            },
             {
               "insert": "A = (0, 0)",
               "parts": [
@@ -6213,11 +6169,12 @@
         "status": "ok"
       },
       {
+        "alternate": true,
         "defines": "M",
         "error": null,
         "figure": true,
         "form": {
-          "next": null,
+          "next": "decimal",
           "now": "exact"
         },
         "input": "M = Midtpunkt(A, B)",
@@ -6825,11 +6782,12 @@
           "status": "ok"
         },
         {
+          "alternate": true,
           "defines": "M",
           "error": null,
           "figure": true,
           "form": {
-            "next": null,
+            "next": "decimal",
             "now": "exact"
           },
           "input": "M = Midtpunkt(A, B)",
@@ -7568,11 +7526,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "M",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "M = Midtpunkt(A, B)",
@@ -7925,11 +7884,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "M",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "M = Midtpunkt(A, B)",
@@ -8296,11 +8256,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "M",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "M = Midtpunkt(A, B)",
@@ -8668,11 +8629,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "M",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "M = Midtpunkt(A, B)",
@@ -9040,11 +9002,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "M",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "M = Midtpunkt(A, B)",
@@ -9412,11 +9375,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "M",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "M = Midtpunkt(A, B)",
@@ -9861,11 +9825,12 @@
         "status": "ok"
       },
       {
+        "alternate": true,
         "defines": "M",
         "error": null,
         "figure": true,
         "form": {
-          "next": null,
+          "next": "decimal",
           "now": "exact"
         },
         "input": "M = Midtpunkt(A, B)",
@@ -11104,11 +11069,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "M",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "M = Midtpunkt(A, B)",
@@ -11791,11 +11757,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "M",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "M = Midtpunkt(A, B)",
@@ -13847,11 +13814,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "M",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "M = Midtpunkt(A, B)",
@@ -15219,11 +15187,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "M",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "M = Midtpunkt(A, B)",
@@ -15907,11 +15876,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "M",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "M = Midtpunkt(A, B)",
@@ -16594,11 +16564,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "M",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "M = Midtpunkt(A, B)",
@@ -18398,11 +18369,12 @@
         "status": "ok"
       },
       {
+        "alternate": true,
         "defines": "M",
         "error": null,
         "figure": true,
         "form": {
-          "next": null,
+          "next": "decimal",
           "now": "exact"
         },
         "input": "M = Midtpunkt(A, B)",
@@ -19508,11 +19480,12 @@
         "status": "ok"
       },
       {
+        "alternate": true,
         "defines": "M",
         "error": null,
         "figure": true,
         "form": {
-          "next": null,
+          "next": "decimal",
           "now": "exact"
         },
         "input": "M = Midtpunkt(A, B)",
@@ -19663,11 +19636,12 @@
         "status": "ok"
       },
       {
+        "alternate": true,
         "defines": "C",
         "error": null,
         "figure": true,
         "form": {
-          "next": null,
+          "next": "decimal",
           "now": "exact"
         },
         "input": "RegulærMangekant(A, M, 4)",
@@ -19709,28 +19683,6 @@
             }
           },
           {
-            "insert": "C = (2.5, 2.5)",
-            "parts": [
-              {
-                "latex": "C \\approx "
-              },
-              {
-                "latex": "(2.5, 2.5)",
-                "pick": {
-                  "at": 4,
-                  "kind": "value",
-                  "said": "(2.5, 2.5)",
-                  "text": "(2.5, 2.5)"
-                }
-              }
-            ],
-            "sign": "gives",
-            "value": {
-              "latex": "C \\approx (2.5, 2.5)",
-              "text": "C ≈ (2.5, 2.5)"
-            }
-          },
-          {
             "insert": "D = (3/2, 3)",
             "parts": [
               {
@@ -19750,28 +19702,6 @@
             "value": {
               "latex": "D = \\left(\\frac{3}{2}, 3\\right)",
               "text": "D = (3/2, 3)"
-            }
-          },
-          {
-            "insert": "D = (1.5, 3)",
-            "parts": [
-              {
-                "latex": "D \\approx "
-              },
-              {
-                "latex": "(1.5, 3)",
-                "pick": {
-                  "at": 4,
-                  "kind": "value",
-                  "said": "(1.5, 3)",
-                  "text": "(1.5, 3)"
-                }
-              }
-            ],
-            "sign": "gives",
-            "value": {
-              "latex": "D \\approx (1.5, 3)",
-              "text": "D ≈ (1.5, 3)"
             }
           }
         ],
@@ -19892,48 +19822,14 @@
         "mode": "exact",
         "object": 15,
         "output": {
-          "latex": "x = {-1} \\lor x = 1",
-          "text": "x = -1 ∨ x = 1"
+          "latex": "F = ({-1}, 0)",
+          "text": "F = (-1, 0)"
         },
         "owns": [
           15,
           16
         ],
         "result": [
-          {
-            "insert": "x = -1 ∨ x = 1",
-            "parts": [
-              {
-                "latex": "x = "
-              },
-              {
-                "latex": "{-1}",
-                "pick": {
-                  "at": 4,
-                  "kind": "solution",
-                  "said": "x = -1",
-                  "text": "-1"
-                }
-              },
-              {
-                "latex": " \\lor x = "
-              },
-              {
-                "latex": "1",
-                "pick": {
-                  "at": 13,
-                  "kind": "solution",
-                  "said": "x = 1",
-                  "text": "1"
-                }
-              }
-            ],
-            "sign": "gives",
-            "value": {
-              "latex": "x = {-1} \\lor x = 1",
-              "text": "x = -1 ∨ x = 1"
-            }
-          },
           {
             "insert": "F = (-1, 0)",
             "parts": [
@@ -23519,35 +23415,13 @@
         "mode": "exact",
         "object": 5,
         "output": {
-          "latex": "x = {-\\frac{3}{2}}",
-          "text": "x = -3/2"
+          "latex": "A = \\left({-\\frac{3}{2}}, 0\\right)",
+          "text": "A = (-3/2, 0)"
         },
         "owns": [
           5
         ],
         "result": [
-          {
-            "insert": "x = -3/2",
-            "parts": [
-              {
-                "latex": "x = "
-              },
-              {
-                "latex": "{-\\frac{3}{2}}",
-                "pick": {
-                  "at": 4,
-                  "kind": "value",
-                  "said": "-3/2",
-                  "text": "-3/2"
-                }
-              }
-            ],
-            "sign": "gives",
-            "value": {
-              "latex": "x = {-\\frac{3}{2}}",
-              "text": "x = -3/2"
-            }
-          },
           {
             "insert": "A = (-3/2, 0)",
             "parts": [
@@ -23568,28 +23442,6 @@
             "value": {
               "latex": "A = \\left({-\\frac{3}{2}}, 0\\right)",
               "text": "A = (-3/2, 0)"
-            }
-          },
-          {
-            "insert": "A = (-1.5, 0)",
-            "parts": [
-              {
-                "latex": "A \\approx "
-              },
-              {
-                "latex": "({-1.5}, 0)",
-                "pick": {
-                  "at": 4,
-                  "kind": "value",
-                  "said": "(-1.5, 0)",
-                  "text": "(-1.5, 0)"
-                }
-              }
-            ],
-            "sign": "gives",
-            "value": {
-              "latex": "A \\approx ({-1.5}, 0)",
-              "text": "A ≈ (-1.5, 0)"
             }
           }
         ],
@@ -24059,35 +23911,13 @@
           "mode": "exact",
           "object": 5,
           "output": {
-            "latex": "x = {-\\frac{3}{2}}",
-            "text": "x = -3/2"
+            "latex": "A = \\left({-\\frac{3}{2}}, 0\\right)",
+            "text": "A = (-3/2, 0)"
           },
           "owns": [
             5
           ],
           "result": [
-            {
-              "insert": "x = -3/2",
-              "parts": [
-                {
-                  "latex": "x = "
-                },
-                {
-                  "latex": "{-\\frac{3}{2}}",
-                  "pick": {
-                    "at": 4,
-                    "kind": "value",
-                    "said": "-3/2",
-                    "text": "-3/2"
-                  }
-                }
-              ],
-              "sign": "gives",
-              "value": {
-                "latex": "x = {-\\frac{3}{2}}",
-                "text": "x = -3/2"
-              }
-            },
             {
               "insert": "A = (-3/2, 0)",
               "parts": [
@@ -24108,28 +23938,6 @@
               "value": {
                 "latex": "A = \\left({-\\frac{3}{2}}, 0\\right)",
                 "text": "A = (-3/2, 0)"
-              }
-            },
-            {
-              "insert": "A = (-1.5, 0)",
-              "parts": [
-                {
-                  "latex": "A \\approx "
-                },
-                {
-                  "latex": "({-1.5}, 0)",
-                  "pick": {
-                    "at": 4,
-                    "kind": "value",
-                    "said": "(-1.5, 0)",
-                    "text": "(-1.5, 0)"
-                  }
-                }
-              ],
-              "sign": "gives",
-              "value": {
-                "latex": "A \\approx ({-1.5}, 0)",
-                "text": "A ≈ (-1.5, 0)"
               }
             }
           ],
@@ -25132,11 +24940,12 @@
         "status": "ok"
       },
       {
+        "alternate": true,
         "defines": "C",
         "error": null,
         "figure": true,
         "form": {
-          "next": null,
+          "next": "decimal",
           "now": "exact"
         },
         "input": "Midtpunkt(A, B)",
@@ -25419,11 +25228,12 @@
       },
       {
         "row": {
+          "alternate": true,
           "defines": "C",
           "error": null,
           "figure": true,
           "form": {
-            "next": null,
+            "next": "decimal",
             "now": "exact"
           },
           "input": "Midtpunkt(A, B)",
@@ -25776,11 +25586,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "C",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "Midtpunkt(A, B)",
@@ -26143,11 +25954,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "C",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "Midtpunkt(A, B)",
@@ -26511,11 +26323,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "C",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "Midtpunkt(A, B)",
@@ -26859,11 +26672,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "C",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "Midtpunkt(A, Q)",
@@ -27227,11 +27041,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "C",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "Midtpunkt(A, Q)",
@@ -27576,11 +27391,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "C",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "Midtpunkt(A, Q)",
@@ -27925,11 +27741,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "C",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "Midtpunkt(A, B)",
@@ -28274,11 +28091,12 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "defines": "C",
             "error": null,
             "figure": true,
             "form": {
-              "next": null,
+              "next": "decimal",
               "now": "exact"
             },
             "input": "Midtpunkt(A, B)",
@@ -28594,11 +28412,12 @@
         "status": "ok"
       },
       {
+        "alternate": true,
         "defines": "A",
         "error": null,
         "figure": true,
         "form": {
-          "next": null,
+          "next": "decimal",
           "now": "exact"
         },
         "input": "Skjæring(c, l)",
@@ -28638,28 +28457,6 @@
             }
           },
           {
-            "insert": "A = (-1.414213562, -1.414213562)",
-            "parts": [
-              {
-                "latex": "A \\approx "
-              },
-              {
-                "latex": "({-1.414213562}, {-1.414213562})",
-                "pick": {
-                  "at": 4,
-                  "kind": "value",
-                  "said": "(-1.414213562, -1.414213562)",
-                  "text": "(-1.414213562, -1.414213562)"
-                }
-              }
-            ],
-            "sign": "gives",
-            "value": {
-              "latex": "A \\approx ({-1.414213562}, {-1.414213562})",
-              "text": "A ≈ (-1.414213562, -1.414213562)"
-            }
-          },
-          {
             "insert": "B = (sqrt(2), sqrt(2))",
             "parts": [
               {
@@ -28680,28 +28477,6 @@
               "latex": "B = (\\sqrt{2}, \\sqrt{2})",
               "text": "B = (sqrt(2), sqrt(2))"
             }
-          },
-          {
-            "insert": "B = (1.414213562, 1.414213562)",
-            "parts": [
-              {
-                "latex": "B \\approx "
-              },
-              {
-                "latex": "(1.414213562, 1.414213562)",
-                "pick": {
-                  "at": 4,
-                  "kind": "value",
-                  "said": "(1.414213562, 1.414213562)",
-                  "text": "(1.414213562, 1.414213562)"
-                }
-              }
-            ],
-            "sign": "gives",
-            "value": {
-              "latex": "B \\approx (1.414213562, 1.414213562)",
-              "text": "B ≈ (1.414213562, 1.414213562)"
-            }
           }
         ],
         "row": 3,
@@ -28709,11 +28484,12 @@
         "status": "ok"
       },
       {
+        "alternate": true,
         "defines": "C",
         "error": null,
         "figure": true,
         "form": {
-          "next": null,
+          "next": "decimal",
           "now": "exact"
         },
         "input": "Skjæring(c, l, 1)",
@@ -28749,28 +28525,6 @@
             "value": {
               "latex": "C = ({-\\sqrt{2}}, {-\\sqrt{2}})",
               "text": "C = (-sqrt(2), -sqrt(2))"
-            }
-          },
-          {
-            "insert": "C = (-1.414213562, -1.414213562)",
-            "parts": [
-              {
-                "latex": "C \\approx "
-              },
-              {
-                "latex": "({-1.414213562}, {-1.414213562})",
-                "pick": {
-                  "at": 4,
-                  "kind": "value",
-                  "said": "(-1.414213562, -1.414213562)",
-                  "text": "(-1.414213562, -1.414213562)"
-                }
-              }
-            ],
-            "sign": "gives",
-            "value": {
-              "latex": "C \\approx ({-1.414213562}, {-1.414213562})",
-              "text": "C ≈ (-1.414213562, -1.414213562)"
             }
           }
         ],
@@ -29033,11 +28787,12 @@
       },
       {
         "row": {
+          "alternate": true,
           "defines": "A",
           "error": null,
           "figure": true,
           "form": {
-            "next": null,
+            "next": "decimal",
             "now": "exact"
           },
           "input": "Skjæring(c, l)",
@@ -29077,28 +28832,6 @@
               }
             },
             {
-              "insert": "A = (-1.414213562, -1.414213562)",
-              "parts": [
-                {
-                  "latex": "A \\approx "
-                },
-                {
-                  "latex": "({-1.414213562}, {-1.414213562})",
-                  "pick": {
-                    "at": 4,
-                    "kind": "value",
-                    "said": "(-1.414213562, -1.414213562)",
-                    "text": "(-1.414213562, -1.414213562)"
-                  }
-                }
-              ],
-              "sign": "gives",
-              "value": {
-                "latex": "A \\approx ({-1.414213562}, {-1.414213562})",
-                "text": "A ≈ (-1.414213562, -1.414213562)"
-              }
-            },
-            {
               "insert": "B = (sqrt(2), sqrt(2))",
               "parts": [
                 {
@@ -29119,28 +28852,6 @@
                 "latex": "B = (\\sqrt{2}, \\sqrt{2})",
                 "text": "B = (sqrt(2), sqrt(2))"
               }
-            },
-            {
-              "insert": "B = (1.414213562, 1.414213562)",
-              "parts": [
-                {
-                  "latex": "B \\approx "
-                },
-                {
-                  "latex": "(1.414213562, 1.414213562)",
-                  "pick": {
-                    "at": 4,
-                    "kind": "value",
-                    "said": "(1.414213562, 1.414213562)",
-                    "text": "(1.414213562, 1.414213562)"
-                  }
-                }
-              ],
-              "sign": "gives",
-              "value": {
-                "latex": "B \\approx (1.414213562, 1.414213562)",
-                "text": "B ≈ (1.414213562, 1.414213562)"
-              }
             }
           ],
           "row": 3,
@@ -29151,11 +28862,12 @@
       },
       {
         "row": {
+          "alternate": true,
           "defines": "C",
           "error": null,
           "figure": true,
           "form": {
-            "next": null,
+            "next": "decimal",
             "now": "exact"
           },
           "input": "Skjæring(c, l, 1)",
@@ -29191,28 +28903,6 @@
               "value": {
                 "latex": "C = ({-\\sqrt{2}}, {-\\sqrt{2}})",
                 "text": "C = (-sqrt(2), -sqrt(2))"
-              }
-            },
-            {
-              "insert": "C = (-1.414213562, -1.414213562)",
-              "parts": [
-                {
-                  "latex": "C \\approx "
-                },
-                {
-                  "latex": "({-1.414213562}, {-1.414213562})",
-                  "pick": {
-                    "at": 4,
-                    "kind": "value",
-                    "said": "(-1.414213562, -1.414213562)",
-                    "text": "(-1.414213562, -1.414213562)"
-                  }
-                }
-              ],
-              "sign": "gives",
-              "value": {
-                "latex": "C \\approx ({-1.414213562}, {-1.414213562})",
-                "text": "C ≈ (-1.414213562, -1.414213562)"
               }
             }
           ],
@@ -31235,48 +30925,14 @@
         "mode": "exact",
         "object": 4,
         "output": {
-          "latex": "x = {-1} \\lor x = 1",
-          "text": "x = -1 ∨ x = 1"
+          "latex": "A = ({-1}, 0)",
+          "text": "A = (-1, 0)"
         },
         "owns": [
           4,
           5
         ],
         "result": [
-          {
-            "insert": "x = -1 ∨ x = 1",
-            "parts": [
-              {
-                "latex": "x = "
-              },
-              {
-                "latex": "{-1}",
-                "pick": {
-                  "at": 4,
-                  "kind": "solution",
-                  "said": "x = -1",
-                  "text": "-1"
-                }
-              },
-              {
-                "latex": " \\lor x = "
-              },
-              {
-                "latex": "1",
-                "pick": {
-                  "at": 13,
-                  "kind": "solution",
-                  "said": "x = 1",
-                  "text": "1"
-                }
-              }
-            ],
-            "sign": "gives",
-            "value": {
-              "latex": "x = {-1} \\lor x = 1",
-              "text": "x = -1 ∨ x = 1"
-            }
-          },
           {
             "insert": "A = (-1, 0)",
             "parts": [
@@ -31465,48 +31121,14 @@
           "mode": "exact",
           "object": 2,
           "output": {
-            "latex": "x = {-1} \\lor x = 1",
-            "text": "x = -1 ∨ x = 1"
+            "latex": "A = ({-1}, 0)",
+            "text": "A = (-1, 0)"
           },
           "owns": [
             2,
             3
           ],
           "result": [
-            {
-              "insert": "x = -1 ∨ x = 1",
-              "parts": [
-                {
-                  "latex": "x = "
-                },
-                {
-                  "latex": "{-1}",
-                  "pick": {
-                    "at": 4,
-                    "kind": "solution",
-                    "said": "x = -1",
-                    "text": "-1"
-                  }
-                },
-                {
-                  "latex": " \\lor x = "
-                },
-                {
-                  "latex": "1",
-                  "pick": {
-                    "at": 13,
-                    "kind": "solution",
-                    "said": "x = 1",
-                    "text": "1"
-                  }
-                }
-              ],
-              "sign": "gives",
-              "value": {
-                "latex": "x = {-1} \\lor x = 1",
-                "text": "x = -1 ∨ x = 1"
-              }
-            },
             {
               "insert": "A = (-1, 0)",
               "parts": [
@@ -31687,48 +31309,14 @@
           "mode": "exact",
           "object": 4,
           "output": {
-            "latex": "x = {-1} \\lor x = 1",
-            "text": "x = -1 ∨ x = 1"
+            "latex": "A = ({-1}, 0)",
+            "text": "A = (-1, 0)"
           },
           "owns": [
             4,
             5
           ],
           "result": [
-            {
-              "insert": "x = -1 ∨ x = 1",
-              "parts": [
-                {
-                  "latex": "x = "
-                },
-                {
-                  "latex": "{-1}",
-                  "pick": {
-                    "at": 4,
-                    "kind": "solution",
-                    "said": "x = -1",
-                    "text": "-1"
-                  }
-                },
-                {
-                  "latex": " \\lor x = "
-                },
-                {
-                  "latex": "1",
-                  "pick": {
-                    "at": 13,
-                    "kind": "solution",
-                    "said": "x = 1",
-                    "text": "1"
-                  }
-                }
-              ],
-              "sign": "gives",
-              "value": {
-                "latex": "x = {-1} \\lor x = 1",
-                "text": "x = -1 ∨ x = 1"
-              }
-            },
             {
               "insert": "A = (-1, 0)",
               "parts": [

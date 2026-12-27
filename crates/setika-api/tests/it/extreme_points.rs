@@ -32,21 +32,36 @@ fn maximum_minimum_and_terrace_points_are_told_apart_by_the_sign_of_the_slope() 
 
 /// Kommandoen på en funksjon som har definisjonsmengden `from <= x <= to`.
 fn on(command: &str, body: &str, from: &str, to: &str) -> String {
-    run_rows(&[&format!("f(x) := {body}, {from} <= x <= {to}"), &format!("{command}(f)")])
+    points(&[&format!("f(x) := {body}, {from} <= x <= {to}"), &format!("{command}(f)")])
+}
+
+/// Svaret på den siste raden, som [`run_rows`]: alle punktene når de står i stedet for svarlinja
+/// (D383).
+fn points(rows: &[&str]) -> String {
+    let mut s = ten_digits();
+    let last = rows.iter().map(|text| crate::common::put(&mut s, text)).last().expect("en rad");
+    let named = |text: &str| !text.starts_with('{') && text.contains(" = (");
+    match last.result.iter().all(|l| named(&l.value.text)) && !last.result.is_empty() {
+        true => {
+            let lines: Vec<_> = last.result.iter().map(|l| l.value.text.as_str()).collect();
+            lines.join(", ")
+        }
+        false => run_rows(rows),
+    }
 }
 
 #[test]
 fn local_and_global_extrema_use_different_endpoint_rules() {
     for (command, body, from, to, expected) in [
         ("Toppunkt", "x^2", "-1", "2", "{}"),
-        ("Bunnpunkt", "x^2", "-1", "2", "{(0, 0)}"),
+        ("Bunnpunkt", "x^2", "-1", "2", "A = (0, 0)"),
         ("Ekstremalpunkt", "x^2", "-1", "2", "{Bunnpunkt = (0, 0)}"),
         ("Maks", "x^2", "-1", "2", "4"),
         ("Min", "x^2", "-1", "2", "0"),
         ("Min", "-x", "0", "3", "-3"),
         ("Bunnpunkt", "x^3", "0", "2", "{}"),
         ("Terrassepunkt", "x^3", "0", "2", "{}"),
-        ("Terrassepunkt", "x^3", "-1", "2", "{(0, 0)}"),
+        ("Terrassepunkt", "x^3", "-1", "2", "A = (0, 0)"),
         ("Maks", "-x", "1/2", "3", "-1/2"),
         ("Maks", "ln(x)", "1", "2", "ln(2)"),
         ("Ekstremalpunkt", "x^3", "-1", "2", "{}"),
@@ -354,9 +369,9 @@ fn an_if_piece_on_an_empty_interval_gives_no_value() {
 
 #[test]
 fn a_domain_gives_exact_points_when_the_whole_line_does() {
-    assert_eq!(on("Toppunkt", "x*sqrt(2 - ln(x))", "1", "5"), "{(e^(3/2), sqrt(2)*e^(3/2)/2)}");
+    assert_eq!(on("Toppunkt", "x*sqrt(2 - ln(x))", "1", "5"), "A = (e^(3/2), sqrt(2)*e^(3/2)/2)");
     // Uendelig mange løsninger på tallinja gir eksakte punkter i intervallet.
-    assert_eq!(on("Toppunkt", "sin(x)", "0", "10"), "{(π/2, 1), (5*π/2, 1)}");
+    assert_eq!(on("Toppunkt", "sin(x)", "0", "10"), "A = (π/2, 1), B = (5*π/2, 1)");
     // Med definisjonsmengde er svaret den endelige listen, eksakt, også nullpunktene.
     assert_eq!(
         run_rows(&["f(x) := sin(x), 0 <= x <= 2π", "Nullpunkt(f)"]),
@@ -588,8 +603,8 @@ fn second_derivative_checks_the_seam_again() {
 
 #[test]
 fn flat_seam_is_a_minimum() {
-    assert_eq!(run_rows(&["f(x):=x^4,x<=0;2*x^4,x>0", "Bunnpunkt(f)"]), "{(0, 0)}");
-    assert_eq!(run_rows(&["f(x):=1+x^4,x<=0;1+2*x^4,x>0", "Bunnpunkt(f)"]), "{(0, 1)}");
+    assert_eq!(run_rows(&["f(x):=x^4,x<=0;2*x^4,x>0", "Bunnpunkt(f)"]), "A = (0, 0)");
+    assert_eq!(run_rows(&["f(x):=1+x^4,x<=0;1+2*x^4,x>0", "Bunnpunkt(f)"]), "A = (0, 1)");
 }
 
 #[test]

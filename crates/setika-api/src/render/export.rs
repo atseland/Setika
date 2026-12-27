@@ -94,14 +94,16 @@ impl Session {
     /// CAS-radene på den valgte flaten som Markdown-tabeller, med deloppgavemerkene som
     /// overskrifter.
     pub fn export_markdown(&self) -> Result<String, Message> {
-        let (marks, subtasks): (Vec<Option<Message>>, Vec<Option<String>>) = self
-            .cas_rows()
-            .into_iter()
-            .map(|r| (r.from_figure.map(Message::from), r.subtask))
-            .unzip();
+        let shown = self.cas_rows();
+        let more: Vec<Vec<String>> = shown
+            .iter()
+            .map(|r| r.result.iter().skip(1).map(|l| l.value.text.clone()).collect())
+            .collect();
+        let (marks, subtasks): (Vec<Option<Message>>, Vec<Option<String>>) =
+            shown.into_iter().map(|r| (r.from_figure.map(Message::from), r.subtask)).unzip();
         let document = self.to_task()?;
         let rows = &crate::storage::document::content(&document, self.selected_surface()).cas_rows;
-        Ok(export_cas_rows_markdown(rows, &marks, &subtasks, self.language))
+        Ok(export_cas_rows_markdown(rows, &more, &marks, &subtasks, self.language))
     }
 
     /// Objektene på den valgte flaten som CSV.

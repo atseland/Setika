@@ -229,11 +229,11 @@ fn the_other_solutions_a_row_makes_are_named_too() {
 }
 
 #[test]
-fn roots_answer_with_the_solutions_and_name_the_points_below() {
+fn roots_answer_with_the_named_points() {
     let mut s = session_on(Plane);
     put(&mut s, "f(x) := x^2 - 1");
     let row = put(&mut s, "Nullpunkt(f)");
-    assert_eq!(lines(&row), ["x = -1 ∨ x = 1", "A = (-1, 0)", "B = (1, 0)"]);
+    assert_eq!(lines(&row), ["A = (-1, 0)", "B = (1, 0)"]);
     assert_eq!(row.defines.as_deref(), Some("A"));
 }
 
@@ -408,16 +408,14 @@ fn f2_a_rejected_rewrite_gets_no_name_from_the_old_object() {
     assert!(!lines(&row).iter().any(|l| l.starts_with("f(x)")), "{row:?}");
 }
 
-/// F3: `$2` viser til svaret `x = 0` på raden over; det er ikke et punkt. Navnet står på en egen
-/// linje i raden som tegner punktet, ikke foran `x = 0`.
+/// F3: `$2` viser til svaret `x = 0` på raden over; det er ikke et punkt, selv om raden viser
+/// punktet (D383).
 #[test]
 fn f3_a_row_reference_is_classified_by_what_it_computes() {
     let mut s = session_on(Plane);
     put(&mut s, "f(x) := x");
     let roots = put(&mut s, "Nullpunkt(f)");
-    assert_eq!(lines(&roots)[0], "x = 0");
-    assert_eq!(lines(&roots).len(), 2);
-    assert!(lines(&roots)[1].starts_with("A = "), "{roots:?}");
+    assert_eq!(lines(&roots), ["A = (0, 0)"]);
     assert_eq!(roots.defines.as_deref(), Some("A"));
     // Raden som viser til svaret, regner `x = 0` og tegner ikke punktet en gang til.
     let reference = put(&mut s, "$2");
@@ -517,8 +515,8 @@ fn v2_roots_are_exact_when_the_engine_is() {
     let row = put(&mut s, "Nullpunkt(f)");
     let got = points(&row);
     assert_eq!(got[0], (ResultSign::Gives, "A = (-sqrt(2), 0)".to_owned()), "{row:?}");
-    assert_eq!(got[1].0, ResultSign::Approx, "{row:?}");
-    assert_eq!(got.len(), 4, "{row:?}");
+    assert_eq!(got[1], (ResultSign::Gives, "B = (sqrt(2), 0)".to_owned()), "{row:?}");
+    assert_eq!(got.len(), 2, "{row:?}");
 }
 
 #[test]
@@ -572,7 +570,7 @@ fn v2_circle_and_line_give_sqrt_forms() {
     let got = points(&row);
     assert_eq!(got[0], (ResultSign::Gives, "A = (-sqrt(2), -sqrt(2))".to_owned()), "{row:?}");
     assert!(got.iter().any(|(_, t)| t == "B = (sqrt(2), sqrt(2))"), "{row:?}");
-    assert!(got.iter().any(|(s, _)| *s == ResultSign::Approx), "≈-linjene beholdes: {row:?}");
+    assert_eq!(got.len(), 2, "ingen ≈-linjer, knappen gir desimaltallene (D383): {row:?}");
     // Laget med Sirkel og Linje.
     let mut s = session_on(Plane);
     let circle = put(&mut s, "Sirkel((0, 0), 2)");
@@ -845,7 +843,7 @@ fn the_name_of_a_root_is_the_point() {
     let mut s = session_on(Plane);
     put(&mut s, "f(x) := x + 1");
     let row = put(&mut s, "N = Nullpunkt(f)");
-    assert_eq!(lines(&row), ["x = -1", "N = (-1, 0)"], "{row:?}");
+    assert_eq!(lines(&row), ["N = (-1, 0)"], "{row:?}");
     assert_eq!(row.defines.as_deref(), Some("N"));
     assert_eq!(lines(&put(&mut s, "N")), ["(-1, 0)"]);
     assert_eq!(lines(&put(&mut s, "x(N)")), ["-1"]);
@@ -856,7 +854,7 @@ fn the_name_of_a_root_is_the_point() {
     put(&mut s, "B = (6, 6)");
     put(&mut s, "f(x) := (x + 1)(x - 2)");
     let row = put(&mut s, "P := Nullpunkt(f)");
-    assert_eq!(lines(&row), ["x = -1 ∨ x = 2", "P = (-1, 0)", "C = (2, 0)"], "{row:?}");
+    assert_eq!(lines(&row), ["P = (-1, 0)", "C = (2, 0)"], "{row:?}");
     assert_eq!(row.defines.as_deref(), Some("P"));
     assert_eq!(lines(&put(&mut s, "P")), ["(-1, 0)"]);
     assert_eq!(lines(&put(&mut s, "C")), ["(2, 0)"]);
@@ -869,7 +867,7 @@ fn the_name_of_a_root_is_the_point() {
     let mut s = session_on(Plane);
     put(&mut s, "f(x) := e^x - 3x");
     let row = put(&mut s, "N = Nullpunkt(f)");
-    assert_eq!(lines(&row), ["x ≈ 0.619 ∨ x ≈ 1.512", "N ≈ (0.619, 0)", "A ≈ (1.512, 0)"]);
+    assert_eq!(lines(&row), ["N ≈ (0.619, 0)", "A ≈ (1.512, 0)"]);
     let n = put(&mut s, "N");
     assert_eq!((lines(&n), n.result[0].sign), (vec!["(0.619, 0)".to_owned()], ResultSign::Approx));
 }
@@ -886,7 +884,7 @@ fn a_hidden_root_row_and_its_name() {
     assert_eq!(lines(&s.cas_rows()[row - 1]), ["N = {x = -1, x = 2}"]);
     assert_eq!(lines(&s.cas_rows()[row]), ["x = -1 ∨ x = 2"]);
     assert!(matches!(s.cas_show(row, true), CasResult::Ok { .. }));
-    assert_eq!(lines(&s.cas_rows()[row - 1]), ["x = -1 ∨ x = 2", "N = (-1, 0)", "A = (2, 0)"]);
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["N = (-1, 0)", "A = (2, 0)"]);
     assert_eq!(lines(&s.cas_rows()[row]), ["(-1, 0)"]);
 }
 
@@ -898,14 +896,14 @@ fn the_root_point_with_another_variable_a_hidden_point_and_a_number() {
     let mut s = session_on(Plane);
     put(&mut s, "f(t) := t^2 - 4");
     let row = put(&mut s, "N = Nullpunkt(f)");
-    assert_eq!(lines(&row), ["t = -2 ∨ t = 2", "N = (-2, 0)", "A = (2, 0)"], "{row:?}");
+    assert_eq!(lines(&row), ["N = (-2, 0)", "A = (2, 0)"], "{row:?}");
     assert_eq!(lines(&put(&mut s, "N")), ["(-2, 0)"]);
     assert_eq!(lines(&put(&mut s, "x(N)")), ["-2"]);
     // Punktet heter som variabelen: løsningen `t = -2` er ikke punktet, så det står under.
     let mut s = session_on(Plane);
     put(&mut s, "f(t) := t^2 - 4");
     let row = put(&mut s, "t := Nullpunkt(f)");
-    assert_eq!(lines(&row), ["t = -2 ∨ t = 2", "t = (-2, 0)", "A = (2, 0)"], "{row:?}");
+    assert_eq!(lines(&row), ["t = (-2, 0)", "A = (2, 0)"], "{row:?}");
     assert_eq!(lines(&put(&mut s, "t")), ["(-2, 0)"]);
     let mut s = session_on(Plane);
     put(&mut s, "f(t) := t^3 - 3t");
@@ -920,7 +918,7 @@ fn the_root_point_with_another_variable_a_hidden_point_and_a_number() {
     assert_eq!(lines(&s.cas_rows()[row - 1]), ["N = {x = 2}"]);
     assert_eq!(lines(&put(&mut s, "N")), ["x = 2"]);
     s.update_objects(&[n], &setika_api::ObjectPatch { visible: Some(true), ..Default::default() });
-    assert_eq!(lines(&s.cas_rows()[row - 1]), ["x = 2", "N = (2, 0)"]);
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["N = (2, 0)"]);
     assert_eq!(lines(&s.cas_rows()[row]), ["(2, 0)"]);
     // R3: `Nullpunkt(f, 1)` og `Ekstremalpunkt(f, 1)`: `N` er punktet raden viser, eksakt eller ≈.
     let mut s = session_on(Plane);
@@ -982,7 +980,7 @@ fn the_name_of_an_extremum_is_the_point() {
     assert_eq!(lines(&put(&mut s, "E")), ["(-1, 2)"]);
     assert_eq!(lines(&put(&mut s, "y(E)")), ["2"]);
     // D382: `T = Toppunkt(f)` etter `Ekstremalpunkt(f)` er sitt eget punkt; `E` står som før.
-    assert_eq!(lines(&put(&mut s, "T = Toppunkt(f)")), ["{(-1, 2)}", "T = (-1, 2)"]);
+    assert_eq!(lines(&put(&mut s, "T = Toppunkt(f)")), ["T = (-1, 2)"]);
     assert_eq!(lines(&put(&mut s, "T")), ["(-1, 2)"]);
     assert_eq!(lines(&put(&mut s, "x(T) + x(E)")), ["-2"]);
 }
@@ -996,42 +994,24 @@ fn the_name_of_a_top_bottom_inflection_or_terrace_point_is_the_point() {
         (
             "f(x) := -x^4 + 2x^2",
             "T = Toppunkt(f)",
-            &["{(-1, 1), (1, 1)}", "T = (-1, 1)", "A = (1, 1)"][..],
+            &["T = (-1, 1)", "A = (1, 1)"][..],
             "x(T)",
             "-1",
         ),
-        ("f(x) := -(x - 2)^2 + 4", "T = Toppunkt(f)", &["{(2, 4)}", "T = (2, 4)"], "y(T)", "4"),
+        ("f(x) := -(x - 2)^2 + 4", "T = Toppunkt(f)", &["T = (2, 4)"], "y(T)", "4"),
         (
             "f(x) := x^4 - 2x^2",
             "B = Bunnpunkt(f)",
-            &["{(-1, -1), (1, -1)}", "B = (-1, -1)", "A = (1, -1)"],
+            &["B = (-1, -1)", "A = (1, -1)"],
             "Avstand(B, A)",
             "2",
         ),
-        ("f(x) := x^3 - 3x", "V = Vendepunkt(f)", &["{(0, 0)}", "V = (0, 0)"], "x(V)", "0"),
-        ("f(x) := x^3", "T = Terrassepunkt(f)", &["{(0, 0)}", "T = (0, 0)"], "y(T)", "0"),
-        (
-            "f(x) := sin(x) + x^2/10",
-            "T = Toppunkt(f)",
-            &["{(1.977, 1.309)}", "T ≈ (1.977, 1.309)"],
-            "x(T)",
-            "1.977",
-        ),
-        (
-            "f(x) := x, x < 1; 2 - x, x >= 1",
-            "T = Toppunkt(f)",
-            &["{(1, 1)}", "T ≈ (1, 1)"],
-            "x(T)",
-            "1",
-        ),
+        ("f(x) := x^3 - 3x", "V = Vendepunkt(f)", &["V = (0, 0)"], "x(V)", "0"),
+        ("f(x) := x^3", "T = Terrassepunkt(f)", &["T = (0, 0)"], "y(T)", "0"),
+        ("f(x) := sin(x) + x^2/10", "T = Toppunkt(f)", &["T ≈ (1.977, 1.309)"], "x(T)", "1.977"),
+        ("f(x) := x, x < 1; 2 - x, x >= 1", "T = Toppunkt(f)", &["T = (1, 1)"], "x(T)", "1"),
         // D20: endene av definisjonsmengden er ikke toppunkter.
-        (
-            "f(x) := x^3 - 3x, -3 <= x <= 3",
-            "T = Toppunkt(f)",
-            &["{(-1, 2)}", "T = (-1, 2)"],
-            "x(T)",
-            "-1",
-        ),
+        ("f(x) := x^3 - 3x, -3 <= x <= 3", "T = Toppunkt(f)", &["T = (-1, 2)"], "x(T)", "-1"),
     ] {
         let mut s = session_on(Plane);
         put(&mut s, f);
@@ -1042,10 +1022,7 @@ fn the_name_of_a_top_bottom_inflection_or_terrace_point_is_the_point() {
     // Uten navn får punktene neste ledige navn, som `Ekstremalpunkt(f)`.
     let mut s = session_on(Plane);
     put(&mut s, "f(x) := -x^4 + 2x^2");
-    assert_eq!(
-        lines(&put(&mut s, "Toppunkt(f)")),
-        ["{(-1, 1), (1, 1)}", "A = (-1, 1)", "B = (1, 1)"]
-    );
+    assert_eq!(lines(&put(&mut s, "Toppunkt(f)")), ["A = (-1, 1)", "B = (1, 1)"]);
     // Med nummer: punkt nr. 2 av toppunktene, og et nummer som ikke finnes, er en feil.
     let mut s = session_on(Plane);
     put(&mut s, "f(x) := x^4 - 2x^2");
@@ -1096,7 +1073,7 @@ fn the_top_point_follows_sliders_edits_deletion_and_files() {
     put(&mut s, "f(x) := a*(x^3 - 3x)");
     let row = put(&mut s, "T = Toppunkt(f)").row;
     put(&mut s, "T");
-    assert_eq!(lines(&s.cas_rows()[row - 1]), ["{(-1, 2)}", "T = (-1, 2)"]);
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["T = (-1, 2)"]);
     assert_eq!(lines(&s.cas_rows()[row]), ["(-1, 2)"]);
     let id = { s.construction().find("a").unwrap().0 };
     assert!(s.set_slider(id, -1.0, None));
@@ -1151,7 +1128,7 @@ fn the_root_point_follows_sliders_edits_and_deletion() {
     let row = put(&mut s, "N = Nullpunkt(f)").row;
     put(&mut s, "N");
     put(&mut s, "x(N)");
-    assert_eq!(lines(&s.cas_rows()[row - 1]), ["x = -2 ∨ x = 2", "N = (-2, 0)", "A = (2, 0)"]);
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["N = (-2, 0)", "A = (2, 0)"]);
     assert_eq!(lines(&s.cas_rows()[row]), ["(-2, 0)"]);
     let id = { s.construction().find("a").unwrap().0 };
     assert!(s.set_slider(id, 1.0, None));
@@ -1159,7 +1136,7 @@ fn the_root_point_follows_sliders_edits_and_deletion() {
     assert_eq!(lines(&s.cas_rows()[row + 1]), ["-1"]);
     // Ett nullpunkt, så ingen, så to igjen: `N` er aldri et gammelt punkt.
     assert!(s.set_slider(id, 0.0, None));
-    assert_eq!(lines(&s.cas_rows()[row - 1]), ["x = 0", "N = (0, 0)"]);
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["N = (0, 0)"]);
     assert_eq!(lines(&s.cas_rows()[row]), ["(0, 0)"]);
     assert!(s.set_slider(id, -1.0, None));
     assert!(

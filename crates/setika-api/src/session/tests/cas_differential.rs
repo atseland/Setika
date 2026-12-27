@@ -128,12 +128,8 @@ pub(super) fn compare(s: &Session, log: &[String]) {
     let rows = document::rows(c);
     let cas = SymbolicCas::default();
     let form = s.frame.settings.answer_form;
-    let mut fresh: Vec<_> = crate::cas::rows::evaluate(&rows, c, &cas, form)
-        .into_iter()
-        .map(std::sync::Arc::new)
-        .collect();
+    let (mut fresh, mut names) = crate::cas::rows::evaluate_fresh(&rows, c, &cas, form);
     // Det `Session::cas_rows` legger på, uten noe husket.
-    let mut names = crate::cas::names::Names::default();
     rows::shown_rows(&mut fresh, &rows, c, &cas, form, &mut names, None);
     let fresh: Vec<_> = fresh.into_iter().map(std::sync::Arc::unwrap_or_clone).collect();
     if remembered != fresh {

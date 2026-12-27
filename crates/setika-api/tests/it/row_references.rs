@@ -30,7 +30,8 @@ fn a_reference_to_a_command_row_shows_its_answer_not_the_command() {
     let top = put(&mut s, "Toppunkt(f)");
     let objects = names(&s).len();
     let r = put(&mut s, "$2");
-    assert_eq!(answer(&r), answer(&top));
+    // Raden viser punktene (D383); `$2` er løsningene motoren ga.
+    assert_eq!(answer(&top), "A = (-sqrt(3)/3, 2*sqrt(3)/9)");
     assert_eq!(answer(&r), "{(-sqrt(3)/3, 2*sqrt(3)/9)}");
     // `$2` alene er et oppslag: ingen kopi av punktene i grafikken.
     assert!(!r.shown);
@@ -104,15 +105,15 @@ fn points_on_a_graph_are_drawn_when_the_row_is_entered() {
     let mut s = ten_digits();
     put(&mut s, "f(x) := x^3 - x");
     for (text, shown) in [
-        ("Toppunkt(f)", "{(-sqrt(3)/3, 2*sqrt(3)/9)}"),
-        ("Bunnpunkt(f)", "{(sqrt(3)/3, -2*sqrt(3)/9)}"),
-        ("Vendepunkt(f)", "{(0, 0)}"),
+        ("Toppunkt(f)", "A = (-sqrt(3)/3, 2*sqrt(3)/9)"),
+        ("Bunnpunkt(f)", "B = (sqrt(3)/3, -2*sqrt(3)/9)"),
+        ("Vendepunkt(f)", "C = (0, 0)"),
     ] {
         let r = put(&mut s, text);
         assert!(r.shown, "{text}");
-        // Svaret er motorens, uten navnet på listen.
+        // Svaret er punktet, eksakt fra motoren (D383).
         assert_eq!(answer(&r), shown, "{text}");
-        assert_eq!(r.result[0].sign, ResultSign::Equals, "{text}");
+        assert_eq!(r.result[0].sign, ResultSign::Gives, "{text}");
     }
     // Ingen punkter: ingenting å tegne.
     assert!(!put(&mut s, "Terrassepunkt(f)").shown);
@@ -132,7 +133,7 @@ fn a_drawn_point_follows_the_function_and_goes_with_the_row() {
     put_at(&mut s, 1, "f(x) := x^3 - 3x");
     let r = s.cas_rows().swap_remove(1);
     assert!(r.shown);
-    assert_eq!(answer(&r), "{(-1, 2)}");
+    assert_eq!(answer(&r), "A = (-1, 2)");
     // Ingen toppunkt: listen er tom, og raden står.
     put_at(&mut s, 1, "f(x) := x^2");
     assert_eq!(answer(&s.cas_rows()[1]), "{}");

@@ -4,7 +4,7 @@ kommando: Toppunkt
 
 ## Svaret
 
-Gir mengden av lokale toppunkter som koordinatpar, for eksempel $\{(-1, 2)\}$. For en funksjon du har definert, lager Toppunkt også punktene i **Grafikk**. Har funksjonen ingen, er svaret $\{\}$.
+For en funksjon du har definert, gir Toppunkt de lokale toppunktene, ett per linje med navn, og lager dem i **Grafikk**. For et uttrykk gir den mengden av dem som koordinatpar, for eksempel $\{(-1, 2)\}$. Har funksjonen ingen, er svaret $\{\}$.
 
 ## Begrensninger
 

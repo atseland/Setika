@@ -166,7 +166,10 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
   avstanden til nærmeste andre gren, også de numeriske; løsninger som ikke kan skilles som f64 gir ≈.
   Er flere punkter på samme løsning (dobbeltrot), får alle den. Et punkt viser `A = (-1, 0)` når det
   er koblet, ellers `A ≈ (...)`, også for punktet raden har navnet på (`P := Skjæring(c, l, 1)`).
-  Raden regnet numerisk (Ctrl/Cmd+Enter) eller i desimalform får ikke eksakte punktlinjer. Oppslaget
+  Hvert punkt har én linje; en uhåndterlig eksakt verdi får ≈ i tillegg (D81, `cas/names.rs::point_lines`), og
+  knappen (D337) bytter alle punktene i raden. Når punktene står i stedet for svarlinja, avgjør
+  `cas/point_answer.rs` (D383): hver løsning må ha sitt eget synlige punkt i raden.
+  Raden regnet numerisk (Ctrl/Cmd+Enter) eller i desimalform viser punktene som desimaltall. Oppslaget
   (derivasjonen til `Ekstremalpunkt` inkludert) har 200 ms (`setika_cas::with_time_limit`, der den
   korteste av nøstede grenser gjelder og grensen settes tilbake også ved panic). Går tiden ut, står ≈
   nå, og oppslaget prøves på nytt først etter 10 s: utløpet er maskinlast, ikke et svar om likningene.

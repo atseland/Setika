@@ -110,7 +110,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Finn nullpunkta til ein funksjon.",
             "Finds the zeros of a function.",
         ],
-        &[with(PARABOLA, "Nullpunkt(f)").gives("→ x = -2 ∨ x = 2\n→ A = (-2, 0)\n→ B = (2, 0)"), ex(SYM, "Nullpunkt(x^2 - 2)").gives("→ x = -sqrt(2) ∨ x = sqrt(2)"), with(PARABOLA, "N = Nullpunkt(f)").gives("→ x = -2 ∨ x = 2\n→ N = (-2, 0)\n→ A = (2, 0)")],
+        &[with(PARABOLA, "Nullpunkt(f)").gives("→ A = (-2, 0)\n→ B = (2, 0)"), ex(SYM, "Nullpunkt(x^2 - 2)").gives("→ x = -sqrt(2) ∨ x = sqrt(2)"), with(PARABOLA, "N = Nullpunkt(f)").gives("→ N = (-2, 0)\n→ A = (2, 0)")],
     ),
     command(
         Category::Functions,
@@ -141,7 +141,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[
             ex(SYM, "Toppunkt(x^3 - 3x)").gives("= {(-1, 2)}"),
-            with(CUBIC, "T = Toppunkt(f)").gives("= {(-1, 2)}\n→ T = (-1, 2)"),
+            with(CUBIC, "T = Toppunkt(f)").gives("→ T = (-1, 2)"),
             with(DOMAIN, "Toppunkt(f)").gives("= {}"),
         ],
     )
@@ -157,7 +157,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[
             ex(SYM, "Bunnpunkt(x^3 - 3x)").gives("= {(1, -2)}"),
-            with(CUBIC, "B = Bunnpunkt(f)").gives("= {(1, -2)}\n→ B = (1, -2)"),
+            with(CUBIC, "B = Bunnpunkt(f)").gives("→ B = (1, -2)"),
             with(DOMAIN, "Bunnpunkt(f)").gives("= {}"),
         ],
     )
@@ -174,7 +174,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[
             ex(SYM, "Terrassepunkt(x^3)").gives("= {(0, 0)}"),
-            with(&["f(x) := x^3 + 1"], "T = Terrassepunkt(f)").gives("= {(0, 1)}\n→ T = (0, 1)"),
+            with(&["f(x) := x^3 + 1"], "T = Terrassepunkt(f)").gives("→ T = (0, 1)"),
         ],
     ),
     command(
@@ -188,7 +188,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[
             ex(SYM, "Vendepunkt(x^3 - 3x^2)").gives("= {(1, -2)}"),
-            with(CUBIC, "V = Vendepunkt(f)").gives("= {(0, 0)}\n→ V = (0, 0)"),
+            with(CUBIC, "V = Vendepunkt(f)").gives("→ V = (0, 0)"),
         ],
     ),
     command(

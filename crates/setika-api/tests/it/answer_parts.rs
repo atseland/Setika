@@ -169,7 +169,7 @@ fn list_elements_are_picked_one_by_one() {
 #[test]
 fn points_are_whole() {
     let lines = lines(&["f(x) := x^2 - 4", "Nullpunkt(f)"]);
-    let points: Vec<_> = lines.iter().skip(1).map(picks).collect();
+    let points: Vec<_> = lines.iter().map(picks).collect();
     assert_eq!(
         points,
         [

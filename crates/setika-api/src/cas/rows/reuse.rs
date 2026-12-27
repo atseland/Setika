@@ -7,6 +7,7 @@ use super::row::Row;
 use crate::CasRowDto;
 use crate::cas::engine::{self, Definition, Definitions};
 use crate::cas::names::Names;
+use crate::cas::point_answer::PointAnswer;
 use setika_expr::Expr;
 use setika_geo::{Construction, ObjectId};
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -25,6 +26,9 @@ pub(super) struct Trace {
     pub(super) saved: Row,
     /// Det `$n` til raden gir.
     pub(super) result: Option<Expr>,
+    /// Løsningene i svaret som punkter, når raden er en kommando som finner punkter på en graf
+    /// (D383). Bare navngivingen av raden selv leser dem.
+    pub(super) points: Option<std::sync::Arc<PointAnswer>>,
     /// Spørsmålet raden regnet, med `$n` satt inn (`Løs(x/(x - a) = 0; x)`).
     pub(super) question: Option<Expr>,
     /// En sum med bokstav i grensen slik raden står skrevet (`Sum(2k; k, 1, n)`). `$n` setter inn
@@ -69,6 +73,7 @@ impl Trace {
             shows_decimal: false,
             saved: saved.clone(),
             result: None,
+            points: None,
             question: None,
             counted: None,
             marks: BTreeSet::new(),

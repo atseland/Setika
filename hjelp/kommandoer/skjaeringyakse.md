@@ -4,7 +4,7 @@ kommando: SkjæringYAkse
 
 ## Svaret
 
-Gir punktet der grafen skjærer y-aksen, og lager det i **Grafikk**, for eksempel $A = (0, -4)$. Punktet står med ≈.
+Gir punktet der grafen skjærer y-aksen, og lager det i **Grafikk**, for eksempel $A = (0, -4)$. Er koordinaten irrasjonal, bytter knappen til høyre i raden mellom eksakt verdi og desimaltall.
 
 ## Begrensninger
 

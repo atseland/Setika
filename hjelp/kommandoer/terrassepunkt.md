@@ -4,7 +4,7 @@ kommando: Terrassepunkt
 
 ## Svaret
 
-Gir mengden av terrassepunkter som koordinatpar: punkter der den deriverte er null uten å skifte fortegn, som $(0, 0)$ for $x^3$. For en funksjon du har definert, lager Terrassepunkt også punktene i **Grafikk**. Har funksjonen ingen, er svaret $\{\}$.
+Finner punktene der den deriverte er null uten å skifte fortegn, som $(0, 0)$ for $x^3$. For en funksjon du har definert, gir Terrassepunkt punktene, ett per linje med navn, og lager dem i **Grafikk**. For et uttrykk gir den mengden av dem som koordinatpar. Har funksjonen ingen, er svaret $\{\}$.
 
 ## Begrensninger
 

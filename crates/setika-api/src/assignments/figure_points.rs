@@ -44,8 +44,14 @@ pub(crate) fn found_points(
         let Some(op) = command_of(c, &row.row.input) else { continue };
         match op {
             Found::Solutions(call) => {
-                let output = row.row.output.as_ref().map(|o| o.text.as_str()).unwrap_or_default();
-                solution_points(c, &call, output, &mut points);
+                // Punktene står på hver sin linje (D383), også et punkt en rad i en annen
+                // deloppgave eier. De avrundede leses ikke: de er de samme punktene litt
+                // forskjøvet, og ville talt som flere (`several`).
+                let lines = row.row.result.iter().skip(1).filter(|l| !l.shown_approximate());
+                let lines = lines.map(|l| &l.value);
+                for answer in row.row.output.iter().chain(lines) {
+                    solution_points(c, &call, &answer.text, &mut points);
+                }
             }
             Found::Tangent(args) => tangent_point(c, &args, &mut points),
             Found::Written(args) => {

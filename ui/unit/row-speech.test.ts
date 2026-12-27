@@ -24,7 +24,7 @@ describe("answerLines", () => {
     ]);
   });
 
-  it("leser en avrundet linje med ≈ i selve svaret (D374)", () => {
+  it("leser hver linje i svaret, så ingen punkter mangler (D383)", () => {
     const row = {
       output: value("A = (-sqrt(2), -sqrt(2))"),
       result: [
@@ -36,6 +36,7 @@ describe("answerLines", () => {
     expect(answerLines(row)).toEqual([
       { text: "A = (-sqrt(2), -sqrt(2))", sign: "gives" },
       { text: "A ≈ (-1.414, -1.414)", sign: "gives" },
+      { text: "B = (sqrt(2), sqrt(2))", sign: "gives" },
     ]);
   });
 

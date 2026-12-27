@@ -52,7 +52,7 @@ pub(crate) struct Exact {
     pub value: Expr,
     /// Likningene har desimaltall, så `value` står med desimaler.
     pub decimal: bool,
-    at: (f64, f64),
+    pub at: (f64, f64),
 }
 
 /// De eksakte punktene en kommando gir, og hvilket objekt hvert av dem hører til.
@@ -82,6 +82,12 @@ impl Found {
     /// Det eksakte punktet som hører til `o`, når koblingen er entydig.
     pub(crate) fn at(&self, o: &GeoObject) -> Option<&Exact> {
         self.points.get(*self.linked.get(&o.id)?)
+    }
+
+    /// Gi punktet `id` den eksakte verdien `value` fra svaret i raden (`point_answer.rs`).
+    pub(crate) fn add(&mut self, id: ObjectId, value: Expr, at: (f64, f64)) {
+        self.linked.insert(id, self.points.len());
+        self.points.push(Exact { value, decimal: false, at });
     }
 }
 
@@ -125,8 +131,7 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
             Some(_) => {}
         }
     }
-    let located: Vec<(ObjectId, (f64, f64))> =
-        objects.iter().filter_map(|o| o.value.as_point().map(|p| (o.id, (p.x, p.y)))).collect();
+    let located = located(objects);
     let mut linked = link(&points, &others, &located);
     if ill_conditioned_may_link(complete, &others) {
         link_ill_conditioned(&points, &located, &mut linked);
@@ -202,13 +207,34 @@ fn link(
     others: &[(f64, f64)],
     objects: &[(ObjectId, (f64, f64))],
 ) -> HashMap<ObjectId, usize> {
+    let points: Vec<(f64, f64)> = points.iter().map(|e| e.at).collect();
+    link_positions(&points, others, objects)
+}
+
+/// [`link`] for løsningene i svaret til raden, gitt med hvor de ligger (`point_answer.rs`).
+pub(crate) fn link_at(
+    solutions: &[(f64, f64)],
+    objects: &[&GeoObject],
+) -> HashMap<ObjectId, usize> {
+    link_positions(solutions, &[], &located(objects))
+}
+
+fn located(objects: &[&GeoObject]) -> Vec<(ObjectId, (f64, f64))> {
+    objects.iter().filter_map(|o| o.value.as_point().map(|p| (o.id, (p.x, p.y)))).collect()
+}
+
+fn link_positions(
+    points: &[(f64, f64)],
+    others: &[(f64, f64)],
+    objects: &[(ObjectId, (f64, f64))],
+) -> HashMap<ObjectId, usize> {
     let distance = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1);
     let mut linked = HashMap::new();
     for &(id, here) in objects {
         let Some((i, nearest)) = points
             .iter()
             .enumerate()
-            .map(|(i, e)| (i, distance(e.at, here)))
+            .map(|(i, at)| (i, distance(*at, here)))
             .min_by(|a, b| a.1.total_cmp(&b.1))
         else {
             continue;
@@ -217,9 +243,9 @@ fn link(
             .iter()
             .enumerate()
             .filter(|(j, _)| *j != i)
-            .map(|(_, e)| e.at)
+            .map(|(_, at)| *at)
             .chain(others.iter().copied())
-            .map(|b| distance(b, points[i].at))
+            .map(|b| distance(b, points[i]))
             .fold(f64::INFINITY, f64::min);
         let scale = 1.0 + here.0.abs().max(here.1.abs());
         let rounding = 1e-6 + 8.0 * f64::EPSILON * scale;
