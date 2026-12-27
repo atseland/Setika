@@ -62,7 +62,7 @@ async function file(path) {
   return body && { body, type: TYPES[extname(target)] ?? "application/octet-stream" };
 }
 
-// Som tjeneren (Caddyfile i Math-RAG): Pyodide-filene som finnes, hurtigbufres for alltid, siden
+// Som tjeneren (`setika.caddy` i inngang-repoet): Pyodide-filene som finnes, hurtigbufres for alltid, siden
 // nøkkelen i stien følger innholdet. En 404 får `no-cache`.
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const log = args.includes("--log");

@@ -106,8 +106,9 @@ Prøv kopien: åpne adressen, regn en CAS-rad, og kjør `import scipy` i Python.
 Eierens valg D355 (2026-12-19): bare nyeste versjon hostes nå (`/app/`). Låste versjoner (`V26`, `H26` osv., D353)
 venter til etter public beta. Det som trengs, er forberedt: webbygget kan serveres under en understi som `/v/V26/`
 (`serve-web.mjs --base`, `e2e/web-domene.test.mjs`), og grenen `setika-kr4-kr5` i Math-RAG har
-`publish-setika.sh --lock V26` og Caddy-oppsettet for `/v/*`. Grenen flettes ikke inn i Math-RAGs `main` før eieren
-sier det, fordi pre-push i Setika kjører skriptet derfra.
+`publish-setika.sh --lock V26` og Caddy-oppsettet for `/v/*`. Grenen er fra før Caddy fikk sitt eget repo (inngang, 2026-12-28), så
+Caddy-delen må flyttes til `oppsett/nettsteder/setika.caddy` der. Grenen flettes ikke inn i Math-RAGs `main` før
+eieren sier det, fordi pre-push i Setika kjører skriptet derfra.
 
 ## 5. Reserve (KR5)
 
@@ -128,7 +129,7 @@ Webappen kan settes opp på en ny vert fra dette repoet alene: bygg eller pakke 
 | Hva | Hvor | Ved flytting |
 |---|---|---|
 | Utrulling ved push av `main` | `.githooks/pre-push` kaller `deploy/publish-setika.sh` i Math-RAG | Skriptet tar verten og mappa fra `SETIKA_HOST` (standard `vps`, et ssh-navn) og `SETIKA_ROOT` (standard `/srv/setika`) og trenger ssh, rsync og Caddy på verten. Peker du `SETIKA_HOST` til den nye verten, virker det likt; ellers byttes kallet i pre-push |
-| Caddy-oppsettet for cas.lektorseland.no | `deploy/Caddyfile` i Math-RAG (felles med andre tjenester) | Bruk `deploy/Caddyfile` i dette repoet |
+| Caddy-oppsettet for cas.lektorseland.no | `oppsett/nettsteder/setika.caddy` i inngang-repoet, som eier Caddy på tjeneren (felles med andre tjenester) | Bruk `deploy/Caddyfile` i dette repoet |
 | Domenet | DNS for cas.lektorseland.no | Pek domenet til den nye verten. SEB-filene i `seb/` og kommunelistene bruker adressen, ikke verten |
 | Landingssiden (`/`) | `~/ATSeland/lektorseland_no/portal/setika`, eget repo | Følger ikke med dette repoet; webappen virker uten den |
 | Sikkerhetskopi og logg | Hostingers sikkerhetskopi av tjeneren, Docker-loggen | Den nye verten eier sin egen logg; [personvern.md](personvern.md) oppdateres |
