@@ -283,7 +283,9 @@ Orkestratorens valg:
     (`M = (A + C)/2` gir `cas.notPoint`, en `Skjæring` med `fn.domainNotCarried`): raden under kan
     definere navnet, og punktet både vises og tegnes. Utregningen setter merket `Row::refused`, og
     teksten, grafikken og radene under leser det (`locals.rs::fails_as_written`). Feilene som
-    avviser, står i `memo.rs::REFUSING` (feilene om punkter og definisjonsmengden); en rad som
+    avviser, står i `memo.rs::REFUSING` (feilene om punkter og definisjonsmengden), og et mål med
+    et navn for alle løsningene avvises også uten navn (`Vinkel(T, A, B)`, `memo.rs::SOLUTIONS`), så
+    figuren ikke får en vinkel fra punktet utsnittet valgte; en rad som
     venter på et navn eller en glider, og feilene om navnet selv, eier navnet som før. Merket
     endres bare når utregningen avviser en rad eller en avvist rad lykkes igjen, og da synkes
     figuren én gang til i samme angresteg (`Session::settle_refusals`); en vanlig rad koster ikke
