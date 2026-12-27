@@ -50,6 +50,18 @@ pub(crate) fn points(
     }
 }
 
+/// Skjøtepunktene i en delt forskrift `target`, med feilen som et uferdig svar (`None`): en skjøt
+/// motoren ikke kan avgjøre, skal ikke se ut som et svar uten punktet.
+pub(crate) fn seams(
+    state: &State,
+    wanted: Wanted,
+    target: Expr,
+    range: Option<(f64, f64)>,
+) -> Option<GraphPoints> {
+    let at = range.map_or(Where::Whole, |(a, b)| Where::Range(a, b));
+    answer(state, wanted, &target, at).ok()
+}
+
 fn ask(state: &State, wanted: Wanted, target: &Expr, at: Where) -> Option<GraphPoints> {
     match answer(state, wanted, target, at) {
         Ok(found) => Some(found),

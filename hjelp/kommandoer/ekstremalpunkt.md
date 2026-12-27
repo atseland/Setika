@@ -10,7 +10,7 @@ Gir en liste med lokale toppunkter og bunnpunkter, merket Toppunkt og Bunnpunkt,
 
 - Bare punkter i det indre av definisjonsmengden er med. Et endepunkt i en lukket definisjonsmengde er ikke med selv om funksjonen har sin største eller minste verdi der. Bruk Maks eller Min for det.
 - Punkter funnet numerisk står med en merknad om at det kan finnes flere. Sjekk med grafen. Da kan også $\{\}$ bety at søket ikke fant noen.
-- Med et navn foran, `E = Ekstremalpunkt(f)`, er `E` det første punktet, for eksempel $(-1, 2)$, og står på egen linje under lista. De andre punktene får egne navn.
+- Med et navn foran, `E = Ekstremalpunkt(f)`, er `E` det første punktet, for eksempel $(-1, 2)$, når funksjonen er definert (`f(x) := …`) og har endelig mange slike punkter. De andre punktene får egne navn. Med et nummer velger du ett: `E = Ekstremalpunkt(f, 2)` er det andre.
 - Har uttrykket flere bokstaver, skrives variabelen etter semikolon.
 
 ## Se også

@@ -244,6 +244,25 @@ pub(super) fn for_solutions(name: &str, c: &Construction, definitions: &Definiti
         })
 }
 
+/// Navnet i det første målet (`Avstand(T, A)`, `Areal(Mangekant(T, A, B))`, `x(T)`) der et navn i
+/// argumentene står for alle løsningene raden ga ([`for_solutions`]). Målet ville ellers regnet
+/// med punktet utsnittet valgte, og raden sier fra som for `x(T)` (#200).
+pub(super) fn measures_solutions(
+    expr: &Expr,
+    c: &Construction,
+    definitions: &Definitions,
+) -> Option<String> {
+    if let Expr::Call { name, args } = expr
+        && !definitions.contains_key(name)
+        && commands::named(name).any(|r| matches!(r.op, Op::Measure(_)))
+        && let Some(s) =
+            args.iter().flat_map(Expr::free_symbols).find(|s| for_solutions(s, c, definitions))
+    {
+        return Some(s);
+    }
+    expr.children().into_iter().find_map(|e| measures_solutions(e, c, definitions))
+}
+
 /// Objektet som uttrykk motoren kan regne eksakt med: et punkt som tallpar og en mangekant som
 /// `Mangekant(hjørner)`. Et fritt punkt står med koordinatene sine; et punkt skrevet som tallpar
 /// beholder navnene (glidere) det er skrevet med, og et konstruert punkt står med formelen

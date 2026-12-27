@@ -1234,3 +1234,63 @@ fn the_name_of_a_searched_intersection_follows_the_point() {
     assert!(p.x > 19.0, "{p:?}");
     assert_eq!(lines(&s.cas_rows()[2]), [format!("({:.3}, 0)", p.x)]);
 }
+
+/// S44 R3: en rad med grafpunkter skrevet om til en rad uten objekt tar med seg alle punktene
+/// raden eide, ikke bare det første, og navnene blir ledige. Angre gir dem tilbake.
+#[test]
+fn a_rewritten_row_takes_all_its_graph_points_with_it() {
+    let points = |s: &Session| {
+        let mut names: Vec<String> = s
+            .construction()
+            .objects()
+            .filter(|o| o.kind == setika_geo::ObjectKind::Point)
+            .map(|o| o.name.clone())
+            .collect();
+        names.sort();
+        names
+    };
+    for (f, call, made) in [
+        ("f(x) := x^3 - 3x", "Nullpunkt(f)", 3),
+        ("f(x) := x^3 - 3x", "Ekstremalpunkt(f)", 2),
+        ("f(x) := -x^4 + 2x^2", "Toppunkt(f)", 2),
+        ("f(x) := x^4 - 2x^2", "T = Bunnpunkt(f)", 2),
+        ("f(x) := x^4 - 6x^2", "Vendepunkt(f)", 2),
+        ("f(x) := (x^2 - 2x)^3", "Terrassepunkt(f)", 2),
+        ("f(x) := x^2", "Skjæring(f, 2x)", 2),
+    ] {
+        for rewrite in ["1 + 1", "Integral(f; x, -2, 2)"] {
+            let mut s = session_on(Plane);
+            put(&mut s, f);
+            let row = put(&mut s, call).row;
+            assert_eq!(points(&s).len(), made, "{call}");
+            put_at(&mut s, row, rewrite);
+            assert_eq!(points(&s), Vec::<String>::new(), "{call} → {rewrite}");
+            assert!(s.undo());
+            assert_eq!(points(&s).len(), made, "{call} → {rewrite}, angret");
+            assert!(s.redo());
+            // Navnene er ledige: raden under får dem igjen.
+            put(&mut s, call);
+            assert_eq!(points(&s).len(), made, "{call} på nytt");
+            assert!(points(&s).iter().all(|n| n.len() == 1), "{call}: {:?}", points(&s));
+        }
+    }
+}
+
+/// S44 R3: bygger en annen rad på et av punktene, går det med det som bygger på det, som for
+/// punktet raden viste (D366); raden som bygde på det, står igjen og venter. Angre gir alt tilbake.
+#[test]
+fn a_rewritten_row_takes_what_is_built_on_its_other_points() {
+    for used in ["A", "B"] {
+        let mut s = session_on(Plane);
+        put(&mut s, "f(x) := x^3 - 3x");
+        let row = put(&mut s, "Nullpunkt(f)").row;
+        put(&mut s, &format!("Linje({used}, (0, 5))"));
+        put_at(&mut s, row, "1 + 1");
+        let names: Vec<String> = s.construction().objects().map(|o| o.name.clone()).collect();
+        assert_eq!(names, ["f"], "{used}");
+        assert_eq!(lines(&s.cas_rows()[2]), Vec::<String>::new(), "{used}");
+        assert!(s.undo());
+        let names: Vec<String> = s.construction().objects().map(|o| o.name.clone()).collect();
+        assert_eq!(names, ["f", "A", "B", "C", "l"], "{used}");
+    }
+}

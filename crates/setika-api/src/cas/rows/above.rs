@@ -118,9 +118,14 @@ impl Above {
         let at = row.checked_sub(1)?;
         let (locals, same_below) = match row {
             _ if row == n + 1 => (&self.end, rows.iter().skip(at).all(|r| r.graphics.is_none())),
-            _ if row == n && rows.len() == n => {
-                (&self.before_last, rows[at].shown_id() == self.rows[at].shown_id())
-            }
+            // Eide raden flere objekter (de andre nullpunktene, sidene), avhenger de av teksten:
+            // en omskrevet rad kan eie færre (S44 R3).
+            _ if row == n && rows.len() == n => (
+                &self.before_last,
+                rows[at].shown_id() == self.rows[at].shown_id()
+                    && (rows[at].input == self.rows[at].input
+                        || self.before_last.owned.get(at).is_none_or(|o| o.len() <= 1)),
+            ),
             _ => return None,
         };
         if !same_below

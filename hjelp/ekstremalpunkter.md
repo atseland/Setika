@@ -22,7 +22,7 @@ Ekstremalpunkt(f)
 → B = (3, 0)
 ```
 
-Toppunkt og Bunnpunkt gir bare den ene sorten. Med et navn foran er navnet punktet, og du kan regne med det. Har funksjonen flere slike punkter, får det første fra venstre navnet, og de andre får neste ledige navn:
+Toppunkt og Bunnpunkt gir bare den ene sorten. Med et navn foran er navnet punktet, og du kan regne med det, når funksjonen er definert (`f(x) := …`) og har endelig mange slike punkter. Har den flere, får det første fra venstre navnet, og de andre får neste ledige navn:
 
 ```cas
 T = Toppunkt(f)
@@ -34,6 +34,8 @@ Bunnpunkt(f)
 = {(3, 0)}
 → C = (3, 0)
 ```
+
+Med et nummer velger du ett av punktene: `Toppunkt(f, 2)` er det andre toppunktet fra venstre.
 
 ## Vendepunkter
 

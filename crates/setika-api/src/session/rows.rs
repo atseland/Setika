@@ -389,11 +389,17 @@ impl Session {
                     }
                 }
             }
+            // Det raden laget i tillegg, finnes bare så lenge kallet står (S44 R3).
+            let companions = old_rows
+                .get(row - 1)
+                .and_then(|r| r.graphics)
+                .map(|id| crate::cas::rows::companions(c, &old_rows, id))
+                .unwrap_or_default();
             // Radene under ser bare det raden gir (R-b), så de regnes ut på nytt (R-c).
             crate::cas::rows::sync_rewritten(c, rows, row, before.as_ref());
             // Nevner raden ikke lenger navnet eleven skrev, gir den det fra seg, og radene under
             // regnes ut med navnet ledig (#11).
-            if !to_marker && crate::cas::rows::give_up_name(c, rows, row, &old_rows)? {
+            if !to_marker && crate::cas::rows::give_up_name(c, rows, row, &old_rows, &companions)? {
                 above = None;
                 crate::cas::rows::sync(c, rows, row + 1);
             }

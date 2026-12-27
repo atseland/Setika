@@ -242,7 +242,12 @@ Orkestratorens valg:
   2026-12-27): et uttrykk eller en variabel som argument tegner ingenting, en familie gir punktene
   i utsnittet, og intervallformen gir `cas.intervalRemoved`. Et toppunkt er et annet punkt enn
   ekstremalpunktet på samme sted (`graph/curves.rs::graph_point` tar med `Turn`), og `Vendepunkt`
-  med uendelig mange punkter (`sin`) gir feilen og ingen punkter.
+  med uendelig mange punkter (`sin`) gir feilen og ingen punkter. Skjøtene i en delt forskrift
+  telles med i rekkefølgen og nummeret (regelen står i [inntasting.md](inntasting.md)). Et mål
+  (`Avstand`, `Lengde`, `Vinkel`, `Areal` og de andre målene) med et navn som står for en familie,
+  gir `cas.coordinateOfSolutions` som `x(T)` (`rows/measure.rs::measures_solutions`). Skrives raden
+  om til en rad uten objekt, tar den med seg alle punktene den eide, med samme regel som for
+  hovedpunktet (D366), og angre gir dem tilbake (Orkestratorens valg 2026-12-27).
 - **Et navngitt objekt i regning (#176, D376 og D377):** navnet gir det
   definisjonsraden viste, eller en feil. `s = Linjestykke(A, B)` og en bue er lengden: `s + 1` gir
   6, eksakt der lengden er eksakt (D53), og i geometrikommandoer (`Midtpunkt(s)`) er `s`

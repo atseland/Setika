@@ -106,12 +106,11 @@ fn commands_split_per_piece_and_merge() {
     assert_eq!(row(&mut host, 3, "g(x) := f(x) + 1")["status"], "ok");
     // Raden under definisjonen (rad 9 ville skrevet over den, og raden `g(0)` har ikke noe objekt).
     assert_eq!(row(&mut host, 4, "g(0)")["output"]["text"], "2");
-    // I en ny økt: `Toppunkt(f)` og `Bunnpunkt(f)` over lager punkter (D382), og punktene blir
-    // stående når raden skrives om til en rad uten objekt, så `C` er opptatt (eget funn, S44).
-    let mut host = host_with(F);
+    // Hver rad over står for seg (rad 9 er ny rad nederst), og radene `Toppunkt(f)` og
+    // `Bunnpunkt(f)` eier punktene C, D og E (D382): konstanten får neste ledige navn.
     assert_eq!(
         text(&mut host, "Integral(f)"),
-        "x^3/3 - x + C, x < -1; -x^3/3 + x + 4/3 + C, -1 <= x < 1; x^3/3 - x + 8/3 + C, x >= 1"
+        "x^3/3 - x + C1, x < -1; -x^3/3 + x + 4/3 + C1, -1 <= x < 1; x^3/3 - x + 8/3 + C1, x >= 1"
     );
     // Knekk i x = 1: ingen tangent der (E42).
     assert_eq!(text(&mut host, "Tangent(1, f)"), "FEIL \"cas.tangentBreak\"");
@@ -234,4 +233,81 @@ fn symbolic_breakpoint_and_parameter_can_be_bound_before_use() {
     }
     assert_eq!(row(&mut h, 4, "f(2)")["output"]["text"], "4");
     assert_eq!(row(&mut h, 5, "f(3)")["output"]["text"], "9");
+}
+
+/// Teksten i svarlinjene til en rad i en økt.
+fn shown(s: &mut setika_api::Session, text: &str) -> Vec<String> {
+    let row = crate::common::put(s, text);
+    match &row.error {
+        Some(e) => vec![format!("ERR {}", e.code)],
+        None => row.result.iter().map(|l| l.value.text.clone()).collect(),
+    }
+}
+
+/// D382 (S44 R1): en skjøt der funksjonen er kontinuerlig, er et vendepunkt når krumningen har
+/// motsatt fortegn på hver side (også ved en knekk), og et terrassepunkt når `f'` er 0 fra begge
+/// sider med samme fortegn. Raden og grafen (punktet med nummer) gir det samme, og nummeret teller
+/// skjøten. En lineær bit krummer ikke, et hopp gir ikke punkt, og en skjøt som ikke kan avgjøres,
+/// gir feilen, ikke et svar uten punktet.
+#[test]
+fn a_seam_is_an_inflection_or_terrace_point_in_the_row_and_the_graph() {
+    use setika_api::SurfaceKind::Plane;
+    for (f, call, answer) in [
+        ("f(x) := x^3, x < 0; x^3 - x^4, x >= 0", "Vendepunkt(f)", "{(0, 0), (1/2, 1/16)}"),
+        ("f(x) := x^3, x <= 0; x^3 - x^4, x > 0", "Vendepunkt(f)", "{(0, 0), (1/2, 1/16)}"),
+        ("f(x) := x^3, x < 0; x^3*(2 - x)^3, x >= 0", "Terrassepunkt(f)", "{(0, 0), (2, 0)}"),
+        ("f(x) := x^2, x < 0; -x^2, x >= 0", "Vendepunkt(f)", "{(0, 0)}"),
+        ("f(x) := x^2, x < 0; -x^2, x >= 0", "Terrassepunkt(f)", "{(0, 0)}"),
+        ("f(x) := x^2, x <= 0; -x^2, x > 0", "Terrassepunkt(f)", "{(0, 0)}"),
+        // Knekk: krumningen skifter, men f' er ikke 0.
+        ("f(x) := x^2, x < 0; x - x^2, x >= 0", "Vendepunkt(f)", "{(0, 0)}"),
+        ("f(x) := x^2, x < 0; x - x^2, x >= 0", "Terrassepunkt(f)", "{}"),
+        // Loddrett tangent: f'' er uendelig fra begge sider, med motsatt fortegn.
+        ("f(x) := -sqrt(-x), x < 0; sqrt(x), x >= 0", "Vendepunkt(f)", "{(0, 0)}"),
+        // Tre biter, to skjøter.
+        (
+            "f(x) := x^2, x < 0; -x^2, 0 <= x < 2; (x - 4)^2 - 8, x >= 2",
+            "Vendepunkt(f)",
+            "{(0, 0), (2, -4)}",
+        ),
+        ("f(x) := x^2, x < 1; 2x - 1, x >= 1", "Vendepunkt(f)", "{}"),
+        ("f(x) := x^2, x < 0; 1 - x^2, x >= 0", "Vendepunkt(f)", "{}"),
+        // f'' er 0 fra begge sider uten å skifte fortegn: et bunnpunkt, ikke et vendepunkt.
+        ("f(x) := x^4, x < 0; 2x^4, x >= 0", "Vendepunkt(f)", "{}"),
+        ("f(x) := x^4, x < 0; 2x^4, x >= 0", "Bunnpunkt(f)", "{(0, 0)}"),
+        ("f(x) := x^3, x <= 0; e^(-1/x), x > 0", "Vendepunkt(f)", "ERR fn.piecewiseUnsupported"),
+    ] {
+        let mut s = crate::common::session_on(Plane);
+        shown(&mut s, f);
+        assert_eq!(shown(&mut s, call)[0], answer, "{f}: {call}");
+    }
+    // Nummeret teller skjøten, og punktet i grafen er det raden viser.
+    let mut s = crate::common::session_on(Plane);
+    shown(&mut s, "f(x) := x^3, x < 0; x^3 - x^4, x >= 0");
+    assert_eq!(shown(&mut s, "U = Vendepunkt(f, 1)"), ["(0, 0)"]);
+    assert_eq!(shown(&mut s, "x(U)"), ["0"]);
+    // Et punkt inni en bit står med ≈, som topp- og bunnpunktene i en delt forskrift.
+    assert_eq!(shown(&mut s, "W = Vendepunkt(f, 2)"), ["W ≈ (0.5, 0.063)"]);
+    // En skjøt som ikke kan avgjøres, gir ingen punkter i grafen.
+    let mut s = crate::common::session_on(Plane);
+    shown(&mut s, "f(x) := x^3, x <= 0; e^(-1/x), x > 0");
+    let row = crate::common::put(&mut s, "Vendepunkt(f)");
+    assert!(row.owns.is_empty(), "{row:?}");
+    assert_ne!(shown(&mut s, "V = Vendepunkt(f, 1)")[0], "V ≈ (0.5, 0.135)");
+    // En glider i en bit: skjøten er et vendepunkt bare når bitene krummer hver sin vei.
+    let mut s = crate::common::session_on(Plane);
+    let slider = crate::common::put(&mut s, "a := 2").row;
+    assert!(matches!(s.cas_show(slider, true), setika_api::CasResult::Ok { .. }));
+    shown(&mut s, "f(x) := a*x^2, x < 0; -x^2, x >= 0");
+    let v = crate::common::put(&mut s, "V = Vendepunkt(f)");
+    let texts: Vec<_> = v.result.iter().map(|l| l.value.text.clone()).collect();
+    assert_eq!(texts, ["{(0, 0)}", "V ≈ (0, 0)"]);
+    let v = v.row;
+    shown(&mut s, "x(V)");
+    let a = s.construction().find("a").unwrap().0;
+    assert!(s.set_slider(a, -1.0, None));
+    assert_eq!(s.cas_rows()[v - 1].result[0].value.text, "V = {}");
+    assert!(s.set_slider(a, 3.0, None));
+    assert_eq!(s.cas_rows()[v - 1].result[0].value.text, "{(0, 0)}");
+    assert_eq!(s.cas_rows()[v].result[0].value.text, "0");
 }

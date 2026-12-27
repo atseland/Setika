@@ -119,6 +119,19 @@ fn let_go(c: &mut Construction, rows: &mut [Row], row: usize, id: ObjectId, keep
     }
 }
 
+/// D366 for det en rad laget i tillegg (`companions`) når raden ikke lenger gir det: objektene går,
+/// med alt som bygger på dem, og radene som viste det, står igjen ([`drop_rows_of`]), som for
+/// objektet selv ([`drop_built_on`]). Angre gir dem tilbake.
+pub(crate) fn drop_companions(c: &mut Construction, rows: &mut [Row], companions: &[ObjectId]) {
+    let alive: Vec<ObjectId> = companions.iter().copied().filter(|&o| c.get(o).is_some()).collect();
+    if alive.is_empty() {
+        return;
+    }
+    let doomed = c.deletion_set(&alive);
+    drop_rows_of(c, rows, &doomed);
+    let _ = c.delete_many(&alive);
+}
+
 /// Radene som viser et av objektene `doomed`, slipper det og venter på å vises igjen når de virker
 /// ([`Row::hidden_by_engine`]); en rad eleven selv hadde skjult, står skjult (E131).
 fn drop_rows_of(c: &Construction, rows: &mut [Row], doomed: &[ObjectId]) {

@@ -97,6 +97,30 @@ fn the_coordinate_of_a_name_for_all_solutions_is_an_error() {
 }
 
 #[test]
+fn a_measure_of_a_name_for_all_solutions_is_an_error() {
+    // #200: målet ville regnet med punktet utsnittet valgte (`Avstand(T, (0, 0))` ga 4.817).
+    for command in ["Nullpunkt(f)", "Ekstremalpunkt(f)", "Toppunkt(f)", "Bunnpunkt(f)"] {
+        let mut s = rows(&["f(x) := sin(x)", &format!("P = {command}")]);
+        for text in [
+            "Avstand(P, (0, 0))",
+            "Avstand(P, (0, 0)) + 1",
+            "Lengde(Vektor(P))",
+            "Areal(Mangekant(P, (0, 0), (1, 0)))",
+            "Vinkel(P, (0, 0), (1, 0))",
+        ] {
+            assert_eq!(
+                code(&put(&mut s, text)),
+                Some("cas.coordinateOfSolutions"),
+                "{command}: {text}"
+            );
+        }
+    }
+    // Med endelig mange punkter er navnet punktet, og målet regnes eksakt.
+    let mut s = rows(&["f(x) := sin(x), 0 <= x <= 7", "T = Toppunkt(f)"]);
+    assert_eq!(answer_of(&mut s, "Avstand(T, (0, 0))"), "sqrt(1 + π^2/4)");
+}
+
+#[test]
 fn the_length_follows_a_slider_and_a_segment_in_space_is_its_length() {
     let mut s = rows(&["a = 2", "A = (a, 0)", "B = (0, 1)", "s = Linjestykke(A, B)"]);
     assert_eq!(answer_of(&mut s, "s + 1"), "1 + sqrt(5)");

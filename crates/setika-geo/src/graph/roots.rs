@@ -294,8 +294,25 @@ fn searched(
             search::points(state, wanted, target, interval(from, to))
                 .map_or_else(Answer::of_none, |found| Answer::from_engine(&found, |p| p.y))
         });
-        Answer::together(found)
+        // Skjøtene avgjøres for hele funksjonen (`symbolic::piecewise::seam_points`), som i CAS.
+        // Kan en skjøt ikke avgjøres, er det ingen punkter: CAS-raden gir feilen.
+        let seams = match whole(state, id) {
+            Some(target) => match search::seams(state, wanted, target, interval(from, to)) {
+                Some(found) => Some(Answer::from_engine(&found, |p| p.y)),
+                None => return Answer::of_none(),
+            },
+            None => None,
+        };
+        Answer::together(found.chain(seams))
     })
+}
+
+/// Hele den delte forskriften som én spørring, for skjøtene: ved navn, så glidernes verdier
+/// settes inn slik CAS-raden gjør.
+fn whole(state: &State, id: ObjectId) -> Option<Expr> {
+    let object = state.objects.get(&id)?;
+    piecewise(object)?;
+    Some(Expr::symbol(object.name.clone()))
 }
 
 /// Topp- og bunnpunktene, med typen til hvert.

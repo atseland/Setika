@@ -270,12 +270,14 @@ pub(crate) fn mark_written(
 /// (D363); definerer en annen rad navnet, får objektet et nytt ledig navn med en gang, så den raden
 /// får objektet sitt igjen. Teksten i radene står: de som nevner navnet, viser til raden som
 /// definerer det. Står objektet igjen fordi noe bygger på det, er det skjult. `true` når noe er
-/// endret.
+/// endret. `companions` er det raden laget i tillegg, funnet før omskrivingen: da finnes
+/// kallet de hører til, ennå (S44 R3).
 pub(crate) fn give_up_name(
     c: &mut Construction,
     rows: &mut [Row],
     row: usize,
     before: &[Row],
+    companions: &[ObjectId],
 ) -> Result<bool, GeoError> {
     if before.get(row - 1).is_none_or(|b| b.is_marker() || b.input == rows[row - 1].input) {
         return Ok(false);
@@ -298,6 +300,8 @@ pub(crate) fn give_up_name(
     };
     let hidden = !c.get(id).is_some_and(super::sync::drawable) || unusable();
     if hidden {
+        let others: Vec<ObjectId> = companions.iter().copied().filter(|&o| o != id).collect();
+        super::sync::drop_companions(c, rows, &others);
         super::sync::withdraw(c, rows, id)?;
         if c.get(id).is_none() {
             rows[row - 1].graphics = None;

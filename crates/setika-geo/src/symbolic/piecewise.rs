@@ -738,6 +738,121 @@ impl Evaluator<'_> {
     }
 }
 
+/// Høyeste derivasjonsorden [`side_sign`] prøver før den gir opp.
+const SEAM_ORDERS: u32 = 8;
+
+/// Fortegnet til den `from`-deriverte like ved `c`, på høyre side (`above`) eller venstre, og
+/// ordenen det ble avgjort ved: den første deriverte av orden `k >= from` som ikke har grensen 0 i
+/// `c`, gir fortegnet, snudd på venstre side når `k - from` er odde (Taylor). En derivert som er
+/// identisk null (en lineær bit for krumningen), gir fortegn 0. Kan det ikke avgjøres eksakt,
+/// heller ikke med en uendelig grense, er svaret `None`.
+fn side_sign(f: &Expr, var: &str, c: &Expr, above: bool, from: u32) -> Option<(u32, i8)> {
+    for k in from..=SEAM_ORDERS {
+        let d = cas::simplify(&cas::derivative(f, var, k).ok()?).ok()?;
+        if d == Expr::int(0) {
+            return Some((k, 0));
+        }
+        let limit = cas::limit_side(&d, var, c, Some(above)).ok()?;
+        let sign = match infinite(&limit) {
+            Some(up) => Some(if up { 1 } else { -1 }),
+            None if limit == Expr::int(0) => None,
+            None => match number(&limit) {
+                Some(v) if v.is_infinite() || v.abs() > 1e-12 => Some(if v > 0. { 1 } else { -1 }),
+                // Et tall så nær null at f64 ikke avgjør det, og som ikke er eksakt null.
+                Some(_) => return None,
+                None => return None,
+            },
+        };
+        if let Some(sign) = sign {
+            let flip = !above && (k - from) % 2 == 1;
+            return Some((k, if flip { -sign } else { sign }));
+        }
+    }
+    None
+}
+
+/// Er de to eksakte verdiene like?
+fn equal(a: &Expr, b: &Expr) -> bool {
+    a == b
+        || cas::simplify(&Expr::binary(BinaryOp::Sub, a.clone(), b.clone()))
+            .is_ok_and(|v| v == Expr::int(0))
+}
+
+/// Skjøtene i en delt forskrift der grafen har et vendepunkt (`CasOp::Inflection`) eller et
+/// terrassepunkt (`CasOp::StationaryInflection`), som eksakte koordinatpar. Hver bit gir bare
+/// indre punkter; skjøtene avgjøres her, og både CAS-raden og grafen bruker denne (D382).
+/// Funksjonen må være definert og kontinuerlig i skjøten (et hopp eller et hull gir ikke punkt).
+/// Vendepunkt: krumningen har motsatt fortegn like til venstre og like til høyre, også ved en
+/// knekk. Terrassepunkt: `f'` har grensen 0 fra begge sider og samme fortegn på begge sider. Kan
+/// en skjøt ikke avgjøres, er svaret `fn.piecewiseUnsupported`, ikke et svar uten punktet.
+pub(crate) fn seam_points(
+    pieces: &[Piece],
+    var: &str,
+    label: &str,
+    op: CasOp,
+) -> Result<Vec<Expr>, Message> {
+    let bounds = pieces.iter().map(|p| read(p, var, label)).collect::<Result<Vec<_>, Message>>()?;
+    let mut ends: Vec<&Expr> = Vec::new();
+    for end in bounds.iter().flat_map(|b| [&b.lower, &b.upper]).flatten() {
+        if !ends.iter().any(|e| same(e, &end.value)) {
+            ends.push(&end.value);
+        }
+    }
+    let mut found = Vec::new();
+    for c in ends {
+        let x0 = number(c).ok_or_else(|| unsupported(label))?;
+        let delta = 1e-9 * x0.abs().max(1.0);
+        let owner = |x: f64| -> Result<Option<usize>, Message> {
+            let mut hit = None;
+            for (i, b) in bounds.iter().enumerate() {
+                match b.admits(x, &EmptyEnv) {
+                    Some(true) => hit = hit.or(Some(i)),
+                    Some(false) => {}
+                    None => return Err(unsupported(label)),
+                }
+            }
+            Ok(hit)
+        };
+        let (Some(left), Some(at), Some(right)) =
+            (owner(x0 - delta)?, owner(x0)?, owner(x0 + delta)?)
+        else {
+            // En ende av definisjonsmengden, eller et punkt der funksjonen ikke er definert.
+            continue;
+        };
+        if left == right {
+            continue;
+        }
+        let (l, r) = (&pieces[left].value, &pieces[right].value);
+        let y = value_at(&pieces[at].value, var, c)?;
+        let limit = |e: &Expr, above| {
+            cas::limit_side(e, var, c, Some(above)).map_err(|_| unsupported(label))
+        };
+        if !equal(&limit(l, false)?, &y) || !equal(&limit(r, true)?, &y) {
+            continue;
+        }
+        let sides = |from| {
+            side_sign(l, var, c, false, from)
+                .zip(side_sign(r, var, c, true, from))
+                .ok_or_else(|| unsupported(label))
+        };
+        let hit = match op {
+            CasOp::Inflection => {
+                let ((_, a), (_, b)) = sides(2)?;
+                a * b == -1
+            }
+            CasOp::StationaryInflection => {
+                let ((ka, a), (kb, b)) = sides(1)?;
+                ka >= 2 && kb >= 2 && a != 0 && a == b
+            }
+            _ => false,
+        };
+        if hit {
+            found.push(Expr::Tuple(vec![c.clone(), y]));
+        }
+    }
+    Ok(found)
+}
+
 /// Bitene med endene som støter mot en annen bit gjort åpne: knekkpunktet er ikke med i den
 /// deriverte.
 fn open_breakpoints(pieces: &[Piece], var: &str, name: &str) -> Result<Vec<Piece>, Message> {
@@ -1188,6 +1303,9 @@ impl Split<'_> {
         let mut found = Vec::new();
         for i in 0..self.pieces.len() {
             found.extend(Self::items(self.run(&self.with_piece(i))?));
+            if matches!(op, CasOp::Inflection | CasOp::StationaryInflection) && i == 0 {
+                found.extend(seam_points(self.pieces, self.var, self.label, op)?);
+            }
             if !matches!(op, CasOp::Extremum | CasOp::LocalMaximum | CasOp::LocalMinimum) {
                 continue;
             }

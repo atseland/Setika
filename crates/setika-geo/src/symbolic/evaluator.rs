@@ -1123,6 +1123,40 @@ impl Evaluator<'_> {
         {
             return cas::computed_scope(|| self.piecewise_command(name, &ready));
         }
+        // Grafen spør etter skjøtene i en delt funksjon for seg; bitene spørres hver for seg.
+        if let Some(query) = &mut self.graph
+            && let Some(op @ (CasOp::Inflection | CasOp::StationaryInflection)) =
+                cas::command_op(name)
+            && let Some(Expr::Assign { name: written, params: Some(params), pieces }) =
+                ready.first()
+            && let [var] = params.as_slice()
+            && pieces.len() > 1
+        {
+            let label = if written.is_empty() { name } else { written };
+            let found = piecewise::seam_points(pieces, var, label, op)?;
+            let range = match query.at {
+                cas::Where::Whole => None,
+                cas::Where::Range(a, b) | cas::Where::View(a, b) => Some((a, b)),
+            };
+            let mut points: Vec<cas::GraphPoint> = found
+                .iter()
+                .filter_map(|p| match p {
+                    Expr::Tuple(xy) => match xy.as_slice() {
+                        [x, y] => Some(cas::GraphPoint {
+                            x: eval_f64(x, &EmptyEnv).ok()?,
+                            y: eval_f64(y, &EmptyEnv).ok()?,
+                            kind: None,
+                        }),
+                        _ => None,
+                    },
+                    _ => None,
+                })
+                .filter(|p| range.is_none_or(|(a, b)| p.x >= a && p.x <= b))
+                .collect();
+            points.sort_by(|a, b| a.x.total_cmp(&b.x));
+            query.answer = Some(cas::GraphPoints { points, complete: true, ..Default::default() });
+            return Ok(Expr::List(Vec::new()));
+        }
         if let Some(query) = &mut self.graph
             && matches!(
                 cas::command_op(name),

@@ -10,7 +10,7 @@ Gir mengden av lokale toppunkter som koordinatpar, for eksempel $\{(-1, 2)\}$. F
 
 - Er svaret funnet ved et numerisk søk, står det en merknad om at det kan finnes flere punkter. Da kan også $\{\}$ bety at søket ikke fant noen.
 - Bare punkter i det indre av definisjonsmengden er med. Bruk Maks for å ta med et lukket endepunkt.
-- Med et navn foran, `T = Toppunkt(f)`, er `T` det første punktet fra venstre, og står på egen linje under mengden. De andre punktene får egne navn.
+- Med et navn foran, `T = Toppunkt(f)`, er `T` det første punktet fra venstre når funksjonen er definert (`f(x) := …`) og har endelig mange slike punkter. De andre punktene får egne navn. Med et nummer velger du ett: `T = Toppunkt(f, 2)` er det andre fra venstre.
 
 ## Se også
 
