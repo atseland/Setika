@@ -70,6 +70,8 @@ fn answer(state: &State, wanted: Wanted, target: &Expr, at: Where) -> Result<Gra
     let command = match wanted {
         Wanted::Roots => CasOp::Roots,
         Wanted::Extrema => CasOp::Extremum,
+        Wanted::Terraces => CasOp::StationaryInflection,
+        Wanted::Inflections => CasOp::Inflection,
     };
     let ask = Expr::call(commands::norwegian(Op::Cas(command)), vec![target.clone()]);
     let lookup = StateLookup(state);

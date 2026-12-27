@@ -345,15 +345,18 @@ pub(crate) fn distance(state: &State, id: ObjectId, p: Point2, tolerance: f64) -
     }
 }
 
-/// Definisjoner som gir et punkt på en graf, og nummeret de har.
+/// Definisjoner som gir et punkt på en graf: slaget (med typen til et ekstremalpunkt, så et
+/// toppunkt ikke er det samme som et ekstremalpunkt på samme sted, D382) og grafen.
 pub(crate) fn graph_point(
     def: &Definition,
-) -> Option<(std::mem::Discriminant<Definition>, ObjectId)> {
+) -> Option<(std::mem::Discriminant<Definition>, Option<crate::Turn>, ObjectId)> {
+    let kind = std::mem::discriminant(def);
     match def {
-        Definition::Root { object, .. }
-        | Definition::Extremum { object, .. }
-        | Definition::YIntercept { object } => Some((std::mem::discriminant(def), *object)),
-        Definition::GraphIntersection { a, .. } => Some((std::mem::discriminant(def), *a)),
+        Definition::Extremum { object, turn, .. } => Some((kind, Some(*turn), *object)),
+        Definition::Root { object, .. } | Definition::YIntercept { object } => {
+            Some((kind, None, *object))
+        }
+        Definition::GraphIntersection { a, .. } => Some((kind, None, *a)),
         _ => None,
     }
 }

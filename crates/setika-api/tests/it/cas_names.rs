@@ -981,8 +981,148 @@ fn the_name_of_an_extremum_is_the_point() {
     );
     assert_eq!(lines(&put(&mut s, "E")), ["(-1, 2)"]);
     assert_eq!(lines(&put(&mut s, "y(E)")), ["2"]);
-    assert_eq!(lines(&put(&mut s, "T = Toppunkt(f)")), ["T = {(-1, 2)}"]);
-    assert_eq!(lines(&put(&mut s, "T")), ["{(-1, 2)}"]);
+    // D382: `T = Toppunkt(f)` etter `Ekstremalpunkt(f)` er sitt eget punkt; `E` står som før.
+    assert_eq!(lines(&put(&mut s, "T = Toppunkt(f)")), ["{(-1, 2)}", "T = (-1, 2)"]);
+    assert_eq!(lines(&put(&mut s, "T")), ["(-1, 2)"]);
+    assert_eq!(lines(&put(&mut s, "x(T) + x(E)")), ["-2"]);
+}
+
+/// D382: `Toppunkt`, `Bunnpunkt`, `Vendepunkt` og `Terrassepunkt` følger regelen til
+/// `Ekstremalpunkt`: svaret uten navn, så punktet med navnet eleven skrev og de andre med neste
+/// ledige navn. Eksakt der motoren er eksakt, ellers ≈.
+#[test]
+fn the_name_of_a_top_bottom_inflection_or_terrace_point_is_the_point() {
+    for (f, row, answer, below, value) in [
+        (
+            "f(x) := -x^4 + 2x^2",
+            "T = Toppunkt(f)",
+            &["{(-1, 1), (1, 1)}", "T = (-1, 1)", "A = (1, 1)"][..],
+            "x(T)",
+            "-1",
+        ),
+        ("f(x) := -(x - 2)^2 + 4", "T = Toppunkt(f)", &["{(2, 4)}", "T = (2, 4)"], "y(T)", "4"),
+        (
+            "f(x) := x^4 - 2x^2",
+            "B = Bunnpunkt(f)",
+            &["{(-1, -1), (1, -1)}", "B = (-1, -1)", "A = (1, -1)"],
+            "Avstand(B, A)",
+            "2",
+        ),
+        ("f(x) := x^3 - 3x", "V = Vendepunkt(f)", &["{(0, 0)}", "V = (0, 0)"], "x(V)", "0"),
+        ("f(x) := x^3", "T = Terrassepunkt(f)", &["{(0, 0)}", "T = (0, 0)"], "y(T)", "0"),
+        (
+            "f(x) := sin(x) + x^2/10",
+            "T = Toppunkt(f)",
+            &["{(1.977, 1.309)}", "T ≈ (1.977, 1.309)"],
+            "x(T)",
+            "1.977",
+        ),
+        (
+            "f(x) := x, x < 1; 2 - x, x >= 1",
+            "T = Toppunkt(f)",
+            &["{(1, 1)}", "T ≈ (1, 1)"],
+            "x(T)",
+            "1",
+        ),
+        // D20: endene av definisjonsmengden er ikke toppunkter.
+        (
+            "f(x) := x^3 - 3x, -3 <= x <= 3",
+            "T = Toppunkt(f)",
+            &["{(-1, 2)}", "T = (-1, 2)"],
+            "x(T)",
+            "-1",
+        ),
+    ] {
+        let mut s = session_on(Plane);
+        put(&mut s, f);
+        let shown = put(&mut s, row);
+        assert_eq!(lines(&shown), answer, "{f}: {row}");
+        assert_eq!(lines(&put(&mut s, below)), [value], "{f}: {below}");
+    }
+    // Uten navn får punktene neste ledige navn, som `Ekstremalpunkt(f)`.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := -x^4 + 2x^2");
+    assert_eq!(
+        lines(&put(&mut s, "Toppunkt(f)")),
+        ["{(-1, 1), (1, 1)}", "A = (-1, 1)", "B = (1, 1)"]
+    );
+    // Med nummer: punkt nr. 2 av toppunktene, og et nummer som ikke finnes, er en feil.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^4 - 2x^2");
+    assert_eq!(lines(&put(&mut s, "B = Bunnpunkt(f, 2)")), ["B = (1, -1)"]);
+    assert_eq!(lines(&put(&mut s, "x(B)")), ["1"]);
+    let row = put(&mut s, "Bunnpunkt(f, 3)");
+    assert_eq!(row.error.map(|e| e.code), Some("geo.noSuchSolution".to_owned()));
+}
+
+/// D382: ingen punkter, en familie, et uttrykk og 3D gir navnet svaret slik raden viser det, som
+/// `Ekstremalpunkt`. Et vendepunkt krever fortegnsskifte (`x^4` har ingen).
+#[test]
+fn a_turning_point_command_without_points_binds_no_point() {
+    for (f, row, answer) in [
+        ("f(x) := x^2", "T = Toppunkt(f)", "T = {}"),
+        ("f(x) := x^4", "V = Vendepunkt(f)", "V = {}"),
+        ("f(x) := x^3 - 3x", "T = Terrassepunkt(f)", "T = {}"),
+        ("f(x) := 1", "T = Toppunkt(-x^4 + 2x^2)", "T = {(-1, 1), (1, 1)}"),
+    ] {
+        let mut s = session_on(Plane);
+        put(&mut s, f);
+        let shown = put(&mut s, row);
+        assert_eq!(lines(&shown), [answer], "{row}");
+        assert!(shown.owns.is_empty(), "{row}: {shown:?}");
+    }
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := sin(x)");
+    let row = put(&mut s, "V = Vendepunkt(f)");
+    assert_eq!(row.error.map(|e| e.code), Some("cas.infinitelyManyPoints".to_owned()));
+    assert!(s.construction().objects().all(|o| o.kind != setika_geo::ObjectKind::Point));
+    let row = put(&mut s, "T = Toppunkt(f)");
+    assert_eq!(lines(&row)[0], "T: (π/2 + k·2π, 1) (k ∈ ℤ)", "{row:?}");
+    let mut s = session_on(Space);
+    put(&mut s, "f(x) := -x^4 + 2x^2");
+    let row = put(&mut s, "T = Toppunkt(f)");
+    assert_eq!(lines(&row), ["T = {(-1, 1), (1, 1)}"]);
+    assert!(row.owns.is_empty(), "{row:?}");
+}
+
+/// D382: `T` følger en glider og er aldri et punkt av en annen type: med `a < 0` er toppunktet
+/// det som var bunnpunktet, med `a = 0` finnes det ikke, og det kommer tilbake. Omskrevet, slettet,
+/// lagret og åpnet, og angret.
+#[test]
+fn the_top_point_follows_sliders_edits_deletion_and_files() {
+    let mut s = session_on(Plane);
+    let a = put(&mut s, "a := 1").row;
+    assert!(matches!(s.cas_show(a, true), CasResult::Ok { .. }));
+    put(&mut s, "f(x) := a*(x^3 - 3x)");
+    let row = put(&mut s, "T = Toppunkt(f)").row;
+    put(&mut s, "T");
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["{(-1, 2)}", "T = (-1, 2)"]);
+    assert_eq!(lines(&s.cas_rows()[row]), ["(-1, 2)"]);
+    let id = { s.construction().find("a").unwrap().0 };
+    assert!(s.set_slider(id, -1.0, None));
+    assert_eq!(lines(&s.cas_rows()[row]), ["(1, 2)"]);
+    assert!(s.set_slider(id, 0.0, None));
+    assert!(
+        !lines(&s.cas_rows()[row]).iter().any(|l| l.starts_with('(')),
+        "{:?}",
+        s.cas_rows()[row]
+    );
+    assert!(s.set_slider(id, 2.0, None));
+    assert_eq!(lines(&s.cas_rows()[row]), ["(-1, 4)"]);
+    // Lagret og åpnet.
+    let mut opened = Session::new();
+    opened.load_document(&s.to_document().unwrap()).unwrap();
+    assert_eq!(lines(&opened.cas_rows()[row]), ["(-1, 4)"]);
+    let t = opened.construction().objects().find(|o| o.name == "T").unwrap().definition.clone();
+    assert!(matches!(t, setika_geo::Definition::Extremum { turn: setika_geo::Turn::Maximum, .. }));
+    // Omskrevet til bunnpunktet, angret, og slettet.
+    put_at(&mut s, row, "T = Bunnpunkt(f)");
+    assert_eq!(lines(&s.cas_rows()[row]), ["(1, -4)"]);
+    assert!(s.undo());
+    assert_eq!(lines(&s.cas_rows()[row]), ["(-1, 4)"]);
+    assert!(s.cas_delete(row));
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["T"]);
+    assert!(s.construction().find("T").is_none());
 }
 
 /// #174: uendelig mange nullpunkter står i generell form, og navnet bindes ikke til et punkt

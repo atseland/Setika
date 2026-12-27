@@ -313,6 +313,12 @@ fn everything() -> Session {
     for command in ["Nullpunkt(fn1)", "Ekstremalpunkt(fn1)", "SkjæringYAkse(fn1)"] {
         input(s_, command);
     }
+    // D382: toppunkt, bunnpunkt, vendepunkt og terrassepunkt er punkter.
+    input(s_, "fn5(x) = x^3 - 3x + 40");
+    input(s_, "fn6(x) = (x - 50)^3");
+    for command in ["Toppunkt(fn5)", "Bunnpunkt(fn5)", "Vendepunkt(fn5)", "Terrassepunkt(fn6)"] {
+        input(s_, command);
+    }
     // Skjæring mellom en graf og en sirkel med verktøyet.
     input(s_, "O_9 = (0, -3)");
     input(s_, "c_9 = Sirkel(O_9, 1)");

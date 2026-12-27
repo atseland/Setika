@@ -228,7 +228,7 @@ Orkestratorens valg:
   med verktøy, og raden eier dem (R5).
 - **`Nullpunkt`, `Ekstremalpunkt`, `Skjæring`, `Tangent` i CAS:** svaret står, og raden tegner også
   punktene eller linjen (R6).
-- **Navnet foran `Nullpunkt` og `Ekstremalpunkt` er punktet (#174, D382):** `N = Nullpunkt(f)` viser svaret som raden uten navn (`x = -1 ∨ x = 2`), så
+- **Navnet foran `Nullpunkt`, `Ekstremalpunkt`, `Toppunkt`, `Bunnpunkt`, `Vendepunkt` og `Terrassepunkt` er punktet (#174, #200, D382):** `N = Nullpunkt(f)` viser svaret som raden uten navn (`x = -1 ∨ x = 2`), så
   `N = (-1, 0)` på egen linje og de andre punktene med neste ledige navn. `N` under gir punktet,
   som `D = Skjæring(f, g)` (#105), og et punkt funnet numerisk står med ≈ også i
   definisjonsraden (#175). Variabelen er funksjonens egen (`f(t)` gir `t = -2`), og
@@ -237,7 +237,12 @@ Orkestratorens valg:
   raden, og navnet får svaret slik raden viser det. En familie (`x = k·π`), ingen løsning, et uttrykk uten punkter
   (`Nullpunkt(x^2 - 9)`) og 3D gir navnet svaret slik raden viser det; uten nummer bindes navnet
   aldri til et punkt utsnittet har valgt (`rows/compute.rs::root_point`). `Toppunkt`, `Bunnpunkt`,
-  `Vendepunkt` og `Terrassepunkt` lager én liste, og navnet er lista raden viser.
+  `Vendepunkt` og `Terrassepunkt` følger samme regel, også uten navn, med nummer
+  (`Toppunkt(f, 2)`) og der de før skilte seg fra `Ekstremalpunkt` (Orkestratorens valg
+  2026-12-27): et uttrykk eller en variabel som argument tegner ingenting, en familie gir punktene
+  i utsnittet, og intervallformen gir `cas.intervalRemoved`. Et toppunkt er et annet punkt enn
+  ekstremalpunktet på samme sted (`graph/curves.rs::graph_point` tar med `Turn`), og `Vendepunkt`
+  med uendelig mange punkter (`sin`) gir feilen og ingen punkter.
 - **Et navngitt objekt i regning (#176, D376 og D377):** navnet gir det
   definisjonsraden viste, eller en feil. `s = Linjestykke(A, B)` og en bue er lengden: `s + 1` gir
   6, eksakt der lengden er eksakt (D53), og i geometrikommandoer (`Midtpunkt(s)`) er `s`

@@ -20,6 +20,8 @@ const PLANE_OBJECTS: &[&str] = &[
     "l = {1, 2, 6}",
     "u = Vektor(A, B)",
     "f(x) = x^2 - 1",
+    "p(x) = x^3 - 3x",
+    "w(x) = x^3",
 ];
 
 /// Objektene i 3D-flaten.
@@ -45,7 +47,11 @@ const CASES: &[(&str, K)] = &[
     ("Nullpunkt(x^2 - 1)", K::List),
     ("Ekstremalpunkt(f)", K::Point),
     ("Aksepunkt(q)", K::Point),
-    ("Toppunkt(f)", K::List),
+    // D382: punktene på grafen til en funksjon er punkter, et uttrykk gir lista.
+    ("Toppunkt(p)", K::Point),
+    ("Bunnpunkt(f)", K::Point),
+    ("Vendepunkt(p)", K::Point),
+    ("Terrassepunkt(w)", K::Point),
     ("Toppunkt(x^2 - 1)", K::List),
     ("Asymptote(h, 1)", K::Line),
     ("Asymptote((x^2 + 1)/x)", K::List),

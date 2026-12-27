@@ -144,8 +144,8 @@ pub(crate) fn limited_search(state: &State, def: &Definition) -> Option<(f64, f6
         Definition::Root { object, from: f, to: t, .. } if search::is_whole(f, t) => {
             roots(state, object, from, to).searched
         }
-        Definition::Extremum { object, from: f, to: t, .. } if search::is_whole(f, t) => {
-            extrema(state, object, from, to).searched
+        Definition::Extremum { object, turn, from: f, to: t, .. } if search::is_whole(f, t) => {
+            super::roots::turning(state, object, turn, from, to).searched
         }
         Definition::GraphIntersection { a, b, from: f, to: t, .. } if search::is_whole(f, t) => {
             intersection_answer(state, a, b, from, to).searched

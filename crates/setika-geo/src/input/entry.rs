@@ -12,7 +12,7 @@ use crate::graph;
 use crate::naming::typed_number_name;
 use crate::search::WHOLE_LINE;
 use crate::symbolic;
-use crate::{Construction, Dash, Definition, GeoError, ObjectId, ObjectKind};
+use crate::{Construction, Dash, Definition, GeoError, ObjectId, ObjectKind, Turn};
 use setika_expr::Expr;
 use setika_expr::msg;
 
@@ -292,7 +292,7 @@ impl Construction {
     ) -> Result<Vec<ObjectId>, GeoError> {
         let (from, to) = WHOLE_LINE;
         let created = match self.graph_search(kind, ids) {
-            Some((a, b, suggestion)) => self.graph_points(a, b, suggestion, from, to)?,
+            Some((a, b, search)) => self.graph_points(a, b, search, from, to)?,
             None => Vec::new(),
         };
         if created.is_empty() {
@@ -301,19 +301,19 @@ impl Construction {
         Ok(created)
     }
 
-    /// Grafen, den andre grafen og forslaget grafkommandoen søker med.
+    /// Grafen, den andre grafen og forslaget grafkommandoen søker med, med typen ekstremalpunkt.
     fn graph_search(
         &self,
         kind: GraphKind,
         ids: &[ObjectId],
-    ) -> Option<(ObjectId, Option<ObjectId>, Suggestion)> {
+    ) -> Option<(ObjectId, Option<ObjectId>, (Suggestion, Turn))> {
         match (kind, ids) {
-            (GraphKind::Roots, [f]) => Some((*f, None, Suggestion::Roots)),
-            (GraphKind::Extrema, [f]) => Some((*f, None, Suggestion::Extrema)),
+            (GraphKind::Roots, [f]) => Some((*f, None, (Suggestion::Roots, Turn::Extremum))),
+            (GraphKind::Extrema(turn), [f]) => Some((*f, None, (Suggestion::Extrema, turn))),
             (GraphKind::Intersections, [a, b]) => {
                 let (a, b) =
                     if self.get(*a).is_some_and(graph::is_graph) { (*a, *b) } else { (*b, *a) };
-                Some((a, Some(b), Suggestion::Intersections))
+                Some((a, Some(b), (Suggestion::Intersections, Turn::Extremum)))
             }
             _ => None,
         }
@@ -323,9 +323,9 @@ impl Construction {
     /// fra før: da lager kommandoen ingen nye, og en CAS-rad viser de som finnes (E157). Tom ellers.
     pub fn existing_graph_points(&self, expr: &Expr) -> Vec<ObjectId> {
         let Ok(Intent::Graph(kind, ids)) = self.classify(expr) else { return Vec::new() };
-        let Some((a, b, suggestion)) = self.graph_search(kind, &ids) else { return Vec::new() };
+        let Some((a, b, search)) = self.graph_search(kind, &ids) else { return Vec::new() };
         let (from, to) = WHOLE_LINE;
-        let Ok(found) = self.graph_found(a, b, suggestion, from, to) else { return Vec::new() };
+        let Ok(found) = self.graph_found(a, b, search, from, to) else { return Vec::new() };
         let Some(mut existing) =
             found.into_iter().map(|(_, _, existing)| existing).collect::<Option<Vec<_>>>()
         else {

@@ -88,6 +88,9 @@ fn the_coordinate_of_a_name_for_all_solutions_is_an_error() {
     }
     let mut s = rows(&["f(x) := sin(x)", "E = Ekstremalpunkt(f)"]);
     assert_eq!(code(&put(&mut s, "x(E)")), Some("cas.coordinateOfSolutions"));
+    // D382: også en familie uten typenavn foran (`T: (π/2 + k·2π, 1) (k ∈ ℤ)`).
+    let mut s = rows(&["f(x) := sin(x)", "T = Toppunkt(f)"]);
+    assert_eq!(code(&put(&mut s, "x(T)")), Some("cas.coordinateOfSolutions"));
     // Med endelig mange løsninger er navnet det første punktet.
     let mut s = rows(&["f(x) := x^2 - 4", "N := Nullpunkt(f)"]);
     assert_eq!(answer_of(&mut s, "x(N)"), "-2");

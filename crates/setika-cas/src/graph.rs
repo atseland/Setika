@@ -22,6 +22,10 @@ pub enum Wanted {
     Roots,
     /// Topp- og bunnpunkter, ikke terrassepunkter.
     Extrema,
+    /// Terrassepunkter: `f'(x) = 0` uten fortegnsskifte.
+    Terraces,
+    /// Vendepunkter: `f''` skifter fortegn.
+    Inflections,
 }
 
 /// Et punkt på grafen.
@@ -29,7 +33,7 @@ pub enum Wanted {
 pub struct GraphPoint {
     pub x: f64,
     pub y: f64,
-    /// Topp eller bunn; `None` for nullpunkter.
+    /// Topp, bunn eller terrasse; `None` for nullpunkter og vendepunkter.
     pub kind: Option<PointKind>,
 }
 
@@ -274,18 +278,26 @@ fn run(
         Wanted::Extrema => {
             let kinds = [PointKind::Maximum, PointKind::Minimum];
             let found = stationary_points(f, var, range, None, &kinds)?;
-            let points = found
-                .iter()
-                .filter_map(|(kind, point)| {
-                    let Expr::Tuple(xy) = point else { return None };
-                    let [x, y] = xy.as_slice() else { return None };
-                    Some(GraphPoint { x: value(x)?, y: value(y)?, kind: Some(*kind) })
-                })
-                .collect();
+            let points = found.iter().filter_map(|(kind, p)| point(p, Some(*kind))).collect();
             // Det er punktene som merkes tilnærmet, ikke arbeidet underveis.
             Ok((points, true))
         }
+        Wanted::Terraces => {
+            let found = stationary_points(f, var, range, None, &[PointKind::Terrace])?;
+            Ok((found.iter().filter_map(|(kind, p)| point(p, Some(*kind))).collect(), true))
+        }
+        Wanted::Inflections => {
+            let found = crate::inflection_points(f, var, range)?;
+            Ok((found.iter().filter_map(|p| point(p, None)).collect(), true))
+        }
     }
+}
+
+/// Punktet `(x, y)` som tall.
+fn point(p: &Expr, kind: Option<PointKind>) -> Option<GraphPoint> {
+    let Expr::Tuple(xy) = p else { return None };
+    let [x, y] = xy.as_slice() else { return None };
+    Some(GraphPoint { x: value(x)?, y: value(y)?, kind })
 }
 
 fn value(e: &Expr) -> Option<f64> {
@@ -332,6 +344,8 @@ fn periodic_answer(wanted: Wanted, f: &Expr, var: &str) -> Option<GraphPoints> {
                 };
                 (found.fixed, found.families)
             }
+            // Terrasse- og vendepunkter har ingen generell form her ([`search`]).
+            Wanted::Terraces | Wanted::Inflections => return Ok(None),
             Wanted::Extrema => {
                 match periodic::extrema(
                     &node,
@@ -378,7 +392,13 @@ fn search(wanted: Wanted, f: &Expr, var: &str, range: Option<(f64, f64)>) -> Gra
         return done(attempt(wanted, f, var, range), range, None);
     }
     let whole = attempt(wanted, f, var, None);
-    if !whole.points.is_empty() || whole.complete {
+    // Terrasse- og vendepunkter er svaret kommandoen gir for hele definisjonsmengden, og ingen
+    // punkter når den ikke kan svare (`Vendepunkt(sin)` gir `cas.infinitelyManyPoints`): et søk i
+    // utsnittet ville gitt grafen punkter raden ikke viser.
+    if !whole.points.is_empty()
+        || whole.complete
+        || matches!(wanted, Wanted::Terraces | Wanted::Inflections)
+    {
         return done(whole, None, None);
     }
     // Har likningen en generell løsning, gir den eksakte punkter i hvert utsnitt.

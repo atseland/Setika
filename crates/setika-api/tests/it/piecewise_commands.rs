@@ -106,6 +106,9 @@ fn commands_split_per_piece_and_merge() {
     assert_eq!(row(&mut host, 3, "g(x) := f(x) + 1")["status"], "ok");
     // Raden under definisjonen (rad 9 ville skrevet over den, og raden `g(0)` har ikke noe objekt).
     assert_eq!(row(&mut host, 4, "g(0)")["output"]["text"], "2");
+    // I en ny økt: `Toppunkt(f)` og `Bunnpunkt(f)` over lager punkter (D382), og punktene blir
+    // stående når raden skrives om til en rad uten objekt, så `C` er opptatt (eget funn, S44).
+    let mut host = host_with(F);
     assert_eq!(
         text(&mut host, "Integral(f)"),
         "x^3/3 - x + C, x < -1; -x^3/3 + x + 4/3 + C, -1 <= x < 1; x^3/3 - x + 8/3 + C, x >= 1"

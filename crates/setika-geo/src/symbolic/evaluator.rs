@@ -1124,7 +1124,15 @@ impl Evaluator<'_> {
             return cas::computed_scope(|| self.piecewise_command(name, &ready));
         }
         if let Some(query) = &mut self.graph
-            && matches!(cas::command_op(name), Some(CasOp::Roots | CasOp::Extremum))
+            && matches!(
+                cas::command_op(name),
+                Some(
+                    CasOp::Roots
+                        | CasOp::Extremum
+                        | CasOp::StationaryInflection
+                        | CasOp::Inflection
+                )
+            )
         {
             let points = cas::eval_graph(name, &ready, query.at).map_err(|e| e.message())?;
             query.answer = Some(points);

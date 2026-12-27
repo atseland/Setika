@@ -78,7 +78,8 @@ impl Spec {
 
     /// Nullpunkt eller ekstremalpunkt skrevet med intervall: den formen er fjernet.
     fn removes_interval(&self, count: usize) -> bool {
-        matches!(self.tag, "Root" | "Extremum") && count == self.params.len()
+        (self.tag == "Root" || crate::Turn::of_tag(self.tag).is_some())
+            && count == self.params.len()
     }
 
     /// Et søk på en graf lagret uten intervall.
@@ -199,8 +200,8 @@ fn parts(def: &Definition) -> (&'static str, Vec<Part>) {
         D::Root { object, index, from, to } => {
             ("Root", ranged(vec![O(*object), I(*index)], *from, *to))
         }
-        D::Extremum { object, index, from, to } => {
-            ("Extremum", ranged(vec![O(*object), I(*index)], *from, *to))
+        D::Extremum { object, turn, index, from, to } => {
+            (turn.tag(), ranged(vec![O(*object), I(*index)], *from, *to))
         }
         D::YIntercept { object } => ("YIntercept", vec![O(*object)]),
         D::Expression(expr) => (EXPRESSION, vec![E(expr.clone())]),
@@ -285,7 +286,9 @@ fn assemble(tag: &str, parts: Vec<Part>) -> Option<Definition> {
         "Area" => D::Area { object: o(0)? },
         "Slope" => D::Slope { line: o(0)? },
         "Root" => D::Root { object: o(0)?, index: index()?, from: from(), to: to() },
-        "Extremum" => D::Extremum { object: o(0)?, index: index()?, from: from(), to: to() },
+        turn if let Some(turn) = crate::Turn::of_tag(turn) => {
+            D::Extremum { object: o(0)?, turn, index: index()?, from: from(), to: to() }
+        }
         "YIntercept" => D::YIntercept { object: o(0)? },
         EXPRESSION => D::Expression(e()?),
         "Locus" => D::Locus { point: o(0)?, driver: o(1)? },
@@ -1086,7 +1089,13 @@ fn expected(name: &str) -> Message {
         "Angle" => msg!("expect.angle"),
         "Area" => msg!("expect.area"),
         "Slope" => msg!("expect.slope"),
-        "Root" | "Extremum" | "YIntercept" => msg!("expect.graph"),
+        "Root"
+        | "Extremum"
+        | "LocalMaximum"
+        | "LocalMinimum"
+        | "StationaryInflection"
+        | "Inflection"
+        | "YIntercept" => msg!("expect.graph"),
         "EllipsePoint" => msg!("expect.focal"),
         "HyperbolaPoint" => msg!("expect.focal"),
         "ParabolaFocus" => msg!("expect.parabola"),
@@ -1353,7 +1362,11 @@ pub(crate) fn graph_command(
     let kind = match tag_of(name)? {
         "Intersection" | "GraphIntersection" if args.len() == 2 => Kind::Intersections,
         "Root" if args.len() == 1 => Kind::Roots,
-        "Extremum" if args.len() == 1 => Kind::Extrema,
+        tag if args.len() == 1
+            && let Some(turn) = crate::Turn::of_tag(tag) =>
+        {
+            Kind::Extrema(turn)
+        }
         _ => return None,
     };
     let ids = args
@@ -1386,18 +1399,31 @@ fn tag_of(name: &str) -> Option<&'static str> {
 pub(crate) enum Kind {
     Intersections,
     Roots,
-    Extrema,
+    /// Punktene av en type (D382).
+    Extrema(crate::Turn),
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Turn;
 
     /// Søkene på grafer leses av parametrene i registeret.
     #[test]
     fn graph_searches_are_read_from_the_registry() {
         let found: Vec<&str> = specs().map(|s| s.tag).filter(|t| is_graph_search(t)).collect();
-        assert_eq!(found, ["GraphIntersection", "Root", "Extremum"]);
+        assert_eq!(
+            found,
+            [
+                "GraphIntersection",
+                "Root",
+                "Extremum",
+                "LocalMaximum",
+                "LocalMinimum",
+                "StationaryInflection",
+                "Inflection"
+            ]
+        );
         assert_eq!(ranged_length("Root"), Some(4));
         assert_eq!(ranged_length("GraphIntersection"), Some(5));
         assert_eq!(ranged_length("Midpoint"), None);
@@ -1488,7 +1514,17 @@ mod tests {
             D::Slope { line: a },
             D::Root { object: a, index: 1, from: -1.0, to: 2.0 },
             D::Root { object: a, index: 0, from: search::WHOLE_LINE.0, to: search::WHOLE_LINE.1 },
-            D::Extremum { object: a, index: 0, from: -1.0, to: 2.0 },
+            D::Extremum { object: a, turn: Turn::Extremum, index: 0, from: -1.0, to: 2.0 },
+            D::Extremum { object: a, turn: Turn::Maximum, index: 1, from: -1.0, to: 2.0 },
+            D::Extremum {
+                object: a,
+                turn: Turn::Minimum,
+                index: 0,
+                from: search::WHOLE_LINE.0,
+                to: search::WHOLE_LINE.1,
+            },
+            D::Extremum { object: a, turn: Turn::Terrace, index: 0, from: -1.0, to: 2.0 },
+            D::Extremum { object: a, turn: Turn::Inflection, index: 2, from: -1.0, to: 2.0 },
             D::YIntercept { object: a },
             D::Expression(Expr::int(7)),
             D::Locus { point: a, driver: b },

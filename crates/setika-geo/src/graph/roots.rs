@@ -7,7 +7,7 @@ use crate::construction::State;
 use crate::expression::GeoEnv;
 use crate::geom::Point2;
 use crate::search;
-use crate::{Definition, ObjectId, ObjectKind};
+use crate::{Definition, ObjectId, ObjectKind, Turn};
 use setika_cas::{PointKind, Wanted};
 use setika_expr::{BinaryOp, Expr, Piece, is_builtin_function, pieces};
 
@@ -27,7 +27,7 @@ pub(crate) fn definitions(
     use crate::command::Kind;
     let found = match (kind, ids) {
         (Kind::Roots, &[object]) => root_points(state, object, from, to).len(),
-        (Kind::Extrema, &[object]) => extremum_points(state, object, from, to).len(),
+        (Kind::Extrema(turn), &[object]) => extremum_points(state, object, turn, from, to).len(),
         (Kind::Intersections, &[a, b]) => {
             let (a, b) = graph_first(state, a, b);
             intersections(state, a, b, from, to).len()
@@ -124,7 +124,7 @@ pub(crate) fn definition(
     use crate::command::Kind;
     Some(match (kind, ids) {
         (Kind::Roots, &[object]) => Definition::Root { object, index, from, to },
-        (Kind::Extrema, &[object]) => Definition::Extremum { object, index, from, to },
+        (Kind::Extrema(turn), &[object]) => Definition::Extremum { object, turn, index, from, to },
         (Kind::Intersections, &[a, b]) => {
             let (a, b) = graph_first(state, a, b);
             Definition::GraphIntersection { a, b, index, from, to }
@@ -245,9 +245,57 @@ pub(crate) fn roots(state: &State, id: ObjectId, from: f64, to: f64) -> Answer {
     })
 }
 
-/// Ekstremalpunktene til grafen i `[from, to]`, eller på hele tallinja.
-pub(crate) fn extremum_points(state: &State, id: ObjectId, from: f64, to: f64) -> Vec<Point2> {
-    extrema(state, id, from, to).points
+/// Punktene av typen `turn` på grafen i `[from, to]`, eller på hele tallinja.
+pub(crate) fn extremum_points(
+    state: &State,
+    id: ObjectId,
+    turn: Turn,
+    from: f64,
+    to: f64,
+) -> Vec<Point2> {
+    turning(state, id, turn, from, to).points
+}
+
+/// Punktene av typen `turn`, stigende etter `x` (D382). Topp- og bunnpunktene er de av
+/// [`extrema`] med den typen, så skjøtene i en delt funksjon og familiene følger med; terrasse- og
+/// vendepunktene har hvert sitt søk.
+pub(crate) fn turning(state: &State, id: ObjectId, turn: Turn, from: f64, to: f64) -> Answer {
+    let only = |kind: PointKind| {
+        let mut all = extrema(state, id, from, to);
+        let (points, kinds) =
+            all.points.into_iter().zip(all.kinds).filter(|(_, k)| *k == Some(kind)).unzip();
+        all.points = points;
+        all.kinds = kinds;
+        all
+    };
+    match turn {
+        Turn::Extremum => extrema(state, id, from, to),
+        Turn::Maximum => only(PointKind::Maximum),
+        Turn::Minimum => only(PointKind::Minimum),
+        Turn::Terrace => searched(state, id, (2, Wanted::Terraces), from, to),
+        Turn::Inflection => searched(state, id, (3, Wanted::Inflections), from, to),
+    }
+}
+
+/// Terrasse- eller vendepunktene: motorens svar for hver bit av grafen. `slot` skiller søket fra
+/// de andre i delingen ([`shared`]).
+fn searched(
+    state: &State,
+    id: ObjectId,
+    (slot, wanted): (u8, Wanted),
+    from: f64,
+    to: f64,
+) -> Answer {
+    shared(&state.notes, (slot, id, None, from.to_bits(), to.to_bits()), || {
+        if !matches!(graph(state, id), Some(Graph::Body { .. } | Graph::Piecewise { .. })) {
+            return Answer::of(Vec::new());
+        }
+        let found = targets(state, id).into_iter().map(|target| {
+            search::points(state, wanted, target, interval(from, to))
+                .map_or_else(Answer::of_none, |found| Answer::from_engine(&found, |p| p.y))
+        });
+        Answer::together(found)
+    })
 }
 
 /// Topp- og bunnpunktene, med typen til hvert.

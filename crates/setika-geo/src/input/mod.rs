@@ -108,7 +108,7 @@ pub(crate) fn nothing_in_range(
 fn none_in_range(kind: GraphKind, incomplete: bool) -> GeoError {
     let nothing = match kind {
         GraphKind::Roots => msg!("geo.noRoots"),
-        GraphKind::Extrema => msg!("geo.noExtrema"),
+        GraphKind::Extrema(_) => msg!("geo.noExtrema"),
         GraphKind::Intersections => msg!("geo.noGraphIntersections"),
     };
     // Søket kunne kanskje ikke se alt.

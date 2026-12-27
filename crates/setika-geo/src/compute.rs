@@ -250,8 +250,8 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
         D::Area { object } => measure::area_value(state, *object),
         D::Slope { line } => measure::slope_value(state, *line),
         D::Root { object, index, from, to } => graphs::root(state, *object, *index, *from, *to),
-        D::Extremum { object, index, from, to } => {
-            graphs::extremum(state, *object, *index, *from, *to)
+        D::Extremum { object, turn, index, from, to } => {
+            graphs::extremum(state, *object, *turn, *index, *from, *to)
         }
         D::YIntercept { object } => graphs::y_intercept(state, *object),
         D::GraphIntersection { a, b, index, from, to } => {

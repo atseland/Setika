@@ -892,10 +892,16 @@ pub(crate) fn graph_points(name: &str) -> bool {
 }
 
 /// Kan objektet tegnes? Tall, matriser, tekst uten plass og lister uten punkter kan ikke; en
-/// vinkel bare når den er målt mellom objekter.
+/// vinkel bare når den er målt mellom objekter. Punktene en kommando finner på en graf, tegnes som
+/// punkter med navn (D382); er de en liste (et uttrykk eller en variabel som argument,
+/// `Toppunkt(x^2 - 1)`), tegnes de ikke, som `Ekstremalpunkt(x^2 - 1)`.
 pub(crate) fn drawable(o: &setika_geo::GeoObject) -> bool {
     use setika_geo::GeoValue;
+    let value = o.definition.expr().map(|e| e.assigned_value().unwrap_or(e));
     match o.kind {
+        ObjectKind::List if matches!(value, Some(Expr::Call { name, .. }) if graph_points(name)) => {
+            false
+        }
         ObjectKind::Number | ObjectKind::Matrix => false,
         ObjectKind::Angle => !o.parents().is_empty(),
         ObjectKind::Text => {
