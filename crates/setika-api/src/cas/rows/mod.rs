@@ -48,7 +48,6 @@ pub(crate) use measure::{
     plane_exact_value, space_circle_exact,
 };
 #[cfg(test)]
-#[cfg(test)]
 pub(crate) use memo::evaluate_fresh;
 pub(crate) use memo::{Memo, Stamp};
 pub(crate) use object_rows::{

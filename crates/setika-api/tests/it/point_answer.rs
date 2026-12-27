@@ -98,15 +98,31 @@ fn many_solutions_are_all_shown_or_the_line_stays() {
     }
 }
 
-/// D380: fant motoren løsningene ved søk, står svarlinja med de eksakte verdiene, og punktene med ≈.
+/// I en definisjonsmengde er nullpunktene til en periodisk funksjon byttet ut med de eksakte, så
+/// punktene er eksakte og raden har ingen merknad om søk (E147).
+#[test]
+fn periodic_zeros_in_a_domain_are_exact_points() {
+    for (f, expected) in [
+        ("f(x) := sin(x), 1 <= x <= 7", &["A = (π, 0)", "B = (2*π, 0)"][..]),
+        ("f(x) := 2sin(pi/4*x) + sqrt(2), 0 <= x <= 8", &["A = (5, 0)", "B = (7, 0)"]),
+    ] {
+        let mut s = Session::new();
+        put(&mut s, f);
+        let row = put(&mut s, "Nullpunkt(f)");
+        assert_eq!(lines(&row), expected, "{f}");
+        assert_eq!(row.note, None, "{f}");
+    }
+}
+
+/// D380: fant motoren løsningene ved søk, står punktene med ≈, og merknaden sier det.
 #[test]
 fn searched_solutions_never_give_an_exact_point() {
     let mut s = Session::new();
-    put(&mut s, "f(x) := sin(x), 1 <= x <= 7");
+    put(&mut s, "f(x) := sin(x) - x/10, 1 <= x <= 8");
     let row = put(&mut s, "Nullpunkt(f)");
     assert_eq!(row.note.as_ref().map(|n| n.code.as_str()), Some("cas.searchedPoints"));
-    assert_eq!(lines(&row), ["x = π ∨ x = 2*π", "A ≈ (3.142, 0)", "B ≈ (6.283, 0)"]);
-    // Bare tilnærmede løsninger: punktene sier det samme, og merknaden står.
+    assert_eq!(lines(&row), ["A ≈ (2.852, 0)", "B ≈ (7.068, 0)"]);
+    // Uten definisjonsmengde: punktene sier det samme, og merknaden står.
     let mut s = Session::new();
     put(&mut s, "f(x) := e^x - 3x");
     let row = put(&mut s, "Nullpunkt(f)");
@@ -121,6 +137,23 @@ fn degrees_give_the_point_in_degrees() {
     put(&mut s, "f(x) := sin(x), 0 <= x <= 360");
     assert_eq!(lines(&put(&mut s, "T = Toppunkt(f)")), ["T = (90, 1)"]);
     assert_eq!(lines(&put(&mut s, "Bunnpunkt(f)")), ["A = (270, -1)"]);
+}
+
+/// Vinkelen `asin(…)` og `atan(…)` i et eksakt punkt er i grader, som i figuren.
+#[test]
+fn degrees_give_inverse_functions_as_exact_points() {
+    let mut s = Session::new();
+    set(&mut s, AnswerForm::Exact, AngleUnit::Degrees);
+    put(&mut s, "f(x) := sin(x) + 2cos(x), 0 <= x <= 360");
+    let top = ["T = (atan(1/2), sqrt(5))", "T ≈ (26.565, 2.236)"];
+    assert_eq!(lines(&put(&mut s, "T = Toppunkt(f)")), top);
+    put(&mut s, "g(x) := 5sin(x) - 3, 0 <= x <= 360");
+    assert_eq!(
+        lines(&put(&mut s, "Nullpunkt(g)")),
+        ["A = (asin(3/5), 0)", "A ≈ (36.87, 0)", "B = (180 - asin(3/5), 0)", "B ≈ (143.13, 0)"]
+    );
+    // Navnet alene er det samme punktet.
+    assert_eq!(lines(&put(&mut s, "x(T)")).last().unwrap(), "26.565");
 }
 
 /// D337: knappen bytter alle punktlinjene, også i rader uten eget svar (`Skjæring`) og i 3D.
@@ -255,4 +288,16 @@ fn the_markdown_export_has_every_point() {
     put(&mut s, "Nullpunkt(f)");
     let text = s.export_markdown().unwrap();
     assert!(text.contains("| A = (-2, 0)<br>B = (2, 0) |"), "{text}");
+}
+
+/// En avrundet linje under det eksakte svaret står med ≈, som i raden.
+#[test]
+fn the_markdown_export_marks_rounded_lines() {
+    let mut s = Session::new();
+    put(&mut s, "ln(2)");
+    put(&mut s, "f(x) := e^x - 2");
+    put(&mut s, "Nullpunkt(f)");
+    let text = s.export_markdown().unwrap();
+    assert!(text.contains("| ln(2)<br>≈ 0.693 |"), "{text}");
+    assert!(text.contains("| A = (ln(2), 0)<br>A ≈ (0.693, 0) |"), "{text}");
 }

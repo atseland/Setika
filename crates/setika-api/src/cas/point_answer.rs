@@ -37,19 +37,13 @@ impl PointAnswer {
         let op = point_command(name).filter(|_| args.len() == 1)?;
         let result = result?;
         let Expr::List(listed) = result.assigned_value().unwrap_or(result) else { return None };
-        // I gradmodus kan en løsning være merket som vinkel (`x = asin(3/5)`).
-        let plain: Vec<Expr> =
-            listed.iter().map(|s| setika_cas::degree_marked(s).unwrap_or(s).clone()).collect();
-        let solutions = solution_points(op, &plain)?
+        let solutions = solution_points(op, &as_calculated(listed))?
             .into_iter()
             .map(|point| {
                 let Expr::Tuple(parts) = &point else { return None };
-                let number = |e: &Expr| {
-                    let e = if degrees { angles::radian_form(e) } else { e.clone() };
-                    eval_f64(&e, &EmptyEnv).ok().filter(|v| v.is_finite())
-                };
+                let number = |e: &Expr| eval_f64(e, &EmptyEnv).ok().filter(|v| v.is_finite());
                 let at = (number(parts.first()?)?, number(parts.get(1)?)?);
-                Some((point, at))
+                Some((if degrees { angles::degree_form(&point) } else { point }, at))
             })
             .collect::<Option<Vec<_>>>()?;
         Some(PointAnswer {
@@ -121,6 +115,15 @@ pub(crate) fn point_command(name: &str) -> Option<CasOp> {
                 | CasOp::Inflection
         )
     })
+}
+
+/// Løsningene slik motoren regner dem, i radianer. I gradmodus er en løsning av en likning lest
+/// tilbake i grader og merket (`x = asin(3/5)`), mens et toppunkt står som motoren ga det.
+pub(crate) fn as_calculated(solutions: &[Expr]) -> Vec<Expr> {
+    solutions
+        .iter()
+        .map(|s| setika_cas::degree_marked(s).map_or_else(|| s.clone(), angles::radian_form))
+        .collect()
 }
 
 /// Punktet for hver løsning: `x = -1` for et nullpunkt, `Toppunkt = (-1, 2)` for et ekstremalpunkt

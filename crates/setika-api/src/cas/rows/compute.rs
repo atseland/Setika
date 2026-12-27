@@ -33,7 +33,7 @@ use crate::ErrorDto;
 use crate::ResultSign;
 use crate::cas::engine::{self};
 use crate::cas::engine::{Definition, Definitions, SymbolicCas};
-use crate::cas::point_answer::{PointAnswer, point_command, solution_points};
+use crate::cas::point_answer::{PointAnswer, as_calculated, point_command, solution_points};
 use crate::cas::sequences;
 use crate::format;
 use crate::result;
@@ -2402,7 +2402,7 @@ fn root_point(
     let Some(Expr::List(solutions)) = outcome.result.as_ref().and_then(Expr::assigned_value) else {
         return outcome;
     };
-    let points = solution_points(op, solutions);
+    let points = solution_points(op, &as_calculated(solutions));
     let near = |e: &Expr, to: f64| {
         setika_expr::eval_f64(e, &setika_expr::EmptyEnv)
             .is_ok_and(|v| (v - to).abs() <= 1e-6 * (1.0 + to.abs()))

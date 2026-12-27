@@ -35,6 +35,10 @@ fn exact_points_in_a_domain_have_no_search_note() {
     assert_eq!(note(&mut s, "Vendepunkt(f)"), None);
     note(&mut s, "k(x) := sin(x) + x/3, 0 <= x <= 10");
     assert_eq!(note(&mut s, "Ekstremalpunkt(k)"), None);
+    note(&mut s, "p(x) := 2sin(pi/6*x) + 1, 0 <= x <= 24");
+    assert_eq!(note(&mut s, "Nullpunkt(p)"), None);
+    note(&mut s, "q(x) := sin(x) - x/10, 0 <= x <= 10");
+    assert_eq!(note(&mut s, "Nullpunkt(q)"), Some("cas.searchedPoints".to_string()));
     note(&mut s, "g(x) := sin(x) + x^2/50, -10 <= x <= 10");
     assert_eq!(note(&mut s, "Ekstremalpunkt(g)"), Some("cas.searchedPoints".to_string()));
     // Fant søket ingen punkter, er ingenting bekreftet eksakt, og merknaden står.
