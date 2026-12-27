@@ -1,4 +1,4 @@
-//! Et navn på en figur i regningen under (#176, orkestratorens valg 2026-12-26): navnet gir det
+//! Et navn på en figur i regningen under (#176, D376 og D377): navnet gir det
 //! raden som lager figuren, viste, eller en feil. Et linjestykke er lengden sin, en sirkel og en
 //! linje er likningen, og en mangekant eller stråle kan ikke regnes med.
 

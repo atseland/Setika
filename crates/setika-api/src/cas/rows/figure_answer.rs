@@ -465,7 +465,7 @@ fn figure_number(c: &Construction, e: &Expr) -> Option<f64> {
     object.value.as_number()
 }
 
-/// Det navnet på figuren `object` står for i regningen (#176, orkestratorens valg 2026-12-26):
+/// Det navnet på figuren `object` står for i regningen (#176, D376 og D377):
 /// det raden som lager figuren, viser, og om det er tilnærmet. Et linjestykke og en bue er
 /// lengden sin, eksakt når den kan avgjøres (D53), ellers figurens flyttall med full presisjon og
 /// merket tilnærmet, så radene som bruker navnet, arver ≈. En sirkel og en linje er likningen.

@@ -146,7 +146,7 @@ impl Session {
         })
     }
 
-    /// #48 (orkestratorens valg 2026-12-26): en definisjonsrad utregningen avviser
+    /// #48 (D379): en definisjonsrad utregningen avviser
     /// (`cas/rows/memo.rs::REFUSING`), eier ikke navnet, og en avvist rad som lykkes igjen, eier
     /// det igjen. Radene regnes ut som grensesnittet ville gjort; stemmer merket `Row::refused`
     /// med svaret i alle radene, er det alt, og svarene er husket til grensesnittet spør. Ellers

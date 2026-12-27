@@ -710,7 +710,7 @@ mod tests {
         assert_eq!(ill(&same, (1e14, 0.0)), None);
     }
 
-    /// #7 (orkestratorens valg 2026-12-26): med en søkt eller periodisk gren, eller en numerisk
+    /// #7 (D380): med en søkt eller periodisk gren, eller en numerisk
     /// gren ved siden av de eksakte, brukes ikke koblingen av dårlig betingede punkter.
     #[test]
     fn an_ill_conditioned_point_is_not_linked_with_a_searched_or_periodic_branch() {

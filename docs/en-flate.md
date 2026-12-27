@@ -201,7 +201,7 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   under står med `k`. Låst av
   `row_sliders::a_written_slider_is_global_and_a_made_one_belongs_to_its_row`. R2 under gjelder
   bare de globale.
-- **Et tall i en konstruksjon som følger en glider (#185, Orkestratorens valg 2026-12-26).**
+- **Et tall i en konstruksjon som følger en glider (#185, D378).**
   D364 sier at en konstruksjon følger tallet sitt. For parameteren i `PunktPå(f, a)` og retningen
   i `PunktIAvstand(A, 2, v)` lagres kommandoen da som skrevet (`InlineDef`), og tallet regnes ut
   på nytt fra uttrykket ved hver omregning (`command::current_values`). Tallene uttrykket nevner,
@@ -214,7 +214,7 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   ingen verdi nå (`1/a` med a = 0), er punktet udefinert, og kontrollen av definisjonen ved
   åpning av en fil, også nøstet i en annen kommando, bruker 0 i stedet, så filen kan åpnes. 0 vises
   aldri: definisjonen beholder uttrykket og regnes ut på nytt.
-  Orkestratorens valg 2026-12-26: et punkt som følger en glider, kan ikke dras, fordi draingen
+  D378: et punkt som følger en glider, kan ikke dras, fordi draingen
   ville skrevet over glideren; eleven drar glideren. Et løsningsnummer, et antall og grensene i et søk
   (`Skjæring(f, g, n)`, `RegulærMangekant(A, B, n)`, `GrafSkjæring(f, g, 1, -5, b)`,
   `Hjørne(p, n)`) tar et fast tall: et tall fra figuren der gir `geo.argumentFixed` i stedet for
@@ -239,12 +239,13 @@ Orkestratorens valg:
   (`Nullpunkt(x^2 - 9)`) og 3D gir navnet svaret slik raden viser det; uten nummer bindes navnet
   aldri til et punkt utsnittet har valgt (`rows/compute.rs::root_point`). `Toppunkt`, `Bunnpunkt`,
   `Vendepunkt` og `Terrassepunkt` lager én liste, og navnet er lista raden viser.
-- **Et navngitt objekt i regning (#176, orkestratorens valg 2026-12-26):** navnet gir det
+- **Et navngitt objekt i regning (#176, D376 og D377):** navnet gir det
   definisjonsraden viste, eller en feil. `s = Linjestykke(A, B)` og en bue er lengden: `s + 1` gir
   6, eksakt der lengden er eksakt (D53), og i geometrikommandoer (`Midtpunkt(s)`) er `s`
   linjestykket. En lengde uten eksakt form er figurens tall med alle sifrene, og radene som
   bruker navnet, står med ≈. En vinkel fra `Vinkel` er vinkelen i vinkelmålet appen står i
-  (antall grader i gradmodus, radianer ellers), eksakt bare for et helt antall grader. En sirkel
+  (antall grader i gradmodus, radianer ellers), eksakt når
+  motoren regner den fra punktene (`exact_angle`), ellers figurens tall med ≈. En sirkel
   eller linje laget med en kommando eller et verktøy er likningen
   (`k + 1` gir `cas.notRelation`). En mangekant, stråle eller annen figur uten ett tall gir
   `fn.unusable`; appen velger aldri areal eller omkrets for eleven (D368), og `Areal(m)` står
@@ -269,7 +270,7 @@ Orkestratorens valg:
     har skjult, står skjult. En rad som skrives om uten navnet eleven skrev (`A := (3, 3)` til `1`
     eller `(3, 3)`), gir fra seg navnet: et tall går, og ellers er navnet motorens og viker (D363).
     En rad som teksten alene gjør til en feil (`m(x) := x = 3`), definerer ikke navnet (#48).
-    Orkestratorens valg 2026-12-26: det samme gjelder en definisjon utregningen avviser
+    D379: det samme gjelder en definisjon utregningen avviser
     (`M = (A + C)/2` gir `cas.notPoint`, en `Skjæring` med `fn.domainNotCarried`): raden under kan
     definere navnet, og punktet både vises og tegnes. Utregningen setter merket `Row::refused`, og
     teksten, grafikken og radene under leser det (`locals.rs::fails_as_written`). Feilene som

@@ -196,7 +196,7 @@ impl Memo {
         dtos
     }
 
-    /// #48 (orkestratorens valg 2026-12-26): for hver rad fra siste gjennomgang, om utregningen
+    /// #48 (D379): for hver rad fra siste gjennomgang, om utregningen
     /// avviste definisjonen ([`REFUSING`]). Avhenger ikke av merket `Row::refused`, så det samme
     /// svaret kommer når merket er satt: radene som skal ha det, og radene som skal miste det.
     /// `None` før radene er regnet ut i dokument `generation`.

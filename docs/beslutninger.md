@@ -2,7 +2,7 @@
 
 Fila sier hva eieren har bestemt om hvordan Setika skal oppføre seg. Et valg som står her, er tatt, og bare eieren kan endre det. Søk her før du spør.
 Endres et valg, skrives raden om i samme commit som endringen. Det legges ingen ny rad med «ERSTATTER», og historikken står i git.
-Et nytt valg får neste ledige D-nummer, nå D376. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
+Et nytt valg får neste ledige D-nummer, nå D382. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
 Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begynner med `e6019582:`, er en fil eller linje slik den var på den commiten (`git show e6019582:docs/…`); fila er slettet eller skrevet om siden. Sier kildene forskjellige ting om et valg, tas motstriden med eieren.
 
 ## Produkt og teknikk
@@ -66,6 +66,11 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | D373 | 2026-12-24 | En arealfunksjon på en avgrenset funksjon arver grensene til f: `A(t) := Integral(f; 0, t)` med `f(x) := x^2, 0 <= x <= 1` gir `A(t) = t^3/3, 0 <= t <= 1`, ikke en feil (eierens valg 2026-12-24, #152). | issue #152 | At mengden ellers følger med inn i definisjoner, uttrykk, `Bytt`, `Grense` og `$n` som bygger på f, og at det gis en feil der den ikke kan bæres (`c := f(t)`, `y = f(x)`), er sporets og PLs lesning av #150 og riktighetskravet i `AGENTS.md`, ikke eierens valg. |
 | D374 | 2026-12-25 | Et svar som vises avrundet, har ≈ i selve svaret; = står bare når det som vises, er lik verdien. Skjermleseren sier «omtrent lik» der ≈ vises og «er lik» der = vises. `a := 1.23456` viser `a ≈ 1.235` (D5 og D15 uendret). Med «Svar som: Desimal» har alle avrundede svar ≈ foran, også punkter fra `Skjæring` og rene tall (`sqrt(2)` gir `≈ 1.414`). | Eierens valg 2026-12-25, #113, #114 | Knappen i D337 viser fortsatt formen. |
 | D375 | 2026-12-25 | En rad under en «Lag glidere»-rad som verken er et tall eller et punkt, og som står med navnene (D14, D15), gir feilen når den er udefinert med glidertallene satt inn: `f(x)/f(x)` med `f(x) := a x` og a = 0 er 0/0 og gir `cas.undefined`, ikke 1. Et uttrykk som bare er udefinert i enkeltpunkter for x, gir fortsatt svaret (`f(x)/x` ved a = 0). Når raden er definert, står den med navnene som før. | Eierens valg 2026-12-25, #189 | D14 og D15 uendret. |
+| D376 | 2026-12-27 | Et navngitt linjestykke eller en navngitt bue er lengden i regning: `s = Linjestykke(A, B)` med lengde 5 gir `s + 1` = 6. En navngitt sirkel eller linje er likningen. En mangekant i regning gir feil; appen velger aldri areal eller omkrets for eleven (D368). | samtalen 2026-12-27; issue #176 |  |
+| D377 | 2026-12-27 | En navngitt vinkel er vinkelen i regning, eksakt der motoren kan regne den ut: `v = Vinkel(B, A, C)` kan gi `v` = `atan(4/3)` med ≈ 53.13 under, og `sin(v)` = 4/5. | samtalen 2026-12-27; issue #176 |  |
+| D378 | 2026-12-27 | Et punkt med en glider på tallplassen (`PunktPå(f, a)`) følger glideren (D364) og kan ikke dras; eleven drar glideren. En glider som løsningsnummer, antall eller søkegrense gir feil. | samtalen 2026-12-27; issue #185 |  |
+| D379 | 2026-12-27 | En definisjonsrad som utregningen avviser, eier ikke navnet, så en rad under kan definere det. | samtalen 2026-12-27; issue #48 |  |
+| D380 | 2026-12-27 | Et punkt i figuren kobles til motorens eksakte løsning bare når motoren har løst systemet komplett, uten søk. | samtalen 2026-12-27; issue #7 |  |
 | D54 | 2026-12-07 | Delte navn som er samme begrep på ulike objekter (`Tangent`, `Nullpunkt`, `Vektor`, `Avstand`), beholdes. | docs/inntasting.md:59 |  |
 | D55 | 2026-12-07 | Likningssett med parameter: `Løs` gir generelt svar og unntakstilfeller i `når`-form (`når a ≠ −1`, `{} når a = −1`), nullrader gir `{} når a ≠ 2` osv. («ja for nå»). | docs/inntasting.md:126-127 |  |
 | D56 | 2026-12-07 | Fri ukjent vises uttrykt ved den andre ukjente (`x = 2 − y`), ikke med ny parameter t. | docs/inntasting.md:128 |  |
@@ -354,6 +359,7 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | D288 | 2026-12-08 | A20: tekststørrelsen kan stilles inn i standardtrinn (14/18/22 px) som kan overstyres. | e6019582:docs/design/AVVIK.md:34,100,119 |  |
 | D289 | 2026-12-08 | F20b: appen har ingen egen konvertering til matematikk-punktskrift; leselist-programvaren konverterer, og appen leverer lineær tekst. | e6019582:docs/review/2026-12-08/laererinnspill-backlog.md:66 |  |
 | D371 | 2026-12-24 | Svarfristen i tilgjengelighetserklæringen er 14 dager, og erklæringen lenkes fra landingssiden. | issue #4; docs/tilgjengelighetserklaering.md |  |
+| D381 | 2026-12-27 | I CAS leser pil opp og ned radnummeret og svaret. En rad som får nytt svar uten Enter, kunngjøres med radnummeret. | samtalen 2026-12-27; issue #116, #118 |  |
 
 ### Navn og lisens
 

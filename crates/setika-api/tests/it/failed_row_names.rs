@@ -124,7 +124,7 @@ fn with_object(s: &Session) -> Vec<usize> {
     s.cas_rows().iter().filter(|r| r.object.is_some()).map(|r| r.row).collect()
 }
 
-/// #48 (orkestratorens valg 2026-12-26): en definisjonsrad utregningen avviser, eier ikke navnet,
+/// #48 (D379): en definisjonsrad utregningen avviser, eier ikke navnet,
 /// som en rad teksten gjør til en feil. Raden under definerer navnet, og punktet både vises og
 /// tegnes. Rettes raden, eier den navnet igjen; feiler den igjen, går navnet tilbake.
 #[test]

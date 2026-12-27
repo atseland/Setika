@@ -32,7 +32,7 @@ pub(crate) struct Row {
     /// Motoren skjulte objektet fordi raden ble skrevet om til noe som ikke gir det (E131, E40 (7)):
     /// når raden rettes, vises det igjen. Et objekt eleven selv har skjult, står skjult.
     pub hidden_by_engine: bool,
-    /// #48 (orkestratorens valg 2026-12-26): utregningen avviste definisjonen (`M = (A + C)/2` gir
+    /// #48 (D379): utregningen avviste definisjonen (`M = (A + C)/2` gir
     /// `cas.notPoint`), så raden eier ikke navnet, som en rad teksten gjør til en feil
     /// ([`super::locals::fails_as_written`]). Settes og fjernes bare av `Session::settle_refusals`
     /// etter utregningen; en rad som skrives om, begynner uten.
