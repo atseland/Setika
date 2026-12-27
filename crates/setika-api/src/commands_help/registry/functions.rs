@@ -139,7 +139,11 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Finn lokale toppunkt i det indre av definisjonsmengda. Bruk Maks eller Min for å ta med lukka endepunkt.",
             "Finds local maxima inside the domain. Use Max or Min to include closed endpoints.",
         ],
-        &[ex(SYM, "Toppunkt(x^3 - 3x)").gives("= {(-1, 2)}"), with(DOMAIN, "Toppunkt(f)").gives("= {}")],
+        &[
+            ex(SYM, "Toppunkt(x^3 - 3x)").gives("= {(-1, 2)}"),
+            with(CUBIC, "T = Toppunkt(f)").gives("= {(-1, 2)}\n→ T = (-1, 2)"),
+            with(DOMAIN, "Toppunkt(f)").gives("= {}"),
+        ],
     )
     .terms(&["domene", "domain"]),
     command(
@@ -151,7 +155,11 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Finn lokale botnpunkt i det indre av definisjonsmengda. Bruk Maks eller Min for å ta med lukka endepunkt.",
             "Finds local minima inside the domain. Use Max or Min to include closed endpoints.",
         ],
-        &[ex(SYM, "Bunnpunkt(x^3 - 3x)").gives("= {(1, -2)}"), ex(SYM, "Bunnpunkt(x^4)").gives("= {(0, 0)}"), with(DOMAIN, "Bunnpunkt(f)").gives("= {}")],
+        &[
+            ex(SYM, "Bunnpunkt(x^3 - 3x)").gives("= {(1, -2)}"),
+            with(CUBIC, "B = Bunnpunkt(f)").gives("= {(1, -2)}\n→ B = (1, -2)"),
+            with(DOMAIN, "Bunnpunkt(f)").gives("= {}"),
+        ],
     )
     .hidden(&["Botnpunkt"])
     .terms(&["domene", "domain"]),
@@ -164,7 +172,10 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Finn terrassepunkta til ein funksjon: der den deriverte er null utan å skifte forteikn, som x^3 i origo.",
             "Finds the stationary inflection points of a function: where the derivative is zero without changing sign, like x^3 at the origin.",
         ],
-        &[ex(SYM, "Terrassepunkt(x^3)").gives("= {(0, 0)}")],
+        &[
+            ex(SYM, "Terrassepunkt(x^3)").gives("= {(0, 0)}"),
+            with(&["f(x) := x^3 + 1"], "T = Terrassepunkt(f)").gives("= {(0, 1)}\n→ T = (0, 1)"),
+        ],
     ),
     command(
         Category::Functions,
@@ -175,7 +186,10 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Finn punkta der grafen skiftar krumming.",
             "Finds the points where the graph changes its curvature.",
         ],
-        &[ex(SYM, "Vendepunkt(x^3 - 3x^2)").gives("= {(1, -2)}")],
+        &[
+            ex(SYM, "Vendepunkt(x^3 - 3x^2)").gives("= {(1, -2)}"),
+            with(CUBIC, "V = Vendepunkt(f)").gives("= {(0, 0)}\n→ V = (0, 0)"),
+        ],
     ),
     command(
         Category::Functions,

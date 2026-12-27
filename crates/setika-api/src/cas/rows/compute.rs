@@ -2346,7 +2346,8 @@ fn command_number(
 
 /// #174 (D382): `N = Nullpunkt(f)` viser løsningene som raden uten navn
 /// (`x = -1 ∨ x = 2`), og `N` er punktet raden eier, ikke lista: radene under får punktet, og
-/// `names.rs` skriver `N = (-1, 0)` på egen linje. Det samme for `E = Ekstremalpunkt(f)`. Bare når
+/// `names.rs` skriver `N = (-1, 0)` på egen linje. Det samme for `E = Ekstremalpunkt(f)` og
+/// `T = Toppunkt(f)` (også `Bunnpunkt`, `Terrassepunkt` og `Vendepunkt`, #200). Bare når
 /// hver løsning er et tall (`x = c`) eller et punkt: en familie (`x = k·π`) eller ingen løsning
 /// binder ikke navnet til et punkt utsnittet har valgt.
 fn root_point(
@@ -2364,7 +2365,13 @@ fn root_point(
     };
     let roots = match setika_cas::command_op(command) {
         Some(CasOp::Roots) => true,
-        Some(CasOp::Extremum) => false,
+        Some(
+            CasOp::Extremum
+            | CasOp::LocalMaximum
+            | CasOp::LocalMinimum
+            | CasOp::StationaryInflection
+            | CasOp::Inflection,
+        ) => false,
         _ => return outcome,
     };
     // Et skjult punkt (Egenskaper) står ikke i raden (`names.rs::shown_by`): navnet får svaret
@@ -2377,10 +2384,17 @@ fn root_point(
     let Some(Expr::List(solutions)) = outcome.result.as_ref().and_then(Expr::assigned_value) else {
         return outcome;
     };
-    // `x = -1` for et nullpunkt, `Toppunkt = (-1, 2)` for et ekstremalpunkt.
+    // `x = -1` for et nullpunkt, `Toppunkt = (-1, 2)` for et ekstremalpunkt og `(-1, 2)` for
+    // et toppunkt.
     let points: Option<Vec<Expr>> = solutions
         .iter()
         .map(|s| {
+            if let Expr::Tuple(parts) = s
+                && !roots
+                && parts.len() == 2
+            {
+                return s.free_symbols().is_empty().then(|| s.clone());
+            }
             let Expr::Equation { lhs, rhs } = s else { return None };
             let point = match (&**lhs, &**rhs) {
                 // Variabelen er funksjonens egen (`f(t) := t^2 - 4` gir `t = -2`).
@@ -2414,7 +2428,8 @@ fn root_point(
     }
 }
 
-/// `N = Nullpunkt(f, 1)` og `E = Ekstremalpunkt(f, 1)`: punktet med nummer er et objekt i figuren,
+/// `N = Nullpunkt(f, 1)` og `E = Ekstremalpunkt(f, 1)` (også `Toppunkt` og de andre tre): punktet
+/// med nummer er et objekt i figuren,
 /// og raden viser det (`names.rs`). Motoren regner ikke ut kallet, så `N` under er figurens punkt.
 fn numbered_point(full: &Expr, saved: &Row, c: &Construction) -> bool {
     let (Expr::Assign { params: None, .. }, Some(Expr::Call { name, args })) =
@@ -2422,8 +2437,17 @@ fn numbered_point(full: &Expr, saved: &Row, c: &Construction) -> bool {
     else {
         return false;
     };
-    matches!(setika_cas::command_op(name), Some(CasOp::Roots | CasOp::Extremum))
-        && args.len() == 2
+    matches!(
+        setika_cas::command_op(name),
+        Some(
+            CasOp::Roots
+                | CasOp::Extremum
+                | CasOp::LocalMaximum
+                | CasOp::LocalMinimum
+                | CasOp::StationaryInflection
+                | CasOp::Inflection
+        )
+    ) && args.len() == 2
         // Også skjult i Egenskaper står punktet i raden, så `N` er det.
         && saved.object(c).is_some_and(|o| o.value.as_point().is_some())
 }

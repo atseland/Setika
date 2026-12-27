@@ -3,8 +3,7 @@
 
 use crate::common::eval;
 use crate::common::{code, put_at, run_rows, ten_digits};
-use serde_json::to_value;
-use setika_api::{CasMode, InputResult, Session};
+use setika_api::{InputResult, Session};
 
 #[test]
 fn maximum_minimum_and_terrace_points_are_told_apart_by_the_sign_of_the_slope() {
@@ -419,15 +418,25 @@ fn a_numbered_point_with_an_interval_or_a_bad_number_is_an_error_not_an_echo() {
         // Med ukjente grenser nekter CAS-motoren kallet inne i figuren; meldingen er svaret.
         "Ekstremalpunkt(f, x, a, b)",
         "Nullpunkt(f, 1, a, b)",
+        // D382: Toppunkt-familien har de samme formene som `Ekstremalpunkt`.
+        "Bunnpunkt(f, 1, -20, 20)",
+        "Toppunkt(f, x, -20, 20)",
     ] {
         assert_eq!(run_rows(&[f, row]), "ERR cas.intervalRemoved", "{row}");
     }
-    for row in ["Ekstremalpunkt(f, 0)", "Ekstremalpunkt(f, -1)", "Nullpunkt(f, 1.5)"] {
+    for row in [
+        "Ekstremalpunkt(f, 0)",
+        "Ekstremalpunkt(f, -1)",
+        "Nullpunkt(f, 1.5)",
+        "Toppunkt(f, 0)",
+        "Vendepunkt(f, 1.5)",
+        "Terrassepunkt(f, -1)",
+    ] {
         assert_eq!(run_rows(&[f, row]), "ERR cas.pointNumber", "{row}");
     }
     assert_eq!(run_rows(&[f, "Ekstremalpunkt(f, 2)"]), "A = (1, -2)");
-    // Topp- og bunnpunkt har ingen form med nummer: bruken står som før.
-    assert_eq!(run_rows(&[f, "Bunnpunkt(f, 1, -20, 20)"]), "ERR cas.usage");
+    assert_eq!(run_rows(&[f, "Bunnpunkt(f, 1)"]), "A = (1, -2)");
+    assert_eq!(run_rows(&[f, "Toppunkt(f, 2)"]), "ERR geo.noSuchSolution");
 }
 
 /// En variabel som ikke står i funksjonen (`Ekstremalpunkt(f, a)` med `a` udefinert) ga svaret for
@@ -462,19 +471,15 @@ fn a_variable_the_function_does_not_have_is_an_error_not_an_empty_answer() {
     assert_eq!(run_rows(&["Integral(5; x)"]), "5*x");
 }
 
-/// Valgene står etter semikolon: et komma foran dem er en feil med riktig skrivemåte.
+/// Variabelen står etter semikolon eller komma, som i `Ekstremalpunkt` (D382), og et intervall
+/// etter komma er den fjernede intervallformen.
 #[test]
-fn options_after_a_comma_are_refused_with_the_semicolon_form() {
-    let mut session = Session::new();
-    for text in [
-        "Toppunkt(x^2, 0, 5)",
-        "Bunnpunkt(x^2, 0, 5)",
-        "Terrassepunkt(x^3, x)",
-        "Vendepunkt(x^3, x)",
-    ] {
-        let result = to_value(session.cas_eval(1, text, CasMode::Exact)).unwrap();
-        assert_eq!(result["code"], "parse.optionsSemicolon", "{text}: {result}");
+fn the_variable_may_follow_a_comma_or_a_semicolon() {
+    for text in ["Toppunkt(x^2, 0, 5)", "Bunnpunkt(x^2, 0, 5)"] {
+        assert_eq!(run_rows(&[text]), "ERR cas.intervalRemoved", "{text}");
     }
+    assert_eq!(run_rows(&["Terrassepunkt(x^3, x)"]), "{(0, 0)}");
+    assert_eq!(run_rows(&["Vendepunkt(x^3, x)"]), "{(0, 0)}");
     assert_eq!(run_rows(&["Bunnpunkt(x^3 - 3x; x)"]), "{(1, -2)}");
     assert_eq!(run_rows(&["Nullpunkt(x^2 - 1; x)"]), "x = -1 ∨ x = 1");
     assert_eq!(
@@ -522,7 +527,8 @@ fn extremal_points_list_maxima_and_minima_with_their_label_but_no_terrace_points
 #[test]
 fn wrong_use_is_an_error_code() {
     assert_eq!(run_rows(&["Toppunkt(x^2; 3, 1)"]), "ERR cas.intervalRemoved");
-    assert_eq!(run_rows(&["Toppunkt()"]), "ERR cas.usage");
+    // Som `Ekstremalpunkt()`: kommandoen er også en konstruksjon (D382).
+    assert_eq!(run_rows(&["Toppunkt()"]), "ERR geo.arguments");
 }
 
 fn objects(s: &Session) -> Vec<String> {

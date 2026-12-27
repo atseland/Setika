@@ -1077,6 +1077,20 @@ pub static COMMANDS: &[Command] = &[
     build("Slope", &[O], 1, &[nb("Stigning"), alt("Stiging"), en("Slope")]),
     build("Root", &[O, Index, Number, Number], 1, &[nb("Nullpunkt"), en("Zeros")]),
     build("Extremum", &[O, Index, Number, Number], 1, &[nb("Ekstremalpunkt"), en("Extremum")]),
+    build("LocalMaximum", &[O, Index, Number, Number], 1, &[nb("Toppunkt"), en("LocalMaximum")]),
+    build(
+        "LocalMinimum",
+        &[O, Index, Number, Number],
+        1,
+        &[nb("Bunnpunkt"), alt("Botnpunkt"), en("LocalMinimum")],
+    ),
+    build(
+        "StationaryInflection",
+        &[O, Index, Number, Number],
+        1,
+        &[nb("Terrassepunkt"), en("StationaryInflection")],
+    ),
+    build("Inflection", &[O, Index, Number, Number], 1, &[nb("Vendepunkt"), en("InflectionPoint")]),
     build("YIntercept", &[O], 1, &[nb("SkjæringYAkse"), alt("SkjeringYAkse"), en("YIntercept")]),
     build("EllipsePoint", &[O, O, O], 3, &[both("Ellipse")]),
     build("EllipseRadius", &[O, O, Expr], 3, &[both("Ellipse")]),
@@ -1690,13 +1704,14 @@ pub fn follows_number(tag: &str, i: usize) -> bool {
 /// `cas.intervalRemoved`.
 pub fn is_interval_form(written: &str, args: &[crate::Expr]) -> bool {
     rows_named(written).any(|row| match row.op {
-        Op::Cas(CasOp::Roots | CasOp::Extremum) => matches!(args.len(), 3 | 4),
         Op::Cas(
-            CasOp::LocalMaximum
+            CasOp::Roots
+            | CasOp::Extremum
+            | CasOp::LocalMaximum
             | CasOp::LocalMinimum
             | CasOp::StationaryInflection
             | CasOp::Inflection,
-        ) => args.len() == 3,
+        ) => matches!(args.len(), 3 | 4),
         _ => false,
     })
 }

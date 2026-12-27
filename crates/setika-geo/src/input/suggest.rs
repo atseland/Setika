@@ -5,7 +5,7 @@ use crate::command::Kind as GraphKind;
 use crate::compute;
 use crate::graph::{self, GraphFeatures};
 use crate::search::WHOLE_LINE;
-use crate::{Construction, Definition, GeoError, ObjectId, Point2};
+use crate::{Construction, Definition, GeoError, ObjectId, Point2, Turn};
 use setika_expr::msg;
 
 impl Construction {
@@ -30,7 +30,7 @@ impl Construction {
         let limit = |b: Option<ObjectId>| {
             let (kind, ids) = match (suggestion, b) {
                 (Suggestion::Roots, _) => (GraphKind::Roots, vec![id]),
-                (Suggestion::Extrema, _) => (GraphKind::Extrema, vec![id]),
+                (Suggestion::Extrema, _) => (GraphKind::Extrema(Turn::Extremum), vec![id]),
                 (Suggestion::Intersections, Some(b)) => (GraphKind::Intersections, vec![id, b]),
                 _ => return None,
             };
@@ -55,7 +55,9 @@ impl Construction {
         let (from, to) = WHOLE_LINE;
         match suggestion {
             Suggestion::Roots => graph::root_points(&self.state, id, from, to).len(),
-            Suggestion::Extrema => graph::extremum_points(&self.state, id, from, to).len(),
+            Suggestion::Extrema => {
+                graph::extremum_points(&self.state, id, Turn::Extremum, from, to).len()
+            }
             Suggestion::YIntercept => usize::from(graph::y_intercept(&self.state, id).is_some()),
             Suggestion::Intersections => self
                 .other_graphs(id)
@@ -107,12 +109,13 @@ impl Construction {
             return Err(GeoError::InvalidDefinition(msg!("geo.suggestionMismatch")));
         }
         self.transaction(|c| {
+            let search = (suggestion, Turn::Extremum);
             if suggestion != Suggestion::Intersections {
-                return c.graph_points(id, None, suggestion, from, to);
+                return c.graph_points(id, None, search, from, to);
             }
             let mut created = Vec::new();
             for other in c.other_graphs(id) {
-                created.extend(c.graph_points(id, Some(other), suggestion, from, to)?);
+                created.extend(c.graph_points(id, Some(other), search, from, to)?);
             }
             Ok(created)
         })
@@ -122,13 +125,13 @@ impl Construction {
         &mut self,
         a: ObjectId,
         b: Option<ObjectId>,
-        suggestion: Suggestion,
+        search: (Suggestion, Turn),
         from: f64,
         to: f64,
     ) -> Result<Vec<ObjectId>, GeoError> {
         let mut created = Vec::new();
         let mut placed: Vec<Point2> = Vec::new();
-        for (definition, point, existing) in self.graph_found(a, b, suggestion, from, to)? {
+        for (definition, point, existing) in self.graph_found(a, b, search, from, to)? {
             // To løsninger på samme sted (et tangeringspunkt funnet fra hver side) blir ett punkt.
             if existing.is_none() && !placed.iter().any(|p| p.distance(point) < 1e-7) {
                 placed.push(point);
@@ -138,20 +141,21 @@ impl Construction {
         Ok(created)
     }
 
-    /// Punktene grafkommandoen `suggestion` finner, hvert med punktet som finnes fra før på samme
-    /// sted (samme slags punkt på de samme grafene), om det gjør det.
+    /// Punktene grafkommandoen `suggestion` finner (for ekstremalpunkter de av typen `turn`),
+    /// hvert med punktet som finnes fra før på samme sted (samme slags punkt på de samme grafene),
+    /// om det gjør det.
     pub(super) fn graph_found(
         &self,
         a: ObjectId,
         b: Option<ObjectId>,
-        suggestion: Suggestion,
+        (suggestion, turn): (Suggestion, Turn),
         from: f64,
         to: f64,
     ) -> Result<Vec<(Definition, Point2, Option<ObjectId>)>, GeoError> {
         let state = &self.state;
         let found = match (suggestion, b) {
             (Suggestion::Roots, _) => graph::root_points(state, a, from, to),
-            (Suggestion::Extrema, _) => graph::extremum_points(state, a, from, to),
+            (Suggestion::Extrema, _) => graph::extremum_points(state, a, turn, from, to),
             (Suggestion::YIntercept, _) => graph::y_intercept(state, a).into_iter().collect(),
             (Suggestion::Intersections, Some(b)) => graph::intersections(state, a, b, from, to),
             (Suggestion::Intersections, None) => Vec::new(),
@@ -160,7 +164,9 @@ impl Construction {
         for (index, point) in found.into_iter().take(MAX_SUGGESTED).enumerate() {
             let definition = match (suggestion, b) {
                 (Suggestion::Roots, _) => Definition::Root { object: a, index, from, to },
-                (Suggestion::Extrema, _) => Definition::Extremum { object: a, index, from, to },
+                (Suggestion::Extrema, _) => {
+                    Definition::Extremum { object: a, turn, index, from, to }
+                }
                 (Suggestion::YIntercept, _) => Definition::YIntercept { object: a },
                 (Suggestion::Intersections, Some(b)) => {
                     Definition::GraphIntersection { a, b, index, from, to }

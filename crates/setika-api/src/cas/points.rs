@@ -240,11 +240,12 @@ struct Branch {
     exact: bool,
 }
 
-/// Likningene i `x` og `y` som skal løses. Ekstremalpunktene har `f'(x) = 0` som andre likning; den
-/// deriveres først i oppslaget, så derivasjonen også har tidsgrensen og bufferen.
+/// Likningene i `x` og `y` som skal løses. Ekstremalpunktene har `f'(x) = 0` som andre likning
+/// (vendepunktene `f''(x) = 0`, så tallet er ordenen); den deriveres først i oppslaget, så
+/// derivasjonen også har tidsgrensen og bufferen.
 struct Query {
     equations: Vec<Expr>,
-    derive: Option<Expr>,
+    derive: Option<(Expr, u32)>,
 }
 
 /// Det vi trenger fra konstruksjonen for å lese likninger.
@@ -257,7 +258,11 @@ struct Ctx<'a> {
 enum Kind {
     Intersection,
     Roots,
+    /// Ekstremal-, topp-, bunn- og terrassepunkter: `f'(x) = 0`. Hvert punkt kobles til løsningen
+    /// på samme sted ([`link`]), så løsningene av en annen type får ikke noe punkt.
     Extremum,
+    /// Vendepunkter: `f''(x) = 0`. En løsning uten fortegnsskifte (`x^4` i 0) har ikke noe punkt.
+    Inflection,
     YIntercept,
 }
 
@@ -267,7 +272,19 @@ fn command_kind(name: &str) -> Option<Kind> {
             Some(Kind::Intersection)
         }
         Op::Cas(CasOp::Roots) | Op::Construction { tag: "Root", .. } => Some(Kind::Roots),
-        Op::Cas(CasOp::Extremum) | Op::Construction { tag: "Extremum", .. } => Some(Kind::Extremum),
+        Op::Cas(
+            CasOp::Extremum
+            | CasOp::LocalMaximum
+            | CasOp::LocalMinimum
+            | CasOp::StationaryInflection,
+        )
+        | Op::Construction {
+            tag: "Extremum" | "LocalMaximum" | "LocalMinimum" | "StationaryInflection",
+            ..
+        } => Some(Kind::Extremum),
+        Op::Cas(CasOp::Inflection) | Op::Construction { tag: "Inflection", .. } => {
+            Some(Kind::Inflection)
+        }
         Op::Construction { tag: "YIntercept", .. } => Some(Kind::YIntercept),
         _ => None,
     })
@@ -279,7 +296,7 @@ fn query(cx: &Ctx, kind: Kind, args: &[Expr]) -> Option<Query> {
             equations: vec![curve(cx, args.first()?)?, curve(cx, args.get(1)?)?],
             derive: None,
         }),
-        Kind::Roots | Kind::Extremum | Kind::YIntercept => {
+        Kind::Roots | Kind::Extremum | Kind::Inflection | Kind::YIntercept => {
             // Funksjonen som `y = f(x)`; rotene har `y = 0`, ekstremalpunktene `f'(x) = 0` og
             // skjæringen med y-aksen `x = 0` (E139).
             let function = curve(cx, args.first()?)?;
@@ -304,7 +321,12 @@ fn query(cx: &Ctx, kind: Kind, args: &[Expr]) -> Option<Query> {
                     ],
                     derive: None,
                 },
-                _ => Query { derive: Some((**body).clone()), equations: vec![function.clone()] },
+                Kind::Inflection => {
+                    Query { derive: Some(((**body).clone(), 2)), equations: vec![function.clone()] }
+                }
+                _ => {
+                    Query { derive: Some(((**body).clone(), 1)), equations: vec![function.clone()] }
+                }
             })
         }
     }
@@ -611,9 +633,9 @@ fn graphs_meet(query: &Query) -> Option<Expr> {
     };
     match (query.derive.as_ref(), query.equations.as_slice()) {
         (None, [a, b]) => Some(Expr::equation(graph(a)?, graph(b)?)),
-        // Ekstremalpunktene: `f'(x) = 0`.
-        (Some(body), [_]) => {
-            Some(Expr::equation(setika_cas::derivative(body, "x", 1).ok()?, Expr::int(0)))
+        // Ekstremalpunktene: `f'(x) = 0`; vendepunktene `f''(x) = 0`.
+        (Some((body, order)), [_]) => {
+            Some(Expr::equation(setika_cas::derivative(body, "x", *order).ok()?, Expr::int(0)))
         }
         _ => None,
     }
@@ -623,8 +645,8 @@ fn graphs_meet(query: &Query) -> Option<Expr> {
 fn solve(query: &Query, limit: Duration) -> Result<(Vec<Branch>, bool), Expired> {
     setika_cas::with_time_limit(limit, || {
         let mut equations = query.equations.clone();
-        if let Some(body) = &query.derive {
-            match setika_cas::derivative(body, "x", 1) {
+        if let Some((body, order)) = &query.derive {
+            match setika_cas::derivative(body, "x", *order) {
                 Ok(d) => equations.push(Expr::equation(d, Expr::int(0))),
                 Err(CasError::TooLarge) => return Err(Expired),
                 Err(_) => return Ok((Vec::new(), false)),
@@ -746,7 +768,7 @@ mod tests {
         let body = setika_expr::parse("x^3 - 3*x").unwrap();
         let system = Query {
             equations: vec![Expr::equation(Expr::symbol("y"), body.clone())],
-            derive: Some(body),
+            derive: Some((body, 1)),
         };
         let found = lookup_cached(&cache, &system, false, Duration::from_secs(5), Instant::now());
         assert_eq!(found.branches.iter().filter(|b| b.exact).count(), 2);

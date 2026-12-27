@@ -754,9 +754,9 @@ pub enum Where {
     View(f64, f64),
 }
 
-/// `Nullpunkt(f)` eller `Ekstremalpunkt(f)` (også med variabel) som tall til grafen: det samme
-/// svaret som kommandoen gir, men sammen med om det er tilnærmet og om søket så alt
-/// ([`crate::graph_points`]). Intervallet og utsnittet er ikke argumenter til kommandoen.
+/// `Nullpunkt(f)`, `Ekstremalpunkt(f)`, `Terrassepunkt(f)` eller `Vendepunkt(f)` (også med
+/// variabel) som tall til grafen: det samme svaret som kommandoen gir, men sammen med om det er
+/// tilnærmet og om søket så alt ([`crate::graph_points`]). Intervallet og utsnittet er ikke argumenter til kommandoen.
 pub fn eval_graph(name: &str, args: &[Expr], at: Where) -> Result<crate::GraphPoints> {
     let Some((op, row)) = lookup(name) else {
         return Err(CasError::UnknownCommand(name.to_owned()));
@@ -764,6 +764,8 @@ pub fn eval_graph(name: &str, args: &[Expr], at: Where) -> Result<crate::GraphPo
     let wanted = match command(op) {
         Command::Roots => crate::Wanted::Roots,
         Command::Extremum => crate::Wanted::Extrema,
+        Command::StationaryInflection => crate::Wanted::Terraces,
+        Command::Inflection => crate::Wanted::Inflections,
         _ => return Err(CasError::UnknownCommand(name.to_owned())),
     };
     let wrong = || CasError::Arguments {

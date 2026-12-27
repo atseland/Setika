@@ -977,6 +977,9 @@ så lagring, angring og navnebytte følger med.
   etter fortegnet til `f'`; `Ekstremalpunkt(f)` gir bare topp og bunn i én liste merket med typen
   (`Toppunkt = (-1, 2)`); terrassepunkt er ikke ekstremalpunkt og finnes bare via `Terrassepunkt`. Kjeglesnittets endepunkter på aksene heter `Aksepunkt` (engelsk `AxisPoint`, variantnavnet `ConicVertex`);
   `Toppunkt` er bare maksimum for funksjoner, og `Toppunkt(k)` med et kjeglesnitt gir feilen `cas.conicAxisPoint`.
+  Med en definert funksjon blir de fire, som `Ekstremalpunkt`, punkter i konstruksjonen:
+  `Definition::Extremum { turn: Turn, .. }` (`setika-geo/src/definition.rs`), der `Turn` sier hvilken
+  sort punkt og søkes i `graph/roots.rs::turning` (D382).
 - Kan det numeriske søket ikke se alt (funksjonen svinger tettere enn det kan følge), sier det fra:
   `GraphPoints::complete` (num: `roots_in_checked`, over 1000 røtter er uferdig), `GeoObject::search_incomplete` og `incomplete` i
   DTO-ene.

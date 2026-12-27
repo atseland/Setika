@@ -81,6 +81,13 @@ Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden f
   - `Grense(f(x), x, a, −/+)` velger biten som grenser til a fra den siden. Uten side brukes begge sider, og svaret gis bare hvis de er like.
   - `Løs`/`NLøs`/`Nullpunkt`/`Topp`/`Bunn`/`Terrasse`/`Vendepunkt`/`Ekstremalpunkt` regnes per bit og slås sammen.
     Et knekkpunkt kan være topp- eller bunnpunkt når f er definert der (lukket ende hos én bit). Svaret følger samme regel for endepunkter som P1.
+    En skjøt der f er kontinuerlig, er et vendepunkt når krumningen har motsatt fortegn like til venstre og
+    like til høyre, også ved knekk, og et terrassepunkt når f' er 0 fra begge sider med samme fortegn på
+    begge sider. En lineær bit har krumning 0 og gir ikke skifte, og et hopp gir ikke punkt. Fortegnet
+    avgjøres eksakt av den første deriverte som ikke er 0 i skjøten på hver side, ellers av den ensidige
+    grensen; kan det ikke avgjøres, gir kommandoen `fn.piecewiseUnsupported`, ikke et svar uten punktet.
+    Raden og figuren bruker samme avgjørelse (`symbolic/piecewise.rs::seam_points`, Orkestratorens valg
+    2026-12-27).
   - `Deriver(f)` gir en ny delt forskrift, derivert per bit. Knekkpunktene er ikke med, fordi det er elevens jobb å undersøke dem.
   - Bestemt `Integral` deles ved knekkpunktene. Ubestemt integral skjøtes med én felles konstant der intervallene henger sammen og funksjonen er kontinuerlig. Hull gir uavhengige konstanter. Ved sprang forklarer en melding hvorfor det ikke finnes en antiderivert gjennom spranget.
   - Grafen tegner hver bit med fylt eller åpen ring i endene.

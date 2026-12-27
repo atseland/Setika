@@ -3,7 +3,7 @@
 
 use super::measure::{
     asks_area_of_crossing_polygon, bare_r_squared, distribution_lines, measured_from,
-    regression_asked, wrong_list_arity,
+    measures_solutions, regression_asked, wrong_list_arity,
 };
 use super::references::{MAX_NODES, rewrite, size};
 use crate::cas::engine::{self, shown};
@@ -476,6 +476,9 @@ fn run_rounded(
     }
     if asks_area_of_crossing_polygon(&expr, c, definitions) {
         return Outcome::failed(msg!("geo.polygonCrosses"));
+    }
+    if let Some(name) = measures_solutions(&expr, c, definitions) {
+        return Outcome::failed(msg!("cas.coordinateOfSolutions", name = name));
     }
     if bare_r_squared(&expr, definitions) {
         return Outcome::failed(msg!("fit.input"));

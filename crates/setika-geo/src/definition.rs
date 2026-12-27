@@ -9,6 +9,41 @@ use setika_expr::Expr;
 
 use crate::ObjectId;
 
+/// Hvilke punkter [`Definition::Extremum`] finner: kommandoen punktet er laget med (D382).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Turn {
+    /// `Ekstremalpunkt`: topp- og bunnpunkter.
+    Extremum,
+    /// `Toppunkt`.
+    Maximum,
+    /// `Bunnpunkt`.
+    Minimum,
+    /// `Terrassepunkt`.
+    Terrace,
+    /// `Vendepunkt`.
+    Inflection,
+}
+
+impl Turn {
+    pub const ALL: [Turn; 5] =
+        [Turn::Extremum, Turn::Maximum, Turn::Minimum, Turn::Terrace, Turn::Inflection];
+
+    /// Variantnavnet i registeret (`build`-raden i `setika-expr`).
+    pub fn tag(self) -> &'static str {
+        match self {
+            Turn::Extremum => "Extremum",
+            Turn::Maximum => "LocalMaximum",
+            Turn::Minimum => "LocalMinimum",
+            Turn::Terrace => "StationaryInflection",
+            Turn::Inflection => "Inflection",
+        }
+    }
+
+    pub fn of_tag(tag: &str) -> Option<Turn> {
+        Turn::ALL.into_iter().find(|t| t.tag() == tag)
+    }
+}
+
 /// Den statiske typen til et objekt. Den følger av definisjonen og er den samme også når verdien
 /// er udefinert.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -322,9 +357,11 @@ pub enum Definition {
         from: f64,
         to: f64,
     },
-    /// Ekstremalpunkt nr. `index` for grafen `object` i `[from, to]`.
+    /// Punkt nr. `index` av typen `turn` (sortert etter `x`, nummeret teller bare punkter av den
+    /// typen) for grafen `object` i `[from, to]`.
     Extremum {
         object: ObjectId,
+        turn: Turn,
         index: usize,
         from: f64,
         to: f64,

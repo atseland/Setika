@@ -69,11 +69,12 @@ pub(super) fn root(
 pub(super) fn extremum(
     state: &State,
     object: ObjectId,
+    turn: crate::Turn,
     index: usize,
     from: f64,
     to: f64,
 ) -> Option<GeoValue> {
-    Some(GeoValue::Point(*graph::extremum_points(state, object, from, to).get(index)?))
+    Some(GeoValue::Point(*graph::extremum_points(state, object, turn, from, to).get(index)?))
 }
 
 pub(super) fn y_intercept(state: &State, object: ObjectId) -> Option<GeoValue> {

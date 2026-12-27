@@ -119,6 +119,19 @@ fn let_go(c: &mut Construction, rows: &mut [Row], row: usize, id: ObjectId, keep
     }
 }
 
+/// D366 for det en rad laget i tillegg (`companions`) når raden ikke lenger gir det: objektene går,
+/// med alt som bygger på dem, og radene som viste det, står igjen ([`drop_rows_of`]), som for
+/// objektet selv ([`drop_built_on`]). Angre gir dem tilbake.
+pub(crate) fn drop_companions(c: &mut Construction, rows: &mut [Row], companions: &[ObjectId]) {
+    let alive: Vec<ObjectId> = companions.iter().copied().filter(|&o| c.get(o).is_some()).collect();
+    if alive.is_empty() {
+        return;
+    }
+    let doomed = c.deletion_set(&alive);
+    drop_rows_of(c, rows, &doomed);
+    let _ = c.delete_many(&alive);
+}
+
 /// Radene som viser et av objektene `doomed`, slipper det og venter på å vises igjen når de virker
 /// ([`Row::hidden_by_engine`]); en rad eleven selv hadde skjult, står skjult (E131).
 fn drop_rows_of(c: &Construction, rows: &mut [Row], doomed: &[ObjectId]) {
@@ -892,10 +905,16 @@ pub(crate) fn graph_points(name: &str) -> bool {
 }
 
 /// Kan objektet tegnes? Tall, matriser, tekst uten plass og lister uten punkter kan ikke; en
-/// vinkel bare når den er målt mellom objekter.
+/// vinkel bare når den er målt mellom objekter. Punktene en kommando finner på en graf, tegnes som
+/// punkter med navn (D382); er de en liste (et uttrykk eller en variabel som argument,
+/// `Toppunkt(x^2 - 1)`), tegnes de ikke, som `Ekstremalpunkt(x^2 - 1)`.
 pub(crate) fn drawable(o: &setika_geo::GeoObject) -> bool {
     use setika_geo::GeoValue;
+    let value = o.definition.expr().map(|e| e.assigned_value().unwrap_or(e));
     match o.kind {
+        ObjectKind::List if matches!(value, Some(Expr::Call { name, .. }) if graph_points(name)) => {
+            false
+        }
         ObjectKind::Number | ObjectKind::Matrix => false,
         ObjectKind::Angle => !o.parents().is_empty(),
         ObjectKind::Text => {

@@ -1699,11 +1699,38 @@
           }
         },
         {
-          "answer": "= {}",
+          "answer": "= {(-1, 2)}\n→ T = (-1, 2)",
           "fields": [
             "cas"
           ],
           "index": 1,
+          "line": "T = Toppunkt(f)",
+          "setup": [
+            "f(x) = x^3 - 3x"
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{({-1}, 2)\\}",
+                "sign": "=",
+                "text": "{(-1, 2)}"
+              },
+              {
+                "latex": "T = ({-1}, 2)",
+                "sign": "→",
+                "text": "T = (-1, 2)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
+        },
+        {
+          "answer": "= {}",
+          "fields": [
+            "cas"
+          ],
+          "index": 2,
           "line": "Toppunkt(f)",
           "setup": [
             "f(x) := x^3, -1 <= x <= 2"
@@ -1771,20 +1798,26 @@
           }
         },
         {
-          "answer": "= {(0, 0)}",
+          "answer": "= {(1, -2)}\n→ B = (1, -2)",
           "fields": [
-            "cas",
-            "calculator"
+            "cas"
           ],
           "index": 1,
-          "line": "Bunnpunkt(x^4)",
-          "setup": [],
+          "line": "B = Bunnpunkt(f)",
+          "setup": [
+            "f(x) = x^3 - 3x"
+          ],
           "shown": {
             "answer": [
               {
-                "latex": "\\{(0, 0)\\}",
+                "latex": "\\{(1, {-2})\\}",
                 "sign": "=",
-                "text": "{(0, 0)}"
+                "text": "{(1, -2)}"
+              },
+              {
+                "latex": "B = (1, {-2})",
+                "sign": "→",
+                "text": "B = (1, -2)"
               }
             ],
             "error": null,
@@ -1862,6 +1895,33 @@
             "error": null,
             "note": null
           }
+        },
+        {
+          "answer": "= {(0, 1)}\n→ T = (0, 1)",
+          "fields": [
+            "cas"
+          ],
+          "index": 1,
+          "line": "T = Terrassepunkt(f)",
+          "setup": [
+            "f(x) := x^3 + 1"
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{(0, 1)\\}",
+                "sign": "=",
+                "text": "{(0, 1)}"
+              },
+              {
+                "latex": "T = (0, 1)",
+                "sign": "→",
+                "text": "T = (0, 1)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": "kommandoer/terrassepunkt.md",
@@ -1907,6 +1967,33 @@
                 "latex": "\\{(1, {-2})\\}",
                 "sign": "=",
                 "text": "{(1, -2)}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
+        },
+        {
+          "answer": "= {(0, 0)}\n→ V = (0, 0)",
+          "fields": [
+            "cas"
+          ],
+          "index": 1,
+          "line": "V = Vendepunkt(f)",
+          "setup": [
+            "f(x) = x^3 - 3x"
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{(0, 0)\\}",
+                "sign": "=",
+                "text": "{(0, 0)}"
+              },
+              {
+                "latex": "V = (0, 0)",
+                "sign": "→",
+                "text": "V = (0, 0)"
               }
             ],
             "error": null,
@@ -15053,13 +15140,33 @@
         [
           {
             "flipped": null,
-            "input": "Toppunkt(f)",
+            "input": "T = Toppunkt(f)",
             "shown": {
               "answer": [
                 {
                   "latex": "\\{(1, 4)\\}",
                   "sign": "=",
                   "text": "{(1, 4)}"
+                },
+                {
+                  "latex": "T = (1, 4)",
+                  "sign": "→",
+                  "text": "T = (1, 4)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "x(T)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "1",
+                  "sign": "=",
+                  "text": "1"
                 }
               ],
               "error": null,
@@ -15075,6 +15182,11 @@
                   "latex": "\\{(3, 0)\\}",
                   "sign": "=",
                   "text": "{(3, 0)}"
+                },
+                {
+                  "latex": "C = (3, 0)",
+                  "sign": "→",
+                  "text": "C = (3, 0)"
                 }
               ],
               "error": null,
@@ -15085,13 +15197,18 @@
         [
           {
             "flipped": null,
-            "input": "Vendepunkt(f)",
+            "input": "V = Vendepunkt(f)",
             "shown": {
               "answer": [
                 {
                   "latex": "\\{(2, 2)\\}",
                   "sign": "=",
                   "text": "{(2, 2)}"
+                },
+                {
+                  "latex": "V = (2, 2)",
+                  "sign": "→",
+                  "text": "V = (2, 2)"
                 }
               ],
               "error": null,
@@ -15126,14 +15243,14 @@
                   "text": "{Toppunkt = (1, 4), Bunnpunkt = (3, 0)}"
                 },
                 {
-                  "latex": "C = (1, 4)",
+                  "latex": "D = (1, 4)",
                   "sign": "→",
-                  "text": "C = (1, 4)"
+                  "text": "D = (1, 4)"
                 },
                 {
-                  "latex": "D = (3, 0)",
+                  "latex": "E = (3, 0)",
                   "sign": "→",
-                  "text": "D = (3, 0)"
+                  "text": "E = (3, 0)"
                 }
               ],
               "error": null,
@@ -20076,6 +20193,11 @@
                   "latex": "\\{(0, 0)\\}",
                   "sign": "=",
                   "text": "{(0, 0)}"
+                },
+                {
+                  "latex": "F = (0, 0)",
+                  "sign": "→",
+                  "text": "F = (0, 0)"
                 }
               ],
               "error": null,

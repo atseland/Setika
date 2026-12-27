@@ -732,10 +732,18 @@ fn points(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result
     let (f, hint) = function(first)?;
     let body = f.clone();
     let f = keep_domain(first, f);
-    // Nullpunkt og ekstremalpunkt har også formen med nummer på punktet (`Ekstremalpunkt(f, 1)`),
-    // som figuren lager. Et nummer som ikke er et helt tall fra 1, sier hva som gjelder i stedet
-    // for å vise bruken uten nummer (E106).
-    let numbered = matches!(command, Command::Roots | Command::Extremum);
+    // Kommandoene har også formen med nummer på punktet (`Toppunkt(f, 2)`), som figuren lager. Et
+    // nummer som ikke er et helt tall fra 1, sier hva som gjelder i stedet for å vise bruken uten
+    // nummer (E106).
+    let numbered = matches!(
+        command,
+        Command::Roots
+            | Command::Extremum
+            | Command::LocalMaximum
+            | Command::LocalMinimum
+            | Command::StationaryInflection
+            | Command::Inflection
+    );
     let var = match rest {
         [] => variable_of(&f, hint)?,
         [v] if numbered && v.free_symbols().is_empty() && !positive_whole(v) => {

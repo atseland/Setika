@@ -33,6 +33,7 @@ Ekstremalpunkt(f)
 → E = (1, -2)
 Vendepunkt(f)
 = {(0, 0)}
+→ F = (0, 0)
 ```
 
 **Tangent** lager et punkt på grafen der du klikket, og tangenten i punktet. Du kan også skrive tangenten i et gitt x i CAS:

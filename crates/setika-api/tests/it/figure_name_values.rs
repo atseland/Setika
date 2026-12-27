@@ -88,9 +88,36 @@ fn the_coordinate_of_a_name_for_all_solutions_is_an_error() {
     }
     let mut s = rows(&["f(x) := sin(x)", "E = Ekstremalpunkt(f)"]);
     assert_eq!(code(&put(&mut s, "x(E)")), Some("cas.coordinateOfSolutions"));
+    // D382: også en familie uten typenavn foran (`T: (π/2 + k·2π, 1) (k ∈ ℤ)`).
+    let mut s = rows(&["f(x) := sin(x)", "T = Toppunkt(f)"]);
+    assert_eq!(code(&put(&mut s, "x(T)")), Some("cas.coordinateOfSolutions"));
     // Med endelig mange løsninger er navnet det første punktet.
     let mut s = rows(&["f(x) := x^2 - 4", "N := Nullpunkt(f)"]);
     assert_eq!(answer_of(&mut s, "x(N)"), "-2");
+}
+
+#[test]
+fn a_measure_of_a_name_for_all_solutions_is_an_error() {
+    // #200: målet ville regnet med punktet utsnittet valgte (`Avstand(T, (0, 0))` ga 4.817).
+    for command in ["Nullpunkt(f)", "Ekstremalpunkt(f)", "Toppunkt(f)", "Bunnpunkt(f)"] {
+        let mut s = rows(&["f(x) := sin(x)", &format!("P = {command}")]);
+        for text in [
+            "Avstand(P, (0, 0))",
+            "Avstand(P, (0, 0)) + 1",
+            "Lengde(Vektor(P))",
+            "Areal(Mangekant(P, (0, 0), (1, 0)))",
+            "Vinkel(P, (0, 0), (1, 0))",
+        ] {
+            assert_eq!(
+                code(&put(&mut s, text)),
+                Some("cas.coordinateOfSolutions"),
+                "{command}: {text}"
+            );
+        }
+    }
+    // Med endelig mange punkter er navnet punktet, og målet regnes eksakt.
+    let mut s = rows(&["f(x) := sin(x), 0 <= x <= 7", "T = Toppunkt(f)"]);
+    assert_eq!(answer_of(&mut s, "Avstand(T, (0, 0))"), "sqrt(1 + π^2/4)");
 }
 
 #[test]
@@ -281,4 +308,33 @@ fn an_angle_just_below_a_right_angle_is_not_exact() {
         assert_eq!(right[0].0, Gives, "{unit:?} {right:?}");
         assert!(right[0].1.ends_with("= 90°"), "{unit:?} {right:?}");
     }
+}
+
+/// S44 (D379, D382): et mål som avvises fordi navnet står for alle løsningene, lager ikke noe
+/// objekt i figuren, med eller uten navn. Ellers ville radene under regnet videre med punktet
+/// utsnittet valgte (`2v`). Får funksjonen endelig mange toppunkter, eier raden målet igjen.
+#[test]
+fn a_refused_measure_makes_no_object() {
+    let mut s = crate::common::session_on(setika_api::SurfaceKind::Plane);
+    let f = put(&mut s, "f(x) := sin(x)").row;
+    put(&mut s, "T = Toppunkt(f)");
+    put(&mut s, "P := (0, 0)");
+    put(&mut s, "Q := (1, 0)");
+    let angles = |s: &Session| {
+        s.construction().objects().filter(|o| o.kind == setika_geo::ObjectKind::Angle).count()
+    };
+    let named = put(&mut s, "v = Vinkel(T, P, Q)");
+    assert_eq!(code(&named), Some("cas.coordinateOfSolutions"));
+    let twice = put(&mut s, "2v").row;
+    assert_eq!(code(&put(&mut s, "Vinkel(T, P, Q)")), Some("cas.coordinateOfSolutions"));
+    assert_eq!(angles(&s), 0);
+    assert_eq!(s.cas_rows()[twice - 1].result[0].value.text, "2*v");
+    // Ett toppunkt, rett over P: vinkelen er rett, og begge radene har målet sitt.
+    put_at(&mut s, f, "f(x) := 4 - x^2");
+    assert_eq!(angles(&s), 2, "{:?}", s.cas_rows());
+    assert_eq!(s.cas_rows()[twice - 1].result[0].value.text, "π");
+    // Og tilbake til en familie.
+    put_at(&mut s, f, "f(x) := sin(x)");
+    assert_eq!(angles(&s), 0);
+    assert_eq!(s.cas_rows()[twice - 1].result[0].value.text, "2*v");
 }

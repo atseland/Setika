@@ -228,7 +228,7 @@ Orkestratorens valg:
   med verktøy, og raden eier dem (R5).
 - **`Nullpunkt`, `Ekstremalpunkt`, `Skjæring`, `Tangent` i CAS:** svaret står, og raden tegner også
   punktene eller linjen (R6).
-- **Navnet foran `Nullpunkt` og `Ekstremalpunkt` er punktet (#174, D382):** `N = Nullpunkt(f)` viser svaret som raden uten navn (`x = -1 ∨ x = 2`), så
+- **Navnet foran `Nullpunkt`, `Ekstremalpunkt`, `Toppunkt`, `Bunnpunkt`, `Vendepunkt` og `Terrassepunkt` er punktet (#174, #200, D382):** `N = Nullpunkt(f)` viser svaret som raden uten navn (`x = -1 ∨ x = 2`), så
   `N = (-1, 0)` på egen linje og de andre punktene med neste ledige navn. `N` under gir punktet,
   som `D = Skjæring(f, g)` (#105), og et punkt funnet numerisk står med ≈ også i
   definisjonsraden (#175). Variabelen er funksjonens egen (`f(t)` gir `t = -2`), og
@@ -237,7 +237,17 @@ Orkestratorens valg:
   raden, og navnet får svaret slik raden viser det. En familie (`x = k·π`), ingen løsning, et uttrykk uten punkter
   (`Nullpunkt(x^2 - 9)`) og 3D gir navnet svaret slik raden viser det; uten nummer bindes navnet
   aldri til et punkt utsnittet har valgt (`rows/compute.rs::root_point`). `Toppunkt`, `Bunnpunkt`,
-  `Vendepunkt` og `Terrassepunkt` lager én liste, og navnet er lista raden viser.
+  `Vendepunkt` og `Terrassepunkt` følger samme regel, også uten navn, med nummer
+  (`Toppunkt(f, 2)`) og der de før skilte seg fra `Ekstremalpunkt` (Orkestratorens valg
+  2026-12-27): et uttrykk eller en variabel som argument tegner ingenting, en familie gir punktene
+  i utsnittet, og intervallformen gir `cas.intervalRemoved`. Et toppunkt er et annet punkt enn
+  ekstremalpunktet på samme sted (`graph/curves.rs::graph_point` tar med `Turn`), og `Vendepunkt`
+  med uendelig mange punkter (`sin`) gir feilen og ingen punkter. Skjøtene i en delt forskrift
+  telles med i rekkefølgen og nummeret (regelen står i [inntasting.md](inntasting.md)). Et mål
+  (`Avstand`, `Lengde`, `Vinkel`, `Areal` og de andre målene) med et navn som står for en familie,
+  gir `cas.coordinateOfSolutions` som `x(T)` (`rows/measure.rs::measures_solutions`). Skrives raden
+  om til en rad uten objekt, tar den med seg alle punktene den eide, med samme regel som for
+  hovedpunktet (D366), og angre gir dem tilbake (Orkestratorens valg 2026-12-27).
 - **Et navngitt objekt i regning (#176, D376 og D377):** navnet gir det
   definisjonsraden viste, eller en feil. `s = Linjestykke(A, B)` og en bue er lengden: `s + 1` gir
   6, eksakt der lengden er eksakt (D53), og i geometrikommandoer (`Midtpunkt(s)`) er `s`
@@ -273,7 +283,9 @@ Orkestratorens valg:
     (`M = (A + C)/2` gir `cas.notPoint`, en `Skjæring` med `fn.domainNotCarried`): raden under kan
     definere navnet, og punktet både vises og tegnes. Utregningen setter merket `Row::refused`, og
     teksten, grafikken og radene under leser det (`locals.rs::fails_as_written`). Feilene som
-    avviser, står i `memo.rs::REFUSING` (feilene om punkter og definisjonsmengden); en rad som
+    avviser, står i `memo.rs::REFUSING` (feilene om punkter og definisjonsmengden), og et mål med
+    et navn for alle løsningene avvises også uten navn (`Vinkel(T, A, B)`, `memo.rs::SOLUTIONS`), så
+    figuren ikke får en vinkel fra punktet utsnittet valgte; en rad som
     venter på et navn eller en glider, og feilene om navnet selv, eier navnet som før. Merket
     endres bare når utregningen avviser en rad eller en avvist rad lykkes igjen, og da synkes
     figuren én gang til i samme angresteg (`Session::settle_refusals`); en vanlig rad koster ikke

@@ -226,13 +226,41 @@ pub(super) fn measured_from(
 }
 
 /// Står navnet på punktet `name` for løsningene raden ga (`N = Nullpunkt(sin)`, V1 i #174)? Da
-/// måles ikke punktet i figuren: det er bare ett av dem, valgt av utsnittet (#176).
+/// måles ikke punktet i figuren: det er bare ett av dem, valgt av utsnittet (#176). `T =
+/// Toppunkt(sin)` svarer med en familie av punkter, `Når((π/2 + k·2π, 1), Heltall(k))` (#200).
 pub(super) fn for_solutions(name: &str, c: &Construction, definitions: &Definitions) -> bool {
+    let family = |e: &Expr| {
+        matches!(e, Expr::Call { name, args } if name == "Når"
+            && matches!(args.first(), Some(Expr::Tuple(_))))
+    };
+    let solutions = |e: &Expr| {
+        result::is_statement(e)
+            || family(e)
+            || matches!(e, Expr::List(items) if !items.is_empty() && items.iter().all(family))
+    };
     c.find(name).and_then(|id| c.get(id)).is_some_and(|o| o.kind == ObjectKind::Point)
         && definitions.get(name).is_some_and(|d| {
-            d.params.is_none()
-                && matches!(d.pieces.as_slice(), [p] if result::is_statement(&p.value))
+            d.params.is_none() && matches!(d.pieces.as_slice(), [p] if solutions(&p.value))
         })
+}
+
+/// Navnet i det første målet (`Avstand(T, A)`, `Areal(Mangekant(T, A, B))`, `x(T)`) der et navn i
+/// argumentene står for alle løsningene raden ga ([`for_solutions`]). Målet ville ellers regnet
+/// med punktet utsnittet valgte, og raden sier fra som for `x(T)` (#200).
+pub(super) fn measures_solutions(
+    expr: &Expr,
+    c: &Construction,
+    definitions: &Definitions,
+) -> Option<String> {
+    if let Expr::Call { name, args } = expr
+        && !definitions.contains_key(name)
+        && commands::named(name).any(|r| matches!(r.op, Op::Measure(_)))
+        && let Some(s) =
+            args.iter().flat_map(Expr::free_symbols).find(|s| for_solutions(s, c, definitions))
+    {
+        return Some(s);
+    }
+    expr.children().into_iter().find_map(|e| measures_solutions(e, c, definitions))
 }
 
 /// Objektet som uttrykk motoren kan regne eksakt med: et punkt som tallpar og en mangekant som

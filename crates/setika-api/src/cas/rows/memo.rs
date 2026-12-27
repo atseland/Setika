@@ -40,6 +40,11 @@ pub(crate) const REFUSING: [&str; 10] = [
     "fn.domainNotCarried",
 ];
 
+/// Et mål med et navn som står for alle løsningene (`Vinkel(T, A, B)` når `T = Toppunkt(sin)`,
+/// D382). Raden avvises også uten navn: vinkelen den ellers laget, var målt fra punktet utsnittet
+/// valgte.
+const SOLUTIONS: &str = "cas.coordinateOfSolutions";
+
 /// Alt radsvarene regnes ut av.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Stamp {
@@ -207,8 +212,10 @@ impl Memo {
                 .iter()
                 .zip(&last.dtos)
                 .map(|(trace, dto)| {
-                    trace.candidate
-                        && dto.error.as_ref().is_some_and(|e| REFUSING.contains(&e.code.as_str()))
+                    dto.error.as_ref().is_some_and(|e| {
+                        e.code == SOLUTIONS
+                            || (trace.candidate && REFUSING.contains(&e.code.as_str()))
+                    })
                 })
                 .collect(),
         )

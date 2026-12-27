@@ -86,7 +86,7 @@ pub(crate) use conic::tangent;
 pub use conic::{Conic, ConicDef, ConicShape, ConicType, polar};
 pub use construction::{Construction, Dimension, GeoObject, SPACE_FIRST_ID, TextRow, register};
 pub use defer::DeferPolicy;
-pub use definition::{Definition, ObjectKind};
+pub use definition::{Definition, ObjectKind, Turn};
 pub use error::GeoError;
 pub use expression::LimitReached;
 pub use geom::Point2;
