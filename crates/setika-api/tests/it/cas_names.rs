@@ -837,7 +837,7 @@ fn the_definition_row_of_a_searched_intersection_shows_the_name() {
     assert_eq!(lines(&put(&mut s, "Q = Skjæring(f, g, 1)")), ["Q ≈ (0.792, 2.208)"]);
 }
 
-/// #174 (orkestratorens valg 2026-12-26): `N = Nullpunkt(f)` gir løsningene, som raden uten navn,
+/// #174 (D382): `N = Nullpunkt(f)` gir løsningene, som raden uten navn,
 /// og `N` er punktet. Med flere nullpunkter får hovedpunktet navnet eleven skrev, og de andre neste
 /// ledige navn, hvert på egen linje. Et navn gir tilbake det raden viste.
 #[test]

@@ -2344,7 +2344,7 @@ fn command_number(
         && bounds_given >= bounds
 }
 
-/// #174 (orkestratorens valg 2026-12-26): `N = Nullpunkt(f)` viser løsningene som raden uten navn
+/// #174 (D382): `N = Nullpunkt(f)` viser løsningene som raden uten navn
 /// (`x = -1 ∨ x = 2`), og `N` er punktet raden eier, ikke lista: radene under får punktet, og
 /// `names.rs` skriver `N = (-1, 0)` på egen linje. Det samme for `E = Ekstremalpunkt(f)`. Bare når
 /// hver løsning er et tall (`x = c`) eller et punkt: en familie (`x = k·π`) eller ingen løsning

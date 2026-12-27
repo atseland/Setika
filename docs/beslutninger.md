@@ -2,7 +2,7 @@
 
 Fila sier hva eieren har bestemt om hvordan Setika skal oppføre seg. Et valg som står her, er tatt, og bare eieren kan endre det. Søk her før du spør.
 Endres et valg, skrives raden om i samme commit som endringen. Det legges ingen ny rad med «ERSTATTER», og historikken står i git.
-Et nytt valg får neste ledige D-nummer, nå D382. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
+Et nytt valg får neste ledige D-nummer, nå D383. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
 Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begynner med `e6019582:`, er en fil eller linje slik den var på den commiten (`git show e6019582:docs/…`); fila er slettet eller skrevet om siden. Sier kildene forskjellige ting om et valg, tas motstriden med eieren.
 
 ## Produkt og teknikk
@@ -71,6 +71,7 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | D378 | 2026-12-27 | Et punkt med en glider på tallplassen (`PunktPå(f, a)`) følger glideren (D364) og kan ikke dras; eleven drar glideren. En glider som løsningsnummer, antall eller søkegrense gir feil. | samtalen 2026-12-27; issue #185 |  |
 | D379 | 2026-12-27 | En definisjonsrad som utregningen avviser, eier ikke navnet, så en rad under kan definere det. | samtalen 2026-12-27; issue #48 |  |
 | D380 | 2026-12-27 | Et punkt i figuren kobles til motorens eksakte løsning bare når motoren har løst systemet komplett, uten søk. | samtalen 2026-12-27; issue #7 |  |
+| D382 | 2026-12-27 | Navnet foran en kommando som finner punkter på en graf (`Nullpunkt`, `Ekstremalpunkt`, `Skjæring`, `Toppunkt`, `Bunnpunkt`, `Vendepunkt`, `Terrassepunkt`), er punktet. Er det flere, får det første fra venstre navnet eleven skrev, og de andre neste ledige navn: `N = Nullpunkt(f)` med to nullpunkter gir `N = (-2, 0)` og `A = (2, 0)`. | samtalen 2026-12-27; issue #174 |  |
 | D54 | 2026-12-07 | Delte navn som er samme begrep på ulike objekter (`Tangent`, `Nullpunkt`, `Vektor`, `Avstand`), beholdes. | docs/inntasting.md:59 |  |
 | D55 | 2026-12-07 | Likningssett med parameter: `Løs` gir generelt svar og unntakstilfeller i `når`-form (`når a ≠ −1`, `{} når a = −1`), nullrader gir `{} når a ≠ 2` osv. («ja for nå»). | docs/inntasting.md:126-127 |  |
 | D56 | 2026-12-07 | Fri ukjent vises uttrykt ved den andre ukjente (`x = 2 − y`), ikke med ny parameter t. | docs/inntasting.md:128 |  |

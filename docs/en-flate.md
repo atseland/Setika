@@ -228,8 +228,7 @@ Orkestratorens valg:
   med verktøy, og raden eier dem (R5).
 - **`Nullpunkt`, `Ekstremalpunkt`, `Skjæring`, `Tangent` i CAS:** svaret står, og raden tegner også
   punktene eller linjen (R6).
-- **Navnet foran `Nullpunkt` og `Ekstremalpunkt` er punktet (#174, orkestratorens valg
-  2026-12-26):** `N = Nullpunkt(f)` viser svaret som raden uten navn (`x = -1 ∨ x = 2`), så
+- **Navnet foran `Nullpunkt` og `Ekstremalpunkt` er punktet (#174, D382):** `N = Nullpunkt(f)` viser svaret som raden uten navn (`x = -1 ∨ x = 2`), så
   `N = (-1, 0)` på egen linje og de andre punktene med neste ledige navn. `N` under gir punktet,
   som `D = Skjæring(f, g)` (#105), og et punkt funnet numerisk står med ≈ også i
   definisjonsraden (#175). Variabelen er funksjonens egen (`f(t)` gir `t = -2`), og
