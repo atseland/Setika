@@ -2114,6 +2114,56 @@ fn showing_a_hidden_row_again_shows_every_object_it_hid() {
     assert!(s.cas_rows()[2].shown);
 }
 
+/// #182: et skjæringspunkt eleven selv har skjult, står skjult når raden skjules og vises igjen,
+/// både når objektene lages på nytt og når de blir stående fordi noe bygger på dem, og etter at
+/// dokumentet er lagret mens raden var skjult.
+#[test]
+fn a_point_hidden_by_the_student_stays_hidden_when_the_row_is_shown_again() {
+    let see = |s: &mut Session, id: u64, visible: bool| {
+        let patch = ObjectPatch { visible: Some(visible), ..Default::default() };
+        s.update_objects(&[id], &patch);
+    };
+    for built_on in [false, true] {
+        let mut s = crate::common::ten_digits();
+        eval(&mut s, 1, "f(x) := x^2");
+        eval(&mut s, 2, "g(x) := 4");
+        eval(&mut s, 3, "Skjæring(f, g)");
+        if !s.cas_rows()[2].shown {
+            shown(&mut s, 3, true);
+        }
+        let points = |s: &Session| -> Vec<(u64, String, bool)> {
+            s.objects()
+                .into_iter()
+                .filter(|o| o.kind == setika_api::ObjectKind::Point)
+                .map(|o| (o.id, o.name.unwrap_or_default(), o.visible))
+                .collect()
+        };
+        let made = points(&s);
+        assert_eq!(made.len(), 2, "{made:?}");
+        if built_on {
+            eval(&mut s, 4, &format!("Linje({}, (0, 0))", made[0].1));
+        }
+        see(&mut s, made[1].0, false);
+        let seen = |s: &Session| points(s).into_iter().map(|p| p.2).collect::<Vec<_>>();
+        for _ in 0..2 {
+            shown(&mut s, 3, false);
+            assert!(!seen(&s).contains(&true));
+            // Også etter lagring og åpning mens raden er skjult.
+            let file = s.to_document().unwrap();
+            s = crate::common::ten_digits();
+            s.load_document(&file).unwrap();
+            shown(&mut s, 3, true);
+            assert_eq!(seen(&s), [true, false], "bygget på: {built_on}");
+        }
+        // Eleven viser det igjen selv: da følger det raden.
+        let second = points(&s)[1].0;
+        see(&mut s, second, true);
+        shown(&mut s, 3, false);
+        shown(&mut s, 3, true);
+        assert_eq!(seen(&s), [true, true]);
+    }
+}
+
 /// #181: en funksjon under en «Lag glidere»-rad som er udefinert for glidertallene
 /// (`f(1)/f(1) + t` ved a = 0), gir samme svar som med en global glider: definisjonen og radene
 /// som bruker den, gir feilen, ikke et tall der `a/a` er forkortet til 1. Dras glideren videre,

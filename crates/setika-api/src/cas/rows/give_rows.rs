@@ -60,6 +60,7 @@ pub(crate) fn give_rows(c: &Construction, rows: &mut Vec<Row>, made: &[ObjectId]
             kept_from: None,
             included: None,
             hidden_by_engine: false,
+            hidden_companions: Vec::new(),
             refused: false,
             sliders: Vec::new(),
         });

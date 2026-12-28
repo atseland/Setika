@@ -65,6 +65,9 @@ const ENGINE_HIDDEN: char = '!';
 /// Etter `ENGINE_HIDDEN`: utregningen avviste definisjonen (`Row::refused`, #48). Lagres ikke i
 /// fila; utregningen etter åpning setter det igjen.
 const REFUSED: char = '?';
+/// Etter `REFUSED`: objektene eleven hadde skjult da raden ble skjult (`Row::hidden_companions`),
+/// som tall skilt med komma.
+const HIDDEN_COMPANIONS: char = '%';
 /// Sist i merket, fulgt av `1` eller `0`: elevens valg om raden er med i besvarelsen (●/○).
 const INCLUDE: char = '*';
 
@@ -113,6 +116,11 @@ fn tagged(row: &Row, shown: Option<String>, sliders: Vec<(String, String)>) -> T
     if row.refused {
         tag.push(REFUSED);
     }
+    if !row.hidden_companions.is_empty() {
+        let list: Vec<String> = row.hidden_companions.iter().map(usize::to_string).collect();
+        tag.push(HIDDEN_COMPANIONS);
+        tag.push_str(&list.join(","));
+    }
     if let Some(included) = row.included {
         tag.push(INCLUDE);
         tag.push(if included { '1' } else { '0' });
@@ -155,6 +163,10 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                 Some((rest, "1")) => (rest, Some(true)),
                 Some((rest, "0")) => (rest, Some(false)),
                 _ => (tag, None),
+            };
+            let (tag, hidden_companions) = match tag.rsplit_once(HIDDEN_COMPANIONS) {
+                Some((rest, list)) => (rest, list.split(',').flat_map(str::parse).collect()),
+                None => (tag, Vec::new()),
             };
             let (tag, refused) = match tag.strip_suffix(REFUSED) {
                 Some(rest) => (rest, true),
@@ -200,6 +212,7 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                 included,
                 sliders,
                 hidden_by_engine,
+                hidden_companions,
                 refused,
             }
         })
@@ -393,6 +406,7 @@ pub(crate) fn write(
             kept_from: row.kept_from,
             included: row.included,
             hidden_by_engine: row.hidden_by_engine,
+            hidden_companions: row.hidden_companions,
             sliders: row
                 .sliders
                 .iter()
@@ -514,6 +528,7 @@ fn read_content(document: &Task, kind: SurfaceKind) -> Result<Construction, Mess
                 included: r.included,
                 sliders: Vec::new(),
                 hidden_by_engine: r.hidden_by_engine,
+                hidden_companions: r.hidden_companions.clone(),
                 refused: false,
             };
             let sliders = r.sliders.iter().map(|s| (s.name.clone(), s.object.clone())).collect();
@@ -574,6 +589,7 @@ mod tests {
                                 kept_from: None,
                                 included,
                                 hidden_by_engine,
+                                hidden_companions: Vec::new(),
                                 refused: false,
                                 sliders: Vec::new(),
                             });
@@ -598,6 +614,7 @@ mod tests {
                         kept_from: None,
                         included,
                         hidden_by_engine: graphics.is_some(),
+                        hidden_companions: vec![0, 12],
                         refused: false,
                         sliders: vec![
                             RowSlider { name: "a".to_owned(), id: a },
@@ -619,6 +636,7 @@ mod tests {
                     kept_from,
                     included: Some(true),
                     hidden_by_engine: false,
+                    hidden_companions: Vec::new(),
                     refused: false,
                     sliders: vec![RowSlider { name: "a".to_owned(), id: a }],
                 });

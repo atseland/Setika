@@ -607,6 +607,7 @@ pub(crate) fn adopt(
             kept_from: None,
             included: None,
             hidden_by_engine: false,
+            hidden_companions: Vec::new(),
             refused: false,
             sliders: Vec::new(),
         });
@@ -645,6 +646,7 @@ pub(crate) fn adopt(
         kept_from: None,
         included: None,
         hidden_by_engine: false,
+        hidden_companions: Vec::new(),
         refused: false,
         sliders: Vec::new(),
     });

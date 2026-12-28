@@ -214,15 +214,23 @@ pub(crate) fn set_shown_with(
     rows[row - 1].hidden_by_engine = false;
     match (on, current) {
         // Objektene som ble skjult sammen med raden (`withdraw`), vises igjen alle sammen: begge
-        // skjæringspunktene, ikke bare det første (review S30 F3).
-        (true, Some(id)) => std::iter::once(id)
-            .chain(companions(c, rows, id))
-            .try_for_each(|id| c.set_visible(id, true)),
+        // skjæringspunktene, ikke bare det første (review S30 F3). Et eleven selv hadde skjult før
+        // det, står skjult (#182).
+        (true, Some(id)) => {
+            c.set_visible(id, true)?;
+            show_companions(c, rows, row, id)
+        }
         (false, None) => {
             rows[row - 1].graphics = None;
             Ok(())
         }
         (false, Some(id)) => {
+            let visible = |id| c.get(id).is_some_and(|o| o.style.visible);
+            if visible(id) {
+                let hidden = companions(c, rows, id).into_iter().enumerate();
+                rows[row - 1].hidden_companions =
+                    hidden.filter(|&(_, o)| !visible(o)).map(|(i, _)| i).collect();
+            }
             withdraw(c, rows, id)?;
             // Et objekt andre bygger på, står skjult og hører fortsatt til raden: å skjule og vise
             // endrer aldri hva raden betyr (#126). Er det borte, er koblingen det også.
@@ -251,9 +259,27 @@ pub(crate) fn set_shown_with(
                 .first()
                 .ok_or_else(|| GeoError::Symbolic(msg!("row.noObject")))?;
             rows[row - 1].graphics = Some(id);
-            Ok(())
+            if rows[row - 1].hidden_companions.is_empty() {
+                return Ok(());
+            }
+            show_companions(c, rows, row, id)
         }
     }
+}
+
+/// Vis det rad `row` laget i tillegg til `id`, uten dem eleven hadde skjult da raden ble skjult med
+/// øyet ([`Row::hidden_companions`]).
+fn show_companions(
+    c: &mut Construction,
+    rows: &mut [Row],
+    row: usize,
+    id: ObjectId,
+) -> Result<(), GeoError> {
+    let hidden = std::mem::take(&mut rows[row - 1].hidden_companions);
+    companions(c, rows, id)
+        .into_iter()
+        .enumerate()
+        .try_for_each(|(i, o)| c.set_visible(o, !hidden.contains(&i)))
 }
 
 /// Oppdater objektene til radene fra og med rad `from` (fra 1) etter at radene er endret. Gir en

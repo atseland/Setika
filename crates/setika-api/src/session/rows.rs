@@ -347,6 +347,8 @@ impl Session {
             sliders,
             // Merket følger raden; `sync_rewritten` setter og fjerner det etter omskrivingen.
             hidden_by_engine: rows.get(row - 1).is_some_and(|r| r.hidden_by_engine),
+            // En ny tekst lager andre objekter.
+            hidden_companions: same.map(|r| r.hidden_companions.clone()).unwrap_or_default(),
             // #48: samme tekst er samme utregning; en ny tekst prøves på nytt.
             refused: same.is_some_and(|r| r.refused),
         };
