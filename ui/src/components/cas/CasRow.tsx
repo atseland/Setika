@@ -65,7 +65,8 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   const failure = () => (ctx.error()?.row === row ? ctx.error() : undefined);
   const correction = () => {
     const source = slot().correction;
-    const suggestion = slot().error?.params?.suggestion;
+    const params = slot().error?.params;
+    const suggestion = params?.suggestion ?? params?.example;
     return source && typeof suggestion === "string" ? { source, suggestion } : undefined;
   };
   const object = rowObjectMemo(slot);
@@ -495,7 +496,8 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
               <p class="error">{errorText(e())}</p>
             )}
           </Show>
-          {/* `Utvid(x(g(x)))`: knappen bytter bare kallet med forslaget i feilen (G4). */}
+          {/* `Utvid(x(g(x)))` (G4) og `Løs(x^2 = 4, x)` (#54): knappen bytter bare kallet med
+              forslaget i feilen. */}
           <Show when={correction()}>
             {(fix) => (
               <p class="feil-handlinger">

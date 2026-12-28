@@ -109,4 +109,20 @@ describe("inntasting i CAS-feltet", () => {
     assert.deepEqual(await inputs(), ["1+1", "2+2", "3+3*5", "4+4"]);
     assert.equal(await t.field().inputValue(), "");
   });
+
+  it("«De ukjente skrives etter semikolon» har rett-knapp som regner raden (#54)", async () => {
+    await t.casOpen();
+    for (const [i, [text, fixed, answer]] of [
+      ["Løs(40x+500=900, x)", "Løs(40x + 500 = 900; x)", "x = 10"],
+      ["Løs({x+y=5, x-y=1}, {x, y})", "Løs(x + y = 5, x - y = 1; x, y)", "x = 3, y = 2"],
+    ].entries()) {
+      await t.casType(text);
+      const button = t.casLine(i + 1).getByRole("button", { name: `Mente du ${fixed}?` });
+      await button.click();
+      await t.until(async () => (await t.casAnswer(i + 1)) !== undefined, `svaret på «${fixed}»`);
+      assert.equal(await t.casAnswer(i + 1), answer);
+      assert.equal((await t.casRows())[i].input, fixed);
+      await button.waitFor({ state: "detached" });
+    }
+  });
 });
