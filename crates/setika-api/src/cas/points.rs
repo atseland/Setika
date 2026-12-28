@@ -139,16 +139,8 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
     if ill_conditioned_may_link(complete && !unread, &others) {
         link_ill_conditioned(&points, &located, &mut linked);
     }
-    let crowded = matches!(kind, Kind::Intersection | Kind::Roots)
-        && located.iter().any(|(_, here)| {
-            let near = |at: (f64, f64)| {
-                let scale = 1.0 + here.0.abs().max(here.1.abs());
-                (at.0 - here.0).hypot(at.1 - here.1) <= 1e-6 * scale
-            };
-            let solutions = points.iter().map(|p| p.at).chain(others.iter().copied());
-            solutions.filter(|at| near(*at)).count()
-                > located.iter().filter(|(_, at)| near(*at)).count()
-        });
+    let solutions = || points.iter().map(|p| p.at).chain(others.iter().copied());
+    let crowded = matches!(kind, Kind::Intersection | Kind::Roots) && merged(solutions, &located);
     Found { points, linked, searched, periodic, crowded }
 }
 
@@ -234,6 +226,26 @@ pub(crate) fn link_at(
     objects: &[&GeoObject],
 ) -> HashMap<ObjectId, usize> {
     link_positions(solutions, &[], &located(objects), 1e-6)
+}
+
+/// Ligger det flere løsninger enn punkter ved et av punktene (#207)?
+fn merged<I: Iterator<Item = (f64, f64)>>(
+    solutions: impl Fn() -> I,
+    located: &[(ObjectId, (f64, f64))],
+) -> bool {
+    located.iter().any(|(_, here)| {
+        let near = |at: (f64, f64)| {
+            let scale = 1.0 + here.0.abs().max(here.1.abs());
+            (at.0 - here.0).hypot(at.1 - here.1) <= 1e-6 * scale
+        };
+        solutions().filter(|at| near(*at)).count()
+            > located.iter().filter(|(_, at)| near(*at)).count()
+    })
+}
+
+/// [`merged`] for løsningene i svaret til raden (`point_answer.rs`).
+pub(crate) fn merged_at(solutions: &[(f64, f64)], objects: &[&GeoObject]) -> bool {
+    merged(|| solutions.iter().copied(), &located(objects))
 }
 
 fn located(objects: &[&GeoObject]) -> Vec<(ObjectId, (f64, f64))> {

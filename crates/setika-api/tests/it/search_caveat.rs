@@ -234,6 +234,9 @@ fn existing_points_follow_the_answer_form() {
 #[test]
 fn solutions_the_figure_cannot_separate_are_noted() {
     let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.angle_unit = setika_doc::AngleUnit::Radians;
+    s.set_settings(settings);
     let points = Some("cas.searchedPoints".to_string());
     note(&mut s, "f(x) := (x-1)*(x-1-1/10^17)");
     for call in ["Nullpunkt(f)", "Skjæring(f, y = 0)", "Skjæring(x^2 + y^2 = 1, y = 1 - 1/10^18)"]
@@ -247,6 +250,9 @@ fn solutions_the_figure_cannot_separate_are_noted() {
     assert_eq!(note(&mut s, "Skjæring(x^2 + y^2 = 1, y = 1)"), None);
     note(&mut s, "g(x) := (x-1)^2");
     assert_eq!(note(&mut s, "Nullpunkt(g)"), None);
+    note(&mut s, "h(x) := sin(x) - 1 + 1/10^18, 0 <= x <= 7");
+    let found = note(&mut s, "Nullpunkt(h)");
+    assert_eq!((found, s.cas_rows().last().unwrap().owns.len()), (points, 1));
     assert_eq!(note(&mut s, "Skjæring(g, y = 0)"), None);
 }
 
