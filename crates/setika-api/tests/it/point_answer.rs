@@ -530,3 +530,33 @@ fn a_rounded_constant_is_marked() {
     }
     assert_eq!(put(&mut s, "f(x)").result[0].sign, ResultSign::Approx);
 }
+
+/// En skjæring er den samme i begge rekkefølger. Grafikken lagrer funksjonen først, og raden viste
+/// da bare det første punktet når kurven sto først.
+#[test]
+fn a_crossing_shows_every_point_whichever_curve_is_first() {
+    for (curve, f, expected) in [
+        ("k: x^2 + y^2 = 4", "f(x) := x", &["A = (-sqrt(2), -sqrt(2))", "B = (sqrt(2), sqrt(2))"]),
+        ("k := Sirkel((0, 0), 2)", "f(x) := 0.5x", &["A ≈ (-1.789, -0.894)", "B ≈ (1.789, 0.894)"]),
+        ("k: x^2 - y^2 = 1", "f(x) := 0.5x", &["A ≈ (-1.155, -0.577)", "B ≈ (1.155, 0.577)"]),
+        ("k: x*y = 1", "f(x) := 4x", &["A = (-1/2, -2)", "B = (1/2, 2)"]),
+    ] {
+        for call in ["Skjæring(k, f)", "Skjæring(f, k)"] {
+            let mut s = Session::new();
+            put(&mut s, curve);
+            put(&mut s, f);
+            assert_eq!(lines(&put(&mut s, call)), expected, "{curve}, {f}: {call}");
+            assert_eq!(shown(&s, 3), expected, "{curve}, {f}: {call}");
+        }
+    }
+    // Etter en endring som fjerner punktene og en som gir dem tilbake.
+    let mut s = Session::new();
+    put(&mut s, "k: x^2 + y^2 = 4");
+    put(&mut s, "f(x) := x");
+    put(&mut s, "Skjæring(k, f)");
+    let before = shown(&s, 3);
+    put_at(&mut s, 2, "f(x) := x + 9");
+    assert!(shown(&s, 3).iter().all(|l| !l.contains("sqrt")), "{:?}", shown(&s, 3));
+    put_at(&mut s, 2, "f(x) := x");
+    assert_eq!(shown(&s, 3), before);
+}

@@ -823,9 +823,15 @@ fn same_expr(a: &Expr, b: &Expr) -> bool {
     if let (Expr::Call { name: n1, args: a1 }, Expr::Call { name: n2, args: a2 }) = (a, b) {
         let extra =
             a2.len() > a1.len() && a2[a1.len()..].iter().all(|e| matches!(e, Expr::Number(_)));
-        return same_command(n1, n2)
-            && (a1.len() == a2.len() || extra)
-            && a1.iter().zip(a2).all(|(x, y)| same_expr(x, y));
+        let same = |a1: &[Expr]| a1.iter().zip(a2).all(|(x, y)| same_expr(x, y));
+        // Grafikken setter funksjonen først: `Skjæring(k, f)` er lagret som `GrafSkjæring(f, k)`.
+        let swapped = || match a1.as_slice() {
+            [x, y, rest @ ..] if super::figure_notes::intersection_call(a) => {
+                same(&[&[y.clone(), x.clone()], rest].concat())
+            }
+            _ => false,
+        };
+        return same_command(n1, n2) && (a1.len() == a2.len() || extra) && (same(a1) || swapped());
     }
     let shell = |e: &Expr| e.map_children(|_| Expr::int(0));
     let (ca, cb) = (a.children(), b.children());
