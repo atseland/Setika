@@ -724,6 +724,19 @@ describe("Layout og navigasjon", () => {
     }
   });
 
+  it("knapperaden dekker ikke pekerens koordinater ved 1008 × 536 (#25)", async () => {
+    await size(1008, 536);
+    await t.app("2D");
+    await t.idle();
+    const canvas = await t.canvas().boundingBox();
+    await t.page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 3);
+    const text = await t.page.getByLabel("Pekerens koordinater").boundingBox();
+    const bar = t.page.locator(".panel-graphics .corner.bottom-right");
+    assert.equal(await bar.evaluate((e) => getComputedStyle(e).flexDirection), "row");
+    const buttons = await bar.boundingBox();
+    assert.ok(text.y + text.height <= buttons.y, "koordinatene står over knapperaden");
+  });
+
   describe("justerbar panelbredde", () => {
     const splitter = () => t.page.getByRole("separator", { name: "Bredden på panelet" });
     const now = async () => Number(await splitter().getAttribute("aria-valuenow"));

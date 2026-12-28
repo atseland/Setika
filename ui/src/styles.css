@@ -423,6 +423,13 @@ input[type="number"] {
   left: 10px;
 }
 
+/* Her ligger kontrollene i en rad nederst (input-menu.css) som når bort til feltet: feltet står over raden. */
+@container (min-width: 360px) and (max-width: 479px) {
+  .coordinates {
+    bottom: 74px;
+  }
+}
+
 .overlay {
   position: absolute;
   top: 56px;
