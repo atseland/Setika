@@ -258,13 +258,22 @@ describe("Sannsynlighet", () => {
   it("glideren endrer parameteren, og angring følger med", async () => {
     await open();
     await enter("Øvre grense b", "3");
-    await panel().getByRole("slider", { name: "Glider for n" }).fill("20");
+    const slider = panel().getByRole("slider", { name: "Glider for n" });
+    assert.equal(await slider.getAttribute("aria-valuetext"), "10");
+    await slider.fill("20");
     await shows("P(X ≤ 3) ≈ 0.001");
     assert.equal(await field("n").inputValue(), "20");
+    // Skjermleseren får tallet i feltet (#169).
+    assert.equal(await slider.getAttribute("aria-valuetext"), "20");
     await panel().locator(".probability-top h2").click();
     await t.page.keyboard.press("Control+z");
     await shows("P(X ≤ 3) ≈ 0.172");
     assert.equal(await field("n").inputValue(), "10");
+    assert.equal(await slider.getAttribute("aria-valuetext"), "10");
+    // En verdi mellom to steg på glideren.
+    await enter("p", "0.123456");
+    const p = panel().getByRole("slider", { name: "Glider for p" });
+    assert.equal(await p.getAttribute("aria-valuetext"), "0.123456");
   });
 
   it("lagrer panelet i dokumentet", async () => {

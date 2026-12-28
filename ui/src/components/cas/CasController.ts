@@ -331,10 +331,16 @@ export function createCasController(): CasCtx {
   let pendingRead: { read: typeof lastRead; before: typeof lastRead } | undefined;
   const listener = (shift: RowShift) => {
     const moved = moveRow(shift);
-    if (lastRead) {
-      const row = moved(lastRead.row);
-      lastRead = row === undefined ? undefined : { ...lastRead, row };
-    }
+    const readAt = (read: typeof lastRead) => {
+      const row = read && moved(read.row);
+      return read && row !== undefined ? { ...read, row } : undefined;
+    };
+    const waits = pendingRead?.read === lastRead;
+    lastRead = readAt(lastRead);
+    // Lesingen som venter, og den før, følger også med; ellers står en rad eleven aldri hørte igjen
+    // som den sist leste (#169).
+    if (pendingRead)
+      pendingRead = waits ? { read: lastRead, before: readAt(pendingRead.before) } : undefined;
     for (const op of waiting) op.row = moved(op.row) ?? shift.at + 1;
     const follows = <T>(rows: Map<number, T>) => {
       const all = [...rows];

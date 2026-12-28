@@ -1046,6 +1046,45 @@ function keyboardTests() {
     assert.deepEqual(await saidSoFar(), []);
   });
 
+  // Som over, og en rad settes inn over mens lesingen venter: raden som aldri ble lest, og den som
+  // ble det, følger begge med (#169).
+  it("leser ikke en ulest rad etter at en rad er satt inn over den", async () => {
+    await t.type("1 + 1");
+    await t.type("5 + 5");
+    await t.type("123456.789*2");
+    await t.rpc("cas_delete", { row: 2 });
+    await t.reload();
+    await t.casFocus(2);
+    await press("ArrowUp");
+    await announced(/^Rad 1: .*er lik 2$/);
+    await t.casFocus(1);
+    await t.idle();
+    await t.page.evaluate(() => {
+      window.__held = [];
+      window.__setTimeout = window.setTimeout;
+      window.setTimeout = (run, ms, ...rest) =>
+        ms === 400 ? (window.__held.push(run), 0) : window.__setTimeout(run, ms, ...rest);
+    });
+    try {
+      await t.page.keyboard.press("ArrowDown");
+      await t.page.waitForFunction(() => window.__held.length > 0, null, { timeout: 30_000 });
+      await t.page.getByRole("button", { name: "Angre", exact: true }).click();
+      await t.page.waitForFunction(() => document.querySelectorAll(".cas-row").length === 3);
+      await t.casFocus(4);
+      await focusIs(/^CAS-inntasting for rad 4$/, "inntastingen nederst");
+    } finally {
+      await t.page.evaluate(() => {
+        window.setTimeout = window.__setTimeout;
+        for (const run of window.__held) run();
+      });
+    }
+    await afterAnnouncements();
+    await recordSaid();
+    await rounding("Antall desimaler", "3");
+    await afterAnnouncements();
+    assert.deepEqual(await saidSoFar(), []);
+  });
+
   it("har deloppgaven i navnet til merkeraden", async () => {
     await t.casTypeAll("a)", "2 + 3");
     await t.casFocus(2);
