@@ -393,13 +393,14 @@ pub(crate) fn leaves_solutions_undrawn(state: &State, object: &GeoObject) -> boo
         (GeoValue::Implicit, ObjectKind::Equation) => {
             super::source::body(object).is_none() && touches(state, object, PLANE)
         }
-        (GeoValue::Space(SpaceValue::Surface), _) => object
-            .effective_expr()
-            .filter(|e| matches!(e, Expr::Equation { .. }))
-            .and_then(|e| crate::space::kind3(state, e, &env))
-            .is_some_and(|k| matches!(k, setika_space::Kind3::ImplicitSurface(_)))
-            .then(|| touches(state, object, SPACE))
-            .unwrap_or(false),
+        (GeoValue::Space(SpaceValue::Surface), _) => {
+            object
+                .effective_expr()
+                .filter(|e| matches!(e, Expr::Equation { .. }))
+                .and_then(|e| crate::space::kind3(state, e, &env))
+                .is_some_and(|k| matches!(k, setika_space::Kind3::ImplicitSurface(_)))
+                && touches(state, object, SPACE)
+        }
         _ => false,
     }
 }

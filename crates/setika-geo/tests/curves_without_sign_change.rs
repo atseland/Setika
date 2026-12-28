@@ -228,7 +228,8 @@ fn only_equations_with_undrawn_solutions_are_flagged() {
 #[test]
 fn a_repeated_factor_is_drawn_in_space() {
     let quality = Quality { implicit_cells: 24, ..Quality::default() };
-    let distances: [(&str, fn([f32; 3]) -> f32); 3] = [
+    type Distance = fn([f32; 3]) -> f32;
+    let distances: [(&str, Distance); 3] = [
         ("(x + y + z)^2 = 0", |p| p[0] + p[1] + p[2]),
         ("abs(x + y + z - 1) = 0", |p| p[0] + p[1] + p[2] - 1.0),
         ("(x^2 + y^2 + z^2 - 9)^2 = 0", |p| p[0].hypot(p[1]).hypot(p[2]) - 3.0),
