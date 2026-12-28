@@ -23,10 +23,10 @@ const shownName = () => b.execute(() => document.querySelector(".filnavn")?.text
 const question = () => b.$('//dialog[@open][.//h2[normalize-space()="Lagre endringene?"]]');
 const file = (name) => path.join(app.dir, name);
 
-/** Velg et punkt i Arkiv-menyen. */
+/** Velg et punkt i Arkiv-menyen. Teksten må stå først: nylige filer viser også mappen, som er tilfeldig. */
 async function menu(item) {
   await (await b.$("button.filknapp")).click();
-  await (await b.$(`//*[@role="menuitem"][contains(normalize-space(), "${item}")]`)).click();
+  await (await b.$(`//*[@role="menuitem"][starts-with(normalize-space(), "${item}")]`)).click();
 }
 
 async function saveAs(name) {
