@@ -249,7 +249,8 @@ fn link_positions(
     let distance = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1);
     // Løsningen, avstanden til det nærmeste objektet så langt, og objektene som ligger der. De er
     // flere bare når de står på nøyaktig samme sted (en tangent grafikken har to punkter for).
-    let mut nearest_object: HashMap<usize, (f64, (f64, f64), Vec<ObjectId>)> = HashMap::new();
+    type Place = (f64, (f64, f64), Vec<ObjectId>);
+    let mut nearest_object: HashMap<usize, Place> = HashMap::new();
     for &(id, here) in objects {
         let Some((i, nearest)) = points
             .iter()
