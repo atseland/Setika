@@ -97,6 +97,12 @@ fn number(value: f64, lang: Language) -> String {
     lang.number(&decimal_text(value))
 }
 
+/// Tallet til en glider, som i raden og under glideren (`sliderText.ts`): 12 gjeldende siffer, uten
+/// flyttallstøy. Dokumentets avrunding gjelder svar, ikke tallet eleven har skrevet (#128).
+fn slider_number(value: f64, lang: Language) -> String {
+    lang.number(&number_text(value, Precision::Significant(12)))
+}
+
 /// Verdier funnet numerisk sies med to desimaler.
 fn short(value: f64, lang: Language) -> String {
     lang.number(&number_text(value, Precision::Decimals(2)))
@@ -225,15 +231,16 @@ fn describe_value(
         }
         GeoValue::Point(p) => format!("{head} {at} {}", point(*p, lang)),
         GeoValue::Number(v) => {
-            let mut out = format!("{head} {} {}", lang.equals(), number(*v, lang));
-            if let Some(s) = o.slider {
-                out.push_str(&format!(
-                    ", {from} {} {to} {}",
-                    number(s.min, lang),
-                    number(s.max, lang)
-                ));
+            let equals = lang.equals();
+            match o.slider {
+                Some(s) => format!(
+                    "{head} {equals} {}, {from} {} {to} {}",
+                    slider_number(*v, lang),
+                    slider_number(s.min, lang),
+                    slider_number(s.max, lang)
+                ),
+                None => format!("{head} {equals} {}", number(*v, lang)),
             }
-            out
         }
         GeoValue::Angle(a) => format!(
             "{head} {} {} {}",
@@ -806,6 +813,14 @@ mod tests {
         let slider = s.a11y_view("graphics", &VIEW, Language::Nb);
         let a = slider.objects.iter().find(|o| o.name == "a").unwrap();
         assert!(a.slider.is_some(), "{a:?}");
+    }
+
+    /// Skjermleseren får tallet raden viser, ikke et avrundet (#128).
+    #[test]
+    fn glideren_leses_med_verdien_i_raden() {
+        let s = session(&["a = 1.23456", "b = -0.000125"]);
+        assert_eq!(described(&s, "a", Language::Nb), "Glider a er lik 1.23456, fra minus 5 til 5");
+        assert!(described(&s, "b", Language::Nb).starts_with("Glider b er lik minus 0.000125, "));
     }
 
     #[test]

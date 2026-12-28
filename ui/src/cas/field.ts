@@ -1,6 +1,7 @@
 // Mattefeltet sett utenfra: hjelpere for kode som skriver i eller leser fra et felt uten å vite om
 // det er et `<input>` eller CAS-feltets `<math-field>` (forslag, hjelp, skjermtastaturet).
 import type { MathfieldElement } from "mathlive";
+import { partNames, type LivePlace } from "./liveSpeech";
 
 /**
  * `<math-field>` slik `components/math/MathField.tsx` setter det opp: `text` er tekstformen motoren leser
@@ -104,6 +105,21 @@ export function textAround(field: MathfieldElement): { value: string; caret: num
   before = text(0, start) + before;
   rest += text(end, field.lastOffset);
   return { value: before + rest, caret: before.length };
+}
+
+/** Der markøren står i formelen, og delene den gikk ut av siden `previous`, innerst først. */
+export function livePlace(field: MathfieldElement, previous: number | undefined): LivePlace {
+  const named = ({ at, parent }: Branch) =>
+    partNames(field.getElementInfo(parent)?.latex ?? "", at);
+  const here = branchAt(field, field.position);
+  const out: LivePlace["out"] = [];
+  let left =
+    previous === undefined || Number.isNaN(previous) ? undefined : branchAt(field, previous);
+  while (left && left.parent !== here?.parent) {
+    out.push(named(left).whole);
+    left = branchAt(field, left.parent);
+  }
+  return { inside: here && named(here).inside, out };
 }
 
 /** Grenen en posisjon står i: hvor grenene i atomet begynner, hvilken det er, og atomets posisjon. */

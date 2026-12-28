@@ -240,6 +240,8 @@ describe("CAS-radene eier objektene sine", () => {
     await box.getByRole("tab", { name: "Utseende" }).click();
     const width = box.getByRole("slider", { name: "Strektykkelse" });
     await width.fill("6");
+    // Skjermleseren får tallet (#169).
+    assert.equal(await width.getAttribute("aria-valuetext"), "6");
     await box.getByRole("button", { name: "Ferdig", exact: true }).click();
     await box.waitFor({ state: "detached" });
     await t.until(async () => (await t.named("f")).lineWidth === 6, "strektykkelsen");

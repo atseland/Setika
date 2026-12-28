@@ -90,6 +90,19 @@ export const rules = [
     /render\/outside\.rs|state\/(outside|snapshot)\.ts|OutsideNotice|GraphicsView|graphics\/content/,
     "utenfor-utsnittet",
   ],
+  // Sletting med angre, piltaster i figuren, hva statistikken åpner med og funksjoner uten graf.
+  [
+    /^crates\/setika-api\/src\/flow\.rs$/,
+    "cas-rows document-state sheet regresjon graph-search ytelse",
+  ],
+  // Rutenettet, aksene og tallmerkingen, og tegnelisten som SVG (besvarelsen, PDF og eksport).
+  [/^crates\/setika-api\/src\/render\/grid\.rs$/, "settings strekk-akser graph-search"],
+  [
+    /^crates\/setika-api\/src\/render\/svg\.rs$/,
+    "settings besvarelse besvarelse-pdf cas-row-sliders layout-ux",
+  ],
+  // Kallene til motoren som grensesnittet deler (rader, objekter, dokumentet og visningene).
+  [/^ui\/src\/backend\/api\.ts$/, "cas cas-rows cas-tools document-state graph-search ytelse"],
   // «Vis alt», rammen om objekter og zoom i grafikkvinduet.
   [
     /view_fit|ViewCorner|GraphicsView|graph\/frame\.rs|graphics\/camera|common\/Icon/,
@@ -209,6 +222,9 @@ export const NOT_ROUTED = {
 
 /** Navn (uten e2e/ og .test.mjs) som en endret sti gir. Tom liste betyr «mangler regel». */
 export function testsFor(path) {
+  // En endret testfil gir seg selv, ikke filene stien ellers ligner på.
+  const own = /^ui\/e2e\/(.+)\.test\.mjs$/.exec(path)?.[1];
+  if (own) return own in NOT_ROUTED ? [] : [own];
   const names = new Set();
   let python = false;
   for (const [re, list] of rules) {

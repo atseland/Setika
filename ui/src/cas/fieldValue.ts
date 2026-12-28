@@ -29,6 +29,16 @@ export function refreshFieldValue() {
   if (focused) writers.get(focused)?.();
 }
 
+/** Statusfeltet MathLive skriver opplesningen av markøren og endringene i. */
+export const liveText = (element: Element) =>
+  element.shadowRoot?.querySelector<HTMLElement>("[role=status]") ?? undefined;
+
+/** Tøm statusfeltet: det som står der, gjelder formelen feltet hadde før (#156). */
+export function clearLive(element: Element) {
+  const live = liveText(element);
+  if (live?.textContent) live.textContent = "";
+}
+
 /** Skriver formelen som verdi når feltet endres, får fokus eller får et nytt utvalg. */
 export function speakFieldValue(element: CasMathField, speak: Speak): () => void {
   let queued = false;

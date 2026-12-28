@@ -25,14 +25,14 @@ import { itemAt } from "../../shared/arrays";
 import { documentEpoch, onNewDocument, onSurfaceChange } from "../../state/documentScope";
 import { afterSpaceMove, tabChoice } from "../../state/layout";
 import { EngineFailure, onSurface, canCancel, inWeb } from "../../backend/transport";
-import { conversionsDone, converts } from "../math/MathField";
+import { conversionsDone, converts, type Typed, type TypedAt } from "../math/MathField";
 import { ariaField, isMathField, withPlaceholders } from "../../cas/field";
 import { errorText, t, type Key } from "../../i18n";
 import { insert, insertValue, typingField } from "../../cas/keyboard";
 import type { Picked } from "../../cas/answerPick";
 import { casRows, change, documentState, fail, refresh, taskList } from "../../state";
 import { inform } from "../../state/toast";
-import { animating } from "../../state/calm";
+import { animating, dragging } from "../../state/calm";
 import { informStep } from "../../state/flow";
 import { announce, speak, speakRow, unannounce } from "../../shared/a11y";
 import { answerLines, rowHints, sentences, type SpokenLine } from "../../cas/rowSpeech";
@@ -247,6 +247,8 @@ export interface CasCtx {
   setDraft: (row: number, value: string | undefined) => void;
   /** Mattefeltet i raden har LaTeX motoren ikke kan lese (`error`), eller kan det igjen. */
   setUnreadable: (row: number, error: unknown, latex?: string) => void;
+  /** Det eleven sist skrev i mattefeltet på rad `row`, se `TypedAt`. */
+  typedAt: (row: number) => TypedAt;
   run: (row: number, mode: CasMode, advance: boolean) => void;
   next: (from: number, mode: CasMode) => void;
   /** Regn ut `source` i en ny rad nederst; et uferdig utkast i komponisten blir stående. */
@@ -293,6 +295,23 @@ export function createCasController(): CasCtx {
    * raden sendes.
    */
   const unreadable = new Map<number, { reason: unknown; latex?: string }>();
+  /**
+   * Det eleven sist skrev i mattefeltet på en lagret rad. Det hører til raden, ikke feltet: raden
+   * kan slutte å være et felt og bli det igjen før teksten er klar.
+   */
+  const typed = new Map<number, { typed: Typed; epoch: number }>();
+  const typedAt = (row: number): TypedAt => ({
+    last: () => typed.get(row)?.typed,
+    keep: (next: Typed | undefined) => {
+      if (next) typed.set(row, { typed: next, epoch: documentEpoch() });
+      else typed.delete(row);
+    },
+    rowOf: (own: Typed) => {
+      for (const [at, held] of typed)
+        if (held.typed === own) return held.epoch === documentEpoch() ? at : undefined;
+      return undefined;
+    },
+  });
   const [substituting, setSubstituting] = createSignal<number>();
   const [more, setMore] = createSignal<MenuAt>();
   const [rowMenu, setRowMenu] = createSignal<MenuAt>();
@@ -312,17 +331,27 @@ export function createCasController(): CasCtx {
   let pendingRead: { read: typeof lastRead; before: typeof lastRead } | undefined;
   const listener = (shift: RowShift) => {
     const moved = moveRow(shift);
-    if (lastRead) {
-      const row = moved(lastRead.row);
-      lastRead = row === undefined ? undefined : { ...lastRead, row };
-    }
+    const readAt = (read: typeof lastRead) => {
+      const row = read && moved(read.row);
+      return read && row !== undefined ? { ...read, row } : undefined;
+    };
+    const waits = pendingRead?.read === lastRead;
+    lastRead = readAt(lastRead);
+    // Lesingen som venter, og den før, følger også med; ellers står en rad eleven aldri hørte igjen
+    // som den sist leste (#169).
+    if (pendingRead)
+      pendingRead = waits ? { read: lastRead, before: readAt(pendingRead.before) } : undefined;
     for (const op of waiting) op.row = moved(op.row) ?? shift.at + 1;
-    const broken = [...unreadable];
-    unreadable.clear();
-    for (const [row, reason] of broken) {
-      const to = moved(row);
-      if (to !== undefined) unreadable.set(to, reason);
-    }
+    const follows = <T>(rows: Map<number, T>) => {
+      const all = [...rows];
+      rows.clear();
+      for (const [row, value] of all) {
+        const to = moved(row);
+        if (to !== undefined) rows.set(to, value);
+      }
+    };
+    follows(unreadable);
+    follows(typed);
     setActive((row) => (row === undefined ? row : (moved(row) ?? shift.at + 1)));
     setError((failure) => {
       const row = failure && moved(failure.row);
@@ -754,8 +783,9 @@ export function createCasController(): CasCtx {
   // Fikk raden ny inntasting, leses den med (K1). Raden Enter regner ut, leser seg selv, og en rad
   // med et utkast viser ikke svaret og leses ikke (K2). Er flere enn tre rader endret, telles de
   // som bare fikk nytt svar. Raske endringer (en glider som dras) slås sammen av `announce` med
-  // samme nøkkel, så bare det siste svaret leses når det står stille. Under en animasjon leses
-  // ingenting. Byttes avrundingen eller svarformen for dokumentet, leser #146-effekten over raden.
+  // samme nøkkel, så bare det siste svaret leses når det står stille. Mens noe dras, venter
+  // sammenligningen til det slippes; da leses radene mot slik de var før draget. Under en animasjon
+  // leses ingenting. Byttes avrundingen eller svarformen for dokumentet, leser #146-effekten over raden.
   const sliding = () =>
     document.activeElement?.matches('[role="slider"], input[type="range"]') ?? false;
   let answered: { rows: CasRow[]; epoch: number; task: unknown; settings: string } | undefined;
@@ -763,61 +793,65 @@ export function createCasController(): CasCtx {
   function answeredWith(settings: string) {
     if (answered) answered = { ...answered, settings };
   }
-  createEffect(casRows, (rows) => {
-    const before = answered;
-    const now = {
-      rows,
-      epoch: untrack(documentEpoch),
-      task: untrack(homeTask),
-      settings: untrack(answerSettings),
-    };
-    answered = untrack(onScreen) ? now : undefined;
-    // En animasjon endrer svarene hele tiden; glideren sier verdien selv (som main).
-    if (!before || !answered || untrack(animating)) return;
-    // Et annet dokument, en annen oppgave eller et bytte av svarvalg (#146) er ikke «nye svar».
-    if (before.epoch !== now.epoch || before.task !== now.task) return;
-    if (before.settings !== now.settings) return;
-    const shift = rowShift(before.rows, rows);
-    if (before.rows.length !== rows.length && !shift) return;
-    const news: { row: number; saved: CasRow; input: boolean }[] = [];
-    before.rows.forEach((old, i) => {
-      const row = shift ? movedRow(i + 1, shift) : i + 1;
-      const saved = row === undefined ? undefined : rows[row - 1];
-      if (!saved || row === undefined || selfRead.has(row) || saved.subtask) return;
-      if (untrack(() => changed(row))) return;
-      const input = saved.input !== old.input;
-      if (!input && spokenAnswer(saved) === spokenAnswer(old)) return;
-      // Glideren eleven drar, sier verdien selv; raden den står i, leses ikke en gang til.
-      if (input && rowObject(saved)?.slider && sliding()) return;
-      news.push({ row, saved, input });
-    });
-    if (news.length === 0) return;
-    const turn = ++answering;
-    const after = readingSelf;
-    // Rader med ny inntasting leses ved navn, de andre telles når de er flere enn tre.
-    const written = news.filter((n) => n.input);
-    const spelled =
-      news.length <= 3
-        ? news
-        : written.length <= 3 && news.length - written.length > 3
-          ? written
-          : [];
-    const rest = news.length - spelled.length;
-    const many = rest > 0 ? t("a11y.rowsChanged", { count: rest }) : undefined;
-    void Promise.all(
-      spelled.map(async ({ row, saved, input }) => {
-        const lines = answerLines(saved, booleanValue(saved)?.text);
-        const said = input ? await speakRow(row, saved.input, lines) : await spokenLines(lines);
-        const failed = saved.error ? errorText(saved.error) : undefined;
-        const text = sentences([said, failed]);
-        return text && `${t("a11y.row", { row })}: ${text}`;
-      }),
-    ).then(async (all) => {
-      await after;
-      const said = [...all, many].filter(Boolean).join(" ");
-      if (turn === answering && untrack(onScreen) && said) announce(said, "cas-answers", true);
-    });
-  });
+  createEffect(
+    () => ({ rows: casRows(), held: dragging() }),
+    ({ rows, held }) => {
+      if (held && answered) return;
+      const before = answered;
+      const now = {
+        rows,
+        epoch: untrack(documentEpoch),
+        task: untrack(homeTask),
+        settings: untrack(answerSettings),
+      };
+      answered = untrack(onScreen) ? now : undefined;
+      // En animasjon endrer svarene hele tiden; glideren sier verdien selv (som main).
+      if (!before || !answered || untrack(animating)) return;
+      // Et annet dokument, en annen oppgave eller et bytte av svarvalg (#146) er ikke «nye svar».
+      if (before.epoch !== now.epoch || before.task !== now.task) return;
+      if (before.settings !== now.settings) return;
+      const shift = rowShift(before.rows, rows);
+      if (before.rows.length !== rows.length && !shift) return;
+      const news: { row: number; saved: CasRow; input: boolean }[] = [];
+      before.rows.forEach((old, i) => {
+        const row = shift ? movedRow(i + 1, shift) : i + 1;
+        const saved = row === undefined ? undefined : rows[row - 1];
+        if (!saved || row === undefined || selfRead.has(row) || saved.subtask) return;
+        if (untrack(() => changed(row))) return;
+        const input = saved.input !== old.input;
+        if (!input && spokenAnswer(saved) === spokenAnswer(old)) return;
+        // Glideren eleven drar, sier verdien selv; raden den står i, leses ikke en gang til.
+        if (input && rowObject(saved)?.slider && sliding()) return;
+        news.push({ row, saved, input });
+      });
+      if (news.length === 0) return;
+      const turn = ++answering;
+      const after = readingSelf;
+      // Rader med ny inntasting leses ved navn, de andre telles når de er flere enn tre.
+      const written = news.filter((n) => n.input);
+      const spelled =
+        news.length <= 3
+          ? news
+          : written.length <= 3 && news.length - written.length > 3
+            ? written
+            : [];
+      const rest = news.length - spelled.length;
+      const many = rest > 0 ? t("a11y.rowsChanged", { count: rest }) : undefined;
+      void Promise.all(
+        spelled.map(async ({ row, saved, input }) => {
+          const lines = answerLines(saved, booleanValue(saved)?.text);
+          const said = input ? await speakRow(row, saved.input, lines) : await spokenLines(lines);
+          const failed = saved.error ? errorText(saved.error) : undefined;
+          const text = sentences([said, failed]);
+          return text && `${t("a11y.row", { row })}: ${text}`;
+        }),
+      ).then(async (all) => {
+        await after;
+        const said = [...all, many].filter(Boolean).join(" ");
+        if (turn === answering && untrack(onScreen) && said) announce(said, "cas-answers", true);
+      });
+    },
+  );
 
   /**
    * Raden som spør med «Lag glidere» og som Skift+Enter i felt `row` svarer på: raden selv når
@@ -909,6 +943,7 @@ export function createCasController(): CasCtx {
     if (deleting) return;
     deleting = true;
     setDrafts({});
+    typed.clear();
     setError(undefined);
     const report = await change(onHome(() => api.casDelete(row))).finally(() => {
       deleting = false;
@@ -1134,6 +1169,7 @@ export function createCasController(): CasCtx {
     step,
     setDraft,
     setUnreadable,
+    typedAt,
     run,
     next,
     append,

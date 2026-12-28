@@ -26,6 +26,22 @@ describe("affected-rules", () => {
     for (const name of Object.keys(NOT_ROUTED)) assert.ok(existing.includes(name), name);
   });
 
+  it("flyten, rutenettet, SVG-en og motorkallene har regler", () => {
+    for (const path of [
+      "crates/setika-api/src/flow.rs",
+      "crates/setika-api/src/render/grid.rs",
+      "crates/setika-api/src/render/svg.rs",
+      "ui/src/backend/api.ts",
+    ])
+      assert.ok(testsFor(path).length > 0, path);
+    assert.ok(testsFor("crates/setika-api/src/render/svg.rs").includes("besvarelse"));
+  });
+
+  it("en endret testfil gir seg selv", () => {
+    for (const name of existing.filter((n) => !(n in NOT_ROUTED)))
+      assert.deepEqual(testsFor(`ui/e2e/${name}.test.mjs`), [name]);
+  });
+
   it("en Python-sti uten spesifikk regel gir alle python-testene", () => {
     const all = existing.filter((n) => n.startsWith("python-"));
     const got = testsFor("ui/src/python/ukjent_ny_fil.ts");

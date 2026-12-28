@@ -17,6 +17,7 @@
     "a11y.field.part.superscript": "eksponenten",
     "a11y.field.part.supsub": "eksponenten og indeksen",
     "a11y.field.part.text": "teksten",
+    "a11y.field.part.vector": "vektoren",
     "a11y.field.selected": "markert",
     "a11y.field.start": "start på {part}",
     "a11y.gives": "gir",

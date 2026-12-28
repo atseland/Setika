@@ -4,7 +4,7 @@
 import { createRequire } from "node:module";
 import { convertLatexToMathMl } from "mathlive/ssr";
 import { beforeAll, describe, expect, it } from "vitest";
-import { forSpeech, SRE_OPTIONS } from "../src/cas/speechMathml";
+import { forSpeech, speechDocument, SRE_OPTIONS } from "../src/cas/speechMathml";
 
 interface Sre {
   setupEngine(o: Record<string, unknown>): Promise<unknown>;
@@ -23,13 +23,13 @@ async function speaker(locale: (typeof LOCALES)[number]) {
   await SRE.engineReady();
 }
 function say(latex: string, locale: string, functions: string[] = []) {
-  const mathml = forSpeech(convertLatexToMathMl(latex), {
+  const mathml = speechDocument(convertLatexToMathMl(latex), {
     commands,
     functions: new Set(functions),
     groupExponents: locale !== "en",
     placeholder: EMPTY[locale as (typeof LOCALES)[number]],
   });
-  return SRE.toSpeech(`<math>${mathml}</math>`);
+  return SRE.toSpeech(mathml);
 }
 
 describe.each(LOCALES)("opplesning på %s", (locale) => {
@@ -72,6 +72,32 @@ describe.each(LOCALES)("opplesning på %s", (locale) => {
       expect(out).toBe(mathml);
     },
   );
+
+  // #156: tegnene MathLive skriver med navn fra HTML, leses, og gir aldri et ugyldig dokument.
+  it.each([
+    "x\\ne2",
+    "2\\times3",
+    "6\\div2",
+    "\\infty",
+    "\\alpha+\\omega",
+    "\\lambda x",
+    "x~y",
+    "~",
+  ])("%s har ingen navn XML ikke kjenner", (latex) => {
+    const source = speechDocument(convertLatexToMathMl(latex), {
+      commands,
+      functions: new Set(),
+      groupExponents: true,
+      placeholder: EMPTY[locale],
+    });
+    expect(source.match(/&(?!#|amp;|lt;|gt;|quot;|apos;)[^;]*;/g)).toBeNull();
+    expect(source).toMatch(/^<math [^>]*>.*<\/math>$/s);
+    expect(say(latex, locale)).not.toMatch(/error|undefined/i);
+  });
+  it("leser ≠ og ikke bare tegnene rundt", () => {
+    expect(say("x\\ne2", locale)).not.toBe(say("x=2", locale));
+    expect(say("x\\ne2", locale)).toMatch(/lik|equal/);
+  });
 
   // F2: motoren regner `2\frac{1}{3}` som 2·(1/3), ikke som blandet tall.
   it("leser 2\\frac{1}{3} som et produkt", () => {

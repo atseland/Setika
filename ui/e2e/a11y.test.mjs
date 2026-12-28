@@ -594,6 +594,104 @@ function keyboardTests() {
     await announced(/Rad 2: 2 ganger kvadratroten av 2|Rad 2: 2 kvadratroten av 2/);
   });
 
+  // MathLive kaller flere deler «parent»; `aria-live` sier i stedet hvor markøren står (#36).
+  it("sier hvilken del av formelen markøren går inn i og ut av (#36)", async () => {
+    const field = t.field();
+    const live = () =>
+      field.evaluate((m) => m.shadowRoot.querySelector("[role=status]").textContent);
+    const plain = async () => (await live()).replace(/[\s\u00a0\u202f]+/g, " ").trim();
+    await field.click();
+    await field.evaluate((m) => m.setText("2 + 3"));
+    // Talereglene lastes etter oppstarten.
+    await t.until(async () => {
+      await t.page.keyboard.press("Home");
+      await t.page.keyboard.press("ArrowRight");
+      return (await plain()).startsWith("2");
+    }, "talen");
+    const reads = async (text, wanted) => {
+      await field.evaluate((m, text) => m.setText(text), text);
+      await field.click();
+      await t.page.keyboard.press("End");
+      const said = [];
+      while (said.length < wanted.length) {
+        await t.page.keyboard.press("ArrowLeft");
+        said.push(await plain());
+      }
+      assert.deepEqual(said, wanted, text);
+    };
+    await reads("sqrt(x)", [
+      "x; slutt på rotuttrykket",
+      "start på rotuttrykket:",
+      "ut av roten;start på feltet:",
+    ]);
+    await reads("abs(x)", [
+      "x; slutt på tallverdien",
+      "start på tallverdien:",
+      "ut av tallverdien;start på feltet:",
+    ]);
+    await reads("sqrt(1/x)", [
+      "1 delt på x slutt brøk; slutt på rotuttrykket",
+      "x; slutt på nevneren",
+      "start på nevneren:",
+      "1; slutt på telleren",
+      "start på telleren:",
+      "ut av brøken;start på rotuttrykket:",
+    ]);
+    await t.language("en");
+    await reads("abs(x)", ["x; end of absolute value", "start of absolute value:"]);
+    await t.language("nb");
+  });
+
+  // Ugyldig MathML ga nettleserens XML-feilside som tale. Den stoppes i `speech.ts`, og formelen
+  // leses; gammel tekst står ikke igjen i statusfeltet når feltet får nytt innhold (#156).
+  it("leser ≠ og tomme plasser uten XML-feil, og tømmer statusfeltet for en ny rad (#156)", async () => {
+    const field = t.field();
+    const read = () =>
+      field.evaluate((m) => ({
+        value: m.shadowRoot.querySelector(".ML__keyboard-sink").textContent.replace(/\u200b$/, ""),
+        live: m.shadowRoot.querySelector("[role=status]").textContent,
+      }));
+    await field.click();
+    await field.evaluate((m) => {
+      m.setValue("x\\ne2");
+      m.focus();
+    });
+    let seen;
+    await t
+      .until(async () => {
+        await t.page.keyboard.press("Home");
+        await t.page.keyboard.press("End");
+        seen = await read();
+        return /^x .*lik 2$/.test(seen.value);
+      }, "≠ leses")
+      .catch((error) => {
+        throw new Error(`${error.message}; ${JSON.stringify(seen)}`);
+      });
+    // MathLive har ingen tekst for ≠ alene; da skal ikke forrige tekst bli stående.
+    await t.page.keyboard.press("Home");
+    await t.page.keyboard.press("ArrowRight");
+    assert.match((await read()).live, /^x/);
+    await t.page.keyboard.press("ArrowRight");
+    assert.equal((await read()).live, "");
+    for (const latex of ["\\mathrm{eexp}(\\placeholder{})", "\\frac{2}{\\placeholder{}}"]) {
+      await field.evaluate((m, latex) => m.setValue(latex), latex);
+      for (const key of ["Home", "ArrowRight", "ArrowRight", "End", "ArrowLeft", "Shift+Home"]) {
+        await t.page.keyboard.press(key);
+        const { value, live } = await read();
+        assert.doesNotMatch(`${value} ${live}`, /error|xml|\\/i, `${latex} ${key}`);
+      }
+    }
+    await field.evaluate((m) => m.setText("1 + 1"));
+    await field.click();
+    await t.page.keyboard.press("End");
+    await t.page.keyboard.press("ArrowLeft");
+    assert.notEqual((await read()).live, "");
+    await t.page.keyboard.press("Enter");
+    await t.until(async () => (await t.casRows()).length === 1, "raden");
+    await t.idle();
+    assert.equal((await read()).live, "", "den forrige raden står ikke i statusfeltet");
+  });
+
   // Feltet som får fokus, leser inntastingen selv (B15); kunngjøringen sier radnummeret og svaret
   // (V5), og ingenting når svaret bare gjentar inntastingen.
   it("leser svaret når piltastene går mellom radene", async () => {
@@ -697,6 +795,42 @@ function keyboardTests() {
     const said = await saidSoFar();
     assert.ok(said.length >= 1 && said.length < 6, JSON.stringify(said));
     assert.match(said.at(-1), /^Rad 2: er lik /);
+  });
+
+  // Raden til et punkt som dras, får ny inntasting for hvert steg. Teksten til den lages først når
+  // punktet slippes, og bare én gang.
+  it("leser raden til et punkt som dras én gang, når punktet slippes", async () => {
+    await t.type("A = (0, 0)");
+    await t.type("2 + 3");
+    await afterAnnouncements();
+    await recordSaid();
+    let asked = 0;
+    const count = (r) => (asked += r.postDataJSON?.()?.command === "a11y_row" ? 1 : 0);
+    t.page.on("request", count);
+    try {
+      const from = await t.screen(0, 0);
+      const to = await t.screen(2, 1);
+      await t.page.mouse.move(...from);
+      await t.idle();
+      await t.page.mouse.down();
+      await t.idle();
+      for (let i = 1; i <= 4; i++) {
+        await t.page.mouse.move(...from.map((v, a) => v + ((to[a] - v) * i) / 4));
+        await t.idle();
+      }
+      assert.equal(asked, 0, "talen hentes ikke mens punktet dras");
+      await t.page.mouse.up();
+      await saidAgain(/^Rad 1: .*2.*1/, "raden etter slippet");
+    } finally {
+      t.page.off("request", count);
+    }
+    await afterAnnouncements();
+    assert.equal((await saidSoFar()).length, 1, JSON.stringify(await saidSoFar()));
+    assert.equal(asked, 1);
+    // Angre er ikke et drag: raden leses igjen, der punktet sto.
+    await recordSaid();
+    await t.page.getByRole("button", { name: "Angre", exact: true }).click();
+    await saidAgain(/^Rad 1: .*0.*0/, "raden etter angre");
   });
 
   // En rad som får ny inntasting uten Enter i feltet («Sjekk i stedet», angre), leses med
@@ -947,6 +1081,45 @@ function keyboardTests() {
       await t.page.keyboard.press("ArrowDown");
       await t.casFocus(3);
       await focusIs(/^CAS-inntasting for rad 3$/, "inntastingen nederst");
+    } finally {
+      await t.page.evaluate(() => {
+        window.setTimeout = window.__setTimeout;
+        for (const run of window.__held) run();
+      });
+    }
+    await afterAnnouncements();
+    await recordSaid();
+    await rounding("Antall desimaler", "3");
+    await afterAnnouncements();
+    assert.deepEqual(await saidSoFar(), []);
+  });
+
+  // Som over, og en rad settes inn over mens lesingen venter: raden som aldri ble lest, og den som
+  // ble det, følger begge med (#169).
+  it("leser ikke en ulest rad etter at en rad er satt inn over den", async () => {
+    await t.type("1 + 1");
+    await t.type("5 + 5");
+    await t.type("123456.789*2");
+    await t.rpc("cas_delete", { row: 2 });
+    await t.reload();
+    await t.casFocus(2);
+    await press("ArrowUp");
+    await announced(/^Rad 1: .*er lik 2$/);
+    await t.casFocus(1);
+    await t.idle();
+    await t.page.evaluate(() => {
+      window.__held = [];
+      window.__setTimeout = window.setTimeout;
+      window.setTimeout = (run, ms, ...rest) =>
+        ms === 400 ? (window.__held.push(run), 0) : window.__setTimeout(run, ms, ...rest);
+    });
+    try {
+      await t.page.keyboard.press("ArrowDown");
+      await t.page.waitForFunction(() => window.__held.length > 0, null, { timeout: 30_000 });
+      await t.page.getByRole("button", { name: "Angre", exact: true }).click();
+      await t.page.waitForFunction(() => document.querySelectorAll(".cas-row").length === 3);
+      await t.casFocus(4);
+      await focusIs(/^CAS-inntasting for rad 4$/, "inntastingen nederst");
     } finally {
       await t.page.evaluate(() => {
         window.setTimeout = window.__setTimeout;
