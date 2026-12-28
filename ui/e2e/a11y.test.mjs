@@ -594,6 +594,54 @@ function keyboardTests() {
     await announced(/Rad 2: 2 ganger kvadratroten av 2|Rad 2: 2 kvadratroten av 2/);
   });
 
+  // MathLive kaller flere deler «parent»; `aria-live` sier i stedet hvor markøren står (#36).
+  it("sier hvilken del av formelen markøren går inn i og ut av (#36)", async () => {
+    const field = t.field();
+    const live = () =>
+      field.evaluate((m) => m.shadowRoot.querySelector("[role=status]").textContent);
+    const plain = async () => (await live()).replace(/[\s\u00a0\u202f]+/g, " ").trim();
+    await field.click();
+    await field.evaluate((m) => m.setText("2 + 3"));
+    // Talereglene lastes etter oppstarten.
+    await t.until(async () => {
+      await t.page.keyboard.press("Home");
+      await t.page.keyboard.press("ArrowRight");
+      return (await plain()).startsWith("2");
+    }, "talen");
+    const reads = async (text, wanted) => {
+      await field.evaluate((m, text) => m.setText(text), text);
+      await field.click();
+      await t.page.keyboard.press("End");
+      const said = [];
+      while (said.length < wanted.length) {
+        await t.page.keyboard.press("ArrowLeft");
+        said.push(await plain());
+      }
+      assert.deepEqual(said, wanted, text);
+    };
+    await reads("sqrt(x)", [
+      "x; slutt på rotuttrykket",
+      "start på rotuttrykket:",
+      "ut av roten;start på feltet:",
+    ]);
+    await reads("abs(x)", [
+      "x; slutt på tallverdien",
+      "start på tallverdien:",
+      "ut av tallverdien;start på feltet:",
+    ]);
+    await reads("sqrt(1/x)", [
+      "1 delt på x slutt brøk; slutt på rotuttrykket",
+      "x; slutt på nevneren",
+      "start på nevneren:",
+      "1; slutt på telleren",
+      "start på telleren:",
+      "ut av brøken;start på rotuttrykket:",
+    ]);
+    await t.language("en");
+    await reads("abs(x)", ["x; end of absolute value", "start of absolute value:"]);
+    await t.language("nb");
+  });
+
   // Ugyldig MathML ga nettleserens XML-feilside som tale. Den stoppes i `speech.ts`, og formelen
   // leses; gammel tekst står ikke igjen i statusfeltet når feltet får nytt innhold (#156).
   it("leser ≠ og tomme plasser uten XML-feil, og tømmer statusfeltet for en ny rad (#156)", async () => {

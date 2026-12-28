@@ -21,7 +21,7 @@ import { objects } from "../state";
 import { localizeLive } from "./liveSpeech";
 import { speechDocument, SRE_OPTIONS } from "./speechMathml";
 import { liveText, refreshFieldValue } from "./fieldValue";
-import { isMathField } from "./field";
+import { isMathField, livePlace } from "./field";
 
 interface Sre {
   setupEngine(options: Record<string, unknown>): Promise<unknown>;
@@ -169,7 +169,7 @@ export function startSpeech(mfe: typeof MathfieldElement) {
 
 /**
  * MathLive skriver `aria-live`-teksten rett etter `announce`-hendelsen, i samme kall. Mikrooppgaven
- * kjører etter det, og bytter ordene rundt formelen.
+ * kjører etter det, og bytter ordene rundt formelen, også på engelsk, der MathLive sier «parent» (#36).
  * Skrev MathLive ingenting (talen er tom), tømmes teksten: den gjelder ikke lenger (#156).
  */
 function localizeAnnouncement(event: Event) {
@@ -177,7 +177,7 @@ function localizeAnnouncement(event: Event) {
   if (!isMathField(host)) return;
   const live = liveText(host);
   if (!live) return;
-  const { detail } = event as CustomEvent<{ command?: string } | null>;
+  const { detail } = event as CustomEvent<{ command?: string; previousPosition?: number } | null>;
   const before = live.textContent;
   queueMicrotask(() => {
     // Lyden («plonk») og linja (`fieldValue.ts`) skriver aldri noe her.
@@ -185,6 +185,6 @@ function localizeAnnouncement(event: Event) {
     live.textContent =
       live.textContent === before
         ? ""
-        : localizeLive(live.textContent, t);
+        : localizeLive(live.textContent, t, livePlace(host, detail?.previousPosition));
   });
 }

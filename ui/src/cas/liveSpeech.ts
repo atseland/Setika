@@ -25,6 +25,51 @@ const PARTS: Record<string, Key> = {
   placeholder: "a11y.field.part.placeholder",
   prompt: "a11y.field.part.placeholder",
 };
+
+/** Navnet på en del, og `undefined` der MathLives eget navn får stå. */
+type PartName = Key | undefined;
+/** `inside`: delen markøren står i. `out`: delene den gikk ut av, i MathLives rekkefølge. */
+export interface LivePlace {
+  inside: PartName;
+  out: PartName[];
+}
+
+/**
+ * MathLives navn gjelder leddet foran markøren, ikke delen den står i, og er «first» eller «parent»
+ * for de fleste (#36). Her er navnene fra formelen selv: delen markøren står i (`inside`, gren `at`),
+ * og hele leddet den går ut av (`whole`). `latex` er leddet grenen hører til.
+ */
+export function partNames(latex: string, at: number): { inside: PartName; whole: PartName } {
+  const both = (key: Key) => ({ inside: key, whole: key });
+  if (/^\\([dtc]?frac|binom)/.test(latex))
+    return {
+      inside: at === 0 ? "a11y.field.part.numerator" : "a11y.field.part.denominator",
+      whole: "a11y.field.part.fraction",
+    };
+  if (latex.startsWith("\\sqrt"))
+    return {
+      inside:
+        latex.startsWith("\\sqrt[") && at === 0
+          ? "a11y.field.part.index"
+          : "a11y.field.part.radicand",
+      whole: "a11y.field.part.root",
+    };
+  if (/^\\left(\||\\vert|\\lvert)/.test(latex)) return both("a11y.field.part.abs");
+  if (latex.startsWith("\\left")) return both("a11y.field.part.delimiter");
+  if (latex.startsWith("\\begin"))
+    return { inside: "a11y.field.part.cell", whole: "a11y.field.part.array" };
+  if (/^\\(overrightarrow|vec)(?![a-z])/.test(latex)) return both("a11y.field.part.vector");
+  if (/^\\(operatorname|mathrm)/.test(latex)) return both("a11y.field.part.name");
+  if (/^[_^]/.test(latex))
+    return {
+      inside:
+        latex.startsWith("_") && at === 0
+          ? "a11y.field.part.subscript"
+          : "a11y.field.part.superscript",
+      whole: undefined,
+    };
+  return { inside: undefined, whole: undefined };
+}
 const OTHER = [
   "accented",
   "box",
@@ -54,14 +99,22 @@ const PATTERN = new RegExp(
 
 type Translate = (key: Key, params?: Record<string, string | number>) => string;
 
-/** MathLives engelske tekst med appens ord. Formeldelene (fra SRE) og mellomrommene står. */
-export function localizeLive(text: string, t: Translate): string {
+/**
+ * MathLives engelske tekst med appens ord. Formeldelene (fra SRE) og mellomrommene står. `place` er
+ * delene av formelen teksten gjelder (`livePlace`); uten den brukes MathLives egne navn.
+ */
+export function localizeLive(text: string, t: Translate, place?: LivePlace): string {
+  let left = 0;
   const part = (name: string) => t(PARTS[name] ?? "a11y.field.part.other");
   return text.replace(PATTERN, (match, before, out, start, end) => {
     if (match.startsWith("deleted")) return `${t("a11y.field.deleted")}: `;
     if (match.endsWith("selected: ")) return `${before}${t("a11y.field.selected")}: `;
-    if (out) return t("a11y.field.out", { part: part(out) });
-    if (start) return `${t("a11y.field.start", { part: part(start) })}: `;
-    return `; ${t("a11y.field.end", { part: part(end) })}`;
+    if (out) {
+      const whole = place?.out[left++];
+      return t("a11y.field.out", { part: whole ? t(whole) : part(out) });
+    }
+    const inside = place?.inside ? t(place.inside) : part(start ?? end);
+    if (start) return `${t("a11y.field.start", { part: inside })}: `;
+    return `; ${t("a11y.field.end", { part: inside })}`;
   });
 }
