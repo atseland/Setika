@@ -1092,6 +1092,7 @@ pub(super) fn pass(
                         } else if let Some((lines, note)) = crate::cas::names::existing_point_lines(
                             c,
                             cas,
+                            &saved.input,
                             &existing,
                             match saved.mode {
                                 CasMode::Numeric => true,
@@ -1103,7 +1104,13 @@ pub(super) fn pass(
                             let decimal = Some(saved.mode)
                                 .filter(|m| !matches!(m, CasMode::Numeric | CasMode::Keep))
                                 .and_then(|_| {
-                                    crate::cas::names::existing_point_lines(c, cas, &existing, true)
+                                    crate::cas::names::existing_point_lines(
+                                        c,
+                                        cas,
+                                        &saved.input,
+                                        &existing,
+                                        true,
+                                    )
                                 })
                                 .map(|(decimal, _)| decimal)
                                 .filter(|decimal| *decimal != lines);

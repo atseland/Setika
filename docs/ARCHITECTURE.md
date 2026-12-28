@@ -165,7 +165,8 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
   innenfor f64-avrundingen pluss `1e-6` (ikke relativt til størrelsen) og høyst en fjerdedel av
   avstanden til nærmeste andre gren, også de numeriske; løsninger som ikke kan skilles som f64 gir ≈.
   Er lista ikke komplett, gjelder bare f64-avrundingen. Hver løsning hører til ett sted i figuren, det
-  nærmeste; bare punkter på nøyaktig samme sted (dobbeltrot) deler den. Et punkt viser `A = (-1, 0)` når det
+  nærmeste; bare punkter på nøyaktig samme sted (dobbeltrot) deler den. Har figuren færre punkter enn
+  det er løsninger ved et sted, får raden `cas.searchedPoints` når den ber om alle. Et punkt viser `A = (-1, 0)` når det
   er koblet, ellers `A ≈ (...)`, også for punktet raden har navnet på (`P := Skjæring(c, l, 1)`).
   Hvert punkt har én linje; en uhåndterlig eksakt verdi får ≈ i tillegg (D81, `cas/names.rs::point_lines`), og
   knappen (D337) bytter alle punktene i raden. Når punktene står i stedet for svarlinja, avgjør

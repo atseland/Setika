@@ -67,6 +67,9 @@ pub(crate) struct Found {
     /// Grafene møtes i en periodisk familie (`sin(x) = 0`): punktene er uendelig mange, og
     /// grafikken viser dem i utsnittet. Raden får `cas.periodicPoints` (E158).
     pub periodic: bool,
+    /// Færre punkter enn løsninger ved et sted: figuren kan ikke skille dem, og da er lista over
+    /// punkter ikke komplett når raden ber om alle ([`asks_for_all`], #207).
+    pub crowded: bool,
 }
 
 impl Found {
@@ -136,7 +139,17 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
     if ill_conditioned_may_link(complete && !unread, &others) {
         link_ill_conditioned(&points, &located, &mut linked);
     }
-    Found { points, linked, searched, periodic }
+    let crowded = matches!(kind, Kind::Intersection | Kind::Roots)
+        && located.iter().any(|(_, here)| {
+            let near = |at: (f64, f64)| {
+                let scale = 1.0 + here.0.abs().max(here.1.abs());
+                (at.0 - here.0).hypot(at.1 - here.1) <= 1e-6 * scale
+            };
+            let solutions = points.iter().map(|p| p.at).chain(others.iter().copied());
+            solutions.filter(|at| near(*at)).count()
+                > located.iter().filter(|(_, at)| near(*at)).count()
+        });
+    Found { points, linked, searched, periodic, crowded }
 }
 
 /// Et punkt figuren har regnet ut dårlig betinget, nær asymptoten til en hyperbel (#7): flyttallet
@@ -306,6 +319,23 @@ enum Kind {
     /// Vendepunkter: `f''(x) = 0`. En løsning uten fortegnsskifte (`x^4` i 0) har ikke noe punkt.
     Inflection,
     YIntercept,
+}
+
+/// Raden ber om alle punktene (`Skjæring(f, g)`, `Nullpunkt(f)`, `Nullpunkt(f, 0, 7)`), ikke ett
+/// med nummer eller i et valgt intervall (`GrafSkjæring(f, g, 1, -1, 1)`): bare da kan den vise
+/// uendelig mange i utsnittet (R1), og bare da mangler et punkt figuren ikke kan skille ut (#207).
+pub(crate) fn asks_for_all(input: &str) -> bool {
+    setika_expr::parse(input).is_ok_and(|e| {
+        let value = match &e {
+            Expr::Assign { params: None, pieces, .. } if pieces.len() == 1 => &pieces[0].value,
+            other => other,
+        };
+        let Expr::Call { name, args } = value else { return false };
+        match command_kind(name) {
+            Some(Kind::Roots) => args.len() != 2,
+            _ => args.len() == 2,
+        }
+    })
 }
 
 fn command_kind(name: &str) -> Option<Kind> {

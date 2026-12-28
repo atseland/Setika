@@ -228,3 +228,39 @@ fn existing_points_follow_the_answer_form() {
     assert_eq!(lines(3), lines(2));
     assert!(lines(3)[0].contains("1.414"), "{:?}", lines(3));
 }
+
+/// #207: kan ikke figuren skille to løsninger, står ett punkt med ≈ og merknaden. Med en berøring,
+/// eller når raden ber om ett punkt med nummer, står den ikke.
+#[test]
+fn solutions_the_figure_cannot_separate_are_noted() {
+    let mut s = Session::new();
+    let points = Some("cas.searchedPoints".to_string());
+    note(&mut s, "f(x) := (x-1)*(x-1-1/10^17)");
+    for call in ["Nullpunkt(f)", "Skjæring(f, y = 0)", "Skjæring(x^2 + y^2 = 1, y = 1 - 1/10^18)"]
+    {
+        assert_eq!(note(&mut s, call), points, "{call}");
+        let rows = s.cas_rows();
+        let last = &rows.last().unwrap().result.last().unwrap().value.text;
+        assert!(last.contains('≈'), "{call}: {last}");
+    }
+    assert_eq!(note(&mut s, "Skjæring(f, y = 0, 1)"), None);
+    assert_eq!(note(&mut s, "Skjæring(x^2 + y^2 = 1, y = 1)"), None);
+    note(&mut s, "g(x) := (x-1)^2");
+    assert_eq!(note(&mut s, "Nullpunkt(g)"), None);
+    assert_eq!(note(&mut s, "Skjæring(g, y = 0)"), None);
+}
+
+/// #207: et desimaltall med mange siffer følger med til raden under, så begge nullpunktene står.
+#[test]
+fn a_long_decimal_keeps_its_digits_in_the_rows_below() {
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.angle_unit = setika_doc::AngleUnit::Radians;
+    s.set_settings(settings);
+    note(&mut s, "f(x) := sin(x) - 0.9999999999999999, 0 <= x <= 7");
+    note(&mut s, "Nullpunkt(f)");
+    assert_eq!(s.cas_rows()[1].owns.len(), 2);
+    note(&mut s, "g(x) := x - 0.9999999999999999");
+    note(&mut s, "1/g(1)");
+    assert_eq!(s.cas_rows()[3].result[0].value.text, "1*10^16");
+}
