@@ -1,12 +1,13 @@
 //! Tegning og treff: polylinjene til en graf, endepunkter, avstand til en graf og ankerpunkt.
 
+use super::factors::{self, PLANE, Part};
 use super::intersect::borders;
 use super::source::{Graph, body, bounds_of, graph_of, piecewise, value_of, within_domain};
 use crate::construction::{GeoObject, State};
 use crate::expression::{self, GeoEnv};
 use crate::geom::{self, Point2};
 use crate::{Definition, GeoValue, ObjectId, ObjectKind};
-use setika_expr::{BindVar, Expr, Piece, eval_f64, pieces};
+use setika_expr::{BindVar, Expr, Piece, RelOp, eval_f64, pieces};
 use setika_num::{Viewport, implicit_curve, sample_function, sample_parametric};
 
 /// Rutebredden i piksler når implisitte kurver spores.
@@ -52,11 +53,23 @@ fn sampled_curves(
     let Some(expr) = object.effective_expr() else { return Vec::new() };
     let resolution = (view.px_width / IMPLICIT_CELL_PX).clamp(100.0, 400.0) as usize;
     match (object.kind, &object.value) {
-        (ObjectKind::Equation, _) => implicit_curve(expr, env, view, resolution),
+        (ObjectKind::Equation, _) => {
+            let Some(f) = factors::difference_of(expr) else { return Vec::new() };
+            match factors::parts(state, &f, PLANE) {
+                None => implicit_curve(&f, env, view, resolution),
+                Some(parts) => part_curves(&parts, env, view, resolution, &|_, _| true),
+            }
+        }
         (ObjectKind::Inequality, _) => {
             let mut sides = Vec::new();
             borders(expr, &mut sides);
-            sides.iter().flat_map(|s| implicit_curve(s, env, view, resolution)).collect()
+            let side = |(f, op): &(Expr, RelOp)| match factors::parts(state, f, PLANE) {
+                None => implicit_curve(f, env, view, resolution),
+                Some(parts) => part_curves(&parts, env, view, resolution, &|part, p| {
+                    is_border(f, *op, part, env, p, 0.25 * (view.xmax - view.xmin) / view.px_width)
+                }),
+            };
+            sides.iter().flat_map(side).collect()
         }
         (ObjectKind::Curve, _) if crate::ode::is_call(expr) => {
             crate::ode::curves(state, expr, view)
@@ -71,6 +84,84 @@ fn sampled_curves(
             }),
         _ => Vec::new(),
     }
+}
+
+/// Kurven til hver faktor for seg, der resten av likningen har en verdi og `keep` godtar punktet.
+fn part_curves(
+    parts: &[Part],
+    env: &GeoEnv<'_>,
+    view: &Viewport,
+    resolution: usize,
+    keep: &dyn Fn(&Part, Point2) -> bool,
+) -> Vec<Vec<(f64, f64)>> {
+    let trace = |part: &Part| {
+        let admitted = |p: (f64, f64)| {
+            part.admits(env, [p.0, p.1, 0.0], PLANE) && keep(part, Point2::new(p.0, p.1))
+        };
+        // Ett punkt tegnes som en prikk, som i `point_curve`.
+        if let Some(p) = factors::only_point(&part.expr, env) {
+            let p = (p.x, p.y);
+            return if admitted(p) { vec![vec![p, p]] } else { Vec::new() };
+        }
+        let lines = implicit_curve(&part.expr, env, view, resolution);
+        lines.into_iter().flat_map(|line| clipped(&line, &admitted)).collect()
+    };
+    parts.iter().flat_map(trace).collect()
+}
+
+/// Bitene av linjen der `inside` holder, med endene halvert fram langs linjestykkene.
+fn clipped(line: &[(f64, f64)], inside: &dyn Fn((f64, f64)) -> bool) -> Vec<Vec<(f64, f64)>> {
+    let edge = |mut good: (f64, f64), mut bad: (f64, f64)| {
+        for _ in 0..30 {
+            let m = (f64::midpoint(good.0, bad.0), f64::midpoint(good.1, bad.1));
+            if inside(m) { good = m } else { bad = m }
+        }
+        good
+    };
+    let mut out = Vec::new();
+    let mut run: Vec<(f64, f64)> = Vec::new();
+    let mut last: Option<((f64, f64), bool)> = None;
+    for &p in line {
+        let now = inside(p);
+        match last {
+            Some((q, false)) if now => run.push(edge(p, q)),
+            Some((q, true)) if !now => {
+                run.push(edge(q, p));
+                out.push(std::mem::take(&mut run));
+            }
+            _ => {}
+        }
+        if now {
+            run.push(p);
+        }
+        last = Some((p, now));
+    }
+    out.push(run);
+    out.retain(|l| l.len() >= 2);
+    out
+}
+
+/// Skiller `p` på kurven til en faktor noe i ulikheten `f op 0`? Linjen `y = x` hører til
+/// løsningen av `(x − y)² ≥ 0` som punktene rundt, og er ingen rand; i `(x − y)² > 0` er den et
+/// hull, og i `(x − y)² ≤ 0` hele løsningen. `h` er avstanden det ses til hver side.
+fn is_border(f: &Expr, op: RelOp, part: &Part, env: &GeoEnv<'_>, p: Point2, h: f64) -> bool {
+    let holds = |v: f64| match op {
+        RelOp::Lt => v < 0.0,
+        RelOp::Le => v <= 0.0,
+        RelOp::Gt => v > 0.0,
+        RelOp::Ge => v >= 0.0,
+        RelOp::Ne => v.is_finite() && v != 0.0,
+    };
+    let g = super::implicit::gradient(&part.expr, env, p, h);
+    let length = g.x.hypot(g.y);
+    if !length.is_finite() || length == 0.0 {
+        return true;
+    }
+    let on = matches!(op, RelOp::Le | RelOp::Ge);
+    [h, -h].into_iter().any(|t| {
+        let (x, y) = (p.x + t * g.x / length, p.y + t * g.y / length);
+        holds(super::implicit::at(f, env, x, y)) != on
+    })
 }
 
 /// En kurve som ikke avhenger av parameteren (`a(t) := v'(t)` for en rett linje), er ett punkt.
@@ -325,9 +416,31 @@ pub(crate) fn distance(state: &State, id: ObjectId, p: Point2, tolerance: f64) -
         (ObjectKind::Equation, _) => {
             let f = super::implicit::difference(object)?;
             // Første ordens anslag: |F| / |∇F|.
-            let g = super::implicit::gradient(&f, &env, p, tolerance * 1e-3);
-            let d = super::implicit::at(&f, &env, p.x, p.y).abs() / g.x.hypot(g.y);
-            (d <= tolerance).then_some(d)
+            let estimate = |f: &Expr| {
+                let g = super::implicit::gradient(f, &env, p, tolerance * 1e-3);
+                let (value, slope) = (super::implicit::at(f, &env, p.x, p.y), g.x.hypot(g.y));
+                let foot = Point2::new(
+                    p.x - value * g.x / (slope * slope),
+                    p.y - value * g.y / (slope * slope),
+                );
+                Some((value.abs() / slope, foot)).filter(|(d, _)| *d <= tolerance)
+            };
+            let Some(parts) = factors::parts(state, &f, PLANE) else {
+                return estimate(&f).map(|(d, _)| d);
+            };
+            let near = |part: &Part| {
+                if let Some(only) = factors::only_point(&part.expr, &env) {
+                    return Some((only.distance(p), only)).filter(|(d, _)| *d <= tolerance);
+                }
+                estimate(&part.expr)
+            };
+            parts
+                .iter()
+                .filter_map(|part| {
+                    near(part).filter(|(_, q)| part.admits(&env, [q.x, q.y, 0.0], PLANE))
+                })
+                .map(|(d, _)| d)
+                .min_by(f64::total_cmp)
         }
         (ObjectKind::Curve, _) if crate::ode::is_call(expr) => {
             crate::ode::distance(state, expr, p, tolerance)

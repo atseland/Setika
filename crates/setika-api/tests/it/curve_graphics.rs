@@ -876,3 +876,53 @@ fn a_tangent_vector_at_another_rows_slider_points_to_the_point() {
     put(&mut s, "a := 1");
     assert_eq!(code(&put(&mut s, "Tangentvektor(r, a)")), None);
 }
+
+/// S57: en kurve der forskjellen mellom sidene ikke skifter fortegn, tegnes likevel, også etter
+/// panorering, redigering og når dokumentet åpnes igjen. Det som ikke kan tegnes, får merknad.
+#[test]
+fn an_equation_without_sign_change_is_drawn_or_flagged() {
+    let near = |s: &Session, dx: f64, p: [f64; 2]| {
+        let object = id(s, "k");
+        let mut v = view();
+        (v.xmin, v.xmax) = (v.xmin + dx, v.xmax + dx);
+        s.draw_list("graphics", &v).items.into_iter().any(|item| match item {
+            DrawItem::Polyline { points, object: Some(n), .. } if n == object => {
+                points.iter().any(|q| (q[0] - p[0]).hypot(q[1] - p[1]) < 0.3)
+            }
+            _ => false,
+        })
+    };
+    let note = |row: &CasRowDto| row.note.as_ref().map(|n| n.code.clone());
+    let mut s = session_on(Plane);
+    let row = put(&mut s, "k: (x^2 - y)*(x - 2)^2 = 0");
+    assert_eq!((code(&row), note(&row)), (None, None), "{row:?}");
+    for dx in [0.0, 0.137, 1.71] {
+        assert!(near(&s, dx, [2.0, -3.0]) && near(&s, dx, [1.0, 1.0]), "{dx}");
+    }
+    assert!(near(&reopened(&mut s, Plane), 0.137, [2.0, -3.0]));
+
+    // Redigert til en kurve som ikke kan tegnes, og tilbake.
+    let edited = |s: &mut Session, text: &str| {
+        s.cas_eval(1, text, CasMode::Exact);
+        note(&last(s))
+    };
+    assert_eq!(edited(&mut s, "k: cos(x - y) = 1").as_deref(), Some("cas.undrawnSolutions"));
+    assert_eq!(edited(&mut s, "k: abs(y - x) = 0"), None);
+    assert!(near(&s, 0.137, [2.0, 2.0]) && !near(&s, 0.137, [2.0, -3.0]));
+}
+
+/// S57: merknaden hører til verdien glideren har nå.
+#[test]
+fn the_undrawn_note_follows_a_slider() {
+    let mut s = session_on(Plane);
+    put(&mut s, "a := 1");
+    s.cas_show(s.cas_rows().len(), true);
+    let slider = id(&s, "a");
+    let flagged = |s: &Session| last(s).note.as_ref().map(|n| n.code.clone());
+    put(&mut s, "k: cos(x - y) = a");
+    assert_eq!(flagged(&s).as_deref(), Some("cas.undrawnSolutions"));
+    s.set_slider(slider, 0.5, Some(1));
+    assert_eq!(flagged(&s), None);
+    s.set_slider(slider, 1.0, Some(2));
+    assert_eq!(flagged(&s).as_deref(), Some("cas.undrawnSolutions"));
+}

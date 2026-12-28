@@ -83,7 +83,7 @@ fn grid<'a>(
 ///
 /// `resolution` er antall ruter i bredden (8–2000); høyden får like store ruter på skjermen.
 /// Kurver der `F` ikke skifter fortegn (`(x − y)^2 = 0`) og detaljer mindre enn en rute finnes
-/// ikke.
+/// ikke; `setika-geo` deler slike likninger i faktorer først.
 pub fn implicit_curve(
     expr: &Expr,
     env: &dyn Env,
@@ -110,6 +110,10 @@ pub fn implicit_curve(
     let sample = grid(expr, env, &xs, &ys, 8);
     let values: Vec<f64> =
         (0..=ny).flat_map(|j| (0..=nx).map(move |i| (i, j))).map(|(i, j)| sample(i, j)).collect();
+    // Er `F` bare null uten å skifte fortegn, ville hjørnene som treffer kurven, gitt tilfeldige biter.
+    if !(values.iter().any(|v| *v < 0.0) && values.iter().any(|v| *v > 0.0)) {
+        return Vec::new();
+    }
     let value = |i: usize, j: usize| values[j * (nx + 1) + i];
 
     let mut crossings: HashMap<Edge, Option<Point>> = HashMap::new();
@@ -314,6 +318,15 @@ mod tests {
         assert_eq!(lines.len(), 1, "{lines:?}");
         assert!(closed(&lines[0]));
         assert!(lines[0].contains(&(3.0, 4.0)) && lines[0].contains(&(5.0, 0.0)));
+    }
+
+    #[test]
+    fn a_zero_without_sign_change_gives_no_stray_pieces() {
+        // Rutebredde 0,5: hjørnene (k/2, k/2) ligger nøyaktig på linjen, og hjørnene (2, k/2).
+        for s in ["(y - x)^2 = 0", "abs(y - x) = 0", "(x - 2)^2 = 0"] {
+            let lines = implicit_curve(&parse(s).unwrap(), &EmptyEnv, &VIEW, 32);
+            assert!(lines.is_empty(), "{s}: {lines:?}");
+        }
     }
 
     #[test]

@@ -166,6 +166,14 @@ impl Construction {
         graph::curves(&self.state, id, view)
     }
 
+    /// Kan likningen `id` ha løsninger [`Self::curves`] og rommet ikke tegner, fordi forskjellen
+    /// mellom sidene er null der uten å skifte fortegn (`cos(x - y) = 1`)?
+    pub fn leaves_solutions_undrawn(&self, id: ObjectId) -> bool {
+        self.state
+            .get(id)
+            .is_ok_and(|o| o.value.is_defined() && graph::leaves_solutions_undrawn(&self.state, o))
+    }
+
     /// Endene av bitene til en funksjon med definisjonsmengde eller delt forskrift, som ringer på
     /// grafen: fylt der funksjonen har verdien, åpen der grafen bare nærmer seg.
     pub fn graph_ends(&self, id: ObjectId, view: &Viewport) -> Vec<graph::GraphEnd> {

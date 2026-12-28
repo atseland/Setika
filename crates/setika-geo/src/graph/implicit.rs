@@ -1,10 +1,11 @@
 //! Punkt på en implisitt kurve `F(x, y) = 0` (E21 (2)): Newton langs gradienten fra et anker.
 
+use super::factors::{self, PLANE};
 use crate::construction::{GeoObject, State};
 use crate::expression::GeoEnv;
 use crate::geom::Point2;
 use crate::{ObjectId, ObjectKind};
-use setika_expr::{BinaryOp, BindVar, Expr, eval_f64};
+use setika_expr::{BindVar, Expr, eval_f64};
 
 /// Steg før Newton gir opp.
 const STEPS: usize = 60;
@@ -14,8 +15,7 @@ pub(crate) fn difference(object: &GeoObject) -> Option<Expr> {
     if object.kind != ObjectKind::Equation {
         return None;
     }
-    let Expr::Equation { lhs, rhs } = object.effective_expr()? else { return None };
-    Some(Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone()))
+    factors::difference_of(object.effective_expr()?)
 }
 
 /// `F(x, y)` for uttrykket, med objektene i `env`; `NaN` der det ikke har en verdi.
@@ -41,11 +41,23 @@ pub(crate) fn point_near(state: &State, id: ObjectId, anchor: Point2) -> Option<
     let object = state.objects.get(&id).filter(|o| o.value.is_defined())?;
     let f = difference(object)?;
     let env = GeoEnv::new(state);
-    if let Some(p) = newton(&f, &env, anchor).and_then(|p| settle(&f, &env, p)) {
+    let Some(parts) = factors::parts(state, &f, PLANE) else { return near(&f, &env, anchor) };
+    parts
+        .iter()
+        .filter_map(|part| {
+            let p =
+                factors::only_point(&part.expr, &env).or_else(|| near(&part.expr, &env, anchor))?;
+            part.admits(&env, [p.x, p.y, 0.0], PLANE).then_some(p)
+        })
+        .min_by(|a, b| a.distance(anchor).total_cmp(&b.distance(anchor)))
+}
+
+fn near(f: &Expr, env: &GeoEnv<'_>, anchor: Point2) -> Option<Point2> {
+    if let Some(p) = newton(f, env, anchor).and_then(|p| settle(f, env, p)) {
         return Some(p);
     }
     let scale = anchor.x.abs().max(anchor.y.abs()).max(1.0);
-    let g = gradient(&f, &env, anchor, 1e-6 * scale);
+    let g = gradient(f, env, anchor, 1e-6 * scale);
     let length = g.x.hypot(g.y);
     let mut directions = vec![Point2::new(1.0, 0.0), Point2::new(0.0, 1.0)];
     if length.is_finite() && length > 0.0 {
@@ -54,12 +66,12 @@ pub(crate) fn point_near(state: &State, id: ObjectId, anchor: Point2) -> Option<
     directions
         .into_iter()
         .filter_map(|d| {
-            let along = |t: f64| at(&f, &env, anchor.x + t * d.x, anchor.y + t * d.y);
+            let along = |t: f64| at(f, env, anchor.x + t * d.x, anchor.y + t * d.y);
             let t = nearest_zero(&along, scale)?;
             Some(Point2::new(anchor.x + t * d.x, anchor.y + t * d.y))
         })
         .filter(|p| p.is_finite())
-        .filter_map(|p| settle(&f, &env, p))
+        .filter_map(|p| settle(f, env, p))
         .min_by(|a, b| a.distance(anchor).total_cmp(&b.distance(anchor)))
 }
 
@@ -123,12 +135,20 @@ pub(crate) fn point_at_x(state: &State, id: ObjectId, x: f64) -> Option<Point2> 
     let object = state.objects.get(&id).filter(|o| o.value.is_defined())?;
     let f = difference(object)?;
     let env = GeoEnv::new(state);
-    let at_y = |y: f64| at(&f, &env, x, y);
-    let y = match exact_nearest(state, &f, x) {
-        Some(proven) => proven,
-        None => nearest_zero(&at_y, 1.0),
+    let nearest = |f: &Expr| {
+        let y = match exact_nearest(state, f, x) {
+            Some(proven) => proven,
+            None => nearest_zero(&|y: f64| at(f, &env, x, y), 1.0),
+        };
+        y.map(|y| Point2::new(x, y))
     };
-    y.map(|y| Point2::new(x, y))
+    let Some(parts) = factors::parts(state, &f, PLANE) else { return nearest(&f) };
+    parts
+        .iter()
+        .filter_map(|part| {
+            nearest(&part.expr).filter(|p| part.admits(&env, [p.x, p.y, 0.0], PLANE))
+        })
+        .min_by(|a, b| a.y.abs().total_cmp(&b.y.abs()))
 }
 
 /// Det eksakte nullpunktet av `F(x, y)` i `y` nærmest 0: CAS løser `F(x, y) = 0` med `x` satt

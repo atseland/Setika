@@ -3,12 +3,14 @@
 use setika_expr::Expr;
 use setika_num::Viewport;
 use setika_space::{
-    Circle3, Cone, Item3, Line3, Mesh3, Point3, Polygon3, Quality, Segment3, Style3, Vec3, ViewBox,
-    cone_mesh, cylinder_mesh, plane_mesh, polygon_mesh, polyhedron_mesh, sphere_mesh, tessellate,
+    Circle3, Cone, Item3, Kind3, Line3, Mesh3, Point3, Polygon3, Quality, Segment3, Style3, Vec3,
+    ViewBox, cone_mesh, cylinder_mesh, implicit_surface, plane_mesh, polygon_mesh, polyhedron_mesh,
+    sphere_mesh, tessellate,
 };
 
 use super::value::{Solid, SpaceValue, lift};
 use crate::expression::GeoEnv;
+use crate::graph;
 use crate::{Construction, Dash, GeoObject, GeoPrimitive, GeoValue, ObjectKind, Shape, Style};
 
 const PLANE_OPACITY: f32 = 0.45;
@@ -219,10 +221,36 @@ impl Painter<'_> {
         let env = GeoEnv::new(&c.state);
         let Some(kind) = super::kind3(&c.state, expr, &env) else { return };
         let style = style3(&object.style, SURFACE_OPACITY);
-        if let Ok(items) =
-            tessellate(&kind, &env, self.view, self.quality, &style, Some(object.id.0))
-        {
-            self.items.extend(items);
+        let id = Some(object.id.0);
+        let parts = matches!(kind, Kind3::ImplicitSurface(_))
+            .then(|| graph::parts(&c.state, &graph::difference_of(expr)?, graph::SPACE))
+            .flatten();
+        let Some(parts) = parts else {
+            if let Ok(items) = tessellate(&kind, &env, self.view, self.quality, &style, id) {
+                self.items.extend(items);
+            }
+            return;
+        };
+        for part in &parts {
+            let items = if part.is_bounded() {
+                // Bare der resten av likningen har en verdi. Et plan er for få trekanter til det.
+                let cells = self.quality.implicit_cells;
+                implicit_surface(&part.expr, ["x", "y", "z"], &env, self.view, cells).map(
+                    |mut m| {
+                        m.retain_triangles(|p| part.admits(&env, [p.x, p.y, p.z], graph::SPACE));
+                        if m.is_empty() {
+                            Vec::new()
+                        } else {
+                            vec![Item3::mesh(m, style.clone(), id)]
+                        }
+                    },
+                )
+            } else {
+                let equation = Expr::equation(part.expr.clone(), Expr::int(0));
+                let Some(kind) = super::kind3(&c.state, &equation, &env) else { continue };
+                tessellate(&kind, &env, self.view, self.quality, &style, id)
+            };
+            self.items.extend(items.unwrap_or_default());
         }
     }
 
