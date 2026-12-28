@@ -1040,6 +1040,38 @@ function keyboardTests() {
     assert.doesNotMatch(rest, /er lik 5\b|Rad 3/);
   });
 
+  // Svaret på Enter har samme ventetid, og følger raden på samme måte (#214).
+  it("leser svaret på Enter med det nye radnummeret, og ikke når raden er slettet (#214)", async () => {
+    for (const text of ["7 + 7", "1 + 1"]) await t.type(text);
+    await afterAnnouncements();
+    /** Regn ut radene `add`, slett rad `row` før kunngjøringen kommer, og gi det som ble sagt. */
+    const removed = async (add, row) => {
+      await recordSaid();
+      // Kunngjøringen holdes til raden er slettet, så rekkefølgen er fast.
+      await t.page.evaluate(() => {
+        window.realTimeout = window.setTimeout;
+        window.setTimeout = (run, ms = 0, ...rest) =>
+          window.realTimeout(run, ms === 400 ? 2500 : ms, ...rest);
+      });
+      for (const text of add) await t.type(text);
+      const before = (await t.casRows()).length;
+      await t.page.getByRole("button", { name: `Slett rad ${row}`, exact: true }).click();
+      await t.until(async () => (await t.casRows()).length === before - 1, "raden er slettet");
+      await t.page.evaluate(() => {
+        window.setTimeout = window.realTimeout;
+      });
+      await t.until(async () => (await saidSoFar()).length > 0, "kunngjøringen");
+      return (await saidSoFar()).join(" ");
+    };
+    const moved = await removed(["2 + 3"], 1);
+    assert.match(moved, /Rad 2: 5\b/);
+    assert.doesNotMatch(moved, /Rad 3/);
+    // Svaret til raden som slettes, faller bort; det andre leses fortsatt.
+    const rest = await removed(["3 + 3", "4 + 4"], 3);
+    assert.match(rest, /Rad 3: 8\b/);
+    assert.doesNotMatch(rest, /: 6\b|Rad 4/);
+  });
+
   // Et bytte av avrunding gir nye svar; skjermleseren skal ikke stå med det gamle (#146).
   it("leser raden på nytt med det nye svaret når avrundingen byttes (#146)", async () => {
     const said = () => t.page.locator("[data-announcer]").textContent();

@@ -423,6 +423,9 @@ export function createCasController(): CasCtx {
     rows: { row: number | undefined; text: string }[];
     many?: string;
   }
+  /** Svarene på Enter som er kunngjort, med nøkkelen de venter i køen med. */
+  const ownAnswers = new Map<string, { row: number; said: string }>();
+  let nextAnswer = 0;
   /** Svarene det lages tale for, og de som sist ble kunngjort. */
   const speaking = new Set<Answers>();
   let unread: Answers | undefined;
@@ -453,6 +456,12 @@ export function createCasController(): CasCtx {
       }
     };
     // Svarene som venter på å bli lest, sier radnummeret raden har når de leses (#214).
+    for (const [key, { row, said }] of [...ownAnswers]) {
+      const to = moved(row);
+      if (to === row) continue;
+      ownAnswers.delete(key);
+      if (unannounce(key) && to !== undefined) announceOwn(key, to, said);
+    }
     for (const { rows } of new Set([...speaking, ...(unread ? [unread] : [])]))
       for (const said of rows) said.row &&= moved(said.row);
     if (unread && unannounce("cas-answers")) announceAnswers(unread);
@@ -853,6 +862,8 @@ export function createCasController(): CasCtx {
   ) {
     const born = documentEpoch();
     const asked = op.row;
+    /** Raden slik den står nå, eller `undefined` når den er slettet. */
+    const at = () => (op.gone ? undefined : op.row);
     const before = onScreen() ? count() : undefined;
     const fromComposer = before === undefined ? composed : asked === before + 1;
     evaluating++;
@@ -946,7 +957,10 @@ export function createCasController(): CasCtx {
           lines.map((line) => speak(line.text, line.sign === "approx")),
         );
         // Merknadene under svaret leses med (Q38); uten navnene fra figuren høres bare tallet.
-        announceRow(row, [
+        // Raden kan ha flyttet seg eller blitt slettet mens talen ble laget (#214).
+        const place = at();
+        if (place === undefined) return result.status;
+        announceRow(place, [
           said.join(", "),
           !output && error ? errorText(error) : undefined,
           ...rowHints(result.row, t, errorText, rowObject(result.row)),
@@ -969,8 +983,15 @@ export function createCasController(): CasCtx {
     // den sist leste, og et bytte leser den igjen (#146).
     lastRead = { row, answer: saved && spokenAnswer(saved) };
     if (!said) return;
+    if (key === undefined) return announceOwn(`cas-enter-${++nextAnswer}`, row, said);
     announce(`${t("a11y.row", { row })}: ${said}`, key);
     if (key === "cas-row") pendingRead = { read: lastRead, before };
+  }
+
+  /** Les svaret på Enter; hvert har sin nøkkel, så flere som kommer tett, leses alle. */
+  function announceOwn(key: string, row: number, said: string) {
+    ownAnswers.set(key, { row, said });
+    announce(`${t("a11y.row", { row })}: ${said}`, key);
   }
 
   // Byttes avrundingen, svarformen eller vinkelenheten, får radene nye svar. Raden som sist ble
