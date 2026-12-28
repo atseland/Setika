@@ -162,8 +162,8 @@ describe("mattefeltet i CAS", () => {
   it("en eksponent med ubalansert parentes gir feil, ikke svaret for det som stod før (#68)", async () => {
     await t.casOpen();
     await t.field().focus();
-    // Tegn for tegn: `(` lukkes ikke, så feltet har `5+2^{(3}`, som ikke kan leses.
-    for (const key of "5+2^(3") await t.page.keyboard.press(key);
+    // Delete fjerner `)` som feltet satte inn (D387), så det står `5+2^{(3}`, som ikke kan leses.
+    for (const key of ["5", "+", "2", "^", "(", "Delete", "3"]) await t.page.keyboard.press(key);
     await t.idle();
     await t.page.keyboard.press("Enter");
     await t.idle();
@@ -180,7 +180,8 @@ describe("mattefeltet i CAS", () => {
     const source = (row) =>
       t.casError(row).locator("code annotation[encoding='application/x-tex']").textContent();
     await t.field().focus();
-    for (const key of "g(t):=t^(2t") await t.page.keyboard.press(key);
+    for (const key of ["g", "(", "t", ")", ":", "=", "t", "^", "(", "Delete", "2", "t"])
+      await t.page.keyboard.press(key);
     await t.idle();
     await t.page.keyboard.press("Enter");
     await t.idle();
@@ -203,7 +204,7 @@ describe("mattefeltet i CAS", () => {
     await t.casType("2+3");
     await t.casFocus(2);
     await t.page.keyboard.press("End");
-    for (const key of "^(4") await t.page.keyboard.press(key);
+    for (const key of ["^", "(", "Delete", "4"]) await t.page.keyboard.press(key);
     await t.idle();
     await t.page.keyboard.press("Enter");
     await t.idle();
@@ -223,7 +224,7 @@ describe("mattefeltet i CAS", () => {
   it("en lesefeil gjelder ikke lenger når programmet setter ny tekst i feltet (#68)", async () => {
     await t.casOpen();
     await t.field().focus();
-    for (const key of "5+2^(3") await t.page.keyboard.press(key);
+    for (const key of ["5", "+", "2", "^", "(", "Delete", "3"]) await t.page.keyboard.press(key);
     await t.idle();
     // Teksten settes av programmet (som en verktøyknapp eller `$n`), ikke tastet.
     await t.casSet(1, "2+3");

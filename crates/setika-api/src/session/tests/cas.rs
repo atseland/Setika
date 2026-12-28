@@ -1095,6 +1095,58 @@ fn coordinate_of_a_computed_vector_or_point() {
     assert_eq!(next(&mut s, "x*r(2)", CasMode::Exact), "[2*x, 6*x]");
 }
 
+/// #54: med de ukjente etter komma har raden riktig skrivemåte som rett-knapp. Bare kallet byttes, og
+/// raden med rettingen gir et svar.
+#[test]
+fn unknowns_after_a_comma_get_a_correction() {
+    let mut s = session();
+    for (text, fixed) in [
+        ("Løs(40x + 500 = 900, x)", "Løs(40x + 500 = 900; x)"),
+        ("Løs({x+y=5, x-y=1}, {x, y})", "Løs(x + y = 5, x - y = 1; x, y)"),
+        ("Løs({x+y=5, x-y=1}, x, y)", "Løs(x + y = 5, x - y = 1; x, y)"),
+        ("Løs(x+y=5, x-y=1, x, y)", "Løs(x + y = 5, x - y = 1; x, y)"),
+        ("NLøs(cos(x) = 0.5, x, 0, 3)", "NLøs(cos(x) = 0.5, 0 <= x <= 3; x)"),
+        ("a := Løs(x²=4, x)", "a := Løs(x^2 = 4; x)"),
+        ("b := Løs( x^2=4 , x )", "b := Løs(x^2 = 4; x)"),
+    ] {
+        let line = s.cas_rows().len() + 1;
+        let row = eval(&mut s, line, text, CasMode::Exact);
+        assert_eq!(row.error.map(|e| e.code).as_deref(), Some("cas.solveUnknowns"), "{text}");
+        assert_eq!(row.correction.as_deref(), Some(fixed), "{text}");
+        let row = eval(&mut s, line, fixed, CasMode::Exact);
+        assert!(row.error.is_none(), "{fixed}: {:?}", row.error);
+        assert_eq!(row.correction, None, "{fixed}");
+    }
+    // En henvisning til en rad er skrevet ut i forslaget; da ville knappen fjernet koblingen.
+    next(&mut s, "x^2 = 9", CasMode::Exact);
+    let line = s.cas_rows().len() + 1;
+    let row = eval(&mut s, line, &format!("Løs(${}, x)", line - 1), CasMode::Exact);
+    assert_eq!(row.error.map(|e| e.code).as_deref(), Some("cas.solveUnknowns"));
+    assert_eq!(row.correction, None);
+}
+
+/// Rett-knappen gjetter ikke: ingen knapp når leddene etter den ukjente ikke er et område av tall,
+/// eller når flere kall i raden har den samme feilen. Et kall som alt er riktig, røres ikke (#54).
+#[test]
+fn the_unknowns_correction_is_only_given_when_unambiguous() {
+    let mut s = session();
+    for (text, fixed) in [
+        ("Løs(x^2=4, x, x+1, x+2)", None),
+        ("Løs(x^2=4, x, -a, 2a)", None),
+        ("Løs(x^2=4, x, 3, 0)", None),
+        ("Løs(x^2=4, x, 0, sqrt(5))", Some("Løs(x^2 = 4, 0 <= x <= sqrt(5); x)")),
+        ("Løs(cos(x)=1/2, x, 0, 2pi)", Some("Løs(cos(x) = 1/2, 0 <= x <= 2π; x)")),
+        ("{Løs(x^2=4; x), Løs(x^2=4, x)}", Some("{Løs(x^2=4; x), Løs(x^2 = 4; x)}")),
+        ("{Løs(x^2=4, x), Løs(x^2=4; x)}", Some("{Løs(x^2 = 4; x), Løs(x^2=4; x)}")),
+        ("{Løs(x^2=4, x), Løs(x^2=4, x)}", None),
+    ] {
+        let line = s.cas_rows().len() + 1;
+        let row = eval(&mut s, line, text, CasMode::Exact);
+        assert_eq!(row.error.map(|e| e.code).as_deref(), Some("cas.solveUnknowns"), "{text}");
+        assert_eq!(row.correction.as_deref(), fixed, "{text}");
+    }
+}
+
 /// `x(h(2))` der `h(2)` er et tall, er ingen koordinat, heller ikke når `x` er den ukjente i
 /// `Løs`: raden gir feilen og aldri `{}` (G4). Med `*` er det et produkt. En funksjon eleven har
 /// kalt `x`, går foran koordinaten.

@@ -3,7 +3,7 @@
 // (`latexBridge.ts`). Tastene som er våre (F1, F2), tas før MathLive får dem.
 import { createEffect, createSignal, onCleanup, onSettled, untrack } from "solid-js";
 import type { MoveOutEvent } from "mathlive";
-import { harden, loadMathlive } from "../../cas/mathlive";
+import { harden, loadMathlive, mathliveNow } from "../../cas/mathlive";
 import { asText, inputToLatex, latexToInput } from "../../cas/latexBridge";
 import { ariaField, ariaRef, setAria, setAriaRef, type CasMathField } from "../../cas/field";
 import { speakFieldValue } from "../../cas/fieldValue";
@@ -17,6 +17,7 @@ import {
   powerInExponent,
   typeInExponent,
 } from "../../cas/exponentExit";
+import { deleteEmptyPair, typeParen } from "../../cas/parens";
 
 /** Taster som bare holdes nede sammen med andre, og ikke er et tegn. */
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
@@ -165,6 +166,13 @@ export default function MathField(props: {
       changed(element);
       return;
     }
+    // Backspace i et tomt par fjerner begge parentesene (#47).
+    if (event.key === "Backspace" && plain && !event.shiftKey && deleteEmptyPair(element)) {
+      forgetHop(element);
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     // `^` rett etter en eksponent lager en ny inne i den (`2^{3^{4}}`, slik motoren leser `2^3^4`),
     // i stedet for at MathLive markerer eksponenten som står, og neste tegn overskriver den (#171).
     if (event.key === "^" && plain && element.selectionIsCollapsed && powerInExponent(element)) {
@@ -183,6 +191,12 @@ export default function MathField(props: {
         return;
       }
     }
+    // `(` lukkes med en gang, og `)` går forbi den som står der (#47, D387).
+    if (plain && typeParen(element, event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     // MathLive sender `input` en stund etter tasten. Kommer Enter før den, har ikke feltets siste
     // tegn blitt til tekst ennå, og Enter ville regnet ut den gamle teksten (og så satt den tilbake).
     if (event.key === "Enter" && element.value !== converted) changed(element);
@@ -192,10 +206,15 @@ export default function MathField(props: {
 
   let host!: HTMLDivElement;
   let gone = false;
+  /** Eleven går til en annen rad med piltastene, og raden kan slutte å være et felt imens. */
+  let leaving = false;
   // MathLives innstillinger kan bare settes når feltet står i dokumentet («Mathfield not
   // mounted»), så feltet lages etter at verten er satt inn, og ikke om raden er borte da.
   onSettled(() => {
-    void loadMathlive().then(({ MathfieldElement, convertLatexToSpeakableText }) => {
+    const create = ({
+      MathfieldElement,
+      convertLatexToSpeakableText,
+    }: typeof import("mathlive")) => {
       if (gone || !host.isConnected) return;
       const element = new MathfieldElement() as CasMathField;
       // Innstillingene kan bare settes når feltet er i dokumentet («Mathfield not mounted»).
@@ -266,10 +285,17 @@ export default function MathField(props: {
         // eksponent blir markøren stående. Offset 0 er alltid på øverste nivå.
         const depth = (offset: number) => element.getElementInfo(offset)?.depth ?? 0;
         if (depth(element.position) > depth(0)) return;
+        // Som ved Enter: MathLives `input` for siste tegn kan komme etter at raden er forlatt.
+        if (element.value !== converted) changed(element);
         // Etter at MathLive er ferdig med tasten: ellers tar feltet fokuset tilbake, og når raden
-        // så slutter å være et felt, havner fokus på `body`.
+        // så slutter å være et felt, havner fokus på `body`. En mikrooppgave kjører før neste tast;
+        // en tidtaker kom etter den, og tasten gikk til feltet eleven forlot (#166).
         const key = direction === "upward" ? "ArrowUp" : "ArrowDown";
-        setTimeout(() => props.onKeyDown?.(new KeyboardEvent("keydown", { key })));
+        queueMicrotask(() => {
+          leaving = true;
+          props.onKeyDown?.(new KeyboardEvent("keydown", { key }));
+          leaving = false;
+        });
       });
       element.addEventListener("focus", () => props.onFocus?.());
       element.addEventListener("blur", (event) => props.onBlur?.(event));
@@ -277,7 +303,10 @@ export default function MathField(props: {
       setField(() => element);
       void load(element, props.value);
       if (props.autofocus) element.focus();
-    });
+    };
+    const mathlive = mathliveNow();
+    if (mathlive) create(mathlive);
+    else void loadMathlive().then(create);
   });
 
   /** Ren tekst som limes inn, leses av motoren med vanlig regnerekkefølge (brukerens valg e). */
@@ -324,7 +353,9 @@ export default function MathField(props: {
   );
   onCleanup(() => {
     gone = true;
-    version++;
+    // Et svar som kommer etter at raden er borte, gjelder ikke lenger. Går eleven bare til en annen
+    // rad, står raden, og det siste tegnet skal med i utkastet (#166).
+    if (!leaving) version++;
   });
 
   return <div class={["mattefelt", props.class]} ref={host} />;

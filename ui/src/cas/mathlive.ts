@@ -35,6 +35,7 @@ function ours(binding: { key: string; command: unknown }) {
 /**
  * Innstillingene CAS bruker (brukerens valg e og F3/F4):
  * - ingen snarveier (`inlineShortcuts`) og ingen «smarte» parenteser: de ødela kommandonavn.
+ *   Parentesen eleven åpner, lukkes i `parens.ts`.
  *   Unntaket er `*`, som skrives som gangeprikken `\cdot` (T10); motoren leser den som gange;
  * - `smartSuperscript`: et siffer i en tom eksponent hopper ut (`x^2+1`). Tastene i eksponenten
  *   gjør `cas/exponentExit.ts` selv (#60: `3^14`, `5^(11)+2`). Brøk og eksponent avsluttes ellers
@@ -77,6 +78,13 @@ function fieldFaces(stix: boolean) {
 }
 
 let loaded: Promise<typeof import("mathlive")> | undefined;
+let ready: typeof import("mathlive") | undefined;
+
+/**
+ * MathLive når den er lastet. Et felt laget i samme løp som tasten som åpnet raden, kan få fokus før
+ * neste tast kommer; etter et løfte går tasten til feltet eleven forlot (#166).
+ */
+export const mathliveNow = () => ready;
 
 /**
  * Laster MathLive (egen chunk, 223 kB gzip) og slår av det MathLive selv ville hentet (fonter,
@@ -111,6 +119,7 @@ export function loadMathlive() {
         attributeFilter: ["data-math-font"],
       });
       document.head.append(style);
+      ready = mathlive;
       return mathlive;
     })
     .finally(done);

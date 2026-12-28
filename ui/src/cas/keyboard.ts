@@ -6,6 +6,7 @@ import { isMathField, withPlaceholders, type CasMathField } from "./field";
 import { asText, inputToLatex } from "./latexBridge";
 import { leaveFractions } from "./fractionExit";
 import { deleteFromExponent, forgetHop, powerInExponent, typeInExponent } from "./exponentExit";
+import { deleteEmptyPair, typeParen } from "./parens";
 import { track } from "../backend/transport";
 import { watchAnswerPicking } from "./answerPick";
 
@@ -146,6 +147,8 @@ export function insert(text: string, back = 0) {
       // lukker eksponentens første parentes går ut.
       if (!field.selectionIsCollapsed) forgetHop(field);
       else if (typeInExponent(field, text)) return void changed(field);
+      // Parentesene lukkes og hoppes over som fra tastaturet (#47).
+      if (typeParen(field, text)) return void changed(field);
       // Potens-tasten lager den samme tomme eksponenten som `^` fra tastaturet, uten markert
       // plassholder, så sifferet etterpå hopper ut som der. Rett etter en eksponent lages den nye
       // inne i den, så eksponenten som står, ikke overskrives.
@@ -200,6 +203,8 @@ export function backspace() {
       // Rett etter en eksponent slettes det siste tegnet i den, som fra tastaturet (#129).
       if (!field.selectionIsCollapsed || !deleteFromExponent(field)) {
         forgetHop(field);
+        // Et tomt par fjernes samlet (#47).
+        if (deleteEmptyPair(field)) return;
         field.executeCommand("deleteBackward");
       }
       changed(field);

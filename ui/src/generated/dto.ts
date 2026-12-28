@@ -347,8 +347,9 @@ export interface CasRow {
   pairDecimal?: string;
   /**
    * Hele inndataen med `x(…)` skrevet som `x*(…)` når feilen er `cas.coordinateOfValue` (G4),
-   * eller flaten `z = …` når feilen er `parse.coordinateName` i rommet (D367). Grensesnittet
-   * viser forslaget i feilen som en knapp. Brukes bare etter et klikk.
+   * flaten `z = …` når feilen er `parse.coordinateName` i rommet (D367), eller `Løs` med de
+   * ukjente etter semikolon når feilen er `cas.solveUnknowns`. Grensesnittet viser forslaget i
+   * feilen som en knapp. Brukes bare etter et klikk.
    */
   correction?: string;
   /**

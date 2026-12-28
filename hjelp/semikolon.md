@@ -21,7 +21,7 @@ Feil: De ukjente skrives etter semikolon: «Løs(x^2 = 4; x)».
 
 **Årsak:** I Setika skiller semikolon uttrykket fra valgene: variabelen, grensene og de ukjente. Komma skiller ting av samme slag, som to likninger i Løs.
 
-**Gjør dette:** Skriv `;` mellom uttrykket og valgene, og trykk `Enter`.
+**Gjør dette:** Skriv `;` mellom uttrykket og valgene, og trykk `Enter`. Står det en knapp under feilen, som «Mente du Løs(x^2 = 4; x)?», kan du velge den i stedet. Da rettes raden og regnes ut.
 
 ```cas
 Integral(x^2; x, 0, 1)
