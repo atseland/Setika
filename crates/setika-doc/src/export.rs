@@ -27,12 +27,14 @@ fn markdown_cell(text: &str) -> String {
 
 /// CAS-radene som Markdown-tabeller på språket `language`. Radnumrene svarer til
 /// `$n`-referansene. `more` er svarlinjene under den første, for hver rad (ett punkt per linje, D383).
+/// `rounded` sier om den første svarlinja er avrundet: den står da med `≈` foran, som i raden (#206).
 /// `from_figure` er merket til hver rad («Fra figuren: a = 1»); det står under
 /// svaret, så svaret ikke står uten det det bygger på. `subtasks` gir bokstaven til radene som er
 /// deloppgavemerker (`b)`); de blir en overskrift, og tabellen fortsetter under den med samme
 /// nummerering.
 pub fn export_cas_rows_markdown(
     rows: &[CasRow],
+    rounded: &[bool],
     more: &[Vec<String>],
     from_figure: &[Option<Message>],
     subtasks: &[Option<String>],
@@ -86,6 +88,9 @@ pub fn export_cas_rows_markdown(
         } else {
             markdown_cell(result)
         };
+        if rounded.get(index).copied().unwrap_or_default() {
+            result.insert_str(0, "≈ ");
+        }
         for line in more.get(index).into_iter().flatten() {
             result.push_str("<br>");
             result.push_str(&markdown_cell(line));

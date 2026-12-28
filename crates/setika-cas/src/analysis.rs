@@ -302,7 +302,31 @@ pub(crate) fn exact_zeros(
         }
         out.extend((from.ceil() as i64..=to.floor() as i64).map(|k| root.member(k)));
     }
-    Some((out, true))
+    Some((distinct(out), true))
+}
+
+/// Røttene uten gjentakelser: i `sqrt(x)·sin(x)` er 0 både en rot av `sqrt(x)` og medlemmet `k = 0`
+/// i familien `k·π` (#206). To røtter er den samme bare når motoren viser at differansen er 0; to
+/// ulike løsninger står begge, uansett hvor nær de ligger.
+fn distinct(roots: Vec<Root>) -> Vec<Root> {
+    let mut out: Vec<Root> = Vec::with_capacity(roots.len());
+    for root in roots {
+        let at = numeric::value(&root.value);
+        let same = |other: &Root| {
+            let near = match (at, numeric::value(&other.value)) {
+                (Some(a), Some(b)) => (a - b).abs() <= 1e-9 * b.abs().max(1.0),
+                _ => false,
+            };
+            near && root.exact
+                && other.exact
+                && simplify(&node::add(vec![root.value.clone(), node::neg(other.value.clone())]))
+                    .is_ok_and(|d| d.is_zero())
+        };
+        if !out.iter().any(same) {
+            out.push(root);
+        }
+    }
+    out
 }
 
 /// De eksakte nullpunktene i `range` når de svarer til de numeriske `roots` ett for ett; ellers

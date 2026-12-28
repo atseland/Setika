@@ -98,11 +98,13 @@ impl Session {
         let shown = self.cas_rows();
         let more: Vec<Vec<String>> =
             shown.iter().map(|r| r.result.iter().skip(1).map(marked_line).collect()).collect();
+        let rounded: Vec<bool> =
+            shown.iter().map(|r| r.result.first().is_some_and(lacks_mark)).collect();
         let (marks, subtasks): (Vec<Option<Message>>, Vec<Option<String>>) =
             shown.into_iter().map(|r| (r.from_figure.map(Message::from), r.subtask)).unzip();
         let document = self.to_task()?;
         let rows = &crate::storage::document::content(&document, self.selected_surface()).cas_rows;
-        Ok(export_cas_rows_markdown(rows, &more, &marks, &subtasks, self.language))
+        Ok(export_cas_rows_markdown(rows, &rounded, &more, &marks, &subtasks, self.language))
     }
 
     /// Objektene på den valgte flaten som CSV.
@@ -114,14 +116,15 @@ impl Session {
     }
 }
 
+/// Er svarlinja avrundet uten at `≈` står i selve teksten (`x ≈ 1.414`)?
+fn lacks_mark(line: &ResultLine) -> bool {
+    line.shown_approximate() && !line.value.text.contains(" ≈ ")
+}
+
 /// Svarlinja med `≈` når den er avrundet, som i raden: `0.693` alene ville sett eksakt ut (D374).
 fn marked_line(line: &ResultLine) -> String {
     let text = &line.value.text;
-    if line.shown_approximate() && !text.contains(" ≈ ") {
-        format!("≈ {text}")
-    } else {
-        text.clone()
-    }
+    if lacks_mark(line) { format!("≈ {text}") } else { text.clone() }
 }
 
 fn graphic_pdf(bytes: &[u8], summary: &str) -> Option<Vec<u8>> {

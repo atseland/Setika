@@ -301,3 +301,46 @@ fn the_markdown_export_marks_rounded_lines() {
     assert!(text.contains("| ln(2)<br>≈ 0.693 |"), "{text}");
     assert!(text.contains("| A = (ln(2), 0)<br>A ≈ (0.693, 0) |"), "{text}");
 }
+
+/// #206: samme løsning fra to faktorer står én gang, så punktene sier alt svaret sier.
+#[test]
+fn a_solution_shared_by_two_factors_is_shown_once() {
+    for f in ["sqrt(x)*sin(x)", "x*sin(x)"] {
+        assert_eq!(
+            answer(&format!("f(x) := {f}, 0 <= x <= 10"), "Nullpunkt(f)"),
+            ["A = (0, 0)", "B = (π, 0)", "C = (2*π, 0)", "D = (3*π, 0)"],
+            "{f}"
+        );
+    }
+    // To ekte løsninger tett sammen er fortsatt to.
+    let near = answer("f(x) := (x-1)*(x-1-1/10^6), 0 <= x <= 10", "Nullpunkt(f)");
+    assert_eq!(near.iter().filter(|l| l.contains(" = ")).count(), 2, "{near:?}");
+}
+
+/// #206: navnet eleven ga, står på første linje også når raden ga flere punkter.
+#[test]
+fn the_first_of_several_points_has_the_name_from_the_row() {
+    let mut s = Session::new();
+    s.set_surface(setika_api::SurfaceKind::Space);
+    for text in ["A = (0, 0, 0)", "B = (1, 0, 0)", "K = Kule(A, 3)", "g = Linje(A, B)"] {
+        put(&mut s, text);
+    }
+    let row = put(&mut s, "P = Skjæring(K, g)");
+    assert_eq!(lines(&row), ["P = (-3, 0, 0)", "C = (3, 0, 0)"]);
+    assert_eq!(row.output.as_ref().unwrap().text, "P = (-3, 0, 0)");
+}
+
+/// #206: ≈ står også på første linje i Markdown-eksporten når svaret bare er avrundet.
+#[test]
+fn the_markdown_export_marks_a_rounded_first_line() {
+    let mut s = Session::new();
+    s.cas_eval(1, "2/3", CasMode::Numeric);
+    put(&mut s, "f(x) := x + e^x");
+    put(&mut s, "Nullpunkt(f)");
+    put(&mut s, "4/2");
+    let text = s.export_markdown().unwrap();
+    assert!(text.contains("| ≈ 0.667 |"), "{text}");
+    // Et navngitt punkt har tegnet i linja selv, og et eksakt svar har ikke noe tegn.
+    assert!(text.contains("| A ≈ (-0.567, 0) |"), "{text}");
+    assert!(text.contains("| 2 |") && !text.contains("≈ 2 |"), "{text}");
+}
