@@ -76,6 +76,7 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | D384 | 2026-12-28 | Slettes raden som definerer et tall (`a := 2`), blir en funksjon under som bruker tallet, stående: `f(x) := a*x^2` går fra `2*x^2` til `a*x^2` med a udefinert, og grafen forsvinner fra grafikken. Rader som er laget med et verktøy på tallet, blir også stående. | samtalen 2026-12-28; samtalen 2026-12-28; issue #127 |  |
 | D389 | 2026-12-28 | `Variasjonsbreidd` godtas på nynorsk, som `Antal`. `Variasjonsbredde` skrives til Excel som verdi, fordi Excel ikke har en slik funksjon. | samtalen 2026-12-28; issue #57 |  |
 | D390 | 2026-12-28 | Kan ikke motoren avgjøre om et punkt er et terrassepunkt, gir den `cas.terraceUndecided`, også når punktet er et. | samtalen 2026-12-28; issue #205 |  |
+| D395 | 2026-12-28 | Kan ikke motoren avgjøre rekkefølgen i en liste, gir den `list.orderUndecided`. Verdier med logaritmer, trigonometri, π eller e regnes som like når svært mange sifre er like, også når likheten ikke er bevist. | samtalen 2026-12-28; issue #209 |  |
 | D54 | 2026-12-07 | Delte navn som er samme begrep på ulike objekter (`Tangent`, `Nullpunkt`, `Vektor`, `Avstand`), beholdes. | docs/inntasting.md:59 |  |
 | D55 | 2026-12-07 | Likningssett med parameter: `Løs` gir generelt svar og unntakstilfeller i `når`-form (`når a ≠ −1`, `{} når a = −1`), nullrader gir `{} når a ≠ 2` osv. («ja for nå»). | docs/inntasting.md:126-127 |  |
 | D56 | 2026-12-07 | Fri ukjent vises uttrykt ved den andre ukjente (`x = 2 − y`), ikke med ny parameter t. | docs/inntasting.md:128 |  |
@@ -158,6 +159,8 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | D118 | ? | O1: hint «Komma skiller tall» ved statistikk og summering. | e6019582:docs/review/2026-12-14/visuell-eval.md:71 |  |
 | D387 | 2026-12-22 | Når eleven skriver `(` i CAS-feltet, setter feltet inn den lukkende parentesen med markøren mellom, også etter kommandonavn. Klikker eleven så på et svar, havner det inni parentesen: `2*(x+1)`. `2*` og et klikk setter inn uten parenteser, som i dag (D342). `)` går forbi den parentesen som alt står der, i en eksponent også ut av eksponenten. ⌫ i et tomt par fjerner begge. Markert innhold får parentes rundt seg. Står det innhold rett til høyre, settes bare `(` inn. | samtalen 2026-12-28; samtalen 2026-12-22; issue #47 |  |
 | D388 | 2026-12-28 | I en indeks (`x_ma`) kommer ingen forslagsliste; der skriver eleven et navn. Raden får ingen rett-knapp for `Løs` med manglende ukjent når den har `$n`. | samtalen 2026-12-28; issue #155, #54 |  |
+| D393 | 2026-12-28 | Feiler en rad etter at eleven har skrevet videre, går raden tilbake i feltet med feilen etter en kort pause i skrivingen. Det som ble skrevet etterpå, er skjult som utkast til raden er rettet eller tømt. Rader sendt etter den som feilet, sendes på nytt med Enter. | samtalen 2026-12-28; issue #211 |  |
+| D394 | 2026-12-28 | ⌘X på et uttrykk som nettopp er sendt, kopierer det og fjerner det ikke. | samtalen 2026-12-28; issue #211 |  |
 
 ### Grafikk 2D/3D
 
