@@ -22,11 +22,14 @@ import { deleteEmptyPair, typeParen } from "../../cas/parens";
 /** Taster som bare holdes nede sammen med andre, og ikke er et tegn. */
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
 
-/** Er tasten et tegn eller en sletting, så feltets innhold endres? Snarveier er det ikke. */
+/**
+ * Er tasten et tegn, en sletting eller angre i feltet, så innholdet endres? Andre snarveier er det
+ * ikke; å lime inn og klippe ut er egne hendelser (`paste`, `cut`).
+ */
 const writes = (event: KeyboardEvent) =>
-  !event.metaKey &&
-  (!event.ctrlKey || event.getModifierState("AltGraph")) &&
-  (/^.$/u.test(event.key) || ["Dead", "Process", "Backspace", "Delete"].includes(event.key));
+  event.metaKey || (event.ctrlKey && !event.getModifierState("AltGraph"))
+    ? /^[zy]$/i.test(event.key)
+    : /^.$/u.test(event.key) || ["Dead", "Process", "Backspace", "Delete"].includes(event.key);
 
 /** LaTeX eleven har skrevet, og teksten den ble (`undefined` til gjøringen er ferdig). */
 export interface Typed {
@@ -367,6 +370,7 @@ export default function MathField(props: {
       element.addEventListener("focus", () => props.onFocus?.());
       element.addEventListener("blur", (event) => props.onBlur?.(event));
       element.addEventListener("paste", (event) => paste(element, event), { capture: true });
+      element.addEventListener("cut", (event) => cut(element, event), { capture: true });
       setField(() => element);
       if (!resume(element, props.value)) void load(element, props.value);
       if (props.autofocus) element.focus();
@@ -376,20 +380,48 @@ export default function MathField(props: {
     else void loadMathlive().then(create);
   });
 
-  /** Ren tekst som limes inn, leses av motoren med vanlig regnerekkefølge (brukerens valg e). */
+  /** Send utklippstavlen i `event` til feltets MathLive som en egen hendelse. */
+  const passOn = (type: "copy" | "paste", to: CasMathField, { clipboardData }: ClipboardEvent) =>
+    ariaField(to)?.dispatchEvent(
+      new ClipboardEvent(type, { clipboardData, bubbles: true, cancelable: true, composed: true }),
+    );
+
+  /**
+   * Ren tekst som limes inn, leses av motoren med vanlig regnerekkefølge (brukerens valg e). En
+   * formel fra et mattefelt setter MathLive inn selv. Er raden sendt, går begge til neste rad (#211).
+   */
   function paste(element: CasMathField, event: ClipboardEvent) {
     const text = event.clipboardData?.getData("text/plain");
-    if (!text || event.clipboardData?.types.includes("application/x-latex")) return;
+    const formula = event.clipboardData?.types.includes("application/x-latex");
+    if (!text && !formula) return;
+    const other = props.beforeTyping?.();
+    if (other) {
+      event.preventDefault();
+      event.stopPropagation();
+      passOn("paste", other, event);
+      return;
+    }
+    if (!text || formula) return;
     event.preventDefault();
     event.stopPropagation();
-    const into = props.beforeTyping?.() ?? element;
-    forgetHop(into);
+    forgetHop(element);
     const done = track();
     void inputToLatex(text)
       .then((latex) =>
-        into.insert(latex ?? asText(text), { format: "latex", selectionMode: "after" }),
+        element.insert(latex ?? asText(text), { format: "latex", selectionMode: "after" }),
       )
       .finally(done);
+  }
+
+  /** Klippes det ut av et uttrykk som er sendt, kopieres det, og feltet går til neste rad (#211). */
+  function cut(element: CasMathField, event: ClipboardEvent) {
+    if (element.selectionIsCollapsed) return;
+    const before = element.value;
+    // Før raden byttes: da er utvalget borte.
+    passOn("copy", element, event);
+    if (!props.beforeTyping?.() && element.value === before) return;
+    event.preventDefault();
+    event.stopPropagation();
   }
 
   // Attributtene følger rad og tilstand; teksten skrives bare inn når den er en annen enn feltets.

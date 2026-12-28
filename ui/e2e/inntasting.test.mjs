@@ -418,6 +418,53 @@ describe("inntasting i CAS-feltet", () => {
   });
 
   it(
+    "Enter henter radene på nytt når hentingen ved oppstart feilet (#211)",
+    slowEngine,
+    async () => {
+      // Dokumentet har en rad fra før, som ikke skal bli skrevet over.
+      await t.type("9+9");
+      const refuse = async (route) => {
+        const { command } = JSON.parse(route.request().postData() ?? "{}");
+        await (["ui_snapshot", "task_list"].includes(command) ? route.abort() : route.fallback());
+      };
+      const alerts = t.page.locator(".toasts [role=alert]");
+      /** Lukk varslene, så det neste som vises, er nytt. */
+      const closeAlerts = async () => {
+        while ((await alerts.count()) > 0) {
+          await alerts.first().getByRole("button", { name: "Lukk" }).click();
+          await t.idle();
+        }
+      };
+      await t.page.route("**/rpc", refuse);
+      try {
+        await t.page.reload();
+        await t.page.waitForFunction(() => document.activeElement?.id === "cas-ny");
+        await alerts.first().waitFor();
+        await t.idle();
+        await closeAlerts();
+        await t.page.locator("#cas-ny").click();
+        await t.page.waitForFunction(() => document.activeElement?.id === "cas-ny");
+        // Motoren svarer fortsatt ikke: eleven får en feil, og det skrevne står.
+        await typeKeys("1+1", "Enter", "2+2", "Enter");
+        await alerts.first().waitFor();
+        await t.until(
+          async () => (await inFocus()) === "1+1",
+          "den første raden får feltet tilbake",
+        );
+      } finally {
+        await t.page.unroute("**/rpc", refuse);
+        t.errors.length = 0;
+      }
+      await typeKeys("Enter");
+      await t.until(async () => (await inputs()).length === 2, "rad 2");
+      assert.deepEqual([await inputs(), await inRow(3)], [["9+9", "1+1"], "2+2"]);
+      await typeKeys("Enter");
+      await t.until(async () => (await inputs()).length === 3, "rad 3");
+      assert.deepEqual(await inputs(), ["9+9", "1+1", "2+2"]);
+    },
+  );
+
+  it(
     "det som skrives etter Enter mens raden regnes, havner i neste rad (#211)",
     slowEngine,
     async () => {
@@ -444,6 +491,104 @@ describe("inntasting i CAS-feltet", () => {
         assert.deepEqual(await inputs(), ["1+1", "(2)*3"], command);
         assert.deepEqual([await activeRow(), await inRow(3)], ["3", "6"], command);
       }
+    },
+  );
+
+  /** Lim inn i feltet eleven står i, med det utklippstavlen har av hver type. */
+  const pasteNow = (types) =>
+    t.page.evaluate((types) => {
+      const data = new DataTransfer();
+      for (const [type, text] of Object.entries(types)) data.setData(type, text);
+      document.activeElement.shadowRoot.activeElement.dispatchEvent(
+        new ClipboardEvent("paste", {
+          clipboardData: data,
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        }),
+      );
+    }, types);
+
+  it(
+    "det som limes inn etter Enter mens raden regnes, havner i neste rad (#211)",
+    slowEngine,
+    async () => {
+      const formula = { "application/x-latex": "\\frac{1}{2}", "text/plain": "\\frac{1}{2}" };
+      for (const [types, want, twice] of [
+        [formula, "1/2", "(1/2)(1/2)"],
+        [{ "application/x-latex": "\\frac{1}{2}" }, "1/2", "(1/2)(1/2)"],
+        [{ "text/plain": "3+3" }, "3+3", "3+33+3"],
+      ]) {
+        // Nederst, og på en lagret rad med en rad under.
+        await t.reset();
+        await t.casOpen();
+        await holdCalls("cas_eval", async () => {
+          await typeKeys("2+2", "Enter");
+          await pasteNow(types);
+        });
+        await t.until(async () => (await inputs()).length === 1, "raden");
+        await typeKeys("Enter");
+        await t.until(async () => (await inputs()).length === 2, "det innlimte");
+        assert.deepEqual(await inputs(), ["2+2", want], JSON.stringify(types));
+        await t.casFocus(1);
+        await typeKeys("End", "3");
+        await t.idle();
+        await holdCalls("cas_eval", async () => {
+          await typeKeys("Enter");
+          await pasteNow(types);
+          assert.equal(await activeRow(), "2");
+        });
+        await typeKeys("Enter");
+        await t.until(async () => (await inputs())[1] !== want, "raden under");
+        assert.deepEqual(await inputs(), ["2+23", twice], JSON.stringify(types));
+      }
+    },
+  );
+
+  it(
+    "klipp ut og angre etter Enter mens raden regnes, rører ikke det sendte (#211)",
+    slowEngine,
+    async () => {
+      const copied = () => t.page.evaluate(() => window.__copied);
+      /** Husk formelen som legges på utklippstavlen. */
+      const keepCopied = () =>
+        t.page.evaluate(() => {
+          const clipboard = DataTransfer.prototype;
+          const own = Object.getOwnPropertyDescriptor(clipboard, "setData").value;
+          clipboard.setData = function (type, text) {
+            if (type === "application/x-latex") window.__copied = text;
+            own.call(this, type, text);
+          };
+        });
+      await t.casOpen();
+      await keepCopied();
+      await holdCalls("cas_eval", async () => {
+        await typeKeys("2+2", "Enter");
+        await t.page.keyboard.press("Shift+ArrowLeft");
+        await t.page.keyboard.press("ControlOrMeta+x");
+        // Som med en motor som svarer straks: raden er sendt, og feltet er neste rad.
+        assert.equal(await inFocus(), "");
+      });
+      await t.until(async () => (await inputs()).length === 1, "raden");
+      assert.deepEqual([await inputs(), await inRow(2), await copied()], [["2+2"], "", "2"]);
+      // Uten Enter klippes det ut som før.
+      await typeKeys("7+8");
+      await t.page.keyboard.press("Shift+ArrowLeft");
+      await t.page.keyboard.press("ControlOrMeta+x");
+      await t.idle();
+      assert.deepEqual([await inRow(2), await copied()], ["7+", "8"]);
+      // Angre i feltet virker som når svaret er kommet: på neste rad, ikke på det sendte.
+      await t.field().fill("3+3");
+      await t.idle();
+      await holdCalls("cas_eval", async () => {
+        await typeKeys("Enter");
+        await t.page.keyboard.press("ControlOrMeta+z");
+        assert.notEqual(await inFocus(), "3+");
+        await t.page.keyboard.press("ControlOrMeta+a");
+        await typeKeys("Backspace", "5");
+      });
+      await t.until(async () => (await inputs()).length === 2, "rad 2");
+      assert.deepEqual([await inputs(), await inRow(3)], [["2+2", "3+3"], "5"]);
     },
   );
 

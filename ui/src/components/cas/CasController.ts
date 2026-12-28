@@ -262,10 +262,8 @@ let claimedFor: number | undefined;
 const forgetListed = () => (listed = deleted = undefined);
 onNewDocument(forgetListed);
 onSurfaceChange(forgetListed);
+/** Er radene dokumentet kom med, kjent? Før det kan en inntasting treffe en av dem. */
 let started = false;
-let rowsKnown = () => {};
-/** Ferdig når radene dokumentet kom med, er kjent. Før det kan en inntasting treffe en av dem. */
-const firstRows = new Promise<void>((resolve) => (rowsKnown = resolve));
 // Utkastene følger raden de hører til, i oppgaven og på flaten radene er listet for.
 beforeRows((rows, { task, surface }) => {
   const before = listed?.task === task ? listed.rows : undefined;
@@ -279,7 +277,6 @@ beforeRows((rows, { task, surface }) => {
   if (first) {
     adoptEarly(task, surface, rows.length);
     if (rows.length > 0) shiftListeners.forEach((tell) => tell({ at: 0, delta: rows.length }));
-    rowsKnown();
     return;
   }
   if (!before || before === rows) return;
@@ -491,9 +488,15 @@ export function createCasController(): CasCtx {
     const op: Operation = { row, gone: false, composed: false, sent: false, ...about };
     waiting.add(op);
     return evaluations(async () => {
-      if (!started) await firstRows;
+      // Radene kommer ved oppstart. Feilet den hentingen, prøves den igjen her, og ved neste Enter.
+      if (!started && !op.gone) await refresh();
       flush();
-      return op.gone ? undefined : task(op);
+      if (op.gone) return undefined;
+      if (started) return task(op);
+      // `refresh` har sagt fra om feilen; det skrevne står, for radnummeret er ikke kjent.
+      op.sent = false;
+      if (op.composed) void stop(op);
+      return undefined;
     }).finally(() => {
       waiting.delete(op);
       // Alle radene over feltet nederst finnes nå.
