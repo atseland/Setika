@@ -304,6 +304,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
               value={text(row)}
               known={{ text: slot().input, latex: slot().inputLatex || null }}
               typed={ctx.typedAt(() => row)}
+              beforeTyping={() => ctx.beforeTyping(row)}
               onInput={(value, at) => setDraft(at, value)}
               onUnreadable={(error, latex, at) => setUnreadable(at, error, latex)}
               onFocus={() => {

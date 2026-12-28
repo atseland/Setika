@@ -11,6 +11,8 @@ export interface CasMathField extends MathfieldElement {
   text: string;
   /** Ferdig når feltet viser teksten som matte. */
   setText: (text: string) => Promise<void>;
+  /** Feltet det eleven skriver nå, hører til: dette, eller neste rads når Enter venter på svaret. */
+  typingField: () => CasMathField;
 }
 
 export const isMathField = (node: unknown): node is CasMathField =>

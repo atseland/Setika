@@ -7,7 +7,7 @@ import { openHelp } from "../../cas/help";
 import { t } from "../../i18n";
 import KeyboardToggle from "./KeyboardToggle";
 import MathField, { type TypedAt } from "./MathField";
-import { isMathField } from "../../cas/field";
+import { isMathField, type CasMathField } from "../../cas/field";
 import { Glyph } from "../common/Icon";
 
 export default function Komponist(props: {
@@ -25,6 +25,8 @@ export default function Komponist(props: {
   onUnreadable?: (error: unknown, latex: string | undefined, row: number) => void;
   /** Der det eleven sist skrev på raden, står (se `TypedAt`). */
   typed?: TypedAt;
+  /** Se `MathField`. */
+  beforeTyping?: () => CasMathField | undefined;
   onSubmit: () => void;
   /** Navnet på sendeknappen, med tasten: «Legg til (Enter)». */
   send: string;
@@ -74,6 +76,7 @@ export default function Komponist(props: {
             value={props.value}
             known={props.known}
             typed={props.typed}
+            beforeTyping={() => props.beforeTyping?.()}
             onInput={(value, row) => props.onInput(value, row)}
             onUnreadable={(error, latex, row) => props.onUnreadable?.(error, latex, row)}
             onKeyDown={(event) => props.onKeyDown?.(event)}

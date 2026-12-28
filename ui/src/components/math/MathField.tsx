@@ -22,14 +22,11 @@ import { deleteEmptyPair, typeParen } from "../../cas/parens";
 /** Taster som bare holdes nede sammen med andre, og ikke er et tegn. */
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
 
-/** Gjøringer fra LaTeX til tekst som ikke er ferdige. Enter venter på dem (`conversionsDone`). */
-const converting = new Set<Promise<unknown>>();
-
-/** Ferdig når feltenes tekst er oppdatert etter det som sist ble skrevet. */
-export async function conversionsDone() {
-  while (converting.size > 0) await Promise.allSettled([...converting]);
-}
-export const converts = () => converting.size > 0;
+/** Er tasten et tegn eller en sletting, så feltets innhold endres? Snarveier er det ikke. */
+const writes = (event: KeyboardEvent) =>
+  !event.metaKey &&
+  (!event.ctrlKey || event.getModifierState("AltGraph")) &&
+  (/^.$/u.test(event.key) || ["Dead", "Process", "Backspace", "Delete"].includes(event.key));
 
 /** LaTeX eleven har skrevet, og teksten den ble (`undefined` til gjøringen er ferdig). */
 export interface Typed {
@@ -37,6 +34,10 @@ export interface Typed {
   /** Teksten feltet sto med før. */
   before?: string;
   text?: string;
+  /** Gjøringen, til den er ferdig. Enter venter på den. */
+  pending?: Promise<void>;
+  /** LaTeX-en kunne ikke leses. */
+  failed?: unknown;
 }
 
 /**
@@ -73,6 +74,8 @@ export default function MathField(props: {
   onUnreadable?: (error: unknown, latex: string | undefined, row: number) => void;
   /** Der det eleven sist skrev på raden, står når feltet kan byttes ut (loggen). Ellers i feltet. */
   typed?: TypedAt;
+  /** Kalles før eleven endrer feltet. Gir feltet endringen hører til når det er et annet enn dette. */
+  beforeTyping?: () => CasMathField | undefined;
   onKeyDown?: (event: KeyboardEvent) => void;
   onFocus?: () => void;
   onBlur?: (event: FocusEvent) => void;
@@ -152,28 +155,40 @@ export default function MathField(props: {
     // En tom grense i definisjonsmengden betyr en ensidig grense (E47).
     const work = latexToInput(oneSided(latex)).then(
       (text) => {
+        mine.text = text;
         const row = typed.rowOf(mine);
         if (row === undefined) return;
-        mine.text = text;
-        shown = text;
-        element.text = text;
+        // Feltet kan ha fått en annen rad imens.
+        if (showing === mine) {
+          shown = text;
+          element.text = text;
+        }
         props.onUnreadable?.(undefined, undefined, row);
         props.onInput(text, row);
       },
       (error: unknown) => {
+        mine.failed = error;
         const row = typed.rowOf(mine);
         if (row !== undefined) props.onUnreadable?.(error, latex, row);
       },
     );
-    converting.add(work);
-    void work.finally(() => {
-      converting.delete(work);
+    mine.pending = work.finally(() => {
+      mine.pending = undefined;
       done();
     });
   }
 
   function keys(element: CasMathField, event: KeyboardEvent) {
     if (event.isComposing) return;
+    const other = writes(event) ? props.beforeTyping?.() : undefined;
+    if (other) {
+      // Fokuset står i det andre feltet nå, så nettleseren skriver tegnet der. Feltets egne taster
+      // (parenteser, brøk, sletting) må det få selv.
+      const copy = new KeyboardEvent("keydown", event);
+      event.stopPropagation();
+      if (!(ariaField(other)?.dispatchEvent(copy) ?? true)) event.preventDefault();
+      return;
+    }
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
     // Opp og ned flytter i brøken; først når MathLive ikke kommer videre, byttes rad (`move-out`).
     if ((event.key === "ArrowUp" || event.key === "ArrowDown") && plain) return;
@@ -289,6 +304,8 @@ export default function MathField(props: {
         props.onInput(text, props.row);
         return load(element, text);
       };
+      // oxlint-disable-next-line solid/reactivity -- en hendelse fra skjermtastaturet
+      element.typingField = () => props.beforeTyping?.() ?? element;
       element.addEventListener("input", () => changed(element));
       speakValue = speakFieldValue(element, convertLatexToSpeakableText);
       // Et klikk eller fokus bort: et siffer etterpå står der det skrives (#60).
@@ -365,11 +382,12 @@ export default function MathField(props: {
     if (!text || event.clipboardData?.types.includes("application/x-latex")) return;
     event.preventDefault();
     event.stopPropagation();
-    forgetHop(element);
+    const into = props.beforeTyping?.() ?? element;
+    forgetHop(into);
     const done = track();
     void inputToLatex(text)
       .then((latex) =>
-        element.insert(latex ?? asText(text), { format: "latex", selectionMode: "after" }),
+        into.insert(latex ?? asText(text), { format: "latex", selectionMode: "after" }),
       )
       .finally(done);
   }

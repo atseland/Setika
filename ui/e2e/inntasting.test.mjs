@@ -357,6 +357,237 @@ describe("inntasting i CAS-feltet", () => {
     assert.deepEqual(await inputs(), ["2+2"]);
   });
 
+  /** Holder igjen alle kall til `command` mens `run` går, så motoren er treg. */
+  const holdCalls = async (command, run) => {
+    let release;
+    const gate = new Promise((done) => (release = done));
+    const hold = async (route) => {
+      if (JSON.parse(route.request().postData() ?? "{}").command === command) await gate;
+      await route.fallback();
+    };
+    await t.page.route("**/rpc", hold);
+    try {
+      await run();
+    } finally {
+      release();
+      await t.idle();
+      await t.page.unroute("**/rpc", hold);
+    }
+  };
+  const typeKeys = async (...keys) => {
+    for (const key of keys)
+      await (NAMED.has(key) ? t.page.keyboard.press(key) : t.page.keyboard.type(key));
+  };
+  /** Det feltet eleven står i, viser nå, uten å vente på motoren. */
+  const inFocus = async () =>
+    plain(await t.page.evaluate(() => document.activeElement.value ?? "")).replaceAll(
+      "\\cdot",
+      "*",
+    );
+  const slowEngine = { skip: webSkip("holder igjen kallet til testserveren") };
+
+  it("det som skrives etter Enter før motoren er lastet, havner i neste rad (#211)", async () => {
+    // Dokumentet har en rad fra før, som ikke skal bli skrevet over.
+    await t.type("9+9");
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    const hold = async (route) => {
+      await held;
+      await route.fallback();
+    };
+    await t.page.route("**/rpc", hold);
+    await t.page.route(/\.wasm$/, hold);
+    try {
+      await t.page.reload();
+      await t.page.waitForFunction(() => document.activeElement?.id === "cas-ny");
+      await typeKeys("1+1", "Enter");
+      // Det sendte står til eleven skriver videre.
+      assert.equal(await inFocus(), "1+1");
+      await typeKeys("2+2", "Enter", "3+3", "Enter", "4+4");
+      assert.equal(await inFocus(), "4+4");
+    } finally {
+      release();
+      await t.page.unrouteAll({ behavior: "wait" });
+    }
+    await t.until(async () => (await inputs()).length === 4, "tre rader til");
+    assert.deepEqual(await inputs(), ["9+9", "1+1", "2+2", "3+3"]);
+    assert.deepEqual([await activeRow(), await inRow(5)], ["5", "4+4"]);
+    await typeKeys("Enter");
+    await t.until(async () => (await inputs()).length === 5, "rad 5");
+    assert.deepEqual([(await inputs())[4], await inRow(6)], ["4+4", ""]);
+  });
+
+  it(
+    "det som skrives etter Enter mens raden regnes, havner i neste rad (#211)",
+    slowEngine,
+    async () => {
+      await t.casOpen();
+      for (const command of ["cas_eval", "latex_to_input"]) {
+        await t.reset();
+        await t.casOpen();
+        await holdCalls(command, async () => {
+          await typeKeys(
+            "1+1",
+            "Enter",
+            "Enter",
+            "(2",
+            "End",
+            "*3",
+            "Enter",
+            "5",
+            "Backspace",
+            "6",
+          );
+          assert.equal(await inFocus(), "6");
+        });
+        await t.until(async () => (await inputs()).length === 2, "to rader");
+        assert.deepEqual(await inputs(), ["1+1", "(2)*3"], command);
+        assert.deepEqual([await activeRow(), await inRow(3)], ["3", "6"], command);
+      }
+    },
+  );
+
+  it(
+    "Enter på en lagret rad som regnes, flytter det neste tegnet til raden under (#211)",
+    slowEngine,
+    async () => {
+      for (const text of ["1+1", "2+2"]) await t.type(text);
+      await t.casFocus(1);
+      await typeKeys("End", "3");
+      await t.idle();
+      await holdCalls("cas_eval", async () => {
+        await typeKeys("Enter", "4", "Enter", "(", "7");
+        assert.equal(await activeRow(), "3");
+      });
+      await t.until(async () => (await inputs())[1] === "2+24", "begge radene er regnet");
+      assert.deepEqual(await inputs(), ["1+13", "2+24"]);
+      assert.deepEqual([await activeRow(), await inRow(3)], ["3", "(7)"]);
+    },
+  );
+
+  it(
+    "feiler raden, står den med feilen, og det som ble skrevet etterpå, kommer etter den (#211)",
+    slowEngine,
+    async () => {
+      for (const [bad, command] of [
+        ["1+", "cas_eval"],
+        ["1+", "latex_to_input"],
+        ["\\overline{7}", "latex_to_input"],
+      ]) {
+        await t.reset();
+        await t.casOpen();
+        const card = t.page.locator("#cas-error-1");
+        await holdCalls(command, async () => {
+          if (bad.startsWith("\\"))
+            await t.page.evaluate((latex) => document.activeElement.insert(latex), bad);
+          else await typeKeys(bad);
+          await typeKeys("Enter", "2+2", "Enter", "3+3");
+        });
+        await card.waitFor();
+        assert.deepEqual(await inputs(), [], bad);
+        assert.equal(await activeRow(), "1");
+        assert.equal(await inFocus(), bad);
+        // Raden rettes: resten kommer fram etter tur.
+        await t.field().fill("");
+        await typeKeys("1+1", "Enter");
+        await t.until(async () => (await inputs()).length === 1, "rad 1");
+        assert.deepEqual([await activeRow(), await inRow(2)], ["2", "2+2"]);
+        await typeKeys("Enter");
+        await t.until(async () => (await inputs()).length === 2, "rad 2");
+        // En tømt rad slipper den neste fram.
+        assert.equal(await inRow(3), "3+3");
+      }
+    },
+  );
+
+  it(
+    "en rad som feiler mens eleven skriver, får ingen av tegnene, og en tømt rad slipper den neste fram (#211)",
+    slowEngine,
+    async () => {
+      await t.casOpen();
+      await holdCalls("cas_eval", () => typeKeys("1+", "Enter", "2", "+", "2"));
+      assert.equal(await inFocus(), "1+");
+      await holdCalls("cas_eval", async () => {
+        await typeKeys("Enter", "4+4", "Enter", "5");
+      });
+      assert.deepEqual(await inputs(), []);
+      assert.equal(await inFocus(), "1+");
+      await t.field().fill("");
+      await t.idle();
+      for (const want of ["4+4", "5", "2+2"]) {
+        await typeKeys("Enter");
+        await t.idle();
+        assert.equal(await inRow(1), want);
+        await t.field().fill("");
+        await t.idle();
+      }
+    },
+  );
+
+  it(
+    "en kommando for visningen tar ingen rad, og det som skrives etterpå, regnes (#211)",
+    slowEngine,
+    async () => {
+      await t.casOpen();
+      await holdCalls("latex_to_input", () => typeKeys("ZoomInn()", "Enter", "1+1", "Enter", "2"));
+      await t.until(async () => (await inputs()).length === 1, "raden etter kommandoen");
+      assert.deepEqual([await inputs(), await activeRow(), await inRow(2)], [["1+1"], "2", "2"]);
+    },
+  );
+
+  it(
+    "et verktøy på en lagret rad lar det eleven skriver nederst, stå under den nye raden (#211)",
+    slowEngine,
+    async () => {
+      await t.type("x-4");
+      const solve = () => t.page.getByRole("button", { name: "Løs", exact: true }).first().click();
+      const writeWhile = async (digit) => {
+        await solve();
+        await t.page.locator("#cas-ny").click();
+        await t.page.waitForFunction(() => document.activeElement?.id === "cas-ny");
+        await typeKeys("End", digit);
+      };
+      await writeIn(2, "7");
+      await t.casFocus(1);
+      await holdCalls("cas_eval", () => writeWhile("8"));
+      await t.until(async () => (await inputs()).length === 2, "den nye raden");
+      assert.deepEqual(await inputs(), ["x-4", "$1=0"]);
+      assert.equal(await inRow(3), "78");
+      // Kallet feiler: ingen ny rad, og teksten står.
+      const refuse = async (route) => {
+        const { command } = JSON.parse(route.request().postData() ?? "{}");
+        await (command === "cas_eval" ? route.abort() : route.fallback());
+      };
+      await t.casFocus(1);
+      await t.page.route("**/rpc", refuse);
+      await writeWhile("9");
+      await t.idle();
+      await t.page.unroute("**/rpc", refuse);
+      t.errors.length = 0;
+      assert.equal((await inputs()).length, 2);
+      assert.equal(await inRow(3), "789");
+    },
+  );
+
+  it("skjermtastaturet skriver også i neste rad etter Enter (#211)", slowEngine, async () => {
+    await t.casOpen();
+    await t.page
+      .locator(".komponist")
+      .getByRole("button", { name: /tastatur/i })
+      .click();
+    const key = (name) =>
+      t.page.locator("[data-keyboard]").getByRole("button", { name, exact: true }).first();
+    await key("7").waitFor();
+    await holdCalls("cas_eval", async () => {
+      await typeKeys("1+1", "Enter");
+      await key("7").click();
+      await key("8").click();
+      assert.equal(await inFocus(), "78");
+    });
+    await t.until(async () => (await inputs()).length === 1, "rad 1");
+    assert.deepEqual([(await inputs())[0], await inRow(2)], ["1+1", "78"]);
+  });
+
   it("en parentes lukkes med markøren mellom, og ) går forbi den (#47)", async () => {
     await t.casOpen();
     for (const [keys, want] of [

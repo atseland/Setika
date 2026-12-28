@@ -24,9 +24,9 @@ import { viewCommand } from "../../state/viewstate";
 import { itemAt } from "../../shared/arrays";
 import { documentEpoch, onNewDocument, onSurfaceChange } from "../../state/documentScope";
 import { afterSpaceMove, tabChoice } from "../../state/layout";
-import { EngineFailure, onSurface, canCancel, inWeb } from "../../backend/transport";
-import { conversionsDone, converts, type Typed, type TypedAt } from "../math/MathField";
-import { ariaField, isMathField, withPlaceholders } from "../../cas/field";
+import { EngineFailure, onSurface, canCancel, inWeb, track } from "../../backend/transport";
+import type { Typed, TypedAt } from "../math/MathField";
+import { ariaField, isMathField, withPlaceholders, type CasMathField } from "../../cas/field";
 import { errorText, t, type Key } from "../../i18n";
 import { insert, insertValue, typingField } from "../../cas/keyboard";
 import type { Picked } from "../../cas/answerPick";
@@ -53,11 +53,23 @@ const MORE: CasMode[] = ["simplify", "expand", "derivative"];
 /** Knappene som utfører en kommando; Enter på en slik rad beholder den. */
 const COMMANDS: CasMode[] = ["solve", "simplify", "factor", "expand", "derivative", "integral"];
 
-/** En operasjon på en rad i køen. `gone`: raden er slettet mens operasjonen ventet. */
+/** En operasjon på en rad i køen. */
 interface Operation {
   row: number;
+  /** Raden er slettet mens operasjonen ventet, eller raden over ble ikke noe av (`stop`). */
   gone: boolean;
+  /** Raden skrives nederst i loggen og finnes ikke før motoren har svart. */
+  composed: boolean;
+  /** Enter venter på svaret; det eleven skriver nå, hører til neste rad (`goOn`). */
+  sent: boolean;
+  /** Det eleven hadde skrevet på raden ved Enter. */
+  latex?: string;
+  /** Teksten til en rad som ikke kom fra feltet (`append`). */
+  source?: string;
 }
+
+/** Så lenge må eleven ha latt være å skrive før en rad som feilet, tar feltet tilbake. */
+const PAUSE = 700;
 
 export type RowFailure = SourcedFailure & { row: number };
 /** Hvor en meny åpnes, og for hvilken rad. */
@@ -251,6 +263,9 @@ const forgetListed = () => (listed = deleted = undefined);
 onNewDocument(forgetListed);
 onSurfaceChange(forgetListed);
 let started = false;
+let rowsKnown = () => {};
+/** Ferdig når radene dokumentet kom med, er kjent. Før det kan en inntasting treffe en av dem. */
+const firstRows = new Promise<void>((resolve) => (rowsKnown = resolve));
 // Utkastene følger raden de hører til, i oppgaven og på flaten radene er listet for.
 beforeRows((rows, { task, surface }) => {
   const before = listed?.task === task ? listed.rows : undefined;
@@ -264,6 +279,7 @@ beforeRows((rows, { task, surface }) => {
   if (first) {
     adoptEarly(task, surface, rows.length);
     if (rows.length > 0) shiftListeners.forEach((tell) => tell({ at: 0, delta: rows.length }));
+    rowsKnown();
     return;
   }
   if (!before || before === rows) return;
@@ -315,6 +331,8 @@ export interface CasCtx {
   setUnreadable: (row: number, error: unknown, latex?: string) => void;
   /** Det eleven sist skrev i mattefeltet på rad `row`, se `TypedAt`. */
   typedAt: (row: () => number) => TypedAt;
+  /** Eleven skal til å skrive på rad `row`. Gir feltet tegnet hører til når det er et annet (`goOn`). */
+  beforeTyping: (row: number) => CasMathField | undefined;
   run: (row: number, mode: CasMode, advance: boolean) => void;
   next: (from: number, mode: CasMode) => void;
   /** Regn ut `source` i en ny rad nederst; et uferdig utkast i komponisten blir stående. */
@@ -386,6 +404,15 @@ export function createCasController(): CasCtx {
   const evaluations = serial();
   /** Operasjoner i køen; radnummeret følger raden når rader settes inn over eller tas bort. */
   const waiting = new Set<Operation>();
+  /**
+   * Radnummeret til feltet nederst når eleven har gått videre fra rader motoren ikke har svart på;
+   * de radene finnes ikke i loggen ennå.
+   */
+  const [bottom, setBottom] = createSignal<number>();
+  /** Raden som feilet etter at eleven gikk videre; den får feltet tilbake (`stop`). */
+  let stuck: Operation | undefined;
+  /** Når eleven sist skrev i et felt. */
+  let lastTyped = 0;
   const moveRow = (shift: RowShift) => (row: number) => movedRow(row, shift);
   /** Raden som sist ble lest opp, med svaret den ble lest med (#146). */
   let lastRead: { row: number; answer?: string } | undefined;
@@ -422,6 +449,7 @@ export function createCasController(): CasCtx {
     };
     follows(unreadable);
     follows(typed);
+    setBottom((row) => (row === undefined ? row : (moved(row) ?? shift.at + 1)));
     setActive((row) => (row === undefined ? row : (moved(row) ?? shift.at + 1)));
     setError((failure) => {
       const row = failure && moved(failure.row);
@@ -443,10 +471,101 @@ export function createCasController(): CasCtx {
    * Legg en operasjon på raden i køen; den får radnummeret slik raden står når den kjøres. Er raden
    * slettet før det, gjøres ingenting: nummeret er da en annen rads.
    */
-  function queue<T>(row: number, task: (op: Operation) => Promise<T> | T): Promise<T | undefined> {
-    const op: Operation = { row, gone: false };
+  function queue<T>(
+    row: number,
+    task: (op: Operation) => Promise<T> | T,
+    about: Partial<Operation> = {},
+  ): Promise<T | undefined> {
+    const op: Operation = { row, gone: false, composed: false, sent: false, ...about };
     waiting.add(op);
-    return evaluations(() => (op.gone ? undefined : task(op))).finally(() => waiting.delete(op));
+    return evaluations(async () => {
+      if (!started) await firstRows;
+      flush();
+      return op.gone ? undefined : task(op);
+    }).finally(() => {
+      waiting.delete(op);
+      // Alle radene over feltet nederst finnes nå.
+      if (!stuck && ![...waiting].some((other) => other.composed)) setBottom(undefined);
+    });
+  }
+
+  /** Raden `row` med Enter på vei, om det som står der, er det som ble sendt. */
+  const sentOn = (row: number) =>
+    [...waiting].find(
+      (op) => op.sent && op.row === row && op.latex === typed.get(row)?.typed.latex,
+    );
+
+  /** Står det noe som ikke er sendt, på rad `from` eller under den i feltet nederst? */
+  const heldFrom = (from: number) =>
+    Object.entries(drafts()).some(([row, text]) => Number(row) >= from && text?.trim()) ||
+    [...typed].some(([row, held]) => row >= from && held.typed.latex.trim() !== "");
+
+  /**
+   * Eleven skriver videre etter Enter, før svaret er kommet: gå til neste rad nå, som svaret ellers
+   * ville gjort. Til da står det sendte i feltet. Gir raden eleven står på etterpå.
+   */
+  function goOn(row: number): number {
+    const op = sentOn(row);
+    if (!op) return row;
+    op.sent = false;
+    if (row !== composer()) {
+      focusRow(row + 1, true);
+      return current();
+    }
+    toRow(row + 1);
+    return row + 1;
+  }
+
+  /** La feltet nederst være rad `row`, tomt, før det neste tegnet kommer. */
+  function toRow(row: number) {
+    // Et utkast som venter der, skal ikke stå foran det eleven skriver nå.
+    if (heldFrom(row)) moveAll({ at: row - 1, delta: 1 });
+    setBottom(row);
+    setActive(undefined);
+    flush();
+  }
+
+  function beforeTyping(row: number): CasMathField | undefined {
+    lastTyped = Date.now();
+    const at = goOn(row);
+    // Raden som ble valgt i feltet nederst (`append`), er ikke den eleven skriver på.
+    if (at === composer()) setActive(undefined);
+    if (at === row) return undefined;
+    const field = list?.parentElement?.querySelector(`[data-cas-row="${at}"]`);
+    return isMathField(field) ? field : undefined;
+  }
+
+  /** Raden `op` ble ikke til noe (tom, eller en kommando for visningen): radene under rykker opp. */
+  const dropSlot = (op: Operation) => moveAll({ at: op.row - 1, delta: -1 });
+
+  /**
+   * Raden nederst feilet. Har eleven gått videre, får raden feltet tilbake med feilen når eleven har
+   * en pause i skrivingen, så ingen tegn havner i den. Det som ble skrevet etterpå, regnes ikke ut,
+   * men står som utkast på radene under og kommer fram når raden er rettet.
+   */
+  async function stop(op: Operation) {
+    for (const later of waiting) {
+      if (later === op || !later.composed || later.row <= op.row) continue;
+      if (later.source !== undefined && !later.gone) setDraft(later.row, later.source);
+      later.gone = true;
+      later.sent = false;
+    }
+    if (untrack(bottom) === undefined) return;
+    stuck = op;
+    const done = track();
+    while (stuck === op && onScreen() && current() === composer()) {
+      const left = lastTyped + PAUSE - Date.now();
+      if (left <= 0) break;
+      await new Promise((resolve) => setTimeout(resolve, left));
+    }
+    if (stuck === op) backToStuck();
+    done();
+  }
+
+  function backToStuck() {
+    stuck = undefined;
+    setBottom(undefined);
+    flush();
   }
 
   /** Flytt alt som hører til radnumrene på denne flaten: utkastene, det skrevne, køen og menyene. */
@@ -475,7 +594,9 @@ export function createCasController(): CasCtx {
   // Et memo, så det som leser antallet (alle radene, via `current` og `editing`), ikke regnes om når
   // bare innholdet i en rad er endret, som i hvert steg av en draing (E10).
   const count = createMemo(() => casRows().length);
-  const current = () => Math.min(active() ?? count() + 1, count() + 1);
+  /** Radnummeret til feltet nederst. */
+  const composer = createMemo(() => Math.max(count() + 1, bottom() ?? 0));
+  const current = () => Math.min(active() ?? composer(), composer());
   // Lesingen av en rad eleven har forlatt, skal ikke komme etterpå (B29).
   createEffect(current, () => {
     // Lesingen som ble fjernet, hørte eleven aldri; da er det raden før som sist ble lest.
@@ -491,7 +612,8 @@ export function createCasController(): CasCtx {
   };
 
   function focusRow(row: number, now = false) {
-    const at = Math.max(1, Math.min(row, count() + 1));
+    // Rader motoren ikke har svart på, har ikke noe felt ennå.
+    const at = row > count() ? composer() : Math.max(1, row);
     setActive(at);
     // Raden som hadde fokus, slutter å være et mattefelt nå, ikke etter at det nye feltet har fått
     // fokus: MathLive gir fokuset etter en kort pause, og gir opp om det aktive elementet er byttet.
@@ -530,47 +652,111 @@ export function createCasController(): CasCtx {
    * `typed`: teksten når den nettopp er satt som utkast (Solid 2 viser utkastet først etter
    * oppdateringen). Uten den sendes utkastet, når mattefeltet har gjort sin LaTeX om til tekst.
    */
-  function run(row: number, mode: CasMode, advance: boolean, typed?: string) {
-    if (typed === undefined && converts()) {
-      void conversionsDone().then(() => {
-        flush();
-        run(row, mode, advance);
-      });
+  function run(row: number, mode: CasMode, advance: boolean, given?: string) {
+    lastTyped = Date.now();
+    if (stuck && row === composer()) {
+      // Raden over feilet og må ordnes først. Skriver eleven raskt videre, står denne som utkast.
+      if (!advance) return backToStuck();
+      if (heldFrom(row)) toRow(row + 1);
       return;
     }
-    const broken = typed === undefined ? unreadable.get(row) : undefined;
-    if (broken !== undefined) {
-      if (!(broken.reason instanceof EngineFailure)) return fail(broken.reason);
-      // Utkastet er den forrige lesbare teksten, ikke det eleven skrev: kilden er feltets LaTeX,
-      // vist som formel (#102).
-      const { error } = broken.reason;
-      setError({
-        status: "error",
-        ...error,
-        start: 0,
-        end: 0,
-        source: "",
-        latex: broken.latex,
-        row,
-      });
-      return;
+    if (advance && sentOn(row)) {
+      // Enter en gang til før svaret: eleven er på neste rad, og nederst er den tom.
+      if (row === composer()) return;
+      const to = goOn(row);
+      return run(to, mode === enterMode(row) ? enterMode(to) : mode, true);
     }
-    let source = typed ?? text(row);
-    // En knapp på den tomme raden virker på svaret over.
-    if (source.trim() === "" && !advance && row > 1 && row === count() + 1) source = `$${row - 1}`;
-    if (source.trim() === "") return focusRow(row);
+    // Er utkastet nettopp satt, vises det først etter oppdateringen.
+    if (given === undefined) flush();
+    const composed = row === composer();
+    const own = given === undefined ? typed.get(row)?.typed : undefined;
     const born = documentEpoch();
-    const composed = row === count() + 1;
-    if (composed && home === "plane" && viewCommand(source, showWindow)) {
-      setDraft(row, undefined);
-      setError(undefined);
-      return focusRow(row);
+    const about = { composed, sent: advance, latex: typed.get(row)?.typed.latex };
+    if (own?.pending && own.latex.trim() !== "") {
+      // Raden får plassen i køen nå, så det som skrives etterpå, kommer etter den.
+      void queue(
+        row,
+        async (op) => {
+          await own.pending;
+          if (born !== documentEpoch() || op.gone) return;
+          const broken =
+            own.failed === undefined ? undefined : { reason: own.failed, latex: own.latex };
+          if (broken) {
+            op.sent = false;
+            showUnreadable(op.row, broken);
+            return stop(op);
+          }
+          flush();
+          const source = prepare(op.row, own.text ?? "", advance, composed, op);
+          if (source !== undefined) await send(op, source);
+        },
+        about,
+      ).catch(fail);
+      return;
     }
+    const broken = given === undefined ? unreadable.get(row) : undefined;
+    if (broken !== undefined) return showUnreadable(row, broken);
+    const source = prepare(row, given ?? text(row), advance, composed);
+    if (source === undefined) return;
     // En utregning som venter i køen, skal ikke havne i et nytt dokument. Et flatebytte stopper den
     // ikke: kallet går til flaten raden står på, og brukerens inntasting går ikke tapt.
-    void queue(row, (op) =>
-      born === documentEpoch() ? evaluate(op, source, mode, advance, composed) : undefined,
-    ).catch(fail);
+    void queue(row, (op) => (born === documentEpoch() ? send(op, source) : undefined), about).catch(
+      fail,
+    );
+
+    async function send(op: Operation, source: string) {
+      const status = await evaluate(op, source, mode, advance, composed);
+      if (composed && status !== "ok" && !op.gone && born === documentEpoch()) void stop(op);
+    }
+  }
+
+  function showUnreadable(row: number, broken: { reason: unknown; latex?: string }) {
+    if (!(broken.reason instanceof EngineFailure)) return fail(broken.reason);
+    // Utkastet er den forrige lesbare teksten, ikke det eleven skrev: kilden er feltets LaTeX,
+    // vist som formel (#102).
+    const { error } = broken.reason;
+    setError({
+      status: "error",
+      ...error,
+      start: 0,
+      end: 0,
+      source: "",
+      latex: broken.latex,
+      row,
+    });
+  }
+
+  /**
+   * Teksten som skal regnes ut på raden, eller `undefined` når det ikke blir noen rad av den (tom, eller en
+   * kommando for visningen). `op`: raden har ventet i køen, og eleven kan ha gått videre fra den.
+   */
+  function prepare(
+    row: number,
+    text: string,
+    advance: boolean,
+    composed: boolean,
+    op?: Operation,
+  ): string | undefined {
+    const passed = op !== undefined && composed && row < composer();
+    const none = () => {
+      if (op) op.sent = false;
+      if (passed) dropSlot(op);
+      else focusRow(row);
+      return undefined;
+    };
+    if (text.trim() === "") {
+      // En knapp på den tomme raden virker på svaret over.
+      if (!advance && composed && row > 1) return `$${row - 1}`;
+      // Er raden som feilet, tømt, kommer det som ble skrevet etter den, fram i feltet.
+      if (!passed && composed && heldFrom(row + 1)) moveAll({ at: row - 1, delta: -1 });
+      return none();
+    }
+    if (composed && home === "plane" && viewCommand(text, showWindow)) {
+      setDraft(row, undefined);
+      setError(undefined);
+      return none();
+    }
+    return text;
   }
 
   /** Neste steg på en rad: svaret føres videre i en ny rad (`$n`). */
@@ -595,7 +781,7 @@ export function createCasController(): CasCtx {
     void evaluations(async () => {
       if (born !== documentEpoch()) return;
       const row = current();
-      const inComposer = onScreen() && row === count() + 1;
+      const inComposer = onScreen() && row === composer();
       evaluating++;
       const result = await change(onHome(() => api.casAddSubtask(letter))).finally(
         () => evaluating--,
@@ -610,38 +796,31 @@ export function createCasController(): CasCtx {
       // Utkastene og køen hører til panelets flate, også når en annen flate vises nå.
       const shift: RowShift = { at: result.row.row - 1, delta: 1 };
       moveAll(shift);
-      if (onScreen() && (inComposer || refocus)) focusRow(inComposer ? count() + 1 : row);
+      if (onScreen() && (inComposer || refocus)) focusRow(inComposer ? composer() : row);
     }).catch(fail);
   }
 
   function append(source: string, mode: CasMode) {
-    const row = count() + 1;
-    const pending = drafts()[row];
-    const held = pending !== undefined && pending.trim() !== "";
-    if (held) {
-      setDrafts((all) => {
-        const rest = { ...all, [row + 1]: pending };
-        delete rest[row];
-        return rest;
-      });
-    }
+    const row = goOn(composer());
+    // Det som står i feltet nederst, og det som skrives der mens svaret ventes på, hører til raden under.
+    if (heldFrom(row)) moveAll({ at: row - 1, delta: 1 });
+    setBottom(row + 1);
     setActive(row);
     const born = documentEpoch();
-    void queue(row, async (op) => {
-      if (born !== documentEpoch()) return;
-      const status = await evaluate(op, source, mode, false, true);
-      // Feilet raden, får utkastet plassen tilbake (på flaten det hører til), og feilen sies i en beskjed.
-      const now = op.row;
-      if (born !== documentEpoch() || !held || status === "ok") return;
-      const failed = error();
-      setError(undefined);
-      setDrafts((all) => {
-        const rest = { ...all, [now]: pending };
-        delete rest[now + 1];
-        return rest;
-      });
-      if (failed && onScreen()) inform(() => errorText(failed), "error");
-    }).catch(fail);
+    void queue(
+      row,
+      async (op) => {
+        if (born !== documentEpoch()) return;
+        const status = await evaluate(op, source, mode, false, true);
+        if (born !== documentEpoch() || op.gone || status === "ok") return;
+        if (!heldFrom(op.row + 1)) return stop(op);
+        // Feilet raden, får utkastet plassen tilbake (på flaten det hører til), og feilen sies i en beskjed.
+        const failed = error();
+        dropSlot(op);
+        if (failed && onScreen()) inform(() => errorText(failed), "error");
+      },
+      { composed: true, source },
+    ).catch(fail);
   }
 
   /**
@@ -680,6 +859,8 @@ export function createCasController(): CasCtx {
           setSlowRequests((all) => all.filter((n) => n !== request));
         },
       );
+      // Svaret er her: fokuset flyttes under, og det som skrives siden, hører til raden det skrives på.
+      op.sent = false;
       if (!result || born !== documentEpoch() || op.gone) return undefined;
       const row = op.row;
       const here = onScreen();
@@ -692,6 +873,15 @@ export function createCasController(): CasCtx {
         count() > before
       ) {
         moveAll({ at: row, delta: count() - before });
+      } else if (
+        result.status === "ok" &&
+        here &&
+        before !== undefined &&
+        row < (bottom() ?? 0) &&
+        count() - before > 1
+      ) {
+        // Ga raden nederst flere rader, står det eleven har skrevet siden, under dem.
+        moveAll({ at: row, delta: count() - before - 1 });
       }
       // Har brukeren gått videre i mellomtiden, blir markøren stående.
       const stayed = here && current() === row;
@@ -794,7 +984,8 @@ export function createCasController(): CasCtx {
    * fokus, leser inntastingen selv (B15), så kunngjøringen sier bare svaret (V5).
    */
   function step(from: number, to: number) {
-    focusRow(to);
+    // Opp fra feltet nederst går forbi radene motoren ikke har svart på.
+    focusRow(to < from && to > count() && count() > 0 ? count() : to);
     if (current() !== from) void readRow(current(), undefined, false);
   }
 
@@ -939,7 +1130,7 @@ export function createCasController(): CasCtx {
   function askingSliders(row: number): number | undefined {
     const asks = (n: number) => (casRows()[n - 1]?.undefinedNames ?? []).length > 0;
     if (row <= count() && !changed(row) && asks(row)) return row;
-    if (row === count() + 1 && text(row).trim() === "" && asks(row - 1)) return row - 1;
+    if (row === composer() && text(row).trim() === "" && asks(row - 1)) return row - 1;
     return undefined;
   }
 
@@ -997,7 +1188,7 @@ export function createCasController(): CasCtx {
 
   function reference(row: number, copy: boolean) {
     const text = `${copy ? "#" : "$"}${row}`;
-    focusRow(current() > row ? current() : count() + 1);
+    focusRow(current() > row ? current() : composer());
     insert(text);
   }
 
@@ -1011,10 +1202,10 @@ export function createCasController(): CasCtx {
     if (own) return insertValue(value.text, field);
     // Fokus kommer fram først ved `focusin`; feltet nederst gis direkte som mål (ikke det som
     // sist hadde tastene, f.eks. en formel i tekstsvaret).
-    const row = count() + 1;
+    const row = composer();
     focusRow(row);
-    const bottom = list?.parentElement?.querySelector(`[data-cas-row="${row}"]`);
-    if (isMathField(bottom) || bottom instanceof HTMLInputElement) insertValue(value.text, bottom);
+    const last = list?.parentElement?.querySelector(`[data-cas-row="${row}"]`);
+    if (isMathField(last) || last instanceof HTMLInputElement) insertValue(value.text, last);
   }
 
   let deleting = false;
@@ -1039,7 +1230,7 @@ export function createCasController(): CasCtx {
       const values = { name: report.name, count: others.length, others: others.join(", ") };
       informStep(() => t(key, values), report.revision);
     }
-    focusRow(Math.min(row, count() + 1));
+    focusRow(row);
   }
 
   /**
@@ -1157,7 +1348,7 @@ export function createCasController(): CasCtx {
   }
 
   function fillComposer(value: string) {
-    const row = count() + 1;
+    const row = goOn(composer());
     if (text(row).trim() === "") {
       setDraft(row, value);
       focusRow(row);
@@ -1168,8 +1359,6 @@ export function createCasController(): CasCtx {
     const field = list?.parentElement?.querySelector(`[data-cas-row="${row}"]`);
     if (isMathField(field)) field.insert(withPlaceholders(value, []), { format: "latex" });
   }
-
-  const composer = () => count() + 1;
 
   /**
    * E103: inntastingen får fokus når appen starter og når et dokument er laget eller åpnet, så det
@@ -1213,7 +1402,12 @@ export function createCasController(): CasCtx {
   /** Avbryter ventingen i `claimFocus`. */
   let stopClaim: (() => void) | undefined;
   onCleanup(() => stopClaim?.());
-  createEffect(documentEpoch, (epoch) => {
+  createEffect(documentEpoch, (epoch, before) => {
+    // Radene som ventet, hørte til dokumentet som er byttet ut.
+    if (before !== undefined) {
+      stuck = undefined;
+      setBottom(undefined);
+    }
     const fresh = epoch !== claimedFor;
     claimedFor = epoch;
     claimFocus(fresh);
@@ -1253,6 +1447,7 @@ export function createCasController(): CasCtx {
     setDraft,
     setUnreadable,
     typedAt,
+    beforeTyping,
     run,
     next,
     append,
