@@ -2,7 +2,7 @@
 //! `show_on_enter`), og hva som kan tegnes. Eier ikke hva objektet defineres med (`source`).
 
 use super::above::{Above, locals_for};
-use super::groups::{companions, side_of};
+use super::groups::{companion_number, companions, side_of};
 use super::locals::{Locals, defines};
 use super::object_rows::value_of;
 use super::parse::parse_row;
@@ -227,9 +227,9 @@ pub(crate) fn set_shown_with(
         (false, Some(id)) => {
             let visible = |id| c.get(id).is_some_and(|o| o.style.visible);
             if visible(id) {
-                let hidden = companions(c, rows, id).into_iter().enumerate();
+                let hidden = companions(c, rows, id).into_iter().filter(|o| !visible(*o));
                 rows[row - 1].hidden_companions =
-                    hidden.filter(|&(_, o)| !visible(o)).map(|(i, _)| i).collect();
+                    hidden.filter_map(|o| companion_number(c, id, o)).collect();
             }
             withdraw(c, rows, id)?;
             // Et objekt andre bygger på, står skjult og hører fortsatt til raden: å skjule og vise
@@ -276,10 +276,10 @@ fn show_companions(
     id: ObjectId,
 ) -> Result<(), GeoError> {
     let hidden = std::mem::take(&mut rows[row - 1].hidden_companions);
-    companions(c, rows, id)
-        .into_iter()
-        .enumerate()
-        .try_for_each(|(i, o)| c.set_visible(o, !hidden.contains(&i)))
+    companions(c, rows, id).into_iter().try_for_each(|o| {
+        let chosen = companion_number(c, id, o).is_some_and(|n| hidden.contains(&n));
+        c.set_visible(o, !chosen)
+    })
 }
 
 /// Oppdater objektene til radene fra og med rad `from` (fra 1) etter at radene er endret. Gir en

@@ -2164,6 +2164,64 @@ fn a_point_hidden_by_the_student_stays_hidden_when_the_row_is_shown_again() {
     }
 }
 
+/// #224: siden eleven skjulte, er den samme når mangekanten vises igjen, også når en egen rad
+/// har laget en av de andre sidene mens raden var skjult, og etter lagring.
+#[test]
+fn the_hidden_side_of_a_polygon_is_the_same_side_when_another_row_made_one_of_them() {
+    let ends = |s: &Session, id: u64| {
+        let c = s.construction();
+        let Some(setika_geo::Definition::Segment { a, b }) =
+            c.get(setika_geo::ObjectId(id)).map(|o| &o.definition)
+        else {
+            return String::new();
+        };
+        let mut names = [*a, *b].map(|p| c.get(p).unwrap().name.clone());
+        names.sort();
+        names.concat()
+    };
+    let sides = |s: &Session| -> Vec<(String, bool, u64)> {
+        let mut sides: Vec<_> = s
+            .objects()
+            .into_iter()
+            .filter(|o| o.kind == setika_api::ObjectKind::Segment)
+            .map(|o| (ends(s, o.id), o.visible, o.id))
+            .collect();
+        sides.sort();
+        sides
+    };
+    for hidden in ["AB", "AC", "BC"] {
+        for save in [false, true] {
+            let mut s = crate::common::ten_digits();
+            for (row, text) in
+                ["A = (0, 0)", "B = (4, 0)", "C = (0, 3)", "Mangekant(A, B, C)"].iter().enumerate()
+            {
+                eval(&mut s, row + 1, text);
+            }
+            if !s.cas_rows()[3].shown {
+                shown(&mut s, 4, true);
+            }
+            let side = sides(&s).into_iter().find(|side| side.0 == hidden).unwrap().2;
+            let patch = ObjectPatch { visible: Some(false), ..Default::default() };
+            s.update_objects(&[side], &patch);
+            shown(&mut s, 4, false);
+            eval(&mut s, 5, "Linjestykke(A, B)");
+            if !s.cas_rows()[4].shown {
+                shown(&mut s, 5, true);
+            }
+            if save {
+                let file = s.to_document().unwrap();
+                s = crate::common::ten_digits();
+                s.load_document(&file).unwrap();
+            }
+            shown(&mut s, 4, true);
+            for (name, visible, _) in sides(&s) {
+                // Linjestykket AB har sin egen rad og er synlig.
+                assert_eq!(visible, name != hidden || name == "AB", "{hidden} {save}: {name}");
+            }
+        }
+    }
+}
+
 /// #181: en funksjon under en «Lag glidere»-rad som er udefinert for glidertallene
 /// (`f(1)/f(1) + t` ved a = 0), gir samme svar som med en global glider: definisjonen og radene
 /// som bruker den, gir feilen, ikke et tall der `a/a` er forkortet til 1. Dras glideren videre,
