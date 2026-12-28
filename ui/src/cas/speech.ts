@@ -19,8 +19,9 @@ import { language, LANGUAGES, t, type Language } from "../i18n";
 import { helpApi } from "../backend/helpApi";
 import { objects } from "../state";
 import { localizeLive } from "./liveSpeech";
-import { forSpeech, SRE_OPTIONS } from "./speechMathml";
-import { refreshFieldValue } from "./fieldValue";
+import { speechDocument, SRE_OPTIONS } from "./speechMathml";
+import { liveText, refreshFieldValue } from "./fieldValue";
+import { isMathField } from "./field";
 
 interface Sre {
   setupEngine(options: Record<string, unknown>): Promise<unknown>;
@@ -61,8 +62,14 @@ const facade = {
       );
       const groupExponents = ready !== "en";
       const placeholder = t("a11y.field.empty");
-      const source = forSpeech(mathml, { commands: names, functions, groupExponents, placeholder });
-      // SRE leser ugyldig MathML som nettleserens feilside for XML (#117); da sier feltet ingenting.
+      const source = speechDocument(mathml, {
+        commands: names,
+        functions,
+        groupExponents,
+        placeholder,
+      });
+      // SRE leser ugyldig MathML som nettleserens feilside for XML (#117). All tale fra feltet går
+      // gjennom her, og det er samme dokument som sjekkes og leses, så feilsiden aldri når ut (#156).
       if (!wellFormed(source)) {
         console.warn("SRE.toSpeech: ikke MathML", mathml);
         return "";
@@ -76,8 +83,7 @@ const facade = {
 };
 
 /** MathML som SRE kan lese: XML-parseren gir et feildokument i stedet for å kaste. */
-function wellFormed(mathml: string): boolean {
-  const xml = `<math xmlns="http://www.w3.org/1998/Math/MathML">${mathml}</math>`;
+function wellFormed(xml: string): boolean {
   const parsed = new DOMParser().parseFromString(xml, "application/xml");
   return parsed.getElementsByTagName("parsererror").length === 0;
 }
@@ -163,13 +169,22 @@ export function startSpeech(mfe: typeof MathfieldElement) {
 
 /**
  * MathLive skriver `aria-live`-teksten rett etter `announce`-hendelsen, i samme kall. Mikrooppgaven
- * kjører etter det, og bytter de engelske ordene rundt formelen.
+ * kjører etter det, og bytter ordene rundt formelen.
+ * Skrev MathLive ingenting (talen er tom), tømmes teksten: den gjelder ikke lenger (#156).
  */
 function localizeAnnouncement(event: Event) {
   const host = event.target;
-  if (!(host instanceof HTMLElement) || language() === "en") return;
+  if (!isMathField(host)) return;
+  const live = liveText(host);
+  if (!live) return;
+  const { detail } = event as CustomEvent<{ command?: string } | null>;
+  const before = live.textContent;
   queueMicrotask(() => {
-    const live = host.shadowRoot?.querySelector("[role=status]");
-    if (live?.textContent) live.textContent = localizeLive(live.textContent, t);
+    // Lyden («plonk») og linja (`fieldValue.ts`) skriver aldri noe her.
+    if (!live.textContent || detail?.command === "plonk" || detail?.command === "line") return;
+    live.textContent =
+      live.textContent === before
+        ? ""
+        : localizeLive(live.textContent, t);
   });
 }

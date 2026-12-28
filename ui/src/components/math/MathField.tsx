@@ -6,7 +6,7 @@ import type { MoveOutEvent } from "mathlive";
 import { harden, loadMathlive, mathliveNow } from "../../cas/mathlive";
 import { asText, inputToLatex, latexToInput } from "../../cas/latexBridge";
 import { ariaField, ariaRef, setAria, setAriaRef, type CasMathField } from "../../cas/field";
-import { speakFieldValue } from "../../cas/fieldValue";
+import { clearLive, speakFieldValue } from "../../cas/fieldValue";
 import { track } from "../../backend/transport";
 import { oneSided } from "../../cas/functionDomain";
 import { leaveFractions } from "../../cas/fractionExit";
@@ -107,6 +107,7 @@ export default function MathField(props: {
     // Teksten er satt av programmet, så en lesefeil fra det eleven skrev før, gjelder ikke lenger.
     props.onUnreadable?.(undefined, undefined, props.row);
     element.text = text;
+    clearLive(element);
     // LaTeX-en motoren allerede har for teksten, slik den er når feltet fylles; bare en snarvei
     // forbi omgjøringen, så den spores ikke (S11).
     const cached = untrack(() => props.known);

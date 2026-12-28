@@ -594,6 +594,56 @@ function keyboardTests() {
     await announced(/Rad 2: 2 ganger kvadratroten av 2|Rad 2: 2 kvadratroten av 2/);
   });
 
+  // Ugyldig MathML ga nettleserens XML-feilside som tale. Den stoppes i `speech.ts`, og formelen
+  // leses; gammel tekst står ikke igjen i statusfeltet når feltet får nytt innhold (#156).
+  it("leser ≠ og tomme plasser uten XML-feil, og tømmer statusfeltet for en ny rad (#156)", async () => {
+    const field = t.field();
+    const read = () =>
+      field.evaluate((m) => ({
+        value: m.shadowRoot.querySelector(".ML__keyboard-sink").textContent.replace(/\u200b$/, ""),
+        live: m.shadowRoot.querySelector("[role=status]").textContent,
+      }));
+    await field.click();
+    await field.evaluate((m) => {
+      m.setValue("x\\ne2");
+      m.focus();
+    });
+    let seen;
+    await t
+      .until(async () => {
+        await t.page.keyboard.press("Home");
+        await t.page.keyboard.press("End");
+        seen = await read();
+        return /^x .*lik 2$/.test(seen.value);
+      }, "≠ leses")
+      .catch((error) => {
+        throw new Error(`${error.message}; ${JSON.stringify(seen)}`);
+      });
+    // MathLive har ingen tekst for ≠ alene; da skal ikke forrige tekst bli stående.
+    await t.page.keyboard.press("Home");
+    await t.page.keyboard.press("ArrowRight");
+    assert.match((await read()).live, /^x/);
+    await t.page.keyboard.press("ArrowRight");
+    assert.equal((await read()).live, "");
+    for (const latex of ["\\mathrm{eexp}(\\placeholder{})", "\\frac{2}{\\placeholder{}}"]) {
+      await field.evaluate((m, latex) => m.setValue(latex), latex);
+      for (const key of ["Home", "ArrowRight", "ArrowRight", "End", "ArrowLeft", "Shift+Home"]) {
+        await t.page.keyboard.press(key);
+        const { value, live } = await read();
+        assert.doesNotMatch(`${value} ${live}`, /error|xml|\\/i, `${latex} ${key}`);
+      }
+    }
+    await field.evaluate((m) => m.setText("1 + 1"));
+    await field.click();
+    await t.page.keyboard.press("End");
+    await t.page.keyboard.press("ArrowLeft");
+    assert.notEqual((await read()).live, "");
+    await t.page.keyboard.press("Enter");
+    await t.until(async () => (await t.casRows()).length === 1, "raden");
+    await t.idle();
+    assert.equal((await read()).live, "", "den forrige raden står ikke i statusfeltet");
+  });
+
   // Feltet som får fokus, leser inntastingen selv (B15); kunngjøringen sier radnummeret og svaret
   // (V5), og ingenting når svaret bare gjentar inntastingen.
   it("leser svaret når piltastene går mellom radene", async () => {

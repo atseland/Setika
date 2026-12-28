@@ -35,20 +35,27 @@ export function forSpeech(mathml: string, context: Context): string {
   return groupScripts(callNames(products(filled), context), context.groupExponents);
 }
 
+/** Dokumentet SRE leser: MathML-en rettet, med rot, så bar tekst (`~`) også er gyldig. */
+export const speechDocument = (mathml: string, context: Context) =>
+  `<math xmlns="http://www.w3.org/1998/Math/MathML">${forSpeech(mathml, context)}</math>`;
+
 // MathLive (0.111.4) skriver en tom plass som `?` uten merke, ikke som MathML. Alene er det ikke XML,
 // og SRE leste da nettleserens feilside for XML opp (#117); i en brøk ville den sagt «spørsmålstegn».
 // Et `?` eleven skriver, står alltid i et merke (`<mo>?</mo>`), så bare tekst utenfor merkene byttes.
+// Et mellomrom (`~`) skriver den også uten merke, og SRE feiler på det; det har ingen lyd og går ut.
 const TOKENS = new Set(["mi", "mn", "mo", "ms", "mtext", "annotation"]);
 
 function placeholders(mathml: string, word: string): string {
-  if (!mathml.includes("?")) return mathml;
+  if (!/\?|&nbsp;/.test(mathml)) return mathml;
   const said = `<mtext>${word.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</mtext>`;
   const fill = (nodes: Node[], token: boolean): Node[] =>
     nodes.map((node) =>
       typeof node === "string"
-        ? !token && node.trim() === "?"
-          ? said
-          : node
+        ? token
+          ? node
+          : node.trim() === "?"
+            ? said
+            : node.replaceAll("&nbsp;", " ")
         : { ...node, children: fill(node.children, TOKENS.has(node.name)) },
     );
   return serialize(fill(parse(mathml), false));
@@ -61,9 +68,40 @@ function products(mathml: string): string {
   return entities(mathml).replace(/<mo>(?:&#x2064;|&#8292;|\u2064)<\/mo>/g, "<mo>&#x22C5;</mo>");
 }
 
-// MathLive skriver mellomrom som `&nbsp;`, som XML ikke kjenner; SRE ville lest feilsiden for XML.
+// MathLive skriver noen tegn med navn fra HTML (`&nbsp;`, `&ne;`), som XML ikke kjenner: SRE ville lest
+// feilsiden for XML, eller feltet ville tiet om hele formelen. De fem navnene XML har, står.
+const NAMED: Record<string, string> = {
+  nbsp: "&#xA0;",
+  InvisibleTimes: "&#8290;",
+  ne: "≠",
+  times: "×",
+  divide: "÷",
+  infin: "∞",
+  alpha: "α",
+  beta: "β",
+  gamma: "γ",
+  delta: "δ",
+  zeta: "ζ",
+  eta: "η",
+  theta: "θ",
+  iota: "ι",
+  kappa: "κ",
+  mu: "μ",
+  nu: "ν",
+  xi: "ξ",
+  omicron: "ο",
+  pi: "π",
+  rho: "ρ",
+  sigma: "σ",
+  tau: "τ",
+  upsilon: "υ",
+  chi: "χ",
+  psi: "ψ",
+  omega: "ω",
+  lambda: "λ",
+};
 function entities(mathml: string): string {
-  return mathml.replaceAll("&nbsp;", "&#xA0;");
+  return mathml.replace(/&([A-Za-z]+);/g, (all, name: string) => NAMED[name] ?? all);
 }
 
 // MathLive setter usynlig gangetegn mellom bokstaver og foran en parentes, så SRE ville lest `h(2)`
