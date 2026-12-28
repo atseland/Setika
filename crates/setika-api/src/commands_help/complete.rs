@@ -319,11 +319,11 @@ fn is_finished(word: &str, own: &[Own], field: Field) -> bool {
         &["og", "eller", "ikke", "and", "or", "not", "sann", "usann", "true", "false", "ans"];
     let constant =
         registry::entries().any(|e| e.kind == Kind::Constant && e.all_names().any(|n| n == word));
-    // `ab` med a og b definert er et produkt.
+    // `ab` med a og b definert er et produkt, og `ex` er e ganger x (#155), ikke starten på `exp`.
     let product = word.chars().count() == MIN_WORD
         && word
             .chars()
-            .all(|c| matches!(c, 'x' | 'y') || own.iter().any(|o| o.name.chars().eq([c])));
+            .all(|c| matches!(c, 'x' | 'y' | 'e') || own.iter().any(|o| o.name.chars().eq([c])));
     let cell = {
         let letters = word.chars().take_while(char::is_ascii_uppercase).count();
         (1..=2).contains(&letters)

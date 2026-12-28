@@ -394,7 +394,9 @@ fn own_objects_are_suggested_and_finished_words_left_alone() {
     let own = at_end(&s, "volumfunksjon(", &algebra).signature.unwrap();
     assert_eq!(own.label, "volumfunksjon( <r> )");
     // Enter skal sende inn det som allerede er ferdig skrevet.
-    for text in ["x + pi", "areal1", "ab", "a og", "A1", "b = 2", "Løs(x^2 = 4)", "a + "] {
+    for text in
+        ["x + pi", "areal1", "ab", "ex", "xe", "a og", "A1", "b = 2", "Løs(x^2 = 4)", "a + "]
+    {
         assert!(at_end(&s, text, &algebra).suggestions.is_empty(), "{text}");
     }
     let forced = CompletionContext { force: true, ..algebra };

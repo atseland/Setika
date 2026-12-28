@@ -22,6 +22,10 @@ Løs(x^2 = 4)
 
 Tegnet foran svaret sier hva slags svar det er: `=` foran et eksakt svar, og `→` foran løsninger og definisjoner. Et avrundet svar har `≈` i svaret, for eksempel `≈ 1.414` eller `→ a ≈ 1.235`. Se [Eksakt og tilnærmet svar](eksakt-og-tilnaermet.md).
 
+## Parenteser
+
+Når du skriver `(`, setter feltet inn `)` og lar markøren stå mellom dem. Skriv innholdet, og skriv `)` for å gå ut av parentesen. Trykker du Backspace i en tom parentes, slettes begge tegnene. Markerer du noe og skriver `(`, får det parentes rundt seg. Står markøren rett foran noe du har skrevet, settes bare `(` inn, og du skriver `)` selv der parentesen skal slutte.
+
 ## Bruk et svar videre
 
 Klikk på radnummeret til venstre for å sette inn `$2` for rad 2. `$2` følger svaret hvis du endrer rad 2. `Shift`-klikk setter inn `#2`, som kopierer svaret slik det er nå. Slettes rad 2, står `$2` som du skrev det, og raden sier at raden den viste til, er slettet.

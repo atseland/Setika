@@ -573,33 +573,86 @@ fn scalar_in_xy(e: &Expr) -> bool {
     }
 }
 
-/// Hele inndataen med kallet `x(…)` fra `cas.coordinateOfValue` skrevet som forslaget i feilen
-/// (`x*(…)`), for rett-knappen (G4), eller flaten fra `parse.coordinateName` (D367). Bare kallet byttes; resten står slik eleven skrev det.
-/// `None` når feilen er en annen, eller kallet ikke finnes i teksten slik motoren leste det.
-pub(crate) fn coordinate_correction(input: &str, error: &crate::ErrorDto) -> Option<String> {
-    // D367: `z(x, y) := uttrykk` i rommet blir flaten, hele raden.
-    if error.code == "parse.coordinateName" {
-        return match error.params.get("suggestion") {
-            Some(Param::Text(surface)) => Some(surface.clone()),
-            _ => None,
-        };
-    }
-    if error.code != "cas.coordinateOfValue" {
-        return None;
-    }
-    let (Some(Param::Text(name)), Some(Param::Text(suggestion))) =
-        (error.params.get("name"), error.params.get("suggestion"))
-    else {
-        return None;
+/// Hele inndataen skrevet om etter forslaget i feilen, for rett-knappen: `x(…)` som `x*(…)` (G4),
+/// flaten fra `parse.coordinateName` (D367), eller `Løs` med de ukjente etter semikolon (#54). Bare
+/// kallet byttes; resten står slik eleven skrev det. `None` når feilen er en annen, eller kallet ikke
+/// finnes i teksten slik motoren leste det.
+pub(crate) fn correction(input: &str, error: &crate::ErrorDto) -> Option<String> {
+    let text = |param: &str| match error.params.get(param) {
+        Some(Param::Text(value)) => Some(value.as_str()),
+        _ => None,
     };
-    let word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'';
-    input.match_indices(name.as_str()).find_map(|(at, _)| {
-        if input[..at].chars().next_back().is_some_and(word) {
-            return None;
+    match error.code.as_str() {
+        // D367: `z(x, y) := uttrykk` i rommet blir flaten, hele raden.
+        "parse.coordinateName" => text("suggestion").map(str::to_owned),
+        "cas.coordinateOfValue" => {
+            let (name, suggestion) = (text("name")?, text("suggestion")?);
+            calls(input).find_map(|call| {
+                let inner = &input[call.inner.clone()];
+                let read = setika_expr::parse(&placeholders(inner).0).ok()?;
+                (&input[call.name.clone()] == name
+                    && format!("{name}*({})", setika_expr::to_text(&read)) == suggestion)
+                    .then(|| replaced(input, &call, &format!("{name}*({inner})")))
+            })
         }
-        // Neste tegn kan ha flere byte (`x²`, `x−…`), så sjekk `(` før posisjonen regnes ut.
-        let rest = input[at + name.len()..].trim_start().strip_prefix('(')?;
-        let body = input.len() - rest.len();
+        "cas.solveUnknowns" => {
+            let example = text("example")?;
+            let mut wrong = calls(input).filter(|call| {
+                let read = setika_expr::parse(&input[call.name.start..=call.inner.end]);
+                let Ok(Expr::Call { name, args }) = read else { return false };
+                unknowns_after_comma(&args)
+                    && setika_expr::commands::solve_form(&name, &args).as_deref() == Some(example)
+            });
+            // Har flere kall den samme feilen, sier ikke meldingen hvilket den gjelder.
+            let (Some(call), None) = (wrong.next(), wrong.next()) else { return None };
+            Some(replaced(input, &call, example))
+        }
+        _ => None,
+    }
+}
+
+/// Har kallet til `Løs` en ukjent som kommaledd, og er leddene ellers entydige? Løse ledd ved den
+/// ukjente (`Løs(x^2 = 4, x, 0, 3)`) er et søkeområde bare når de er tall i stigende rekkefølge.
+fn unknowns_after_comma(args: &[Expr]) -> bool {
+    use setika_expr::commands::is_condition;
+    let is_symbol = |e: &Expr| matches!(e, Expr::Symbol(_));
+    let unknown = |e: &Expr| match e {
+        Expr::List(items) | Expr::Tuple(items) => items.iter().all(is_symbol),
+        _ => is_symbol(e),
+    };
+    let (main, options) = Expr::call_groups("", args);
+    let rest = main.get(1..).unwrap_or_default();
+    let bounds: Option<Vec<f64>> = rest
+        .iter()
+        .chain(options.unwrap_or_default())
+        .filter(|e| !unknown(e) && !is_condition(e) && !matches!(e, Expr::Equation { .. }))
+        .map(|e| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok().filter(|v| v.is_finite()))
+        .collect();
+    rest.iter().any(unknown)
+        && bounds.is_some_and(|b| b.is_empty() || matches!(b[..], [lo, hi] if lo < hi))
+}
+
+/// Et kall i inndataen: navnet, og teksten mellom parentesene.
+struct CallSpan {
+    name: std::ops::Range<usize>,
+    inner: std::ops::Range<usize>,
+}
+
+/// Kallene i teksten, `navn(…)` med parentesen lukket, fra venstre.
+fn calls(input: &str) -> impl Iterator<Item = CallSpan> + '_ {
+    let word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'';
+    input.match_indices('(').filter_map(move |(open, _)| {
+        let end = input[..open].trim_end().len();
+        let start = end
+            - input[..end]
+                .chars()
+                .rev()
+                .take_while(|c| word(*c))
+                .map(char::len_utf8)
+                .sum::<usize>();
+        // `2x(…)`: tallet foran er en faktor, ikke en del av navnet.
+        let start = start + input[start..end].find(|c: char| !c.is_ascii_digit())?;
+        let body = open + 1;
         let mut depth = 1;
         let close = input[body..].char_indices().find_map(|(i, c)| {
             match c {
@@ -609,9 +662,10 @@ pub(crate) fn coordinate_correction(input: &str, error: &crate::ErrorDto) -> Opt
             }
             (depth == 0).then_some(body + i)
         })?;
-        let inner = &input[body..close];
-        let read = setika_expr::parse(&placeholders(inner).0).ok()?;
-        (format!("{name}*({})", setika_expr::to_text(&read)) == *suggestion)
-            .then(|| format!("{}{name}*({inner}){}", &input[..at], &input[close + 1..]))
+        Some(CallSpan { name: start..end, inner: body..close })
     })
+}
+
+fn replaced(input: &str, call: &CallSpan, with: &str) -> String {
+    format!("{}{with}{}", &input[..call.name.start], &input[call.inner.end + 1..])
 }

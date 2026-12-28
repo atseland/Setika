@@ -1614,7 +1614,7 @@ pub(super) fn pass(
             correction: outcome
                 .error
                 .as_ref()
-                .and_then(|e| super::parse::coordinate_correction(&saved.input, e)),
+                .and_then(|e| super::parse::correction(&saved.input, e)),
             error: outcome.error,
             note: outcome.note.map(Into::into),
             from_figure,

@@ -1,0 +1,293 @@
+// Tastene i CAS-feltet slik eleven trykker dem, ett og ett: Enter etter en eksponent (#155), raske
+// piltaster (#166) og parentesene feltet lukker (#47). Tastene sendes gjennom nettleseren, aldri limt inn.
+import assert from "node:assert/strict";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { start } from "./harness.mjs";
+
+let t;
+
+const NAMED = new Set(["Enter", "Backspace", "Home", "End", "ArrowLeft", "ArrowRight"]);
+
+describe("inntasting i CAS-feltet", () => {
+  before(async () => (t = await start()), { timeout: 600_000 });
+  after(() => t?.stop());
+  beforeEach(() => t.reset());
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
+
+  const list = () => t.page.getByRole("listbox", { name: "Forslag" });
+  /** LaTeX-en i feltet nederst med `|` ved markøren, uten å endre feltet. */
+  const shape = () =>
+    t.page.evaluate(() => {
+      const el = document.querySelector("#cas-ny");
+      const [value, at] = [el.value, el.position];
+      el.insert("Q", { silenceNotifications: true });
+      const marked = el.value.replace("Q", "|").replaceAll("\\placeholder{}", "□");
+      el.setValue(value, { silenceNotifications: true });
+      el.position = at;
+      return marked
+        .replaceAll(" ", "")
+        .replaceAll("\\left(", "(")
+        .replace(/\\frac(\d)(\d)/g, "\\frac{$1}{$2}");
+    });
+  /** Tøm feltet nederst og trykk tastene; `keys` er tegn, eller navn på taster. */
+  async function press(...keys) {
+    await t.field().fill("");
+    await t.field().focus();
+    // `type` skriver også tegn tastaturet i testen ikke har (ø).
+    for (const key of keys.flat().flatMap((k) => (NAMED.has(k) ? [k] : k.split(""))))
+      await (NAMED.has(key) ? t.page.keyboard.press(key) : t.page.keyboard.type(key));
+    await t.idle();
+  }
+  /** Teksten uten mellomrom, med `*` for gangeprikken feltet viser. */
+  const plain = (text) => text.replace(/\s/g, "").replaceAll("·", "*");
+  const inputs = async () => (await t.casRows()).map((r) => plain(r.input));
+  const activeRow = () =>
+    t.page.evaluate(() => document.activeElement?.closest("[data-cas-row]")?.dataset.casRow);
+
+  it("Enter regner et helt uttrykk, også med markøren i en eksponent, brøk eller indeks (#155)", async () => {
+    await t.casOpen();
+    const cases = [
+      ["k(x):=e^x", "k(x):=e^x"],
+      ["m(x):=x*e^x", "m(x):=x*e^x"],
+      ["n(x):=ex", "n(x):=ex"],
+      [["x_max", "ArrowRight", ":=3"], "x_{max}:=3"],
+      ["2^x", "2^x"],
+      ["e^(2x)", "e^((2x))"],
+      ["1/x", "1/x"],
+      ["2e", "2e"],
+    ];
+    for (const [i, [text, want]] of cases.entries()) {
+      await press(text);
+      await t.page.keyboard.press("Enter");
+      await t.until(async () => (await inputs()).length === i + 1, `rad ${i + 1}`);
+      const row = (await t.casRows())[i];
+      assert.equal(plain(row.input), want);
+      assert.equal(row.error ?? null, null, text);
+    }
+  });
+
+  it("fullføringen virker fortsatt, også i en eksponent og en brøk, og ikke i en indeks (#155)", async () => {
+    await t.casOpen();
+    for (const [text, want] of [
+      ["Nullp", "Nullpunkt(|)"],
+      ["2^sqr", "2^{sqrt(|)}"],
+      ["1/sqr", "\\frac{1}{sqrt(|)}"],
+      ["Løs(Nullp", "Løs(Nullpunkt(|))"],
+    ]) {
+      await press(text);
+      await list().waitFor();
+      await t.page.keyboard.press("Enter");
+      await t.idle();
+      assert.equal(await shape(), want, text);
+    }
+    await press("x_ma");
+    assert.equal(await list().isVisible(), false, "x_ma er starten på et navn");
+  });
+
+  it("to raske piltaster går to rader, og tegn rett etter en piltast går ikke tapt (#166)", async () => {
+    for (const text of ["1+1", "2+2", "3+3", "4+4"]) await t.type(text);
+    for (const [keys, row] of [
+      [["ArrowUp", "ArrowUp"], "3"],
+      [["ArrowUp", "ArrowUp", "ArrowUp"], "2"],
+      [["ArrowUp", "ArrowUp", "ArrowDown"], "4"],
+    ]) {
+      await t.field().focus();
+      await t.idle();
+      // Alle tastene sendes uten å vente på svar imellom.
+      await Promise.all(keys.map((key) => t.page.keyboard.press(key)));
+      await t.idle();
+      assert.equal(await activeRow(), row, keys.join(" "));
+    }
+    await t.field().focus();
+    await t.idle();
+    await Promise.all(
+      ["ArrowUp", "ArrowUp", "*", "5", "Enter"].map((k) => t.page.keyboard.press(k)),
+    );
+    await t.until(async () => (await inputs())[2] === "3+3*5", "tegnene i rad 3");
+    assert.deepEqual(await inputs(), ["1+1", "2+2", "3+3*5", "4+4"]);
+    assert.equal(await t.field().inputValue(), "");
+  });
+
+  it("siste tegn går ikke tapt når en piltast kommer rett etter det (#166)", async () => {
+    for (const text of ["1+1", "2+2"]) await t.type(text);
+    /**
+     * Ekte taster mens tidtakerne i siden er forsinket, som på en opptatt maskin: MathLive sender
+     * `input` fra en tidtaker, og piltasten kommer da alltid før den.
+     */
+    const burst = async (...keys) => {
+      await t.page.evaluate(() => {
+        window.realTimeout = window.setTimeout;
+        window.setTimeout = (run, ms = 0, ...rest) => window.realTimeout(run, ms + 300, ...rest);
+      });
+      for (const key of keys) await t.page.keyboard.press(key);
+      await t.page.evaluate(() => {
+        window.setTimeout = window.realTimeout;
+        return new Promise((done) => window.setTimeout(done, 400));
+      });
+    };
+    // Feltet nederst.
+    await t.field().focus();
+    await t.idle();
+    await burst("7", "ArrowUp");
+    await t.idle();
+    assert.equal(await activeRow(), "2");
+    assert.equal(plain(await t.field().inputValue()), "7");
+    // En lagret rad, opp og ned.
+    await t.page.keyboard.press("End");
+    for (const [key, digit, want] of [
+      ["ArrowUp", "3", "2+23"],
+      ["ArrowDown", "4", "2+234"],
+    ]) {
+      await burst(digit, key);
+      await t.idle();
+      assert.notEqual(await activeRow(), "2");
+      await t.page.keyboard.press(key === "ArrowUp" ? "ArrowDown" : "ArrowUp");
+      await t.idle();
+      assert.equal(await activeRow(), "2");
+      assert.equal(await t.page.evaluate(() => document.activeElement.value), want);
+      await t.page.keyboard.press("End");
+    }
+  });
+
+  it("en parentes lukkes med markøren mellom, og ) går forbi den (#47)", async () => {
+    await t.casOpen();
+    for (const [keys, want] of [
+      [["2*("], "2\\cdot(|)"],
+      [["Løs("], "Løs(|)"],
+      [["2*(x+1)"], "2\\cdot(x+1)|"],
+      [["2*(x+1)*3"], "2\\cdot(x+1)\\cdot3|"],
+      [["((1+2)*3)"], "((1+2)\\cdot3)|"],
+      [["1/("], "\\frac{1}{(|)}"],
+      [["1/(x+1)"], "\\frac{1}{(x+1)|}"],
+      [["f(1/2)"], "f(\\frac{1}{2})|"],
+      [["f(1/2,3)"], "f(\\frac{1}{2},3)|"],
+      [["2^("], "2^{(|)}"],
+      [["5^(11)+2"], "5^{(11)}+2|"],
+      [["2^(f(x))+1"], "2^{(f(x))}+1|"],
+      // Tomt par, også nøstet.
+      [["2*(", "Backspace"], "2\\cdot|"],
+      [["f((", "Backspace"], "f(|)"],
+      [["(x", "Backspace", "Backspace"], "|"],
+      [["(x", "ArrowLeft", "Backspace"], "|x)"],
+      // Innhold til høyre: eleven setter parentes rundt noe som finnes.
+      [["x+1", "Home", "("], "(|x+1"],
+      [["x+1", "Home", "(", "End", ")"], "(x+1)|"],
+      [["x+1)", "Home", "("], "(|x+1)"],
+      [["f(,2)", "Home", "ArrowRight", "ArrowRight", "("], "f((|),2)"],
+      // De andre klammene er som før.
+      [["[1"], "[1|"],
+      [["(1,2)"], "(1,2)|"],
+    ]) {
+      await press(keys);
+      const got = await shape();
+      assert.equal(got, want, keys.join(" "));
+    }
+    // Markert tekst får parentesen rundt seg.
+    await press("x+1");
+    await t.page.keyboard.press("Shift+ArrowLeft");
+    await t.page.keyboard.press("Shift+ArrowLeft");
+    await t.page.keyboard.press("Shift+ArrowLeft");
+    await t.page.keyboard.press("(");
+    assert.equal(await shape(), "(x+1)|");
+  });
+
+  it("angre, innliming, svar i parentesen, punkt og tomt par følger det eleven skrev (#47)", async () => {
+    await t.casOpen();
+    await press("2*(");
+    assert.equal(plain(await t.field().inputValue()), "2*()");
+    await t.page.keyboard.press("ControlOrMeta+z");
+    await t.idle();
+    assert.equal(await shape(), "2\\cdot|");
+
+    // Skjermleseren leser verdien i tastemottakeren.
+    const said = () =>
+      t.page.evaluate(() =>
+        document
+          .querySelector("#cas-ny")
+          .shadowRoot.activeElement.textContent.replace(/\u200b/g, "")
+          .trim(),
+      );
+    await press("2*(x+1");
+    assert.equal(await said(), "2 ganger venstre parentes x pluss 1 høyre parentes");
+
+    // Innlimt tekst får ingen ekstra parentes, heller ikke inni et par eleven har åpnet.
+    const paste = async (text) => {
+      await t.page.evaluate((text) => {
+        const data = new DataTransfer();
+        data.setData("text/plain", text);
+        document.querySelector("#cas-ny").shadowRoot.activeElement.dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData: data,
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+          }),
+        );
+      }, text);
+      await t.idle();
+    };
+    await press("");
+    await paste("2*(x+1)");
+    assert.equal(plain(await t.field().inputValue()), "2(x+1)");
+    await press("3*(");
+    await paste("(x+1)*2");
+    assert.equal(plain(await t.field().inputValue()), "3*((x+1)*2)");
+
+    await press("A:=(1,2)", "Enter");
+    await t.until(async () => (await inputs())[0] === "A:=(1,2)", "punktet");
+    assert.equal((await t.casRows())[0].error ?? null, null);
+    // Uten `)`: raden er likevel hel.
+    await press("Løs(x^2=4", "Enter");
+    await t.until(async () => (await t.casAnswer(2)) === "x = -2 ∨ x = 2", "svaret på rad 2");
+
+    await press("Utvid((x+1)^2)", "Enter");
+    await t.until(async () => (await t.casAnswer(3)) === "x^2 + 2*x + 1", "svaret på rad 3");
+    await press("2*(");
+    await t.casLine(3).locator(".result-answer[data-pickable]").first().click();
+    await t.idle();
+    assert.equal(plain(await t.field().inputValue()), "2*(x^2+2x+1)");
+    // En lagret rad redigeres med de samme reglene.
+    await press("");
+    for (const key of ["ArrowUp", "End", "+", "(", "3", ")", "*", "2", "Enter"])
+      await t.page.keyboard.press(key);
+    await t.until(async () => (await inputs())[2] === "Utvid((x+1)^2)+(3)*2", "endret rad 3");
+    // Et tomt par som sendes, gir motorens egen feil, uten en plassholder i teksten.
+    await press("sin(", "Enter");
+    await t.until(async () => t.inputError().isVisible(), "feilen for sin()");
+    assert.doesNotMatch(await t.field().inputValue(), /placeholder|□/);
+  });
+
+  it("skjermtastaturet lukker parentesen som tastene (#47)", async () => {
+    await t.casOpen();
+    await t.field().fill("");
+    await t.field().focus();
+    await t.page.getByRole("button", { name: "Matematisk tastatur" }).first().click();
+    const key = (name) =>
+      t.page.locator("[data-keyboard]").getByRole("button", { name, exact: true }).click();
+    for (const name of ["2", "·", "("]) await key(name);
+    await t.idle();
+    assert.equal(await shape(), "2\\cdot(|)");
+    for (const name of ["x", ")", "+"]) await key(name);
+    await t.idle();
+    assert.equal(await shape(), "2\\cdot(x)+|");
+  });
+
+  it("«De ukjente skrives etter semikolon» har rett-knapp som regner raden (#54)", async () => {
+    await t.casOpen();
+    for (const [i, [text, fixed, answer]] of [
+      ["Løs(40x+500=900, x)", "Løs(40x + 500 = 900; x)", "x = 10"],
+      ["Løs({x+y=5, x-y=1}, {x, y})", "Løs(x + y = 5, x - y = 1; x, y)", "x = 3, y = 2"],
+    ].entries()) {
+      await t.casType(text);
+      const button = t.casLine(i + 1).getByRole("button", { name: `Mente du ${fixed}?` });
+      await button.click();
+      await t.until(async () => (await t.casAnswer(i + 1)) !== undefined, `svaret på «${fixed}»`);
+      assert.equal(await t.casAnswer(i + 1), answer);
+      assert.equal((await t.casRows())[i].input, fixed);
+      await button.waitFor({ state: "detached" });
+    }
+  });
+});

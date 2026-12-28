@@ -47,12 +47,15 @@ export function inEmptyExponent(caret: number, last: number, at: (offset: number
 
 /**
  * Lukker `)` skrevet ved `caret` parentesen eksponenten startet med? Bare når markøren står sist i
- * eksponenten, og eksponentens første tegn er en `(` som denne `)` går opp med.
+ * eksponenten (eller rett foran `)` som feltet lukket med, #47), og eksponentens første tegn er en `(`
+ * som denne `)` går opp med.
  */
 export function closesExponent(caret: number, last: number, at: (offset: number) => Spot) {
   const exponent = exponentAt(caret, last, at);
-  if (!exponent || exponent.parent !== caret + 1) return false;
+  if (!exponent) return false;
   const depth = at(caret).depth;
+  const end = closedAhead(caret, depth, at) ? caret + 1 : caret;
+  if (exponent.parent !== end + 1) return false;
   if (at(exponent.start + 1).latex !== "(") return false;
   let open = 0;
   for (let o = exponent.start + 1; o <= caret; o++) {
@@ -68,6 +71,12 @@ export function closesExponent(caret: number, last: number, at: (offset: number)
   return open === 1;
 }
 
+/** Står det alt en `)` rett til høyre for markøren, på samme nivå? */
+const closedAhead = (caret: number, depth: number, at: (offset: number) => Spot) => {
+  const right = at(caret + 1);
+  return right.depth === depth && right.latex === ")";
+};
+
 /** Det `typeInExponent` bruker av MathLives felt. */
 type Field = {
   value: string;
@@ -77,6 +86,7 @@ type Field = {
   executeCommand(command: "moveAfterParent" | "deleteBackward"): boolean;
   executeCommand(command: ["typedText", string]): boolean;
   insert(text: string, options: { format: "latex"; selectionMode: "after" }): boolean;
+  dispatchEvent(event: Event): boolean;
 };
 
 /**
@@ -158,7 +168,14 @@ export function typeInExponent(field: Field, key: string): boolean {
     field.executeCommand("moveAfterParent");
     return true;
   };
-  if (key === ")") return closesExponent(caret, field.lastOffset, at) && write();
+  if (key === ")") {
+    if (!closesExponent(caret, field.lastOffset, at)) return false;
+    if (!closedAhead(caret, at(caret).depth, at)) return write();
+    // Parentesen er alt lukket: gå forbi den og ut, uten å skrive en ny.
+    field.executeCommand("moveAfterParent");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  }
   const again = hop?.value === field.value && hop.position === caret;
   if (/^[0-9.]$/.test(key) && again && afterNumberExponent(caret, field.lastOffset, at)) {
     field.position = caret - 1;
