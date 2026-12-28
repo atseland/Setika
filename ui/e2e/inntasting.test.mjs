@@ -425,8 +425,12 @@ describe("inntasting i CAS-feltet", () => {
       await t.type("9+9");
       const refuse = async (route) => {
         const { command } = JSON.parse(route.request().postData() ?? "{}");
-        await (["ui_snapshot", "task_list"].includes(command) ? route.abort() : route.fallback());
+        if (!["ui_snapshot", "task_list"].includes(command)) return route.fallback();
+        await held;
+        await route.abort();
       };
+      /** Hentingen feiler først når denne er ferdig. */
+      let held;
       const alerts = t.page.locator(".toasts [role=alert]");
       /** Lukk varslene, så det neste som vises, er nytt. */
       const closeAlerts = async () => {
@@ -445,8 +449,15 @@ describe("inntasting i CAS-feltet", () => {
         await t.page.locator("#cas-ny").click();
         await t.page.waitForFunction(() => document.activeElement?.id === "cas-ny");
         // Motoren svarer fortsatt ikke: eleven får en feil, og det skrevne står.
-        await typeKeys("1+1", "Enter", "2+2", "Enter");
+        await typeKeys("1+1", "Enter");
         await alerts.first().waitFor();
+        await t.idle();
+        assert.equal(await inFocus(), "1+1");
+        // Også når eleven har skrevet videre før feilen kommer.
+        let release;
+        held = new Promise((done) => (release = done));
+        await typeKeys("Enter", "2+2", "Enter");
+        release();
         await t.until(
           async () => (await inFocus()) === "1+1",
           "den første raden får feltet tilbake",
