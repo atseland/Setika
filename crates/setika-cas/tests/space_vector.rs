@@ -29,3 +29,13 @@ fn other_vector_calls_are_unchanged() {
     // Med en liste blant komponentene er det ingen vektor å lage.
     assert_eq!(lowered("Vektor({1, 2}, 2, 3)"), "Vektor({1, 2}, 2, 3)");
 }
+
+/// #198: feilen sier at det er en vektor, ikke at det mangler et punkt.
+#[test]
+fn a_number_and_a_vector_cannot_be_added() {
+    let code = |input: &str| lower(&parse(input).unwrap()).unwrap_err().message().code;
+    for input in ["[1, 2] + 1", "1 + [1, 2]", "[1, 2, 3] - 1"] {
+        assert_eq!(code(input), "geo.scalarPlusVector", "{input}");
+    }
+    assert_eq!(lowered("[1, 2] + [3, 4]"), "[1 + 3, 2 + 4]");
+}

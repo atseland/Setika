@@ -478,12 +478,17 @@ fn constructed_point(c: &Construction, object: &setika_geo::GeoObject) -> Option
 /// Punktet `point`, regnet ut fra desimaltall, med hele tall skrevet som desimaltall med samme
 /// tekst (`7`): det står likt, men regelen om desimalsvar ([`in_written_form`]) følger det videre
 /// i kjeden, så `Midtpunkt(M, A)` gir `(0.5, 3.5)` og ikke `(1/2, 7/2)`.
-fn from_decimals(point: &Expr) -> Expr {
+pub(super) fn from_decimals(point: &Expr) -> Expr {
+    use setika_expr::Number;
+    let written = |text: &String| match text.parse::<f64>() {
+        Ok(value) => Expr::Number(Number::Decimal { value, text: text.clone() }),
+        Err(_) => Expr::Number(Number::Integer(text.clone())),
+    };
     match point {
-        Expr::Number(setika_expr::Number::Integer(text)) => match text.parse::<f64>() {
-            Ok(value) => Expr::Number(setika_expr::Number::Decimal { value, text: text.clone() }),
-            Err(_) => point.clone(),
-        },
+        Expr::Number(Number::Integer(text)) => written(text),
+        Expr::Number(Number::Rational { num, den }) => {
+            Expr::binary(setika_expr::BinaryOp::Div, written(num), written(den))
+        }
         other => other.map_children(from_decimals),
     }
 }
@@ -666,10 +671,24 @@ fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> 
 /// `Vinkelrett(l, (1, 1))`), eksakt når linjen og punktet er skrevet med hele tall og brøker
 /// (E121). Linjen kan være en likning i `x` og `y` eller gå gjennom to slike punkter.
 fn beside_exact(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> {
-    let of = |line: ObjectId| plane_form(c, c.get(line)?);
-    let (line, point, perpendicular) = match &object.definition {
-        Built::Parallel { line, point } => (of(*line)?, exact_form(c, *point)?, false),
-        Built::Perpendicular { line, point } => (of(*line)?, exact_form(c, *point)?, true),
+    let (line, point, perpendicular) = beside_form(c, object, &|o| plane_form(c, o))?;
+    if !(numbers_in(&line, false) && only_whole_numbers(&point)) {
+        return None;
+    }
+    setika_cas::plane_line_beside(&line, &point, perpendicular).ok().flatten()
+}
+
+/// Linjen og punktet en parallell eller vinkelrett linje er laget av, og om den er vinkelrett.
+/// `of` gir formen til en linje som er et objekt.
+fn beside_form(
+    c: &Construction,
+    object: &setika_geo::GeoObject,
+    of: &dyn Fn(&setika_geo::GeoObject) -> Option<Expr>,
+) -> Option<(Expr, Expr, bool)> {
+    let of = |line: ObjectId| of(c.get(line)?);
+    match &object.definition {
+        Built::Parallel { line, point } => Some((of(*line)?, exact_form(c, *point)?, false)),
+        Built::Perpendicular { line, point } => Some((of(*line)?, exact_form(c, *point)?, true)),
         Built::Inline(def) if matches!(def.tool(), "Parallel" | "Perpendicular") => {
             let Some(Expr::List(args)) = object.definition.expr() else { return None };
             let line = match args.first()? {
@@ -677,16 +696,60 @@ fn beside_exact(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr
                 // `Vinkelrett(Linje((0, 0), (1, 2)), (0, 1))`: linjen står i kallet (#12 (c)).
                 inline => inline_line(c, inline)?,
             };
-            (line, plane_point(c, args.get(1)?)?, def.tool() == "Perpendicular")
+            Some((line, plane_point(c, args.get(1)?)?, def.tool() == "Perpendicular"))
         }
-        _ => return None,
-    };
-    let numbers_only =
-        |e: &Expr| e.free_symbols().iter().all(|n| n == "x" || n == "y") && whole_numbers_in(e);
-    if !(numbers_only(&line) && only_whole_numbers(&point)) {
+        _ => None,
+    }
+}
+
+/// Hvor mange linjer på rad ([`exact_line`]) som følges (normalen på en normal). Grensen verner
+/// stakken.
+const LINE_DEPTH: usize = 16;
+
+/// Den eksakte likningen til linjen `object`, også når den er laget av desimaltall (#197): et
+/// skrevet desimaltall er et eksakt tall. Tallene i likningen er da merket som desimaltall
+/// ([`from_decimals`]), så raden viser dem med desimaler og `≈` når siffer faller bort (D45), mens
+/// radene under regner eksakt. `None` når noe av det linjen bygger på, ikke har eksakt form.
+pub(super) fn exact_line(
+    c: &Construction,
+    object: &setika_geo::GeoObject,
+    cas: &engine::SymbolicCas,
+) -> Option<Expr> {
+    exact_line_within(c, object, cas, LINE_DEPTH)
+}
+
+fn exact_line_within(
+    c: &Construction,
+    object: &setika_geo::GeoObject,
+    cas: &engine::SymbolicCas,
+    depth: usize,
+) -> Option<Expr> {
+    if object.kind != ObjectKind::Line || depth == 0 {
         return None;
     }
-    setika_cas::plane_line_beside(&line, &point, perpendicular).ok().flatten()
+    if let Some(exact) = plane_exact_value(c, object, cas) {
+        return Some(exact).filter(|e| matches!(e, Expr::Equation { .. }));
+    }
+    let of = |o: &setika_geo::GeoObject| {
+        plane_form(c, o).or_else(|| exact_line_within(c, o, cas, depth - 1))
+    };
+    let (equation, decimal) =
+        if let Some((line, point, perpendicular)) = beside_form(c, object, &of) {
+            if !(numbers_in(&line, true) && only_written_numbers(&point)) {
+                return None;
+            }
+            let equation = setika_cas::plane_line_beside(&line, &point, perpendicular).ok()??;
+            (equation, setika_cas::has_decimal(&line) || setika_cas::has_decimal(&point))
+        } else {
+            let form = plane_form(c, object)?;
+            let Expr::Call { args, .. } = &form else { return None };
+            let [a, b] = args.as_slice() else { return None };
+            if !written_numbers_or_roots(&form) {
+                return None;
+            }
+            (setika_cas::plane_line(a, b).ok()??, setika_cas::has_decimal(&form))
+        };
+    Some(if decimal { from_decimals(&equation) } else { equation })
 }
 
 /// En linje skrevet rett inn i et kall: `Linje(A, B)` gjennom to punkter i planet, eller en
@@ -708,14 +771,17 @@ fn inline_line(c: &Construction, e: &Expr) -> Option<Expr> {
     }
 }
 
-/// Bare hele tall (og `x`, `y`) i uttrykket, også inne i kall og likninger.
-fn whole_numbers_in(e: &Expr) -> bool {
+/// Bare hele tall (og `x`, `y`) i uttrykket, også inne i kall og likninger. `decimals`: også
+/// desimaltall, som er eksakte tall når de er skrevet inn.
+fn numbers_in(e: &Expr, decimals: bool) -> bool {
+    use setika_expr::Number;
     match e {
-        Expr::Number(n) => matches!(n, setika_expr::Number::Integer(_)),
-        Expr::Symbol(_) => true,
-        Expr::Call { args, .. } => args.iter().all(whole_numbers_in),
+        Expr::Number(Number::Integer(_)) => true,
+        Expr::Number(Number::Decimal { .. }) => decimals,
+        Expr::Symbol(name) => name == "x" || name == "y",
+        Expr::Call { args, .. } => args.iter().all(|a| numbers_in(a, decimals)),
         Expr::Tuple(_) | Expr::Unary { .. } | Expr::Binary { .. } | Expr::Equation { .. } => {
-            e.children().into_iter().all(whole_numbers_in)
+            e.children().into_iter().all(|child| numbers_in(child, decimals))
         }
         _ => false,
     }

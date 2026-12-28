@@ -216,8 +216,9 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   aldri: definisjonen beholder uttrykket og regnes ut på nytt.
   D378: et punkt som følger en glider, kan ikke dras, fordi draingen
   ville skrevet over glideren; eleven drar glideren. Et løsningsnummer, et antall og grensene i et søk
-  (`Skjæring(f, g, n)`, `RegulærMangekant(A, B, n)`, `GrafSkjæring(f, g, 1, -5, b)`,
-  `Hjørne(p, n)`) tar et fast tall: et tall fra figuren der gir `geo.argumentFixed` i stedet for
+  (`Skjæring(f, g, n)`, `Tangent(P, c, n)`, `RegulærMangekant(A, B, n)`,
+  `GrafSkjæring(f, g, 1, -5, b)`, `Hjørne(p, n)`) tar et fast tall, også når punktet er skrevet inn
+  i kallet (`Tangent((5, 5), c, n)`): et tall fra figuren der gir `geo.argumentFixed` i stedet for
   et ekko (`fixed_argument` i `cas/rows/compute.rs`). Et tall skrevet i CAS og ikke vist
   (`a := 2`) settes inn i raden og virker på begge slags plasser som før.
 
@@ -258,9 +259,13 @@ Orkestratorens valg:
   linjestykket. En lengde uten eksakt form er figurens tall med alle sifrene, og radene som
   bruker navnet, står med ≈. En vinkel fra `Vinkel` er vinkelen i vinkelmålet appen står i
   (antall grader i gradmodus, radianer ellers), eksakt når
-  motoren regner den fra punktene (`exact_angle`), ellers figurens tall med ≈. En sirkel
+  motoren regner den fra punktene (`exact_angle`), ellers figurens tall med ≈. Er to av punktene
+  like, har vinkelen ingen verdi, og raden får merknaden `cas.undefined`. En sirkel
   eller linje laget med en kommando eller et verktøy er likningen
-  (`k + 1` gir `cas.notRelation`). En mangekant, stråle eller annen figur uten ett tall gir
+  (`k + 1` gir `cas.notRelation`), i samme form i raden som lager den og i radene under. Er
+  punktene skrevet med desimaltall, regnes likningen eksakt og vises med desimaltall (D45); en
+  linje uten eksakt form (`exact_line` i `measure.rs`) er figurens tall, og raden og radene under
+  har ≈. En mangekant, stråle eller annen figur uten ett tall gir
   `fn.unusable`; appen velger aldri areal eller omkrets for eleven (D368), og `Areal(m)` står
   som før. `x(N)` der `N` står for alle løsningene (en periodisk funksjon), gir
   `cas.coordinateOfSolutions`, aldri punktet utsnittet valgte. Verdien kommer fra
