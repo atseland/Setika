@@ -823,6 +823,17 @@ fn is_real(value: &Node) -> bool {
     value.has_symbols() || numeric::value(value).is_some()
 }
 
+/// Uttrykket med punktet satt inn, forenklet, når det er et reelt tall. Nevneren kan først bli null
+/// når den forenkles (`x² − x − 1` i `1/2 + √5/2`): da har uttrykket ingen verdi i punktet, og det
+/// er en pol eller et hull grensen må undersøke, ikke en feil.
+fn value_there(direct: &Node) -> Result<Option<Node>> {
+    match simplify(direct) {
+        Ok(v) => Ok(is_real(&v).then_some(v)),
+        Err(CasError::Undefined) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
 /// Potenser på formen `0^0`, der innsetting ikke sier noe om grensen.
 fn zero_to_zero(f: &Node, x: &str, a: &Node) -> bool {
     f.any(&|n| {
@@ -970,8 +981,7 @@ pub(crate) fn limit_from(f: &Node, x: &str, a: &Node, above: bool) -> Result<(No
     if !jumps && !zero_to_zero(&f, x, a) {
         let direct = f.subs(x, a);
         if direct != Node::Undefined && !direct.any(&|n| *n == Node::Const(Cn::Inf)) {
-            let direct = simplify(&direct)?;
-            if is_real(&direct) {
+            if let Some(direct) = value_there(&direct)? {
                 return Ok((direct, true));
             }
         }
@@ -995,6 +1005,113 @@ pub(crate) fn limit_from(f: &Node, x: &str, a: &Node, above: bool) -> Result<(No
         return Ok((v, true));
     }
     numeric_limit_from(&f, x, a, Some(f64::from(direction as i32))).map(|v| (v, false))
+}
+
+/// `f` skrevet slik at delene som er null i roten nær `a`, er nøyaktig null i `a`. `a` er en rot
+/// funnet numerisk, med tolv sifre: `x³ − x − 1` er 10⁻¹² der, ikke null, og `1/(x³ − x − 1)` hadde
+/// en endelig verdi i det som er en pol. Hver innerste del med et enkelt nullpunkt i `a` innenfor
+/// nøyaktigheten til roten blir `u(x) − u(a)`. Kurven flyttes da mindre enn roten er avrundet, og de
+/// eksakte grensereglene kan brukes. Felles faktorer er forkortet først, så et hull er borte.
+/// `None` når en del kan ha et nullpunkt av høyere orden der, eller ikke kan regnes ut, og når noe
+/// er null i selve det avrundede tallet mens noe annet er null i roten (`(x − 1.32471795724)` over
+/// `x³ − x − 1`): de to punktene er ikke det samme.
+pub(crate) fn settled_at(f: &Node, x: &str, a: &Node) -> Result<Option<Node>> {
+    let scale = numeric::value(a).ok_or(CasError::NoLimit)?.abs().max(1.0);
+    let mut seen = Zeros::default();
+    let settled = settle(&simplify(f)?, x, a, scale, &mut seen);
+    Ok(settled.filter(|_| !(seen.in_point && seen.beside)))
+}
+
+/// Hvor delene er null: i det avrundede tallet selv, eller i en rot like ved.
+#[derive(Default)]
+struct Zeros {
+    in_point: bool,
+    beside: bool,
+}
+
+fn settle(n: &Node, x: &str, a: &Node, scale: f64, seen: &mut Zeros) -> Option<Node> {
+    if !n.depends_on(x) || matches!(n, Node::Sym(_)) {
+        return Some(n.clone());
+    }
+    // Polene til `tan`, `cot`, `sec` og `csc` er nullpunktene til `cos` og `sin`.
+    if let Node::Func(name, args) = n
+        && let [u] = args.as_slice()
+    {
+        let (top, bottom) = match name.as_str() {
+            "tan" => (func1("sin", u.clone()), "cos"),
+            "cot" => (func1("cos", u.clone()), "sin"),
+            "sec" => (node::n(1), "cos"),
+            "csc" => (node::n(1), "sin"),
+            _ => (node::n(1), ""),
+        };
+        if !bottom.is_empty() {
+            let bottom = settle(&func1(bottom, u.clone()), x, a, scale, seen)?;
+            return Some(node::div(settle(&top, x, a, scale, seen)?, bottom));
+        }
+    }
+    let mut known = true;
+    let inner = n.map(&mut |c| {
+        settle(c, x, a, scale, seen).unwrap_or_else(|| {
+            known = false;
+            c.clone()
+        })
+    });
+    if !known {
+        return None;
+    }
+    // Et produkt eller en potens er null bare når en av delene er det.
+    if matches!(inner, Node::Mul(_) | Node::Pow(..)) {
+        return Some(inner);
+    }
+    let there = inner.subs(x, a);
+    // En pol i en del (`ln(u)` der `u` nå er null, `1/u + x`) er ikke et nullpunkt.
+    if there == Node::Undefined {
+        return Some(inner);
+    }
+    let there = match simplify(&there) {
+        Ok(v) => v,
+        Err(CasError::Undefined) => return Some(inner),
+        Err(_) => return None,
+    };
+    if there.is_zero() || there.any(&|c| *c == Node::Const(Cn::Inf)) {
+        seen.in_point |= there.is_zero() && inner == *n;
+        return Some(inner);
+    }
+    let Some(value) = numeric::value(&there) else {
+        // `ln(u)` der `u` nå er null, har ingen verdi. Et tall som bare er for upresist, kan være
+        // null, og avgjøres ikke.
+        let raw = numeric::raw_value(&there);
+        return raw.is_none_or(|v| !v.is_finite()).then_some(inner);
+    };
+    // Avstanden til nullpunktet, lest av den deriverte. En del uten derivert (`abs(u)` der `u` er
+    // null) er kommet hit bare når den ikke selv er null.
+    let value_at_point = |g: &Node| -> Option<f64> {
+        numeric::value(&simplify(&g.subs(x, a)).ok()?).filter(|v| v.is_finite())
+    };
+    // Mot størrelsen på leddene: `10⁸x³ − 3·10⁸x + 200000001` er ikke null før de nuller ut hverandre.
+    let size = match &inner {
+        Node::Add(terms) => {
+            terms.iter().filter_map(value_at_point).fold(0.0, |m, v| v.abs().max(m))
+        }
+        _ => 1.0,
+    };
+    if value.abs() >= 1e-4 * size {
+        return Some(inner);
+    }
+    let first = simplify(&differentiate(&inner, x).ok()?).ok()?;
+    let slope = value_at_point(&first)?;
+    if value.abs() <= 1e-9 * scale * slope.abs() {
+        seen.beside = true;
+        return Some(node::sub(inner, there));
+    }
+    let bend = value_at_point(&simplify(&differentiate(&first, x).ok()?).ok()?)?;
+    // Et dobbelt nullpunkt (eller to tett i tett) ser slik ut; det avgjøres ikke her.
+    let double =
+        slope.abs() <= 1e-5 * scale * bend.abs() && value.abs() <= 1e-10 * scale * bend.abs();
+    // Verdi, derivert og andrederivert nær null: et nullpunkt av høyere orden.
+    let flat =
+        value.abs() <= 1e-12 * size && slope.abs() <= 1e-8 * size && bend.abs() <= 1e-4 * size;
+    (!double && !flat).then_some(inner)
 }
 
 /// `sqrt(P) + R` skrevet med konjugatsetningen som `(P − R²)/(sqrt(P) − R)`, når ett ledd er en
@@ -1098,8 +1215,7 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
     }
     let direct = f.subs(x, a);
     if direct != Node::Undefined && !direct.any(&|n| *n == Node::Const(Cn::Inf)) {
-        let direct = simplify(&direct)?;
-        if is_real(&direct) {
+        if let Some(direct) = value_there(&direct)? {
             return Ok((direct, true));
         }
     }
