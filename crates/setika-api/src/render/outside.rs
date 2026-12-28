@@ -266,7 +266,7 @@ mod tests {
     /// streken ikke hundrevis av enheter bred.
     #[test]
     fn a_circle_far_away_is_outside_also_with_unequal_scales() {
-        let (mut host, id) = made("(x-100)^2 + y^2 = 4");
+        let (mut host, id) = made("Sirkel((100, 0), 2)");
         let view = Viewport { ymin: -80000.0, ymax: 80000.0, ..VIEW };
         assert_eq!(outside_in(&mut host, &view, &[id]), [id]);
     }
