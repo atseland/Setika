@@ -980,10 +980,11 @@ pub(crate) fn limit_from(f: &Node, x: &str, a: &Node, above: bool) -> Result<(No
     let jumps = numeric::has_steps(&f) || f.any(&|n| matches!(n, Node::Func(m, _) if m == "acot"));
     if !jumps && !zero_to_zero(&f, x, a) {
         let direct = f.subs(x, a);
-        if direct != Node::Undefined && !direct.any(&|n| *n == Node::Const(Cn::Inf)) {
-            if let Some(direct) = value_there(&direct)? {
-                return Ok((direct, true));
-            }
+        if direct != Node::Undefined
+            && !direct.any(&|n| *n == Node::Const(Cn::Inf))
+            && let Some(direct) = value_there(&direct)?
+        {
+            return Ok((direct, true));
         }
     }
     if !numeric::has_steps(&f)
@@ -1214,10 +1215,11 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
         return numeric_limit(&f, x, a).map(|v| (v, false));
     }
     let direct = f.subs(x, a);
-    if direct != Node::Undefined && !direct.any(&|n| *n == Node::Const(Cn::Inf)) {
-        if let Some(direct) = value_there(&direct)? {
-            return Ok((direct, true));
-        }
+    if direct != Node::Undefined
+        && !direct.any(&|n| *n == Node::Const(Cn::Inf))
+        && let Some(direct) = value_there(&direct)?
+    {
+        return Ok((direct, true));
     }
     // L'Hôpital på brøker av formen 0/0.
     let (rat, gens) = mpoly::rational_form(&f, false)?;
