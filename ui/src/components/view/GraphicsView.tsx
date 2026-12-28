@@ -24,7 +24,7 @@ import {
   ratioOf,
   studentRatio,
 } from "../../state/prefs";
-import { render, toWorld, type Camera, type Size } from "../../canvas/render";
+import { render, toScreen, toWorld, type Camera, type Size } from "../../canvas/render";
 import { change, fail, newGesture, objects, taskList } from "../../state";
 import { colors } from "../../state/theme";
 import { click, picked, pickObject } from "../../toolbox/tools";
@@ -47,8 +47,12 @@ import AxisNames from "./AxisNames";
 import GraphicsTexts from "./GraphicsTexts";
 
 import ToolGuide from "../toolbar/ToolGuide";
+import OutsideNotice from "./OutsideNotice";
 import TraceControls from "./TraceControls";
 import ViewCorner from "./ViewCorner";
+
+/** Høyden øverst i tegneflaten (px) der beskjeden om noe utenfor utsnittet står. */
+const NOTICE_BAND = 80;
 
 export default function GraphicsView(props: { view: ViewId }) {
   // oxlint-disable-next-line solid/reactivity -- fast per forekomst: Workspace gir «graphics» som tekst
@@ -237,6 +241,20 @@ export default function GraphicsView(props: { view: ViewId }) {
     if (fit) setCamera(cameraFor(fit.bounds, s));
   }
 
+  /** Er det spor i grafikken? Da står knappene for dem øverst til venstre. */
+  const traced = () => list().items.some((i) => i.type === "dots" || i.type === "ghost");
+  /** Der beskjeden om noe utenfor utsnittet ikke dekker aksene, tallene på dem eller hjelpepillen. */
+  const noticeSpot = createMemo(() => {
+    const [x, y] = toScreen(camera(), size(), [0, 0]);
+    const axis = Math.min(Math.max(x, 0), size().width);
+    const side: "left" | "right" = traced() || axis < size().width / 2 ? "right" : "left";
+    return {
+      side,
+      space: side === "left" ? axis : size().width - axis,
+      below: tool() !== "move" || (y > 0 && y < NOTICE_BAND),
+    };
+  });
+
   const pointers = graphicsPointers({
     canvas: () => canvas,
     camera,
@@ -354,6 +372,11 @@ export default function GraphicsView(props: { view: ViewId }) {
           onSummary={setSummary}
           register={(enter) => (enterList = enter)}
         />
+        <OutsideNotice
+          outside={list().outside}
+          {...noticeSpot()}
+          onFit={() => void fitAll().catch(fail)}
+        />
         <ViewCorner
           view={view}
           onHome={home}
@@ -363,7 +386,7 @@ export default function GraphicsView(props: { view: ViewId }) {
           onZoomIn={() => zoom(ZOOM_STEP)}
           onZoomOut={() => zoom(1 / ZOOM_STEP)}
         />
-        <TraceControls shown={list().items.some((i) => i.type === "dots" || i.type === "ghost")} />
+        <TraceControls shown={traced()} />
         <Show when={coordinates()}>
           <p class="coordinates" aria-label={t("graphics.coordinates")}>
             {coordinates()}

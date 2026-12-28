@@ -388,3 +388,60 @@
   border-radius: var(--radius-m);
   color: var(--blekk);
 }
+
+/* Beskjeden om at noe nytt er utenfor utsnittet (D385). Den står øverst, på den siden av y-aksen med
+   mest plass (`--plass`), med luft til tallene og navnet til høyre for aksen, og under hjelpepillen når et
+   verktøy er aktivt. */
+.utenfor {
+  position: absolute;
+  top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(100% - 32px, max(var(--plass) - var(--luft), 250px));
+  padding: 4px 4px 4px 14px;
+  border: 1.5px solid var(--kontur);
+  border-radius: var(--radius-l);
+  background: var(--flate);
+  color: var(--blekk);
+  font: 500 16px/1.3 var(--font-tekst);
+}
+
+.utenfor.left {
+  --luft: 24px;
+  left: 16px;
+}
+
+.utenfor.right {
+  --luft: 64px;
+  right: 16px;
+}
+
+.utenfor.under {
+  top: 80px;
+}
+
+.utenfor-tekst {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Smale paneler har kontrollene i en kolonne øverst til høyre; beskjeden står til venstre for den. */
+@container (max-width: 359px) {
+  .utenfor,
+  .utenfor.right {
+    right: 76px;
+    left: 16px;
+    flex-wrap: wrap;
+    max-width: none;
+  }
+
+  .utenfor-tekst {
+    flex-basis: 100%;
+  }
+
+  .utenfor.under {
+    top: 140px;
+  }
+}

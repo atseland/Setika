@@ -80,7 +80,9 @@ export const api = {
   endGesture: (gesture: number) => call("end_gesture", { gesture }),
   refreshPending: () => call("refresh_pending"),
   pick: (x: number, y: number, unitsPerPx: number) => call("pick", { x, y, unitsPerPx }),
-  drawList: (view: ViewId, viewport: Viewport) => call("draw_list", { view, viewport }),
+  /** `watch`: objektene svaret skal si om er i utsnittet (`inside`, `outside`). */
+  drawList: (view: ViewId, viewport: Viewport, watch: number[] = []) =>
+    call("draw_list", { view, viewport, watch }),
   /** Utsnittet som viser alt i en visning på `widthPx` × `heightPx`; `null` når ingenting vises. */
   viewFit: (widthPx: number, heightPx: number, ratio: number) =>
     call("view_fit", { widthPx, heightPx, ratio }),

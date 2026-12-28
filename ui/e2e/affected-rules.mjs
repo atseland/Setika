@@ -85,6 +85,11 @@ export const rules = [
     /delivery|Delivery|SettingsPrint|AnswerParts|answers\/(header|paginate|bands|fit)/,
     "besvarelse besvarelse-pdf python-deloppgave",
   ],
+  // Beskjeden om nye objekter utenfor utsnittet (D385).
+  [
+    /render\/outside\.rs|state\/(outside|snapshot)\.ts|OutsideNotice|GraphicsView|graphics\/content/,
+    "utenfor-utsnittet",
+  ],
   // «Vis alt», rammen om objekter og zoom i grafikkvinduet.
   [
     /view_fit|ViewCorner|GraphicsView|graph\/frame\.rs|graphics\/camera|common\/Icon/,

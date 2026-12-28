@@ -269,7 +269,7 @@ pub(crate) fn render(list: &DrawList, vp: &Viewport, scale: f64, transparent: bo
     render_framed(list, vp, scale, transparent, Margin::default(), 0)
 }
 
-/// Som [`render`], med `margin` rundt utsnittet. Bare aksetallene (tekst uten akse blant de
+/// Som [`render`], med `margin` rundt utsnittet. Bare aksetallene og aksenavnene (tekst blant de
 /// `grid_len` første elementene, det `grid_with` ga) kan stå i margen; alt annet klippes ved
 /// kanten av utsnittet som før, i et indre `<svg>`.
 pub(crate) fn render_framed(
@@ -319,7 +319,7 @@ pub(crate) fn render_framed(
         // Bakgrunnen dekker også margen.
         let free = framed
             && i < grid_len
-            && matches!(item, DrawItem::Text { axis: None, .. } | DrawItem::Background { .. });
+            && matches!(item, DrawItem::Text { .. } | DrawItem::Background { .. });
         if framed && free == clipped {
             clipped = !free;
             if clipped {

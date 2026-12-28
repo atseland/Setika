@@ -9,9 +9,9 @@ use crate::expression::GeoEnv;
 use crate::geom::Point2;
 use crate::polynomial::{GRAPH, degree};
 use crate::search::WHOLE_LINE;
-use crate::{Construction, GeoValue, ObjectId};
-use setika_expr::Expr;
+use crate::{Construction, GeoObject, GeoValue, ObjectId};
 use setika_expr::pieces::{self, Span};
+use setika_expr::{Expr, Piece};
 
 /// Flest grafer som sjekkes mot hverandre; rammen skal være rask også med mange funksjoner.
 const MAX_PAIRED: usize = 8;
@@ -52,6 +52,14 @@ impl Construction {
             graph(&self.state, *id).is_some_and(|g| !matches!(g, Graph::Straight { .. }))
                 && !body(object).is_some_and(straight)
         })
+    }
+
+    /// Intervallene funksjonen er definert på etter elevens definisjonsmengde eller delte forskrift.
+    /// Tom uten noen av delene, og når grensene ikke er tall.
+    pub fn domain_spans(&self, id: ObjectId) -> Vec<Span> {
+        let env = GeoEnv::new(&self.state);
+        let object = self.state.objects.get(&id);
+        object.map_or_else(Vec::new, |o| spans(o, &env).into_iter().map(|(.., s)| s).collect())
     }
 
     /// Punktene en ramme om grafene `ids` må romme. Uten definisjonsmengde letes det numerisk i
@@ -151,22 +159,27 @@ fn own_points(
 fn domain_ends(state: &State, id: ObjectId) -> Vec<Point2> {
     let Some(object) = state.objects.get(&id) else { return Vec::new() };
     let env = GeoEnv::new(state);
-    let mut out = Vec::new();
+    spans(object, &env)
+        .into_iter()
+        .flat_map(|(body, var, span)| {
+            span.finite_ends().into_iter().map(move |(x, _)| (body, var, x))
+        })
+        .map(|(body, var, x)| Point2::new(x, value_of(body, var, &env, x)))
+        .collect()
+}
+
+/// Uttrykket, variabelen og intervallet til hver bit av en funksjon med definisjonsmengde eller delt
+/// forskrift.
+fn spans<'a>(object: &'a GeoObject, env: &GeoEnv<'_>) -> Vec<(&'a Expr, &'a str, Span)> {
     if let Some((var, pieces)) = piecewise(object) {
-        for piece in pieces {
-            let Some(span) = pieces::span(piece, var, &env) else { continue };
-            for (x, _) in span.finite_ends() {
-                out.push(Point2::new(x, value_of(&piece.value, var, &env, x)));
-            }
-        }
-    } else if let (Some((body, var)), Some(bounds)) = (body(object), bounds_of(object))
-        && let Some(span) = Span::of(&bounds, &env)
-    {
-        for (x, _) in span.finite_ends() {
-            out.push(Point2::new(x, value_of(body, var, &env, x)));
-        }
+        let span = |piece: &'a Piece| Some((&piece.value, var, pieces::span(piece, var, env)?));
+        return pieces.iter().filter_map(span).collect();
     }
-    out
+    let single = || {
+        let (body, var) = body(object)?;
+        Some((body, var, Span::of(&bounds_of(object)?, env)?))
+    };
+    single().into_iter().collect()
 }
 
 /// Et utvalg av punktene på grafen i søkeområdet, uten dem som ligger langt fra midten. Ligger

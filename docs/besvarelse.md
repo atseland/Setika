@@ -163,8 +163,8 @@ Filformat: `answers`, `figures` per oppgave og `included` per CAS-rad; se ARCHIT
   (`grid::fit_numbers`, `svg::render_framed`, #108; PLs valg i rettingsrunden). Tallet står ved
   streken sin; bildet beholder størrelsen, viewBoxen utvides, og rutenett og grafer klippes ved
   utsnittet som før. Et tall som ville stått oppå et aksenavn, tas bort bare når aksen har et annet
-  tall igjen (0 i origo teller ikke); ellers står det, også oppå navnet, fordi det eneste andre er å
-  flytte tall eller navn. Et tall på en strek i selve kanten står når det syntes i bildet (venstre og
+  tall igjen (0 i origo teller ikke). Er det det eneste tallet på y-aksen, flyttes navnet til venstre side
+  av aksen (D386), med marg når aksen står nær venstre kant. Et tall på en strek i selve kanten står når det syntes i bildet (venstre og
   nedre kant); står det helt utenfor (øvre og høyre kant), tas det bort som før. I «Juster» står
   utsnittet i en fast rute med 24 × 18 px ramme (`PAD_X`/`PAD_Y` i `AdjustFigure.tsx`), så drag og
   rullezoom følger musen nøyaktig selv når margen endres; marg ut over rammen klippes der. Bredden anslås

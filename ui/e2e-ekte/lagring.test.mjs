@@ -160,6 +160,39 @@ describe("Lagring per fane i ekte nettleser", () => {
     assert.equal(await recoverDialog(), false, "ingenting tilbys");
   });
 
+  // Etter «tilbake» kappes historikken foran, og lengden står stille.
+  it("sletter kopien også når eleven har gått tilbake i historikken først", async () => {
+    const other = new URL("favicon.svg", t.url).href;
+    await t.b.url(other);
+    await load();
+    await t.b.back();
+    await t.b.back();
+    await t.ready();
+    await kept(await enter("a := 5"));
+    const before = await t.b.execute(() => history.length);
+    await t.b.url(other);
+    await load();
+    assert.equal(await t.b.execute(() => history.length), before, "lengden står stille");
+    assert.deepEqual(await h.outputs(), [], "tomt dokument");
+    assert.equal(await recoverDialog(), false, "ingenting tilbys");
+  });
+
+  // Safari holder den gamle siden i hurtigbufferen, med dokumentet, også når kopien er slettet.
+  it("har kopien igjen når eleven går helt tilbake til den gamle siden", async (test) => {
+    if (process.env.E2E_EKTE !== "safari") return test.skip("bare Safari holder siden her");
+    await kept(await enter("a := 5"));
+    await t.b.url(new URL("favicon.svg", t.url).href);
+    await load();
+    await t.b.back();
+    const now = await t.b.execute(() => Date.now());
+    await t.b.back();
+    await h.expectOutputs(["a = 5"], "den gamle siden");
+    await kept(now - 1);
+    await t.b.refresh();
+    await t.ready();
+    await h.expectOutputs(["a = 5"], "etter omlasting");
+  });
+
   it("merker en lukket fane, og en ny fane sletter kopien uten å tilby den", async () => {
     await newTab();
     // Ekte tastetrykk gir siden brukeraktivering, så nettleseren spør ved lukking (godtas av økten).

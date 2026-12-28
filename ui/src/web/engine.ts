@@ -226,6 +226,14 @@ export function webUnconfirmed(value: boolean) {
   if (latest) keep(latest);
 }
 
+// Kommer siden tilbake fra nettleserens hurtigbuffer, kan en ny start i fanen ha slettet kopien
+// (`openTab`) mens dokumentet sto her: skriv den igjen, så en omlasting finner det eleven ser.
+addEventListener("pageshow", (event) => {
+  if (!event.persisted || !tab) return;
+  if (latest) keep(latest);
+  if (rescued && !unmoved) storeCopy(tab, rescued, true, rescueReason);
+});
+
 let storeFailing = false;
 function storeFailed(reason: unknown) {
   // Motoren regner videre; bare kopien i nettleseren mangler. Eleven får vite det én gang.
