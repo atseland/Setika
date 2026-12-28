@@ -667,12 +667,12 @@ function keyboardTests() {
       .catch((error) => {
         throw new Error(`${error.message}; ${JSON.stringify(seen)}`);
       });
-    // MathLive har ingen tekst for ≠ alene; da skal ikke forrige tekst bli stående.
+    // MathLive har ingen tekst for ≠ alene, så tegnet leses av oss (#215).
     await t.page.keyboard.press("Home");
     await t.page.keyboard.press("ArrowRight");
     assert.match((await read()).live, /^x/);
     await t.page.keyboard.press("ArrowRight");
-    assert.equal((await read()).live, "");
+    assert.match((await read()).live, /^er ikke lik\s*$/);
     for (const latex of ["\\mathrm{eexp}(\\placeholder{})", "\\frac{2}{\\placeholder{}}"]) {
       await field.evaluate((m, latex) => m.setValue(latex), latex);
       for (const key of ["Home", "ArrowRight", "ArrowRight", "End", "ArrowLeft", "Shift+Home"]) {
@@ -690,6 +690,65 @@ function keyboardTests() {
     await t.until(async () => (await t.casRows()).length === 1, "raden");
     await t.idle();
     assert.equal((await read()).live, "", "den forrige raden står ikke i statusfeltet");
+  });
+
+  it("leser := fra skjermtastaturet, overstrek og ≠, i feltet og ved markøren (#215)", async () => {
+    const field = t.field();
+    const read = async () => {
+      const said = await field.evaluate((m) =>
+        [".ML__keyboard-sink", "[role=status]"].map(
+          (s) => m.shadowRoot.querySelector(s).textContent,
+        ),
+      );
+      return said.map((text) => text.replace(/[\s\u200b\u00a0\u202f]+/g, " ").trim());
+    };
+    const show = async (latex, value) => {
+      let seen;
+      await t
+        .until(async () => {
+          await field.evaluate((m, latex) => {
+            m.setValue(latex);
+            m.focus();
+          }, latex);
+          await t.page.keyboard.press("Home");
+          await t.page.keyboard.press("End");
+          seen = await read();
+          return seen[0] === value;
+        }, `verdien «${value}»`)
+        .catch((error) => {
+          throw new Error(`${error.message}; ${JSON.stringify(seen)}`);
+        });
+    };
+    /** Det som sies for hvert trykk på pil høyre fra starten. */
+    const steps = async (count) => {
+      await t.page.keyboard.press("Home");
+      const said = [];
+      while (said.length < count) {
+        await t.page.keyboard.press("ArrowRight");
+        said.push((await read())[1]);
+      }
+      return said;
+    };
+    for (const [language, assign, bar, unequal, end, deleted] of [
+      ["nn", "kolon er lik", "strek", "er ikkje lik", "slutt på feltet", "sletta"],
+      ["en", "colon equals", "bar", "is not equal to", "end of mathfield", "deleted"],
+      ["nb", "kolon er lik", "strek", "er ikke lik", "slutt på feltet", "slettet"],
+    ]) {
+      await t.language(language);
+      await show("b\\coloneqq2", `b ${assign} 2`);
+      assert.deepEqual(await steps(3), ["b", assign, `2; ${end}`], language);
+      for (let i = 0; i < 2; i++) await t.page.keyboard.press("Shift+ArrowLeft");
+      // MathLive kunngjør ikke utvalget her; skjermleseren leser det som feltets verdi.
+      assert.equal((await read())[0], `${assign} 2`, language);
+      await steps(2);
+      await t.page.keyboard.press("Backspace");
+      assert.deepEqual(await read(), ["b 2", `${deleted}: ${assign}`], language);
+      await show("x\\ne2", `x ${unequal} 2`);
+      assert.deepEqual(await steps(3), ["x", unequal, `2; ${end}`], language);
+      await show("\\overline{7}", `7 ${bar}`);
+      await t.page.keyboard.press("Shift+Home");
+      assert.equal((await read())[0], `7 ${bar}`, language);
+    }
   });
 
   // Feltet som får fokus, leser inntastingen selv (B15); kunngjøringen sier radnummeret og svaret

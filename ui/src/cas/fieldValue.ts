@@ -2,7 +2,7 @@
 // `contenteditable`) er tom når markøren står i formelen, og har LaTeX-en for utvalget når noe er
 // markert (MathLive 0.111.4, `onSelectionDidChange`). NVDA leser teksten der som feltets verdi:
 // «blank» for en hel formel, og «\placeholder{} selected» etter `2/`. Her står i stedet formelen slik
-// den leses (`spoken-text`, Speech Rule Engine via `speech.ts`): hele feltet når ingenting er markert,
+// den leses (Speech Rule Engine via `speech.ts`): hele feltet når ingenting er markert,
 // og det markerte når noe er det.
 //
 // Navnet er Setikas alene («CAS-inntasting for rad 2»), ikke «navn: formel» som MathLive skriver ved
@@ -13,12 +13,16 @@
 // leser aldri teksten i mottakeren: tegnene kommer fra `InputEvent.data`, og kopiering fra modellen.
 import type { CasMathField } from "./field";
 import { ariaField } from "./field";
+import { spokenLatex } from "./liveSpeech";
 
 /** Sluttegnet bak teksten uten utvalg (U+200B), se `writeValue`. */
 const END = "\u200B";
 
 /** LaTeX lest opp (MathLives `convertLatexToSpeakableText`). */
 type Speak = (latex: string) => string;
+let speakLatex: Speak = () => "";
+/** `latex` lest opp på appens språk. */
+export const readLatex: Speak = (latex) => speakLatex(latex).replace(/\s+/g, " ").trim();
 
 /** Feltene som skriver verdien sin; `refreshFieldValue` skriver den på nytt i feltet med fokus. */
 const writers = new WeakMap<Element, () => void>();
@@ -41,10 +45,11 @@ export function clearLive(element: Element) {
 
 /** Skriver formelen som verdi når feltet endres, får fokus eller får et nytt utvalg. */
 export function speakFieldValue(element: CasMathField, speak: Speak): () => void {
+  speakLatex = speak;
   let queued = false;
   const write = () => {
     queued = false;
-    writeValue(element, speak);
+    writeValue(element);
   };
   const later = () => {
     if (queued) return;
@@ -64,7 +69,7 @@ export function speakFieldValue(element: CasMathField, speak: Speak): () => void
   return later;
 }
 
-function writeValue(element: CasMathField, speak: Speak) {
+function writeValue(element: CasMathField) {
   const sink = ariaField(element);
   // MathLive gir mottakeren tekst bare mens den har fokus; uten fokus leses ingenting.
   if (!sink || sink === element || element.shadowRoot?.activeElement !== sink) return;
@@ -74,10 +79,9 @@ function writeValue(element: CasMathField, speak: Speak) {
   const collapsed =
     element.selectionIsCollapsed ||
     !element.selection.ranges.every((range) => sameLevel(element, range));
-  const said = collapsed
-    ? element.getValue("spoken-text")
-    : speak(element.getValue(element.selection, "latex"));
-  const spoken = said.replace(/\s+/g, " ").trim();
+  // LaTeX-en leses, ikke `spoken-text`, så tegnene MathLive ikke leser, kan byttes ut (#215).
+  const latex = collapsed ? element.value : element.getValue(element.selection, "latex");
+  const spoken = readLatex(spokenLatex(latex));
   // Uten utvalg står markøren foran et nullbreddes mellomrom til slutt: NVDA leser tegnet ved
   // markøren når piltastene flyttes, og sa «blank» i slutten av teksten (#116). Tegnet uttales ikke.
   const text = collapsed && spoken ? `${spoken}${END}` : spoken;
