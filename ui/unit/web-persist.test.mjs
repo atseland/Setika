@@ -251,6 +251,61 @@ describe("lukket fane og omlasting", () => {
     assert.equal(again.resumed.length, 1);
   });
 
+  // Safari: skrivingen som var i gang da siden ble forlatt, blir ferdig etterpå.
+  it("en kopi som blir ferdig skrevet etter at siden ble forlatt, er fortsatt forlatt", async () => {
+    const first = await load();
+    first.storeCopy(first.tab, copy("a"));
+    await first.cache();
+    assert.deepEqual(await titles(), ["a"]);
+    later = 1000;
+    const again = await load({ session: first.session, length: 3 });
+    assert.deepEqual(again.resumed, []);
+    assert.deepEqual(await titles(), []);
+  });
+
+  // `setika.left` fra forrige gang står igjen, eller kommer tilbake når nettleseren gjenoppretter
+  // `sessionStorage` fra før krasjet: da er den ikke bevis for at eleven forlot siden.
+  it("krasjer siden, og en gammel setika.left står der, beholdes kopien", async () => {
+    const cases = {
+      "uten tidspunkt": async (page) => {
+        page.session.setItem("setika.left", "1 /");
+        return page;
+      },
+      "fra før siste endring": async (page) => {
+        await page.close();
+        const old = page.session.getItem("setika.left");
+        later += 1000;
+        const back = await load({ session: page.session, type: "reload" });
+        later += 1000;
+        back.storeCopy(back.tab, copy("a"));
+        await settle();
+        back.session.setItem("setika.left", old);
+        return back;
+      },
+      "fra før omlastingen, uten endringer etter den": async (page) => {
+        await page.close();
+        const old = page.session.getItem("setika.left");
+        later += 1000;
+        const back = await load({ session: page.session, type: "reload" });
+        back.session.setItem("setika.left", old);
+        return back;
+      },
+    };
+    for (const [name, prepare] of Object.entries(cases)) {
+      const page = await prepare(await working("a"));
+      await page.crash();
+      const again = await load({ session: page.session, length: 3 });
+      assert.deepEqual(
+        again.resumed.map((record) => record.copy.title),
+        ["a"],
+        name,
+      );
+      again.replacedCopy(again.tab);
+      await settle();
+      await again.crash();
+    }
+  });
+
   it("kom fanen fra samme side, eller sier nettleseren det ikke, beholdes kopien", async () => {
     for (const from of ["http://x.test/", "http://x.test/#a", null]) {
       const first = await working("a");

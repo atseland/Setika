@@ -34,8 +34,9 @@ const DB_NAME = "setika-web";
 const STORE = "copies";
 const TAB_KEY = "setika.tab";
 /**
- * I `sessionStorage` fra siden er forlatt til neste start: historikkens lengde og stien. Står den
- * ikke, ble siden borte uten `pagehide` (krasj, eller lagt bort for å spare minne).
+ * I `sessionStorage` fra siden er forlatt til neste start: historikkens lengde, stien og tidspunktet.
+ * Står den ikke, ble siden borte uten `pagehide` (krasj, eller lagt bort for å spare minne). Står
+ * den, kan den være gammel: nettleseren kan gjenopprette `sessionStorage` fra før et krasj.
  */
 const LEFT_KEY = "setika.left";
 const CLOSED_PREFIX = "setika.closed.";
@@ -62,7 +63,10 @@ export type Stored = {
   rescue: boolean;
   copy: Snapshot;
   reason?: string;
+  /** Da kopien ble bedt skrevet, ikke da skrivingen ble ferdig. */
   savedAt: number;
+  /** Da en ny side i fanen sist tok kopien tilbake (`openTab`). */
+  resumedAt?: number;
   bytes: number;
   /** Teller for når kopien ble laget i denne siden (sammenlignes med `replacedAt`; en teller, ikke klokka,
    *  så to hendelser aldri får samme verdi i nettlesere med grov tidsoppløsning). */
@@ -301,7 +305,7 @@ const reloaded = () => navigationType() === "reload";
 /** Husk at siden ble forlatt, og hvorfra, til neste start (`openTab`). */
 function leave() {
   try {
-    sessionStorage.setItem(LEFT_KEY, `${history.length} ${location.pathname}`);
+    sessionStorage.setItem(LEFT_KEY, `${history.length} ${location.pathname} ${Date.now()}`);
   } catch {
     // Da regnes en ny lasting av samme adresse ikke som en omlasting.
   }
@@ -318,10 +322,19 @@ function returned() {
 
 /**
  * Ble siden borte uten å si fra? Safari legger siden i hurtigbufferen når eleven går til en annen
- * side, og da står markøren fortsatt som «lever»; `LEFT_KEY` skiller det fra et krasj (#28).
+ * side, og da står markøren fortsatt som «lever»; `LEFT_KEY` skiller det fra et krasj (#28). Den
+ * beviser bare noe når siden ble forlatt etter at kopiene sist var i bruk. Uten et tidspunkt, eller
+ * med et eldre, er det et krasj, og kopiene beholdes.
  */
-const crashed = (tab: string) =>
-  closedAt(tab) === null && sessionStorage.getItem(LEFT_KEY) === null;
+async function crashed(tab: string): Promise<boolean> {
+  if (closedAt(tab) !== null) return false;
+  const left = sessionStorage.getItem(LEFT_KEY);
+  if (left === null) return true;
+  const leftAt = Number(left.split(" ")[2]);
+  const used = (record: Stored) => Math.max(record.savedAt, record.resumedAt ?? 0);
+  // `NaN` (tidspunktet mangler) er aldri senere enn noe.
+  return !(await read(tab)).every((record) => leftAt >= used(record));
+}
 
 /**
  * Stien til siden fanen viste rett før denne, når nettleseren sier det (Navigation API). `null` når
@@ -376,7 +389,7 @@ export async function openTab(profile: string | null = null): Promise<Opened> {
   if (tab !== null) {
     release = await hold(tab, RELOAD_WAIT_MS);
     if (release) {
-      if (crashed(tab) || reloaded() || discarded() || sameAddressAgain(tab)) {
+      if ((await crashed(tab)) || reloaded() || discarded() || sameAddressAgain(tab)) {
         resumed = await read(tab);
         unhide(tab);
         if (stale(tab)) {
@@ -397,6 +410,10 @@ export async function openTab(profile: string | null = null): Promise<Opened> {
     release = null;
     resumed = [];
   }
+  // Fra nå er kopiene i bruk igjen: krasjer siden før noe er endret, er et tidspunkt fra før dette
+  // ikke bevis for at den ble forlatt (`crashed`). Går det ikke å skrive, står kopiene som de var.
+  const resumedAt = Date.now();
+  await Promise.all(resumed.map((record) => put({ ...record, resumedAt }))).catch(console.warn);
   if (!release) {
     tab = newTab();
     release = await hold(tab);

@@ -168,7 +168,7 @@ ligger fortsatt i `localStorage` (gjelder alle faner).
 | IndexedDB `setika-web`, lager `copies` | Kopien (`<id>`), og kopien en ny motor ikke fikk bygd opp (`<id>/rescue`, `RescueDialog`). |
 | Web Lock `setika-tab-<id>` | Holdes så lenge siden lever. Viser om en fane er i live; slippes av nettleseren ved lukking og krasj. En duplisert fane arver `sessionStorage`, ser at låsen er tatt og får ny id. |
 | `localStorage` `setika.closed.<id>` | Skrives som nuller ved oppstart (lever) og får tidspunktet synkront i `pagehide` (ikke ved `persisted`); `pageshow` nullstiller. Like lange verdier, så den får plass også i et fullt lager. Skiller lukking og omlasting fra krasj. |
-| `sessionStorage` `setika.left` | Historikkens lengde og stien da siden sist ble forlatt, skrevet i `pagehide` (også ved `persisted`) og fjernet ved start og `pageshow`. Skiller en forlatt side fra et krasj når Safari har lagt siden i hurtigbufferen og `setika.closed.<id>` fortsatt sier «lever» (#28). |
+| `sessionStorage` `setika.left` | Historikkens lengde, stien og tidspunktet da siden sist ble forlatt, skrevet i `pagehide` (også ved `persisted`) og fjernet ved start og `pageshow`. Skiller en forlatt side fra et krasj når Safari har lagt siden i hurtigbufferen og `setika.closed.<id>` fortsatt sier «lever» (#28). Den er bare bevis når tidspunktet ikke er eldre enn kopiene (`savedAt`, da skrivingen ble bedt om, og `resumedAt`, da en ny side tok kopien tilbake): nettleseren kan gjenopprette `sessionStorage` fra før et krasj. Ellers, og uten tidspunkt, beholdes kopiene. |
 | `localStorage` `setika.hidden.<nøkkel>` | Kopien er gjenopprettet eller forkastet i en annen fane: den tilbys ikke mer. Verdien er kopiens `savedAt`, så en nyere kopi tilbys igjen. Fanen som eier kopien, fjerner merket når den tar den tilbake. |
 
 *Valget:* IndexedDB alene har ingen fanebinding. `sessionStorage` alene har fanebindingen, men
@@ -179,7 +179,7 @@ annen fane kan tilby etter krasj.
 
 **Hver start (`openTab`):** har fanen en id i `sessionStorage`, venter siden inntil 2 s på låsen. Får
 den den, beholder fanen id-en og tar kopiene tilbake uten dialog når siden aldri sa fra at den ble
-forlatt (verken `setika.closed.<id>` eller `setika.left`: krasj, eller en fane nettleseren la bort), ved omlasting (navigasjonstypen
+forlatt (verken `setika.closed.<id>` eller en gyldig `setika.left`: krasj, eller en fane nettleseren la bort), ved omlasting (navigasjonstypen
 `reload`), når `document.wasDiscarded` er sann, og når samme adresse lastes på nytt i fanen (under).
 Ellers (lukket fane åpnet igjen, navigert bort og tilbake) slettes kopiene, og ingenting vises. Går
 eleven så helt tilbake til den gamle siden og den står i hurtigbufferen, skriver den kopien sin igjen. Uten
