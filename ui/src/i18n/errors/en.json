@@ -103,6 +103,7 @@
   "error.cas.vectorDimension": "The vectors have different lengths.",
   "error.cas.listLength": "The lists have different lengths.",
   "error.cas.derivativeTestUndecided": "The derivative test does not decide the type of point: all derivatives up to the eighth are zero there.",
+  "error.cas.terraceUndecided": "Setika cannot decide whether the slope is 0 at the kink x ≈ {x}, so it is uncertain whether it is a terrace point. Check the slope close to the point yourself.",
   "error.cas.parameterDomain": "The domain or a kink depends on {names}, and cannot be decided without numbers. Give them values, for example with Bytt(…; name = 2).",
   "error.cas.parameterSign": "The type of point, or whether it exists, depends on the sign of {names}, which have no value. Give them values, for example with Bytt(…; name = 2), or solve f'(x) = 0 yourself.",
   "error.cas.parameterSignOne": "The type of point, or whether it exists, depends on the sign of {name}, which has no value. Give {name} a value, for example with Bytt(…; {name} = 2), or solve f'(x) = 0 yourself.",

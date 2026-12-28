@@ -53,6 +53,12 @@ export const rules = [
   [/^crates\/setika-(cas|expr|num)\//, "cas numbers"],
   // Gruppemappene i setika-api (mod.rs er bare modullister).
   [/^crates\/setika-api\/src\/render\/mod\.rs$/, "graph-search conics space"],
+  // Eksporten til tekst, bilde, CSV og Markdown, og navnene på punktene i figuren (#206).
+  [
+    /^crates\/setika-(api\/src\/render|doc\/src)\/export\.rs$/,
+    "settings layout-ux geometry-dynamics",
+  ],
+  [/^crates\/setika-api\/src\/render\/labels\.rs$/, "graph-search geometry-dynamics space"],
   // Kommandoruten: alle kommandoer går gjennom `rpc.rs`.
   [/^crates\/setika-api\/src\/rpc\.rs$/, "autocomplete space settings vis-alt"],
   [/^crates\/setika-api\/src\/storage\/(mod|host)\.rs$/, "files document-state"],

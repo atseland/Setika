@@ -25,6 +25,9 @@ fn expected() -> Vec<(&'static str, f64)> {
         ("Antall", 3.0),
         ("Kvartil1", 2.0),
         ("Kvartil3", 9.0),
+        ("Variasjonsbredde", 7.0),
+        ("Range", 7.0),
+        ("Variasjonsbreidd", 7.0),
         // Engelske og små skrivemåter.
         ("sum", 15.0),
         ("product", 72.0),
@@ -154,7 +157,8 @@ fn series_keep_their_form_and_sums_of_terms_are_exact() {
 
 #[test]
 fn the_wrong_form_is_an_error_with_the_right_spelling() {
-    for name in ["Maks", "Min", "Snitt", "Median", "Kvartil1", "Standardavvik"] {
+    for name in ["Maks", "Min", "Snitt", "Median", "Kvartil1", "Variasjonsbredde", "Standardavvik"]
+    {
         let line = format!("{name}(x^2, x, 0, 2)");
         let mut s = crate::common::ten_digits();
         let texts = [cas(&mut s, &line), named_row(&mut s, &line), calculator(&s, &line)];
@@ -302,6 +306,7 @@ fn the_help_examples_of_shared_names_agree_between_the_cas_row_and_the_calculato
         "Standardavvik",
         "Kvartil1",
         "Kvartil3",
+        "Variasjonsbredde",
         "Min",
         "Maks",
         "Sum",

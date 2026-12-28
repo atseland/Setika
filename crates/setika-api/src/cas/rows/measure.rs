@@ -225,6 +225,58 @@ pub(super) fn measured_from(
     })
 }
 
+/// Målene med punktene raden over ga eksakt (`E = (π/2, 1)` fra `Ekstremalpunkt`), satt inn for
+/// punkter figuren bare har som flyttall: `x(E)` er `π/2`, ikke `1.5707963267949` (#205). Navnene
+/// legges i `used`.
+pub(super) fn exact_points_inserted(
+    expr: &Expr,
+    c: &Construction,
+    definitions: &Definitions,
+    used: &RefCell<Vec<String>>,
+) -> Expr {
+    let point = |name: &str| {
+        let id = c.find(name).filter(|id| c.get(*id).is_some_and(|o| o.kind == ObjectKind::Point));
+        let [piece] = definitions.get(name).filter(|d| d.params.is_none())?.pieces.as_slice()
+        else {
+            return None;
+        };
+        let Expr::Tuple(items) = &piece.value else { return None };
+        let exact = items.len() == 2
+            && piece.value.free_symbols().is_empty()
+            && !setika_cas::has_decimal(&piece.value);
+        (exact && exact_form(c, id?).is_none()).then(|| piece.value.clone())
+    };
+    rewrite(expr, &|e| {
+        let Expr::Call { name, args } = e else { return None };
+        if definitions.contains_key(name) {
+            return None;
+        }
+        let coordinate = ["x", "y"].iter().position(|n| n == name);
+        if coordinate.is_none() && !commands::named(name).any(|r| matches!(r.op, Op::Measure(_))) {
+            return None;
+        }
+        let mut inserted = Vec::new();
+        let args: Vec<Expr> = args
+            .iter()
+            .map(|a| {
+                match a {
+                    Expr::Symbol(s) => point(s).inspect(|_| inserted.push(s.clone())),
+                    _ => None,
+                }
+                .unwrap_or_else(|| a.clone())
+            })
+            .collect();
+        if inserted.is_empty() {
+            return None;
+        }
+        used.borrow_mut().extend(inserted);
+        match (coordinate, args.as_slice()) {
+            (Some(i), [Expr::Tuple(items)]) => items.get(i).cloned(),
+            _ => Some(Expr::call(name, args)),
+        }
+    })
+}
+
 /// Står navnet på punktet `name` for løsningene raden ga (`N = Nullpunkt(sin)`, V1 i #174)? Da
 /// måles ikke punktet i figuren: det er bare ett av dem, valgt av utsnittet (#176). `T =
 /// Toppunkt(sin)` svarer med en familie av punkter, `Når((π/2 + k·2π, 1), Heltall(k))` (#200).

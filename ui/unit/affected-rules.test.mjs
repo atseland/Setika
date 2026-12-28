@@ -72,6 +72,17 @@ describe("affected-rules", () => {
     assert.deepEqual(appRun(["ui/e2e-app/linux/kjor.sh"]), ["sh ui/e2e-app/linux/kjor.sh"]);
   });
 
+  it("eksporten og navnene i figuren har regler (#206)", () => {
+    for (const path of [
+      "crates/setika-api/src/render/export.rs",
+      "crates/setika-doc/src/export.rs",
+    ]) {
+      for (const name of ["settings", "layout-ux", "geometry-dynamics"])
+        assert.ok(testsFor(path).includes(name), `${path}: ${name}`);
+    }
+    assert.ok(testsFor("crates/setika-api/src/render/labels.rs").includes("graph-search"));
+  });
+
   it("en endring i DTO-ene peker ut filene som bruker dem (E109)", () => {
     for (const path of ["crates/setika-api/src/dto.rs", "ui/src/generated/dto.ts"]) {
       const got = testsFor(path);

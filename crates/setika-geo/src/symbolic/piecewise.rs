@@ -739,7 +739,7 @@ impl Evaluator<'_> {
 }
 
 /// Høyeste derivasjonsorden [`side_sign`] prøver før den gir opp.
-const SEAM_ORDERS: u32 = 8;
+const SEAM_ORDERS: u32 = 24;
 
 /// Fortegnet til den `from`-deriverte like ved `c`, på høyre side (`above`) eller venstre, og
 /// ordenen det ble avgjort ved: den første deriverte av orden `k >= from` som ikke har grensen 0 i
@@ -791,39 +791,11 @@ pub(crate) fn seam_points(
     label: &str,
     op: CasOp,
 ) -> Result<Vec<Expr>, Message> {
-    let bounds = pieces.iter().map(|p| read(p, var, label)).collect::<Result<Vec<_>, Message>>()?;
-    let mut ends: Vec<&Expr> = Vec::new();
-    for end in bounds.iter().flat_map(|b| [&b.lower, &b.upper]).flatten() {
-        if !ends.iter().any(|e| same(e, &end.value)) {
-            ends.push(&end.value);
-        }
-    }
     let mut found = Vec::new();
-    for c in ends {
-        let x0 = number(c).ok_or_else(|| unsupported(label))?;
-        let delta = 1e-9 * x0.abs().max(1.0);
-        let owner = |x: f64| -> Result<Option<usize>, Message> {
-            let mut hit = None;
-            for (i, b) in bounds.iter().enumerate() {
-                match b.admits(x, &EmptyEnv) {
-                    Some(true) => hit = hit.or(Some(i)),
-                    Some(false) => {}
-                    None => return Err(unsupported(label)),
-                }
-            }
-            Ok(hit)
-        };
-        let (Some(left), Some(at), Some(right)) =
-            (owner(x0 - delta)?, owner(x0)?, owner(x0 + delta)?)
-        else {
-            // En ende av definisjonsmengden, eller et punkt der funksjonen ikke er definert.
-            continue;
-        };
-        if left == right {
-            continue;
-        }
-        let (l, r) = (&pieces[left].value, &pieces[right].value);
-        let y = value_at(&pieces[at].value, var, c)?;
+    for seam in seams(pieces, var, label)?.iter().filter(|s| s.left != s.right) {
+        let c = &seam.at;
+        let (l, r) = (&pieces[seam.left].value, &pieces[seam.right].value);
+        let y = value_at(&pieces[seam.owner].value, var, c)?;
         let limit = |e: &Expr, above| {
             cas::limit_side(e, var, c, Some(above)).map_err(|_| unsupported(label))
         };
@@ -851,6 +823,120 @@ pub(crate) fn seam_points(
         }
     }
     Ok(found)
+}
+
+/// En skjøt med funksjonen definert i punktet og på begge sider, og biten som gjelder hvert sted.
+struct Seam {
+    at: Expr,
+    x: f64,
+    left: usize,
+    owner: usize,
+    right: usize,
+}
+
+/// Skjøtene i en delt forskrift. En ende av definisjonsmengden, eller et punkt der funksjonen ikke
+/// er definert, er ikke med.
+fn seams(pieces: &[Piece], var: &str, label: &str) -> Result<Vec<Seam>, Message> {
+    let bounds = pieces.iter().map(|p| read(p, var, label)).collect::<Result<Vec<_>, Message>>()?;
+    let mut ends: Vec<&Expr> = Vec::new();
+    for end in bounds.iter().flat_map(|b| [&b.lower, &b.upper]).flatten() {
+        if !ends.iter().any(|e| same(e, &end.value)) {
+            ends.push(&end.value);
+        }
+    }
+    let mut found = Vec::new();
+    for c in ends {
+        let x = number(c).ok_or_else(|| unsupported(label))?;
+        let delta = 1e-9 * x.abs().max(1.0);
+        let owner = |x: f64| -> Result<Option<usize>, Message> {
+            let mut hit = None;
+            for (i, b) in bounds.iter().enumerate() {
+                match b.admits(x, &EmptyEnv) {
+                    Some(true) => hit = hit.or(Some(i)),
+                    Some(false) => {}
+                    None => return Err(unsupported(label)),
+                }
+            }
+            Ok(hit)
+        };
+        if let (Some(left), Some(owner), Some(right)) =
+            (owner(x - delta)?, owner(x)?, owner(x + delta)?)
+        {
+            found.push(Seam { at: c.clone(), x, left, owner, right });
+        }
+    }
+    Ok(found)
+}
+
+/// Skjøtene der grafen har et topp- eller bunnpunkt, med det eksakte punktet: funksjonen ligger
+/// under (eller over) verdien i skjøten på begge sider, også der den gjør et hopp. Avgjøres eksakt
+/// med grensene og fortegnet til `f'` like ved ([`side_sign`]), så avstanden til origo ikke har noe
+/// å si (#205). Klarer ikke motoren det, sammenlignes verdiene tett ved
+/// ([`crate::graph::knot_kind`]); kan heller ikke de skilles fra skjøten, sier svaret fra.
+pub(crate) fn seam_extrema(
+    pieces: &[Piece],
+    var: &str,
+    label: &str,
+) -> Result<Vec<(Expr, cas::PointKind)>, Message> {
+    let mut found = Vec::new();
+    for seam in seams(pieces, var, label)? {
+        if seam.left == seam.owner && seam.right == seam.owner {
+            continue;
+        }
+        let y = value_at(&pieces[seam.owner].value, var, &seam.at)?;
+        let side = |piece: usize, above| {
+            side_level(&pieces[piece].value, var, &seam.at, &y, above, piece == seam.owner)
+        };
+        let kind = match side(seam.left, false).zip(side(seam.right, true)) {
+            Some((-1, -1)) => Some(cas::PointKind::Maximum),
+            Some((1, 1)) => Some(cas::PointKind::Minimum),
+            Some(_) => None,
+            None => {
+                let at = |x: f64| {
+                    let piece = match x.total_cmp(&seam.x) {
+                        std::cmp::Ordering::Less => seam.left,
+                        std::cmp::Ordering::Equal => seam.owner,
+                        std::cmp::Ordering::Greater => seam.right,
+                    };
+                    let env = BindVar { name: var, value: x, parent: &EmptyEnv };
+                    eval_f64(&pieces[piece].value, &env).unwrap_or(f64::NAN)
+                };
+                let kind = crate::graph::knot_kind(&at, seam.x);
+                let step = 1e-3 * seam.x.abs().max(1.0);
+                let middle = at(seam.x);
+                let [left, right] = [seam.x - step, seam.x + step].map(|x| at(x) - middle);
+                let clear = left.abs().min(right.abs()) > 1e-12 * middle.abs().max(1.0);
+                if kind.is_none() && !(clear && left * right < 0.0) {
+                    return Err(unsupported(label));
+                }
+                kind
+            }
+        };
+        if let Some(kind) = kind {
+            found.push((Expr::Tuple(vec![seam.at, y]), kind));
+        }
+    }
+    Ok(found)
+}
+
+/// Ligger `f` like ved `c` over (`1`) eller under (`-1`) verdien `y` i skjøten, på høyre side
+/// (`above`) eller venstre? `0` når `f` er lik `y` der. `None` når det ikke kan avgjøres eksakt.
+/// `owner`: biten har selv verdien i skjøten, så grensen er `y`.
+fn side_level(f: &Expr, var: &str, c: &Expr, y: &Expr, above: bool, owner: bool) -> Option<i8> {
+    if !owner {
+        let limit = cas::limit_side(f, var, c, Some(above)).ok()?;
+        if let Some(up) = infinite(&limit) {
+            return Some(if up { 1 } else { -1 });
+        }
+        if !equal(&limit, y) {
+            let gap = number(&Expr::binary(BinaryOp::Sub, limit, y.clone()))?;
+            let size = number(y)?.abs().max(1.0);
+            return (gap.abs() > 1e-12 * size).then_some(if gap > 0.0 { 1 } else { -1 });
+        }
+    }
+    // Stiger `f` inn mot skjøten fra venstre, ligger den under; stiger den ut til høyre, over.
+    let (_, sign) = side_sign(f, var, c, above, 1)?;
+    Some(if above { sign } else { -sign })
 }
 
 /// Bitene med endene som støter mot en annen bit gjort åpne: knekkpunktet er ikke med i den
@@ -1306,36 +1392,17 @@ impl Split<'_> {
             if matches!(op, CasOp::Inflection | CasOp::StationaryInflection) && i == 0 {
                 found.extend(seam_points(self.pieces, self.var, self.label, op)?);
             }
-            if !matches!(op, CasOp::Extremum | CasOp::LocalMaximum | CasOp::LocalMinimum) {
-                continue;
-            }
-            let own = &self.bounds[i];
-            for end in [&own.lower, &own.upper].into_iter().flatten().filter(|b| b.closed) {
-                let Some(x0) = number(&end.value) else {
-                    return Err(unsupported(self.label));
+        }
+        if matches!(op, CasOp::Extremum | CasOp::LocalMaximum | CasOp::LocalMinimum) {
+            for (point, kind) in seam_extrema(self.pieces, self.var, self.label)? {
+                let kind = match kind {
+                    cas::PointKind::Maximum => CasOp::LocalMaximum,
+                    cas::PointKind::Minimum => CasOp::LocalMinimum,
+                    cas::PointKind::Terrace => continue,
                 };
-                let at = |x| {
-                    let env = BindVar { name: self.var, value: x, parent: &EmptyEnv };
-                    self.bounds
-                        .iter()
-                        .position(|b| b.admits(x, &EmptyEnv) == Some(true))
-                        .and_then(|j| eval_f64(&self.pieces[j].value, &env).ok())
-                        .unwrap_or(f64::NAN)
-                };
-                let kind = match crate::graph::knot_kind(&at, x0) {
-                    Some(cas::PointKind::Maximum) => CasOp::LocalMaximum,
-                    Some(cas::PointKind::Minimum) => CasOp::LocalMinimum,
-                    _ => continue,
-                };
-                let value =
-                    substitute(&self.pieces[i].value, &[(self.var.to_owned(), end.value.clone())]);
-                let y = cas::simplify(&value).map_err(|e| e.message())?;
-                let point = Expr::Tuple(vec![end.value.clone(), y]);
                 if op == CasOp::Extremum {
-                    found.push(Expr::equation(
-                        Expr::symbol(commands::norwegian(Op::Cas(kind))),
-                        point,
-                    ));
+                    let name = Expr::symbol(commands::norwegian(Op::Cas(kind)));
+                    found.push(Expr::equation(name, point));
                 } else if op == kind {
                     found.push(point);
                 }

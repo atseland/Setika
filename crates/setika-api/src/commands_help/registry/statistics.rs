@@ -97,6 +97,21 @@ pub(super) const ENTRIES: &[Entry] = &[
     .hidden(&["Q3"]),
     command(
         Category::Statistics,
+        &["Variasjonsbredde", "Range"],
+        &[f(S, &["Område"]), f(ALL, &["Tall", "Tall", "…"]), f(SYM, &["Liste"])],
+        [
+            "Variasjonsbredden til tallene.",
+            "Variasjonsbreidda til tala.",
+            "The range of the numbers.",
+        ],
+        &[
+            ex(ALL, "Variasjonsbredde(4, 7, 13)").gives("= 9"),
+            ex(SYM, "Variasjonsbredde({4, 7, 13})").gives("= 9"),
+        ],
+    )
+    .hidden(&["Variasjonsbreidd"]),
+    command(
+        Category::Statistics,
         &["Typetall", "Mode"],
         &[f(SYM, &["Liste"])],
         [

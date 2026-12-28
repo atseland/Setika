@@ -167,6 +167,11 @@ pub fn maximum(data: &[f64]) -> Option<f64> {
     valid(data).then(|| data.iter().copied().fold(f64::NEG_INFINITY, f64::max))
 }
 
+/// Variasjonsbredden: det største tallet minus det minste. `None` også når differansen er for stor.
+pub fn range(data: &[f64]) -> Option<f64> {
+    Some(maximum(data)? - minimum(data)?).filter(|v| v.is_finite())
+}
+
 /// Oppsummeringen `op` av tallene, som flyttall: den ene regnemåten for `Sum`, `Maks`, `Snitt`,
 /// `Median`, `Kvartil1`, `Standardavvik` og de andre i kommandoregisteret. `None` når den ikke har
 /// noen verdi (for få tall, eller et tall som ikke er endelig). `Antall` og `Sum` er unntatt
@@ -178,6 +183,7 @@ pub fn summarize(op: ListOp, data: &[f64]) -> Option<f64> {
         ListOp::Product => Some(product(data)),
         ListOp::Min => minimum(data),
         ListOp::Max => maximum(data),
+        ListOp::Range => range(data),
         ListOp::Mean => mean(data),
         ListOp::Median => median(data),
         ListOp::Deviation => stddev_population(data),

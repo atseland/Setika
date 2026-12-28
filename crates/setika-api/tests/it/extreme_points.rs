@@ -660,3 +660,42 @@ fn parametric_functions_give_points_in_the_parameters_or_an_explaining_code() {
         assert_eq!(run_rows(&rows), expected, "{rows:?}");
     }
 }
+
+/// #205: terrassepunktet i en knekk der stigningen er null, og skjøter langt fra origo.
+#[test]
+fn kinks_and_seams_are_decided_exactly() {
+    for (rows, expected) in [
+        (&["f(x) := x*abs(x)", "Terrassepunkt(f)"][..], "A = (0, 0)"),
+        (&["f(x) := x*abs(x)", "Ekstremalpunkt(f)"], "{}"),
+        (&["f(x) := x*abs(x) + x/1000", "Terrassepunkt(f)"], "{}"),
+        (&["f(x) := 1+x^10, x < 0; 1+x^12, x >= 0", "Bunnpunkt(f)"], "A = (0, 1)"),
+        // For flat til at motoren kan avgjøre den: en feil, ikke «ingen punkter».
+        (&["f(x) := 1+x^30, x < 0; 1+x^32, x >= 0", "Bunnpunkt(f)"], "ERR fn.piecewiseUnsupported"),
+        (
+            &["f(x) := (x-100001)^2, x < 100000; 1-2*(x-100000), x >= 100000", "Ekstremalpunkt(f)"],
+            "{}",
+        ),
+    ] {
+        assert_eq!(run_rows(rows), expected, "{rows:?}");
+    }
+    // Knekken er bare kjent tilnærmet. Stigningen der er 0, 10^-6 eller umulig å avgjøre.
+    for (f, expected) in [
+        ("(x^3-x-1)*abs(x^3-x-1), 1 <= x <= 2", "A ≈ (1.324717957, 0)"),
+        ("(x^3-x-1)*abs(x^3-x-1)+x/1000000, 1 <= x <= 2", "{}"),
+        ("(x^3-x-1)*abs((x^3-x-1)*(x-3)), 1 <= x <= 2", "ERR cas.terraceUndecided"),
+        ("(e^x+x)*abs(e^x+x), -2 <= x <= 2", "A ≈ (-0.5671432904, 0)"),
+        ("(e^x+x)*abs(e^x+x)+x/1000000, -2 <= x <= 2", "{}"),
+        ("sin(x)*abs(sin(x)), 1 <= x <= 4", "A ≈ (3.141592654, 0)"),
+        ("sin(x)*abs(sin(x))+x/1000000, 1 <= x <= 4", "{}"),
+        ("(x-2)*abs(x-2)", "A = (2, 0)"),
+        ("x^2*abs(x)", "{}"),
+    ] {
+        let define = format!("f(x) := {f}");
+        assert_eq!(run_rows(&[define.as_str(), "Terrassepunkt(f)"]), expected, "{f}");
+    }
+    // Et uønsket terrassepunkt gjør ikke svaret tilnærmet.
+    let mut s = Session::new();
+    crate::common::put(&mut s, "f(x) := (x^3-x-1)*abs(x^3-x-1)");
+    let row = crate::common::put(&mut s, "Toppunkt(f)");
+    assert_eq!(row.result[0].value.text, "D = (-sqrt(3)/3, 4*sqrt(3)/9 - 31/27)".replace('D', "A"));
+}

@@ -148,6 +148,8 @@ fn summaries_of_a_frequency_table() {
         (&["VariansUtvalg({0, 2}, {1, 1})"], "2"),
         (&["Kvartil1({1, 2, 3, 4}, {1, 1, 1, 1})"], "3/2"),
         (&["Kvartil3({1, 2, 3, 4}, {1, 1, 1, 1})"], "7/2"),
+        (&["Variasjonsbredde({1, 5, 9}, {2, 3, 0})"], "4"),
+        (&["Variasjonsbredde({1, 2}, {1.5, 1})"], "ERR list.frequencies"),
         (&["l := {1, 2, 3}", "n := {2, 3, 1}", "Gjennomsnitt(l, n)"], "11/6"),
         // Frekvensene er antall: hele tall som ikke er negative, ett for hver verdi.
         (&["Gjennomsnitt({1, 2, 3}, {2, 3})"], "ERR list.equalLength"),
@@ -875,4 +877,44 @@ fn the_inverse_of_a_restricted_call_keeps_the_domain() {
         (&[f, "Invers(f(x) + 1)"], "x/2 - 2, 4 <= x <= 6"),
         (&[f, "Løs(Invers(f(x)) = 2)"], "{}"),
     ]);
+}
+
+/// `2^53 + 1` og `2^53` er samme flyttall, så rekkefølgen må avgjøres eksakt.
+#[test]
+fn order_statistics_separate_numbers_floats_cannot() {
+    all(&[
+        (&["Variasjonsbredde({9007199254740993, 9007199254740992})"], "1"),
+        (&["Variasjonsbredde({9007199254740992, 9007199254740993})"], "1"),
+        (&["Variasjonsbredde({10^20 + sqrt(2), 10^20})"], "sqrt(2)"),
+        (&["Min({9007199254740993, 9007199254740992})"], "9007199254740992"),
+        (&["Maks({9007199254740993, 9007199254740992})"], "9007199254740993"),
+        (&["Median({9007199254740994, 9007199254740993, 9007199254740992})"], "9007199254740993"),
+        (&["Kvartil1({9007199254740993, 9007199254740992})"], "9007199254740992"),
+        (&["Kvartil3({9007199254740993, 9007199254740992})"], "9007199254740993"),
+        (&["Maks({-9007199254740993, -9007199254740992})"], "-9007199254740992"),
+        (&["Median({1/3 + 10^(-20), 1/3, 1/3 - 10^(-20)})"], "1/3"),
+    ]);
+}
+
+/// #57: `Variasjonsbredde` (engelsk `Range`) regner eksakt og tar det `Median` tar.
+#[test]
+fn variation_width_takes_what_the_median_takes() {
+    all(&[
+        (&["Variasjonsbredde(4, 7, 13)"], "9"),
+        (&["Range({4, 7, 13})"], "9"),
+        (&["l := {1/3, -2, sqrt(2)}", "Variasjonsbredde(l)"], "2 + sqrt(2)"),
+        (&["Variasjonsbredde({5})"], "0"),
+        (&["l := {1, 9}", "Variasjonsbredde(l) + 1"], "9"),
+    ]);
+    // Det som er galt for `Median`, er galt på samme måte her.
+    for call in ["X()", "X({})", "X({a, 2})", "X(a, 2)", "X(x^2)", "X({1, 2}, {3})", "X(5)"] {
+        let [median, width] = ["Median", "Variasjonsbredde"]
+            .map(|name| crate::common::run_one(&call.replace('X', name)));
+        if call == "X(5)" {
+            assert_eq!((median.as_str(), width.as_str()), ("5", "0"));
+        } else {
+            assert_eq!(median.replace("Median", "Variasjonsbredde"), width, "{call}");
+            assert!(width.starts_with("FEIL"), "{call}: {width}");
+        }
+    }
 }

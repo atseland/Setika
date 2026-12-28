@@ -1,5 +1,6 @@
 //! Funksjonsdrøfting: nullpunkter, ekstremalpunkter, vendepunkter og tangenter.
 
+use num_rational::BigRational;
 use num_traits::Signed;
 use setika_expr::msg;
 use setika_expr::{BinaryOp, Expr, UnaryOp};
@@ -11,8 +12,10 @@ use crate::decimal;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::node::{self, Node};
 use crate::numeric::{self, Fun};
+use crate::placeholder;
 use crate::simplify::{self, simplify};
 use crate::solve::{self, Domain, Root};
+use crate::upoly::UPoly;
 
 pub(crate) mod domain;
 pub(crate) mod found;
@@ -243,9 +246,10 @@ struct Critical {
     /// Fortegnet til `d` på hver side av punktet.
     left: Option<bool>,
     right: Option<bool>,
-    /// Er `d` null her? Ellers er det en knekk eller spiss.
+    /// Er `d` skrevet ut her, og da null? Ellers er det en knekk eller spiss, eller et punkt der
+    /// bare grensen er null ([`flattens`]).
     flat: bool,
-    /// Argumentene i knekkpunktene roten er tilnærmet lik.
+    /// Argumentene i knekkpunktene roten er lik.
     corners: Vec<Node>,
 }
 
@@ -257,7 +261,8 @@ impl Critical {
     /// Punktet på grafen. I et tilnærmet knekkpunkt er verdien kjent selv om flyttallsroten ikke
     /// gir den.
     fn point(&self, f: &Node, var: &str) -> Result<Option<Expr>> {
-        match self.corners.iter().find_map(|c| value_at_kink(f, var, c, &self.root)) {
+        let mut corners = self.corners.iter().filter(|_| !self.root.exact);
+        match corners.find_map(|c| value_at_kink(f, var, c, &self.root)) {
             Some(y) => point_with(&self.root, &y),
             None => point(f, var, &self.root),
         }
@@ -302,7 +307,31 @@ pub(crate) fn exact_zeros(
         }
         out.extend((from.ceil() as i64..=to.floor() as i64).map(|k| root.member(k)));
     }
-    Some((out, true))
+    Some((distinct(out), true))
+}
+
+/// Røttene uten gjentakelser: i `sqrt(x)·sin(x)` er 0 både en rot av `sqrt(x)` og medlemmet `k = 0`
+/// i familien `k·π` (#206). To røtter er den samme bare når motoren viser at differansen er 0; to
+/// ulike løsninger står begge, uansett hvor nær de ligger.
+fn distinct(roots: Vec<Root>) -> Vec<Root> {
+    let mut out: Vec<Root> = Vec::with_capacity(roots.len());
+    for root in roots {
+        let at = numeric::value(&root.value);
+        let same = |other: &Root| {
+            let near = match (at, numeric::value(&other.value)) {
+                (Some(a), Some(b)) => (a - b).abs() <= 1e-9 * b.abs().max(1.0),
+                _ => false,
+            };
+            near && root.exact
+                && other.exact
+                && simplify(&node::add(vec![root.value.clone(), node::neg(other.value.clone())]))
+                    .is_ok_and(|d| d.is_zero())
+        };
+        if !out.iter().any(same) {
+            out.push(root);
+        }
+    }
+    out
 }
 
 /// De eksakte nullpunktene i `range` når de svarer til de numeriske `roots` ett for ett; ellers
@@ -437,12 +466,129 @@ fn scan(
             flat: !corners.iter().any(|k| here(&k)),
             corners: corners
                 .iter()
-                .filter(|k| !r.exact && k.root.value == r.value)
+                .filter(|k| k.root.value == r.value)
                 .map(|k| k.argument.clone())
                 .collect(),
         });
     }
     Ok(Some(Scan { f, d, found, values }))
+}
+
+/// Går den deriverte mot 0 fra begge sider av knekkpunktet `c`? Da er den deriverte av
+/// funksjonen 0 der, selv om den ikke er skrevet ut i punktet: `x·|x|` har `f'(x) = 2|x|` (#205).
+/// Grensene avgjør i et eksakt punkt, og [`slope_at_kink`] ellers. Lar det seg ikke avgjøre, er
+/// svaret en feil: tallverdier alene skiller ikke stigningen `0` fra `10^-6`.
+fn flattens(scan: &Scan, var: &str, c: &Critical) -> Result<bool> {
+    // Regningen avgjør bare typen; merkene den setter, gjelder ikke punktet.
+    let level = crate::budget::peek_approximated();
+    let flat = crate::budget::unmarked(|| flat_at_kink(scan, var, c));
+    crate::budget::set_approximated(level);
+    match flat? {
+        Some(flat) => Ok(flat),
+        None => {
+            let x = decimal::approximate(&c.root.to_expr()?, 6)?;
+            unsupported(msg!("cas.terraceUndecided", x = setika_expr::display_text(&x)))
+        }
+    }
+}
+
+fn flat_at_kink(scan: &Scan, var: &str, c: &Critical) -> Result<Option<bool>> {
+    let Scan { f, d, values: others, .. } = scan;
+    if c.root.exact {
+        let (expr, point) = (convert::to_expr(d)?, c.root.to_expr()?);
+        let limits = [false, true].map(|above| crate::limit_side(&expr, var, &point, Some(above)));
+        if let [Ok(left), Ok(right)] = &limits {
+            return Ok(Some([left, right].iter().all(|l| **l == Expr::int(0))));
+        }
+    }
+    let fun = Fun::new(d, var)?;
+    let slope = |side: f64, h: f64| fun.at(c.at + side * h * c.at.abs().max(1.0)).abs();
+    let mut flat = true;
+    for side in [-1.0, 1.0] {
+        let [far, near, nearest] = [1e-4, 1e-6, 1e-8].map(|h| slope(side, h));
+        // Loddrett tangent: stigningen vokser mot punktet.
+        if near > 1.1 * far && nearest > 1.1 * near {
+            return Ok(Some(false));
+        }
+        match slope_at_kink(f, var, c, side, others)? {
+            Some(false) => return Ok(Some(false)),
+            Some(true) if near < 0.9 * far && nearest < 0.9 * near => {}
+            _ => flat = false,
+        }
+    }
+    Ok(flat.then_some(true))
+}
+
+/// Er stigningen til `f` lik 0 når knekkpunktet nås fra siden `side`? Punktet er kjent som
+/// nullpunktet til argumentene `u` i knekken. På siden er `|u| = t` og `u = ±t`, så stigningen er
+/// `∂f/∂x + ∂f/∂t·|u|'`, og i punktet er `t = 0`. Et polynom reduseres også med `u`. Blir det 0
+/// igjen, er grensen 0. `None` når resten verken er 0 eller klart ulik 0.
+fn slope_at_kink(
+    f: &Node,
+    var: &str,
+    c: &Critical,
+    side: f64,
+    others: &[f64],
+) -> Result<Option<bool>> {
+    let mut inner = f.clone();
+    let mut sizes = Vec::new();
+    for (i, u) in c.corners.iter().enumerate() {
+        let Some(positive) = side_sign(&Fun::new(u, var)?, c.at, side, others) else {
+            return Ok(None);
+        };
+        let name = placeholder::simultaneous(i);
+        let t = node::sym(&name);
+        let (minus_u, minus_t) = (simplify(&node::neg(u.clone()))?, node::neg(t.clone()));
+        let (size, plus, minus) =
+            if positive { (u, &t, &minus_t) } else { (&minus_u, &minus_t, &t) };
+        inner = inner
+            .replace(&Node::Func("abs".into(), vec![u.clone()]), &t)
+            .replace(u, plus)
+            .replace(&minus_u, minus);
+        sizes.push((name, calculus::derivative(size, var, 1)?));
+    }
+    let mut terms = vec![calculus::derivative(&inner, var, 1)?];
+    for (name, growth) in &sizes {
+        terms.push(node::mul(vec![calculus::derivative(&inner, name, 1)?, growth.clone()]));
+    }
+    let mut g = node::add(terms);
+    for (name, _) in &sizes {
+        g = g.subs(name, &node::n(0));
+    }
+    let mut g = match simplify(&g) {
+        Ok(g) if g != Node::Undefined => g,
+        Ok(_) | Err(CasError::Undefined) => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    let x = node::sym(var);
+    for u in &c.corners {
+        if let (Some(p), Some(q)) = (UPoly::of(&g, &x), UPoly::of(u, &x))
+            && !q.is_zero()
+        {
+            g = p.divrem(&q).1.to_node(&x);
+        }
+    }
+    if simplify::is_zero(&g) {
+        return Ok(Some(true));
+    }
+    if !g.depends_on(var) {
+        return Ok(simplify::sign_proven(&g).map(|s| s == 0));
+    }
+    // Roten er bare kjent som flyttall. Stigningen er klart ulik 0 når den er nesten den samme i
+    // hele omegnen roten ligger i.
+    let value = |x: f64| {
+        let x = node::num(BigRational::from_float(x)?);
+        match numeric::reliable(&g.subs(var, &x)) {
+            numeric::Value::Good(v) if v.is_finite() => Some(v),
+            _ => None,
+        }
+    };
+    let h = 1e-9 * c.at.abs().max(1.0);
+    let [Some(before), Some(here), Some(after)] = [c.at - h, c.at, c.at + h].map(value) else {
+        return Ok(None);
+    };
+    let steady = [before, after].iter().all(|v| (v - here).abs() < 0.1 * here.abs());
+    Ok(steady.then_some(false))
 }
 
 /// Punkter der den deriverte av orden `order - 1` har ekstremalverdi, altså der den deriverte av
@@ -490,9 +636,16 @@ pub(crate) fn stationary(
         let kind = match (c.left, c.right) {
             (Some(true), Some(false)) => PointKind::Maximum,
             (Some(false), Some(true)) => PointKind::Minimum,
-            (Some(a), Some(b)) if a == b && c.flat => PointKind::Terrace,
+            (Some(a), Some(b)) if a == b => PointKind::Terrace,
             _ => continue,
         };
+        // Et knekkpunkt som ikke er spurt etter, regnes ikke ut, så det ikke gjør svaret tilnærmet.
+        if kind == PointKind::Terrace
+            && !c.flat
+            && !(wanted.contains(&kind) && flattens(&scan, var, c)?)
+        {
+            continue;
+        }
         if let Some(point) = c.point(&scan.f, var)? {
             out.push(Classified { kind, at: c.at, point });
         }

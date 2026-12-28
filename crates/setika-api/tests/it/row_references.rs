@@ -254,6 +254,91 @@ fn deleting_the_row_a_definition_uses_drops_its_graph_like_a_new_document() {
     }
 }
 
+/// D384 (#127): slettes et tall, står radene som bruker det, akkurat som i et dokument uten tallet,
+/// enten tallet er vist som glider eller ikke. Lages tallet igjen, kommer objektene tilbake, og
+/// angre og lagring gir det samme.
+#[test]
+fn deleting_a_number_leaves_the_rows_that_use_it_like_a_new_document() {
+    let below: [&[&str]; 10] = [
+        &["f(x) := a*x^2", "f(3)", "g(x) := f(x) + 1", "Nullpunkt(g)"],
+        &["y = a*x"],
+        &["A = (a, 2)", "B = (0, 0)", "Linje(A, B)", "Avstand(A, B)"],
+        &["Sirkel((0, 0), a)"],
+        &["b := a + 1", "h(x) := b*x"],
+        &["f(x) := a*x^2", "P := PunktPå(f, a)", "Tangent(a, f)"],
+        &["A = (a, 0)", "B = (4, 0)", "C = (0, 3)", "Mangekant(A, B, C)"],
+        &["f(x) := a*x^2", "T = Ekstremalpunkt(f)", "T"],
+        &["Mangekant((a, 0), (4, 0), (0, 3))"],
+        &["f(x) := x^2 - a", "N = Nullpunkt(f)", "Skjæring(f, y = a)"],
+    ];
+    let with = |first: Option<&str>, rest: &[&str]| {
+        let mut s = Session::new();
+        for (i, text) in first.iter().chain(rest).enumerate() {
+            put_at(&mut s, i + 1, text);
+        }
+        s
+    };
+    for rest in below {
+        for slider in [false, true] {
+            let case = format!("{rest:?}, glider: {slider}");
+            let mut s = Session::new();
+            put_at(&mut s, 1, "a := 2");
+            if slider {
+                assert!(matches!(s.cas_show(1, true), CasResult::Ok { .. }));
+            }
+            for (i, text) in rest.iter().enumerate() {
+                put_at(&mut s, i + 2, text);
+            }
+            let before = seen(&s);
+            let report = s.cas_delete_reporting(1).expect("raden slettes");
+            assert_eq!(report.name, if slider { "a" } else { "a := 2" }, "{case}");
+            assert!(report.dependents.is_empty(), "{case}: {report:?}");
+            assert_eq!(seen(&s), seen(&with(None, rest)), "{case}");
+            let mut opened = Session::new();
+            opened.load_document(&s.to_document().unwrap()).unwrap();
+            assert_eq!(seen(&opened), seen(&s), "{case}: lagret og åpnet");
+            // Slettes en rad til etterpå, og angres begge, er alt tilbake.
+            assert!(s.cas_delete(1), "{case}");
+            assert!(s.undo() && s.undo(), "{case}");
+            assert_eq!(seen(&s), before, "{case}: angre");
+            assert!(s.redo(), "{case}");
+            assert_eq!(seen(&s), seen(&with(None, rest)), "{case}: gjør om");
+        }
+    }
+}
+
+/// D384 (#127): etter at glideren er slettet, tegnes grafen igjen når eleven lager tallet på nytt
+/// over raden, og bare det raden selv sier. En graf eleven har skjult, står skjult (E131). Et
+/// punkt som slettes, tar fortsatt radene med seg (C5).
+#[test]
+fn a_graph_comes_back_when_the_deleted_number_is_made_again() {
+    for hide in [false, true] {
+        let mut s = Session::new();
+        put_at(&mut s, 1, "1 + 1");
+        put_at(&mut s, 2, "a := 2");
+        assert!(matches!(s.cas_show(2, true), CasResult::Ok { .. }));
+        put_at(&mut s, 3, "f(x) := a*x^2");
+        if hide {
+            assert!(matches!(s.cas_show(3, false), CasResult::Ok { .. }));
+        }
+        assert!(s.cas_delete(2));
+        assert_eq!(answer(&s.cas_rows()[1]), "f(x) = a*x^2");
+        assert!(s.construction().find("f").is_none());
+        put_at(&mut s, 1, "a := 0");
+        assert_eq!(s.cas_rows()[1].shown, !hide, "skjult av eleven: {hide}");
+        assert_eq!(s.construction().find("f").is_some(), !hide);
+        assert!(s.undo());
+        assert!(!s.cas_rows()[1].shown);
+    }
+    let mut s = Session::new();
+    for (i, text) in ["A = (1, 2)", "B = (0, 0)", "Linje(A, B)"].iter().enumerate() {
+        put_at(&mut s, i + 1, text);
+    }
+    let report = s.cas_delete_reporting(1).expect("raden slettes");
+    assert_eq!(report.dependents.len(), 1, "{report:?}");
+    assert_eq!(s.cas_rows().len(), 1);
+}
+
 /// #147: objektlista og Egenskaper viser en definisjon med `$n` slik raden gjør (D369): `x + $1`
 /// med `-2` på rad 1 er `x - 2` begge steder, og verdien er den samme. Det eleven skriver selv
 /// (`x + (-2)`), står. Skrives rad 1 om, følger begge med.

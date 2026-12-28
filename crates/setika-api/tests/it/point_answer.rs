@@ -301,3 +301,99 @@ fn the_markdown_export_marks_rounded_lines() {
     assert!(text.contains("| ln(2)<br>≈ 0.693 |"), "{text}");
     assert!(text.contains("| A = (ln(2), 0)<br>A ≈ (0.693, 0) |"), "{text}");
 }
+
+/// #206: samme løsning fra to faktorer står én gang, så punktene sier alt svaret sier.
+#[test]
+fn a_solution_shared_by_two_factors_is_shown_once() {
+    for f in ["sqrt(x)*sin(x)", "x*sin(x)"] {
+        assert_eq!(
+            answer(&format!("f(x) := {f}, 0 <= x <= 10"), "Nullpunkt(f)"),
+            ["A = (0, 0)", "B = (π, 0)", "C = (2*π, 0)", "D = (3*π, 0)"],
+            "{f}"
+        );
+    }
+    // To ekte løsninger tett sammen er fortsatt to.
+    let near = answer("f(x) := (x-1)*(x-1-1/10^6), 0 <= x <= 10", "Nullpunkt(f)");
+    assert_eq!(near.iter().filter(|l| l.contains(" = ")).count(), 2, "{near:?}");
+}
+
+/// #206: navnet eleven ga, står på første linje også når raden ga flere punkter.
+#[test]
+fn the_first_of_several_points_has_the_name_from_the_row() {
+    let mut s = Session::new();
+    s.set_surface(setika_api::SurfaceKind::Space);
+    for text in ["A = (0, 0, 0)", "B = (1, 0, 0)", "K = Kule(A, 3)", "g = Linje(A, B)"] {
+        put(&mut s, text);
+    }
+    let row = put(&mut s, "P = Skjæring(K, g)");
+    assert_eq!(lines(&row), ["P = (-3, 0, 0)", "C = (3, 0, 0)"]);
+    assert_eq!(row.output.as_ref().unwrap().text, "P = (-3, 0, 0)");
+}
+
+/// #206: ≈ står også på første linje i Markdown-eksporten når svaret bare er avrundet.
+#[test]
+fn the_markdown_export_marks_a_rounded_first_line() {
+    let mut s = Session::new();
+    s.cas_eval(1, "2/3", CasMode::Numeric);
+    put(&mut s, "f(x) := x + e^x");
+    put(&mut s, "Nullpunkt(f)");
+    put(&mut s, "4/2");
+    let text = s.export_markdown().unwrap();
+    assert!(text.contains("| ≈ 0.667 |"), "{text}");
+    // Et navngitt punkt har tegnet i linja selv, og et eksakt svar har ikke noe tegn.
+    assert!(text.contains("| A ≈ (-0.567, 0) |"), "{text}");
+    assert!(text.contains("| 2 |") && !text.contains("≈ 2 |"), "{text}");
+}
+
+/// Linjene med tegnet foran, for svar uten navn.
+fn signed(s: &Session, row: usize) -> Vec<(ResultSign, String)> {
+    s.cas_rows()[row - 1].result.iter().map(|l| (l.sign, l.value.text.clone())).collect()
+}
+
+/// #205: radene under regner med det eksakte punktet raden viste, ikke figurens flyttall.
+#[test]
+fn rows_below_use_the_exact_point_the_row_showed() {
+    let exact = |text: &str| vec![(ResultSign::Equals, text.to_owned())];
+    let mut s = Session::new();
+    put(&mut s, "f(x) := sin(x), 0 <= x <= 7");
+    put(&mut s, "E = Ekstremalpunkt(f)");
+    for (text, expected) in [
+        ("E", "(π/2, 1)"),
+        ("x(E)", "π/2"),
+        // Punktet uten navn i raden.
+        ("x(A)", "3*π/2"),
+        ("Avstand(E, A)", "sqrt(4 + π^2)"),
+        ("f(x(E))", "1"),
+    ] {
+        put(&mut s, text);
+        assert_eq!(signed(&s, s.cas_rows().len()), exact(expected), "{text}");
+    }
+    let row = put(&mut s, "1/(x(E) - π/2)");
+    assert_eq!(row.error.map(|e| e.code), Some("cas.undefined".to_owned()));
+
+    // Endres funksjonen, følger radene under med, også når svaret slutter å være eksakt.
+    put_at(&mut s, 1, "f(x) := 2sin(x), 0 <= x <= 7");
+    assert_eq!(signed(&s, 3), exact("(π/2, 2)"));
+    put_at(&mut s, 1, "f(x) := sin(x) - x^2/10, 0 <= x <= 7");
+    assert_eq!(signed(&s, 4)[0].0, ResultSign::Approx, "{:?}", signed(&s, 4));
+    put_at(&mut s, 1, "f(x) := sin(x), 0 <= x <= 7");
+    assert_eq!(signed(&s, 4), exact("π/2"));
+
+    // Grader.
+    set(&mut s, AnswerForm::Exact, AngleUnit::Degrees);
+    put_at(&mut s, 1, "f(x) := sin(x), 0 <= x <= 360");
+    assert_eq!(signed(&s, 4), exact("90"));
+}
+
+/// #205: et tilnærmet svar gir tilnærmede rader under.
+#[test]
+fn rows_below_an_approximate_answer_stay_approximate() {
+    let mut s = Session::new();
+    put(&mut s, "f(x) := sin(x) - x^2/10, 0 <= x <= 7");
+    put(&mut s, "T = Toppunkt(f)");
+    for text in ["T", "x(T)", "Avstand(T, (0, 0))"] {
+        put(&mut s, text);
+        let shown = signed(&s, s.cas_rows().len());
+        assert!(shown.iter().all(|l| l.0 == ResultSign::Approx), "{text}: {shown:?}");
+    }
+}

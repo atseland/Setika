@@ -244,6 +244,8 @@ pub enum ListOp {
     VarianceSample,
     Quartile1,
     Quartile3,
+    /// `Variasjonsbredde(l)`: det største leddet minus det minste.
+    Range,
     /// `Typetall(l)`: verdiene som forekommer oftest, som en liste.
     Mode,
 }
@@ -410,6 +412,8 @@ pub enum SheetOp {
     VarianceSample,
     Quartile1,
     Quartile3,
+    /// Det største tallet minus det minste.
+    Range,
     /// Typetallet; flere eller ingen typetall er en feil i cellen.
     Mode,
     CountIf,
@@ -437,6 +441,7 @@ impl SheetOp {
             SheetOp::VarianceSample => "VarianceSample",
             SheetOp::Quartile1 => "Quartile1",
             SheetOp::Quartile3 => "Quartile3",
+            SheetOp::Range => "Range",
             SheetOp::Mode => "Mode",
             SheetOp::CountIf => "CountIf",
             SheetOp::If => "If",
@@ -1227,6 +1232,11 @@ pub static COMMANDS: &[Command] = &[
     row(Op::List(L::VarianceSample), (1, ANY), &[nb("VariansUtvalg"), en("SampleVariance")]),
     row(Op::List(L::Quartile1), (1, ANY), &[nb("Kvartil1"), en("Quartile1")]),
     row(Op::List(L::Quartile3), (1, ANY), &[nb("Kvartil3"), en("Quartile3")]),
+    row(
+        Op::List(L::Range),
+        (1, ANY),
+        &[nb("Variasjonsbredde"), alt("Variasjonsbreidd"), en("Range")],
+    ),
     // Gir en liste (flere verdier kan dele topplassen), ikke ett tall. Forslag fra implementereren (N7).
     row(Op::List(L::Mode), (1, 2), &[nb("Typetall"), en("Mode")]),
     // Vektorregning i planet.
@@ -1348,6 +1358,11 @@ pub static COMMANDS: &[Command] = &[
     ),
     sheet(SheetOp::Quartile1, (1, ANY), &[alt("q1"), en("quartile1"), nb("kvartil1")]),
     sheet(SheetOp::Quartile3, (1, ANY), &[alt("q3"), en("quartile3"), nb("kvartil3")]),
+    sheet(
+        SheetOp::Range,
+        (1, ANY),
+        &[nb("variasjonsbredde"), alt("variasjonsbreidd"), en("range")],
+    ),
     sheet(SheetOp::Mode, (1, ANY), &[nb("typetall"), en("mode")]),
     sheet(SheetOp::CountIf, (2, 2), &[en("countif"), nb("antallhvis"), alt("antall.hvis")]),
     sheet(SheetOp::If, (2, ANY), &[en("if"), nb("hvis"), alt("viss")]),

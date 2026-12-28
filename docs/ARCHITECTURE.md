@@ -43,7 +43,7 @@ crates/
   setika-cas        Symbolsk motor: eksakte rasjonale tall (num-bigint/num-rational), forenkle,
                     expand, faktoriser, løs, derivere, integrere, grenser, summer, ODE og matriser.
                     `reduce` er den eksakte regningen for Sum, Produkt, Min, Maks, Snitt, Median,
-                    kvartiler, varians og standardavvik av flere ledd.
+                    kvartiler, variasjonsbredde, varians og standardavvik av flere ledd.
                     Numerisk fallback går gjennom setika-num.
   setika-sheet      Regneark: celler, referanser, formler og omregning.
   setika-space      3D: flater, kurver og 3D-geometri med tegnelister for 3D-visningen.
@@ -175,7 +175,7 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
   nå, og oppslaget prøves på nytt først etter 10 s: utløpet er maskinlast, ikke et svar om likningene.
   Geometriobjektene beholder f64 og grafikken er uendret. 3D-`Skjæring` (`Op::Space`) er ikke berørt,
   og registeret (`commands.rs`) er uendret.
-- Oppsummeringene (`Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`,
+- Oppsummeringene (`Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`, `Variasjonsbredde`,
   `Varians`, `Standardavvik`, `Antall`) er `ListOp`-radene i registeret. `Varians` og `Standardavvik` deler på n,
   `VariansUtvalg` og `UtvalgStandardavvik` (engelsk `SampleVariance`, `SampleSD`) på n − 1. I regnearket deler
   Excel-navnene uten endelse (`VARIANS`, `STDAV`) på n − 1 og `VARIANS.P`/`STDAV.P` på n, som i Excel (#131). De tar én liste eller flere
@@ -978,7 +978,11 @@ så lagring, angring og navnebytte følger med.
   Sirkel og kjeglesnitt er geometri og søkes numerisk i geo med samme `roots_in_checked`.
 - `Toppunkt(f)`, `Bunnpunkt(f)` og `Terrassepunkt(f)` (CAS, `setika-cas/src/analysis.rs`) klassifiserer
   etter fortegnet til `f'`; `Ekstremalpunkt(f)` gir bare topp og bunn i én liste merket med typen
-  (`Toppunkt = (-1, 2)`); terrassepunkt er ikke ekstremalpunkt og finnes bare via `Terrassepunkt`. Kjeglesnittets endepunkter på aksene heter `Aksepunkt` (engelsk `AxisPoint`, variantnavnet `ConicVertex`);
+  (`Toppunkt = (-1, 2)`); terrassepunkt er ikke ekstremalpunkt og finnes bare via `Terrassepunkt`,
+  også i en knekk der `f'` går mot 0 fra begge sider (`x*abs(x)`). At grensen er 0, må vises symbolsk, også når
+  knekken bare er kjent tilnærmet (`slope_at_kink`); ellers er svaret `cas.terraceUndecided`. Skjøtene i en delt forskrift avgjøres
+  eksakt med grensene og `f'` like ved, likt i CAS og graf (`symbolic/piecewise.rs::seam_extrema`); kan en skjøt
+  ikke avgjøres, gir svaret `fn.piecewiseUnsupported`. Kjeglesnittets endepunkter på aksene heter `Aksepunkt` (engelsk `AxisPoint`, variantnavnet `ConicVertex`);
   `Toppunkt` er bare maksimum for funksjoner, og `Toppunkt(k)` med et kjeglesnitt gir feilen `cas.conicAxisPoint`.
   Med en definert funksjon blir de fire, som `Ekstremalpunkt`, punkter i konstruksjonen:
   `Definition::Extremum { turn: Turn, .. }` (`setika-geo/src/definition.rs`), der `Turn` sier hvilken

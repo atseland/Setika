@@ -241,3 +241,35 @@ fn zero_to_a_variable_power_is_not_defined_everywhere() {
     assert!(defined("2^x"));
     assert!(defined("x^2"));
 }
+
+/// #206: 0 er både en rot av `sqrt(x)` og med i familien `k·π`, og skal stå én gang. To ekte
+/// løsninger står begge, uansett hvor nær de ligger.
+#[test]
+fn a_root_shared_by_two_factors_is_listed_once_and_close_roots_stay_apart() {
+    use std::f64::consts::PI;
+    let ends = Some((0.0, 10.0));
+    close(&xs(&roots("sqrt(x)*sin(x)", ends)), &[0.0, PI, 2.0 * PI, 3.0 * PI]);
+    let near = roots("(x-1/10^10)*sin(x)", ends);
+    assert_eq!(near.points.len(), 5, "{near:?}");
+}
+
+/// #205: `x·|x|` har `f'(0) = 0` uten fortegnsskifte, selv om `f'` ikke er skrevet ut i knekken.
+#[test]
+fn a_kink_where_the_slope_vanishes_is_a_terrace() {
+    for (text, expected) in [
+        ("x*abs(x)", &[0.0][..]),
+        ("(x-2)*abs(x-2)+1", &[2.0]),
+        ("(x-100000)*abs(x-100000)", &[100_000.0]),
+        // Stigningen er liten eller uendelig i knekken, ikke null.
+        ("x*abs(x) + x/1000", &[]),
+        ("x + x*abs(x)", &[]),
+        // Knekken er bare kjent tilnærmet, men stigningen er likevel ikke null.
+        ("(x^3-x-1)*abs(x^3-x-1) + x/10^12", &[]),
+        ("(x^3-x-1)*abs(x^3-x-1) + x^3/10^9", &[]),
+        ("x/2 + abs(x)", &[]),
+        ("x^(1/3)", &[]),
+        ("abs(x)", &[]),
+    ] {
+        close(&xs(&whole(Wanted::Terraces, text)), expected);
+    }
+}

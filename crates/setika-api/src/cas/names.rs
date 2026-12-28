@@ -538,6 +538,20 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
     if named.is_empty() {
         return;
     }
+    // Har raden flere punkter (`F = Brennpunkt(d)`, `P = Skjæring(k, l)` i rommet), står navnet
+    // også foran det første, så hver linje sier hvilket punkt den er (#206).
+    if matches!(main.kind, ObjectKind::Point | ObjectKind::Point3)
+        && dto.defines.as_deref() == Some(main.name.as_str())
+        && named.iter().all(|o| o.id != main.id)
+    {
+        for line in dto.result.iter_mut().take_while(|l| answers_value(main, &l.value.text)) {
+            result::set_value(line, prefixed(c, main, &line.value));
+            if line.sign == ResultSign::Equals {
+                line.sign = ResultSign::Gives;
+            }
+        }
+        dto.output = dto.result.first().map(|l| l.value.clone());
+    }
     let mut others = named;
     // Navnet raden definerer: hovedobjektet når raden viser det, også når punkter som fantes fra
     // før, står foran (E163); `CasTools` bruker det når en kommando brukes på raden.

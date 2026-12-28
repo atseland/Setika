@@ -234,7 +234,8 @@ Orkestratorens valg:
 - **Navnet foran `Nullpunkt`, `Ekstremalpunkt`, `Toppunkt`, `Bunnpunkt`, `Vendepunkt` og `Terrassepunkt` er punktet (#174, #200, D382):** `N = Nullpunkt(f)` viser
   `N = (-1, 0)` først og de andre punktene med neste ledige navn under. `N` under gir punktet,
   som `D = Skjæring(f, g)` (#105), og et punkt funnet numerisk står med ≈ også i
-  definisjonsraden (#175). Variabelen er funksjonens egen (`f(t)` gir `t = -2`), og
+  definisjonsraden (#175). Viser raden det eksakte punktet, regner radene under med det, også for
+  punktene uten navn i raden (`x(E)` gir `π/2`, `rows/compute.rs::give_exact_points`). Variabelen er funksjonens egen (`f(t)` gir `t = -2`), og
   `N = Nullpunkt(f, 1)` gir punktet raden viser, også når det er valgt i utsnittet (en periodisk
   funksjon), som `Skjæring` (#105). Er punktet skjult i Egenskaper, står det ikke i
   raden, og navnet får svaret slik raden viser det. En familie (`x = k·π`), ingen løsning, et uttrykk uten punkter
@@ -264,9 +265,15 @@ Orkestratorens valg:
   som før. `x(N)` der `N` står for alle løsningene (en periodisk funksjon), gir
   `cas.coordinateOfSolutions`, aldri punktet utsnittet valgte. Verdien kommer fra
   `figure_answer.rs::name_value`, feilene fra `name_error`.
-- **Sletting (C5, orkestratorens valg 2026-12-09):** slettes raden til A, går A og
-  alt som bygger på A, og radene som viser noe av det. Meldingen sier hva som gikk med
-  (`flow.deletedOne/Many`), og angre gir alt tilbake (`cas_delete` svarer med `DeleteReport`).
+- **Sletting:** slettes raden til et punkt eller en funksjon (C5, orkestratorens valg 2026-12-09), går
+  objektet og alt som bygger på det, og radene som viser noe av det. Slettes et tall (`a := 2`, også når det
+  er vist som glider, D384), står radene som bruker det, og gir det de ville gitt i et dokument uten
+  tallet: `f(x) := a*x^2` går fra `2*x^2` til `a*x^2`, og grafen går. Lages `a` på nytt, tegnes grafen
+  igjen. Agentens forslag: det samme gjelder andre rader som bruker tallet (`A = (a, 2)`, `y = a*x`,
+  `Sirkel((0, 0), a)`), også rader laget med et verktøy, for raden er lik en eleven har skrevet.
+  Glideren «Lag glidere» laget, hører til raden og går med den (D14).
+  Meldingen sier hva som gikk med (`flow.deletedOne/Many`), ikke det som bare mistet grafen, og angre gir
+  alt tilbake (`cas_delete` svarer med `DeleteReport`).
   Agentens forslag: meldingen nevner ikke det raden selv eier (sider, hjørner, nye punkter), og de
   nye punktene til en rad som går med, slettes når ingen annen rad bruker dem. En regnerad uten
   objekt (`Avstand(A, B)`) står igjen.
