@@ -21,6 +21,8 @@ let place: string | undefined;
  * «Angre», er ikke nytt, og en lukket beskjed er fortsatt lukket.
  */
 let inputs = new Map<number, string>();
+/** Inntastingen til alle radene som ble vist sist, også dem uten objekt. */
+let shown = new Set<string>();
 
 /** Objektene raden viser: sitt eget, og de andre av samme slag når den gir flere (punkter). */
 function shownBy(row: CasRow, kinds: ReadonlyMap<number, string>): number[] {
@@ -33,18 +35,25 @@ function shownBy(row: CasRow, kinds: ReadonlyMap<number, string>): number[] {
 /**
  * Radene som vises nå. Et objekt med ny eller endret inntasting følges med på. Kommer radene fra et
  * annet sted (`where`: åpnet fil, 3D, en annen oppgave), er det ingenting eleven nettopp har laget.
- * `dragged`: radene er bare endret fordi noe dras eller animeres (`A = (1, 2)` får nye tall), og da
- * ser eleven selv hvor det går.
+ * `dragged`: noe dras eller animeres. Da får rader som sto der, nye tall (`A = (1, 2)`) og nye
+ * punkter uten at eleven har skrevet noe, og bare objektene til en ny rad følges.
  */
 export function followRows(where: string, rows: CasRow[], objects: ObjectDto[], dragged = false) {
   const moved = where !== place;
   place = where;
   if (moved) inputs = new Map();
+  const before = shown;
+  shown = new Set(rows.map((row) => row.input));
   const kinds = new Map(objects.map((o) => [o.id, o.kind]));
   const next = new Set(moved ? [] : watching);
   for (const row of rows) {
+    // Leses før løkka under, som gjør objektene kjente.
+    const known = [row.object, ...(row.owns ?? [])].some(
+      (id) => id !== undefined && inputs.has(id),
+    );
+    const old = known || before.has(row.input);
     for (const id of shownBy(row, kinds)) {
-      if (!moved && !dragged && inputs.get(id) !== row.input) next.add(id);
+      if (!moved && !(dragged && old) && inputs.get(id) !== row.input) next.add(id);
       inputs.set(id, row.input);
     }
   }

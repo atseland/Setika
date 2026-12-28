@@ -62,6 +62,20 @@ describe("followRows", () => {
     expect(watched()).toEqual([]);
   });
 
+  it("følger en ny rad også mens noe animeres, men ikke nye tall og punkter i gamle rader", () => {
+    const during = (...rows: CasRow[]) => outside.followRows("a", rows, objects, true);
+    follow("a", row(3, "A = (0, 1)", [3]), row(undefined, "Nullpunkt(f)"));
+    outside.sawInView([3]);
+    during(row(3, "A = (0, 2)", [3, 4]), row(undefined, "Nullpunkt(f)"));
+    during(row(3, "A = (0, 3)", [3, 4]), row(2, "Nullpunkt(f)"));
+    expect(watched()).toEqual([]);
+    during(row(3, "A = (0, 4)", [3, 4]), row(2, "Nullpunkt(f)"), row(1, "g"));
+    expect(watched()).toEqual([1]);
+    during(row(3, "A = (0, 5)", [3, 4]), row(2, "Nullpunkt(f)"), row(1, "g"));
+    follow("a", row(3, "A = (0, 5)", [3, 4]), row(2, "Nullpunkt(f)"), row(1, "g"));
+    expect(watched()).toEqual([1]);
+  });
+
   it("tømmes når radene kommer fra et annet sted", () => {
     follow("a", row(1, "f"));
     follow("b", row(2, "g"));
