@@ -567,25 +567,41 @@ pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Op
             .map(|(_, exact, e)| (e, !exact)),
         ObjectKind::Line => super::measure::exact_line(c, object, &cas)
             .map(|e| (e, false))
-            .or_else(|| Some((measured_line(&object.value)?, true))),
+            .or_else(|| Some((measured_line(c, object)?, true))),
         _ => None,
     }
 }
 
+/// Grensen figuren bruker for null når den viser en linje ([`crate::object::near_zero`]).
+const NOISE_SHOWN: f64 = 1e-12;
+
 /// Likningen til en linje med tallene i figuren, med alle sifrene, for en linje uten eksakt form
-/// (`Halveringslinje`, en linje gjennom et punkt funnet numerisk).
-fn measured_line(value: &setika_geo::GeoValue) -> Option<Expr> {
-    let setika_geo::GeoValue::Line(line) = value else { return None };
+/// (`Halveringslinje`, en linje gjennom et punkt funnet numerisk). Radene under regner videre med
+/// den, så et ledd faller bort bare når flyttallene ikke skiller det fra null: et stigningstall på
+/// 5·10⁻¹³ er med, mens 10⁻¹⁷ i en vannrett linje er støy.
+fn measured_line(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> {
+    let setika_geo::GeoValue::Line(line) = &object.value else { return None };
     let (x, y) = (Expr::symbol("x"), Expr::symbol("y"));
     let d = line.dir.unit()?;
-    if crate::object::near_zero(d.x) {
-        return Some(Expr::equation(x, written(line.origin.x)?));
+    // Feilen i retningen: avrundingen av koordinatene, forstørret når retningen er en liten
+    // differanse. Et punkt funnet ved søk er ikke mer nøyaktig enn grensen for visning.
+    let size = 1.0 + line.origin.x.abs().max(line.origin.y.abs());
+    let noise = match super::measure::found_numerically(c, object.id) {
+        true => NOISE_SHOWN,
+        false => 8.0 * f64::EPSILON * size / line.dir.x.hypot(line.dir.y).min(1.0),
+    };
+    let is_noise = |v: f64, scale: f64| v.abs() < (noise * scale).min(NOISE_SHOWN);
+    let constant = |v: f64, scale: f64| written(if is_noise(v, scale) { 0.0 } else { v });
+    if is_noise(d.x, 1.0) {
+        return Some(Expr::equation(x, constant(line.origin.x, 1.0)?));
     }
     let slope = d.y / d.x;
-    let intercept = line.origin.y - slope * line.origin.x;
+    let along = slope * line.origin.x;
+    let intercept = line.origin.y - along;
+    let scale = 1.0 + line.origin.y.abs() + along.abs();
     let product = Expr::binary(BinaryOp::Mul, written(slope)?, x);
-    let right = match (crate::object::near_zero(slope), crate::object::near_zero(intercept)) {
-        (true, _) => written(intercept)?,
+    let right = match (is_noise(slope, 1.0), is_noise(intercept, scale)) {
+        (true, _) => constant(intercept, scale)?,
         (false, true) => product,
         (false, false) => Expr::binary(BinaryOp::Add, product, written(intercept)?),
     };

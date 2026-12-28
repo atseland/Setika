@@ -507,3 +507,53 @@ fn a_point_that_only_looks_exact_as_a_float_is_approximate() {
         assert_eq!(row.result[0].sign, setika_api::ResultSign::Gives, "{text}");
     }
 }
+
+/// En linje uten eksakt form regnes videre med tallene i figuren, også de som er så små at figuren
+/// viser null: `Løs` langt ute gir y ≈ 5, ikke 0.
+#[test]
+fn a_measured_line_keeps_its_small_coefficients() {
+    let table = [
+        (
+            "Halveringslinje((1, -1), (0, 0), (1, 1.000000000002))",
+            "Løs(l, x = 10000000000000; x, y)",
+            "x = 10000000000000, y = 4.99",
+        ),
+        // Nesten loddrett.
+        (
+            "Halveringslinje((-1, 1), (0, 0), (1.000000000002, 1))",
+            "Løs(l, y = 10000000000000; x, y)",
+            "x = 5.00",
+        ),
+        // Konstantleddet.
+        ("Linje((0, 0.0000000000001), (1, pi))", "Løs(l, x = 0; x, y)", "x = 0, y = 1"),
+    ];
+    for (line, solve, expected) in table {
+        let mut s = rows(&[&format!("l = {line}")]);
+        let row = put(&mut s, solve);
+        assert!(answer(&row).starts_with(expected), "{line}: {}", answer(&row));
+        assert_eq!(row.result[0].sign, setika_api::ResultSign::Approx, "{line}");
+    }
+}
+
+/// Flyttallsstøyen i en vanlig linje vises ikke, og blir ikke med i radene under.
+#[test]
+fn a_measured_line_has_no_float_noise() {
+    let table = [
+        ("Halveringslinje((1, 0), (0, 0), (0, 1))", "y = 1*x"),
+        ("Halveringslinje((3, 1), (0, 0), (1, 3))", "y = 1*x"),
+        ("Halveringslinje((0.3, 0.1), (0.1, 0.1), (0.1, 0.7))", "y = 1*x"),
+        ("Halveringslinje((0.7, 0.4), (0.1, 0.3), (0.7, 0.2))", "y ≈ 0.3"),
+        ("Halveringslinje((0.4, 0.7), (0.3, 0.1), (0.2, 0.7))", "x ≈ 0.3"),
+        ("Halveringslinje((102.3, 57.4), (101.1, 57.1), (102.3, 56.8))", "y ≈ 57.1"),
+        ("Halveringslinje((sqrt(3), 1), (0, 0), (-sqrt(3), 1))", "x ≈ 0"),
+        ("Linje((pi, 2pi), (sqrt(2), 2sqrt(2)))", "y = 2*x"),
+    ];
+    for (line, expected) in table {
+        let mut s = rows(&[&format!("l = {line}")]);
+        assert_eq!(answer(&s.cas_rows()[0]), expected, "{line}");
+        assert_eq!(answer_of(&mut s, "l"), expected, "{line}");
+    }
+    // Punkter funnet ved søk er ikke nøyaktigere enn det figuren viser.
+    let mut s = rows(&["f(x) := x^4 - x - 3", "g(x) := 0x", "Skjæring(f, g)", "l = Linje(A, B)"]);
+    assert_eq!(answer_of(&mut s, "l"), "y ≈ 0");
+}
