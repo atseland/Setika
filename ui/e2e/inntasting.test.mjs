@@ -152,6 +152,108 @@ describe("inntasting i CAS-feltet", () => {
     }
   });
 
+  /** Tidtakerne i siden forsinkes mens `run` går, så MathLives `input` alltid kommer etter neste tast. */
+  const slowTimers = async (run) => {
+    await t.page.evaluate(() => {
+      window.realTimeout = window.setTimeout;
+      window.setTimeout = (run, ms = 0, ...rest) => window.realTimeout(run, ms + 300, ...rest);
+    });
+    await run();
+    await t.page.evaluate(() => {
+      window.setTimeout = window.realTimeout;
+      return new Promise((done) => window.setTimeout(done, 400));
+    });
+    await t.idle();
+  };
+  /** Teksten i feltet på rad `row`; en lagret rad uten felt har den i `data-text`. */
+  const inRow = async (row) =>
+    plain(
+      await t.page.evaluate((row) => {
+        const field = document.querySelector(`[data-cas-row="${row}"]`);
+        return field.dataset.text ?? field.text;
+      }, row),
+    );
+  /** Holder igjen den første gjøringen fra LaTeX til tekst mens `run` går. */
+  const holdFirst = async (run) => {
+    let release;
+    let asked;
+    let count = 0;
+    const gate = new Promise((done) => (release = done));
+    const first = new Promise((done) => (asked = done));
+    const hold = async (route) => {
+      const { command } = JSON.parse(route.request().postData() ?? "{}");
+      if (command === "latex_to_input" && count++ === 0) {
+        asked();
+        await gate;
+      }
+      await route.fallback();
+    };
+    await t.page.route("**/rpc", hold);
+    try {
+      await run(first);
+    } finally {
+      release();
+      await t.idle();
+      await t.page.unroute("**/rpc", hold);
+    }
+  };
+
+  it("en gjøring som er på vei når eleven går til en annen rad, skriver aldri over nyere tekst", async () => {
+    for (const text of ["1+1", "2+2"]) await t.type(text);
+    await t.casFocus(2);
+    await t.page.keyboard.press("End");
+    await t.idle();
+    await holdFirst(async (first) => {
+      await t.page.keyboard.press("3");
+      await first;
+      await t.page.keyboard.press("ArrowUp");
+      await t.page.waitForFunction(() => document.activeElement?.dataset.casRow === "1");
+      await t.page.keyboard.press("ArrowDown");
+      await t.page.waitForFunction(() => document.activeElement?.dataset.casRow === "2");
+      await t.page.keyboard.press("End");
+      await t.page.keyboard.press("4");
+      // Teksten med 4 er ferdig før gjøringen som holdes, slippes.
+      await t.page.waitForTimeout(500);
+    });
+    assert.equal(await inRow(2), "2+234");
+    assert.equal(await t.page.evaluate(() => document.activeElement.value), "2+234");
+    await t.page.keyboard.press("Enter");
+    await t.until(async () => (await inputs())[1] === "2+234", "raden regnes med begge tegnene");
+    assert.deepEqual(await inputs(), ["1+1", "2+234"]);
+  });
+
+  it("tegn går ikke tapt når eleven klikker på en annen rad, eller går opp og ned, rett etter dem", async () => {
+    for (const text of ["1+1", "2+2"]) await t.type(text);
+    await t.casFocus(2);
+    await t.page.keyboard.press("End");
+    await t.idle();
+    await slowTimers(async () => {
+      await t.page.keyboard.press("3");
+      await t.page.locator('[data-cas-row="1"]').click();
+    });
+    assert.equal(await activeRow(), "1");
+    assert.equal(await inRow(2), "2+23");
+    await t.casFocus(2);
+    await t.page.keyboard.press("End");
+    await t.idle();
+    await slowTimers(async () => {
+      for (const key of ["4", "ArrowUp", "ArrowDown", "End", "5"]) await t.page.keyboard.press(key);
+    });
+    assert.equal(await inRow(2), "2+2345");
+    // Sletting, og tilbake til den lagrede raden.
+    await slowTimers(async () => {
+      for (const key of ["Backspace", "ArrowUp", "ArrowDown", "End", "Backspace"])
+        await t.page.keyboard.press(key);
+    });
+    assert.equal(await inRow(2), "2+23");
+    await t.page.keyboard.press("Escape");
+    await t.idle();
+    assert.equal(await inRow(2), "2+2");
+    await t.page.keyboard.press("ArrowUp");
+    await t.idle();
+    assert.equal(await inRow(2), "2+2");
+  });
+
   it("en parentes lukkes med markøren mellom, og ) går forbi den (#47)", async () => {
     await t.casOpen();
     for (const [keys, want] of [

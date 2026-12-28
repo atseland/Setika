@@ -25,7 +25,7 @@ import { itemAt } from "../../shared/arrays";
 import { documentEpoch, onNewDocument, onSurfaceChange } from "../../state/documentScope";
 import { afterSpaceMove, tabChoice } from "../../state/layout";
 import { EngineFailure, onSurface, canCancel, inWeb } from "../../backend/transport";
-import { conversionsDone, converts } from "../math/MathField";
+import { conversionsDone, converts, type Typed, type TypedAt } from "../math/MathField";
 import { ariaField, isMathField, withPlaceholders } from "../../cas/field";
 import { errorText, t, type Key } from "../../i18n";
 import { insert, insertValue, typingField } from "../../cas/keyboard";
@@ -247,6 +247,8 @@ export interface CasCtx {
   setDraft: (row: number, value: string | undefined) => void;
   /** Mattefeltet i raden har LaTeX motoren ikke kan lese (`error`), eller kan det igjen. */
   setUnreadable: (row: number, error: unknown, latex?: string) => void;
+  /** Det eleven sist skrev i mattefeltet på rad `row`, se `TypedAt`. */
+  typedAt: (row: number) => TypedAt;
   run: (row: number, mode: CasMode, advance: boolean) => void;
   next: (from: number, mode: CasMode) => void;
   /** Regn ut `source` i en ny rad nederst; et uferdig utkast i komponisten blir stående. */
@@ -293,6 +295,23 @@ export function createCasController(): CasCtx {
    * raden sendes.
    */
   const unreadable = new Map<number, { reason: unknown; latex?: string }>();
+  /**
+   * Det eleven sist skrev i mattefeltet på en lagret rad. Det hører til raden, ikke feltet: raden
+   * kan slutte å være et felt og bli det igjen før teksten er klar.
+   */
+  const typed = new Map<number, { typed: Typed; epoch: number }>();
+  const typedAt = (row: number): TypedAt => ({
+    last: () => typed.get(row)?.typed,
+    keep: (next: Typed | undefined) => {
+      if (next) typed.set(row, { typed: next, epoch: documentEpoch() });
+      else typed.delete(row);
+    },
+    rowOf: (own: Typed) => {
+      for (const [at, held] of typed)
+        if (held.typed === own) return held.epoch === documentEpoch() ? at : undefined;
+      return undefined;
+    },
+  });
   const [substituting, setSubstituting] = createSignal<number>();
   const [more, setMore] = createSignal<MenuAt>();
   const [rowMenu, setRowMenu] = createSignal<MenuAt>();
@@ -317,12 +336,16 @@ export function createCasController(): CasCtx {
       lastRead = row === undefined ? undefined : { ...lastRead, row };
     }
     for (const op of waiting) op.row = moved(op.row) ?? shift.at + 1;
-    const broken = [...unreadable];
-    unreadable.clear();
-    for (const [row, reason] of broken) {
-      const to = moved(row);
-      if (to !== undefined) unreadable.set(to, reason);
-    }
+    const follows = <T>(rows: Map<number, T>) => {
+      const all = [...rows];
+      rows.clear();
+      for (const [row, value] of all) {
+        const to = moved(row);
+        if (to !== undefined) rows.set(to, value);
+      }
+    };
+    follows(unreadable);
+    follows(typed);
     setActive((row) => (row === undefined ? row : (moved(row) ?? shift.at + 1)));
     setError((failure) => {
       const row = failure && moved(failure.row);
@@ -914,6 +937,7 @@ export function createCasController(): CasCtx {
     if (deleting) return;
     deleting = true;
     setDrafts({});
+    typed.clear();
     setError(undefined);
     const report = await change(onHome(() => api.casDelete(row))).finally(() => {
       deleting = false;
@@ -1139,6 +1163,7 @@ export function createCasController(): CasCtx {
     step,
     setDraft,
     setUnreadable,
+    typedAt,
     run,
     next,
     append,
