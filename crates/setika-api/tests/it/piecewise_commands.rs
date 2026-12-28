@@ -254,6 +254,23 @@ fn shown(s: &mut setika_api::Session, text: &str) -> Vec<String> {
 /// sider med samme fortegn. Raden og grafen (punktet med nummer) gir det samme, og nummeret teller
 /// skjøten. En lineær bit krummer ikke, et hopp gir ikke punkt, og en skjøt som ikke kan avgjøres,
 /// gir feilen, ikke et svar uten punktet.
+/// Ingen derivert avgjør fortegnet til `e^(-1/x)` i 0, så søket må gi opp før det blir tungt. Et
+/// polynom prøves til høy orden, for der er hver derivert enklere enn den forrige.
+#[test]
+fn a_seam_that_no_derivative_decides_is_given_up_quickly() {
+    let start = std::time::Instant::now();
+    for call in ["Vendepunkt(f)", "Terrassepunkt(f)", "Bunnpunkt(f)"] {
+        let mut s = crate::common::session_on(setika_api::SurfaceKind::Plane);
+        shown(&mut s, "f(x) := x^3, x <= 0; e^(-1/x), x > 0");
+        assert_eq!(shown(&mut s, call), ["ERR fn.piecewiseUnsupported"], "{call}");
+    }
+    // Rundt to sekunder i dev-bygg; det var minutter.
+    assert!(start.elapsed().as_secs() < 60, "{:?}", start.elapsed());
+    let mut s = crate::common::session_on(setika_api::SurfaceKind::Plane);
+    shown(&mut s, "f(x) := x^13, x <= 0; x^15, x > 0");
+    assert_eq!(shown(&mut s, "Vendepunkt(f)"), ["A = (0, 0)"]);
+}
+
 #[test]
 fn a_seam_is_an_inflection_or_terrace_point_in_the_row_and_the_graph() {
     use setika_api::SurfaceKind::Plane;

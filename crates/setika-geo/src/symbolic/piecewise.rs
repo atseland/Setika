@@ -7,7 +7,8 @@
 
 use super::*;
 use setika_expr::domain::{self, Bound, Bounds};
-use setika_expr::{BindVar, RelOp};
+use setika_expr::polynomial::Expansion;
+use setika_expr::{BindVar, EmptyEnv, RelOp};
 
 /// Navnet på stedfortrederne som står der en delt funksjon kalles, mens uttrykket regnes ut.
 const PLACEHOLDER: &str = "§";
@@ -738,8 +739,11 @@ impl Evaluator<'_> {
     }
 }
 
-/// Høyeste derivasjonsorden [`side_sign`] prøver før den gir opp.
+/// Høyeste derivasjonsorden [`side_sign`] prøver før den gir opp: for et polynom, der hver orden er
+/// enklere enn den forrige, og for andre uttrykk, der hver orden er tyngre og en flat funksjon
+/// (`e^(-1/x)` i 0) har grensen 0 for alle.
 const SEAM_ORDERS: u32 = 24;
+const SEAM_ORDERS_OTHER: u32 = 10;
 
 /// Fortegnet til den `from`-deriverte like ved `c`, på høyre side (`above`) eller venstre, og
 /// ordenen det ble avgjort ved: den første deriverte av orden `k >= from` som ikke har grensen 0 i
@@ -747,8 +751,21 @@ const SEAM_ORDERS: u32 = 24;
 /// identisk null (en lineær bit for krumningen), gir fortegn 0. Kan det ikke avgjøres eksakt,
 /// heller ikke med en uendelig grense, er svaret `None`.
 fn side_sign(f: &Expr, var: &str, c: &Expr, above: bool, from: u32) -> Option<(u32, i8)> {
-    for k in from..=SEAM_ORDERS {
-        let d = cas::simplify(&cas::derivative(f, var, k).ok()?).ok()?;
+    let mut d = cas::simplify(&cas::derivative(f, var, from).ok()?).ok()?;
+    let constant = |e: &Expr| !e.mentions(var);
+    let polynomial = Expansion {
+        variables: &[var],
+        env: &EmptyEnv,
+        max_degree: SEAM_ORDERS,
+        constant: &constant,
+    }
+    .polynomial(f)
+    .is_some();
+    for k in from..=if polynomial { SEAM_ORDERS } else { SEAM_ORDERS_OTHER } {
+        // Videre fra den forrige; å derivere `f` på nytt for hver orden er mye tyngre.
+        if k > from {
+            d = cas::simplify(&cas::derivative(&d, var, 1).ok()?).ok()?;
+        }
         if d == Expr::int(0) {
             return Some((k, 0));
         }
