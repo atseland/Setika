@@ -97,6 +97,10 @@ describe("oppgavefaner i den ekte appen", () => {
     assert.equal(await sheetA1(), "2", "regnearket i oppgave 2");
     assert.equal(await program(), "print(2)", "Python i oppgave 2");
     // Tekstfeltene har sin egen angring; hurtigtasten angrer i dokumentet når ingen felt har fokus.
+    // Feltet får fokus litt etter fanebyttet; kommer det etter `blur`, går hurtigtasten dit.
+    await until("fokus i feltet nederst", () =>
+      b.execute(() => document.activeElement?.matches("math-field") ?? false),
+    );
     await b.execute(() => document.activeElement?.blur?.());
     // Regnearkcellen er det siste steget og angres først; Python er ikke et angresteg.
     await b.keys([MOD, "z"]);
