@@ -74,11 +74,74 @@ export function setAria(field: Element, name: string, value: string | undefined)
  * Feltet som tekst, og markøren i den: MathLives ascii-math, godt nok for ordet og kommandoen ved
  * markøren (forslagene og hjelpen). Ascii-math skiller bokstaver med mellomrom («F a k t»); de
  * fjernes, så navnene står slik eleven skrev dem.
+ *
+ * MathLive gir et utsnitt som krysser en gren uten strukturen: med markøren i eksponenten ble `e^x`
+ * til `ex`, som er starten på `exp` (#155). Grenene markøren står i, skrives derfor med tegnet
+ * foran og parenteser rundt: `e^(x`.
  */
 export function textAround(field: MathfieldElement): { value: string; caret: number } {
-  const before = asTyped(field.getValue(0, field.position, "ascii-math"));
-  const rest = asTyped(field.getValue(field.position, field.lastOffset, "ascii-math"));
+  const text = (from: number, to: number) => asTyped(field.getValue(from, to, "ascii-math"));
+  let start = field.position;
+  let end = start;
+  let before = "";
+  let rest = "";
+  for (;;) {
+    const branch = branchAt(field, end);
+    if (!branch) break;
+    const { starts, at, parent } = branch;
+    const inside = starts.map((from, i) => [from, (starts[i + 1] ?? parent) - 1] as const);
+    const other = ([from, to]: readonly [number, number]) => `(${text(from, to)})`;
+    const earlier = inside.slice(0, at).map(other).join("");
+    const later = inside
+      .slice(at + 1)
+      .map(other)
+      .join("");
+    before = `${earlier}${opening(field, branch)}(${text(inside[at][0], start)}${before}`;
+    rest = `${rest}${text(end, inside[at][1])})${later}`;
+    start = starts[0] - 1;
+    end = parent;
+  }
+  before = text(0, start) + before;
+  rest += text(end, field.lastOffset);
   return { value: before + rest, caret: before.length };
+}
+
+/** Grenen en posisjon står i: hvor grenene i atomet begynner, hvilken det er, og atomets posisjon. */
+interface Branch {
+  starts: number[];
+  at: number;
+  parent: number;
+}
+
+/**
+ * Grenen (eksponent, indeks, teller, nevner, rot …) `offset` står i, eller `undefined` på øverste
+ * nivå. Grenene står før atomet de hører til, og hver begynner med en tom posisjon.
+ */
+function branchAt(field: MathfieldElement, offset: number): Branch | undefined {
+  const depth = (o: number) => field.getElementInfo(o)?.depth ?? 0;
+  const level = depth(offset);
+  if (level <= depth(0)) return undefined;
+  const isStart = (o: number) => depth(o) === level && !field.getElementInfo(o)?.latex;
+  let parent = offset + 1;
+  while (parent <= field.lastOffset && depth(parent) >= level) parent++;
+  const starts: number[] = [];
+  for (let o = parent - 1; o > 0 && depth(o) >= level; o--) if (isStart(o)) starts.unshift(o);
+  const at = starts.filter((o) => o <= offset).length - 1;
+  return at < 0 || parent > field.lastOffset ? undefined : { starts, at, parent };
+}
+
+/** Tegnet foran grenen. `*` skiller en rot eller et tallverdi-tegn fra navnet foran. */
+function opening(field: MathfieldElement, { at, parent }: Branch) {
+  const latex = field.getElementInfo(parent)?.latex ?? "";
+  if (latex.startsWith("_") && at === 0) return "_";
+  if (latex.startsWith("^") || latex.startsWith("_")) return "^";
+  return latex.startsWith("\\frac") && at > 0 ? "/" : "*";
+}
+
+/** Står markøren i en indeks? Den er en del av navnet (`x_max`), så der foreslås ingen kommandoer. */
+export function inSubscript(field: MathfieldElement): boolean {
+  const branch = branchAt(field, field.position);
+  return branch !== undefined && opening(field, branch) === "_";
 }
 
 const asTyped = (ascii: string) => ascii.replace(/(?<=\p{L}) (?=\p{L})/gu, "");

@@ -17,7 +17,7 @@ import {
   writing,
   type TextTarget,
 } from "../../cas/help";
-import { ariaRef, caretBox, isMathField, setAria, setAriaRef } from "../../cas/field";
+import { ariaRef, caretBox, inSubscript, isMathField, setAria, setAriaRef } from "../../cas/field";
 import { announce } from "../../shared/a11y";
 import {
   helpApi,
@@ -115,7 +115,10 @@ async function request(input: TextTarget, reason: Reason) {
     });
     // Svaret gjelder bare teksten det ble spurt om.
     if (!current() || document.activeElement !== input || textAt(input).value !== value) return;
-    const listed = reason !== "hint" && completion.suggestions.length > 0;
+    const listed =
+      reason !== "hint" &&
+      completion.suggestions.length > 0 &&
+      !(isMathField(input) && inSubscript(input));
     setActive(0);
     setPopup(listed ? { input, value, caret, completion } : undefined);
     setHint(completion.signature ? { input, hint: completion.signature } : undefined);

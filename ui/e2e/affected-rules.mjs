@@ -5,9 +5,14 @@
 
 /** [sti-regex, mellomromsskilt liste over e2e-filer uten `.test.mjs`]. Alle treff gjelder. */
 export const rules = [
-  [/commands|autocomplete|komponist|mathfield/i, "autocomplete mattefelt input-language"],
+  [
+    /commands|autocomplete|komponist|mathfield/i,
+    "autocomplete inntasting mattefelt input-language",
+  ],
   // Resten av mattefeltets komponenter (feilmeldingen under feltet, desimalfeltet, skjermtastaturet, #100).
-  [/^ui\/src\/components\/math\//, "mattefelt cas numbers"],
+  [/^ui\/src\/components\/math\//, "mattefelt inntasting cas numbers"],
+  // Tastene, parentesene og MathLive-oppsettet i CAS-feltet.
+  [/^ui\/src\/cas\//, "mattefelt inntasting autocomplete klikk-svar"],
   [/regress|regresjon|\/fit\.rs/i, "regresjon sheet"],
   [/sheet|table|spreadsheet/i, "sheet"],
   [/calculator|number|rounding|result\.rs/i, "cas numbers"],
