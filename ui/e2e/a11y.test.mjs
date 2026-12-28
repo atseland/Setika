@@ -699,6 +699,42 @@ function keyboardTests() {
     assert.match(said.at(-1), /^Rad 2: er lik /);
   });
 
+  // Raden til et punkt som dras, får ny inntasting for hvert steg. Teksten til den lages først når
+  // punktet slippes, og bare én gang.
+  it("leser raden til et punkt som dras én gang, når punktet slippes", async () => {
+    await t.type("A = (0, 0)");
+    await t.type("2 + 3");
+    await afterAnnouncements();
+    await recordSaid();
+    let asked = 0;
+    const count = (r) => (asked += r.postDataJSON?.()?.command === "a11y_row" ? 1 : 0);
+    t.page.on("request", count);
+    try {
+      const from = await t.screen(0, 0);
+      const to = await t.screen(2, 1);
+      await t.page.mouse.move(...from);
+      await t.idle();
+      await t.page.mouse.down();
+      await t.idle();
+      for (let i = 1; i <= 4; i++) {
+        await t.page.mouse.move(...from.map((v, a) => v + ((to[a] - v) * i) / 4));
+        await t.idle();
+      }
+      assert.equal(asked, 0, "talen hentes ikke mens punktet dras");
+      await t.page.mouse.up();
+      await saidAgain(/^Rad 1: .*2.*1/, "raden etter slippet");
+    } finally {
+      t.page.off("request", count);
+    }
+    await afterAnnouncements();
+    assert.equal((await saidSoFar()).length, 1, JSON.stringify(await saidSoFar()));
+    assert.equal(asked, 1);
+    // Angre er ikke et drag: raden leses igjen, der punktet sto.
+    await recordSaid();
+    await t.page.getByRole("button", { name: "Angre", exact: true }).click();
+    await saidAgain(/^Rad 1: .*0.*0/, "raden etter angre");
+  });
+
   // En rad som får ny inntasting uten Enter i feltet («Sjekk i stedet», angre), leses med
   // inntastingen, også når den ikke var raden sist lest; og bare én gang (K1).
   it("leser raden som skrives om uten Enter i feltet: sjekk og angre (K1)", async () => {
