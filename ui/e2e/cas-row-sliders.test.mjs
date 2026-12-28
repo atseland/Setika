@@ -310,6 +310,38 @@ describe("glidere som raden eier", () => {
     }
   });
 
+  // Steget til glideren er 0.1, og nettleseren runder `value` til det; skjermleseren får radens tall.
+  it("skjermleseren får verdien i raden, ikke gliderens steg (#128)", async () => {
+    await t.type("a := 1.23456");
+    await t.rpc("cas_show", { row: 1, shown: true, createSliders: false });
+    await t.reload();
+    const slider = t.page.getByRole("slider", { name: "Glider a" }).first();
+    await slider.waitFor();
+    const text = () => slider.getAttribute("aria-valuetext");
+    const value = async () => String(Number((await t.named("a")).slider.value.toPrecision(12)));
+    assert.equal(await text(), "1.23456");
+    // Objektlisten over grafen har sin egen glider.
+    await t.canvas().focus();
+    await t.page.keyboard.press("Enter");
+    const listed = t.page.locator('.a11y-navigator.open [role="slider"]');
+    await listed.waitFor();
+    assert.match(await listed.getAttribute("aria-valuetext"), /^Glider a er lik 1\.23456,/);
+    await t.page.keyboard.press("Escape");
+    // Omskriving, dra og avspilling.
+    await t.casField(1).fill("a := 2.34567");
+    await t.casField(1).press("Enter");
+    await t.until(async () => (await text()) === "2.34567", "verdien etter omskriving");
+    await slider.fill("3");
+    await t.idle();
+    assert.equal(await text(), await value());
+    assert.notEqual(await text(), "2.34567");
+    await t.page.getByRole("button", { name: "Start animasjon av a" }).first().click();
+    await t.page.waitForTimeout(500);
+    await t.page.getByRole("button", { name: "Stopp animasjon av a" }).first().click();
+    await t.idle();
+    assert.equal((await text()).replace("−", "-"), await value());
+  });
+
   it("et drag i flere steg med musa avbrytes ikke, og grensefeltene blir åpne", async () => {
     await t.casTypeWithSliders("f(x) := a x^2");
     const line = t.casLine(1);
