@@ -399,6 +399,43 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     await rounding("standard");
   });
 
+  // #204: svar som endres uten Enter i raden selv, leses med radnummeret, og følgene etter endringen.
+  it("leser en avhengig rad, angre og «Sjekk i stedet» (#204)", async () => {
+    const row = await rowCount();
+    await enterRow(row, "m := 2");
+    await hear(new RegExp(`Rad ${row}: m er lik 2`));
+    await enterRow(row + 1, "m + 1");
+    await hear(new RegExp(`Rad ${row + 1}: 3`));
+    await enterRow(row, "m := 5");
+    await hear(new RegExp(`Rad ${row}: m er lik 5 Rad ${row + 1}: er lik 6`));
+    await act(async () => (await b.$('[aria-label="Angre"]')).click());
+    await hear(new RegExp(`Rad ${row}: m er lik 2 Rad ${row + 1}: er lik 3`), { what: "angre" });
+    await enterRow(row + 2, "1/3 + 1/4 = 7/12");
+    const check = await b.$('//button[starts-with(normalize-space(.), "Sjekk i stedet om")]');
+    await check.waitForExist({ timeout: 10_000 });
+    await act(() => check.click());
+    await hear(new RegExp(`Rad ${row + 2}:.*sann`), { what: "sjekken" });
+  });
+
+  // #204: pil opp til samme rad en gang til leser svaret igjen, og det usynlige mellomrommet som
+  // skiller de to kunngjøringene, leses ikke.
+  it("leser svaret igjen når piltasten går tilbake til samme rad (#204)", async () => {
+    const row = await rowCount();
+    await enterRow(row, "17 + 4");
+    await hear(new RegExp(`Rad ${row}: 21`));
+    await focusRow(row + 1);
+    for (let turn = 1; turn <= 3; turn++) {
+      await act(() => b.keys("ArrowUp"));
+      const said = await hear(new RegExp(`Rad ${row}: er lik 21`), {
+        what: `svaret, gang ${turn}`,
+      });
+      assert.doesNotMatch(said, /mellomrom|space|nbsp/i);
+      await act(() => b.keys("ArrowDown"));
+      await hear(new RegExp(`CAS-inntasting for rad ${row + 1}\\b`));
+      await sleep(600);
+    }
+  });
+
   // B13 (WCAG 3.1.2): formelen i feltets navn leses på appens språk (Speech Rule Engine), ikke på
   // MathLives engelske («the square root of x plus 1»). Sist, for formelen blir stående i rad 1.
   it("leser formelen i CAS-feltet på bokmål", async () => {
