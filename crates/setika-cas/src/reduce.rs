@@ -9,7 +9,10 @@
 use setika_expr::commands::ListOp;
 use setika_expr::{BinaryOp, Expr, msg};
 
+use crate::convert;
 use crate::error::{Result, invalid};
+use crate::node;
+use crate::simplify::{sign_proven, simplify};
 
 /// Et balansert tre, så lange summer ikke gir dype uttrykk.
 pub fn balanced(op: BinaryOp, mut terms: Vec<Expr>) -> Option<Expr> {
@@ -27,9 +30,38 @@ pub fn balanced(op: BinaryOp, mut terms: Vec<Expr>) -> Option<Expr> {
     terms.pop()
 }
 
+/// Leddene i stigende rekkefølge. Flyttall skiller ikke alltid to eksakte tall som ligger tett
+/// (`2^53` og `2^53 + 1`), så naboer som er like eller nesten like som flyttall, ordnes etter
+/// fortegnet til den eksakte differansen. Innsettingen er lineær når flyttallene alt står riktig.
+fn ascending(items: &[Expr], values: &[f64]) -> Vec<Expr> {
+    let mut sorted: Vec<(f64, &Expr)> = values.iter().copied().zip(items).collect();
+    sorted.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for i in 1..sorted.len() {
+        let mut k = i;
+        while k > 0 && exactly_less(sorted[k], sorted[k - 1]) {
+            sorted.swap(k, k - 1);
+            k -= 1;
+        }
+    }
+    sorted.into_iter().map(|(_, e)| e.clone()).collect()
+}
+
+/// Er `a < b` når flyttallene ikke kan avgjøre det, men differansen kan? Ellers gjelder
+/// rekkefølgen flyttallene ga.
+fn exactly_less(a: (f64, &Expr), b: (f64, &Expr)) -> bool {
+    if a.1 == b.1 || (a.0 - b.0).abs() > 1e-10 * a.0.abs().max(1.0) {
+        return false;
+    }
+    let difference = || {
+        let (p, q) = (convert::from_expr(a.1).ok()?, convert::from_expr(b.1).ok()?);
+        sign_proven(&simplify(&node::sub(p, q)).ok()?)
+    };
+    difference() == Some(-1)
+}
+
 /// Oppsummeringen `op` av `items` som et forenklet, eksakt uttrykk. `values` er tallverdien til
-/// hvert ledd (like mange som leddene); de avgjør bare rekkefølgen for `Min`, `Maks`, `Median`,
-/// kvartilene og `Variasjonsbredde`. Kaller må ha sjekket at alle leddene er tall.
+/// hvert ledd (like mange som leddene); de brukes bare til rekkefølgen for `Min`, `Maks`, `Median`,
+/// kvartilene og `Variasjonsbredde` ([`ascending`]). Kaller må ha sjekket at alle leddene er tall.
 pub fn reduce(op: ListOp, items: &[Expr], values: &[f64]) -> Result<Expr> {
     let n = items.len();
     if op == ListOp::Count {
@@ -46,12 +78,7 @@ pub fn reduce(op: ListOp, items: &[Expr], values: &[f64]) -> Result<Expr> {
     let add = |v: Vec<Expr>| balanced(BinaryOp::Add, v).unwrap_or_else(|| Expr::int(0));
     let over = |e: Expr, d: usize| Expr::binary(BinaryOp::Div, e, Expr::int(d as i64));
     let mean = || over(add(items.to_vec()), n);
-    // Leddene i stigende rekkefølge.
-    let order = || {
-        let mut v: Vec<(f64, &Expr)> = values.iter().copied().zip(items).collect();
-        v.sort_by(|a, b| a.0.total_cmp(&b.0));
-        v.into_iter().map(|(_, e)| e.clone()).collect::<Vec<_>>()
-    };
+    let order = || ascending(items, values);
     // Medianen av `count` ledd fra plass `from` i den sorterte rekken.
     let median_of =
         |sorted: &[Expr], from: usize, count: usize| match setika_num::median_places(from, count) {

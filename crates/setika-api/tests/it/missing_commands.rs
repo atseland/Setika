@@ -879,6 +879,23 @@ fn the_inverse_of_a_restricted_call_keeps_the_domain() {
     ]);
 }
 
+/// `2^53 + 1` og `2^53` er samme flyttall, så rekkefølgen må avgjøres eksakt.
+#[test]
+fn order_statistics_separate_numbers_floats_cannot() {
+    all(&[
+        (&["Variasjonsbredde({9007199254740993, 9007199254740992})"], "1"),
+        (&["Variasjonsbredde({9007199254740992, 9007199254740993})"], "1"),
+        (&["Variasjonsbredde({10^20 + sqrt(2), 10^20})"], "sqrt(2)"),
+        (&["Min({9007199254740993, 9007199254740992})"], "9007199254740992"),
+        (&["Maks({9007199254740993, 9007199254740992})"], "9007199254740993"),
+        (&["Median({9007199254740994, 9007199254740993, 9007199254740992})"], "9007199254740993"),
+        (&["Kvartil1({9007199254740993, 9007199254740992})"], "9007199254740992"),
+        (&["Kvartil3({9007199254740993, 9007199254740992})"], "9007199254740993"),
+        (&["Maks({-9007199254740993, -9007199254740992})"], "-9007199254740992"),
+        (&["Median({1/3 + 10^(-20), 1/3, 1/3 - 10^(-20)})"], "1/3"),
+    ]);
+}
+
 /// #57: `Variasjonsbredde` (engelsk `Range`) regner eksakt og tar det `Median` tar.
 #[test]
 fn variation_width_takes_what_the_median_takes() {

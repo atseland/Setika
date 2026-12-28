@@ -103,6 +103,7 @@
   "error.cas.vectorDimension": "Vektorene har ulik lengde.",
   "error.cas.listLength": "Listene har ulik lengde.",
   "error.cas.derivativeTestUndecided": "Derivasjonstesten avgjør ikke typen punkt: alle deriverte opp til åttende orden er null i punktet.",
+  "error.cas.terraceUndecided": "Setika kan ikke avgjøre om stigningen er 0 i knekkpunktet x ≈ {x}, så det er uvisst om det er et terrassepunkt. Undersøk stigningen like ved punktet selv.",
   "error.cas.parameterDomain": "Definisjonsmengden eller et knekkpunkt avhenger av {names}, og det lar seg ikke avgjøre uten tall. Gi dem verdier, for eksempel med Bytt(…; navn = 2).",
   "error.cas.parameterSign": "Typen punkt, eller om det finnes, avhenger av fortegnet til {names}, som ikke har noen verdi. Gi dem verdier, for eksempel med Bytt(…; navn = 2), eller løs f'(x) = 0 selv.",
   "error.cas.parameterSignOne": "Typen punkt, eller om det finnes, avhenger av fortegnet til {name}, som ikke har noen verdi. Gi {name} en verdi, for eksempel med Bytt(…; {name} = 2), eller løs f'(x) = 0 selv.",

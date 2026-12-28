@@ -263,6 +263,9 @@ fn a_kink_where_the_slope_vanishes_is_a_terrace() {
         // Stigningen er liten eller uendelig i knekken, ikke null.
         ("x*abs(x) + x/1000", &[]),
         ("x + x*abs(x)", &[]),
+        // Knekken er bare kjent tilnærmet, men stigningen er likevel ikke null.
+        ("(x^3-x-1)*abs(x^3-x-1) + x/10^12", &[]),
+        ("(x^3-x-1)*abs(x^3-x-1) + x^3/10^9", &[]),
         ("x/2 + abs(x)", &[]),
         ("x^(1/3)", &[]),
         ("abs(x)", &[]),
