@@ -352,6 +352,24 @@ pub(crate) fn pixel_decimals(units_per_px: f64) -> u8 {
     }
 }
 
+/// Verdensenheter per skjermpiksel når ingen har klikket ennå; gir to desimaler.
+pub(crate) const UNKNOWN_PIXEL: f64 = 0.01;
+
+/// En klikket eller dratt koordinat: tallet med færrest desimaler innenfor pikselen pekeren traff,
+/// ellers rundet til [`pixel_decimals`]. Origo og de andre hele tallene ligger ofte mellom to
+/// piksler, så uten dette ga klikket nærmest 0 koordinaten ±0.01 (#202).
+pub(crate) fn pixel_coordinate(value: f64, units_per_px: f64) -> f64 {
+    let decimals = pixel_decimals(units_per_px);
+    // `+ 0.0` gjør -0 til 0.
+    let at = |digits: u8| {
+        let scale = 10f64.powi(digits.into());
+        (value * scale).round() / scale + 0.0
+    };
+    // Midt mellom to piksler er like nær begge; tillegget tar avrundingsfeilen i utsnittet.
+    let reach = units_per_px / 2.0 * (1.0 + 1e-9);
+    (0..decimals).map(at).find(|v| (v - value).abs() <= reach).unwrap_or_else(|| at(decimals))
+}
+
 /// Desimaltekst med dokumentets nøyaktighet, se [`setika_expr::format`].
 pub(crate) fn decimal_text(value: f64) -> String {
     number_text(value, precision())

@@ -45,6 +45,41 @@ fn the_point_tool_gives_a_row_with_rounded_coordinates() {
     assert!(!row.figure, "{row:?}");
 }
 
+/// #202: origo ligger ofte mellom to piksler, så det nærmeste klikket er en halv piksel unna.
+#[test]
+fn a_click_on_the_pixel_nearest_a_round_point_gives_the_round_point() {
+    let units_per_px = 1.0 / 60.0;
+    let half = units_per_px / 2.0;
+    let point = |x: f64, y: f64| {
+        let mut s = crate::common::ten_digits();
+        s.tool_click(&ToolClick {
+            tool: "point".into(),
+            view: "graphics".into(),
+            x,
+            y,
+            units_per_px,
+            object: None,
+            x_range: None,
+        });
+        inputs(&s).join("; ")
+    };
+    assert_eq!(point(half, -half), "A := (0, 0)");
+    assert_eq!(point(1.0 - half, 2.5 + half), "A := (1, 2.5)");
+    // Neste piksel er et annet sted.
+    assert_eq!(point(half + units_per_px, 0.0), "A := (0.03, 0)");
+    assert_eq!(point(1.0 + 2.0 * units_per_px, 0.0), "A := (1.03, 0)");
+}
+
+/// Draing følger samme regel som klikk (#202).
+#[test]
+fn a_point_dragged_to_the_pixel_nearest_the_origin_lands_there() {
+    let mut s = crate::common::ten_digits();
+    cas(&mut s, "point", &[(1.0, 1.0)]);
+    let a = id(&s, "A");
+    assert!(s.move_point(a, 0.5 / 60.0, -0.5 / 60.0, 1.0 / 60.0, None));
+    assert_eq!(inputs(&s), ["A := (0, 0)"]);
+}
+
 #[test]
 fn the_circle_tool_gives_one_row_and_names_its_new_points_under_it() {
     let mut s = crate::common::ten_digits();

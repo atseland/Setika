@@ -12,7 +12,7 @@ use setika_expr::msg;
 use setika_geo::{GeoValue, ObjectId, SpaceClick, SpaceToolSession, SpaceValue, ToolOutcome};
 use setika_space::{AxisOptions, Grid, Item3, Quality, Scene3, Style3, Vec3, ViewBox, axes};
 
-use crate::format::{Value, decimal_text, pixel_decimals, tidy_coordinates};
+use crate::format::{UNKNOWN_PIXEL, Value, decimal_text, pixel_coordinate, tidy_coordinates};
 use crate::render::labels;
 use crate::toolbox;
 use crate::{Session, ToolResult, ValueDto};
@@ -59,8 +59,7 @@ pub struct SpaceToolClick {
 
 /// Avrunding av dratte og klikkede koordinater til piksloppløsningen.
 fn rounding(units_per_px: f64) -> impl Fn(f64) -> f64 {
-    let scale = 10f64.powi(pixel_decimals(units_per_px).into());
-    move |v| (v * scale).round() / scale + 0.0
+    move |v| pixel_coordinate(v, units_per_px)
 }
 
 /// Luft rundt objektene når 3D-visningen rammer dem inn, som faktor på halve utstrekningen.
@@ -220,8 +219,7 @@ impl Session {
             self.surface.active.clear();
             return self.tool_result(Ok(ToolOutcome::Ignored));
         };
-        let decimals = pixel_decimals(click.units_per_px);
-        self.surface.cas_tool = Some(decimals);
+        self.surface.cas_tool = Some(click.units_per_px);
         let round = rounding(click.units_per_px);
         // Punktverktøyet på en kurve fra en punkt- eller vektorfunksjon (B27). 3D-klikket gir ikke
         // noe sted på kurven, så punktet starter der glideren gjør.
@@ -230,7 +228,7 @@ impl Session {
         {
             return self.curve_point_click(&curve, None);
         }
-        self.as_cas_row(decimals, false, |s| {
+        self.as_cas_row(click.units_per_px, false, |s| {
             let outcome = s.surface.active.resume_space(tool).click(
                 &mut s.surface.construction,
                 SpaceClick {
@@ -247,8 +245,8 @@ impl Session {
     pub(crate) fn space_tool_value(&mut self, text: &str) -> Option<ToolResult> {
         self.surface.active.space().filter(|t| t.awaiting_value())?;
         self.end_gesture();
-        let decimals = self.surface.cas_tool.unwrap_or(2);
-        Some(self.as_cas_row(decimals, false, |s| {
+        let units_per_px = self.surface.cas_tool.unwrap_or(UNKNOWN_PIXEL);
+        Some(self.as_cas_row(units_per_px, false, |s| {
             let parsed = s.surface.construction.parse(text);
             let outcome = match (s.surface.active.space_mut(), parsed) {
                 (Some(session), Ok(expr)) => {

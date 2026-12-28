@@ -394,8 +394,8 @@ pub(crate) fn defined_name(input: &str) -> Option<String> {
 }
 
 /// Objektene et verktøy har laget i CAS. Hovedobjektet (det første som ikke er et nytt fritt
-/// punkt, ellers punktet) blir en ny rad som viser det. Nye frie punkter rundes av til `decimals`
-/// desimaler, så raden kan skrive dem. Andre objekter verktøyet laget i tillegg (sidene i en
+/// punkt, ellers punktet) blir en ny rad som viser det. Nye frie punkter rundes av etter
+/// `units_per_px`, så raden kan skrive dem. Andre objekter verktøyet laget i tillegg (sidene i en
 /// mangekant), fjernes, siden ingen rad viser dem. Gir objektene som står igjen.
 /// Et punkt på et objekt fra verktøyet (`PunktPå(c, 0.9292401586969873)`) får så få desimaler i
 /// parameteren at det flytter seg mindre enn `tolerance`, så raden kan leses og objektet står der
@@ -566,7 +566,7 @@ pub(crate) fn adopt(
     c: &mut Construction,
     rows: &mut Vec<Row>,
     created: &[ObjectId],
-    decimals: u8,
+    units_per_px: f64,
     keep_all: bool,
 ) -> Result<Vec<ObjectId>, GeoError> {
     // Et punkt verktøyet laget som et senere objekt bygger på (endepunktet til et linjestykke med
@@ -582,22 +582,21 @@ pub(crate) fn adopt(
         .map(|(_, id)| *id)
         .or(created.last().copied());
     let Some(main) = main else { return Ok(Vec::new()) };
-    let scale = 10f64.powi(decimals.into());
-    // `+ 0.0` gjør -0 til 0.
-    let round = |v: f64| (v * scale).round() / scale + 0.0;
+    let round = |v: f64| crate::format::pixel_coordinate(v, units_per_px);
+    let near = 0.5 / 10f64.powi(crate::format::pixel_decimals(units_per_px).into());
     for &id in created {
         if let Some(Built::FreePoint { x, y }) = c.get(id).map(|o| o.definition.clone()) {
             c.drag_point(id, round(x), round(y))?;
         }
     }
-    round_parameter(c, main, 0.5 / scale);
+    round_parameter(c, main, near);
     let parts: Vec<ObjectId> = (0..created.len())
         .filter(|&i| created[i] != main && own_row_part(c, created, i))
         .map(|i| created[i])
         .collect();
     let mut part_rows = Vec::new();
     for &id in &parts {
-        round_parameter(c, id, 0.5 / scale);
+        round_parameter(c, id, near);
         part_rows.push(Row {
             input: object_row_input(c, id)?,
             mode: CasMode::Exact,

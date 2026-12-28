@@ -49,9 +49,9 @@ pub(crate) struct Surface {
     pub(crate) construction: Construction,
     /// Klikkverktøyet som er i bruk.
     pub(crate) active: ActiveTool,
-    /// Desimalene en piksel ga ved det siste verktøyklikket. Tallet verktøyet så venter på
+    /// Verdensenheter per skjermpiksel ved det siste verktøyklikket. Tallet verktøyet så venter på
     /// (radius, vinkel, tekst), gir også en rad.
-    pub(crate) cas_tool: Option<u8>,
+    pub(crate) cas_tool: Option<f64>,
     pub(crate) gesture: Option<Gesture>,
     pub(crate) row_memo: RefCell<crate::cas::rows::Memo>,
     pub(crate) draw_cache: RefCell<DrawCache>,

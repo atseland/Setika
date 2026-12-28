@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::cas;
-use crate::format::pixel_decimals;
+use crate::format::UNKNOWN_PIXEL;
 use crate::toolbox;
 use setika_expr::commands::{self, Op, VectorOp};
 use setika_geo::{Click, NextPick, ObjectKind};
@@ -71,7 +71,7 @@ impl Session {
     }
 
     /// Et valg med pekeren eller fra tastaturet. Det verktøyet lager, blir en CAS-rad;
-    /// `units_per_px` gir desimalene nye punkter rundes til.
+    /// nye punkter rundes av etter `units_per_px`.
     pub(crate) fn pick_in(
         &mut self,
         tool: &str,
@@ -86,11 +86,10 @@ impl Session {
         {
             return self.curve_point_click(&curve, at);
         }
-        let decimals = pixel_decimals(units_per_px);
-        self.surface.cas_tool = Some(decimals);
+        self.surface.cas_tool = Some(units_per_px);
         // Hvert utdata fra et eget verktøy er noe eleven har valgt; ingenting av det slettes.
         let keep_all = tool.starts_with(crate::custom_tools::PREFIX);
-        self.as_cas_row(decimals, keep_all, |s| s.plane_pick(tool, pointed, view))
+        self.as_cas_row(units_per_px, keep_all, |s| s.plane_pick(tool, pointed, view))
     }
 
     /// Kurvefunksjonen øverst under pekeren, eller den valgt fra objektlisten, og stedet.
@@ -162,7 +161,7 @@ impl Session {
     /// `keep_all` står det raden ikke lager, igjen med egne rader.
     pub(crate) fn as_cas_row(
         &mut self,
-        decimals: u8,
+        units_per_px: f64,
         keep_all: bool,
         act: impl FnOnce(&mut Self) -> ToolResult,
     ) -> ToolResult {
@@ -170,7 +169,7 @@ impl Session {
         let mut result = act(self);
         if result.status == ToolStatus::Created {
             let created: Vec<ObjectId> = result.created.iter().map(|id| ObjectId(*id)).collect();
-            match self.adopt(&created, decimals, keep_all) {
+            match self.adopt(&created, units_per_px, keep_all) {
                 Ok(kept) => result.created = kept.iter().map(|id| id.0).collect(),
                 Err(e) => {
                     self.surface.construction.reserve_names(Default::default());
@@ -238,8 +237,8 @@ impl Session {
         if let Some(result) = self.space_tool_value(text) {
             return result;
         }
-        let decimals = self.surface.cas_tool.unwrap_or(2);
-        self.as_cas_row(decimals, false, |s| s.plane_value(text))
+        let units_per_px = self.surface.cas_tool.unwrap_or(UNKNOWN_PIXEL);
+        self.as_cas_row(units_per_px, false, |s| s.plane_value(text))
     }
 
     fn plane_value(&mut self, text: &str) -> ToolResult {

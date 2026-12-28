@@ -676,13 +676,13 @@ impl Session {
     pub(crate) fn adopt(
         &mut self,
         created: &[ObjectId],
-        decimals: u8,
+        units_per_px: f64,
         keep_all: bool,
     ) -> Result<Vec<ObjectId>, GeoError> {
         let mut kept = Vec::new();
         let rows = document::rows(&self.surface.construction);
         self.change_rows(rows, |c, rows| {
-            kept = crate::cas::rows::adopt(c, rows, created, decimals, keep_all)?;
+            kept = crate::cas::rows::adopt(c, rows, created, units_per_px, keep_all)?;
             Ok(())
         })?;
         Ok(kept)
