@@ -494,7 +494,7 @@ fn a_near_touch_follows_the_written_numbers() {
     put_at(&mut s, 1, "a := 1");
     assert_eq!((missing(&s, 2), shown(&s, 2).len()), (none.clone(), 0));
     put_at(&mut s, 1, "a := 0.6");
-    assert_eq!(shown(&s, 2), ["A = (-5/4, -3/4)", "B = (5/4, 3/4)"]);
+    assert_eq!(shown(&s, 2), ["A = (-1.25, -0.75)", "B = (1.25, 0.75)"]);
     assert!(s.undo() && s.undo());
     assert_eq!(shown(&s, 2), far);
     assert!(s.cas_delete(1));
