@@ -539,9 +539,10 @@ fn a_measured_line_keeps_its_small_coefficients() {
 #[test]
 fn a_measured_line_has_no_float_noise() {
     let table = [
-        ("Halveringslinje((1, 0), (0, 0), (0, 1))", "y = 1*x"),
-        ("Halveringslinje((3, 1), (0, 0), (1, 3))", "y = 1*x"),
-        ("Halveringslinje((0.3, 0.1), (0.1, 0.1), (0.1, 0.7))", "y = 1*x"),
+        ("Halveringslinje((1, 0), (0, 0), (0, 1))", "y = x"),
+        ("Halveringslinje((3, 1), (0, 0), (1, 3))", "y = x"),
+        ("Halveringslinje((0.3, 0.1), (0.1, 0.1), (0.1, 0.7))", "y = x"),
+        ("Halveringslinje((1, 0), (0, 0), (0, -1))", "y = -x"),
         ("Halveringslinje((0.7, 0.4), (0.1, 0.3), (0.7, 0.2))", "y ≈ 0.3"),
         ("Halveringslinje((0.4, 0.7), (0.3, 0.1), (0.2, 0.7))", "x ≈ 0.3"),
         ("Halveringslinje((102.3, 57.4), (101.1, 57.1), (102.3, 56.8))", "y ≈ 57.1"),

@@ -599,7 +599,12 @@ fn measured_line(c: &Construction, object: &setika_geo::GeoObject) -> Option<Exp
     let along = slope * line.origin.x;
     let intercept = line.origin.y - along;
     let scale = 1.0 + line.origin.y.abs() + along.abs();
-    let product = Expr::binary(BinaryOp::Mul, written(slope)?, x);
+    // Et stigningstall på ±1 med støy skrives som `x` og `-x`, ikke `1*x`.
+    let product = match slope {
+        m if is_noise(m - 1.0, 1.0) => x,
+        m if is_noise(m + 1.0, 1.0) => Expr::negate(x),
+        m => Expr::binary(BinaryOp::Mul, written(m)?, x),
+    };
     let right = match (is_noise(slope, 1.0), is_noise(intercept, scale)) {
         (true, _) => constant(intercept, scale)?,
         (false, true) => product,
