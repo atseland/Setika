@@ -206,6 +206,8 @@ export default function MathField(props: {
 
   let host!: HTMLDivElement;
   let gone = false;
+  /** Eleven går til en annen rad med piltastene, og raden kan slutte å være et felt imens. */
+  let leaving = false;
   // MathLives innstillinger kan bare settes når feltet står i dokumentet («Mathfield not
   // mounted»), så feltet lages etter at verten er satt inn, og ikke om raden er borte da.
   onSettled(() => {
@@ -283,11 +285,17 @@ export default function MathField(props: {
         // eksponent blir markøren stående. Offset 0 er alltid på øverste nivå.
         const depth = (offset: number) => element.getElementInfo(offset)?.depth ?? 0;
         if (depth(element.position) > depth(0)) return;
+        // Som ved Enter: MathLives `input` for siste tegn kan komme etter at raden er forlatt.
+        if (element.value !== converted) changed(element);
         // Etter at MathLive er ferdig med tasten: ellers tar feltet fokuset tilbake, og når raden
         // så slutter å være et felt, havner fokus på `body`. En mikrooppgave kjører før neste tast;
         // en tidtaker kom etter den, og tasten gikk til feltet eleven forlot (#166).
         const key = direction === "upward" ? "ArrowUp" : "ArrowDown";
-        queueMicrotask(() => props.onKeyDown?.(new KeyboardEvent("keydown", { key })));
+        queueMicrotask(() => {
+          leaving = true;
+          props.onKeyDown?.(new KeyboardEvent("keydown", { key }));
+          leaving = false;
+        });
       });
       element.addEventListener("focus", () => props.onFocus?.());
       element.addEventListener("blur", (event) => props.onBlur?.(event));
@@ -345,7 +353,9 @@ export default function MathField(props: {
   );
   onCleanup(() => {
     gone = true;
-    version++;
+    // Et svar som kommer etter at raden er borte, gjelder ikke lenger. Går eleven bare til en annen
+    // rad, står raden, og det siste tegnet skal med i utkastet (#166).
+    if (!leaving) version++;
   });
 
   return <div class={["mattefelt", props.class]} ref={host} />;

@@ -35,6 +35,11 @@ describe("parentesene i CAS-feltet", () => {
       ["((x)", 3, false],
       ["(x)", 3, false],
       ["(x", 2, false],
+      // En åpen parentes lenger til høyre trenger ikke denne `)`.
+      ["f(x)+g(y", 3, true],
+      ["((x)+g(y)", 3, false],
+      ["(a+(b)+c)", 5, true],
+      ["x)", 1, false],
     ];
     for (const [text, caret, want] of cases) {
       const { last, at } = flat(text);

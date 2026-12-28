@@ -111,6 +111,47 @@ describe("inntasting i CAS-feltet", () => {
     assert.equal(await t.field().inputValue(), "");
   });
 
+  it("siste tegn går ikke tapt når en piltast kommer rett etter det (#166)", async () => {
+    for (const text of ["1+1", "2+2"]) await t.type(text);
+    /**
+     * Ekte taster mens tidtakerne i siden er forsinket, som på en opptatt maskin: MathLive sender
+     * `input` fra en tidtaker, og piltasten kommer da alltid før den.
+     */
+    const burst = async (...keys) => {
+      await t.page.evaluate(() => {
+        window.realTimeout = window.setTimeout;
+        window.setTimeout = (run, ms = 0, ...rest) => window.realTimeout(run, ms + 300, ...rest);
+      });
+      for (const key of keys) await t.page.keyboard.press(key);
+      await t.page.evaluate(() => {
+        window.setTimeout = window.realTimeout;
+        return new Promise((done) => window.setTimeout(done, 400));
+      });
+    };
+    // Feltet nederst.
+    await t.field().focus();
+    await t.idle();
+    await burst("7", "ArrowUp");
+    await t.idle();
+    assert.equal(await activeRow(), "2");
+    assert.equal(plain(await t.field().inputValue()), "7");
+    // En lagret rad, opp og ned.
+    await t.page.keyboard.press("End");
+    for (const [key, digit, want] of [
+      ["ArrowUp", "3", "2+23"],
+      ["ArrowDown", "4", "2+234"],
+    ]) {
+      await burst(digit, key);
+      await t.idle();
+      assert.notEqual(await activeRow(), "2");
+      await t.page.keyboard.press(key === "ArrowUp" ? "ArrowDown" : "ArrowUp");
+      await t.idle();
+      assert.equal(await activeRow(), "2");
+      assert.equal(await t.page.evaluate(() => document.activeElement.value), want);
+      await t.page.keyboard.press("End");
+    }
+  });
+
   it("en parentes lukkes med markøren mellom, og ) går forbi den (#47)", async () => {
     await t.casOpen();
     for (const [keys, want] of [

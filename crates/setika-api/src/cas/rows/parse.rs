@@ -597,18 +597,39 @@ pub(crate) fn correction(input: &str, error: &crate::ErrorDto) -> Option<String>
         }
         "cas.solveUnknowns" => {
             let example = text("example")?;
-            calls(input).find_map(|call| {
-                let Expr::Call { name, args } =
-                    setika_expr::parse(&input[call.name.start..=call.inner.end]).ok()?
-                else {
-                    return None;
-                };
-                (setika_expr::commands::solve_form(&name, &args)? == example)
-                    .then(|| replaced(input, &call, example))
-            })
+            let mut wrong = calls(input).filter(|call| {
+                let read = setika_expr::parse(&input[call.name.start..=call.inner.end]);
+                let Ok(Expr::Call { name, args }) = read else { return false };
+                unknowns_after_comma(&args)
+                    && setika_expr::commands::solve_form(&name, &args).as_deref() == Some(example)
+            });
+            // Har flere kall den samme feilen, sier ikke meldingen hvilket den gjelder.
+            let (Some(call), None) = (wrong.next(), wrong.next()) else { return None };
+            Some(replaced(input, &call, example))
         }
         _ => None,
     }
+}
+
+/// Har kallet til `Løs` en ukjent som kommaledd, og er leddene ellers entydige? Løse ledd ved den
+/// ukjente (`Løs(x^2 = 4, x, 0, 3)`) er et søkeområde bare når de er tall i stigende rekkefølge.
+fn unknowns_after_comma(args: &[Expr]) -> bool {
+    use setika_expr::commands::is_condition;
+    let is_symbol = |e: &Expr| matches!(e, Expr::Symbol(_));
+    let unknown = |e: &Expr| match e {
+        Expr::List(items) | Expr::Tuple(items) => items.iter().all(is_symbol),
+        _ => is_symbol(e),
+    };
+    let (main, options) = Expr::call_groups("", args);
+    let rest = main.get(1..).unwrap_or_default();
+    let bounds: Option<Vec<f64>> = rest
+        .iter()
+        .chain(options.unwrap_or_default())
+        .filter(|e| !unknown(e) && !is_condition(e) && !matches!(e, Expr::Equation { .. }))
+        .map(|e| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok().filter(|v| v.is_finite()))
+        .collect();
+    rest.iter().any(unknown)
+        && bounds.is_some_and(|b| b.is_empty() || matches!(b[..], [lo, hi] if lo < hi))
 }
 
 /// Et kall i inndataen: navnet, og teksten mellom parentesene.

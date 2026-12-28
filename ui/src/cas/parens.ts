@@ -51,9 +51,29 @@ export function closes(caret: number, last: number, at: At): boolean {
   );
 }
 
-/** Hopper `)` skrevet ved `caret` over den som står der? Ikke når det mangler en `)` i grenen. */
+/**
+ * Hopper `)` skrevet ved `caret` over den som står der? Bare når hver `(` som er åpen ved markøren,
+ * får sin `)` til høyre. Parenteser som åpnes lenger til høyre, teller ikke (`f(x|)+g(y`).
+ */
 export function stepsOver(caret: number, last: number, at: At): boolean {
-  return next(caret, last, at)?.latex === ")" && surplus(caret, last, at) <= 0;
+  if (next(caret, last, at)?.latex !== ")") return false;
+  const { depth } = at(caret);
+  const { from, to } = branch(caret, last, at);
+  // `(` og `)` uten partner på samme side av markøren.
+  const unmatched = (start: number, end: number) => {
+    let [opened, closed] = [0, 0];
+    for (let o = start; o <= end; o++) {
+      if (at(o).depth !== depth) continue;
+      if (at(o).latex === "(") opened++;
+      else if (at(o).latex === ")") {
+        if (opened > 0) opened--;
+        else closed++;
+      }
+    }
+    return { opened, closed };
+  };
+  const { opened } = unmatched(from + 1, caret);
+  return opened > 0 && unmatched(caret + 1, to).closed >= opened;
 }
 
 /** Står markøren i et tomt par, `(|)`? */
