@@ -340,7 +340,7 @@ fn implicit_torus_and_open_surfaces() {
 #[test]
 fn a_zero_without_sign_change_gives_no_stray_triangles() {
     // Rutebredde 0,5: mange hjørner ligger nøyaktig på planet.
-    for text in ["(x + y + z)^2 = 0", "abs(x - 1) = 0"] {
+    for text in ["(x + y + z)^2 = 0", "0 = abs(x - 1)"] {
         assert!(implicit(text, &ViewBox::cube(5.0), 20).is_empty(), "{text}");
     }
 }

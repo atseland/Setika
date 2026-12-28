@@ -323,7 +323,7 @@ mod tests {
     #[test]
     fn a_zero_without_sign_change_gives_no_stray_pieces() {
         // Rutebredde 0,5: hjørnene (k/2, k/2) ligger nøyaktig på linjen, og hjørnene (2, k/2).
-        for s in ["(y - x)^2 = 0", "abs(y - x) = 0", "(x - 2)^2 = 0"] {
+        for s in ["(y - x)^2 = 0", "2x*y = x^2 + y^2", "0 = (x - 2)^2"] {
             let lines = implicit_curve(&parse(s).unwrap(), &EmptyEnv, &VIEW, 32);
             assert!(lines.is_empty(), "{s}: {lines:?}");
         }
