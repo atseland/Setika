@@ -14,6 +14,8 @@ Målet er en liten prisliste: fire priser uten merverdiavgift, prisene med 25 % 
 2. Klikk i A1 og skriv `120`. Trykk `Enter`, så går markeringen til A2.
 3. Skriv `80`, `45` og `200` i A2, A3 og A4.
 
+Fyller du en rad, går `Tab` til neste celle mot høyre. `Enter` går så til neste rad, i kolonnen du startet i. Vil du til en bestemt celle, klikker du i feltet øverst til venstre, skriver for eksempel `B3` og trykker `Enter`.
+
 ## En formel
 
 En formel begynner med `=`. Den kan regne med andre celler.

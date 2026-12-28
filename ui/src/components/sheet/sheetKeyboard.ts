@@ -2,7 +2,7 @@
 import { bounds, edit, rangeName, selection, setSelection, sheetApi } from "../../sheet/sheet";
 import { redo, undo } from "../../state";
 import type { Editing, SheetEditing } from "./sheetEditing";
-import { MIN_WIDTH, moved, type SheetDom, type SheetViewport } from "./sheetViewport";
+import { MIN_WIDTH, type SheetDom, type SheetViewport } from "./sheetViewport";
 
 const ARROWS: Partial<Record<string, [number, number]>> = {
   ArrowLeft: [-1, 0],
@@ -18,10 +18,9 @@ export function sheetKeyboard(
   commands: { toggleBold: () => void; openMenu: () => void },
 ) {
   /** Skriv inn det redigerte og gå videre. */
-  function finish(dc: number, dr: number) {
-    const from = cell.editing()?.at ?? selection().active;
+  function finish(go: () => void) {
     cell.commit();
-    cell.select(moved(from, dc, dr));
+    go();
     cell.focus();
   }
 
@@ -50,14 +49,15 @@ export function sheetKeyboard(
       return;
     }
     const arrow = ARROWS[event.key];
-    if (event.key === "Enter") finish(0, event.shiftKey ? -1 : 1);
-    else if (event.key === "Tab") finish(event.shiftKey ? -1 : 1, 0);
+    if (event.key === "Enter") finish(() => cell.enter(event.shiftKey ? -1 : 1));
+    else if (event.key === "Tab") finish(() => cell.tab(event.shiftKey ? -1 : 1));
     else if (event.key === "Escape") {
       cell.cancel();
       cell.focus();
     } else if (event.key === "F2" && current.mode !== "bar")
       cell.setEditing({ ...current, mode: current.mode === "edit" ? "enter" : "edit" });
-    else if (arrow && current.mode === "enter" && !current.text.startsWith("=")) finish(...arrow);
+    else if (arrow && current.mode === "enter" && !current.text.startsWith("="))
+      finish(() => cell.step(arrow[0], arrow[1], false));
     else return;
     event.preventDefault();
     event.stopPropagation();
@@ -93,8 +93,8 @@ export function sheetKeyboard(
         row: arrow[1] < 0 ? 0 : arrow[1] > 0 ? lastRow : from.row,
       });
     } else if (arrow) cell.step(arrow[0], arrow[1], event.shiftKey);
-    else if (event.key === "Enter") cell.step(0, event.shiftKey ? -1 : 1, false);
-    else if (event.key === "Tab") cell.step(event.shiftKey ? -1 : 1, 0, false);
+    else if (event.key === "Enter") cell.enter(event.shiftKey ? -1 : 1);
+    else if (event.key === "Tab") cell.tab(event.shiftKey ? -1 : 1);
     else if (event.key === "PageDown") cell.step(0, page, event.shiftKey);
     else if (event.key === "PageUp") cell.step(0, -page, event.shiftKey);
     else if (event.key === "Home") go({ col: 0, row: command ? 0 : from.row });

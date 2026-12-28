@@ -1091,6 +1091,122 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal(await copy("C1", true), "=A1+B1");
   });
 
+  const active = (name) =>
+    t.until(async () => (await address().inputValue()) === name, `${name} er aktiv celle`);
+
+  it("Enter etter en Tab-rekke går til startkolonnen på neste rad (#62)", async () => {
+    await open();
+    await cell("B2").click();
+    for (const text of ["1", "2", "3"]) {
+      await t.page.keyboard.type(text);
+      await key("Tab");
+    }
+    await active("E2");
+    await t.page.keyboard.type("4");
+    await key("Enter");
+    await active("B3");
+    assert.equal(await copy("B2:E2"), "1\t2\t3\t4");
+    // Neste rad starter en ny rekke fra samme kolonne; Skift+Tab, F2 og Esc hører til den.
+    await t.page.keyboard.type("5");
+    await key("Tab");
+    await key("Tab");
+    await key("Shift+Tab");
+    await active("C3");
+    await key("F2");
+    await t.page.keyboard.type("9");
+    await key("Escape");
+    await t.page.keyboard.type("6");
+    await key("Enter");
+    await active("B4");
+    assert.equal(await copy("B3:C3"), "5\t6");
+    // Uten rekke går Enter rett ned, og Skift+Enter opp.
+    await key("Enter");
+    await active("B5");
+    await key("Shift+Enter");
+    await active("B4");
+  });
+
+  it("piltaster og klikk avslutter en Tab-rekke, også tilbake til samme celle (#62)", async () => {
+    await open();
+    await cell("A1").click();
+    await key("Tab");
+    await key("ArrowDown");
+    await key("ArrowUp");
+    await active("B1");
+    await key("Enter");
+    await active("B2");
+    await cell("A3").click();
+    await key("Tab");
+    await cell("B3").click();
+    await key("Enter");
+    await active("B4");
+    // Pil under inntasting sender cellen og avslutter rekka.
+    await cell("A5").click();
+    await key("Tab");
+    await t.page.keyboard.type("7");
+    await key("ArrowRight");
+    await active("C5");
+    await key("Enter");
+    await active("C6");
+    assert.equal(await copy("B5"), "7");
+    // Formellinja følger rekka.
+    await cell("A7").click();
+    await key("Tab");
+    await formula().click();
+    await t.page.keyboard.type("8");
+    await key("Enter");
+    await active("A8");
+    assert.equal(await copy("B7"), "8");
+  });
+
+  it("adressefeltet markeres ved klikk og beholder en ugyldig adresse, med beskjed (#62)", async () => {
+    await open();
+    const problem = () => t.page.getByRole("alert").filter({ hasText: "Finner ikke" });
+    const selected = () =>
+      address().evaluate((el) => el.value.slice(el.selectionStart, el.selectionEnd));
+    await cell("C4").click();
+    await address().click();
+    assert.equal(await selected(), "C4");
+    await address().click();
+    assert.equal(await selected(), "", "neste klikk setter markøren");
+    await cell("C4").click();
+    await address().click();
+    await t.page.keyboard.type("tull");
+    await key("Enter");
+    await problem().waitFor();
+    assert.match(await problem().textContent(), /«tull»/);
+    assert.equal(await address().inputValue(), "tull");
+    assert.equal(await address().getAttribute("aria-invalid"), "true");
+    assert.ok(await address().evaluate((el) => el === document.activeElement));
+    // Teksten står også når fokus går ut av feltet, og beskjeden går når den rettes.
+    await key("Tab");
+    assert.equal(await address().inputValue(), "tull");
+    await address().click();
+    await t.page.keyboard.type("B2:C3");
+    await problem().waitFor({ state: "detached" });
+    await key("Enter");
+    await active("B2:C3");
+    // Esc gir adressen tilbake og cellen fokus.
+    await address().fill("A0");
+    await key("Enter");
+    await problem().waitFor();
+    await key("Escape");
+    await problem().waitFor({ state: "detached" });
+    await active("B2:C3");
+    // En annen celle: feltet viser den.
+    await address().fill("A0");
+    await key("Enter");
+    await problem().waitFor();
+    await cell("D5").click();
+    await problem().waitFor({ state: "detached" });
+    await active("D5");
+    // Et tomt felt er ingen feil.
+    await address().fill("");
+    await key("Enter");
+    await active("D5");
+    assert.equal(await problem().count(), 0);
+  });
+
   it("lar celler følge glidere, og objekter følge celler", async () => {
     await t.type("a = 2");
     await open();

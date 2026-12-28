@@ -11,6 +11,7 @@ import {
   settled,
   sheetApi,
   type Pos,
+  type Selection,
 } from "../../sheet/sheet";
 import { moved, type SheetDom, type SheetViewport } from "./sheetViewport";
 
@@ -66,13 +67,43 @@ export function sheetEditing(view: SheetViewport, dom: SheetDom) {
     else select(moved(s.active, dc, dr));
   }
 
+  /**
+   * Rekka eleven fyller med Tab: kolonnen den startet i, og merkingen den siste Tab ga. Enter går til
+   * startkolonnen på neste rad, som i Excel (#62). Enhver annen merking (klikk, piltaster, «Gå til»,
+   * nytt dokument) er et nytt objekt og avslutter rekka.
+   */
+  let run: { start: number; at: Selection } | undefined;
+  const running = () => (run?.at === selection() ? run : undefined);
+
+  function tab(dc: number) {
+    const { active } = selection();
+    const start = running()?.start ?? active.col;
+    const to = moved(active, dc, 0);
+    const at = { active: to, end: to };
+    run = { start, at };
+    setSelection(at);
+    view.reveal(to);
+  }
+
+  /** Enter: ned (eller opp) en rad, etter en Tab-rekke til kolonnen den startet i. */
+  function enter(dr: number) {
+    const { active } = selection();
+    const col = running()?.start ?? active.col;
+    select(moved({ ...active, col }, 0, dr));
+  }
+
   const focus = () => dom.sink.focus({ preventScroll: true });
 
   /** Rediger cellen `at`; den som nettopp har flyttet merkingen, sender cellen med. */
   function begin(mode: Mode, text?: string, at = selection().active) {
     view.reveal(at);
     const value = text ?? view.inputOf(at);
-    setSelection({ active: at, end: at });
+    const next = { active: at, end: at };
+    // Å skrive i cellen Tab gikk til, er fortsatt samme rekke.
+    const same = running();
+    const { active } = selection();
+    if (same && at.col === active.col && at.row === active.row) same.at = next;
+    setSelection(next);
     setEditing({ at, mode, text: value, original: view.inputOf(at) });
   }
 
@@ -113,6 +144,8 @@ export function sheetEditing(view: SheetViewport, dom: SheetDom) {
     setEditing,
     select,
     step,
+    tab,
+    enter,
     focus,
     begin,
     setText,

@@ -7,7 +7,7 @@
 // (`sheetEditing`), tastene (`sheetKeyboard`), pekeren (`sheetPointer`) og rutenettet (`SheetGrid`)
 // har hver sin modul.
 import type { EngineError } from "../../backend/api";
-import { createEffect, createSignal, flush, For, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, flush, For, onSettled, Show } from "solid-js";
 import { documentEpoch } from "../../state/documentScope";
 import { flowApi } from "../../state/flow";
 import { errorText, language, t } from "../../i18n";
@@ -73,6 +73,8 @@ export default function SheetPanel() {
     opener: HTMLElement;
   }>();
   const [address, setAddress] = createSignal<string>();
+  /** Det eleven skrev i adressefeltet som ikke er en adresse. Det står til hen retter det. */
+  const [badAddress, setBadAddress] = createSignal<string>();
   const pointer = sheetPointer(view, cell, dom, () => setMenu(undefined));
 
   // Kommandoer.
@@ -216,18 +218,46 @@ export default function SheetPanel() {
 
   // Navneboksen.
 
+  function resetAddress() {
+    setAddress(undefined);
+    setBadAddress(undefined);
+  }
+
+  // En annen merking betyr at eleven har gått videre: feltet viser den, ikke det som ble avvist.
+  const marked = createMemo(() => rangeName(selection()));
+  createEffect(marked, resetAddress, { defer: true });
+
+  /**
+   * Klikket som gir feltet fokus, markerer alt, så det eleven skriver, erstatter adressen; neste klikk
+   * setter markøren. Markeres når knappen slippes: nettleseren setter markøren når den trykkes ned.
+   */
+  let entering = false;
+  function pressAddress(event: MouseEvent & { currentTarget: HTMLInputElement }) {
+    entering = event.button === 0 && document.activeElement !== event.currentTarget;
+  }
+  function releaseAddress(event: MouseEvent & { currentTarget: HTMLInputElement }) {
+    if (!entering) return;
+    entering = false;
+    event.preventDefault();
+    event.currentTarget.select();
+  }
+
   async function goTo(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      setAddress(undefined);
+    if (event.isComposing) return;
+    const typed = address() ?? rangeName(selection());
+    if (event.key === "Escape" || (event.key === "Enter" && !typed.trim())) {
+      event.preventDefault();
+      resetAddress();
       return cell.focus();
     }
     if (event.key !== "Enter") return;
     event.preventDefault();
-    const typed = address() ?? "";
-    setAddress(undefined);
     const born = documentEpoch();
-    const next = await sheetApi.address(typed).catch((reason) => (fail(reason), null));
-    if (!next || born !== documentEpoch()) return;
+    const next = await sheetApi.address(typed);
+    // Svaret gjelder ikke lenger når dokumentet er byttet eller eleven har skrevet videre.
+    if (born !== documentEpoch() || typed !== (address() ?? rangeName(selection()))) return;
+    if (!next) return void setBadAddress(typed);
+    resetAddress();
     setSelection(next);
     view.reveal(next.active);
     cell.focus();
@@ -389,9 +419,18 @@ export default function SheetPanel() {
           class="felt liten-felt sheet-address"
           aria-label={t("sheet.address")}
           value={address() ?? rangeName(selection())}
-          onInput={(e) => setAddress(e.currentTarget.value)}
+          aria-invalid={ariaBool(badAddress() !== undefined)}
+          aria-describedby={badAddress() === undefined ? undefined : "sheet-address-problem"}
+          onMouseDown={pressAddress}
+          onMouseUp={releaseAddress}
+          onInput={(e) => {
+            setAddress(e.currentTarget.value);
+            setBadAddress(undefined);
+          }}
           onKeyDown={(event) => void goTo(event).catch(fail)}
-          onBlur={(event) => !leftWithWindow(event) && setAddress(undefined)}
+          onBlur={(event) =>
+            !leftWithWindow(event) && badAddress() === undefined && setAddress(undefined)
+          }
           spellcheck="false"
           autocomplete="off"
         />
@@ -425,6 +464,13 @@ export default function SheetPanel() {
           autocomplete="off"
         />
       </div>
+      <Show when={badAddress()}>
+        {(address) => (
+          <p class="error" role="alert" id="sheet-address-problem">
+            {t("sheet.addressUnknown", { address: address() })}
+          </p>
+        )}
+      </Show>
       <Show when={sheetProblem()}>
         <p class={splitColumns() ? "hint" : "error"} role={splitColumns() ? "status" : "alert"}>
           {sheetProblem()}

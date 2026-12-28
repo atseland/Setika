@@ -513,6 +513,7 @@
   "sheet.import": "Importer CSV / XLSX …",
   "sheet.export": "Eksporter CSV …",
   "sheet.address": "Celle eller område",
+  "sheet.addressUnknown": "Finn ikkje «{address}» i reknearket. Skriv til dømes B3 eller A1:C5.",
   "sheet.formula": "Formellinje",
   "sheet.formulaHint": "Tal, tekst eller formel, t.d. =Sum(A2:A4)",
   "sheet.file": "Fil",

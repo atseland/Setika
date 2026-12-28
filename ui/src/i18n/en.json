@@ -513,6 +513,7 @@
   "sheet.import": "Import CSV / XLSX …",
   "sheet.export": "Export CSV …",
   "sheet.address": "Cell or range",
+  "sheet.addressUnknown": "Can’t find “{address}” in the spreadsheet. Type for example B3 or A1:C5.",
   "sheet.formula": "Formula bar",
   "sheet.formulaHint": "Number, text or formula, e.g. =Sum(A2:A4)",
   "sheet.file": "File",
