@@ -210,3 +210,32 @@ fn an_assumption_on_a_parameter_is_used_in_the_answer() {
         ("Løs(x^2 = 9k^2, k >= 0; x)", "{x = -3*k, x = 3*k}"),
     ]);
 }
+
+/// S56 F3: fakultet av en ukjent er definert for argument `≥ 0`. Gammafunksjonen mellom de negative
+/// hele tallene ga `n! = 120` tolv svar til.
+#[test]
+fn factorial_of_an_unknown_needs_a_nonnegative_argument() {
+    table(&[
+        ("Løs(n! = 120; n)", "{n = 5}"),
+        ("Løs(n!/(n-2)! = 56; n)", "{n = 8}"),
+        ("Løs(n! = 1; n)", "{n = 0, n = 1}"),
+        ("Løs((n+1)! = 24; n)", "{n = 3}"),
+        ("Løs((3-n)! = 24; n)", "{n = -1}"),
+        ("Løs(factorial(n) = 120; n)", "{n = 5}"),
+        ("Løs(sqrt(n!) = 12; n)", "{n = 5.10626713675}"),
+        ("Løs(n! = 120, -5 < n < 6)", "{n = 5}"),
+        ("Løs(n! <= 24; n)", "{0 <= n <= 4}"),
+        // Systemer går gjennom Newtons metode, som har egen kontroll.
+        ("Løs({n! = 6, m = n + 1}; n, m)", "{{n = 3, m = 4}}"),
+    ]);
+}
+
+/// Et tall satt rett inn regnes fortsatt ut med gammafunksjonen.
+#[test]
+fn factorial_of_a_negative_decimal_is_still_a_number() {
+    let value = setika_cas::simplify(&parse("(-0.5)!").unwrap()).unwrap();
+    assert!(
+        (setika_expr::eval_f64(&value, &setika_expr::EmptyEnv).unwrap() - 1.772_453_850_9).abs()
+            < 1e-9
+    );
+}
