@@ -81,7 +81,14 @@ async function serve(request, response) {
     return;
   }
   const cache = path.startsWith("/pyodide/") ? { "Cache-Control": IMMUTABLE } : {};
-  response.writeHead(200, { ...HEADERS, ...cache, "Content-Type": found.type });
+  // Med oppgitt lengde sendes svaret samlet. Uten den går det i biter («chunked»), og en røyktest
+  // mistet motoren med ERR_INVALID_CHUNKED_ENCODING (2026-12-28, ikke gjenskapt).
+  response.writeHead(200, {
+    ...HEADERS,
+    ...cache,
+    "Content-Type": found.type,
+    "Content-Length": found.body.length,
+  });
   response.end(request.method === "HEAD" ? undefined : found.body);
 }
 
