@@ -384,7 +384,12 @@ pub(crate) fn exact_conic_equation(state: &State, conic: &GeoObject) -> Option<E
 }
 
 fn written_equation(conic: &GeoObject) -> Option<Expr> {
-    let Some(Expr::Equation { lhs, rhs }) = conic.effective_expr() else { return None };
+    zero_side(conic.effective_expr()?)
+}
+
+/// `venstre − høyre` for en likning i bare `x` og `y`.
+pub(crate) fn zero_side(equation: &Expr) -> Option<Expr> {
+    let Expr::Equation { lhs, rhs } = equation else { return None };
     let plain = |e: &Expr| e.free_symbols().iter().all(|s| s == "x" || s == "y");
     (plain(lhs) && plain(rhs))
         .then(|| Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone()))

@@ -431,6 +431,20 @@ pub fn numeric(expr: &Expr, digits: u8) -> Result<Expr> {
     })
 }
 
+/// Punktet nær `at` der begge uttrykkene i `x` og `y` er null, med Newtons metode regnet i eksakte
+/// brøker (et desimaltall er en eksakt brøk). Flyttall mister siffer når kurvene er nesten
+/// parallelle i punktet (#7). `None` når uttrykkene ikke gir brøker, eller metoden ikke lander.
+pub fn refine_crossing(curves: [&Expr; 2], at: (f64, f64)) -> Option<(f64, f64)> {
+    let found = budget::run(&curves, || {
+        let [f, g] = curves.map(convert::from_expr);
+        let nodes = [f?, g?];
+        let slope = |i: usize, var: &str| calculus::derivative(&nodes[i], var, 1);
+        let slopes = [slope(0, "x")?, slope(0, "y")?, slope(1, "x")?, slope(1, "y")?];
+        Ok(precise::newton(&nodes, &slopes, at))
+    });
+    found.ok().flatten()
+}
+
 /// `value` på standardform, `m·10^k` med `1 ≤ |m| < 10` og `digits` gjeldende siffer, til
 /// visning. `None` for 0 og tall som ikke er endelige.
 pub fn standard_form(value: f64, digits: u8) -> Option<Expr> {
