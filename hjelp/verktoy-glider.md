@@ -34,3 +34,7 @@ Et punkt laget med glideren, som `PunktPå(f, α)`, følger glideren når du dra
 Et tall definert i CAS, som `a = 2`, er ikke en glider. Det gir et fast tall i resten av radene.
 
 [SettVerdi](kommando:SettVerdi) gir glideren en ny verdi fra CAS: `SettVerdi(α, 3)`. Raden har ingen svarlinje. Et tall definert i CAS må vises i **Grafikk** (øyet) før det er en glider som kan settes.
+
+## Slette tallet
+
+Slettes raden `a := 2`, står radene som bruker $a$. `f(x) := a x^2` viser igjen $a$ i stedet for 2, og grafen forsvinner fra **Grafikk**. Definerer du $a$ på nytt i en rad over, tegnes grafen igjen. Slettes raden til en funksjon eller et punkt, slettes også radene som tegner noe med den. **Angre** gir alt tilbake.

@@ -807,10 +807,9 @@ fn a_definition_shows_the_slider_value() {
     s.cas_eval(1, "a := 0.5", CasMode::Exact);
     assert_eq!(outputs(&s)[2..], ["f(x) = 0.5*x^2 + 3", "3.5"]);
     assert_eq!(s.construction().eval_function(ObjectId(named(&s, "f").id), &[2.0]), Some(5.0));
-    // Gliderraden slettes med det som bygger på den (definisjonen av f); ingen rad står igjen med
-    // glidertallet.
+    // Gliderraden slettes: f står med a udefinert (D384), og ingen rad står igjen med glidertallet.
     s.cas_delete(1);
-    assert_eq!(outputs_or_errors(&s), ["b = 3", "parse.notAFunction"]);
+    assert_eq!(outputs_or_errors(&s), ["b = 3", "f(x) = a*x^2 + 3", "a + 3"]);
     // Løs med parametrene som ukjente virker som før når de ikke er glidere.
     let mut s = session();
     next(&mut s, "g(x) := c x^2 + d", CasMode::Exact);

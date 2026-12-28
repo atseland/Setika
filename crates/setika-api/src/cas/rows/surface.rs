@@ -93,7 +93,8 @@ pub(super) fn can_move(
     locals: &Locals,
     references_rows: bool,
 ) -> bool {
-    if references_rows || removal(c, rows, row).rows != [row] {
+    let gone = removal(c, rows, row);
+    if references_rows || gone.rows != [row] || !gone.emptied.is_empty() {
         return false;
     }
     let own = defines(&saved.input, saved.mode, expr).map(|(name, _)| name.to_owned());

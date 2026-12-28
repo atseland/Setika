@@ -337,9 +337,12 @@ fn a_point_on_a_graph_follows_a_slider_from_the_tool() {
     let p = loaded.construction().find("P").unwrap();
     let value = loaded.construction().get(p).unwrap().value.as_point().unwrap();
     assert_eq!((value.x, value.y), (3.0, 9.0));
-    // Slettes glideren, går punktet med den; angre gir det tilbake.
+    // Slettes glideren, går punktet, men raden står (D384); angre gir det tilbake.
+    let before = s.cas_rows().len();
     assert!(s.cas_delete(slider_row));
     assert!(at(&s).is_none());
+    assert_eq!(s.cas_rows().len(), before - 1);
+    assert!(s.cas_rows().iter().any(|r| r.input.starts_with("P :=") && !r.shown));
     assert!(s.undo());
     assert_eq!(at(&s).map(|p| (p.x, p.y)), Some((2.0, 4.0)));
     // Skrevet om til et fast tall står punktet der og kan dras.

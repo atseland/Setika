@@ -77,6 +77,31 @@ fn held_name(c: &Construction, rows: &[Row], row: usize) -> Option<ObjectId> {
     rows.iter().all(|r| r.graphics != Some(id)).then_some(id)
 }
 
+/// `group` og det som må gå med når den slettes: radene som mister objektet sitt, tar med det
+/// teksten deres laget i tillegg, også det som ikke bygger på `group` (siden `BC` i
+/// `Mangekant(A, B, C)` når `A` går). Gir det som slettes, og alt som går med det.
+fn with_companions(
+    c: &Construction,
+    rows: &[Row],
+    mut group: Vec<ObjectId>,
+) -> (Vec<ObjectId>, Vec<ObjectId>) {
+    let mut doomed = c.deletion_set(&group);
+    loop {
+        let more: Vec<ObjectId> = rows
+            .iter()
+            .filter_map(Row::shown_id)
+            .filter(|own| doomed.contains(own))
+            .flat_map(|own| companions(c, rows, own))
+            .filter(|o| !doomed.contains(o))
+            .collect();
+        if more.is_empty() {
+            return (group, doomed);
+        }
+        group.extend(more);
+        doomed = c.deletion_set(&group);
+    }
+}
+
 /// D366: ingen rad gir lenger objektet `id`, og ingen rad tok det over ([`rehome`]). Bygger noe på
 /// det, går objektet med det raden laget i tillegg og alt som bygger på det, slik det ville vært i
 /// et nytt dokument; angre gir dem tilbake. Radene som viste dem, står igjen ([`drop_rows_of`]).
@@ -90,6 +115,7 @@ fn drop_built_on(c: &mut Construction, rows: &mut [Row], id: ObjectId) -> bool {
     if doomed.len() == group.len() {
         return false;
     }
+    let (group, doomed) = with_companions(c, rows, group);
     drop_rows_of(c, rows, &doomed);
     c.delete_many(&group).is_ok()
 }
@@ -107,7 +133,8 @@ fn let_go(c: &mut Construction, rows: &mut [Row], row: usize, id: ObjectId, keep
     }
     if keep {
         let built_on: Vec<ObjectId> = doomed.into_iter().filter(|o| !group.contains(o)).collect();
-        drop_rows_of(c, rows, &built_on);
+        let (built_on, doomed) = with_companions(c, rows, built_on);
+        drop_rows_of(c, rows, &doomed);
         let _ = c.delete_many(&built_on);
         return;
     }
@@ -127,14 +154,14 @@ pub(crate) fn drop_companions(c: &mut Construction, rows: &mut [Row], companions
     if alive.is_empty() {
         return;
     }
-    let doomed = c.deletion_set(&alive);
+    let (alive, doomed) = with_companions(c, rows, alive);
     drop_rows_of(c, rows, &doomed);
     let _ = c.delete_many(&alive);
 }
 
 /// Radene som viser et av objektene `doomed`, slipper det og venter på å vises igjen når de virker
 /// ([`Row::hidden_by_engine`]); en rad eleven selv hadde skjult, står skjult (E131).
-fn drop_rows_of(c: &Construction, rows: &mut [Row], doomed: &[ObjectId]) {
+pub(super) fn drop_rows_of(c: &Construction, rows: &mut [Row], doomed: &[ObjectId]) {
     for r in rows.iter_mut() {
         if let Some(own) = r.graphics
             && doomed.contains(&own)

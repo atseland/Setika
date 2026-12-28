@@ -1,18 +1,23 @@
 //! Å fjerne en rad og det den eier: hva som går med (`removal`), og selve fjerningen (`remove_rows`).
+//! Radene under et slettet tall står (D384); radene under et slettet punkt eller en funksjon går (C5).
 
 use super::give_rows::owned_with;
 use super::groups::Groups;
 use super::object_rows::free_points_of;
 use super::references::renumber;
 use super::row::Row;
-use setika_geo::{Construction, GeoError, ObjectId};
+use super::sync::drop_rows_of;
+use setika_geo::{Construction, GeoError, ObjectId, ObjectKind};
 use std::collections::BTreeSet;
 
 /// Det som går når en rad slettes (C5): objektet raden viser med det teksten
-/// lager i tillegg, alt som bygger på dem, og radene som viser noe av det.
+/// lager i tillegg, alt som bygger på dem, og radene som viser noe av det. Er objektet et tall
+/// (`a := 2`, vist som glider eller ikke), står radene (D384): de mister bare objektet.
 pub(crate) struct Removal {
     /// Radene som slettes (fra 1, stigende); raden det ble bedt om, er alltid med.
     pub rows: Vec<usize>,
+    /// Radene som står uten objektet sitt fordi det bygde på tallet som slettes (D384), fra 1.
+    pub emptied: Vec<usize>,
     /// Objektet raden viser og det teksten lager i tillegg ([`companions`]); tom uten objekt.
     group: Vec<ObjectId>,
     /// Frie punkter radene som slettes, er laget av; de går også når ingenting annet bruker dem.
@@ -32,6 +37,7 @@ pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
         let name = super::references::written(&saved.input);
         return Removal {
             rows: vec![row],
+            emptied: Vec::new(),
             group: Vec::new(),
             points: Vec::new(),
             sliders: saved.sliders.iter().map(|s| s.id).collect(),
@@ -39,6 +45,8 @@ pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
             dependents: Vec::new(),
         };
     };
+    let number =
+        c.get(id).is_some_and(|o| matches!(o.kind, ObjectKind::Number | ObjectKind::Angle));
     let groups = Groups::new(c, rows);
     let mut group: Vec<ObjectId> = std::iter::once(id).chain(groups.of(id)).collect();
     // Radens glidere går med den, og da også det andre rader har bygget på dem
@@ -66,19 +74,20 @@ pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
         group.extend(more);
         gone = deleted(&group);
     }
-    let doomed: Vec<usize> = (1..=rows.len())
+    // Radene som mister objektet sitt, med raden selv.
+    let hit: Vec<usize> = (1..=rows.len())
         .filter(|&r| r == row || rows[r - 1].shown_id().is_some_and(|g| gone.contains(&g)))
         .collect();
     // Meldingen nevner objektene som gikk fordi de bygde på det som ble slettet, ikke det raden
-    // selv eier (sider, hjørner, nye punkter). Objektet til en rad som går med, nevnes.
+    // selv eier (sider, hjørner, nye punkter). Objektet til en rad som går med, nevnes;
+    // står raden (D384), er ikke objektet hennes slettet for eleven, og det nevnes ikke.
     let owned: BTreeSet<ObjectId> = owned_with(c, &groups, id)
         .into_iter()
         .chain(
-            doomed
-                .iter()
+            hit.iter()
                 .filter_map(|&r| rows[r - 1].shown_id())
                 .filter(|g| *g != id)
-                .flat_map(|g| owned_with(c, &groups, g).into_iter().skip(1)),
+                .flat_map(|g| owned_with(c, &groups, g).into_iter().skip(usize::from(!number))),
         )
         .collect();
     let dependents = gone
@@ -89,24 +98,31 @@ pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
         .map(|o| o.name.clone())
         .collect();
     let mut points: Vec<ObjectId> = Vec::new();
-    for p in
-        doomed.iter().filter_map(|&r| rows[r - 1].shown_id()).flat_map(|g| free_points_of(c, g))
-    {
+    for p in hit.iter().filter_map(|&r| rows[r - 1].shown_id()).flat_map(|g| free_points_of(c, g)) {
         if !points.contains(&p) {
             points.push(p);
         }
     }
+    let (doomed, emptied) = if number {
+        (vec![row], hit.into_iter().filter(|&r| r != row).collect())
+    } else {
+        (hit, Vec::new())
+    };
     let sliders = doomed.iter().flat_map(|&r| rows[r - 1].sliders.iter().map(|s| s.id)).collect();
     let name = c.get(id).map(|o| o.name.clone()).unwrap_or_default();
-    Removal { rows: doomed, group, points, sliders, name, dependents }
+    Removal { rows: doomed, emptied, group, points, sliders, name, dependents }
 }
 
-/// Slett radene og objektene i `removal`. Radene etter får nye numre.
+/// Slett radene og objektene i `removal`. Radene etter får nye numre. Radene i `emptied` står og
+/// venter på å vises igjen når de virker (`sync_removed`, eller når tallet lages på nytt).
 pub(crate) fn remove_rows(
     c: &mut Construction,
     rows: &mut Vec<Row>,
     removal: &Removal,
 ) -> Result<(), GeoError> {
+    let lost: Vec<ObjectId> =
+        removal.emptied.iter().filter_map(|&row| rows[row - 1].shown_id()).collect();
+    drop_rows_of(c, rows, &lost);
     for &row in removal.rows.iter().rev() {
         rows.remove(row - 1);
         renumber(rows, row);
