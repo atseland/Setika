@@ -795,7 +795,7 @@ function keyboardTests() {
     // En annen rad endres: raden som avhenger av den, leses etter den.
     await t.casField(1).fill("f(x) := x + 5");
     await submit(t.casField(1));
-    await announced(/^Rad 1: f av x er lik x pluss 5 Rad 2: er lik 7$/);
+    await announced(/^Rad 1: f av x er lik x pluss 5\. Rad 2: er lik 7$/);
     // Flere enn tre rader med nytt svar gir antallet.
     await t.type("f(3)");
     await t.type("f(4)");
@@ -919,7 +919,7 @@ function keyboardTests() {
     await afterAnnouncements();
     await recordSaid();
     await t.page.getByRole("button", { name: "Angre", exact: true }).click();
-    await saidAgain(/^Rad 2: a er lik 2 Rad 3: er lik 3$/, "rad 2 og følgen etter angre");
+    await saidAgain(/^Rad 2: a er lik 2\. Rad 3: er lik 3$/, "rad 2 og følgen etter angre");
     await afterAnnouncements();
     const said = await saidSoFar();
     assert.ok(!said.some((s) => /Rad 3: a pluss 1/.test(s)), JSON.stringify(said));
@@ -947,7 +947,7 @@ function keyboardTests() {
     await announced(/^Rad 2: /);
     await t.casField(1).fill("a := 0");
     await submit(t.casField(1));
-    await announced(/^Rad 1: a er lik 0 Rad 2: .+/);
+    await announced(/^Rad 1: a er lik 0\. Rad 2: .+/);
     const error = t.casLine(2).locator(".error");
     await error.waitFor();
     const live = await error.evaluate(
