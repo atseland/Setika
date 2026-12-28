@@ -2,7 +2,7 @@
 // piltaster (#166) og parentesene feltet lukker (#47). Tastene sendes gjennom nettleseren, aldri limt inn.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { start } from "./harness.mjs";
+import { start, webSkip } from "./harness.mjs";
 
 let t;
 
@@ -198,7 +198,9 @@ describe("inntasting i CAS-feltet", () => {
     }
   };
 
-  it("en gjøring som er på vei når eleven går til en annen rad, skriver aldri over nyere tekst", async () => {
+  it("en gjøring som er på vei når eleven går til en annen rad, skriver aldri over nyere tekst", {
+    skip: webSkip("holder igjen kallet til testserveren"),
+  }, async () => {
     for (const text of ["1+1", "2+2"]) await t.type(text);
     await t.casFocus(2);
     await t.page.keyboard.press("End");
