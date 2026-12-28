@@ -517,14 +517,21 @@ fn sorted(source: &dyn Source, list: Vec<Expr>) -> Result<Vec<Expr>, Message> {
     if !numbers && !data.iter().all(|d| matches!(d, Datum::Point(..))) {
         return Err(msg!("list.sortable"));
     }
-    let key = |d: &Datum| match *d {
-        Datum::Number(v) => (v, 0.0),
-        Datum::Point(x, y) => (x, y),
-        Datum::Other => (f64::NAN, f64::NAN),
-    };
-    let mut keyed: Vec<((f64, f64), Expr)> = data.iter().map(key).zip(list).collect();
-    keyed.sort_by(|(a, _), (b, _)| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
-    Ok(keyed.into_iter().map(|(_, e)| e).collect())
+    // Samme eksakte rekkefølge som `Min` og `Maks` (#209).
+    let keyed = data.iter().zip(list).map(|(d, item)| {
+        let key = match (*d, &item) {
+            (Datum::Point(x, y), Expr::Tuple(v)) if v.len() == 2 => {
+                vec![(x, v[0].clone()), (y, v[1].clone())]
+            }
+            (Datum::Number(v), Expr::Equation { rhs, .. }) => vec![(v, (**rhs).clone())],
+            (Datum::Number(v), e) => vec![(v, e.clone())],
+            // Et punkt ved navn har bare flyttallene sine.
+            (Datum::Point(x, y), e) => vec![(x, e.clone()), (y, e.clone())],
+            (Datum::Other, _) => Vec::new(),
+        };
+        (key, item)
+    });
+    cas::sort_exact(keyed.collect()).map_err(|e| e.message())
 }
 
 /// Like tall, med toleranse for avrundingsstøy ([`setika_num::same_value`], felles med regnearket).

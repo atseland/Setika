@@ -103,7 +103,7 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
     let cx = Ctx { c, lookup: &lookup };
     let Some(query) = query(&cx, kind, args) else { return Found::default() };
     let decimal = query.equations.iter().any(setika_cas::has_decimal);
-    let Solved { branches, searched, periodic } =
+    let Solved { branches, searched, periodic, unread } =
         lookup_cached(cache(), &query, c.degrees(), LOOKUP_LIMIT, Instant::now());
     // Merknaden om søket gjelder grafer, også med desimaltall (E158: `g(x) := 0.1x` hadde ingen
     // merknad). `Nullpunkt` og `Ekstremalpunkt` skriver familien selv i svaret («x = k·π (k ∈ ℤ)»).
@@ -125,15 +125,15 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
         };
         match value {
             None => others.push(b.at),
-            Some(value) if !points.iter().any(|p| p.value == value) => {
+            Some(value) if !points.iter().any(|p| setika_cas::same_value(&p.value, &value)) => {
                 points.push(Exact { value, decimal, at: b.at });
             }
             Some(_) => {}
         }
     }
     let located = located(objects);
-    let mut linked = link(&points, &others, &located);
-    if ill_conditioned_may_link(complete, &others) {
+    let mut linked = link(&points, &others, &located, complete && !unread);
+    if ill_conditioned_may_link(complete && !unread, &others) {
         link_ill_conditioned(&points, &located, &mut linked);
     }
     Found { points, linked, searched, periodic }
@@ -200,15 +200,19 @@ pub(crate) fn made_by_command(c: &Construction, main: &GeoObject) -> bool {
 /// løsning. Unntaket er [`link_ill_conditioned`], som er trygt fordi det bare brukes når motoren
 /// har alle løsningene eksakt ([`ill_conditioned_may_link`]), og bare kobler til en løsning som
 /// ligger hundre ganger nærmere enn de andre. To grener som ikke kan skilles
-/// (avstand null) gir ≈ for begge. Er to objekter på den samme løsningen, er det en dobbeltrot, og
-/// begge får den.
+/// (avstand null) gir ≈ for begge.
+///
+/// Hver løsning hører til høyst ett sted i figuren, det nærmeste (#209). Er lista ikke `complete` (et søk,
+/// eller en familie `k·π` som ikke er ett punkt), kan nabopunktet høre til en løsning som ikke står
+/// her, og da kobles bare punkter som er løsningen i flyttall.
 fn link(
     points: &[Exact],
     others: &[(f64, f64)],
     objects: &[(ObjectId, (f64, f64))],
+    complete: bool,
 ) -> HashMap<ObjectId, usize> {
     let points: Vec<(f64, f64)> = points.iter().map(|e| e.at).collect();
-    link_positions(&points, others, objects)
+    link_positions(&points, others, objects, if complete { 1e-6 } else { 0.0 })
 }
 
 /// [`link`] for løsningene i svaret til raden, gitt med hvor de ligger (`point_answer.rs`).
@@ -216,7 +220,7 @@ pub(crate) fn link_at(
     solutions: &[(f64, f64)],
     objects: &[&GeoObject],
 ) -> HashMap<ObjectId, usize> {
-    link_positions(solutions, &[], &located(objects))
+    link_positions(solutions, &[], &located(objects), 1e-6)
 }
 
 fn located(objects: &[&GeoObject]) -> Vec<(ObjectId, (f64, f64))> {
@@ -227,9 +231,12 @@ fn link_positions(
     points: &[(f64, f64)],
     others: &[(f64, f64)],
     objects: &[(ObjectId, (f64, f64))],
+    slack: f64,
 ) -> HashMap<ObjectId, usize> {
     let distance = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1);
-    let mut linked = HashMap::new();
+    // Løsningen, avstanden til det nærmeste objektet så langt, og objektene som ligger der. De er
+    // flere bare når de står på nøyaktig samme sted (en tangent grafikken har to punkter for).
+    let mut nearest_object: HashMap<usize, (f64, (f64, f64), Vec<ObjectId>)> = HashMap::new();
     for &(id, here) in objects {
         let Some((i, nearest)) = points
             .iter()
@@ -248,12 +255,21 @@ fn link_positions(
             .map(|b| distance(b, points[i]))
             .fold(f64::INFINITY, f64::min);
         let scale = 1.0 + here.0.abs().max(here.1.abs());
-        let rounding = 1e-6 + 8.0 * f64::EPSILON * scale;
+        let rounding = slack + 8.0 * f64::EPSILON * scale;
         if gap > 0.0 && nearest <= rounding.min(gap / 4.0) {
-            linked.insert(id, i);
+            match nearest_object.get_mut(&i) {
+                Some((_, place, ids)) if *place == here => ids.push(id),
+                Some((taken, ..)) if *taken <= nearest => {}
+                _ => {
+                    nearest_object.insert(i, (nearest, here, vec![id]));
+                }
+            }
         }
     }
-    linked
+    nearest_object
+        .into_iter()
+        .flat_map(|(i, (_, _, ids))| ids.into_iter().map(move |id| (id, i)))
+        .collect()
 }
 
 /// En løsning av systemet: koordinatene, hvor de ligger, og om de er eksakte uten desimaltall og
@@ -605,6 +621,8 @@ struct Solved {
     branches: Vec<Branch>,
     searched: bool,
     periodic: bool,
+    /// Motoren ga løsninger som ikke er ett punkt (en familie `k·π`), så `branches` mangler dem.
+    unread: bool,
 }
 
 fn run(query: &Query, limit: Duration) -> Result<Solved, Expired> {
@@ -638,8 +656,9 @@ fn run(query: &Query, limit: Duration) -> Result<Solved, Expired> {
         };
     }
     setika_cas::set_caveat(outer);
-    solved.map(|(branches, answered)| Solved {
+    solved.map(|Answered { branches, answered, unread }| Solved {
         branches,
+        unread,
         searched: searched || (!answered && graphs_meet(query).is_none()),
         periodic,
     })
@@ -667,24 +686,37 @@ fn graphs_meet(query: &Query) -> Option<Expr> {
     }
 }
 
-/// Løsningene, og om motoren svarte (`false` når den ikke fant noe å stå for).
-fn solve(query: &Query, limit: Duration) -> Result<(Vec<Branch>, bool), Expired> {
+/// Det motoren svarte på systemet.
+#[derive(Default)]
+struct Answered {
+    branches: Vec<Branch>,
+    /// `false` når motoren ikke fant noe å stå for.
+    answered: bool,
+    /// Se [`Solved::unread`].
+    unread: bool,
+}
+
+fn solve(query: &Query, limit: Duration) -> Result<Answered, Expired> {
     setika_cas::with_time_limit(limit, || {
         let mut equations = query.equations.clone();
         if let Some((body, order)) = &query.derive {
             match setika_cas::derivative(body, "x", *order) {
                 Ok(d) => equations.push(Expr::equation(d, Expr::int(0))),
                 Err(CasError::TooLarge) => return Err(Expired),
-                Err(_) => return Ok((Vec::new(), false)),
+                Err(_) => return Ok(Answered::default()),
             }
         }
         let vars = ["x".to_owned(), "y".to_owned()];
         match setika_cas::solve(&Expr::List(equations), &vars) {
-            Ok(solutions) => Ok((solutions.iter().filter_map(branch).collect(), true)),
+            Ok(solutions) => {
+                let branches: Vec<Branch> = solutions.iter().filter_map(branch).collect();
+                let unread = branches.len() < solutions.len();
+                Ok(Answered { branches, answered: true, unread })
+            }
             Err(CasError::TooLarge) => Err(Expired),
             // Finner motoren ingenting, er det ingen eksakte punkter, og grafikkens liste er
             // ikke vist komplett.
-            Err(_) => Ok((Vec::new(), false)),
+            Err(_) => Ok(Answered::default()),
         }
     })
 }
@@ -718,7 +750,7 @@ mod tests {
     fn solutions_equal_in_f64_are_not_linked() {
         let points = [exact(1e14, 0.0), exact(1e14, 0.0)];
         let objects = [(ObjectId(1), (1e14, 0.0)), (ObjectId(2), (1e14, 0.0))];
-        assert!(link(&points, &[], &objects).is_empty());
+        assert!(link(&points, &[], &objects, true).is_empty());
     }
 
     /// F2: en numerisk løsning teller med når avstanden til nærmeste gren regnes.
@@ -726,16 +758,29 @@ mod tests {
     fn a_numeric_branch_close_by_makes_the_link_ambiguous() {
         let points = [exact(0.0, 0.0)];
         let objects = [(ObjectId(1), (3e-8, 0.0))];
-        assert_eq!(link(&points, &[], &objects).len(), 1);
-        assert!(link(&points, &[(6e-8, 0.0)], &objects).is_empty());
+        assert_eq!(link(&points, &[], &objects, true).len(), 1);
+        assert!(link(&points, &[(6e-8, 0.0)], &objects, true).is_empty());
     }
 
     /// F11: toleransen følger ikke størrelsen på koordinatene (ca. 100 ved `1e8`).
     #[test]
     fn the_tolerance_does_not_grow_with_the_coordinates() {
         let points = [exact(1e8, 0.0)];
-        assert_eq!(link(&points, &[], &[(ObjectId(1), (1e8 + 1e-7, 0.0))]).len(), 1);
-        assert!(link(&points, &[], &[(ObjectId(1), (1e8 + 1.0, 0.0))]).is_empty());
+        assert_eq!(link(&points, &[], &[(ObjectId(1), (1e8 + 1e-7, 0.0))], true).len(), 1);
+        assert!(link(&points, &[], &[(ObjectId(1), (1e8 + 1.0, 0.0))], true).is_empty());
+    }
+
+    /// #209: to punkter får aldri den samme løsningen, og et punkt får ikke naboens løsning når
+    /// dens egen (et medlem av en familie) mangler i lista.
+    #[test]
+    fn a_solution_belongs_to_one_object_and_never_to_the_neighbour() {
+        let points = [exact(1e-7, 0.0)];
+        let (zero, own) = ((ObjectId(1), (0.0, 0.0)), (ObjectId(2), (1e-7, 0.0)));
+        let only_own = HashMap::from([(ObjectId(2), 0)]);
+        assert_eq!(link(&points, &[], &[zero, own], true), only_own);
+        assert_eq!(link(&points, &[], &[own, zero], true), only_own);
+        assert_eq!(link(&points, &[], &[zero, own], false), only_own);
+        assert!(link(&points, &[], &[zero], false).is_empty());
     }
 
     /// #7: med en komplett eksakt løsning kobles et dårlig betinget punkt til den, men bare til en

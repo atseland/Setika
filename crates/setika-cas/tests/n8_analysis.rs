@@ -263,3 +263,22 @@ fn close_extrema_are_kept_apart() {
     assert_eq!(shown("Bunnpunkt(x^3/3 - x^2/4000000)"), "{(1/2000000, -1/48000000000000000000)}");
     assert_eq!(shown("Vendepunkt(x^3 - x^2/1000000)"), "{(1/3000000, -1/13500000000000000000)}");
 }
+
+/// #209: ekstremalpunkter tettere enn flyttallene ser, står hver for seg.
+#[test]
+fn stationary_points_that_lie_close_are_all_found() {
+    let count = |text: &str, range| {
+        let f = parse(text).unwrap();
+        setika_cas::extrema(&f, "x", range).unwrap().len()
+    };
+    for (text, expected) in [
+        ("x^3/3 - x^2/(2*10^9)", 2),
+        ("x^3/3 - x^2/(2*10^13)", 2),
+        ("x^3/3 - (2+1/10^14)*x^2/2 + (1+1/10^14)*x", 2),
+        ("x^3/3", 0),
+        ("x^3/3 - x^2 + x", 0),
+    ] {
+        assert_eq!(count(text, None), expected, "{text}");
+        assert_eq!(count(text, Some((-1.0, 5.0))), expected, "{text} med grenser");
+    }
+}

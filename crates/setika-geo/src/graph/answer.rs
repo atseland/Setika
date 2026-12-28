@@ -31,7 +31,7 @@ pub(crate) struct Answer {
 }
 
 impl Answer {
-    pub(super) fn of(points: Vec<Point2>) -> Self {
+    pub(crate) fn of(points: Vec<Point2>) -> Self {
         let kinds = vec![None; points.len()];
         Answer { points, kinds, ..Answer::default() }
     }
@@ -60,6 +60,31 @@ impl Answer {
         self.kinds = kinds;
         self
     }
+
+    /// Ligger to punkter så tett at koeffisienter i flyttall ikke kan skille dem fra én berøring?
+    /// Avrundingen i koeffisientene flytter en dobbel rot med omtrent kvadratroten av den.
+    pub(super) fn blurred(&self) -> bool {
+        self.points.windows(2).any(|p| near_touch(p[0], p[1]))
+    }
+
+    /// Punktene der to som ikke kan skilles ([`Answer::blurred`]), er ett, midt mellom dem.
+    pub(super) fn unblurred(mut self) -> Self {
+        let mut rows: Vec<(Point2, Option<PointKind>)> = Vec::new();
+        for (p, kind) in self.points.into_iter().zip(self.kinds) {
+            match rows.last_mut() {
+                Some((last, _)) if near_touch(*last, p) => {
+                    *last = Point2::new(last.x.midpoint(p.x), last.y.midpoint(p.y));
+                }
+                _ => rows.push((p, kind)),
+            }
+        }
+        (self.points, self.kinds) = rows.into_iter().unzip();
+        self
+    }
+}
+
+fn near_touch(a: Point2, b: Point2) -> bool {
+    (b.x - a.x).abs() <= 1e-6 * a.x.abs().max(1.0)
 }
 
 /// Hva et søk så langt har sagt om svarene.
@@ -175,13 +200,26 @@ pub(super) fn shared(notes: &Notes, search: Search, find: impl FnOnce() -> Answe
 }
 
 impl Answer {
-    /// Svarene fra flere spørringer til ett, stigende etter `x`. Et punkt som er funnet to ganger,
-    /// beholdes én gang.
+    /// Svarene fra flere spørringer til ett, stigende etter `x`. Et punkt som to spørringer har
+    /// funnet (skjøten mellom to biter), beholdes én gang. To punkter fra samme spørring er to
+    /// ulike løsninger, også når de ligger tett (#209).
     pub(super) fn together(parts: impl IntoIterator<Item = Answer>) -> Self {
         let mut all = Answer::default();
         let mut rows: Vec<(Point2, Option<PointKind>)> = Vec::new();
         for part in parts {
-            rows.extend(part.points.iter().copied().zip(part.kinds.iter().copied()));
+            let earlier = rows.len();
+            let mut taken = vec![false; earlier];
+            for (p, kind) in part.points.iter().copied().zip(part.kinds.iter().copied()) {
+                let distance = |i: usize| (rows[i].0.x - p.x).abs();
+                let twin = (0..earlier)
+                    .filter(|&i| !taken[i] && rows[i].1 == kind)
+                    .min_by(|&i, &j| distance(i).total_cmp(&distance(j)))
+                    .filter(|&i| distance(i) <= 1e-9 * p.x.abs().max(1.0));
+                match twin {
+                    Some(i) => taken[i] = true,
+                    None => rows.push((p, kind)),
+                }
+            }
             all.incomplete |= part.incomplete;
             all.approximate |= part.approximate;
             all.everywhere |= part.everywhere;
@@ -193,7 +231,8 @@ impl Answer {
             };
         }
         rows.sort_by(|a, b| a.0.x.total_cmp(&b.0.x));
-        rows.dedup_by(|a, b| (a.0.x - b.0.x).abs() <= 1e-9 * b.0.x.abs().max(1.0) && a.1 == b.1);
+        // Løsninger som er like som flyttall, er ett punkt i figuren.
+        rows.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
         (all.points, all.kinds) = rows.into_iter().unzip();
         all
     }

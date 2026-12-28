@@ -130,7 +130,7 @@ pub fn set_caveat(value: Caveat) {
 pub use budget::{Approximation, Caveat};
 pub use ode::{OdeNames, ode_names};
 pub use partial::partial_fractions;
-pub use reduce::{balanced, reduce};
+pub use reduce::{balanced, reduce, sort_exact};
 pub use series::{product, sum};
 pub use solve::{Domain, Solution, default_variable, solve_assuming};
 pub use space_exact::command as space_measure;

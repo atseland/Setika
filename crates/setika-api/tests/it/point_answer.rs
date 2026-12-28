@@ -397,3 +397,76 @@ fn rows_below_an_approximate_answer_stay_approximate() {
         assert!(shown.iter().all(|l| l.0 == ResultSign::Approx), "{text}: {shown:?}");
     }
 }
+
+/// #209: hver løsning hører til ett punkt, også når to ligger så tett at de er like i desimalene.
+#[test]
+fn a_point_never_shows_the_value_of_the_neighbouring_solution() {
+    for (f, call, expected) in [
+        ("f(x) := sin(x)*(x-1/10^7), 0 <= x <= 3", "Nullpunkt(f)", &["(0, 0)", "(1/10000000, 0)"]),
+        ("f(x) := sqrt(x)*(x-1/10^9)", "Nullpunkt(f)", &["(0, 0)", "(1/1000000000, 0)"]),
+        ("f(x) := sqrt(x)*(x-1/10^9)", "Skjæring(f, y = 0)", &["(0, 0)", "(1/1000000000, 0)"]),
+        ("f(x) := x*(x-1/10^13)", "Skjæring(f, y = 0)", &["(0, 0)", "(1/10000000000000, 0)"]),
+    ] {
+        let mut s = Session::new();
+        let form = s.settings().answer_form;
+        set(&mut s, form, AngleUnit::Radians);
+        put(&mut s, f);
+        let shown = lines(&put(&mut s, call));
+        for (name, value) in ["A", "B"].iter().zip(expected) {
+            assert!(shown.contains(&format!("{name} = {value}")), "{f} {call}: {shown:?}");
+        }
+    }
+    for (f, call, count) in [
+        ("f(x) := x^3/3 - x^2/(2*10^9)", "Ekstremalpunkt(f)", 2),
+        ("f(x) := x^4/12 - x^3/(6*10^13)", "Vendepunkt(f)", 2),
+    ] {
+        let mut s = Session::new();
+        put(&mut s, f);
+        assert_eq!(put(&mut s, call).owns.len(), count, "{f}");
+    }
+}
+
+/// #209: punktene følger funksjonen når den endres, og er de samme etter angre og åpning.
+#[test]
+fn close_solutions_survive_editing_undo_and_reopening() {
+    let mut s = Session::new();
+    put(&mut s, "f(x) := x*(x-1/10^9)");
+    put(&mut s, "Nullpunkt(f)");
+    let close = ["A = (0, 0)", "B = (1/1000000000, 0)", "B ≈ (1·10^-9, 0)"];
+    assert_eq!(shown(&s, 2), close);
+    put_at(&mut s, 1, "f(x) := x*(x-1)");
+    assert_eq!(shown(&s, 2), ["A = (0, 0)", "B = (1, 0)"]);
+    put_at(&mut s, 1, "f(x) := x^2");
+    assert_eq!(shown(&s, 2), ["A = (0, 0)"]);
+    assert!(s.undo() && s.undo());
+    assert_eq!(shown(&s, 2), close);
+    let mut opened = Session::new();
+    opened.load_document(&s.to_document().unwrap()).unwrap();
+    assert_eq!(shown(&opened, 2), close);
+    assert!(s.cas_delete(1));
+    assert!(s.undo());
+    assert_eq!(shown(&s, 2), close);
+}
+
+/// #209: kan ikke rekkefølgen avgjøres, er svaret en feil, ikke en negativ variasjonsbredde.
+#[test]
+fn an_undecided_order_is_an_error() {
+    let mut s = Session::new();
+    for call in ["Variasjonsbredde", "Min", "Sorter"] {
+        let CasResult::Ok { row } = s.cas_eval(
+            s.cas_rows().len() + 1,
+            &format!("{call}({{sqrt(10^200+1), 10^100}})"),
+            CasMode::Exact,
+        ) else {
+            panic!("{call}")
+        };
+        assert_eq!(row.error.map(|e| e.code).as_deref(), Some("list.orderUndecided"), "{call}");
+    }
+    // Like verdier som er skrevet ulikt, er ikke en feil.
+    let same = lines(&put(&mut s, "Variasjonsbredde({sqrt(3+2*sqrt(2)), 1+sqrt(2)})"));
+    assert_eq!(same.last().map(String::as_str), Some("0"));
+    let sorted = &lines(&put(&mut s, "Sorter({9007199254740993, 9007199254740992})"))[0];
+    assert!(sorted.starts_with("{9007199254740992"), "{sorted}");
+    let points = &lines(&put(&mut s, "Sorter({(1, 9007199254740993), (1, 9007199254740992)})"))[0];
+    assert!(points.ends_with("{(1, 9007199254740992), (1, 9007199254740993)}"), "{points}");
+}
