@@ -208,8 +208,9 @@ fn a_function_without_values_says_so() {
         InputResult::Ok { object } => object.no_values,
         other => panic!("{text}: {other:?}"),
     };
-    let text = "k(x) = sqrt(-x^2 - 1)";
-    assert!(undefined(text), "{text}");
+    for text in ["k(x) = sqrt(-x^2 - 1)", "m(x) := sqrt(-x), 60 <= x <= 70"] {
+        assert!(undefined(text), "{text}");
+    }
     for text in [
         "f(x) = x^2",
         "g(x) = sqrt(x - 100)",
@@ -217,6 +218,11 @@ fn a_function_without_values_says_so() {
         "p(x) = 1/x",
         "q(x) = sqrt(1 - x^2)",
         "r(x) = ln(-x - 1000)",
+        // Definisjonsmengder uten noen av de faste prøvene.
+        "a_1(x) := x, 60 <= x <= 70",
+        "a_2(x) := x, 60 < x < 60.5",
+        "a_3(x) := sqrt(x - 60), x >= 60",
+        "a_4(x) := x, -70 <= x <= -60",
     ] {
         assert!(!undefined(text), "{text}");
     }

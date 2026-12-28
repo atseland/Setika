@@ -144,13 +144,15 @@ impl Screen {
 
     /// Avstanden regnes i sirkelens egne enheter, så den også stemmer med ulik målestokk på aksene.
     fn circle(&self, [cx, cy]: [f64; 2], radius: f64, style: &Style) -> bool {
-        let (x0, x1) = (self.xmin, self.xmin + self.width / self.kx);
-        let (y0, y1) = (self.ymax - self.height / self.ky, self.ymax);
+        // Utsnittet utvidet med halve streken, som er like bred i piksler langs begge aksene.
+        let half = f64::from(style.width) / 2.0;
+        let (rx, ry) = (half / self.kx, half / self.ky);
+        let (x0, x1) = (self.xmin - rx, self.xmin + self.width / self.kx + rx);
+        let (y0, y1) = (self.ymax - self.height / self.ky - ry, self.ymax + ry);
         let nearest = (cx.clamp(x0, x1) - cx).hypot(cy.clamp(y0, y1) - cy);
         let farthest =
             (x0 - cx).abs().max((x1 - cx).abs()).hypot((y0 - cy).abs().max((y1 - cy).abs()));
-        let reach = f64::from(style.width) / 2.0 / self.kx.min(self.ky);
-        nearest <= radius + reach && (style.fill_opacity > 0.0 || farthest >= radius - reach)
+        nearest <= radius && (style.fill_opacity > 0.0 || farthest >= radius)
     }
 
     /// Går linjestykket gjennom utsnittet utvidet med `reach` (Liang–Barsky)?
@@ -235,6 +237,8 @@ mod tests {
             "(x-100)^2 + y^2 = 4",
             "x^2 + y^2 = 10000",
             "f(x) = x^2 + 300",
+            "f(x) := x, 60 <= x <= 70",
+            "f(x) := x, x > 60",
         ] {
             assert_eq!(is_outside(text), Some(true), "{text}");
         }
@@ -256,6 +260,15 @@ mod tests {
         ] {
             assert_eq!(is_outside(text), Some(false), "{text}");
         }
+    }
+
+    /// Strekens bredde er i piksler: der en enhet er ti tusen ganger bredere enn høy, er
+    /// streken ikke hundrevis av enheter bred.
+    #[test]
+    fn a_circle_far_away_is_outside_also_with_unequal_scales() {
+        let (mut host, id) = made("(x-100)^2 + y^2 = 4");
+        let view = Viewport { ymin: -80000.0, ymax: 80000.0, ..VIEW };
+        assert_eq!(outside_in(&mut host, &view, &[id]), [id]);
     }
 
     #[test]

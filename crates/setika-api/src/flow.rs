@@ -8,6 +8,7 @@ use serde_json::Value;
 use setika_expr::Expr;
 use setika_expr::Message;
 use setika_expr::msg;
+use setika_expr::pieces::Span;
 use setika_geo::spreadsheet::{CellRange, Value as CellValue};
 use setika_geo::{
     Construction, GeoObject, GeoValue, LimitReached, ObjectId, ObjectKind, SpaceValue,
@@ -44,6 +45,18 @@ fn samples() -> impl Iterator<Item = f64> {
     near.chain(whole).chain(far).flat_map(|x| [x, -x])
 }
 
+/// Prøver inne i et intervall av definisjonsmengden: jevnt fordelt når det er begrenset, ellers som
+/// [`samples`] regnet fra den ene enden. De faste prøvene kan alle ligge utenfor (`60 <= x <= 70`).
+fn samples_in(span: Span) -> impl Iterator<Item = f64> {
+    const STEPS: u32 = 64;
+    let even = (0..=STEPS).map(move |k| {
+        let t = f64::from(k) / f64::from(STEPS);
+        span.from * (1.0 - t) + span.to * t
+    });
+    let end = if span.from.is_finite() { span.from } else { span.to };
+    even.chain(samples().map(move |x| end + x)).filter(move |x| span.contains(*x))
+}
+
 /// Hvorfor en funksjon av én variabel ikke får noen graf.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NoGraph {
@@ -66,7 +79,8 @@ pub(crate) fn no_graph(c: &Construction, object: &GeoObject) -> Option<NoGraph> 
     if !one {
         return None;
     }
-    for x in samples() {
+    let spans = c.domain_spans(object.id);
+    for x in samples().chain(spans.into_iter().flat_map(samples_in)) {
         match c.eval_function_checked(object.id, &[x]) {
             Err(LimitReached) => return Some(NoGraph::TooHeavy),
             Ok(Some(y)) if y.is_finite() => return None,
