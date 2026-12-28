@@ -820,4 +820,40 @@ describe("Webappen husker dokumentet per fane", {
       await until(async () => (await outputs(next)).join() === "a = 5", "dokumentet");
     });
   });
+
+  // Nettleserens egen kvote, ikke en `put` som later som (#28): kopien går ikke inn, eleven får vite
+  // det én gang og arbeider videre, og når det er plass igjen, tas kopien som før.
+  it("sier fra når nettleserens lager er fullt, og tar kopien igjen når det er plass", {
+    skip: BROWSER !== "chromium" && "bare Chromium (CDP)",
+  }, async () => {
+    // Egen kontekst med kvoten satt før appen lastes: Chromium husker den ledige plassen en stund
+    // etter en vellykket skriving, og da slår ikke kvoten til.
+    const context = await t.context.browser().newContext({ locale: "nb-NO" });
+    try {
+      const page = await context.newPage();
+      page.setDefaultTimeout(30_000);
+      const cdp = await context.newCDPSession(page);
+      const origin = new URL(t.url).origin;
+      await cdp.send("Storage.overrideQuotaForOrigin", { origin, quotaSize: 1 });
+      await page.goto(t.url);
+      await ready(page);
+      await enter(page, "a := 5");
+      const warning = page.getByText(/lageret er fullt eller stengt/);
+      await warning.waitFor();
+      await enter(page, "a + 7");
+      assert.deepEqual(await outputs(page), ["a = 5", "12"], "motoren regner videre");
+      assert.equal(await warning.count(), 1, "varselet vises én gang");
+      await cdp.send("Storage.overrideQuotaForOrigin", { origin });
+      await enter(page, "c := 1");
+      await kept(page, "kopien etter at det ble plass");
+      await page.reload();
+      await ready(page);
+      await until(
+        async () => (await outputs(page)).join() === "a = 5,12,c = 1",
+        "hele dokumentet etter omlasting",
+      );
+    } finally {
+      await context.close();
+    }
+  });
 });

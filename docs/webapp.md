@@ -221,7 +221,9 @@ dokumentet ellers lagret, heter dialogen «Ikke alt er regnet ut» og har bare �
 **Det nettleseren ikke lar oss gjøre (ærlig):**
 - `pagehide` kan ikke skille omlasting fra lukking, så kopien slettes ved *neste oppstart* eller
   opprydding (etter 60 s), ikke i det øyeblikket fanen lukkes. Blir nettleseren drept før `pagehide`
-  rekker å skrive markøren, ser det ut som et krasj, og kopien tilbys. Kan markøren ikke skrives ved
+  rekker å skrive markøren, ser det ut som et krasj, og kopien tilbys. Slik er det når hele
+  Safari avsluttes med ⌘Q (Safari 27.2, 2026-12-28): Safari spør først, og velger eleven å forlate siden,
+  tilbys arbeidet neste gang adressen åpnes. Kan markøren ikke skrives ved
   oppstart (ingen eller fullt `localStorage`), huskes ingenting.
 - At en lukket fane som åpnes igjen, ikke melder navigasjonstypen `reload`, er ikke prøvd i en ekte
   nettleser, bare ved å navigere bort og tilbake.
@@ -257,10 +259,10 @@ nedlasting, sletting); krasj (fanen lukkes uten at `pagehide` når appen, og i C
 siden via CDP): dialogen, Gjenopprett, Last ned, Forkast, Ikke nå, ingen tilbud for en fane uten ulagrede
 endringer eller en som lever, ubekreftet nedlasting, ulagret arbeid i fanen som gjenoppretter, en fane
 som kommer tilbake etter at en annen har gjenopprettet arbeidet, og grensen på fem. `unit/web-persist.test.mjs` prøver reglene i `persist.ts` mot et IndexedDB i minnet, også slettinger
-og flyttinger som feiler og fullt `localStorage`. **Ikke prøvd:** ekte nettleserstenging og maskin som
-slås av, en fane nettleseren selv legger bort (Memory Saver, iPad; `document.wasDiscarded` er bare
-simulert), Safaris 7-dagersregel, Firefox, ekte full kvote, og utseendet til de to nye dialogene i en
-ekte nettleser.
+og flyttinger som feiler og fullt `localStorage`. Full kvote er prøvd med Chromiums egen kvote (CDP). For hånd i Safari 27.2 er det prøvd å avslutte hele
+nettleseren med ulagret arbeid, bli stående, forlate, og gjenopprette. **Ikke prøvd:** det samme i Chrome,
+Edge og Firefox, en maskin som slås av, en fane nettleseren selv legger bort (Memory Saver, iPad;
+`document.wasDiscarded` er bare simulert), og Safaris 7-dagersregel.
 
 ## Safe Exam Browser
 
@@ -459,7 +461,7 @@ siden krasjer.
   kopien står til en ny lykkes. Ikke prøvd i e2e (krever et dokument over grensen).
 - Eksamensmodus og Python-selvtesten finnes bare i appen; webappen har en eksamensprofil
   ([eksamensmodus.md](eksamensmodus.md)).
-- **Chromium og Firefox er prøvd, Safari ikke.** Firefox 162 (ekte Firefox.app, headless, gjennom geckodriver): `e2e:ekte firefox` 15 av 15 bestått 2026-12-15, med de elleve elevflytene (kortform), nedlasting med «Ble filen lagret?» og åpning gjennom `<input type=file>`; ingen feil som bare skjer i Firefox ble funnet. Safari: testene er skrevet, men ikke kjørt, fordi Safari kjørte på maskinen og safaridriver bare styrer en Safari den selv starter (se «Ekte Safari og Firefox» i [TESTING.md](TESTING.md)). Nettleserens egne dialoger er ikke prøvd i noen av dem.
+- **Safari på Mac tar ⌘O selv** og gir aldri tasten til siden (⌘S, ⌘E og ⌘P kommer fram). Menyen viser derfor ikke ⌘O der; Åpne i menyen virker. Prøvd for hånd i Safari 27.2 (2026-12-28): lagring med ⌘S og «Ble filen lagret?», spørsmålet om ulagrede endringer før Åpne, og Safaris filvelger, som bare lar eleven velge filer appen leser. Kjøringene i ekte Firefox og Safari står i «Ekte Safari og Firefox» i [TESTING.md](TESTING.md).
 
 ## Målinger (2026-12-13)
 

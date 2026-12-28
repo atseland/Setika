@@ -178,3 +178,7 @@ export const withShortcut = (label: string, id: ShortcutId) => `${label} (${shor
 
 /** Mac: menylinjen i appen tar filhurtigtastene (se App.tsx). */
 export const onMac = () => platform() === "mac";
+
+/** Safari på Mac åpner sin egen filvelger på ⌘O og gir aldri tasten til siden (målt i Safari 27.2). */
+export const safariTakesOpen = (agent = navigator.userAgent) =>
+  /Macintosh.*Version\/[\d.]+ Safari\//.test(agent);

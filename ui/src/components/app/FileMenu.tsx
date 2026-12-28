@@ -16,7 +16,7 @@ import {
 import { openHelp } from "../../cas/help";
 import { openGuide } from "../../guide/state";
 import { t, type Key } from "../../i18n";
-import { shortcut, type ShortcutId } from "../../shared/shortcuts";
+import { safariTakesOpen, shortcut, type ShortcutId } from "../../shared/shortcuts";
 import { documentState, fail } from "../../state";
 import { inWeb } from "../../backend/transport";
 import { fileAccess } from "../../web/files";
@@ -73,7 +73,9 @@ export default function FileMenu() {
         // Chrome og Edge gir ikke Ctrl+N til siden (nytt nettleservindu), så webappen viser den ikke.
         command("new", "file.new", inWeb ? undefined : "new"),
         // Eksamensmodus og eksamensprofilen åpner ingen filer (motoren avviser også).
-        ...(examRules().readFiles ? [command("open", "file.open", "open")] : []),
+        ...(examRules().readFiles
+          ? [command("open", "file.open", inWeb && safariTakesOpen() ? undefined : "open")]
+          : []),
         command("save", "file.save", "save"),
         command("saveAs", "file.saveAs", "saveAs"),
         // Webappen uten File System Access: beskjeden om nedlastingen kan være borte (E36 (5)).

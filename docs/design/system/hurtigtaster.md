@@ -10,7 +10,8 @@ Hver kommando har én hurtigtast. Appen finner plattformen selv og viser tasten 
 - **Ingen kommando kan bare nås med en F-tast eller Delete.** Chromebook har ikke disse tastene, så der vises Søk+1 (F1) og Alt+Backspace (Delete).
 - **Knapper** viser aldri hurtigtasten inne i knappen, bare i verktøytipset.
 - **Webappen** viser ikke Ctrl+N for Ny: Chrome og Edge åpner et nytt nettleservindu og gir ikke
-  tasten til siden (R2-WEB L1-C-06).
+  tasten til siden (R2-WEB L1-C-06). I Safari på Mac vises heller ikke ⌘O for Åpne: Safari åpner sin
+  egen filvelger, og en Setika-fil valgt der åpnes ikke i appen (`safariTakesOpen`).
 
 ## Kommandoer
 
