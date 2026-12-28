@@ -166,7 +166,8 @@ impl MPoly {
                 v.insert(c);
             }
             std::collections::btree_map::Entry::Occupied(mut o) => {
-                *o.get_mut() += c;
+                let sum = arith::add(o.get(), &c);
+                *o.get_mut() = sum;
                 if o.get().is_zero() {
                     o.remove();
                 }
@@ -206,7 +207,7 @@ impl MPoly {
         if k.is_zero() {
             return MPoly::zero();
         }
-        MPoly(self.0.iter().map(|(m, c)| (m.clone(), c * k)).collect())
+        MPoly(self.0.iter().map(|(m, c)| (m.clone(), arith::mul(c, k))).collect())
     }
 
     pub(crate) fn mul(&self, o: &Self) -> Result<Self> {
@@ -223,7 +224,7 @@ impl MPoly {
         let mut out = MPoly::zero();
         for (a, x) in &self.0 {
             for (b, y) in &o.0 {
-                out.insert(mono_mul(a, b), x * y);
+                out.insert(mono_mul(a, b), arith::mul(x, y));
             }
         }
         if out.0.len() > MAX_TERMS { Err(CasError::TooLarge) } else { Ok(out) }
