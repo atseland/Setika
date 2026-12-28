@@ -9,7 +9,8 @@ publish.workspace = true
 [dependencies]
 crc32fast = "1"
 rust_xlsxwriter = "0.106"
-calamine = "0.31"
+calamine = "0.41"
+zip.workspace = true
 setika-expr.workspace = true
 setika-cas.workspace = true
 setika-num.workspace = true
@@ -42,7 +43,6 @@ workspace = true
 [dev-dependencies]
 # Leser DTO-ene i kildene og skriver TypeScript-typene, se tests/contract.
 syn = { version = "3", features = ["full", "visit"] }
-zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 setika-api = { path = ".", features = ["exam-testing"] }
 # CPU-tiden en test har brukt (tests/it/g5_decimals.rs).
 libc = "0.2.191"

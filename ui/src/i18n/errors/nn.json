@@ -9,6 +9,7 @@
   "error.sheet.chartNoObservations": "Histogrammet har ingen observasjonar, så den relative frekvenstettleiken er ikkje definert.",
   "error.sheet.chartNumericX": "Linjediagrammet kan berre sendast til grafikken med tal på x-aksen. {cell} er ikkje eit tal.",
   "error.sheet.xlsxRead": "Klarte ikkje å lese det første arket i Excel-fila.",
+  "error.sheet.xlsxTooLarge": "Excel-fila er for stor for reknearket.",
   "error.sheet.xlsxWrite": "Klarte ikkje å skrive Excel-fila. Kontroller celler og diagram.",
   "error.sheet.xlsxFormula": "Nokre Excel-formlar kunne ikkje reknast ut og er sette inn som tekst.",
   "error.unknownName": "Ukjent namn «{name}».",
