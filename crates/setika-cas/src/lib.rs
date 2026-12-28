@@ -28,6 +28,7 @@ mod condition;
 mod constraint;
 mod convert;
 mod decimal;
+mod enclosure;
 mod error;
 mod factor;
 mod funcs;

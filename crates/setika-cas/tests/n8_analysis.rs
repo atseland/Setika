@@ -2,6 +2,7 @@
 //! og funksjonsdrøfting med parameter). Tallene er egne.
 
 use setika_cas::{CasError, Mode, clear_approximation, eval_command, was_approximated};
+use setika_expr::commands::ListOp;
 use setika_expr::{Expr, parse, to_text};
 
 /// Svaret som tekst (eller feilkoden), og om det er en tilnærming.
@@ -24,6 +25,65 @@ fn shown(input: &str) -> String {
 }
 
 // Gruppe 2: liste-regning.
+
+/// Oppsummeringen av `items`, med tallverdiene slik lista gir dem.
+fn reduced(op: ListOp, items: &[&str]) -> String {
+    let items: Vec<Expr> = items.iter().map(|e| parse(e).unwrap()).collect();
+    let values: Vec<f64> =
+        items.iter().map(|e| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).unwrap()).collect();
+    match setika_cas::reduce(op, &items, &values) {
+        Ok(e) => to_text(&e),
+        Err(e) => e.message().code.to_string(),
+    }
+}
+
+/// #209: like verdier som er skrevet ulikt, er like, også med logaritmer og vinkelfunksjoner.
+#[test]
+fn equal_values_written_differently_have_an_order() {
+    for [a, b] in [
+        ["ln(6)", "ln(2)+ln(3)"],
+        ["lg(4)", "2*lg(2)"],
+        ["lg(50)+lg(2)", "2"],
+        ["log(2, 6)", "1+log(2, 3)"],
+        ["2*2^sqrt(2)", "2^(1+sqrt(2))"],
+        ["sin(pi/9)", "sin(8*pi/9)"],
+        ["cos(pi/9)", "sin(7*pi/18)"],
+        ["tan(7*pi/36)", "sin(7*pi/36)/cos(7*pi/36)"],
+        ["cos(pi/5)", "(1+sqrt(5))/4"],
+        ["sin(pi/7)", "cos(5*pi/14)"],
+        ["atan(1/2)+atan(1/3)", "pi/4"],
+        ["asin(3/10)+acos(3/10)", "pi/2"],
+        ["sqrt(3+2*sqrt(2))", "1+sqrt(2)"],
+    ] {
+        for op in [ListOp::Min, ListOp::Max, ListOp::Median, ListOp::Range] {
+            for items in [[a, b], [b, a]] {
+                assert_ne!(reduced(op, &items), "list.orderUndecided", "{items:?}");
+            }
+        }
+        assert_eq!(reduced(ListOp::Min, &[a, "-1", b]), "-1");
+    }
+}
+
+/// #209: verdier som er ulike, men like som flyttall, ordnes riktig, eller gir en feil.
+#[test]
+fn close_values_are_never_in_the_wrong_order() {
+    for [less, more] in [
+        ["10^100", "sqrt(10^200+1)"],
+        ["9007199254740992", "9007199254740993"],
+        ["20*ln(10)", "ln(10^20+1)"],
+        ["cos(1/10^50)", "1"],
+        ["sin(1/10^20)", "1/10^20"],
+        ["0", "e^(-1000)"],
+        ["e^(pi*sqrt(163))", "640320^3+744"],
+    ] {
+        let text = |e: &str| to_text(&setika_cas::simplify(&parse(e).unwrap()).unwrap());
+        for items in [[less, more], [more, less]] {
+            assert_eq!(reduced(ListOp::Min, &items), text(less), "{items:?}");
+            assert_eq!(reduced(ListOp::Max, &items), text(more), "{items:?}");
+        }
+    }
+    assert_eq!(reduced(ListOp::Max, &["1", "1+e^(-3000)"]), "list.orderUndecided");
+}
 
 #[test]
 fn lists_work_elementwise_with_a_number() {

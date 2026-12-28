@@ -8,16 +8,13 @@
 
 use std::cmp::Ordering;
 
-use num_bigint::BigInt;
-use num_rational::BigRational;
-use num_traits::{One, Signed, ToPrimitive};
 use setika_expr::commands::ListOp;
 use setika_expr::{BinaryOp, Expr, msg};
 
 use crate::convert;
+use crate::enclosure;
 use crate::error::{Result, invalid, unsupported};
-use crate::node::{self, Node};
-use crate::precise;
+use crate::node;
 use crate::simplify::{sign_proven, simplify};
 
 /// Et balansert tre, så lange summer ikke gir dype uttrykk.
@@ -70,7 +67,7 @@ fn less(a: &[(f64, Expr)], b: &[(f64, Expr)]) -> Result<bool> {
 }
 
 /// Rekkefølgen på tallinja: flyttallene når de er klart ulike, ellers fortegnet til den eksakte
-/// differansen. `None` når den ikke kan avgjøres. Står det et navn igjen i uttrykket (`x(A)` der
+/// differansen eller verdiene med mange siffer. `None` når den ikke kan avgjøres. Står det et navn igjen i uttrykket (`x(A)` der
 /// `A` er et punkt i figuren), er flyttallet verdien, og det avgjør.
 fn compare(a: &(f64, Expr), b: &(f64, Expr)) -> Option<Ordering> {
     let rough = a.0.total_cmp(&b.0);
@@ -88,41 +85,7 @@ fn compare(a: &(f64, Expr), b: &(f64, Expr)) -> Option<Ordering> {
     if let Some(sign) = sign_proven(&difference) {
         return Some(sign.cmp(&0));
     }
-    let (x, y) = (precise::evaluate(&p)?, precise::evaluate(&q)?);
-    let scale = x.abs().max(BigRational::one());
-    if (&x - &y).abs() > scale / BigRational::from_integer(BigInt::one() << PROVEN_BITS) {
-        return Some(x.cmp(&y));
-    }
-    // `sqrt(3 + 2*sqrt(2))` og `1 + sqrt(2)` er samme tall, men forenklingen ser det ikke alltid.
-    let ((m, d), (n, e)) = (complexity(&p)?, complexity(&q)?);
-    ((m + n).saturating_mul(d.saturating_mul(e)) <= PROVEN_BITS).then_some(Ordering::Equal)
-}
-
-/// Så mange biter av verdiene fra [`precise::evaluate`] brukes (`π` har 265 der).
-const PROVEN_BITS: u64 = 250;
-
-/// Bitene `b` og graden `d` til et uttrykk av brøker og røtter: er det ulikt null, er det større enn
-/// omtrent `2^(-b·d)`, fordi produktet av de konjugerte er en brøk ulik null. To verdier som er like
-/// med flere biter enn det, er samme tall. `None` for `π`, `e` og funksjoner.
-fn complexity(node: &Node) -> Option<(u64, u64)> {
-    match node {
-        Node::Num(r) => Some((r.numer().bits() + r.denom().bits(), 1)),
-        Node::Add(parts) | Node::Mul(parts) => {
-            parts.iter().try_fold((0u64, 1u64), |(bits, degree), part| {
-                let (b, d) = complexity(part)?;
-                Some((bits.saturating_add(b + 1), degree.saturating_mul(d)))
-            })
-        }
-        Node::Pow(base, exponent) => {
-            let exponent = exponent.as_num()?;
-            let (bits, degree) = complexity(base)?;
-            let (p, q) = (exponent.numer().abs().to_u64()?, exponent.denom().to_u64()?);
-            // En nevner er så liten som de konjugerte lar den være.
-            let bits = if exponent.is_negative() { bits.saturating_mul(degree) } else { bits };
-            Some((bits.saturating_mul(p), degree.saturating_mul(q)))
-        }
-        _ => None,
-    }
+    enclosure::compare(&p, &q)
 }
 
 /// Oppsummeringen `op` av `items` som et forenklet, eksakt uttrykk. `values` er tallverdien til

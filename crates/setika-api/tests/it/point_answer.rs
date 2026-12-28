@@ -455,14 +455,18 @@ fn an_undecided_order_is_an_error() {
     for call in ["Variasjonsbredde", "Min", "Sorter"] {
         let CasResult::Ok { row } = s.cas_eval(
             s.cas_rows().len() + 1,
-            &format!("{call}({{sqrt(10^200+1), 10^100}})"),
+            &format!("{call}({{1+e^(-3000), 1}})"),
             CasMode::Exact,
         ) else {
             panic!("{call}")
         };
         assert_eq!(row.error.map(|e| e.code).as_deref(), Some("list.orderUndecided"), "{call}");
     }
+    let range = &lines(&put(&mut s, "Variasjonsbredde({sqrt(10^200+1), 10^100})"))[0];
+    assert!(range.starts_with("sqrt("), "{range}");
     // Like verdier som er skrevet ulikt, er ikke en feil.
+    let same = lines(&put(&mut s, "Median({ln(6), ln(2)+ln(3), 1})"));
+    assert_eq!(same[0], "ln(6)");
     let same = lines(&put(&mut s, "Variasjonsbredde({sqrt(3+2*sqrt(2)), 1+sqrt(2)})"));
     assert_eq!(same.last().map(String::as_str), Some("0"));
     let sorted = &lines(&put(&mut s, "Sorter({9007199254740993, 9007199254740992})"))[0];

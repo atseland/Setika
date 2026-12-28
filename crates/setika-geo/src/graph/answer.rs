@@ -83,8 +83,10 @@ impl Answer {
     }
 }
 
+/// Begge koordinatene må ligge tett: en bratt graf møter kurven to steder med nesten samme `x`.
 fn near_touch(a: Point2, b: Point2) -> bool {
-    (b.x - a.x).abs() <= 1e-6 * a.x.abs().max(1.0)
+    let near = |p: f64, q: f64| (q - p).abs() <= 1e-6 * p.abs().max(1.0);
+    near(a.x, b.x) && near(a.y, b.y)
 }
 
 /// Hva et søk så langt har sagt om svarene.
