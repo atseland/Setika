@@ -533,6 +533,12 @@ describe("Besvarelsen", () => {
       return wrong;
     };
     assert.deepEqual(await inline.evaluate(crowded), [], "besvarelsen");
+    // D386: 5 er eneste tall på y-aksen og ville stått oppå «y», som går til andre siden.
+    const bounds = { xmin: -3.5, xmax: 3.5, ymin: -1.6, ymax: 5.56 };
+    await t.rpc("answer_set_figure", { letter: "a", bounds });
+    const five = (svg) => [...svg.querySelectorAll("text")].some((el) => el.textContent === "5");
+    await t.until(() => inline.evaluate(five), "5 på y-aksen");
+    assert.deepEqual(await inline.evaluate(crowded), [], "besvarelsen, ett tall på y-aksen");
 
     const dialog = await juster();
     // Figuren i «Juster» er et bilde; SVG-en settes inn i siden for å måles.

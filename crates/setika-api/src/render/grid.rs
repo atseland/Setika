@@ -244,23 +244,14 @@ fn number_px(text: &str) -> f64 {
 /// Figuren i besvarelsen og PDF-en er et stillbilde (#108). Et aksetall skal vises helt og står
 /// ved streken sin: stikker det ut over kanten, får figuren en marg som gir det plass
 /// ([`Margin`]). Et tall som ville stått oppå et aksenavn, tas bort, men bare når aksen har et
-/// annet tall igjen (0 i origo teller ikke). `list` er det `grid_with` ga for `vp`, før objektene.
+/// annet tall igjen (0 i origo teller ikke). Er det eneste tallet på y-aksen, flyttes navnet til
+/// venstre side av aksen i stedet (D386). `list` er det `grid_with` ga for `vp`, før objektene.
 pub(crate) fn fit_numbers(list: &mut DrawList, vp: &Viewport) -> Margin {
     let (ux, uy) = ((vp.xmax - vp.xmin) / vp.width_px, (vp.ymax - vp.ymin) / vp.height_px);
     // [venstre, høyre, bunn, topp] i verdenskoordinater.
     let bounds = |pos: [f64; 2], width_px: f64, descent: f64| {
         [pos[0], pos[0] + width_px * ux, pos[1] - descent * uy, pos[1] + ASCENT_PX * uy]
     };
-    let names: Vec<[f64; 4]> = list
-        .items
-        .iter()
-        .filter_map(|item| match item {
-            DrawItem::Text { pos, text, axis: Some(_), .. } => {
-                Some(bounds(*pos, CHAR_PX * text.chars().count() as f64, DESCENT_PX))
-            }
-            _ => None,
-        })
-        .collect();
     let apart =
         |a: &[f64; 4], b: &[f64; 4]| a[1] <= b[0] || b[1] <= a[0] || a[3] <= b[2] || b[3] <= a[2];
     // Tallene på x-aksen står på samme rad som grid_with regner ut; 0 i origo står for seg.
@@ -313,6 +304,49 @@ pub(crate) fn fit_numbers(list: &mut DrawList, vp: &Viewport) -> Margin {
             .count()
     };
     let mut count = [left(AxisId::X), left(AxisId::Y)];
+    let name_box =
+        |pos: [f64; 2], text: &str| bounds(pos, CHAR_PX * text.chars().count() as f64, DESCENT_PX);
+    // Det eneste tallet på y-aksen skal stå: navnet går til den andre siden av aksen, med samme
+    // avstand til den som på høyre side.
+    let name_of = |wanted: AxisId| {
+        list.items.iter().position(
+            |item| matches!(item, DrawItem::Text { axis: Some(axis), .. } if *axis == wanted),
+        )
+    };
+    let boxed = |i: usize| match &list.items[i] {
+        DrawItem::Text { pos, text, .. } => name_box(*pos, text),
+        _ => unreachable!("navnet er en tekst"),
+    };
+    let moved = name_of(AxisId::Y).filter(|_| count[1] == 1 && vp.xmin <= 0.0 && 0.0 <= vp.xmax);
+    let moved = moved.and_then(|i| {
+        let name = boxed(i);
+        let number = list.items.iter().find_map(|item| match item {
+            DrawItem::Text { pos, text, axis: None, .. }
+                if axis_of(*pos, text) == Some(AxisId::Y) =>
+            {
+                Some(bounds(*pos, number_px(text), 0.0))
+            }
+            _ => None,
+        })?;
+        // Ved høyre kant står tallet alt til venstre for aksen; navnet går da forbi det.
+        let x = number[0].min(0.0) - 8.0 * ux - (name[1] - name[0]);
+        let there = [x, x + name[1] - name[0], name[2], name[3]];
+        let free = name_of(AxisId::X).is_none_or(|x_name| apart(&boxed(x_name), &there));
+        (!apart(&name, &number) && free).then_some((i, x))
+    });
+    if let Some((i, x)) = moved
+        && let DrawItem::Text { pos, .. } = &mut list.items[i]
+    {
+        pos[0] = x;
+    }
+    let names: Vec<[f64; 4]> = list
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            DrawItem::Text { pos, text, axis: Some(_), .. } => Some(name_box(*pos, text)),
+            _ => None,
+        })
+        .collect();
     list.items.retain(|item| {
         let DrawItem::Text { pos, text, axis: None, .. } = item else { return true };
         let b = bounds(*pos, number_px(text), 0.0);
@@ -337,6 +371,10 @@ pub(crate) fn fit_numbers(list: &mut DrawList, vp: &Viewport) -> Margin {
         margin.right = margin.right.max(x + number_px(text) - vp.width_px);
         margin.top = margin.top.max(ASCENT_PX - baseline);
         margin.bottom = margin.bottom.max(baseline - vp.height_px);
+    }
+    // Står y-aksen nær venstre kant, får navnet som ble flyttet, plass i margen.
+    if let Some((_, x)) = moved {
+        margin.left = margin.left.max((vp.xmin - x) / ux + 4.0);
     }
     margin.ceiled()
 }
@@ -503,13 +541,70 @@ mod tests {
         let vp = figure(-3.5, 3.5, -1.6, 5.56);
         let mut list = grid(&vp);
         assert_eq!(numbers(&list), ["-2", "2", "5", "0"], "y-aksen har bare 5");
-        fit_numbers(&mut list, &vp);
+        let margin = fit_numbers(&mut list, &vp);
         assert!(numbers(&list).contains(&"5"), "{:?}", numbers(&list));
+        // «y» går til venstre side av aksen (D386), uten marg: der er det plass.
+        assert!(y_name(&list) < -8.0 * 7.0 / 340.0, "{}", y_name(&list));
+        assert_eq!(margin, Margin::default());
         // y fra −5.5 til 7: 5 står 41 px under kanten, under «y».
         let vp = figure(-3.5, 3.5, -5.5, 7.0);
         let mut list = grid(&vp);
+        let before = y_name(&list);
         fit_numbers(&mut list, &vp);
         assert!(numbers(&list).contains(&"5"), "{:?}", numbers(&list));
+        assert_eq!(y_name(&list), before, "uten kollisjon står navnet");
+    }
+
+    /// Venstre kant av navnet på y-aksen.
+    fn y_name(list: &DrawList) -> f64 {
+        list.items
+            .iter()
+            .find_map(|i| match i {
+                DrawItem::Text { pos, axis: Some(AxisId::Y), .. } => Some(pos[0]),
+                _ => None,
+            })
+            .unwrap()
+    }
+
+    /// D386: navnet som flyttes, står helt i figuren og ikke oppå noe tall, uansett hvor y-aksen
+    /// står, hvor langt navnet er og hvor tallet står under kanten.
+    #[test]
+    fn a_moved_axis_name_never_covers_a_number_or_leaves_the_figure() {
+        for name in ["", "Høyde (m)"] {
+            let view = GraphicsView { y_label: name.into(), ..GraphicsView::default() };
+            for step in 0..=60 {
+                let xmin = -7.0 + 0.1166 * f64::from(step);
+                for top in 1..40 {
+                    // Streken for 5 står `top` px under kanten.
+                    let vp = figure(xmin, xmin + 7.0, -1.6, 5.0 + f64::from(top) * 6.6 / 255.0);
+                    let mut list = grid_with(&vp, &view);
+                    let fives = |list: &DrawList| {
+                        list.items
+                            .iter()
+                            .filter(|item| matches!(item, DrawItem::Text { pos, text, axis: None, .. } if text == "5" && pos[1] > 4.9))
+                            .count()
+                    };
+                    let margin = fit_numbers(&mut list, &vp);
+                    let ux = 7.0 / 340.0;
+                    let uy = (vp.ymax - vp.ymin) / 255.0;
+                    let left = y_name(&list);
+                    let width = if name.is_empty() { 8.0 } else { 72.0 } * ux;
+                    assert!(left >= vp.xmin - margin.left * ux, "{xmin} {top}: {margin:?}");
+                    let y = vp.ymax - 18.0 * uy;
+                    let covered = list.items.iter().any(|item| match item {
+                        DrawItem::Text { pos, text, axis: None, .. } => {
+                            pos[0] < left + width
+                                && left < pos[0] + number_px(text) * ux
+                                && pos[1] < y + 12.0 * uy
+                                && y - 3.0 * uy < pos[1] + 12.0 * uy
+                        }
+                        _ => false,
+                    });
+                    assert!(!covered, "«{name}» {xmin} {top}: {:?}", numbers(&list));
+                    assert_eq!(fives(&list), 1, "{xmin} {top}");
+                }
+            }
+        }
     }
 
     /// Ved høyre kant gjelder det samme for tallene på x-aksen.
@@ -603,6 +698,21 @@ mod tests {
         assert!(view_box[1] <= -margin.top / 2.0 && view_box[0] < 0.0, "{view_box:?}");
         assert!((view_box[2] / view_box[3] - 340.0 / 255.0).abs() < 1e-3, "{view_box:?}");
         assert!(svg.contains(r#"<rect x="-"#), "bakgrunnen dekker margen: {svg}");
+    }
+
+    /// D386: står y-aksen 7 px fra venstre kant, står det flyttede navnet i margen, utenfor det
+    /// indre bildet som klippes.
+    #[test]
+    fn a_moved_axis_name_shows_in_the_margin() {
+        let vp = figure(-0.15, 6.85, -1.6, 5.56);
+        let mut list = grid(&vp);
+        let margin = fit_numbers(&mut list, &vp);
+        assert!(margin.left > 0.0, "{margin:?}");
+        let svg =
+            crate::render::svg::render_framed(&list, &vp, 1.0, false, margin, list.items.len());
+        let before = &svg[..svg.find(">y</text>").expect("navnet er med")];
+        let open = before.matches("<svg").count() - before.matches("</svg>").count();
+        assert_eq!(open, 1, "navnet klippes ikke: {svg}");
     }
 
     fn axis_names(list: &DrawList) -> Vec<(AxisId, &str)> {
