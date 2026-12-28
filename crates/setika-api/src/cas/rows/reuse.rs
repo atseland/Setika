@@ -94,12 +94,10 @@ impl Trace {
     /// nevner, og når teksten er endret, navnene og radnumrene i den: andre rader leser teksten
     /// selv (`others_build_on`, `graphics_source`). Navnet den definerer og hva det betyr
     /// (funksjon, følge, holder et uttrykk), sjekkes for hver rad under (`dirty`): radene som
-    /// leser det gamle eller det nye navnet, regnes ut på nytt.
+    /// leser det gamle eller det nye navnet, regnes ut på nytt. Om svaret er avrundet, en vinkel
+    /// eller vises som desimaltall, leses bare gjennom navnet eller `$n`, så det får de radene med seg.
     pub(super) fn same_for_others(&self, now: &Trace) -> bool {
-        self.approximate == now.approximate
-            && self.angle == now.angle
-            && self.shows_decimal == now.shows_decimal
-            && self.listed == now.listed
+        self.listed == now.listed
             && (self.saved.input == now.saved.input
                 || (words(&self.saved.input) == words(&now.saved.input) && self.refs == now.refs))
     }

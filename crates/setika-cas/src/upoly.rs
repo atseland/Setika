@@ -114,11 +114,11 @@ impl UPoly {
 
     pub(crate) fn add(&self, o: &Self) -> Self {
         let len = self.0.len().max(o.0.len());
-        Self::new((0..len).map(|i| self.coeff(i) + o.coeff(i)).collect())
+        Self::new((0..len).map(|i| arith::add(&self.coeff(i), &o.coeff(i))).collect())
     }
 
     pub(crate) fn scale(&self, k: &BigRational) -> Self {
-        Self::new(self.0.iter().map(|c| c * k).collect())
+        Self::new(self.0.iter().map(|c| arith::mul(c, k)).collect())
     }
 
     pub(crate) fn sub(&self, o: &Self) -> Self {
@@ -135,7 +135,7 @@ impl UPoly {
         }
         for (i, a) in self.0.iter().enumerate() {
             for (j, b) in o.0.iter().enumerate() {
-                out[i + j] += a * b;
+                out[i + j] = arith::add(&out[i + j], &arith::mul(a, b));
             }
         }
         Self::new(out)
@@ -155,8 +155,7 @@ impl UPoly {
         for i in (0..q.len()).rev() {
             let c = &r[i + d.degree()] / &lead;
             for (j, dc) in d.0.iter().enumerate() {
-                let t = &c * dc;
-                r[i + j] -= t;
+                r[i + j] = arith::sub(&r[i + j], &arith::mul(&c, dc));
             }
             q[i] = c;
         }

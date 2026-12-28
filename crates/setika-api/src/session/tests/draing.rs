@@ -275,6 +275,43 @@ fn rows_that_read_what_is_dragged_follow_it() {
     compare(&s, &["glider k".to_owned()]);
 }
 
+/// Et svar under draing går mellom eksakt og avrundet (avstanden er 2.5 for (1.5, 2) og ≈ 2.625 for
+/// (1.7, 2)). Bare radene som leser den, regnes ut på nytt, både gjennom navnet, en funksjon og
+/// `$n`; de andre radene beholdes.
+#[test]
+fn an_answer_that_turns_rounded_only_redoes_its_readers() {
+    let mut s = Session::new();
+    for (row, text) in [
+        "A = (4, 1)",
+        "d := Avstand(A, (0, 0))",
+        "$2 + 1",
+        "d / 3",
+        "g(x) := d x",
+        "g(2)",
+        "(5, 5)",
+        "Løs(x^2 = 3)",
+        "sqrt(2) + 1",
+        "2 / 7",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        write(&mut s, row + 1, text);
+    }
+    let point = s.construction().find("A").expect("A").0;
+    s.shown_objects();
+    frame(&mut s, point, 1.0);
+    let mut forms = std::collections::BTreeSet::new();
+    for x in [1.5, 1.7, 1.5, 0.3, 4.0, 1.5] {
+        frame(&mut s, point, x);
+        let redone = s.surface.row_memo.borrow().redone;
+        assert!(redone <= 6, "x = {x}: {redone} rader regnet ut på nytt");
+        forms.insert(s.cas_rows()[1].form.as_ref().is_some_and(|f| f.approximate));
+        compare(&s, &[format!("dra A til {x}")]);
+    }
+    assert_eq!(forms.len(), 2, "svaret skiftet aldri form: {forms:?}");
+}
+
 /// #149: en kommando under en «Lag glidere»-rad (`Ekstremalpunkt(f)`) regnes én gang per dragning
 /// med glidertallene; det symbolske kallet regnes ikke på nytt.
 #[test]

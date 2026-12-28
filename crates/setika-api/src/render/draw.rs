@@ -51,6 +51,51 @@ const LABEL_CANDIDATES: usize = 24;
 /// En kurve i pikselrommet.
 type PixelLine = Vec<(f64, f64)>;
 
+/// Så mange linjestykker av en kurve deler ett omriss når kurvenavnene plasseres.
+const LABEL_CHUNK: usize = 32;
+
+/// En kurve kurvenavnene skal holde seg unna, delt i biter med hvert sitt omriss. Hvert sted som
+/// prøves, måles mot alle kurvene, og bitene som er for langt unna til å telle, hoppes over.
+struct Obstacle {
+    owner: Option<u64>,
+    line: PixelLine,
+    chunks: Vec<(std::ops::Range<usize>, Rect)>,
+}
+
+impl Obstacle {
+    fn new(owner: Option<u64>, line: PixelLine) -> Self {
+        // Naboene deler endepunktet, så alle linjestykkene er med i én bit.
+        let chunks = (0..line.len().saturating_sub(1))
+            .step_by(LABEL_CHUNK)
+            .map(|start| {
+                let range = start..(start + LABEL_CHUNK + 1).min(line.len());
+                (range.clone(), Rect::around(&line[range]))
+            })
+            .collect();
+        Self { owner, line, chunks }
+    }
+}
+
+/// Avstanden fra navnet i `rect` til det nærmeste av `boxes` og kurvene, uten kurven det tilhører.
+/// Et sted med høyst `floor` luft blir ikke valgt: da stopper målingen når det er klart.
+fn clearance(rect: &Rect, boxes: &[Rect], curves: &[Obstacle], own: u64, floor: f64) -> f64 {
+    let mut best = boxes.iter().fold(f64::INFINITY, |best, b| best.min(rect.gap(b)));
+    for curve in curves.iter().filter(|c| c.owner != Some(own)) {
+        for (range, around) in &curve.chunks {
+            if best <= floor {
+                return best;
+            }
+            if rect.gap(around) >= best {
+                continue;
+            }
+            for w in curve.line[range.clone()].windows(2) {
+                best = best.min(rect.segment_gap(w[0], w[1]));
+            }
+        }
+    }
+    best
+}
+
 /// Et rektangel i pikselrommet, y oppover.
 #[derive(Clone, Copy)]
 struct Rect {
@@ -66,6 +111,22 @@ fn text_rect(x: f64, y: f64, text: &str, size: f32) -> Rect {
 }
 
 impl Rect {
+    /// Omrisset rundt punktene.
+    fn around(points: &[(f64, f64)]) -> Rect {
+        let empty = Rect {
+            x0: f64::INFINITY,
+            y0: f64::INFINITY,
+            x1: f64::NEG_INFINITY,
+            y1: f64::NEG_INFINITY,
+        };
+        points.iter().fold(empty, |r, &(x, y)| Rect {
+            x0: r.x0.min(x),
+            y0: r.y0.min(y),
+            x1: r.x1.max(x),
+            y1: r.y1.max(y),
+        })
+    }
+
     /// Avstanden mellom to rektangler (0 når de overlapper).
     fn gap(&self, o: &Rect) -> f64 {
         let dx = (o.x0 - self.x1).max(self.x0 - o.x1).max(0.0);
@@ -231,13 +292,13 @@ impl<'a> Painter<'a> {
         let (ux, uy) = (self.ux, self.uy);
         let to_px = move |(x, y): (f64, f64)| ((x - vp.xmin) / ux, (y - vp.ymin) / uy);
         // Alle kurver i pikselrommet (y oppover), med eier.
-        let mut curves: Vec<(Option<u64>, PixelLine)> = Vec::new();
+        let mut curves: Vec<Obstacle> = Vec::new();
         let mut boxes: Vec<Rect> = Vec::new();
         for (_, _, item) in &self.items {
             match item {
                 DrawItem::Polyline { points, object, .. } => {
                     let line = points.iter().map(|p| to_px((p[0], p[1]))).collect();
-                    curves.push((*object, line));
+                    curves.push(Obstacle::new(*object, line));
                 }
                 DrawItem::Text { pos, text, style, .. } => {
                     let (x, y) = to_px((pos[0], pos[1]));
@@ -251,28 +312,15 @@ impl<'a> Painter<'a> {
                 let (x, y) = to_px(*p);
                 text_rect(x + LABEL_DX, y + LABEL_DY, &label.text, LABEL_PX)
             };
-            let clearance = |p: &(f64, f64)| {
-                let r = rect_at(p);
-                let mut best = f64::INFINITY;
-                for b in &boxes {
-                    best = best.min(r.gap(b));
-                }
-                for (owner, line) in &curves {
-                    if *owner == Some(label.object) {
-                        continue;
-                    }
-                    for w in line.windows(2) {
-                        best = best.min(r.segment_gap(w[0], w[1]));
-                    }
-                }
-                best
+            let room = |p: &(f64, f64), floor: f64| {
+                clearance(&rect_at(p), &boxes, &curves, label.object, floor)
             };
             let first = label.candidates[0];
             let mut chosen = first;
-            let mut best = clearance(&first);
+            let mut best = room(&first, f64::NEG_INFINITY);
             if best < LABEL_CLEARANCE {
                 for p in &label.candidates[1..] {
-                    let gap = clearance(p);
+                    let gap = room(p, best);
                     if gap > best {
                         (best, chosen) = (gap, *p);
                     }
@@ -701,6 +749,54 @@ pub(crate) fn preview(primitives: &[GeoPrimitive], vp: &Viewport) -> Vec<DrawIte
         painter.shape(primitive, false);
     }
     painter.finish()
+}
+
+#[cfg(test)]
+mod label_tests {
+    use super::*;
+
+    /// Bitene og avbruddet endrer ikke avstanden: den er den samme som når alle linjestykkene måles.
+    #[test]
+    fn chunks_give_the_distance_to_the_nearest_segment() {
+        let wave = |phase: f64, count: usize| -> PixelLine {
+            (0..count)
+                .map(|i| {
+                    let x = i as f64 * 3.0;
+                    (x, 200.0 + 150.0 * (x / 40.0 + phase).sin())
+                })
+                .collect()
+        };
+        // Lengder rundt bitgrensene, også en kurve med ett punkt og en tom.
+        let lines: Vec<PixelLine> =
+            [0, 1, 2, 32, 33, 34, 65, 200].iter().map(|&n| wave(n as f64, n)).collect();
+        let curves: Vec<Obstacle> = lines
+            .iter()
+            .enumerate()
+            .map(|(i, line)| Obstacle::new(Some(i as u64), line.clone()))
+            .collect();
+        let boxes = [text_rect(300.0, 40.0, "g", LABEL_PX)];
+        for own in [2, 7, 99] {
+            for k in 0..400 {
+                let (x, y) = (f64::from(k % 20) * 31.0, f64::from(k / 20) * 21.0);
+                let rect = text_rect(x, y, "f", LABEL_PX);
+                let near = lines
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| *i as u64 != own)
+                    .flat_map(|(_, line)| line.windows(2))
+                    .map(|w| rect.segment_gap(w[0], w[1]))
+                    .fold(rect.gap(&boxes[0]), f64::min);
+                assert_eq!(clearance(&rect, &boxes, &curves, own, f64::NEG_INFINITY), near);
+                // Med et gulv er svaret riktig når stedet er bedre, og ellers høyst gulvet.
+                let floored = clearance(&rect, &boxes, &curves, own, 25.0);
+                if near > 25.0 {
+                    assert_eq!(floored, near);
+                } else {
+                    assert!(floored <= 25.0, "{floored}");
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]

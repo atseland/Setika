@@ -5,7 +5,31 @@ use calamine::{DataRef, Reader, Xlsx};
 use rust_xlsxwriter::*;
 use setika_expr::{Message, msg};
 use setika_geo::Construction;
-use std::{collections::BTreeMap, io::Cursor};
+use std::{
+    collections::BTreeMap,
+    io::{Cursor, Read},
+};
+
+/// Største samlede størrelse på innholdet i en Excel-fil, pakket ut. Et fullt ark
+/// ([`MAX_BLOCK`] celler) er under 20 MB (forslag 2026-12-29).
+const MAX_UNPACKED: u64 = 200 << 20;
+
+/// Får innholdet plass i `limit` byte når det er pakket ut? Biblioteket leser tekstene i fila inn i
+/// minnet før cellene kan telles, og en liten fil kan pakkes ut til mange gigabyte. Innholdet
+/// pakkes ut og telles her, for størrelsen fila selv oppgir, kan være feil.
+fn fits_unpacked(bytes: &[u8], limit: u64) -> Result<bool, zip::result::ZipError> {
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes))?;
+    let mut left = limit;
+    for i in 0..archive.len() {
+        let entry = archive.by_index(i)?;
+        let size = std::io::copy(&mut entry.take(left + 1), &mut std::io::sink())?;
+        if size > left {
+            return Ok(false);
+        }
+        left -= size;
+    }
+    Ok(true)
+}
 
 fn translate(input: &str, export: bool) -> Option<String> {
     let mut out = String::new();
@@ -121,6 +145,10 @@ pub(super) fn import(
     at: &str,
 ) -> Result<Option<ErrorDto>, Message> {
     let bad = || msg!("sheet.xlsxRead");
+    let too_large = || msg!("sheet.xlsxTooLarge");
+    if !fits_unpacked(&bytes, MAX_UNPACKED).map_err(|_| bad())? {
+        return Err(too_large());
+    }
     let mut book = Xlsx::new(Cursor::new(bytes)).map_err(|_| bad())?;
     let name = book.sheet_names().into_iter().next().ok_or_else(bad)?;
     let mut data = BTreeMap::new();
@@ -142,9 +170,9 @@ pub(super) fn import(
                 }
             }
         };
-        data.insert(address(cell.get_position()).ok_or_else(bad)?, text);
+        data.insert(address(cell.get_position()).ok_or_else(too_large)?, text);
         if data.len() > MAX_BLOCK {
-            return Err(msg!("sheetTooLarge"));
+            return Err(too_large());
         }
     }
     drop(reader);
@@ -161,9 +189,9 @@ pub(super) fn import(
                 format!("'={f}")
             }
         };
-        data.insert(address(cell.get_position()).ok_or_else(bad)?, text);
+        data.insert(address(cell.get_position()).ok_or_else(too_large)?, text);
         if data.len() > MAX_BLOCK {
-            return Err(msg!("sheetTooLarge"));
+            return Err(too_large());
         }
     }
     let mut temp = Sheet::new();
@@ -507,7 +535,6 @@ fn histogram(
 mod tests {
     use super::*;
     use crate::panels::sheet::ChartArgs;
-    use std::io::Read;
     #[test]
     fn e44_import_relocates_locked_references() {
         let mut b = Workbook::new();
@@ -518,6 +545,93 @@ mod tests {
         assert!(import(&mut s, b.save_to_buffer().unwrap(), "C4").unwrap().is_none());
         assert_eq!(s.sheet_cell("D4").unwrap().input, "=$C$4+$C4+C$4+C4");
         assert_eq!(s.sheet_cell("D4").unwrap().text, "8");
+    }
+
+    /// En Excel-fil med ett ark der `rows` er innholdet i `<sheetData>`. Excel skriver formler som er
+    /// fylt bortover eller nedover, som delte formler; `rust_xlsxwriter` gjør det ikke.
+    fn workbook(rows: &str) -> Vec<u8> {
+        const OPEN: &str = "http://schemas.openxmlformats.org";
+        let content = format!("{OPEN}/package/2006/content-types");
+        let relations = format!("{OPEN}/package/2006/relationships");
+        let office = format!("{OPEN}/officeDocument/2006/relationships");
+        let main = format!("{OPEN}/spreadsheetml/2006/main");
+        let kind = "application/vnd.openxmlformats-officedocument.spreadsheetml";
+        let relation = |to: &str, target: &str| {
+            format!(
+                r#"<Relationships xmlns="{relations}"><Relationship Id="rId1" Type="{office}/{to}" Target="{target}"/></Relationships>"#
+            )
+        };
+        let files = [
+            (
+                "[Content_Types].xml",
+                format!(
+                    r#"<Types xmlns="{content}"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="{kind}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="{kind}.worksheet+xml"/></Types>"#
+                ),
+            ),
+            ("_rels/.rels", relation("officeDocument", "xl/workbook.xml")),
+            (
+                "xl/workbook.xml",
+                format!(
+                    r#"<workbook xmlns="{main}" xmlns:r="{office}"><sheets><sheet name="Ark" sheetId="1" r:id="rId1"/></sheets></workbook>"#
+                ),
+            ),
+            ("xl/_rels/workbook.xml.rels", relation("worksheet", "worksheets/sheet1.xml")),
+            (
+                "xl/worksheets/sheet1.xml",
+                format!(r#"<worksheet xmlns="{main}"><sheetData>{rows}</sheetData></worksheet>"#),
+            ),
+        ];
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for (name, text) in files {
+            zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            std::io::Write::write_all(&mut zip, text.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap().into_inner()
+    }
+
+    /// En formel fylt mot høyre og i en blokk lagres én gang i fila, og cellene peker på den. Hver
+    /// celle får sine egne referanser. Den eldre `calamine` leste C2 som `=$B2*B$1`.
+    #[test]
+    fn filled_formulas_keep_their_own_references() {
+        let rows = r#"<row r="1"><c r="B1"><v>1</v></c><c r="C1"><v>2</v></c><c r="D1"><v>3</v></c></row>
+            <row r="2"><c r="A2"><v>10</v></c>
+              <c r="B2"><f t="shared" ref="B2:D2" si="0">$A2*B$1</f><v>10</v></c>
+              <c r="C2"><f t="shared" si="0"/><v>20</v></c>
+              <c r="D2"><f t="shared" si="0"/><v>30</v></c></row>
+            <row r="3"><c r="B3"><f t="shared" ref="B3:C4" si="1">B1*2</f><v>2</v></c>
+              <c r="C3"><f t="shared" si="1"/><v>4</v></c></row>
+            <row r="4"><c r="B4"><f t="shared" si="1"/><v>20</v></c>
+              <c r="C4"><f t="shared" si="1"/><v>40</v></c></row>"#;
+        let mut s = Session::new();
+        assert!(import(&mut s, workbook(rows), "A1").unwrap().is_none());
+        for (cell, input, value) in [
+            ("B2", "=$A2*B$1", "10"),
+            ("C2", "=$A2*C$1", "20"),
+            ("D2", "=$A2*D$1", "30"),
+            ("B3", "=B1*2", "2"),
+            ("C3", "=C1*2", "4"),
+            ("B4", "=B2*2", "20"),
+            ("C4", "=C2*2", "40"),
+        ] {
+            let read = s.sheet_cell(cell).unwrap();
+            assert_eq!((read.input.as_str(), read.text.as_str()), (input, value), "{cell}");
+        }
+    }
+
+    /// En fil som er liten pakket, men stor utpakket, stoppes før den leses, og et ark med flere
+    /// rader enn regnearket har, sier at fila er for stor, ikke at den er ødelagt.
+    #[test]
+    fn a_workbook_that_is_too_large_says_so() {
+        let bytes = workbook(&" ".repeat(3 << 20));
+        assert!(bytes.len() < 10_000, "{}", bytes.len());
+        assert!(!fits_unpacked(&bytes, 2 << 20).unwrap());
+        assert!(fits_unpacked(&bytes, 4 << 20).unwrap());
+        assert!(fits_unpacked(b"ikke en zip", 100).is_err());
+
+        let mut s = Session::new();
+        let far = workbook(r#"<row r="10001"><c r="A10001"><v>1</v></c></row>"#);
+        assert_eq!(import(&mut s, far, "A1").unwrap_err().code, "sheet.xlsxTooLarge");
+        assert_eq!(import(&mut s, b"tull".to_vec(), "A1").unwrap_err().code, "sheet.xlsxRead");
     }
 
     #[test]
