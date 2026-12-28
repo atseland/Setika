@@ -15,11 +15,11 @@ import type { MathfieldElement } from "mathlive";
 import { createEffect, createRoot } from "solid-js";
 import sreUrl from "speech-rule-engine/lib/sre.js?url";
 import { track } from "../backend/transport";
-import { language, LANGUAGES, t, type Language } from "../i18n";
+import { language, t, type Language } from "../i18n";
 import { helpApi } from "../backend/helpApi";
 import { objects } from "../state";
 import { fillLive, localizeLive } from "./liveSpeech";
-import { speechDocument, SRE_OPTIONS } from "./speechMathml";
+import { commandNames, speechDocument, SRE_OPTIONS } from "./speechMathml";
 import { liveText, readLatex, refreshFieldValue } from "./fieldValue";
 import { isMathField, livePlace, type CasMathField } from "./field";
 
@@ -46,7 +46,7 @@ async function rules(locale: string) {
 /** `window.SREfeature`: SREs oppsett, lest når skriptet starter og ved hvert `setupEngine`. */
 const feature = { ...OPTIONS, locale: "nb" as string, custom: rules };
 let real: Sre | undefined;
-/** Kommandonavnene på alle språkene (hjelpekatalogen), så «Løs(…)» leses som ett ord. */
+/** Alle skrivemåtene av kommandoene (hjelpekatalogen), så «Løs(…)» leses som ett ord. */
 let names: ReadonlySet<string> = new Set();
 /** Språket SRE er klar til å lese på; ellers gir fasaden tom tekst. */
 let ready: Language | undefined;
@@ -140,9 +140,10 @@ export function startSpeech(mfe: typeof MathfieldElement) {
     if (!real) return fail(script.src);
     // Navnene først, så et kommandonavn aldri leses bokstav for bokstav når SRE er klar. Uten dem
     // virker resten.
-    Promise.all(LANGUAGES.map(({ id }) => helpApi.list("", null, id)))
-      .then((lists) => {
-        names = new Set(lists.flat().map((item) => item.name));
+    helpApi
+      .list("", null, language())
+      .then((items) => {
+        names = commandNames(items);
       })
       .catch((error: unknown) => console.warn("Kommandonavnene til opplesningen mangler", error))
       .then(() => use(language()))

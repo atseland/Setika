@@ -1886,6 +1886,8 @@ export type HelpGroup = "common" | "constants";
 export interface HelpItem {
   id: string;
   name: string;
+  /** De andre skrivemåtene, på alle språk; opplesningen kjenner dem igjen som ett ord (#36). */
+  aliases: string[];
   category: Category;
   description: string;
   group?: HelpGroup;

@@ -157,6 +157,7 @@ pub(super) fn list(query: &str, language: Language) -> Vec<HelpItem> {
         .map(|(_, e)| HelpItem {
             id: format!("{PREFIX}{}", e.id),
             name: e.name.clone(),
+            aliases: e.aliases.clone(),
             category: Category::Python,
             description: e.description.get(language).clone(),
             group: None,

@@ -420,6 +420,8 @@ function keyboardTests() {
     // Et kommandonavn er ett ord, ikke bokstaver med «ganger» mellom.
     await field.evaluate((m) => m.setText("Løs(x^2 = 4)"));
     await named(/^Løs av venstre parentes x kvadrat er lik 4 høyre parentes$/, "kommandonavnet");
+    await field.evaluate((m) => m.setText("Derivert(x^2)"));
+    await named(/^Derivert av venstre parentes x kvadrat høyre parentes$/, "en annen skrivemåte");
     // En funksjon i dokumentet leses som kall, som motoren regner den (`a(2)` er 3).
     await field.evaluate((m) => m.setText("a(2)"));
     // Uten definisjon er `a(2)` en feil (G4), og feltet leser det som står.

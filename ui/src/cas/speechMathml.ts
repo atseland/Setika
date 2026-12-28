@@ -117,11 +117,23 @@ const LETTERS = /((?:<mi>[^<]<\/mi><mo>(?:&#8290;|&#x2061;)<\/mo>)+)(?=(?:<mrow>
 const APPLIED_TO_LETTER = /(<mi>[^<]<\/mi><mo>)&#x2061;(?=<\/mo><mi>[^<]<\/mi>)/g;
 const BEFORE_PAREN = /(<mi>[^<]<\/mi>)(?=(?:<mrow>)?<mo>\(<\/mo>)/g;
 
+/**
+ * Navnene opplesningen kjenner: alle skrivemåtene (`Deriver`, `Derivert`, `Derivative`), også med små
+ * bokstaver, som motoren godtar. Navn på én bokstav (`e`, `x`) er andre navn med stor bokstav.
+ */
+export function commandNames(items: readonly { name: string; aliases: string[] }[]): Set<string> {
+  const written = items.flatMap((item) => [item.name, ...item.aliases]);
+  return new Set(written.flatMap((n) => (n.length > 1 ? [n, n.toLowerCase()] : [n])));
+}
+
 function callNames(source: string, { commands, functions }: Context): string {
   const mathml = source
     .replace(BEFORE_PAREN, "$1<mo>&#8290;</mo>")
     .replace(APPLIED_TO_LETTER, "$1&#8290;");
-  const called = (name: string) => commands.has(name) || functions.has(name);
+  const called = (name: string) =>
+    commands.has(name) ||
+    functions.has(name) ||
+    (name.length > 1 && commands.has(name.toLowerCase()));
   return mathml.replace(LETTERS, (run: string) => {
     const letters = [...run.matchAll(/<mi>([^<])<\/mi>/g)].map((m) => m[1]);
     const call = (name: string) => `<mi>${name}</mi><mo>&#x2061;</mo>`;

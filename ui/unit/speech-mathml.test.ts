@@ -5,7 +5,8 @@ import { createRequire } from "node:module";
 import { convertLatexToMathMl } from "mathlive/ssr";
 import { beforeAll, describe, expect, it } from "vitest";
 import { spokenLatex } from "../src/cas/liveSpeech";
-import { forSpeech, speechDocument, SRE_OPTIONS } from "../src/cas/speechMathml";
+import { commandNames, forSpeech, speechDocument, SRE_OPTIONS } from "../src/cas/speechMathml";
+import help from "../src/generated/hjelp.json";
 
 interface Sre {
   setupEngine(o: Record<string, unknown>): Promise<unknown>;
@@ -15,7 +16,7 @@ interface Sre {
 const SRE = createRequire(import.meta.url)("speech-rule-engine") as Sre;
 
 const LOCALES = ["nb", "nn", "en"] as const;
-const commands = new Set(["Løs", "Deriver", "Integral", "Tangent"]);
+const commands = commandNames(help.commands);
 /** `a11y.field.empty` på hvert språk. */
 const EMPTY = { nb: "tom plass", nn: "tom plass", en: "empty slot" };
 
@@ -150,6 +151,12 @@ describe.each(LOCALES)("opplesning på %s", (locale) => {
       expect(say(`${name}(x)`, locale)).toBe(say("Deriver(x)", locale).replace("Deriver", name));
     expect(say("gx", locale)).toBe(say("ax", locale).replace("a", "g"));
     expect(say("g(2)", locale, ["g"])).toMatch(locale === "en" ? /^g of 2$/ : /^g av 2$/);
+  });
+
+  // Alle skrivemåtene motoren godtar, ikke bare navnet hjelpen viser (NVDA stavet «D e r i v e r t»).
+  it("leser andre skrivemåter av en kommando som ett ord", () => {
+    for (const name of ["Derivert", "Integrer", "Grenseverdi", "Derivative", "derivert"])
+      expect(say(`${name}(x)`, locale)).toBe(say("Deriver(x)", locale).replace("Deriver", name));
   });
 
   // #117: en tom plass leses som ordet, aldri som XML-feil eller «spørsmålstegn».

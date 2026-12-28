@@ -363,6 +363,8 @@ pub enum HelpGroup {
 pub struct HelpItem {
     pub id: String,
     pub name: String,
+    /// De andre skrivemåtene, på alle språk; opplesningen kjenner dem igjen som ett ord (#36).
+    pub aliases: Vec<String>,
     pub category: Category,
     pub description: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -379,12 +381,17 @@ pub struct PreparedExample {
     pub added: Vec<String>,
 }
 
+/// Skrivemåtene utenom `name`.
+fn aliases(entry: &Entry, name: &str) -> Vec<String> {
+    entry.names.iter().filter(|n| **n != name).map(|n| (*n).to_owned()).collect()
+}
+
 fn help_of(entry: &'static Entry, language: Language) -> HelpDto {
     let name = entry.preferred(language);
     HelpDto {
         id: entry.name().to_owned(),
         name: name.to_owned(),
-        aliases: entry.names.iter().filter(|n| **n != name).map(|n| (*n).to_owned()).collect(),
+        aliases: aliases(entry, name),
         category: entry.category,
         description: entry.description(language).to_owned(),
         signatures: entry
@@ -526,6 +533,7 @@ pub fn command_list(query: &str, category: Option<Category>, language: Language)
         .map(|(_, (group, _), e)| HelpItem {
             id: e.name().to_owned(),
             name: e.preferred(language).to_owned(),
+            aliases: aliases(e, e.preferred(language)),
             category: e.category,
             description: e.description(language).to_owned(),
             group,
