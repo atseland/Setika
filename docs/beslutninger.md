@@ -2,7 +2,7 @@
 
 Fila sier hva eieren har bestemt om hvordan Setika skal oppføre seg. Et valg som står her, er tatt, og bare eieren kan endre det. Søk her før du spør.
 Endres et valg, skrives raden om i samme commit som endringen. Det legges ingen ny rad med «ERSTATTER», og historikken står i git.
-Et nytt valg får neste ledige D-nummer, nå D384. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
+Et nytt valg får neste ledige D-nummer, nå D388. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
 Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begynner med `e6019582:`, er en fil eller linje slik den var på den commiten (`git show e6019582:docs/…`); fila er slettet eller skrevet om siden. Sier kildene forskjellige ting om et valg, tas motstriden med eieren.
 
 ## Produkt og teknikk
@@ -73,6 +73,7 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | D380 | 2026-12-27 | Et punkt i figuren kobles til motorens eksakte løsning bare når motoren har løst systemet komplett, uten søk. | samtalen 2026-12-27; issue #7 |  |
 | D382 | 2026-12-27 | Navnet foran en kommando som finner punkter på en graf (`Nullpunkt`, `Ekstremalpunkt`, `Skjæring`, `Toppunkt`, `Bunnpunkt`, `Vendepunkt`, `Terrassepunkt`), er punktet. Er det flere, får det første fra venstre navnet eleven skrev, og de andre neste ledige navn: `N = Nullpunkt(f)` med to nullpunkter gir `N = (-2, 0)` og `A = (2, 0)`. | samtalen 2026-12-27; issue #174 |  |
 | D383 | 2026-12-27 | En rad med en kommando som finner punkter på en graf, viser bare punktene: `N = Nullpunkt(f)` gir `N = (-2, 0)` og `A = (2, 0)`, ikke `x = -2 ∨ x = 2` i tillegg. Svarlinja står når løsningene er uendelig mange (`x = k·π`), når løsningene ikke står som punkter i figuren, og for `Ekstremalpunkt`, der den sier hvilken type hvert punkt er. Hvert punkt har én linje, eksakt når motoren har verdien (`A = (π/2, 1)`), og knappen i raden (D337) bytter alle punktene til desimaltall. Uhåndterlige eksakte verdier viser ≈ i tillegg (D81). | samtalen 2026-12-27 |  |
+| D384 | 2026-12-28 | Slettes raden som definerer et tall (`a := 2`), blir en funksjon under som bruker tallet, stående: `f(x) := a*x^2` går fra `2*x^2` til `a*x^2` med a udefinert, og grafen forsvinner fra grafikken. | samtalen 2026-12-28; issue #127 |  |
 | D54 | 2026-12-07 | Delte navn som er samme begrep på ulike objekter (`Tangent`, `Nullpunkt`, `Vektor`, `Avstand`), beholdes. | docs/inntasting.md:59 |  |
 | D55 | 2026-12-07 | Likningssett med parameter: `Løs` gir generelt svar og unntakstilfeller i `når`-form (`når a ≠ −1`, `{} når a = −1`), nullrader gir `{} når a ≠ 2` osv. («ja for nå»). | docs/inntasting.md:126-127 |  |
 | D56 | 2026-12-07 | Fri ukjent vises uttrykt ved den andre ukjente (`x = 2 − y`), ikke med ny parameter t. | docs/inntasting.md:128 |  |
@@ -153,6 +154,7 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | D116 | ? | Regnearket følger Excel (`;` som argumentskille) og er en egen verden. | docs/inntasting.md:44 |  |
 | D117 | ? | U1: valgene står alltid etter semikolon i alle kommandoer (`Deriver(f; x)`, `Integral(f; x, 0, 1)`); komma foran valgene gir feilmelding. | docs/inntasting.md:94; docs/inntasting.md:99 | Samme valg som D110. |
 | D118 | ? | O1: hint «Komma skiller tall» ved statistikk og summering. | e6019582:docs/review/2026-12-14/visuell-eval.md:71 |  |
+| D387 | 2026-12-22 | Når eleven skriver `(` i CAS-feltet, setter feltet inn den lukkende parentesen med markøren mellom, også etter kommandonavn. Klikker eleven så på et svar, havner det inni parentesen: `2*(x+1)`. `2*` og et klikk setter inn uten parenteser, som i dag (D342). | samtalen 2026-12-22; issue #47 |  |
 
 ### Grafikk 2D/3D
 
@@ -167,6 +169,7 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | D125 | 2026-12-08 | F4: aksene har standardnavn x og y i bokser; klikk på boksen endrer teksten. | e6019582:docs/review/2026-12-08/laererinnspill-backlog.md:19 |  |
 | D128 | 2026-12-07 | Graf uten definisjonsmengde og uten analytisk svar søker i det synlige utsnittet, ikke ±20. | e6019582:docs/review/2026-12-06/gap-giac.md:205 |  |
 | D129 | ? | S2: flater i 3D har jevn lyssetting mellom hjørnene (nett med ca. ti intervaller per retning, bestemte linjetykkelser og dekkevne). | docs/design/system/grafikk.md:18 | Tallene i kilden (0,85 px osv.) er implementasjon, ikke brukerens. |
+| D385 | 2026-12-28 | Havner et nytt objekt fra CAS utenfor utsnittet, sier en liten beskjed i grafikken det, med knappen «Vis alt». Utsnittet flytter seg aldri av seg selv. | samtalen 2026-12-28; issue #53 |  |
 
 ### Regneark og statistikk
 
@@ -263,6 +266,7 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | D202 | 2026-12-10 | P4: svarteksten hører til bokstaven, slettes aldri av seg selv, og vises som «Svar uten deloppgave» hvis merket forsvinner. | e6019582:docs/besvarelse.md:83-87 |  |
 | D203 | 2026-12-10 | PDF lages med webviewens egen utskrift uten dialog (macOS og Windows), fordi matten er MathML satt av webviewen. | e6019582:docs/besvarelse.md:233-236 |  |
 | D204 | 2026-12-24 | B9: eleven kan krysse av for hele regnearket og Python-koden hver for seg per oppgave, lagret i dokumentet. Et Python-program med bokstav er svaret på deloppgaven og kommer alltid med i besvarelsen og PDF-en, uten avkrysningen, som CAS-radene under en bokstav, og deloppgaven mangler da ikke svar; avkrysningen gjelder programmer uten bokstav (eierens valg 2026-12-24, #86). | e6019582:docs/besvarelse.md:255-256; issue #86 |  |
+| D386 | 2026-12-28 | Når det eneste tallet på y-aksen ville stått oppå aksenavnet «y», flyttes «y» til den andre siden av aksen. Gjelder besvarelsens figur, «Juster» og PDF-en. | samtalen 2026-12-28; issue #187 |  |
 
 ### Fil og lagring
 
