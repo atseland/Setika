@@ -74,6 +74,10 @@ fn a_figure_without_one_number_cannot_be_used_in_arithmetic() {
     for text in ["m", "m + 1", "r", "2r"] {
         assert_eq!(code(&put(&mut s, text)), Some("fn.unusable"), "{text}");
     }
+    // Også når figuren har satt navnet (`l: Stråle(A, B)`), i stedet for et ekko av navnet.
+    let mut unnamed = rows(&["Stråle((0, 0), (3, 2))"]);
+    let name = crate::common::names(&unnamed).pop().unwrap();
+    assert_eq!(code(&put(&mut unnamed, &name)), Some("fn.unusable"));
     // Målene velger eleven selv (D368).
     assert_eq!(answer_of(&mut s, "Areal(m)"), "6");
     assert_eq!(answer_of(&mut s, "Omkrets(m)"), "12");
@@ -337,4 +341,219 @@ fn a_refused_measure_makes_no_object() {
     put_at(&mut s, f, "f(x) := sin(x)");
     assert_eq!(angles(&s), 0);
     assert_eq!(s.cas_rows()[twice - 1].result[0].value.text, "2*v");
+}
+
+/// #197: en linje laget av desimaltall viser likningen, og navnet gir den samme i radene under.
+#[test]
+fn a_line_from_decimal_numbers_shows_its_equation_and_can_be_used() {
+    let cases: [(&[&str], &str, &str); 8] = [
+        (&["A = (1, 1)", "B = (3, 2.5)", "l = Linje(A, B)"], "y = 0.75*x + 0.25", "2.5"),
+        (&["l = Linje((1, 1), (3, 2.5))"], "y = 0.75*x + 0.25", "2.5"),
+        (&["l := Linje((1, 1), (3, 2.5))"], "y = 0.75*x + 0.25", "2.5"),
+        (&["l = Midtnormal((0, 0), (2.5, 2.5))"], "y = 2.5 - x", "-0.5"),
+        (&["m = Linje((0, 0), (2, 1.5))", "l = Normal(m, (1.5, 2))"], "y = 4 - 4*x/3", "0"),
+        (
+            &["m = Linje((0, 0), (2, 1.5))", "l = Parallell(m, (0, 0.5))"],
+            "y = 0.75*x + 0.5",
+            "2.75",
+        ),
+        // En linje på en linje som selv bygger på desimaltall.
+        (
+            &[
+                "k = Linje((0, 0), (2, 1.5))",
+                "m = Parallell(k, (0, 0.5))",
+                "l = Parallell(m, (0, 1))",
+            ],
+            "y = 0.75*x + 1",
+            "3.25",
+        ),
+        (&["a := 2.5", "l = Linje((1, 1), (3, a))"], "y = 0.75*x + 0.25", "2.5"),
+    ];
+    for (before, equation, at_three) in cases {
+        let mut s = rows(before);
+        let line = answer(s.cas_rows().last().unwrap());
+        let below = put(&mut s, "l");
+        assert_eq!(answer(&below), line, "{before:?}");
+        if !equation.contains('/') {
+            assert_eq!(line, equation, "{before:?}");
+        }
+        // Radene under regner eksakt med linjen.
+        assert_eq!(answer_of(&mut s, "Løs(l, x = 3; x, y)"), format!("x = 3, y = {at_three}"));
+        assert_eq!(code(&put(&mut s, "l + 1")), Some("cas.notRelation"), "{before:?}");
+    }
+    // Uten navn i raden setter figuren navnet, og linjen står som før.
+    let mut s = ten_digits();
+    let row = put(&mut s, "Linje((1, 1), (3, 2.5))");
+    assert_eq!(answer(&row), "l: y = 0.75x + 0.25");
+    assert_eq!(answer_of(&mut s, "l"), "y = 0.75*x + 0.25");
+}
+
+/// D374: `→` bare når ingen siffer er falt bort, og en linje uten eksakt form er tilnærmet i alle
+/// radene som bruker den.
+#[test]
+fn a_line_with_rounded_numbers_is_marked_approximate() {
+    let approximate = |r: &setika_api::CasRowDto| {
+        r.result.iter().all(|l| l.sign == setika_api::ResultSign::Approx) && !r.result.is_empty()
+    };
+    let mut s = rows(&["l = Linje((0, 0), (3, 2.5))"]);
+    assert!(approximate(&s.cas_rows()[0]));
+    assert!(approximate(&put(&mut s, "l")));
+    // Regningen under bruker 5/6, ikke det avrundede tallet.
+    assert_eq!(answer_of(&mut s, "Løs(l, x = 3; x, y)"), "x = 3, y = 2.5");
+
+    let mut s = rows(&["l = Halveringslinje((1, 0), (0, 0), (1, 2))"]);
+    assert!(approximate(&s.cas_rows()[0]));
+    assert!(approximate(&put(&mut s, "l")));
+    assert!(approximate(&put(&mut s, "Løs(l, x = 3; x, y)")));
+}
+
+/// Linjen følger punktene når de endres, og er borte når raden er borte.
+#[test]
+fn a_decimal_line_follows_its_points_and_a_slider() {
+    let mut s = rows(&["A = (1, 1)", "B = (3, 2.5)", "l = Linje(A, B)", "l"]);
+    put_at(&mut s, 2, "B = (3, 1.5)");
+    assert_eq!(answer(&s.cas_rows()[2]), "y = 0.25*x + 0.75");
+    assert_eq!(answer(&s.cas_rows()[3]), "y = 0.25*x + 0.75");
+    put_at(&mut s, 2, "B = (3, 2)");
+    assert_eq!(answer(&s.cas_rows()[3]), "y = x/2 + 1/2");
+    assert!(s.undo());
+    assert_eq!(answer(&s.cas_rows()[3]), "y = 0.25*x + 0.75");
+    // To like punkter gir ingen linje.
+    put_at(&mut s, 2, "B = (1, 1)");
+    assert_eq!(s.cas_rows()[2].note.as_ref().map(|n| n.code.as_str()), Some("cas.undefined"));
+    assert_eq!(code(&s.cas_rows()[3]), Some("fn.unusable"));
+    assert!(s.undo());
+    assert!(s.cas_delete(1));
+    // Linjen bygger på A og går med den (C5); da er `l` et ledig navn.
+    assert_eq!(s.cas_rows().len(), 2);
+    assert_eq!(answer(&s.cas_rows()[1]), "l");
+    assert!(s.undo());
+    assert_eq!(answer(&s.cas_rows()[3]), "y = 0.25*x + 0.75");
+    // Lagret og åpnet igjen er svarene de samme.
+    let mut opened = ten_digits();
+    opened.load_document(&s.to_document().unwrap()).unwrap();
+    assert_eq!(answer(&opened.cas_rows()[2]), "y = 0.25*x + 0.75");
+    assert_eq!(answer(&opened.cas_rows()[3]), "y = 0.25*x + 0.75");
+
+    let mut s = rows(&["a = 2.5", "A = (1, 1)", "B = (3, a)", "l = Linje(A, B)", "l"]);
+    s.cas_show(1, true);
+    assert_eq!(answer(&s.cas_rows()[3]), "y = 0.75*x + 0.25");
+    assert_eq!(answer(&s.cas_rows()[4]), "y = 0.75*x + 0.25");
+    let a = crate::common::id(&s, "a");
+    assert!(s.set_slider(a, 1.5, None));
+    assert_eq!(answer(&s.cas_rows()[4]), "y = 0.25*x + 0.75");
+}
+
+/// #198: raden under en sirkel med desimaltall viser likningen med de samme tallene.
+#[test]
+fn a_circle_with_decimals_keeps_them_in_the_rows_below() {
+    let mut s = rows(&["s = Sirkel((0, 0), 2.3)"]);
+    assert_eq!(answer(&s.cas_rows()[0]), "x^2 + y^2 = 5.29");
+    assert_eq!(answer_of(&mut s, "s"), "x^2 + y^2 = 5.29");
+    let mut s = rows(&["r := 2.3", "k = Sirkel((0.5, 0), r)"]);
+    assert_eq!(answer_of(&mut s, "k"), "x^2 + y^2 - x + 0.25 = 5.29");
+    // Hele tall står som før, og regningen er fortsatt eksakt.
+    let mut s = rows(&["k = Sirkel((2, 0), 3)"]);
+    assert_eq!(answer_of(&mut s, "k"), "x^2 + y^2 - 4*x + 4 = 9");
+    let mut s = rows(&["k = Sirkel((0, 0), 2.5)"]);
+    assert_eq!(answer_of(&mut s, "Løs(k, y = 1.5; x, y)"), "(x = -2, y = 1.5) ∨ (x = 2, y = 1.5)");
+}
+
+/// #198: en vektor i en regning som ikke tar vektorer, får en melding om en vektor, ikke et punkt.
+#[test]
+fn arithmetic_with_a_vector_says_vector_and_with_a_point_says_point() {
+    let mut s = rows(&["w := [1, 2]", "P = (1, 2)"]);
+    for text in ["w + 1", "1 + w", "w - 1", "q = w + 1"] {
+        assert_eq!(code(&put(&mut s, text)), Some("geo.scalarPlusVector"), "{text}");
+    }
+    for text in ["sin(w)", "1/w", "w^3"] {
+        assert_eq!(code(&put(&mut s, text)), Some("cas.notVector"), "{text}");
+    }
+    assert_eq!(code(&put(&mut s, "P + 1")), Some("cas.notPoint"));
+    // En rad med feilen eier ikke navnet: det kan defineres i en rad under (#48).
+    assert_eq!(answer_of(&mut s, "q := 3"), "q = 3");
+}
+
+/// #197: en vinkel med to like punkter har ingen verdi, og raden sier det i stedet for et ekko.
+#[test]
+fn an_angle_with_two_equal_points_is_undefined() {
+    let mut s = rows(&["A = (3, 0)"]);
+    for text in ["Vinkel((1, 0), A, A)", "v = Vinkel((1, 0), A, A)", "Vinkel(A, A, (1, 0))"] {
+        let row = put(&mut s, text);
+        assert_eq!(row.note.as_ref().map(|n| n.code.as_str()), Some("cas.undefined"), "{text}");
+    }
+    assert_eq!(code(&put(&mut s, "v + 1")), Some("fn.unusable"));
+    // Flyttes punktet, er vinkelen der, og merknaden borte.
+    let mut s = rows(&["A = (3, 0)", "B = (3, 0)", "v = Vinkel((4, 0), A, B)", "v"]);
+    assert!(s.cas_rows()[2].note.is_some());
+    put_at(&mut s, 2, "B = (3, 1)");
+    assert_eq!(s.cas_rows()[2].note, None);
+    assert_eq!(answer(&s.cas_rows()[3]), "π/2");
+}
+
+/// #183, D374: `→` bare når punktet er det som vises, ikke når flyttallet tilfeldigvis er det.
+#[test]
+fn a_point_that_only_looks_exact_as_a_float_is_approximate() {
+    let mut s = rows(&["A = (2.0, 0)"]);
+    let row = put(&mut s, "Midtpunkt(A, (0.0000000000000001, 0))");
+    assert_eq!(answer(&row), "B ≈ (1, 0)");
+    // Vanlige desimaltall er eksakte.
+    for (text, expected) in [
+        ("Midtpunkt((0.1, 0), (0.2, 0))", "C = (0.15, 0)"),
+        ("Midtpunkt(A, (0.5, 3))", "D = (1.25, 1.5)"),
+    ] {
+        let row = put(&mut s, text);
+        assert_eq!(answer(&row), expected);
+        assert_eq!(row.result[0].sign, setika_api::ResultSign::Gives, "{text}");
+    }
+}
+
+/// En linje uten eksakt form regnes videre med tallene i figuren, også de som er så små at figuren
+/// viser null: `Løs` langt ute gir y ≈ 5, ikke 0.
+#[test]
+fn a_measured_line_keeps_its_small_coefficients() {
+    let table = [
+        (
+            "Halveringslinje((1, -1), (0, 0), (1, 1.000000000002))",
+            "Løs(l, x = 10000000000000; x, y)",
+            "x = 10000000000000, y = 4.99",
+        ),
+        // Nesten loddrett.
+        (
+            "Halveringslinje((-1, 1), (0, 0), (1.000000000002, 1))",
+            "Løs(l, y = 10000000000000; x, y)",
+            "x = 5.00",
+        ),
+        // Konstantleddet.
+        ("Linje((0, 0.0000000000001), (1, pi))", "Løs(l, x = 0; x, y)", "x = 0, y = 1"),
+    ];
+    for (line, solve, expected) in table {
+        let mut s = rows(&[&format!("l = {line}")]);
+        let row = put(&mut s, solve);
+        assert!(answer(&row).starts_with(expected), "{line}: {}", answer(&row));
+        assert_eq!(row.result[0].sign, setika_api::ResultSign::Approx, "{line}");
+    }
+}
+
+/// Flyttallsstøyen i en vanlig linje vises ikke, og blir ikke med i radene under.
+#[test]
+fn a_measured_line_has_no_float_noise() {
+    let table = [
+        ("Halveringslinje((1, 0), (0, 0), (0, 1))", "y = 1*x"),
+        ("Halveringslinje((3, 1), (0, 0), (1, 3))", "y = 1*x"),
+        ("Halveringslinje((0.3, 0.1), (0.1, 0.1), (0.1, 0.7))", "y = 1*x"),
+        ("Halveringslinje((0.7, 0.4), (0.1, 0.3), (0.7, 0.2))", "y ≈ 0.3"),
+        ("Halveringslinje((0.4, 0.7), (0.3, 0.1), (0.2, 0.7))", "x ≈ 0.3"),
+        ("Halveringslinje((102.3, 57.4), (101.1, 57.1), (102.3, 56.8))", "y ≈ 57.1"),
+        ("Halveringslinje((sqrt(3), 1), (0, 0), (-sqrt(3), 1))", "x ≈ 0"),
+        ("Linje((pi, 2pi), (sqrt(2), 2sqrt(2)))", "y = 2*x"),
+    ];
+    for (line, expected) in table {
+        let mut s = rows(&[&format!("l = {line}")]);
+        assert_eq!(answer(&s.cas_rows()[0]), expected, "{line}");
+        assert_eq!(answer_of(&mut s, "l"), expected, "{line}");
+    }
+    // Punkter funnet ved søk er ikke nøyaktigere enn det figuren viser.
+    let mut s = rows(&["f(x) := x^4 - x - 3", "g(x) := 0x", "Skjæring(f, g)", "l = Linje(A, B)"]);
+    assert_eq!(answer_of(&mut s, "l"), "y ≈ 0");
 }

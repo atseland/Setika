@@ -393,19 +393,24 @@ fn a_number_from_cas_and_a_made_slider_also_work() {
     assert_eq!(output(&s.cas_rows()[3]), "(2, 4)", "{:?}", s.cas_rows()[3]);
     // Skjæringen tar et løsningsnummer: når a er en glider, sier raden det, i stedet for å stå
     // med svaret fra før.
-    let fixed = |s: &Session| {
-        let error = s.cas_rows()[4].error.clone().expect("feil");
+    let fixed_at = |s: &Session, row: usize| {
+        let error = s.cas_rows()[row - 1].error.clone().expect("feil");
         assert_eq!(error.code, "geo.invalidDefinition");
         assert!(format!("{:?}", error.params).contains("geo.argumentFixed"), "{error:?}");
     };
-    fixed(&s);
-    // Tangent i CAS regner med tallet og følger glideren (nummeret på tangenten).
+    fixed_at(&s, 5);
+    // Nummeret på en tangent er også fast, enten punktet er skrevet inn eller har et navn (#197).
     put(&mut s, "c := Sirkel((0, 0), 1)");
-    let tangent = put(&mut s, "Tangent((5, 5), c, a)");
-    assert_eq!(output(&tangent), "y = 4*x/3 - 5/3");
+    put(&mut s, "T := (5, 5)");
+    for text in ["Tangent((5, 5), c, a)", "Tangent(T, c, a)"] {
+        let tangent = put(&mut s, text);
+        fixed_at(&s, tangent.row);
+    }
     assert!(s.set_slider(a, 1.0, None));
-    fixed(&s);
-    assert_eq!(output(&s.cas_rows()[tangent.row - 1]), "y = 3*x/4 + 5/4");
+    fixed_at(&s, 5);
+    // Med et fast tall virker den som før.
+    let tangent = put(&mut s, "Tangent((5, 5), c, 1)");
+    assert_eq!(output(&tangent), "l: y = 3*x/4 + 5/4");
     assert_eq!(output(&s.cas_rows()[3]), "(1, 1)");
 
     let row = put(&mut s, "Q := PunktIAvstand((0, 0), 2, k)");

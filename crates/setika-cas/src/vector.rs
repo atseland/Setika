@@ -320,6 +320,19 @@ fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr, source: &Expr) -> Result<Option<
     {
         return invalid(msg!("cas.pointSum"));
     }
+    // `[1, 2] + 1`. Med et punkt (`P + 1`) står feilen om punktet, og et ukjent navn
+    // (`[1, 2] + t`) er ikke kjent som et tall.
+    let vector_and_number = |v: &Expr, n: &Expr| {
+        v.vector_items().is_some()
+            && n.vector_items().is_none()
+            && is_scalar(n)
+            && n.free_symbols().is_empty()
+    };
+    if matches!(op, BinaryOp::Add | BinaryOp::Sub)
+        && (vector_and_number(lhs, rhs) || vector_and_number(rhs, lhs))
+    {
+        return invalid(msg!("geo.scalarPlusVector"));
+    }
     Ok(match (op, operand(lhs), operand(rhs)) {
         // `×` er bare vektorproduktet av to romvektorer (brukerens valg 2026-12-07): ikke gange,
         // ikke skalarprodukt og ikke definert i planet.

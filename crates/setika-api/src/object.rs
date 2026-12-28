@@ -131,7 +131,7 @@ fn term(v: f64) -> String {
     format!("{sign} {}", decimal_text(v.abs()))
 }
 
-fn near_zero(v: f64) -> bool {
+pub(crate) fn near_zero(v: f64) -> bool {
     v.abs() < 1e-12
 }
 

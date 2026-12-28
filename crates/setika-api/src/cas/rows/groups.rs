@@ -185,6 +185,29 @@ impl<'c> Groups<'c> {
     }
 }
 
+/// Hvilket av objektene raden laget i tillegg til `main`, `id` er, fra 1: siden i mangekanten som går
+/// fra hjørne nr. `n`, og ellers indeksen kallet slutter med (`Skjæring(c, f, 2)`, `Hjørne(t, 3)`).
+/// Nummeret er det samme når raden skjules og vises igjen, også når en egen rad har overtatt et av
+/// de andre objektene (#224); plassen i [`companions`] er det ikke.
+pub(super) fn companion_number(c: &Construction, main: ObjectId, id: ObjectId) -> Option<usize> {
+    match (&c.get(main)?.definition, &c.get(id)?.definition) {
+        (Built::Polygon { points }, Built::Segment { a, b }) => {
+            let next = |i: usize| points[(i + 1) % points.len()];
+            let side = |i: &usize| {
+                (points[*i], next(*i)) == (*a, *b) || (points[*i], next(*i)) == (*b, *a)
+            };
+            (0..points.len()).find(side).map(|i| i + 1)
+        }
+        _ => match call_of(c, id)? {
+            Expr::Call { args, .. } => match args.last()? {
+                Expr::Number(setika_expr::Number::Integer(n)) => n.parse().ok(),
+                _ => None,
+            },
+            _ => None,
+        },
+    }
+}
+
 /// Mangekanten linjestykket `id` er laget som side i: den siste før linjestykket som har
 /// endepunktene som nabohjørner. En side to mangekanter deler, lages bare med den første.
 pub(super) fn side_of(c: &Construction, id: ObjectId) -> Option<ObjectId> {

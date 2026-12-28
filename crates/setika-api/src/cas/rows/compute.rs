@@ -6,6 +6,7 @@ use super::curve_points::{Seen, tangent_at_point};
 use super::figure_answer::{
     FIGURE_ERRORS, answered_by_cas, builds_figure, conic_answer, defines_by_cases, figure_outcome,
     figure_row, in_degrees, name_error, named_value, parameter_line_answer, point_expr,
+    unusable_name,
 };
 use super::figure_notes::{
     crossing_note, existing_points, figure_message, figure_refusal, intersection_call,
@@ -444,7 +445,7 @@ pub(super) fn pass(
                             true => Outcome::echo(full.clone()),
                             false => run(CasMode::Keep, full.clone(), c, cas, definitions),
                         };
-                        let mut out = figure_outcome(
+                        figure_outcome(
                             saved,
                             full,
                             kept,
@@ -454,18 +455,7 @@ pub(super) fn pass(
                             &mut circle,
                             saved.mode == CasMode::Numeric
                                 || (form == AnswerForm::Decimal) != saved.flipped,
-                        );
-                        // E138 (c): figuren laget objektet uten verdi (`Kjeglesnitt` gjennom fem
-                        // punkter der fire ligger på en linje): raden sier det.
-                        if out.error.is_none()
-                            && out.note.is_none()
-                            && saved
-                                .object(c)
-                                .is_some_and(|o| !o.value.is_defined() && !c.is_pending(o.id))
-                        {
-                            out.note = Some(msg!("cas.undefined"));
-                        }
-                        out
+                        )
                     }
                     (_, _, Some(full), None) => {
                         // En uklar rad står som uløst likning til eleven har valgt: den regnes ikke
@@ -1316,6 +1306,10 @@ pub(super) fn pass(
                         Some(message) => Outcome::failed(message),
                         None => outcome,
                     },
+                    (None, false) => match unusable_name(&expr, &sequential, c) {
+                        Some(message) => Outcome::failed(message),
+                        None => outcome,
+                    },
                     _ => outcome,
                 };
                 // `f(x) = 2` med f definert over raden er en likning i x; raden sier hvor f er
@@ -1491,17 +1485,15 @@ pub(super) fn pass(
             || refs.iter().any(|n| {
                 n.checked_sub(1).and_then(|i| traces.get(i)).is_some_and(|t| t.approximate)
             })
-            || outcome.used.iter().any(|name| {
-                traces
-                    .iter()
-                    .rev()
-                    .find(|t| t.passed.as_ref().is_some_and(|(s, ..)| s == name))
-                    .is_some_and(|t| t.approximate)
-            })
+            || outcome
+                .used
+                .iter()
+                .any(|name| given_by_row(&traces, name).is_some_and(|t| t.approximate))
             || outcome.used.iter().filter(|name| !exact_points.contains(*name)).any(|name| {
                 c.find(name).is_some_and(|id| super::measure::found_numerically(c, id))
-                    // Et figurnavn med tilnærmet lengde eller likning (#176).
-                    || super::name_is_approximate(c, name)
+                    // Et figurnavn med tilnærmet lengde eller likning (#176). En linje en rad har
+                    // gitt videre, er merket i raden (`t = Tangent(1, f)` er eksakt).
+                    || super::name_is_approximate(c, name, given_by_row(&traces, name).is_some())
             });
         // Numerisk modus gir det eksakte svaret videre og merkes ikke; der er et heltall eksakt.
         if approximate {
@@ -1589,6 +1581,8 @@ pub(super) fn pass(
                     "cas.pointProduct"
                         | "cas.pointSum"
                         | "cas.notPoint"
+                        | "cas.notVector"
+                        | "geo.scalarPlusVector"
                         | "cas.pointOperation"
                         | "cas.pointDifference"
                         | "cas.pointDifferenceGeneral"
@@ -1912,6 +1906,15 @@ fn known_angle(name: &str, traces: &[Arc<Trace>], definitions: &Definitions) -> 
     Some(row.is_some_and(|t| t.angle))
 }
 
+/// Den siste raden over som gir navnet `name` videre.
+fn given_by_row<'t>(traces: &'t [Arc<Trace>], name: &str) -> Option<&'t Trace> {
+    traces
+        .iter()
+        .rev()
+        .map(AsRef::as_ref)
+        .find(|t| t.passed.as_ref().is_some_and(|(given, ..)| given == name))
+}
+
 /// Kan rad `row` (fra 1) lage et objekt? Prøves på en kopi av figuren, så en skjult rad
 /// (`Retningsfelt(1)` uten øye) er gyldig som en vist (#99).
 /// Feilen for en figurrad når figuren avviser argumentene: et tall der den trenger et punkt, eller
@@ -1949,8 +1952,8 @@ fn refused_arguments(
 }
 
 /// #185: et tall fra figuren (en glider) på en plass i en figurkommando som ikke kan følge det
-/// (`Skjæring(f, g, n)`, `RegulærMangekant(A, B, n)`, grensene i et søk) gir figurens feil, ikke
-/// et ekko fra CAS. Prøves bare når et argument nevner et tall i figuren.
+/// (`Skjæring(f, g, n)`, `RegulærMangekant(A, B, n)`, nummeret på en tangent, grensene i et søk)
+/// gir figurens feil, ikke et ekko fra CAS. Prøves bare når et argument nevner et tall i figuren.
 fn fixed_argument(
     expr: &Expr,
     rows: &[Row],
@@ -1981,6 +1984,11 @@ fn fixed_argument(
     };
     if !args.iter().enumerate().any(|(i, a)| fixed(i) && a.free_symbols().iter().any(number)) {
         return None;
+    }
+    // Motoren regner selv ut `Tangent((5, 5), c, n)`, med punktet skrevet inn, der figuren bare tar
+    // et punkt som finnes: nummeret er like fast der (#197).
+    if engine::calls(call, CasOp::Tangent) {
+        return Some(setika_geo::GeoError::InvalidDefinition(msg!("geo.argumentFixed")).message());
     }
     let source = super::source::graphics_source(rows, row, c).ok()?;
     let error = c.clone().input_with(source, setika_geo::Sliders::Reject).err()?;

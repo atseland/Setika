@@ -439,7 +439,8 @@ pub struct CasRow {
     #[serde(skip_serializing_if = "std::ops::Not::not", deserialize_with = "lenient")]
     pub hidden_by_engine: bool,
     /// Raden er skjult med øyet, og eleven hadde da alt skjult disse av objektene raden laget i
-    /// tillegg til `graphics` (nummerert fra 0): de står skjult når raden vises igjen.
+    /// tillegg til `graphics`: de står skjult når raden vises igjen. Tallet er siden i mangekanten,
+    /// løsningen eller hjørnet, fra 1.
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "lenient")]
     pub hidden_companions: Vec<usize>,
     #[serde(flatten)]

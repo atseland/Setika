@@ -33,7 +33,7 @@ pub(crate) struct Row {
     /// når raden rettes, vises det igjen. Et objekt eleven selv har skjult, står skjult.
     pub hidden_by_engine: bool,
     /// Raden er skjult med øyet, og eleven hadde da alt skjult disse av objektene teksten laget i
-    /// tillegg (plassen i [`super::groups::companions`]): de står skjult når raden vises igjen (#182).
+    /// tillegg ([`super::groups::companion_number`]): de står skjult når raden vises igjen (#182).
     pub hidden_companions: Vec<usize>,
     /// #48 (D379): utregningen avviste definisjonen (`M = (A + C)/2` gir
     /// `cas.notPoint`), så raden eier ikke navnet, som en rad teksten gjør til en feil

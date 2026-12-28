@@ -43,8 +43,9 @@ pub(crate) fn evaluate_fresh(
 /// punktet `C`, en funksjon med en definisjonsmengde som ikke kan føres videre). Feilene om navnet
 /// selv (`cas.alreadyDefined`, `cas.nameTaken`), en rad som venter på et navn eller en glider, og
 /// en funksjon under radglidere (#181) eier fortsatt navnet slik de gjorde.
-pub(crate) const REFUSING: [&str; 10] = [
+pub(crate) const REFUSING: [&str; 12] = [
     "cas.notPoint",
+    "cas.notVector",
     "cas.pointDifference",
     "cas.pointDifferenceGeneral",
     "cas.pointMidpoint",
@@ -54,6 +55,7 @@ pub(crate) const REFUSING: [&str; 10] = [
     "cas.pointProduct",
     "cas.pointSum",
     "fn.domainNotCarried",
+    "geo.scalarPlusVector",
 ];
 
 /// Et mål med et navn som står for alle løsningene (`Vinkel(T, A, B)` når `T = Toppunkt(sin)`,

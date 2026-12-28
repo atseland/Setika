@@ -57,6 +57,8 @@ fn build(expr: &Expr) -> Result<Node> {
             }
         }
         Expr::Call { name, args } if name == "If" && args.len() >= 2 => conditional(args)?,
+        // En vektor regningen ikke kan bruke (`sin(w)`, `1/w`): meldingen sier vektor, ikke punkt.
+        vector if vector.vector_items().is_some() => return invalid(msg!("cas.notVector")),
         Expr::Call { name, args } => {
             let args = args.iter().map(build).collect::<Result<Vec<_>>>()?;
             node::func(name, args)

@@ -2,7 +2,7 @@
 //! og om en rad er en figurrad. Eier ikke den vanlige utregningen (`run`).
 
 use super::locals::Locals;
-use super::measure::{exact_form, measured};
+use super::measure::{exact_form, from_decimals, measured};
 use super::object_rows::value_of;
 use super::reading::{UNKNOWNS, known_name};
 use super::row::Row;
@@ -17,14 +17,22 @@ use crate::{ErrorDto, ResultSign, ValueDto};
 use setika_expr::Message;
 use setika_expr::commands::{self, MeasureOp, Op};
 use setika_expr::{BinaryOp, Constant, Expr, UnaryOp};
+use setika_geo::symbolic::Lookup;
 use setika_geo::{Construction, Definition as Built, ObjectId, ObjectKind};
 use setika_geo::{angles, symbolic};
 
 /// Feilene motoren gir for en kommando som bygger en figur: den regner ikke med punkter som skal
 /// konstrueres, likninger som argument, tekst plassert i figuren, en regresjon den ikke kjenner
 /// eller lister den ikke tar (`Histogram` med klassegrenser og frekvenser, L4-C-5).
-pub(super) const FIGURE_ERRORS: [&str; 6] =
-    ["cas.notList", "cas.notPoint", "cas.notRelation", "cas.notText", "cas.usage", "fit.input"];
+pub(super) const FIGURE_ERRORS: [&str; 7] = [
+    "cas.notList",
+    "cas.notPoint",
+    "cas.notVector",
+    "cas.notRelation",
+    "cas.notText",
+    "cas.usage",
+    "fit.input",
+];
 
 /// Motoren kunne ikke regne raden fordi den lager en figur (`Midtpunkt(A, B)`, `Kule(O, 2)`,
 /// `Farge(A, "red")`): et kall til en kommando i registeret som ikke bare er en CAS-kommando, med
@@ -226,6 +234,18 @@ fn shows_floats(xs: &[f64], text: &str) -> bool {
     items.len() == xs.len() && items.iter().zip(xs).all(|(e, x)| number(e) == Some(*x))
 }
 
+/// Er den eksakte formen til punktet et annet tallpar enn `text`? Flyttallet kan være tallet som
+/// vises, uten at svaret er det: midtpunktet mellom `(2.0, 0)` og `(0.0000000000000001, 0)` er ikke
+/// `(1, 0)` (D374, #183).
+fn known_to_differ(c: &Construction, id: ObjectId, text: &str) -> bool {
+    let Some(Expr::Tuple(exact)) = exact_form(c, id) else { return false };
+    let Ok(Expr::Tuple(shown)) = setika_expr::parse(text) else { return false };
+    exact.iter().zip(shown).any(|(e, shown)| {
+        super::measure::only_written_numbers(e)
+            && setika_cas::decide(&Expr::equation(e.clone(), shown)) == Some(false)
+    })
+}
+
 /// Faller siffer bort når tallet `full` rundes av slik [`format::short_expr`] viser det?
 fn rounded_away(full: &Expr) -> bool {
     let shown = format::short_expr(full);
@@ -323,6 +343,19 @@ pub(super) fn figure_outcome(
         }
         outcome.lines = vec![result::line(ResultSign::Gives, value.clone())];
         outcome.output = Some(value);
+    } else if matches!(full, Expr::Assign { params: None, .. })
+        && let Some((equation, approximate)) =
+            object.filter(|o| o.kind == ObjectKind::Line).and_then(|o| name_value(c, o))
+    {
+        // En linje med navn viser det navnet gir i radene under (#197). Uten navn i raden setter
+        // figuren navnet, og linjen står med tallene derfra ([`crate::cas::names`]).
+        let ran = super::run::run(saved.mode, equation, c, cas, definitions);
+        if ran.error.is_none() {
+            outcome.output = ran.output;
+            outcome.lines = ran.lines;
+            outcome.decimal = ran.decimal;
+            outcome.approximate |= ran.approximate || approximate;
+        }
     } else if let Some(o) = object.filter(|o| {
         matches!(o.kind, ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Vector)
             && o.value.is_defined()
@@ -337,6 +370,7 @@ pub(super) fn figure_outcome(
         let value = crate::object::rounded_line_value(o).unwrap_or(value);
         let sign = if o.kind == ObjectKind::Vector && shows_exact_vector(c, o, &value)
             || coordinates(o).is_some_and(|xs| shows_floats(&xs, &value.text))
+                && !known_to_differ(c, o.id, &value.text)
         {
             ResultSign::Gives
         } else {
@@ -444,6 +478,16 @@ pub(super) fn figure_outcome(
         outcome.result = Some(named_value(full, value));
         outcome.approximate |= approximate;
     }
+    // E138 (c), #197: figuren laget objektet uten verdi (`Kjeglesnitt` gjennom fem punkter der fire
+    // ligger på en linje, `Vinkel((1, 0), A, A)`): raden sier det, ikke et stille ekko. Skjæringene
+    // får sin egen merknad (`crossing_note`).
+    if outcome.error.is_none()
+        && outcome.note.is_none()
+        && object.is_some_and(|o| !o.value.is_defined() && !c.is_pending(o.id))
+        && !super::figure_notes::intersection_call(full)
+    {
+        outcome.note = Some(setika_expr::msg!("cas.undefined"));
+    }
     outcome
 }
 
@@ -521,16 +565,53 @@ pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Op
         }
         ObjectKind::Circle => circle_answer(c, object.id, &cas, &Definitions::new(), false)
             .map(|(_, exact, e)| (e, !exact)),
-        ObjectKind::Line => super::measure::plane_exact_value(c, object, &cas)
-            .filter(|e| matches!(e, Expr::Equation { .. }))
-            .map(|e| (e, false)),
+        ObjectKind::Line => super::measure::exact_line(c, object, &cas)
+            .map(|e| (e, false))
+            .or_else(|| Some((measured_line(c, object)?, true))),
         _ => None,
     }
 }
 
+/// Grensen figuren bruker for null når den viser en linje ([`crate::object::near_zero`]).
+const NOISE_SHOWN: f64 = 1e-12;
+
+/// Likningen til en linje med tallene i figuren, med alle sifrene, for en linje uten eksakt form
+/// (`Halveringslinje`, en linje gjennom et punkt funnet numerisk). Radene under regner videre med
+/// den, så et ledd faller bort bare når flyttallene ikke skiller det fra null: et stigningstall på
+/// 5·10⁻¹³ er med, mens 10⁻¹⁷ i en vannrett linje er støy.
+fn measured_line(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> {
+    let setika_geo::GeoValue::Line(line) = &object.value else { return None };
+    let (x, y) = (Expr::symbol("x"), Expr::symbol("y"));
+    let d = line.dir.unit()?;
+    // Feilen i retningen: avrundingen av koordinatene, forstørret når retningen er en liten
+    // differanse. Et punkt funnet ved søk er ikke mer nøyaktig enn grensen for visning.
+    let size = 1.0 + line.origin.x.abs().max(line.origin.y.abs());
+    let noise = match super::measure::found_numerically(c, object.id) {
+        true => NOISE_SHOWN,
+        false => 8.0 * f64::EPSILON * size / line.dir.x.hypot(line.dir.y).min(1.0),
+    };
+    let is_noise = |v: f64, scale: f64| v.abs() < (noise * scale).min(NOISE_SHOWN);
+    let constant = |v: f64, scale: f64| written(if is_noise(v, scale) { 0.0 } else { v });
+    if is_noise(d.x, 1.0) {
+        return Some(Expr::equation(x, constant(line.origin.x, 1.0)?));
+    }
+    let slope = d.y / d.x;
+    let along = slope * line.origin.x;
+    let intercept = line.origin.y - along;
+    let scale = 1.0 + line.origin.y.abs() + along.abs();
+    let product = Expr::binary(BinaryOp::Mul, written(slope)?, x);
+    let right = match (is_noise(slope, 1.0), is_noise(intercept, scale)) {
+        (true, _) => constant(intercept, scale)?,
+        (false, true) => product,
+        (false, false) => Expr::binary(BinaryOp::Add, product, written(intercept)?),
+    };
+    Some(Expr::equation(y, right))
+}
+
 /// Står navnet `name` for en figur med en tilnærmet verdi ([`name_value`])? Da er en rad som
-/// regner med navnet, tilnærmet.
-pub(crate) fn name_is_approximate(c: &Construction, name: &str) -> bool {
+/// regner med navnet, tilnærmet. En linje raden over har gitt videre (`from_row`) eller som er
+/// skrevet som likning, har sin egen definisjon, og ikke tallene fra figuren.
+pub(crate) fn name_is_approximate(c: &Construction, name: &str, from_row: bool) -> bool {
     c.find(name)
         .and_then(|id| c.get(id))
         .filter(|o| {
@@ -541,7 +622,9 @@ pub(crate) fn name_is_approximate(c: &Construction, name: &str) -> bool {
                     | ObjectKind::Arc
                     | ObjectKind::Angle
                     | ObjectKind::Circle
-            )
+            ) || o.kind == ObjectKind::Line
+                && !from_row
+                && matches!(symbolic::lookup(c).binding(name), Some(symbolic::Binding::Unusable))
         })
         .and_then(|o| name_value(c, o))
         .is_some_and(|(_, approximate)| approximate)
@@ -657,13 +740,17 @@ pub(super) fn name_error(
     c: &Construction,
 ) -> Option<Message> {
     match error.code.as_str() {
-        "cas.notPoint" => {
+        "cas.notPoint" | "cas.notVector" => {
             let figure = |name: &String| {
                 definitions.get(name).is_some_and(|d| {
                     d.params.is_none()
                         && d.sequence.is_none()
                         && matches!(d.pieces.as_slice(), [piece] if figure_call(&piece.value))
-                })
+                }) || c
+                    // `v = Vinkel((1, 0), A, A)`: figuren finnes, men har ingen verdi.
+                    .find(name)
+                    .and_then(|id| c.get(id))
+                    .is_some_and(|o| o.kind == ObjectKind::Angle && !o.value.is_defined())
             };
             let name = expr.free_symbols().into_iter().find(figure)?;
             Some(setika_expr::msg!("fn.unusable", name = name))
@@ -674,6 +761,20 @@ pub(super) fn name_error(
         }
         _ => None,
     }
+}
+
+/// Feilen for en rad som bare er navnet på en mangekant eller stråle figuren selv har gitt navn
+/// (`Stråle(A, B)` og så `l`): motoren kjenner ikke navnet og ville svart med det (#197).
+pub(super) fn unusable_name(
+    expr: &Expr,
+    definitions: &Definitions,
+    c: &Construction,
+) -> Option<Message> {
+    let Expr::Symbol(name) = expr else { return None };
+    let object = c.get(c.find(name)?)?;
+    (matches!(object.kind, ObjectKind::Ray | ObjectKind::Polygon)
+        && !definitions.contains_key(name))
+    .then(|| setika_expr::msg!("fn.unusable", name = name))
 }
 
 /// Navnet i det første kallet `x(N)`, `y(N)` eller `z(N)` der `wanted(N)`.
@@ -896,8 +997,10 @@ fn circle_answer(
         let simple = |e: Expr| {
             let e = measured(&e, c, definitions);
             let answer = cas.evaluate(CasMode::Exact, &e, definitions)?;
-            // Avrundingen gjelder bare det eleven ser. Referanser bruker hele svaret.
-            let display = if decimal || setika_cas::has_decimal(&e) {
+            // Avrundingen gjelder bare det eleven ser. Referanser bruker hele svaret, merket som
+            // desimaltall når spørsmålet hadde det, så raden under viser samme form (#198).
+            let decimals = setika_cas::has_decimal(&e);
+            let display = if decimal || decimals {
                 let display = setika_cas::decimalize(&answer, engine::DIGITS).ok();
                 if display.as_ref().is_some_and(|d| !setika_cas::same_value(&answer, d)) {
                     rounded.set(true);
@@ -906,7 +1009,8 @@ fn circle_answer(
             } else {
                 None
             };
-            Ok::<_, Message>((shown(display.as_ref().unwrap_or(&answer)), answer))
+            let shown = shown(display.as_ref().unwrap_or(&answer));
+            Ok::<_, Message>((shown, if decimals { from_decimals(&answer) } else { answer }))
         };
         let inner = |name: &str, at: Expr| {
             let symbol = Expr::symbol(name);
