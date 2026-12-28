@@ -55,6 +55,15 @@ const engine = (command, args = {}) =>
 const sheetA1 = async () => (await engine("sheet_cell", { cell: "A1" })).input;
 const program = async () => (await engine("python_code")).text;
 
+/**
+ * Feltet nederst får fokus litt etter fanebyttet (MathLive venter 60 ms). Kommer det mens testen har
+ * åpnet navnefeltet eller tatt fokuset bort, går tastene et annet sted.
+ */
+const casFocused = () =>
+  until("fokus i feltet nederst", () =>
+    b.execute(() => document.activeElement?.matches("math-field") ?? false),
+  );
+
 /** Teksten i CAS-rad 1 i oppgaven som vises. */
 const first = async () => {
   await (await field(1)).waitForDisplayed();
@@ -97,10 +106,7 @@ describe("oppgavefaner i den ekte appen", () => {
     assert.equal(await sheetA1(), "2", "regnearket i oppgave 2");
     assert.equal(await program(), "print(2)", "Python i oppgave 2");
     // Tekstfeltene har sin egen angring; hurtigtasten angrer i dokumentet når ingen felt har fokus.
-    // Feltet får fokus litt etter fanebyttet; kommer det etter `blur`, går hurtigtasten dit.
-    await until("fokus i feltet nederst", () =>
-      b.execute(() => document.activeElement?.matches("math-field") ?? false),
-    );
+    await casFocused();
     await b.execute(() => document.activeElement?.blur?.());
     // Regnearkcellen er det siste steget og angres først; Python er ikke et angresteg.
     await b.keys([MOD, "z"]);
@@ -112,6 +118,7 @@ describe("oppgavefaner i den ekte appen", () => {
     await selected("Oppgave 1");
     await until("oppgave 1 er urørt", async () => /x\s*\^\s*2/.test(await first()));
     assert.equal(await sheetA1(), "1", "regnearket i oppgave 1 etter angringen i oppgave 2");
+    await casFocused();
   });
 
   // Den innebygde driveren lager ikke `dblclick` av `doubleClick()` (målt), så hendelsen sendes
