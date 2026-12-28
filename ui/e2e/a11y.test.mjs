@@ -948,6 +948,39 @@ function keyboardTests() {
     assert.deepEqual((await t.page.evaluate(() => window.__said)).filter(Boolean), []);
   });
 
+  // Slettes en rad mens kunngjøringen venter i tidtakeren sin, flytter radene seg (#214).
+  it("sier det nye radnummeret når en rad over slettes før svaret er lest (#214)", async () => {
+    for (const text of ["7 + 7", "a := 2", "a + 1", "a + 5"]) await t.type(text);
+    await afterAnnouncements();
+    /** Endre glideren, slett rad `row` før kunngjøringen kommer, og gi det som ble sagt. */
+    const change = async (value, slider, row) => {
+      await recordSaid();
+      // Kunngjøringen holdes til raden er slettet, så rekkefølgen er fast.
+      await t.page.evaluate(() => {
+        window.realTimeout = window.setTimeout;
+        window.setTimeout = (run, ms = 0, ...rest) =>
+          window.realTimeout(run, ms === 400 ? 2500 : ms, ...rest);
+      });
+      await t.casLine(slider).getByRole("slider", { name: "Glider a" }).fill(value);
+      const before = (await t.casRows()).length;
+      await t.idle();
+      await t.page.getByRole("button", { name: `Slett rad ${row}`, exact: true }).click();
+      await t.until(async () => (await t.casRows()).length === before - 1, "raden er slettet");
+      await t.page.evaluate(() => {
+        window.setTimeout = window.realTimeout;
+      });
+      await t.until(async () => (await saidSoFar()).length > 0, "kunngjøringen");
+      return (await saidSoFar()).join(" ");
+    };
+    const moved = await change("3", 2, 1);
+    assert.match(moved, /Rad 2: er lik 4\b.*Rad 3: er lik 8\b/);
+    assert.doesNotMatch(moved, /Rad 4/);
+    // Svaret til raden som slettes, faller bort; det andre leses fortsatt.
+    const rest = await change("4", 1, 2);
+    assert.match(rest, /Rad 2: er lik 9\b/);
+    assert.doesNotMatch(rest, /er lik 5\b|Rad 3/);
+  });
+
   // Et bytte av avrunding gir nye svar; skjermleseren skal ikke stå med det gamle (#146).
   it("leser raden på nytt med det nye svaret når avrundingen byttes (#146)", async () => {
     const said = () => t.page.locator("[data-announcer]").textContent();

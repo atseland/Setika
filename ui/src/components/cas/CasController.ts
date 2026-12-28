@@ -421,6 +421,14 @@ export function createCasController(): CasCtx {
   const selfRead = new Set<number>();
   /** Lesingen av radene Enter regner ut; andre rader med nytt svar leses etter dem. */
   let readingSelf: Promise<unknown> = Promise.resolve();
+  /** Nye svar som leses med radnummer (`cas-answers`). Raden er `undefined` når den er slettet. */
+  interface Answers {
+    rows: { row: number | undefined; text: string }[];
+    many?: string;
+  }
+  /** Svarene det lages tale for, og de som sist ble kunngjort. */
+  const speaking = new Set<Answers>();
+  let unread: Answers | undefined;
   let pendingRead: { read: typeof lastRead; before: typeof lastRead } | undefined;
   const listener = (shift: RowShift) => {
     const moved = moveRow(shift);
@@ -447,6 +455,10 @@ export function createCasController(): CasCtx {
         if (to !== undefined) rows.set(to, value);
       }
     };
+    // Svarene som venter på å bli lest, sier radnummeret raden har når de leses (#214).
+    for (const { rows } of new Set([...speaking, ...(unread ? [unread] : [])]))
+      for (const said of rows) said.row &&= moved(said.row);
+    if (unread && unannounce("cas-answers")) announceAnswers(unread);
     follows(unreadable);
     follows(typed);
     setBottom((row) => (row === undefined ? row : (moved(row) ?? shift.at + 1)));
@@ -1055,6 +1067,14 @@ export function createCasController(): CasCtx {
   // leses ingenting. Byttes avrundingen eller svarformen for dokumentet, leser #146-effekten over raden.
   const sliding = () =>
     document.activeElement?.matches('[role="slider"], input[type="range"]') ?? false;
+  function announceAnswers(answers: Answers) {
+    unread = answers;
+    const rows = answers.rows.flatMap(({ row, text }) =>
+      row && text ? [`${t("a11y.row", { row })}: ${text}`] : [],
+    );
+    const said = [...rows, answers.many].filter(Boolean).join(" ");
+    if (said) announce(said, "cas-answers", true);
+  }
   let answered: { rows: CasRow[]; epoch: number; task: unknown; settings: string } | undefined;
   let answering = 0;
   function answeredWith(settings: string) {
@@ -1107,19 +1127,22 @@ export function createCasController(): CasCtx {
             : [];
       const rest = news.length - spelled.length;
       const many = rest > 0 ? t("a11y.rowsChanged", { count: rest }) : undefined;
+      // Radnummeret settes inn når svarene kunngjøres: radene kan flytte seg mens talen lages.
+      const answers: Answers = { rows: spelled.map(({ row }) => ({ row, text: "" })), many };
+      speaking.add(answers);
       void Promise.all(
-        spelled.map(async ({ row, saved, input }) => {
+        spelled.map(async ({ row, saved, input }, i) => {
           const lines = answerLines(saved, booleanValue(saved)?.text);
           const said = input ? await speakRow(row, saved.input, lines) : await spokenLines(lines);
           const failed = saved.error ? errorText(saved.error) : undefined;
-          const text = sentences([said, failed]);
-          return text && `${t("a11y.row", { row })}: ${text}`;
+          answers.rows[i].text = sentences([said, failed]);
         }),
-      ).then(async (all) => {
-        await after;
-        const said = [...all, many].filter(Boolean).join(" ");
-        if (turn === answering && untrack(onScreen) && said) announce(said, "cas-answers", true);
-      });
+      )
+        .then(async () => {
+          await after;
+          if (turn === answering && untrack(onScreen)) announceAnswers(answers);
+        })
+        .finally(() => speaking.delete(answers));
     },
   );
 
