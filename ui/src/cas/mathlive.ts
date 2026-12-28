@@ -77,6 +77,13 @@ function fieldFaces(stix: boolean) {
 }
 
 let loaded: Promise<typeof import("mathlive")> | undefined;
+let ready: typeof import("mathlive") | undefined;
+
+/**
+ * MathLive når den er lastet. Et felt laget i samme løp som tasten som åpnet raden, kan få fokus før
+ * neste tast kommer; etter et løfte går tasten til feltet eleven forlot (#166).
+ */
+export const mathliveNow = () => ready;
 
 /**
  * Laster MathLive (egen chunk, 223 kB gzip) og slår av det MathLive selv ville hentet (fonter,
@@ -111,6 +118,7 @@ export function loadMathlive() {
         attributeFilter: ["data-math-font"],
       });
       document.head.append(style);
+      ready = mathlive;
       return mathlive;
     })
     .finally(done);

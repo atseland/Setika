@@ -3,7 +3,7 @@
 // (`latexBridge.ts`). Tastene som er våre (F1, F2), tas før MathLive får dem.
 import { createEffect, createSignal, onCleanup, onSettled, untrack } from "solid-js";
 import type { MoveOutEvent } from "mathlive";
-import { harden, loadMathlive } from "../../cas/mathlive";
+import { harden, loadMathlive, mathliveNow } from "../../cas/mathlive";
 import { asText, inputToLatex, latexToInput } from "../../cas/latexBridge";
 import { ariaField, ariaRef, setAria, setAriaRef, type CasMathField } from "../../cas/field";
 import { speakFieldValue } from "../../cas/fieldValue";
@@ -195,7 +195,10 @@ export default function MathField(props: {
   // MathLives innstillinger kan bare settes når feltet står i dokumentet («Mathfield not
   // mounted»), så feltet lages etter at verten er satt inn, og ikke om raden er borte da.
   onSettled(() => {
-    void loadMathlive().then(({ MathfieldElement, convertLatexToSpeakableText }) => {
+    const create = ({
+      MathfieldElement,
+      convertLatexToSpeakableText,
+    }: typeof import("mathlive")) => {
       if (gone || !host.isConnected) return;
       const element = new MathfieldElement() as CasMathField;
       // Innstillingene kan bare settes når feltet er i dokumentet («Mathfield not mounted»).
@@ -267,9 +270,10 @@ export default function MathField(props: {
         const depth = (offset: number) => element.getElementInfo(offset)?.depth ?? 0;
         if (depth(element.position) > depth(0)) return;
         // Etter at MathLive er ferdig med tasten: ellers tar feltet fokuset tilbake, og når raden
-        // så slutter å være et felt, havner fokus på `body`.
+        // så slutter å være et felt, havner fokus på `body`. En mikrooppgave kjører før neste tast;
+        // en tidtaker kom etter den, og tasten gikk til feltet eleven forlot (#166).
         const key = direction === "upward" ? "ArrowUp" : "ArrowDown";
-        setTimeout(() => props.onKeyDown?.(new KeyboardEvent("keydown", { key })));
+        queueMicrotask(() => props.onKeyDown?.(new KeyboardEvent("keydown", { key })));
       });
       element.addEventListener("focus", () => props.onFocus?.());
       element.addEventListener("blur", (event) => props.onBlur?.(event));
@@ -277,7 +281,10 @@ export default function MathField(props: {
       setField(() => element);
       void load(element, props.value);
       if (props.autofocus) element.focus();
-    });
+    };
+    const mathlive = mathliveNow();
+    if (mathlive) create(mathlive);
+    else void loadMathlive().then(create);
   });
 
   /** Ren tekst som limes inn, leses av motoren med vanlig regnerekkefølge (brukerens valg e). */

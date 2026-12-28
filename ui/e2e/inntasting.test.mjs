@@ -85,4 +85,28 @@ describe("inntasting i CAS-feltet", () => {
     await press("x_ma");
     assert.equal(await list().isVisible(), false, "x_ma er starten på et navn");
   });
+
+  it("to raske piltaster går to rader, og tegn rett etter en piltast går ikke tapt (#166)", async () => {
+    for (const text of ["1+1", "2+2", "3+3", "4+4"]) await t.type(text);
+    for (const [keys, row] of [
+      [["ArrowUp", "ArrowUp"], "3"],
+      [["ArrowUp", "ArrowUp", "ArrowUp"], "2"],
+      [["ArrowUp", "ArrowUp", "ArrowDown"], "4"],
+    ]) {
+      await t.field().focus();
+      await t.idle();
+      // Alle tastene sendes uten å vente på svar imellom.
+      await Promise.all(keys.map((key) => t.page.keyboard.press(key)));
+      await t.idle();
+      assert.equal(await activeRow(), row, keys.join(" "));
+    }
+    await t.field().focus();
+    await t.idle();
+    await Promise.all(
+      ["ArrowUp", "ArrowUp", "*", "5", "Enter"].map((k) => t.page.keyboard.press(k)),
+    );
+    await t.until(async () => (await inputs())[2] === "3+3*5", "tegnene i rad 3");
+    assert.deepEqual(await inputs(), ["1+1", "2+2", "3+3*5", "4+4"]);
+    assert.equal(await t.field().inputValue(), "");
+  });
 });
