@@ -35,6 +35,8 @@ export const rules = [
     /cas\/parts\.rs$|^crates\/setika-api\/src\/result\.rs$|answerPick|answerMarks|answer-pick\.css|mathBreak|common\/Formula|ResultLines|CasController|cas\/keyboard|TextAnswer|AnswerParts|AnswerSheet/,
     "klikk-svar",
   ],
+  // Hurtigtastene i Fil-menyen, Hjem, Python og svarene.
+  [/^ui\/src\/shared\/shortcuts\.ts$/, "app files tasks python-files tekstsvar"],
   // Merknadene til `Løs` (søk, tilnærming, vilkår).
   [/^crates\/setika-api\/src\/solve_note\.rs$/, "cas cas-rows"],
   // Fokus ved oppstart og ved nytt eller åpnet dokument (E103).
