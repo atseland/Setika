@@ -13,7 +13,7 @@ use setika_geo::{
 use crate::cas::engine::SymbolicCas;
 use crate::cas::rows::{Display, Row};
 use crate::errors::geo_error;
-use crate::format::pixel_decimals;
+use crate::format::pixel_coordinate;
 use crate::perf::DrawCache;
 use crate::render::draw;
 use crate::render::grid;
@@ -441,8 +441,7 @@ impl Session {
         // Et punkt på et objekt projiseres fra stedet pekeren slapp, og parameteren rundes av
         // der; bare koordinatene til andre punkter rundes av (S2).
         let on_object = self.surface.construction.rounds_parameter(ObjectId(id));
-        let scale = 10f64.powi(pixel_decimals(units_per_px).into());
-        let round = |v: f64| if on_object { v } else { (v * scale).round() / scale };
+        let round = |v: f64| if on_object { v } else { pixel_coordinate(v, units_per_px) };
         self.continue_gesture(gesture.map(|g| (id, g)));
         self.record_traces();
         let moved = self.grouped(|s| {
