@@ -414,6 +414,42 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
 
   const headerButton = (name) => t.page.locator("header").getByRole("button", { name });
 
+  // #223: de tomme feltene viser hva de er, og teksten kuttes ikke, på alle tre språk.
+  it("de tomme tekstfeltene på diagrammet viser hele teksten", async () => {
+    await paste("A1", "N\tV\np\t1\nq\t2");
+    await makeChart("A1:B3", "column");
+    const chart = t.page.locator(".sheet-chart");
+    await chart.waitFor();
+    try {
+      for (const language of ["nb", "nn", "en"]) {
+        await t.language(language);
+        const fields = await chart.evaluate((el) =>
+          ["title", "x", "y"].map((which) => {
+            const input = el.querySelector(`.sheet-chart-${which}`);
+            const was = input.value;
+            // Bredden av teksten, målt som verdi: Chromium regner ikke plassholderen med i `scrollWidth`.
+            input.value = input.value || input.placeholder;
+            const cut = input.scrollWidth - input.clientWidth;
+            input.value = was;
+            const box = input.getBoundingClientRect();
+            const frame = el.getBoundingClientRect();
+            return {
+              text: was || input.placeholder,
+              cut,
+              inside: box.left >= frame.left && box.right <= frame.right,
+            };
+          }),
+        );
+        for (const field of fields) {
+          assert.ok(field.cut <= 0, `${language}: ${JSON.stringify(field)}`);
+          assert.ok(field.inside, `${language}: ${JSON.stringify(field)}`);
+        }
+      }
+    } finally {
+      await t.language("nb");
+    }
+  });
+
   // #109: feltet for navnet på y-aksen begynner til høyre for aksetallene, også når de er brede
   // (sju siffer, `1e-101`), i alle diagramtypene med akser.
   it("aksenavnfeltet ligger ikke oppå aksetallene i diagrammet", async () => {

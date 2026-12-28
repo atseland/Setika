@@ -40,6 +40,8 @@ function ChartText(props: {
   // Det eleven skriver, til det er lagret; nye svar fra motoren overskriver det ikke.
   const [draft, setDraft] = createSignal<string>();
   const place = () => PLACE[props.which];
+  /** Teksten feltet viser: er det tomt, står navnet på feltet der, og det skal få plass (#223). */
+  const shown = () => (draft() ?? props.chart[props.which]) || t(place().empty);
   const save = (input: HTMLInputElement) => {
     const text = draft();
     setDraft(undefined);
@@ -58,7 +60,7 @@ function ChartText(props: {
       placeholder={t(place().empty)}
       readonly={props.fixed}
       value={draft() ?? props.chart[props.which]}
-      size={Math.max(4, (draft() ?? props.chart[props.which]).length + 1)}
+      size={Math.max(4, shown().length + 1)}
       spellcheck="false"
       autocomplete="off"
       onPointerDown={(e) => e.stopPropagation()}
