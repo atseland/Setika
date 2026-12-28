@@ -4,6 +4,7 @@
 import { createRequire } from "node:module";
 import { convertLatexToMathMl } from "mathlive/ssr";
 import { beforeAll, describe, expect, it } from "vitest";
+import { spokenLatex } from "../src/cas/liveSpeech";
 import { forSpeech, speechDocument, SRE_OPTIONS } from "../src/cas/speechMathml";
 
 interface Sre {
@@ -34,6 +35,14 @@ function say(latex: string, locale: string, functions: string[] = []) {
 
 describe.each(LOCALES)("opplesning på %s", (locale) => {
   beforeAll(() => speaker(locale));
+
+  // #215: MathLive lager ingen MathML av disse; de leses som tegnene de står for.
+  it("leser := fra skjermtastaturet og overstreken", () => {
+    const read = (latex: string) => say(spokenLatex(latex), locale);
+    expect(read("f(x)\\coloneqq x+1")).toBe(say("f(x):=x+1", locale));
+    expect(read("\\overline{x}")).toMatch(locale === "en" ? /^x bar$/ : /^x strek$/);
+    expect(read("\\ne")).toMatch(/lik|equal/);
+  });
 
   // F3: slutten på rot, absoluttverdi, brøk og eksponent høres.
   it.each([

@@ -18,10 +18,10 @@ import { track } from "../backend/transport";
 import { language, LANGUAGES, t, type Language } from "../i18n";
 import { helpApi } from "../backend/helpApi";
 import { objects } from "../state";
-import { localizeLive } from "./liveSpeech";
+import { fillLive, localizeLive } from "./liveSpeech";
 import { speechDocument, SRE_OPTIONS } from "./speechMathml";
-import { liveText, refreshFieldValue } from "./fieldValue";
-import { isMathField, livePlace } from "./field";
+import { liveText, readLatex, refreshFieldValue } from "./fieldValue";
+import { isMathField, livePlace, type CasMathField } from "./field";
 
 interface Sre {
   setupEngine(options: Record<string, unknown>): Promise<unknown>;
@@ -170,21 +170,39 @@ export function startSpeech(mfe: typeof MathfieldElement) {
 /**
  * MathLive skriver `aria-live`-teksten rett etter `announce`-hendelsen, i samme kall. Mikrooppgaven
  * kjører etter det, og bytter ordene rundt formelen, også på engelsk, der MathLive sier «parent» (#36).
- * Skrev MathLive ingenting (talen er tom), tømmes teksten: den gjelder ikke lenger (#156).
+ * Skrev MathLive ingenting (talen er tom), gjelder teksten som står, ikke lenger (#156): da leses leddet av
+ * oss, eller teksten tømmes.
  */
 function localizeAnnouncement(event: Event) {
   const host = event.target;
   if (!isMathField(host)) return;
   const live = liveText(host);
   if (!live) return;
-  const { detail } = event as CustomEvent<{ command?: string; previousPosition?: number } | null>;
+  const { detail } = event as CustomEvent<Announced | null>;
   const before = live.textContent;
   queueMicrotask(() => {
     // Lyden («plonk») og linja (`fieldValue.ts`) skriver aldri noe her.
-    if (!live.textContent || detail?.command === "plonk" || detail?.command === "line") return;
+    if (detail?.command === "plonk" || detail?.command === "line") return;
+    const written = live.textContent === before ? "" : live.textContent;
+    const text = fillLive(written, announcedLatex(host, detail), readLatex);
+    // Som MathLive: mellomrommet til slutt veksler, så samme tekst to ganger leses to ganger.
+    const end = text === written ? "" : before.includes("\u00a0") ? " \u202f " : " \u00a0 ";
     live.textContent =
-      live.textContent === before
-        ? ""
-        : localizeLive(live.textContent, t, livePlace(host, detail?.previousPosition));
+      text && localizeLive(text, t, livePlace(host, detail?.previousPosition)) + end;
   });
+}
+
+/** Det MathLive sender med `announce`. */
+interface Announced {
+  command?: string;
+  previousPosition?: number;
+  atoms?: readonly { command?: string; verbatimLatex?: string }[];
+}
+
+/** LaTeX-en kunngjøringen gjelder: det slettede, utvalget eller leddet foran markøren. */
+function announcedLatex(host: CasMathField, detail: Announced | null): string {
+  if (detail?.command === "delete")
+    return (detail.atoms ?? []).map((atom) => atom.verbatimLatex ?? atom.command ?? "").join("");
+  if (!host.selectionIsCollapsed) return host.getValue(host.selection, "latex");
+  return host.getElementInfo(host.position)?.latex ?? "";
 }

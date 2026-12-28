@@ -70,16 +70,19 @@ export function toggleKeyboard() {
   if (target?.isConnected) target.focus();
 }
 
-/** Kjør `edit` på feltet med fokus i det; tastaturbrukere blir stående på tasten de trykket. */
+/**
+ * Kjør `edit` på feltet med fokus i det; tastaturbrukere blir stående på tasten de trykket. `writes`:
+ * feltet endres, og ikke bare markøren.
+ */
 function withField(
   onInput: (input: HTMLInputElement, start: number, end: number) => void,
   onMath: (field: CasMathField) => void,
-  field = target,
+  { field = target, writes = true }: { field?: typeof target; writes?: boolean } = {},
 ) {
   if (!field?.isConnected) return;
   const focusWasOnKeys = document.activeElement;
   field.focus();
-  if (isMathField(field)) onMath(field);
+  if (isMathField(field)) onMath(writes ? field.typingField() : field);
   else {
     const end = field.value.length;
     onInput(field, field.selectionStart ?? end, field.selectionEnd ?? end);
@@ -186,7 +189,7 @@ export function insertValue(text: string, into?: HTMLInputElement | CasMathField
         })
         .finally(done);
     },
-    into ?? target,
+    { field: into ?? target },
   );
 }
 
@@ -222,6 +225,7 @@ export function moveCaret(step: number) {
       forgetHop(field);
       field.executeCommand(step < 0 ? "moveToPreviousChar" : "moveToNextChar");
     },
+    { writes: false },
   );
 }
 

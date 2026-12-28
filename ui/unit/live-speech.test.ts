@@ -2,7 +2,7 @@
 // formeldelene (fra SRE) og mellomrommene MathLive bruker for å gjenta en kunngjøring, står.
 import { describe, expect, it } from "vitest";
 import nb from "../src/i18n/nb.json";
-import { localizeLive, partNames } from "../src/cas/liveSpeech";
+import { fillLive, localizeLive, partNames, spokenLatex } from "../src/cas/liveSpeech";
 
 const t = (key: string, params: Record<string, string | number> = {}) =>
   (nb as Record<string, string>)[key].replace(/\{(\w+)\}/g, (_, name) => String(params[name]));
@@ -71,5 +71,33 @@ describe("localizeLive", () => {
     expect(partNames("_1^2", 0).inside).toBe("a11y.field.part.subscript");
     expect(partNames("_1^2", 1).inside).toBe("a11y.field.part.superscript");
     expect(partNames("^2", 0)).toEqual({ inside: "a11y.field.part.superscript", whole: undefined });
+  });
+});
+
+// #215: det MathLive ikke leser, settes inn i teksten.
+describe("fillLive", () => {
+  const speak = (latex: string) => `<${latex}>`;
+
+  it("setter inn leddet når MathLive ikke leste det", () => {
+    expect(fillLive("", "\\ne", speak)).toBe("<\\ne>");
+    expect(fillLive("; end of mathfield \u00a0 ", "\\coloneqq", speak)).toBe(
+      "<:=>; end of mathfield",
+    );
+    expect(fillLive("deleted: ", "\\coloneqq", speak)).toBe("deleted: <:=>");
+    expect(fillLive("out of radicand;", "\\overline{x}", speak)).toBe("out of radicand;<\\bar{x}>");
+  });
+
+  it("leser hele utvalget på nytt når noe i det mangler", () => {
+    expect(fillLive("selected: f x", "f\\coloneqq x", speak)).toBe("selected: <f:= x>");
+  });
+
+  it("lar teksten stå når MathLive leste alt, og når det ikke er noe å lese", () => {
+    expect(fillLive("x; end of mathfield \u202f ", "x", speak)).toBe("x; end of mathfield \u202f ");
+    expect(fillLive("start of numerator: ", "", speak)).toBe("start of numerator: ");
+    expect(fillLive("", "\\,", () => "")).toBe("");
+  });
+
+  it("lar kommandoer som bare begynner likt, stå", () => {
+    expect(spokenLatex("\\overlinesegment{AB}")).toBe("\\overlinesegment{AB}");
   });
 });

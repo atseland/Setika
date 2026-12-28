@@ -66,8 +66,10 @@ export default function CasComposer(props: { ctx: CasCtx }) {
         name={t("cas.input", { row: composer() })}
         placeholder={t("cas.placeholder")}
         value={text(composer())}
-        onInput={(value) => setDraft(composer(), value)}
-        onUnreadable={(error, latex) => ctx.setUnreadable(composer(), error, latex)}
+        typed={ctx.typedAt(composer)}
+        beforeTyping={() => ctx.beforeTyping(composer())}
+        onInput={(value, row) => setDraft(row, value)}
+        onUnreadable={(error, latex, row) => ctx.setUnreadable(row, error, latex)}
         onSubmit={() => run(composer(), enterMode(composer()), true)}
         send={t("cas.send")}
         onKeyDown={(event) => keys(event, composer())}

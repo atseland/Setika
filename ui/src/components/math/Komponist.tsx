@@ -6,8 +6,8 @@ import { createSignal } from "solid-js";
 import { openHelp } from "../../cas/help";
 import { t } from "../../i18n";
 import KeyboardToggle from "./KeyboardToggle";
-import MathField from "./MathField";
-import { isMathField } from "../../cas/field";
+import MathField, { type TypedAt } from "./MathField";
+import { isMathField, type CasMathField } from "../../cas/field";
 import { Glyph } from "../common/Icon";
 
 export default function Komponist(props: {
@@ -20,8 +20,13 @@ export default function Komponist(props: {
   value: string;
   /** LaTeX motoren har gitt for en tekst; spart for et kall. */
   known?: { text: string; latex: string | null };
-  onInput: (value: string) => void;
-  onUnreadable?: (error: unknown, latex?: string) => void;
+  /** `row`: raden teksten hører til, også når feltet har fått et nytt nummer siden den ble skrevet. */
+  onInput: (value: string, row: number) => void;
+  onUnreadable?: (error: unknown, latex: string | undefined, row: number) => void;
+  /** Der det eleven sist skrev på raden, står (se `TypedAt`). */
+  typed?: TypedAt;
+  /** Se `MathField`. */
+  beforeTyping?: () => CasMathField | undefined;
   onSubmit: () => void;
   /** Navnet på sendeknappen, med tasten: «Legg til (Enter)». */
   send: string;
@@ -70,8 +75,10 @@ export default function Komponist(props: {
             placeholder={props.placeholder}
             value={props.value}
             known={props.known}
-            onInput={(value) => props.onInput(value)}
-            onUnreadable={(error, latex) => props.onUnreadable?.(error, latex)}
+            typed={props.typed}
+            beforeTyping={() => props.beforeTyping?.()}
+            onInput={(value, row) => props.onInput(value, row)}
+            onUnreadable={(error, latex, row) => props.onUnreadable?.(error, latex, row)}
             onKeyDown={(event) => props.onKeyDown?.(event)}
             onFocus={() => props.onFocus?.()}
           />

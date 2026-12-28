@@ -224,7 +224,8 @@ en fra et dokument som er byttet ut: et kall som var underveis da oppgaven eller
 byttet, treffer ikke det nye. Etter nytt, åpne, gjenoppretting og eksamensstart henter grensesnittet
 derfor den nye id-en (`followTasks` i `ui/src/state/snapshot.ts`) før det sender noe annet. Grensesnittet
 bytter én oppgave om gangen, med arbeidsflaten `inert` til den nye vises (`ui/src/document/tasks.ts`), og
-CAS-utkastene står per oppgave og flate. Felt utenfor arbeidsflaten (besvarelsen) tar ikke imot
+CAS-utkastene står per oppgave og flate. Utkastet følger raden sin når rader settes inn eller slettes, i samme
+oppdatering som radene (`beforeRows` i `snapshot.ts`); ellers viser feltet et øyeblikk en annen rads tekst. Felt utenfor arbeidsflaten (besvarelsen) tar ikke imot
 tekst mens et bytte pågår (`whileLeaving` i `ui/src/state/documentScope.ts`).
 
 **Deloppgavemerker (B9 fase 2).** En CAS-rad med bare `b)` er et merke (`setika-api/src/assignments/subtasks.rs`

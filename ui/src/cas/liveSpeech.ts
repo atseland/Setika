@@ -118,3 +118,30 @@ export function localizeLive(text: string, t: Translate, place?: LivePlace): str
     return `; ${t("a11y.field.end", { part: inside })}`;
   });
 }
+
+/** Tegnene MathLive ikke lager MathML av, så talen mangler dem, og det samme skrevet med tegn den leser. */
+const UNREAD: [RegExp, string][] = [
+  [/\\(?:coloneqq|colonequals)(?![a-zA-Z])/g, ":="],
+  [/\\overline(?![a-zA-Z])/g, "\\bar"],
+];
+
+/** `latex` slik det skal leses opp; uendret når MathLive leser alt i det (#215). */
+export const spokenLatex = (latex: string) =>
+  UNREAD.reduce((all, [sign, read]) => all.replace(sign, read), latex);
+
+const LIVE =
+  /^((?:out of [^;]+;)*(?:deleted: |selected: |start of [^:;]+: )?)(.*?)(; end of .*)?$/s;
+
+/**
+ * MathLives engelske `aria-live`-tekst, der leddet den gjelder (`latex`), er satt inn når MathLive ikke
+ * leste det: tegnene i `UNREAD`, og et tegn MathLive bare kan lese i en hel formel (`\\ne`, #215).
+ */
+export function fillLive(text: string, latex: string, speak: (latex: string) => string): string {
+  const match = LIVE.exec(text.replace(/ [\u00a0\u202f] $/, ""));
+  const readable = spokenLatex(latex);
+  if (!match || !latex.trim()) return text;
+  const [, lead, read, end = ""] = match;
+  if (read.trim() && readable === latex) return text;
+  const said = speak(readable).trim();
+  return said ? lead + said + end : text;
+}
