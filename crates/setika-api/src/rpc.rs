@@ -143,6 +143,9 @@ struct At {
 struct View {
     view: String,
     viewport: Viewport,
+    /// Objektene visningen vil vite om er utenfor utsnittet (`GraphicsFrame::outside`).
+    #[serde(default)]
+    watch: Vec<u64>,
 }
 
 #[derive(Deserialize)]
@@ -426,8 +429,13 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         "draw_list" => {
             let a: View = arguments(args)?;
             let mut list = host.session.draw_list(&a.view, &a.viewport);
+            let (inside, outside) = host.session.in_view(&list, &a.viewport, &a.watch);
             crate::render::draw::slim(&mut list, &a.viewport);
-            reply::<GraphicsFrame>(GraphicsFrame::new(list, &a.viewport))
+            reply::<GraphicsFrame>(GraphicsFrame {
+                inside,
+                outside,
+                ..GraphicsFrame::new(list, &a.viewport)
+            })
         }
         "set_surface" => {
             host.session.set_surface(arguments::<Surface>(args)?.surface);

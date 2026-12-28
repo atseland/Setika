@@ -54,6 +54,13 @@ export interface DrawList {
 export interface GraphicsFrame extends DrawList {
   /** Desimalene koordinaten under pekeren vises med. */
   pointerDecimals: number;
+  /** De av objektene i `watch` som skulle vært synlige, men ikke har noen del i utsnittet (D385). */
+  outside: number[];
+  /**
+   * De av objektene i `watch` som har en synlig del i utsnittet. Skjulte, slettede og tomme
+   * objekter er verken her eller i `outside`.
+   */
+  inside: number[];
 }
 
 /** Hva slags objekt det er. */

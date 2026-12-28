@@ -229,7 +229,7 @@ export interface Commands {
     reply: boolean;
   };
   draw_list: {
-    args: { view: string; viewport: Viewport };
+    args: { view: string; viewport: Viewport; watch?: number[] };
     reply: GraphicsFrame;
   };
   end_gesture: {

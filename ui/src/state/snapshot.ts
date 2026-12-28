@@ -23,6 +23,7 @@ import {
   taskList,
 } from "./content";
 import { fail } from "./fail";
+import { followRows } from "./outside";
 import { isLoading, setDrawingHeld } from "./held";
 
 /**
@@ -124,6 +125,9 @@ export const reload = coalescing(async () => {
     if (next.tools) setShelves(next.tools);
     known.tools = next.toolsStamp;
     setDocumentState(next.document);
+    const { documentGeneration, surface } = next.document;
+    const where = [documentGeneration, surface, next.tasks.active].join();
+    followRows(where, shownRows, shownObjects, onlyMoved || inMotion());
     setTaskList(kept(untrack(taskList), next.tasks));
     if (next.subtasks) setSubtasks(kept(untrack(subtasks), next.subtasks));
     known.subtasks = next.subtasksStamp;

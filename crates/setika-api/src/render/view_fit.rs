@@ -148,6 +148,11 @@ fn frame_of(
     frame_around(&points, free)
 }
 
+/// Finner «Vis alt» noe å ramme inn for objektene?
+pub(crate) fn has_frame(c: &Construction, ids: &BTreeSet<ObjectId>) -> bool {
+    !frame_points(c, ids, &[]).0.is_empty()
+}
+
 /// Punktene rammen legges rundt, og hvor mange av dem først som er særpunkter (resten er
 /// formprøver langs grafen).
 fn frame_points(

@@ -11,6 +11,7 @@ pub(crate) mod drawing_tests;
 pub(crate) mod export;
 pub(crate) mod grid;
 pub(crate) mod labels;
+pub(crate) mod outside;
 pub(crate) mod raster;
 pub(crate) mod region;
 pub(crate) mod shapes;

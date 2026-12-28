@@ -7,6 +7,7 @@ import { tool } from "../state/layout";
 import type { Camera, Size } from "../canvas/render";
 import { coalescing } from "../backend/queue";
 import { drawingHeld, drawRevision, fail, revision } from "../state";
+import { sawInView, watched } from "../state/outside";
 import { pending, viewportOf } from "../state/viewstate";
 import { createWording } from "../shared/wording";
 import { EngineUnavailable, reasonText } from "../backend/transport";
@@ -53,32 +54,42 @@ export function rubberBand(camera: () => Camera, size: () => Size) {
 
 /** Ny tegneliste når utsnittet eller innholdet endres. Eldre svar enn det viste forkastes. */
 export function drawListOf(view: ViewId, camera: () => Camera, size: () => Size) {
-  const [list, setList] = createSignal<GraphicsFrame>({ items: [], pointerDecimals: 2 });
+  const [list, setList] = createSignal<GraphicsFrame>({
+    items: [],
+    pointerDecimals: 2,
+    outside: [],
+    inside: [],
+  });
   const [failure, setFailure] = createWording();
   let requested = 0;
   let shown = 0;
   /** Innholdet og utsnittet sist bedt om; et nytt kamera- eller størrelsesobjekt med samme verdi gir ikke et nytt kall. */
   let last = "";
+  /** Objektene det sist ble spurt om. At noen av dem ikke følges lenger, trenger ikke et nytt svar. */
+  let asked: number[] = [];
   createEffect(
     () => ({
       rev: drawRevision(),
       cam: camera(),
       s: size(),
+      watch: watched(),
       held: drawingHeld() || !!pending()[view],
     }),
-    ({ rev, cam, s, held }) => {
+    ({ rev, cam, s, watch, held }) => {
       if (held || s.width < 1 || s.height < 1) return;
       const viewport = viewportOf(cam, s);
       const key = JSON.stringify([rev, viewport]);
-      if (key === last) return;
+      if (key === last && watch.every((id) => asked.includes(id))) return;
       last = key;
+      asked = watch;
       const sequence = ++requested;
       api
-        .drawList(view, viewport)
+        .drawList(view, viewport, watch)
         .then((next) => {
           if (sequence < shown) return;
           shown = sequence;
           setList(next);
+          sawInView(next.inside);
           setFailure();
         })
         .catch((reason) => {

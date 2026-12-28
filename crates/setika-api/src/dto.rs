@@ -124,13 +124,23 @@ pub struct GraphicsFrame {
     pub list: DrawList,
     /// Desimalene koordinaten under pekeren vises med.
     pub pointer_decimals: u8,
+    /// De av objektene i `watch` som skulle vært synlige, men ikke har noen del i utsnittet (D385).
+    pub outside: Vec<u64>,
+    /// De av objektene i `watch` som har en synlig del i utsnittet. Skjulte, slettede og tomme
+    /// objekter er verken her eller i `outside`.
+    pub inside: Vec<u64>,
 }
 
 impl GraphicsFrame {
     pub(crate) fn new(list: DrawList, vp: &Viewport) -> Self {
         // Det lille tillegget gjør at avrundingsfeil i utsnittet ikke gir en desimal ekstra.
         let units_per_px = (vp.xmax - vp.xmin) / vp.width_px * (1.0 + 1e-9);
-        GraphicsFrame { list, pointer_decimals: pixel_decimals(units_per_px) }
+        GraphicsFrame {
+            list,
+            pointer_decimals: pixel_decimals(units_per_px),
+            outside: Vec::new(),
+            inside: Vec::new(),
+        }
     }
 }
 
