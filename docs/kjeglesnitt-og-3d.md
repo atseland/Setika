@@ -14,10 +14,11 @@ Undertypen avgjøres av koeffisientene slik eleven skrev dem: en liten koeffisie
 at flyttallene ikke kan skille den fra null, blir det ingen kurve, og
 raden sier «Ikke definert»: heller ingen kurve enn en gal.
 
-Møter en linje et kjeglesnitt i en svært spiss vinkel (nær asymptoten til en hyperbel), mister
-flyttallene siffer. Da regnes skjæringen på nytt i eksakte brøker fra likningene slik de er skrevet
-(`setika_cas::refine_crossing`), så `x(A)` og figuren har riktige siffer. En linje uten skrevet
-likning (`Linje(A, B)`) har bare flyttallene.
+Nær en berøring, en asymptote eller to parallelle linjer kan ikke flyttallene avgjøre om kurvene
+møtes, eller hvor. Da avgjør likningene slik de er skrevet, regnet i eksakte brøker
+(`setika_cas::exact_crossings`): `y = 1.0000000000000001` møter ikke `x^2 + 4y^2 = 4`. Det gjelder
+linjer, sirkler og en linje mot et kjeglesnitt, også `Linje(A, B)` gjennom punkter med skrevne
+koordinater. To kjeglesnitt som ikke er sirkler, og figurer uten kjent likning, har bare flyttallene.
 
 Likningen kan få et navn med kolon, `k: x^2/16 + y^2/4 = 1`, og navnet brukes i kommandoer:
 `Skjæring(k, y = x/2 + 1)`. Argumenter kan skrives rett inn i alle kommandoer i planet:

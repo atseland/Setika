@@ -239,14 +239,16 @@ fn solutions_the_figure_cannot_separate_are_noted() {
     s.set_settings(settings);
     let points = Some("cas.searchedPoints".to_string());
     note(&mut s, "f(x) := (x-1)*(x-1-1/10^17)");
-    for call in ["Nullpunkt(f)", "Skjæring(f, y = 0)", "Skjæring(x^2 + y^2 = 1, y = 1 - 1/10^18)"]
-    {
+    for call in ["Nullpunkt(f)", "Skjæring(f, y = 0)"] {
         assert_eq!(note(&mut s, call), points, "{call}");
         let rows = s.cas_rows();
         let last = &rows.last().unwrap().result.last().unwrap().value.text;
         assert!(last.contains('≈'), "{call}: {last}");
     }
     assert_eq!(note(&mut s, "Skjæring(f, y = 0, 1)"), None);
+    // En linje mot en sirkel avgjøres fra likningene: begge punktene er funnet (#219).
+    assert_eq!(note(&mut s, "Skjæring(x^2 + y^2 = 1, y = 1 - 1/10^18)"), None);
+    assert_eq!(s.cas_rows().last().unwrap().owns.len(), 2);
     assert_eq!(note(&mut s, "Skjæring(x^2 + y^2 = 1, y = 1)"), None);
     note(&mut s, "g(x) := (x-1)^2");
     assert_eq!(note(&mut s, "Nullpunkt(g)"), None);
