@@ -14,8 +14,8 @@ use setika_api::exam_policy::window::{self as exam_rules, Closing, DialogCount, 
 use setika_api::rpc::{self, FileChooser, lock};
 use setika_api::{ErrorDto, ExamEventKind, Host, Language, msg};
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
-use tauri_plugin_dialog::DialogExt;
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent, Wry};
+use tauri_plugin_dialog::{DialogExt, FileDialogBuilder};
 use tauri_plugin_opener::OpenerExt;
 
 mod coalesce;
@@ -126,12 +126,24 @@ impl Dialogs<'_> {
         *lock_plain(&self.0.state::<AppState>().language)
     }
 
+    /// En velger med appvinduet som eier. Uten den tar vinduet imot klikk på Windows mens velgeren
+    /// står, og legger seg foran den. På macOS stenger systemet appen selv, og en eier ville gjort
+    /// velgeren til et ark i vinduet.
+    fn file(&self) -> FileDialogBuilder<Wry> {
+        let dialog = self.0.dialog().file();
+        #[cfg(windows)]
+        if let Some(window) = self.0.get_webview_window(MAIN_WINDOW) {
+            return dialog.set_parent(&window);
+        }
+        dialog
+    }
+
     fn pick(&self, (name, extensions): policy::Filter) -> Option<PathBuf> {
         #[cfg(feature = "e2e-webdriver")]
         if let Some(path) = selftest::next_path() {
             return path;
         }
-        let dialog = self.0.dialog().file().add_filter(name, extensions);
+        let dialog = self.file().add_filter(name, extensions);
         self.shown(|| dialog.blocking_pick_file())?.into_path().ok()
     }
 
@@ -146,8 +158,7 @@ impl Dialogs<'_> {
         if let Some(path) = selftest::next_path() {
             return path;
         }
-        let mut dialog =
-            self.0.dialog().file().add_filter(name, extensions).set_file_name(suggested);
+        let mut dialog = self.file().add_filter(name, extensions).set_file_name(suggested);
         if let Some(dir) = dir {
             dialog = dialog.set_directory(dir);
         }
