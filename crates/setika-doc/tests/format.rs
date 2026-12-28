@@ -212,6 +212,7 @@ fn full_task() -> Task {
                 included: Some(false),
                 hidden_by_engine: true,
                 sliders: vec![CasSlider { name: "a".into(), object: "a_r1".into() }],
+                hidden_companions: vec![0],
                 mode: CasMode::Numeric,
                 output: Some(CasOutput {
                     text: "x = 1.41".into(),
@@ -837,6 +838,7 @@ fn markdown_export_escapes_table_syntax() {
             included: None,
             hidden_by_engine: false,
             sliders: Vec::new(),
+            hidden_companions: Vec::new(),
             unknown: UnknownFields::new(),
         },
         full_task().plane.cas_rows.remove(0),
