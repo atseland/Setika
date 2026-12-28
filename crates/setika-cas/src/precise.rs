@@ -5,7 +5,6 @@ use num_rational::BigRational;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 
 use crate::node::{self, Cn, Node};
-use crate::simplify::simplify;
 
 /// Antall biter bak komma i mellomresultatene.
 const BITS: u64 = 400;
@@ -106,26 +105,117 @@ pub(crate) fn evaluate(node: &Node) -> Option<BigRational> {
     }
 }
 
-/// Newtons metode for `f = 0` fra `at`, med de deriverte `slopes` (`f₀ₓ`, `f₀ᵧ`, `f₁ₓ`, `f₁ᵧ`).
-pub(crate) fn newton(f: &[Node; 2], slopes: &[Node; 4], at: (f64, f64)) -> Option<(f64, f64)> {
-    let (mut x, mut y) = at;
-    for _ in 0..8 {
-        let [px, py] = [x, y].map(BigRational::from_float);
-        let (px, py) = (node::num(px?), node::num(py?));
-        let value = |e: &Node| simplify(&e.subs("x", &px).subs("y", &py)).ok()?.as_num().cloned();
-        let [u, v] = [value(&f[0])?, value(&f[1])?];
-        let [a, b, c, d] = [&slopes[0], &slopes[1], &slopes[2], &slopes[3]].map(value);
-        let (a, b, c, d) = (a?, b?, c?, d?);
-        let det = &a * &d - &b * &c;
-        if det.is_zero() {
+/// En verdi så liten mot leddene den er summen av, er null: brøker med færre enn nitti sifre er
+/// regnet eksakt, og røtter, `π` og `e` har omtrent 390 biter.
+const ZERO_BITS: u64 = 300;
+
+/// `value`, eller null når den ikke kan skilles fra avrundingen i ledd av størrelsen `size`.
+fn settled(value: BigRational, size: &BigRational) -> BigRational {
+    let noise = size * BigRational::new(BigInt::one(), BigInt::one() << ZERO_BITS);
+    if value.abs() <= noise { BigRational::zero() } else { value }
+}
+
+/// `a·x² + b·xy + c·y² + d·x + e·y + f`, i den rekkefølgen.
+type Quadratic = [BigRational; 6];
+
+/// Koeffisientene til `node` når det er et polynom av høyst andre grad i `x` og `y` med
+/// koeffisienter [`evaluate`] kan regne. Leses av verdier i heltallspunkter og prøves i tre til.
+fn quadratic(node: &Node) -> Option<Quadratic> {
+    let int = |n: i64| BigRational::from_integer(n.into());
+    let at = |x: i64, y: i64| {
+        evaluate(&node.subs("x", &node::num(int(x))).subs("y", &node::num(int(y))))
+    };
+    let two = int(2);
+    let f = at(0, 0)?;
+    let (right, left, up, down) = (at(1, 0)?, at(-1, 0)?, at(0, 1)?, at(0, -1)?);
+    let a = (&right + &left) / &two - &f;
+    let c = (&up + &down) / &two - &f;
+    let d = (&right - &left) / &two;
+    let e = (&up - &down) / &two;
+    let b = at(1, 1)? - &a - &c - &d - &e - &f;
+    let size = [&right, &left, &up, &down, &f].into_iter().map(Signed::abs).max()?;
+    let q = [a, b, c, d, e, f].map(|v| settled(v, &size));
+    for (x, y) in [(2, 3), (-3, 5), (7, -4)] {
+        let monomials = [x * x, x * y, y * y, x, y, 1].map(int);
+        let terms: Vec<BigRational> = q.iter().zip(&monomials).map(|(k, m)| k * m).collect();
+        let size = terms.iter().map(Signed::abs).max()?.max(size.clone());
+        let sum = terms.into_iter().fold(BigRational::zero(), |s, t| s + t);
+        if !settled(sum - at(x, y)?, &size).is_zero() {
             return None;
         }
-        let dx = ((&b * &v - &d * &u) / &det).to_f64()?;
-        let dy = ((&c * &u - &a * &v) / &det).to_f64()?;
-        (x, y) = (x + dx, y + dy);
-        if dx.abs().max(dy.abs()) <= 4.0 * f64::EPSILON * x.abs().max(y.abs()) {
-            return Some((x, y));
-        }
     }
-    None
+    Some(q)
+}
+
+/// Punktene der en linje møter en kurve av høyst andre grad, eller der to kurver med samme
+/// andregradsledd (to sirkler) møtes. Et berøringspunkt står én gang. `None` når kurvene ikke er
+/// av den typen, eller faller sammen.
+pub(crate) fn crossings(curves: &[Node; 2]) -> Option<Vec<(f64, f64)>> {
+    let [p, q] = [quadratic(&curves[0])?, quadratic(&curves[1])?];
+    let linear = |q: &Quadratic| q[..3].iter().all(Zero::is_zero);
+    let (line, curve) = match (linear(&p), linear(&q)) {
+        (true, _) => (p, q),
+        (_, true) => (q, p),
+        // Differansen mellom likningene er en linje når andregradsleddene er proporsjonale.
+        _ => {
+            let pivot = p[..3].iter().position(|v| !v.is_zero())?;
+            let factor = &q[pivot] / &p[pivot];
+            let rest: Quadratic = std::array::from_fn(|i| {
+                let term = &p[i] * &factor;
+                let size = term.abs().max(q[i].abs());
+                settled(&q[i] - term, &size)
+            });
+            (linear(&rest).then_some(rest)?, p)
+        }
+    };
+    let [_, _, _, a, b, c] = line;
+    let norm = &a * &a + &b * &b;
+    if norm.is_zero() {
+        // `0 = c`: aldri oppfylt, eller alltid.
+        return (!c.is_zero()).then(Vec::new);
+    }
+    // Linjen som `(px, py) + t·(ux, uy)`, og kurven langs den som `α·t² + β·t + γ`.
+    let (px, py) = (-(&a * &c) / &norm, -(&b * &c) / &norm);
+    let (ux, uy) = (-b, a);
+    let sum = |terms: &[BigRational]| {
+        let size = terms.iter().map(Signed::abs).max().unwrap_or_else(BigRational::zero);
+        settled(terms.iter().fold(BigRational::zero(), |s, t| s + t), &size)
+    };
+    let two = BigRational::from_integer(2.into());
+    let [qa, qb, qc, qd, qe, qf] = &curve;
+    let alpha = sum(&[qa * &ux * &ux, qb * &ux * &uy, qc * &uy * &uy]);
+    let beta = sum(&[
+        qa * &two * &px * &ux,
+        qb * &px * &uy,
+        qb * &py * &ux,
+        qc * &two * &py * &uy,
+        qd * &ux,
+        qe * &uy,
+    ]);
+    let gamma =
+        sum(&[qa * &px * &px, qb * &px * &py, qc * &py * &py, qd * &px, qe * &py, qf.clone()]);
+    let steps = if alpha.is_zero() {
+        if beta.is_zero() {
+            return (!gamma.is_zero()).then(Vec::new);
+        }
+        vec![-gamma / beta]
+    } else {
+        let four = &two * &two;
+        let disc = sum(&[&beta * &beta, -(four * &alpha * &gamma)]);
+        if disc.is_negative() {
+            return Some(Vec::new());
+        }
+        if disc.is_zero() {
+            vec![-beta / (two * alpha)]
+        } else {
+            // Den stabile formelen: `β` og roten har samme fortegn i summen.
+            let width = root(&disc, 2)?;
+            let k = -(if beta.is_negative() { &beta - &width } else { &beta + &width }) / &two;
+            vec![&k / &alpha, gamma / k]
+        }
+    };
+    steps
+        .into_iter()
+        .map(|t| Some(((&px + &t * &ux).to_f64()?, (&py + &t * &uy).to_f64()?)))
+        .collect()
 }

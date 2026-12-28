@@ -432,16 +432,15 @@ pub fn numeric(expr: &Expr, digits: u8) -> Result<Expr> {
     })
 }
 
-/// Punktet nær `at` der begge uttrykkene i `x` og `y` er null, med Newtons metode regnet i eksakte
-/// brøker (et desimaltall er en eksakt brøk). Flyttall mister siffer når kurvene er nesten
-/// parallelle i punktet (#7). `None` når uttrykkene ikke gir brøker, eller metoden ikke lander.
-pub fn refine_crossing(curves: [&Expr; 2], at: (f64, f64)) -> Option<(f64, f64)> {
+/// Punktene der to kurver `uttrykk = 0` i `x` og `y` møtes, når den ene er en linje og den andre er
+/// av høyst andre grad, eller begge har samme andregradsledd (to sirkler). Regnet i eksakte brøker
+/// (et desimaltall er en eksakt brøk; røtter, `π` og `e` har mange siffer), så det er sikkert om
+/// kurvene møtes, berører hverandre eller går klar, der flyttall ikke skiller dem (#7, #219). Et
+/// berøringspunkt står én gang. `None` når kurvene ikke er av den typen, eller faller sammen.
+pub fn exact_crossings(curves: [&Expr; 2]) -> Option<Vec<(f64, f64)>> {
     let found = budget::run(&curves, || {
         let [f, g] = curves.map(convert::from_expr);
-        let nodes = [f?, g?];
-        let slope = |i: usize, var: &str| calculus::derivative(&nodes[i], var, 1);
-        let slopes = [slope(0, "x")?, slope(0, "y")?, slope(1, "x")?, slope(1, "y")?];
-        Ok(precise::newton(&nodes, &slopes, at))
+        Ok(precise::crossings(&[f?, g?]))
     });
     found.ok().flatten()
 }

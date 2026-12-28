@@ -72,33 +72,17 @@ pub(super) fn intersection(
     b: ObjectId,
     index: usize,
 ) -> Option<GeoValue> {
-    let point = curves::intersect(value_of(state, a)?, value_of(state, b)?, index)?;
-    Some(GeoValue::Point(refined(state, [a, b], point).unwrap_or(point)))
-}
-
-/// Møtes en linje og et kjeglesnitt i en svært spiss vinkel (nær asymptoten til en hyperbel), er
-/// punktet dårlig betinget, og flyttallene er feil i tredje desimal (#7). Da regnes det på nytt fra
-/// likningene slik de er skrevet. `None` når flyttallene holder, eller likningene ikke er skrevet.
-fn refined(state: &State, [a, b]: [ObjectId; 2], p: Point2) -> Option<Point2> {
-    let (conic, line) = match (value_of(state, a)?, value_of(state, b)?) {
-        (GeoValue::Conic(c), other) | (other, GeoValue::Conic(c)) => (c, other.as_linear()?),
-        _ => return None,
+    let (va, vb) = (value_of(state, a)?, value_of(state, b)?);
+    let float = curves::intersect(va, vb, index);
+    let point = match curves::exact_crossings(state, [a, b]) {
+        // Er flyttallet riktig, står det: en vanlig skjæring er den samme som før.
+        Some(exact) => match (exact.get(index).copied().flatten(), float) {
+            (Some(p), Some(f)) if p.distance(f) <= 1e-12 * (1.0 + p.norm()) => f,
+            (p, _) => p?,
+        },
+        None => float?,
     };
-    let normal = crate::conic::gradient(&conic.q, p);
-    if normal.dot(line.dir).abs() > 1e-3 * normal.norm() * line.dir.norm() {
-        return None;
-    }
-    let lookup = crate::symbolic::StateLookup(state);
-    let equation = |id| {
-        let curve = state.get(id).ok()?;
-        let written = curve
-            .effective_expr()
-            .and_then(|e| graph::zero_side(&crate::symbolic::expand(e, &lookup).ok()?));
-        written.or_else(|| graph::exact_conic_equation(state, curve))
-    };
-    let (x, y) = setika_cas::refine_crossing([&equation(a)?, &equation(b)?], (p.x, p.y))?;
-    let (moved, scale) = ((x - p.x).hypot(y - p.y), 1.0 + p.norm());
-    (1e-12 * scale..=1e-3 * scale).contains(&moved).then(|| Point2::new(x, y))
+    Some(GeoValue::Point(point))
 }
 
 pub(super) fn midpoint_kind(state: &State, a: ObjectId, b: ObjectId) -> Result<K, GeoError> {

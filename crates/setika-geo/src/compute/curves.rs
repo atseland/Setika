@@ -137,6 +137,95 @@ pub(crate) fn intersect(a: &GeoValue, b: &GeoValue, index: usize) -> Option<Poin
     }
 }
 
+/// Hvor nær en berøring eller en parallell to kurver må være før skjæringen avgjøres eksakt,
+/// relativt til størrelsen på kurvene. Mye større enn toleransene i flyttallsregningen, så den
+/// aldri avgjør alene når likningene er kjent.
+const DELICATE: f64 = 1e-5;
+
+/// Er det i flyttall usikkert om `a` og `b` møtes, eller hvor? Det er nær en berøring, når to
+/// linjer nesten er parallelle, og når en linje nesten er parallell med en asymptote.
+fn delicate(a: &GeoValue, b: &GeoValue) -> bool {
+    match (round(a), round(b)) {
+        (Some((c1, r1)), Some((c2, r2))) => {
+            let d = c1.distance(c2);
+            let gap = (d - r1 - r2).abs().min((d - (r1 - r2).abs()).abs());
+            gap <= DELICATE * (r1 + r2)
+        }
+        (Some((c, r)), None) | (None, Some((c, r))) => {
+            let Some(l) = a.as_linear().or_else(|| b.as_linear()) else { return false };
+            let d = c.distance(l.at(l.project_unbounded(c)));
+            (d - r).abs() <= DELICATE * r
+        }
+        (None, None) => match (a, b) {
+            (GeoValue::Conic(c), other) | (other, GeoValue::Conic(c)) => {
+                other.as_linear().is_some_and(|l| conic::delicate(l, c, DELICATE))
+            }
+            _ => match (a.as_linear(), b.as_linear()) {
+                (Some(l), Some(m)) => match (l.dir.unit(), m.dir.unit()) {
+                    (Some(u), Some(v)) => u.cross(v).abs() <= DELICATE,
+                    _ => false,
+                },
+                _ => false,
+            },
+        },
+    }
+}
+
+/// Sentrum og radius for en sirkel, også skrevet som likning (`x² + y² = 1`).
+fn round(v: &GeoValue) -> Option<(Point2, f64)> {
+    match v {
+        GeoValue::Conic(c) => match c.shape {
+            crate::ConicShape::Ellipse { center, a, b, .. } if (a - b).abs() <= 1e-9 * a => {
+                Some((center, a))
+            }
+            _ => None,
+        },
+        other => other.as_circle(),
+    }
+}
+
+/// Skjæringspunktene mellom to kurver regnet fra likningene slik de er skrevet, på plassene fra
+/// [`intersect`], når flyttallene ikke kan avgjøre dem ([`delicate`], #7, #219). `None` når
+/// flyttallene holder, eller en av kurvene ikke har en eksakt likning.
+pub(crate) fn exact_crossings(state: &State, [a, b]: [ObjectId; 2]) -> Option<Vec<Option<Point2>>> {
+    let (va, vb) = (&state.objects.get(&a)?.value, &state.objects.get(&b)?.value);
+    if !delicate(va, vb) {
+        return None;
+    }
+    let (ea, eb) = (graph::exact_equation(state, a)?, graph::exact_equation(state, b)?);
+    let mut points: Vec<Point2> = setika_cas::exact_crossings([&ea, &eb])?
+        .into_iter()
+        .map(|(x, y)| Point2::new(x, y))
+        .filter(|p| p.is_finite())
+        .collect();
+    let circle = |v: &GeoValue| matches!(v, GeoValue::Circle { .. });
+    let lines: Vec<geom::Linear> = [va, vb].into_iter().filter_map(GeoValue::as_linear).collect();
+    if let Some(line) = lines.first() {
+        points.sort_by(|p, q| line.project_unbounded(*p).total_cmp(&line.project_unbounded(*q)));
+    } else if let (true, Some((c1, _)), Some((c2, _))) =
+        (circle(va) && circle(vb), va.as_circle(), vb.as_circle())
+    {
+        points.sort_by(|p, q| {
+            let left = |p: &Point2| (c2 - c1).cross(*p - c1);
+            left(q).total_cmp(&left(p))
+        });
+    } else {
+        conic::sort(&mut points);
+    }
+    // Ved en berøring har begge plassene punktet i [`geom::linear_circle`] og
+    // [`geom::circle_circle`]; med et kjeglesnitt står det bare i den første.
+    let conic = |v: &GeoValue| matches!(v, GeoValue::Conic(_));
+    if let [p] = points[..]
+        && (circle(va) || circle(vb))
+        && !conic(va)
+        && !conic(vb)
+    {
+        points.push(p);
+    }
+    let on_lines = |p: &Point2| lines.iter().all(|l| l.contains_param(l.project_unbounded(*p)));
+    Some(points.into_iter().map(|p| Some(p).filter(on_lines)).collect())
+}
+
 /// Punktet med gitt parameter på en bærer.
 pub(crate) fn point_at(carrier: &GeoValue, param: f64) -> Option<Point2> {
     match carrier {

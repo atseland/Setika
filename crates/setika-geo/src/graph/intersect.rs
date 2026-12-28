@@ -11,7 +11,7 @@ use crate::search;
 use crate::{Definition, GeoValue, ObjectId};
 use setika_cas::Wanted;
 use setika_expr::pieces::{self, Span};
-use setika_expr::{BinaryOp, Expr, Piece, eval_f64};
+use setika_expr::{BinaryOp, Expr, Piece, UnaryOp, eval_f64};
 use setika_num::roots_in_checked;
 
 /// Nullpunktene til `f` i `[from, to]` med det numeriske søket, for kurver motoren ikke eier
@@ -43,7 +43,9 @@ pub(super) fn find_intersections(
             _ => return Answer::of(vertical_intersection(&f, l, from, to)),
         };
         let slope = unit.y / unit.x;
-        let Some(line) = straight(slope, l.origin.y - slope * l.origin.x) else {
+        let Some(line) =
+            written_line(state, other).or_else(|| straight(slope, l.origin.y - slope * l.origin.x))
+        else {
             return Answer::of_none();
         };
         let line = Branch { value: line, condition: None };
@@ -74,10 +76,22 @@ pub(super) fn find_intersections(
         let corners = three_points(state, other);
         let r2 = radius_squared(state, other, r);
         let exact = exact_crossings(state, a, from, to, &f, |value| match corners {
-            Some(corners) => three_point_equation(corners, value),
+            Some(corners) => three_point_equation(literals(corners)?, value),
             None => circle_equation(c, r2.clone()?, value),
         });
-        return numeric_beside_exact(exact, numeric);
+        let known = exact.as_ref().map(|found| found.points.len());
+        let merged = numeric_beside_exact(exact, numeric);
+        // Fant bare det numeriske søket et punkt, kan det være støy: grafen går like utenfor
+        // sirkelen (#219). Da avgjør likningen slik den er skrevet, når motoren løser den helt.
+        if known.is_some_and(|n| merged.points.len() > n)
+            && let Some(e) = exact_equation(state, b)
+            && let Some(found) =
+                exact_crossings(state, a, from, to, &f, |value| Some(replace_y(&e, &value)))
+            && !found.incomplete
+        {
+            return found;
+        }
+        return merged;
     }
     if let GeoValue::Locus(lines) = &other.value {
         let points = crate::polyline::with_function(lines, &f, from, to);
@@ -120,6 +134,28 @@ pub(super) fn find_intersections(
         let found = crossings(state, vec![target], from, to, &f);
         if found.everywhere { where_both_are_defined(found, span, from, to, &f) } else { found }
     }))
+}
+
+/// Høyresiden i linjen `y = a·x + b` slik den er skrevet, når den bare har tall og de fire
+/// regneartene. Flyttallene i figuren gjør `1.0000000000000001` til 1, og da blir en linje like
+/// utenfor en parabel en tangent (#219).
+fn written_line(state: &State, line: &GeoObject) -> Option<Expr> {
+    fn plain(e: &Expr) -> bool {
+        match e {
+            Expr::Number(_) => true,
+            Expr::Symbol(s) => s == "x",
+            Expr::Unary { op: UnaryOp::Neg, expr } => plain(expr),
+            Expr::Binary {
+                op: BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul | BinaryOp::Div,
+                lhs,
+                rhs,
+            } => plain(lhs) && plain(rhs),
+            _ => false,
+        }
+    }
+    let lookup = crate::symbolic::StateLookup(state);
+    let written = crate::symbolic::expand(line.effective_expr()?, &lookup).ok()?;
+    crate::expression::explicit_graph(&written).filter(|e| plain(e)).cloned()
 }
 
 /// Møtepunktene mellom grafen og kjeglesnittet hos motoren, og om likningen var eksakt. Den eksakte
@@ -322,19 +358,24 @@ fn three_points(state: &State, circle: &GeoObject) -> Option<[Point2; 3]> {
     }
 }
 
+/// Koordinatene til punktene som tall.
+fn literals(points: [Point2; 3]) -> Option<[[Expr; 2]; 3]> {
+    let num = |n| crate::construction::literal(n).ok();
+    let [a, b, c] = points.map(|p| Some([num(p.x)?, num(p.y)?]));
+    Some([a?, b?, c?])
+}
+
 /// `x² + v² + D·x + E·v + F` for sirkelen gjennom tre punkter, med `D`, `E` og `F` løst eksakt
 /// fra koordinatene (Cramers regel). Sentrum og r² i flyttall gir ellers et par punkter der
 /// grafen bare berører sirkelen (E34 (3)).
-fn three_point_equation(points: [Point2; 3], v: Expr) -> Option<Expr> {
-    let num = |n| crate::construction::literal(n).ok();
+fn three_point_equation(points: [[Expr; 2]; 3], v: Expr) -> Option<Expr> {
     let (add, sub, mul) = (
         |a, b| Expr::binary(BinaryOp::Add, a, b),
         |a, b| Expr::binary(BinaryOp::Sub, a, b),
         |a, b| Expr::binary(BinaryOp::Mul, a, b),
     );
     let mut rows = Vec::new();
-    for p in points {
-        let (x, y) = (num(p.x)?, num(p.y)?);
+    for [x, y] in points {
         let squares = add(square(x.clone()), square(y.clone()));
         rows.push([x, y, Expr::int(1), Expr::negate(squares)]);
     }
@@ -383,12 +424,126 @@ pub(crate) fn exact_conic_equation(state: &State, conic: &GeoObject) -> Option<E
     })
 }
 
+/// Likningen `uttrykk = 0` til en rett linje, en sirkel eller et kjeglesnitt med tallene og
+/// punktene slik de er skrevet, også når kurven er laget av punkter (`Linje(A, B)`). `None` når den
+/// ikke finnes, eller ikke går gjennom kurven i figuren.
+pub(crate) fn exact_equation(state: &State, id: ObjectId) -> Option<Expr> {
+    let object = state.objects.get(&id)?;
+    let lookup = crate::symbolic::StateLookup(state);
+    let written =
+        object.effective_expr().and_then(|e| zero_side(&crate::symbolic::expand(e, &lookup).ok()?));
+    match &object.value {
+        GeoValue::Conic(c) => {
+            let whole = |roots| {
+                focal_equation(state, object, roots)
+                    .or_else(|| directrix_equation(state, object, roots))
+                    .or_else(|| five_point_equation(state, object, roots))
+            };
+            let samples = [0.4, 1.9, 3.3].map(|t| c.point_at(t));
+            let near = |e: &Expr| passes(e, samples.into_iter().flatten());
+            written
+                .filter(near)
+                .or_else(|| whole(false).filter(near))
+                .or_else(|| whole(true).filter(near))
+        }
+        GeoValue::Circle { center, radius } => {
+            let samples = [0.4, 1.9, 3.3].map(|t| *center + Point2::polar(t) * *radius);
+            exact_circle(state, object).filter(|e| passes(e, samples))
+        }
+        value => {
+            let line = value.as_linear()?;
+            let samples = [line.origin, line.at(1.0)];
+            written.or_else(|| exact_line(state, object)).filter(|e| passes(e, samples))
+        }
+    }
+}
+
+/// Punktet `id` med koordinatene slik de er skrevet. Tallene til et fritt punkt er definisjonen
+/// selv, så de er eksakte uansett antall sifre, i motsetning til i [`literal_point`].
+fn given_point(state: &State, id: ObjectId) -> Option<[Expr; 2]> {
+    match &state.objects.get(&id)?.definition {
+        Definition::FreePoint { x, y } => {
+            let num = |n| crate::construction::literal(n).ok();
+            Some([num(*x)?, num(*y)?])
+        }
+        _ => exact_object(state, id, true),
+    }
+}
+
+/// Linjen, linjestykket eller strålen gjennom to punkter som er gitt eksakt.
+fn exact_line(state: &State, line: &GeoObject) -> Option<Expr> {
+    let sub = |a, b| Expr::binary(BinaryOp::Sub, a, b);
+    let mul = |a, b| Expr::binary(BinaryOp::Mul, a, b);
+    let through = |[x1, y1]: [Expr; 2], [x2, y2]: [Expr; 2]| {
+        let (x, y) = (Expr::symbol("x"), Expr::symbol("y"));
+        sub(mul(sub(y, y1.clone()), sub(x2, x1.clone())), mul(sub(x, x1), sub(y2, y1)))
+    };
+    let ends = |state: &State, a, b| Some(through(given_point(state, a)?, given_point(state, b)?));
+    match &line.definition {
+        Definition::LineThrough { a, b }
+        | Definition::Segment { a, b }
+        | Definition::Ray { start: a, through: b } => ends(state, *a, *b),
+        Definition::Inline(d) if matches!(d.tool(), "LineThrough" | "Segment" | "Ray") => {
+            let [a, b] = d.arguments() else { return None };
+            let mut scratch = state.draft();
+            let (a, b) = (argument_id(&mut scratch, a)?, argument_id(&mut scratch, b)?);
+            ends(&scratch, a, b)
+        }
+        _ => None,
+    }
+}
+
+/// Sirkelen fra sentrum og radius, sentrum og et punkt, eller tre punkter, når de er gitt eksakt.
+fn exact_circle(state: &State, circle: &GeoObject) -> Option<Expr> {
+    let add = |a, b| Expr::binary(BinaryOp::Add, a, b);
+    let sub = |a, b| Expr::binary(BinaryOp::Sub, a, b);
+    let apart = |[x, y]: [Expr; 2], [cx, cy]: &[Expr; 2]| {
+        add(square(sub(x, cx.clone())), square(sub(y, cy.clone())))
+    };
+    let mut scratch = state.draft();
+    let (tool, ids) = match &circle.definition {
+        Definition::CircleCenterRadius { center, .. } => ("CircleCenterRadius", vec![*center]),
+        Definition::CircleCenterPoint { center, through } => {
+            ("CircleCenterPoint", vec![*center, *through])
+        }
+        Definition::CircleThreePoints { a, b, c } => ("CircleThreePoints", vec![*a, *b, *c]),
+        Definition::Inline(d) => {
+            let points = match d.tool() {
+                "CircleCenterRadius" => d.arguments().get(..1)?,
+                "CircleCenterPoint" | "CircleThreePoints" => d.arguments(),
+                _ => return None,
+            };
+            let ids = points.iter().map(|e| argument_id(&mut scratch, e)).collect::<Option<_>>()?;
+            (d.tool(), ids)
+        }
+        _ => return None,
+    };
+    let points: Vec<_> =
+        ids.into_iter().map(|id| given_point(&scratch, id)).collect::<Option<_>>()?;
+    let at = [Expr::symbol("x"), Expr::symbol("y")];
+    match (tool, points.as_slice()) {
+        ("CircleCenterRadius", [center]) => {
+            let lookup = crate::symbolic::StateLookup(state);
+            let radius = crate::symbolic::expand(written_radius(circle)?, &lookup).ok()?;
+            Some(sub(apart(at, center), square(radius)))
+        }
+        ("CircleCenterPoint", [center, through]) => {
+            Some(sub(apart(at, center), apart(through.clone(), center)))
+        }
+        ("CircleThreePoints", [a, b, c]) => {
+            let points = [a.clone(), b.clone(), c.clone()];
+            three_point_equation(points, Expr::symbol("y"))
+        }
+        _ => None,
+    }
+}
+
 fn written_equation(conic: &GeoObject) -> Option<Expr> {
     zero_side(conic.effective_expr()?)
 }
 
 /// `venstre − høyre` for en likning i bare `x` og `y`.
-pub(crate) fn zero_side(equation: &Expr) -> Option<Expr> {
+fn zero_side(equation: &Expr) -> Option<Expr> {
     let Expr::Equation { lhs, rhs } = equation else { return None };
     let plain = |e: &Expr| e.free_symbols().iter().all(|s| s == "x" || s == "y");
     (plain(lhs) && plain(rhs))
@@ -798,9 +953,14 @@ fn directrix_equation(state: &State, conic: &GeoObject, roots: bool) -> Option<E
     Some(sub(mul(length, apart), square(across)))
 }
 
-/// Om likningen bygd fra definisjonen går gjennom kjeglesnittet slik det er regnet: avstanden
-/// `|E| / |∇E|` fra tre punkter på kurven er bare avrundingsstøy. Ellers står flyttallene.
+/// Om likningen bygd fra definisjonen går gjennom kjeglesnittet slik det er regnet.
+/// Ellers står flyttallene.
 fn fits(equation: &Expr, conic: &crate::Conic) -> bool {
+    passes(equation, [0.4, 1.9, 3.3].into_iter().filter_map(|t| conic.point_at(t)))
+}
+
+/// Om `equation = 0` går gjennom punktene: avstanden `|E| / |∇E|` er bare avrundingsstøy.
+fn passes(equation: &Expr, points: impl IntoIterator<Item = Point2>) -> bool {
     let at = |x: f64, y: f64| {
         let (Ok(x), Ok(y)) = (crate::construction::literal(x), crate::construction::literal(y))
         else {
@@ -809,8 +969,7 @@ fn fits(equation: &Expr, conic: &crate::Conic) -> bool {
         let e = replace_y(&replace_symbol(equation, "x", &x), &y);
         eval_f64(&e, &setika_expr::EmptyEnv).unwrap_or(f64::NAN)
     };
-    [0.4, 1.9, 3.3].into_iter().all(|t| {
-        let Some(p) = conic.point_at(t) else { return true };
+    points.into_iter().all(|p| {
         let h = 1e-6 * (1.0 + p.norm());
         let gx = (at(p.x + h, p.y) - at(p.x - h, p.y)) / (2.0 * h);
         let gy = (at(p.x, p.y + h) - at(p.x, p.y - h)) / (2.0 * h);

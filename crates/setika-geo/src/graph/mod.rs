@@ -21,7 +21,7 @@ pub(crate) use features::{
 };
 pub use frame::GraphFrame;
 pub(crate) use implicit::{point_at_x as implicit_point_at_x, point_near as implicit_point};
-pub(crate) use intersect::{exact_conic_equation, zero_side};
+pub(crate) use intersect::{exact_conic_equation, exact_equation};
 pub(crate) use roots::{
     coincide, definition, definitions, extremum_points, knot_kind, overlap, root_points, roots,
     turning, zero_stretch,

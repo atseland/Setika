@@ -3,7 +3,7 @@
 
 use setika_geo::{
     Conic, ConicDef as C, ConicShape, ConicType, Construction, Definition as D, GeoValue, ObjectId,
-    ObjectKind as K, Point2, Tool, ToolSession, Viewport,
+    ObjectKind as K, Point2, SliderSpec, Tool, ToolSession, Viewport,
 };
 
 #[track_caller]
@@ -487,4 +487,69 @@ fn a_steep_graph_meets_the_ellipse_in_two_points() {
     let ys: Vec<f64> = made.iter().map(|id| point(&c, *id).y).collect();
     assert_eq!(ys.len(), 2, "{ys:?}");
     assert!(ys[0] < -1.0 && ys[1] > 1.0, "{ys:?}");
+}
+
+/// #219: likningene slik de er skrevet avgjør om kurvene møtes, også der flyttallene ser en
+/// berøring eller to parallelle. Punktene følger glideren.
+#[test]
+fn the_written_equations_decide_a_near_touch() {
+    let mut c = Construction::new();
+    for (call, expected) in [
+        ("Skjæring(x^2 - y^2 = 1, y = 0.9999999999999x)", 2),
+        ("Skjæring(x^2 - y^2 = 1, y = 0.9999999999999x + 1)", 2),
+        ("Skjæring(x^2 - y^2 = 1, Linje((0, 0), (1, 0.9999999999999)))", 2),
+        ("Skjæring(x^2 - y^2 = 1, y = x)", 0),
+        ("Skjæring(x^2 + 4y^2 = 4, y = 1.0000000000000001)", 0),
+        ("Skjæring(x^2 + 4y^2 = 4, y = 0.9999999999999999)", 2),
+        ("Skjæring(x^2 + 4y^2 = 4, y = 1)", 1),
+        ("Skjæring(Ellipse((-3, 0), (3, 0), 5), y = 4.0000000000000001)", 0),
+        ("Skjæring(x = y^2, y = x + 0.2500000000000001)", 0),
+        ("Skjæring(x = y^2, y = 0.0000000000001x)", 2),
+        ("Skjæring(Sirkel((0, 0), 1), y = 1.0000000001)", 0),
+        ("Skjæring(Sirkel((0, 0), 1), y = 1)", 2),
+        ("Skjæring(Sirkel((0, 0), (0, 1)), y = 1.0000000001)", 0),
+        ("Skjæring(Sirkel((0, 0), 1), Sirkel((2.0000000000000001, 0), 1))", 0),
+        ("Skjæring(y = x, y = 0.9999999999999999x + 1)", 1),
+    ] {
+        let made = input(&mut c, call);
+        let found = made.iter().filter(|id| c.value(**id).is_some_and(|v| v.as_point().is_some()));
+        assert_eq!(found.count(), expected, "{call}");
+    }
+
+    one(&mut c, "h: x^2 - y^2 = 1");
+    let a = one(&mut c, "a = 0.5");
+    // Trinnløs glider.
+    c.set_slider(a, Some(SliderSpec { step: 0.0, ..Default::default() })).unwrap();
+    let line = one(&mut c, "l: y = a*x");
+    let made = input(&mut c, "Skjæring(h, l)");
+    let x = |c: &Construction| c.value(made[1]).and_then(GeoValue::as_point).map(|p| p.x);
+    c.set_number(a, 0.999_999_999_999_9).unwrap();
+    assert!((x(&c).unwrap() - 2_236_067.977_499_845_6).abs() < 1e-8);
+    c.set_number(a, 1.0).unwrap();
+    assert_eq!(x(&c), None);
+    c.set_number(a, 0.6).unwrap();
+    assert!((x(&c).unwrap() - 1.25).abs() < 1e-14);
+    c.delete(line).unwrap();
+    assert!(c.get(made[1]).is_none());
+}
+
+/// #219: en funksjon mot en linje eller en sirkel leser også tallene slik de er skrevet.
+#[test]
+fn a_graph_near_a_tangent_uses_the_written_numbers() {
+    let mut c = Construction::new();
+    for text in ["f(x) = x^2", "g(x) = x^2/3", "h(x) = 1.0000000000000001", "k(x) = 1"] {
+        one(&mut c, text);
+    }
+    for (call, expected) in [
+        ("Skjæring(f, y = 2x - 1.0000000000000001)", 0),
+        ("Skjæring(f, y = 2x - 1)", 1),
+        ("Skjæring(g, y = 2/3*x - 1/3)", 1),
+        ("Skjæring(g, y = 10/3*x - 25/3)", 1),
+        ("Skjæring(Sirkel((0, 0), 1), h)", 0),
+        ("Skjæring(Sirkel((0, 0), 1), k)", 1),
+    ] {
+        let expr = c.parse(call).unwrap();
+        let found = c.input(expr).map_or(0, |made| made.len());
+        assert_eq!(found, expected, "{call}");
+    }
 }

@@ -107,6 +107,33 @@ fn line_parameters(q: &[f64; 6], origin: Point2, dir: Vec2) -> [Option<f64>; 2] 
     [Some(s.min(t)), Some(s.max(t))]
 }
 
+/// Er linjen så nær å berøre kjeglesnittet, eller så nær parallell med en asymptote (eller aksen til
+/// en parabel), at flyttallene ikke avgjør sikkert om og hvor de møtes? `limit` er relativ til
+/// størrelsen på kurven.
+pub(crate) fn delicate(line: Linear, conic: &Conic, limit: f64) -> bool {
+    let size = match conic.shape {
+        ConicShape::Ellipse { a, b, .. } | ConicShape::Hyperbola { a, b, .. } => a.max(b),
+        ConicShape::Parabola { p, .. } => p.abs(),
+        ConicShape::Lines(_) => 1.0,
+        ConicShape::Point(_) | ConicShape::Empty => return false,
+    };
+    let Some(unit) = line.dir.unit() else { return false };
+    let (q, start, dir) = match own_frame(conic) {
+        Some((origin, axis, local)) => {
+            let (v, from) = (axis.perp(), line.at(line.project_unbounded(origin)) - origin);
+            let turned = |p: Point2| Point2::new(p.dot(axis), p.dot(v));
+            (local, turned(from), turned(unit))
+        }
+        None => (conic.q, line.origin, unit),
+    };
+    let [alpha, _, _, beta, _, gamma] = in_frame(&q, start, dir * size, dir.perp() * size);
+    let largest = alpha.abs().max(beta.abs()).max(gamma.abs());
+    let square = beta * beta;
+    // `γ` er en sum som er nær null når fotpunktet er nær berøringspunktet; leddene er det ikke.
+    let whole = square + 4.0 * alpha.abs() * terms(&q, start);
+    alpha.abs() <= 1e3 * limit * largest || (square - 4.0 * alpha * gamma).abs() <= limit * whole
+}
+
 /// Skjæringene mellom en rett kurve og et kjeglesnitt, ordnet langs den rette kurven. Plassene
 /// utenfor kurvens parameterområde er tomme.
 pub(crate) fn linear_conic(line: Linear, conic: &Conic) -> [Option<Point2>; 2] {
@@ -329,16 +356,21 @@ fn intersect_near(a: &Conic, b: &Conic) -> Vec<Point2> {
             out.push(p);
         }
     }
-    // Nesten like x regnes som like, så rekkefølgen ikke avgjøres av avrunding.
-    out.sort_by(|p, q| {
+    sort(&mut out);
+    out.truncate(4);
+    out
+}
+
+/// Stigende etter `x` og så `y`. Nesten like x regnes som like, så rekkefølgen ikke avgjøres av
+/// avrunding.
+pub(crate) fn sort(points: &mut [Point2]) {
+    points.sort_by(|p, q| {
         if (p.x - q.x).abs() <= 1e-9 * (1.0 + p.x.abs()) {
             p.y.total_cmp(&q.y)
         } else {
             p.x.total_cmp(&q.x)
         }
     });
-    out.truncate(4);
-    out
 }
 
 fn proper(conic: &Conic) -> bool {

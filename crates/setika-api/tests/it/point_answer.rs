@@ -474,3 +474,59 @@ fn an_undecided_order_is_an_error() {
     let points = &lines(&put(&mut s, "Sorter({(1, 9007199254740993), (1, 9007199254740992)})"))[0];
     assert!(points.ends_with("{(1, 9007199254740992), (1, 9007199254740993)}"), "{points}");
 }
+
+/// #219: om en linje møter et kjeglesnitt, avgjøres av tallene slik de er skrevet, også når en rad
+/// over endres, slettes og angres.
+#[test]
+fn a_near_touch_follows_the_written_numbers() {
+    fn missing(s: &Session, row: usize) -> Option<String> {
+        let row = &s.cas_rows()[row - 1];
+        let error = row.error.as_ref().map(|e| e.code.clone());
+        error.or_else(|| row.note.as_ref().map(|n| n.code.clone()))
+    }
+    let none = Some("row.noCrossing".to_string());
+    let mut s = Session::new();
+    put(&mut s, "a := 0.9999999999999");
+    put(&mut s, "Skjæring(x^2 - y^2 = 1, y = a*x)");
+    let far = shown(&s, 2);
+    assert!(far.len() == 2 && far.iter().all(|l| l.contains('≈')), "{far:?}");
+    assert_eq!(s.cas_rows()[1].owns.len(), 2);
+    put_at(&mut s, 1, "a := 1");
+    assert_eq!((missing(&s, 2), shown(&s, 2).len()), (none.clone(), 0));
+    put_at(&mut s, 1, "a := 0.6");
+    assert_eq!(shown(&s, 2), ["A = (-5/4, -3/4)", "B = (5/4, 3/4)"]);
+    assert!(s.undo() && s.undo());
+    assert_eq!(shown(&s, 2), far);
+    assert!(s.cas_delete(1));
+    assert!(s.undo());
+    assert_eq!(shown(&s, 2), far);
+
+    let mut s = Session::new();
+    put(&mut s, "k: x^2 + 4y^2 = 4");
+    put(&mut s, "l: y = 1.0000000000000001");
+    put(&mut s, "Skjæring(k, l)");
+    assert_eq!(missing(&s, 3), none);
+    put_at(&mut s, 2, "l: y = 1");
+    assert_eq!(shown(&s, 3), ["A = (0, 1)"]);
+    put_at(&mut s, 2, "l: y = 1.0000000000000001");
+    assert_eq!(missing(&s, 3), none);
+}
+
+/// #219: et tall som avrundes i visningen, står med ≈, ikke som et eksakt uttrykk.
+#[test]
+fn a_rounded_constant_is_marked() {
+    let mut s = Session::new();
+    put(&mut s, "f(x) := x - 0.9999999999999999");
+    for call in ["f(x)", "g(x) := f(x)", "x - 0.9999999999999999"] {
+        let row = put(&mut s, call);
+        for line in row.result.iter().filter(|l| l.value.text.ends_with("x - 1")) {
+            assert!(
+                line.sign == ResultSign::Approx || line.value.text.contains('≈'),
+                "{call}: {}",
+                line.value.text
+            );
+        }
+        assert!(!row.result.is_empty(), "{call}");
+    }
+    assert_eq!(put(&mut s, "f(x)").result[0].sign, ResultSign::Approx);
+}
