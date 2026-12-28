@@ -283,8 +283,11 @@ CAS, 3D, regneark og Python. **Ikke prøvd i SEB:** AAC-modus, låst appbytte, i
 uendret på macOS.
 
 **Feller når SEB prøves på en Mac i bruk:** AAC stenger nettet for alle andre programmer mens økten varer
-(Apples dokumentasjon for `AEAssessmentSession`). SEB endrer Siri og diktering ved start og setter dem
-tilbake bare ved en vanlig avslutning **[SEB]**, så noter verdiene først hvis SEB skal drepes.
+(Apples dokumentasjon for `AEAssessmentSession`). Med `allowSiri` og `allowDictation` på sto
+Siri og diktering på etter prøven, også når SEB ble avsluttet på vanlig måte **[SEB]**; SEB setter dem
+tilbake bare i AAC-modus **[kode]**. Noter verdiene før prøven (`Assistant Enabled` i
+`com.apple.assistant.support` og `DictationIMMasterDictationEnabled` i
+`com.apple.speech.recognition.AppleSpeechRecognition.prefs`), og sett dem tilbake etterpå.
 
 **WKWebView-prøven** (`sh ui/e2e-ekte/wkwebview/seb.sh [url] [--seb]`, 2026-12-16, macOS 27.2, standard
 `WKWebViewConfiguration`, `serve:web`; med og uten `window.SafeExamBrowser`, med samme resultat).
