@@ -228,6 +228,14 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal(await field(2).inputValue(), "a + 9");
   });
 
+  // Med synlige rullefelt (Windows) fikk brøken et lite loddrett felt: matematikken er 1 px høyere enn raden.
+  it("lar ikke inntastingen i en rad rulle loddrett", async () => {
+    await enter(1, "2/3");
+    const shown = line(1).locator(".cas-input-vist");
+    await shown.locator("math").waitFor();
+    assert.equal(await shown.evaluate((e) => getComputedStyle(e).overflowY), "hidden");
+  });
+
   it("== svarer sann eller usann, og = på en lukket likning nektes med «Sjekk i stedet»", async () => {
     await t.app("2D");
     await enter(1, "a := 5");
