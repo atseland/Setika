@@ -130,11 +130,8 @@ impl Construction {
         to: f64,
     ) -> Result<Vec<ObjectId>, GeoError> {
         let mut created = Vec::new();
-        let mut placed: Vec<Point2> = Vec::new();
-        for (definition, point, existing) in self.graph_found(a, b, search, from, to)? {
-            // To løsninger på samme sted (et tangeringspunkt funnet fra hver side) blir ett punkt.
-            if existing.is_none() && !placed.iter().any(|p| p.distance(point) < 1e-7) {
-                placed.push(point);
+        for (definition, existing) in self.graph_found(a, b, search, from, to)? {
+            if existing.is_none() {
                 created.push(self.insert(None, definition)?);
             }
         }
@@ -143,7 +140,9 @@ impl Construction {
 
     /// Punktene grafkommandoen `suggestion` finner (for ekstremalpunkter de av typen `turn`),
     /// hvert med punktet som finnes fra før på samme sted (samme slags punkt på de samme grafene),
-    /// om det gjør det.
+    /// om det gjør det. To løsninger på samme sted (et tangeringspunkt det numeriske søket har
+    /// funnet fra hver side) blir ett punkt. Eksakte løsninger er ulike uansett hvor tett de
+    /// ligger, og da svarer hvert punkt til høyst én av dem (#209).
     pub(super) fn graph_found(
         &self,
         a: ObjectId,
@@ -151,17 +150,28 @@ impl Construction {
         (suggestion, turn): (Suggestion, Turn),
         from: f64,
         to: f64,
-    ) -> Result<Vec<(Definition, Point2, Option<ObjectId>)>, GeoError> {
+    ) -> Result<Vec<(Definition, Option<ObjectId>)>, GeoError> {
         let state = &self.state;
-        let found = match (suggestion, b) {
-            (Suggestion::Roots, _) => graph::root_points(state, a, from, to),
-            (Suggestion::Extrema, _) => graph::extremum_points(state, a, turn, from, to),
-            (Suggestion::YIntercept, _) => graph::y_intercept(state, a).into_iter().collect(),
-            (Suggestion::Intersections, Some(b)) => graph::intersections(state, a, b, from, to),
-            (Suggestion::Intersections, None) => Vec::new(),
+        let answer = match (suggestion, b) {
+            (Suggestion::Roots, _) => graph::roots(state, a, from, to),
+            (Suggestion::Extrema, _) => graph::turning(state, a, turn, from, to),
+            (Suggestion::YIntercept, _) => {
+                graph::Answer::of(graph::y_intercept(state, a).into_iter().collect())
+            }
+            (Suggestion::Intersections, Some(b)) => {
+                graph::intersection_answer(state, a, b, from, to)
+            }
+            (Suggestion::Intersections, None) => graph::Answer::default(),
         };
+        let found = answer.points;
+        let same_place = |p: Point2, q: Point2| p.distance(q) < 1e-7;
+        // Er en annen av de eksakte løsningene nærmere `at` enn `point` er?
+        let other_is_closer = |at: Point2, point: Point2| {
+            !answer.approximate && found.iter().any(|p| p.distance(at) < point.distance(at))
+        };
+        let mut placed: Vec<Point2> = Vec::new();
         let mut out = Vec::new();
-        for (index, point) in found.into_iter().take(MAX_SUGGESTED).enumerate() {
+        for (index, point) in found.iter().copied().take(MAX_SUGGESTED).enumerate() {
             let definition = match (suggestion, b) {
                 (Suggestion::Roots, _) => Definition::Root { object: a, index, from, to },
                 (Suggestion::Extrema, _) => {
@@ -180,10 +190,22 @@ impl Construction {
                 .find(|o| {
                     graph::graph_point(&o.definition) == kind
                         && o.definition.object_parents() == definition.object_parents()
-                        && o.value.as_point().is_some_and(|p| p.distance(point) < 1e-7)
+                        && o.value
+                            .as_point()
+                            .is_some_and(|p| same_place(p, point) && !other_is_closer(p, point))
                 })
                 .map(|o| o.id);
-            out.push((definition, point, existing));
+            if existing.is_none() {
+                let twin = |p: &Point2| match answer.approximate {
+                    true => same_place(*p, point),
+                    false => *p == point,
+                };
+                if placed.iter().any(twin) {
+                    continue;
+                }
+                placed.push(point);
+            }
+            out.push((definition, existing));
         }
         Ok(out)
     }

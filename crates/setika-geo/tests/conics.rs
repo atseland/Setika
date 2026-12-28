@@ -446,3 +446,45 @@ fn a_small_circle_at_a_large_ellipse() {
         }
     }
 }
+
+/// #7: nær asymptoten er skjæringen dårlig betinget. Den regnes fra likningene slik de er skrevet,
+/// og følger linjen når den endres. En vanlig skjæring er den samme som før.
+#[test]
+fn a_crossing_near_the_asymptote_has_the_right_digits() {
+    let mut c = Construction::new();
+    one(&mut c, "h: x^2 - y^2 = 1");
+    one(&mut c, "a := 0.9999999999");
+    one(&mut c, "l: y = a*x");
+    one(&mut c, "k: y = 0.9999999999*x");
+    for line in ["l", "k"] {
+        let made = input(&mut c, &format!("Skjæring(h, {line})"));
+        let xs: Vec<f64> = made.iter().map(|id| point(&c, *id).x).collect();
+        assert_eq!(xs.len(), 2);
+        for (x, want) in xs.iter().zip([-70_710.678_120_422_52, 70_710.678_120_422_52]) {
+            assert!((x - want).abs() < 1e-9, "{line}: {x}");
+        }
+    }
+    // Hyperbelen fra brennpunktene har samme likning som `x^2/9 - y^2/16 = 1`.
+    let made = input(&mut c, "Skjæring(Hyperbel((-5, 0), (5, 0), 3), y = 1.3333333333x)");
+    let x = point(&c, made[1]).x;
+    assert!((x - 424_264.068_714_580_15).abs() < 1e-6, "{x}");
+    let made = input(&mut c, "Skjæring(x^2/4 + y^2 = 1, y = 0.5x)");
+    assert!((point(&c, made[1]).x - 2f64.sqrt()).abs() < 1e-14);
+    let touch = input(&mut c, "Skjæring(x^2/4 + y^2 = 1, y = 1)");
+    assert_eq!(point(&c, touch[0]), Point2::new(0.0, 1.0));
+}
+
+/// #209: en bratt graf møter ellipsen to steder med nesten samme `x`. Punktet på sirkelen er regnet
+/// i flyttall, så ellipsen har bare koeffisientene sine.
+#[test]
+fn a_steep_graph_meets_the_ellipse_in_two_points() {
+    let mut c = Construction::new();
+    one(&mut c, "c: x^2 + y^2 = 4");
+    one(&mut c, "P = PunktPå(c, 1)");
+    one(&mut c, "k = Ellipse((-1, 0), (1, 0), P)");
+    one(&mut c, "f(x) := 10000000x + x^2");
+    let made = input(&mut c, "Skjæring(f, k)");
+    let ys: Vec<f64> = made.iter().map(|id| point(&c, *id).y).collect();
+    assert_eq!(ys.len(), 2, "{ys:?}");
+    assert!(ys[0] < -1.0 && ys[1] > 1.0, "{ys:?}");
+}

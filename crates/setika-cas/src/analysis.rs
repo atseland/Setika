@@ -13,6 +13,7 @@ use crate::error::{CasError, Result, invalid, unsupported};
 use crate::node::{self, Node};
 use crate::numeric::{self, Fun};
 use crate::placeholder;
+use crate::precise;
 use crate::simplify::{self, simplify};
 use crate::solve::{self, Domain, Root};
 use crate::upoly::UPoly;
@@ -334,8 +335,8 @@ fn distinct(roots: Vec<Root>) -> Vec<Root> {
     out
 }
 
-/// De eksakte nullpunktene i `range` når de svarer til de numeriske `roots` ett for ett; ellers
-/// beholdes de numeriske. Det numeriske søket i intervallet er fasiten for hvor mange det er. Et
+/// De eksakte nullpunktene i `range` når de svarer til de numeriske `roots` ett for ett (eller
+/// flere ligger tettere enn søket skiller); ellers beholdes de numeriske. Det numeriske søket i intervallet er fasiten for hvor mange det er. Et
 /// eksakt punkt i en ende av intervallet kan det numeriske søket ha gått glipp av (`sin(2π)` er
 /// ikke null i flyttall).
 fn exact_in_range(
@@ -369,12 +370,15 @@ fn exact_in_range(
     let close = |v: f64, w: f64| (v - w).abs() <= 1e-6 * w.abs().max(1.0);
     let mut numeric_left = found.iter().peekable();
     let mut matched = 0;
+    let mut last = None;
     for (v, _) in &exact {
         match numeric_left.peek() {
             Some(w) if close(*v, **w) => {
-                numeric_left.next();
+                last = numeric_left.next().copied();
                 matched += 1;
             }
+            // Søket ser ett nullpunkt der to eksakte ligger tettere enn presisjonen i det (#209).
+            _ if last.is_some_and(|w| close(*v, w)) => {}
             _ if edge(*v) => {}
             _ => return Ok(()),
         }
@@ -404,6 +408,35 @@ fn zeros_in_range(
         crate::budget::set_caveat(crate::budget::peek_caveat().or(searched));
     }
     Ok(roots)
+}
+
+/// Fortegnet til `d` mellom to eksakte røtter som ligger så tett at flyttall der bare gir støy
+/// (#209): regnet eksakt i en brøk midt mellom dem. Det ytre `None` betyr at røttene ikke ligger
+/// tett, og flyttallene avgjør. Kan fortegnet ikke avgjøres, er det indre `None`, og svaret er ikke
+/// vist komplett.
+fn sign_between(d: &Node, var: &str, a: &Root, b: &Root) -> Option<Option<bool>> {
+    let (x, y) = (numeric::value(&a.value)?, numeric::value(&b.value)?);
+    if !(a.exact && b.exact) || (y - x).abs() > 1e-5 * x.abs().max(1.0) {
+        return None;
+    }
+    let sign = || {
+        let (p, q) = (precise::evaluate(&a.value), precise::evaluate(&b.value));
+        let (p, q) = match (p, q) {
+            (Some(p), Some(q)) => (p, q),
+            // Vinkler og logaritmer: flyttallene holder når avstanden er stor mot avrundingen.
+            _ if (y - x).abs() > 1e-12 * x.abs().max(1.0) => {
+                (BigRational::from_float(x)?, BigRational::from_float(y)?)
+            }
+            _ => return None,
+        };
+        let middle = node::num((p + q) / BigRational::from_integer(2.into()));
+        simplify::sign_proven(&simplify(&d.subs(var, &middle)).ok()?)
+    };
+    let positive = sign().filter(|s| *s != 0).map(|s| s > 0);
+    if positive.is_none() {
+        crate::budget::mark_searched();
+    }
+    Some(positive)
 }
 
 /// Punktene der den deriverte av orden `order` er null eller ikke finnes, med fortegnet på hver
@@ -436,17 +469,15 @@ fn scan(
     let value = |r: &Root| numeric::value(&r.value).unwrap_or(f64::INFINITY);
     roots.sort_by(|a, b| value(a).total_cmp(&value(b)));
     // Eksakte røtter er bare like når verdiene er like: `x^3/3 - 0.00000025x^2` har ekstremalpunkter
-    // i 0 og 5·10⁻⁷ (E45). Numeriske røtter slås sammen innenfor søkets presisjon.
-    roots.dedup_by(|a, b| {
-        let tolerance = if a.exact && b.exact { 1e-12 } else { 1e-6 };
-        (value(a) - value(b)).abs() <= tolerance * value(b).abs().max(1.0)
-    });
+    // i 0 og 5·10⁻⁷ (E45), og `x^3/3 - x^2/(2·10^13)` i 0 og 5·10⁻¹⁴ (#209). Numeriske røtter slås
+    // sammen innenfor søkets presisjon.
+    roots.dedup_by(|a, b| solve::same_root(a, b));
     let mut values: Vec<f64> = roots.iter().filter_map(|r| numeric::value(&r.value)).collect();
     let ends = range.filter(|_| inside).map(|(a, b)| [a, b]);
     values.extend(ends.into_iter().flatten());
     let near = |a: f64, b: f64| (a - b).abs() <= 1e-9 * b.abs().max(1.0);
     let mut found = Vec::new();
-    for r in &roots {
+    for (i, r) in roots.iter().enumerate() {
         let Some(at) = numeric::value(&r.value) else { continue };
         if ends.is_some_and(|e| e.iter().any(|x| near(at, *x))) {
             continue;
@@ -456,6 +487,10 @@ fn scan(
             continue;
         }
         let (left, right) = sides(&d, var, at, &values)?;
+        let left =
+            i.checked_sub(1).and_then(|j| sign_between(&d, var, &roots[j], r)).unwrap_or(left);
+        let right =
+            roots.get(i + 1).and_then(|next| sign_between(&d, var, r, next)).unwrap_or(right);
 
         let here = |k: &&Kink| numeric::value(&k.root.value).is_some_and(|v| near(at, v));
         found.push(Critical {

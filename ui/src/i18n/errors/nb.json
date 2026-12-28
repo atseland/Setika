@@ -531,6 +531,7 @@
   "error.list.required": "Her må det stå en liste.",
   "error.list.zeroStep": "Steget kan ikke være null.",
   "error.list.sortable": "Bare en liste med tall eller en med punkter kan sorteres.",
+  "error.list.orderUndecided": "Setika kan ikke avgjøre hvilket av to nesten like tall som er størst, så rekkefølgen er uviss. Forenkle tallene, eller skriv dem med desimaler.",
   "error.list.filterForm": "Skriv vilkåret med x, eller oppgi variabelen: Filtrer(l; k > 2, k).",
   "error.list.takeForm": "Skriv Del(liste; antall) eller Del(liste; fra, til).",
   "error.list.tooFew": "Listen har for få tall til dette.",

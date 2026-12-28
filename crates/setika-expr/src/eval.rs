@@ -131,8 +131,9 @@ pub fn eval_f64(expr: &Expr, env: &dyn Env) -> Result<f64, EvalError> {
                 BinaryOp::Sub => a - b,
                 BinaryOp::Mul => a * b,
                 BinaryOp::Cross => return Err(EvalError::Cross),
-                // Eksakte brøker med hundrevis av siffer: hver side flyter over for seg.
-                BinaryOp::Div if a.is_infinite() || b.is_infinite() => {
+                // Eksakte brøker med hundrevis av siffer: hver side flyter over for seg. Heltall over
+                // 2^53 er heller ikke nøyaktige hver for seg: `9999999999999999/10^16` ble 1 (#207).
+                BinaryOp::Div if a.abs().max(b.abs()) > 9_007_199_254_740_992.0 => {
                     integer_quotient(lhs, rhs).unwrap_or(a / b)
                 }
                 BinaryOp::Div => a / b,

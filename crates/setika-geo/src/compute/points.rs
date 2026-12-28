@@ -72,7 +72,33 @@ pub(super) fn intersection(
     b: ObjectId,
     index: usize,
 ) -> Option<GeoValue> {
-    Some(GeoValue::Point(curves::intersect(value_of(state, a)?, value_of(state, b)?, index)?))
+    let point = curves::intersect(value_of(state, a)?, value_of(state, b)?, index)?;
+    Some(GeoValue::Point(refined(state, [a, b], point).unwrap_or(point)))
+}
+
+/// Møtes en linje og et kjeglesnitt i en svært spiss vinkel (nær asymptoten til en hyperbel), er
+/// punktet dårlig betinget, og flyttallene er feil i tredje desimal (#7). Da regnes det på nytt fra
+/// likningene slik de er skrevet. `None` når flyttallene holder, eller likningene ikke er skrevet.
+fn refined(state: &State, [a, b]: [ObjectId; 2], p: Point2) -> Option<Point2> {
+    let (conic, line) = match (value_of(state, a)?, value_of(state, b)?) {
+        (GeoValue::Conic(c), other) | (other, GeoValue::Conic(c)) => (c, other.as_linear()?),
+        _ => return None,
+    };
+    let normal = crate::conic::gradient(&conic.q, p);
+    if normal.dot(line.dir).abs() > 1e-3 * normal.norm() * line.dir.norm() {
+        return None;
+    }
+    let lookup = crate::symbolic::StateLookup(state);
+    let equation = |id| {
+        let curve = state.get(id).ok()?;
+        let written = curve
+            .effective_expr()
+            .and_then(|e| graph::zero_side(&crate::symbolic::expand(e, &lookup).ok()?));
+        written.or_else(|| graph::exact_conic_equation(state, curve))
+    };
+    let (x, y) = setika_cas::refine_crossing([&equation(a)?, &equation(b)?], (p.x, p.y))?;
+    let (moved, scale) = ((x - p.x).hypot(y - p.y), 1.0 + p.norm());
+    (1e-12 * scale..=1e-3 * scale).contains(&moved).then(|| Point2::new(x, y))
 }
 
 pub(super) fn midpoint_kind(state: &State, a: ObjectId, b: ObjectId) -> Result<K, GeoError> {

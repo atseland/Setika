@@ -25,6 +25,18 @@ use std::collections::{BTreeMap, BTreeSet};
 /// Gjeldende siffer i verdien en avrundet rad gir videre til `$n` og definisjoner (E35 (1)).
 const PASSED_DIGITS: u8 = 15;
 
+/// [`PASSED_DIGITS`], eller så mange siffer som det lengste desimaltallet i `written` har.
+fn passed_digits(written: &Expr) -> u8 {
+    let own = match written {
+        Expr::Number(Number::Decimal { text, .. }) => {
+            let digits = text.trim_start_matches(['-', '0', '.']);
+            u8::try_from(digits.bytes().filter(u8::is_ascii_digit).count()).unwrap_or(u8::MAX)
+        }
+        _ => 0,
+    };
+    written.children().into_iter().map(passed_digits).fold(own.max(PASSED_DIGITS), u8::max)
+}
+
 thread_local! {
     /// Er raden som regnes nå, skrevet av eleven uten `$n` ([`as_typed`])?
     static TYPED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -835,13 +847,14 @@ fn run_rounded(
                 })
                 && !result::digits_lost(&result);
             // E35 (1): radene under regner videre med det eksakte svaret med 15 gjeldende siffer,
-            // ikke med de ti som vises; de får `≈` fordi verdien fortsatt er et desimaltall.
+            // ikke med de ti som vises; de får `≈` fordi verdien fortsatt er et desimaltall. Har
+            // eleven skrevet et tall med flere siffer, følger alle med (#207): `f(x)` under skal
+            // være den samme funksjonen som figuren tegner.
             let passed = carried
                 .or_else(|| {
-                    exact_answer
-                        .as_ref()
-                        .filter(|_| mode == CasMode::Exact && rounded)
-                        .and_then(|exact| setika_cas::decimalize(exact, PASSED_DIGITS).ok())
+                    exact_answer.as_ref().filter(|_| mode == CasMode::Exact && rounded).and_then(
+                        |exact| setika_cas::decimalize(exact, passed_digits(&written)).ok(),
+                    )
                 })
                 .unwrap_or(result);
             // E85 (1): når forenklingen tok bort et krav, regner en definisjon videre med uttrykket

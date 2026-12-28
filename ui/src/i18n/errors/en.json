@@ -531,6 +531,7 @@
   "error.list.required": "A list is required here.",
   "error.list.zeroStep": "The step cannot be zero.",
   "error.list.sortable": "Only a list of numbers or a list of points can be sorted.",
+  "error.list.orderUndecided": "Setika cannot decide which of two almost equal numbers is larger, so the order is uncertain. Simplify the numbers, or write them as decimals.",
   "error.list.filterForm": "Write the condition with x, or give the variable: Filter(l; k > 2, k).",
   "error.list.takeForm": "Write Take(list; count) or Take(list; from, to).",
   "error.list.tooFew": "The list has too few numbers for this.",
