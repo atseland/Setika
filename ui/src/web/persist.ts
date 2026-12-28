@@ -33,7 +33,10 @@ const RELOAD_WAIT_MS = 2000;
 const DB_NAME = "setika-web";
 const STORE = "copies";
 const TAB_KEY = "setika.tab";
-/** I `sessionStorage`: historikkens lengde og stien da siden sist ble forlatt. */
+/**
+ * I `sessionStorage` fra siden er forlatt til neste start: historikkens lengde og stien. Står den
+ * ikke, ble siden borte uten `pagehide` (krasj, eller lagt bort for å spare minne).
+ */
 const LEFT_KEY = "setika.left";
 const CLOSED_PREFIX = "setika.closed.";
 /**
@@ -295,7 +298,7 @@ const navigationType = () =>
 /** Er denne siden en omlasting (ikke en lukket fane åpnet igjen, eller navigert tilbake til)? */
 const reloaded = () => navigationType() === "reload";
 
-/** Husk hvor siden ble forlatt fra, til `sameAddressAgain`. */
+/** Husk at siden ble forlatt, og hvorfra, til neste start (`openTab`). */
 function leave() {
   try {
     sessionStorage.setItem(LEFT_KEY, `${history.length} ${location.pathname}`);
@@ -304,17 +307,52 @@ function leave() {
   }
 }
 
+/** Siden er startet eller hentet fram igjen: glem at den ble forlatt. */
+function returned() {
+  try {
+    sessionStorage.removeItem(LEFT_KEY);
+  } catch {
+    // Uten `sessionStorage` har fanen heller ingen id å finne igjen.
+  }
+}
+
+/**
+ * Ble siden borte uten å si fra? Safari legger siden i hurtigbufferen når eleven går til en annen
+ * side, og da står markøren fortsatt som «lever»; `LEFT_KEY` skiller det fra et krasj (#28).
+ */
+const crashed = (tab: string) =>
+  closedAt(tab) === null && sessionStorage.getItem(LEFT_KEY) === null;
+
+/**
+ * Stien til siden fanen viste rett før denne, når nettleseren sier det (Navigation API). `null` når
+ * den ikke gjør det: gammel nettleser, siden før lå på en annen opprinnelse, eller (Safari) samme
+ * adresse på nytt.
+ */
+function cameFrom(): string | null {
+  const { navigation } = globalThis as {
+    navigation?: { activation?: { from?: { url?: string | null } | null } | null };
+  };
+  const url = navigation?.activation?.from?.url;
+  return url ? new URL(url).pathname : null;
+}
+
 /**
  * Er samme adresse lastet på nytt i fanen uten å være en omlasting? Safe Exam Browser laster med
  * `load(url)` (Reload og Cmd+R), og Enter i adressefeltet gjør det samme; nettleseren melder
- * `navigate`. Kravene: siden ble forlatt nettopp (markøren er fersk) fra denne stien, og historikken
- * har høyst fått ett innslag til. Går eleven til en annen side og tilbake, har den fått to.
+ * `navigate`. Kravene: siden ble forlatt nettopp (markøren er fersk) fra denne stien, fanen kom ikke
+ * fra en annen side, og historikken har høyst fått ett innslag til. Går eleven til en annen side og
+ * tilbake, har den oftest fått to. Lengden alene er ikke nok: har eleven gått tilbake i
+ * historikken, kappes innslagene foran, og lengden kan stå stille. Er signalene tvetydige, beholdes
+ * kopien.
  */
 function sameAddressAgain(tab: string): boolean {
   if (navigationType() !== "navigate" || closedForGood(tab)) return false;
   try {
     const [length, path] = (sessionStorage.getItem(LEFT_KEY) ?? "").split(" ");
-    return path === location.pathname && history.length - Number(length) <= 1;
+    if (path !== location.pathname) return false;
+    const from = cameFrom();
+    if (from !== null && from !== path) return false;
+    return history.length - Number(length) <= 1;
   } catch {
     return false;
   }
@@ -326,8 +364,8 @@ const discarded = () => (document as Document & { wasDiscarded?: boolean }).wasD
 /**
  * Finn denne fanens id og kopier, og de forlatte kopiene. Samme fane (id-en i `sessionStorage`, og
  * låsen ledig) tar sine egne kopier tilbake: etter en omlasting, et krasj, eller når nettleseren
- * hadde lagt den bort. Har den markøren uten å være noen av delene, er den lukket og åpnet igjen, og
- * kopiene slettes. Ellers (ny fane, duplisert fane) får fanen en ny id. Avvises når lageret eller
+ * hadde lagt den bort. Ble den forlatt uten at noe av det gjelder, er den lukket og åpnet igjen, eller
+ * eleven har vært på en annen side, og kopiene slettes. Ellers (ny fane, duplisert fane) får fanen en ny id. Avvises når lageret eller
  * markøren ikke kan brukes: da huskes ingenting.
  */
 export async function openTab(profile: string | null = null): Promise<Opened> {
@@ -338,7 +376,7 @@ export async function openTab(profile: string | null = null): Promise<Opened> {
   if (tab !== null) {
     release = await hold(tab, RELOAD_WAIT_MS);
     if (release) {
-      if (closedAt(tab) === null || reloaded() || discarded() || sameAddressAgain(tab)) {
+      if (crashed(tab) || reloaded() || discarded() || sameAddressAgain(tab)) {
         resumed = await read(tab);
         unhide(tab);
         if (stale(tab)) {
@@ -367,6 +405,7 @@ export async function openTab(profile: string | null = null): Promise<Opened> {
   // Uten markør ville en lukking sett ut som et krasj, og lukket arbeid blitt tilbudt neste elev.
   if (!mark(tab, false)) throw new Error("tab-marker-unwritable");
   rememberTab(tab);
+  returned();
   const mine = tab;
   // Siden går bort: sett markøren (synkront). Går ikke det, slettes kopien, så langt nettleseren
   // rekker. Kommer siden tilbake fra hurtigbufferen, lever den igjen.
@@ -376,7 +415,9 @@ export async function openTab(profile: string | null = null): Promise<Opened> {
     if (!event.persisted && !mark(mine, true)) void remove(keysOf(mine)).catch(console.warn);
   });
   addEventListener("pageshow", (event) => {
-    if (event.persisted) mark(mine, false);
+    if (!event.persisted) return;
+    mark(mine, false);
+    returned();
   });
   const { orphans: found, removed } = await sweep(mine);
   setInterval(() => void sweepClosed(mine).catch(console.warn), SWEEP_EVERY_MS);

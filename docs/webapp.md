@@ -168,7 +168,7 @@ ligger fortsatt i `localStorage` (gjelder alle faner).
 | IndexedDB `setika-web`, lager `copies` | Kopien (`<id>`), og kopien en ny motor ikke fikk bygd opp (`<id>/rescue`, `RescueDialog`). |
 | Web Lock `setika-tab-<id>` | Holdes så lenge siden lever. Viser om en fane er i live; slippes av nettleseren ved lukking og krasj. En duplisert fane arver `sessionStorage`, ser at låsen er tatt og får ny id. |
 | `localStorage` `setika.closed.<id>` | Skrives som nuller ved oppstart (lever) og får tidspunktet synkront i `pagehide` (ikke ved `persisted`); `pageshow` nullstiller. Like lange verdier, så den får plass også i et fullt lager. Skiller lukking og omlasting fra krasj. |
-| `sessionStorage` `setika.left` | Historikkens lengde og stien da siden sist ble forlatt (se «Samme adresse på nytt»). |
+| `sessionStorage` `setika.left` | Historikkens lengde og stien da siden sist ble forlatt, skrevet i `pagehide` (også ved `persisted`) og fjernet ved start og `pageshow`. Skiller en forlatt side fra et krasj når Safari har lagt siden i hurtigbufferen og `setika.closed.<id>` fortsatt sier «lever» (#28). |
 | `localStorage` `setika.hidden.<nøkkel>` | Kopien er gjenopprettet eller forkastet i en annen fane: den tilbys ikke mer. Verdien er kopiens `savedAt`, så en nyere kopi tilbys igjen. Fanen som eier kopien, fjerner merket når den tar den tilbake. |
 
 *Valget:* IndexedDB alene har ingen fanebinding. `sessionStorage` alene har fanebindingen, men
@@ -178,19 +178,23 @@ brukeren ba om: id per fane, plass nok (IndexedDB tar binære data uten omkoding
 annen fane kan tilby etter krasj.
 
 **Hver start (`openTab`):** har fanen en id i `sessionStorage`, venter siden inntil 2 s på låsen. Får
-den den, beholder fanen id-en og tar kopiene tilbake uten dialog når siden ikke har markør (den sa aldri
-fra at den ble forlatt: krasj, eller en fane nettleseren la bort), ved omlasting (navigasjonstypen
+den den, beholder fanen id-en og tar kopiene tilbake uten dialog når siden aldri sa fra at den ble
+forlatt (verken `setika.closed.<id>` eller `setika.left`: krasj, eller en fane nettleseren la bort), ved omlasting (navigasjonstypen
 `reload`), når `document.wasDiscarded` er sann, og når samme adresse lastes på nytt i fanen (under).
-Ellers (lukket fane åpnet igjen, navigert bort og tilbake) slettes kopiene, og ingenting vises. Uten
+Ellers (lukket fane åpnet igjen, navigert bort og tilbake) slettes kopiene, og ingenting vises. Går
+eleven så helt tilbake til den gamle siden og den står i hurtigbufferen, skriver den kopien sin igjen. Uten
 id, eller når en annen side holder låsen (duplisert fane), lages ny id.
 
 **Samme adresse på nytt (`sameAddressAgain`, forslag):** Safe Exam Browsers omlasting er `load(url)`,
 og det Enter i adressefeltet gjør, er det samme: nettleseren melder `navigate`, ikke `reload`, og før
-ville kopien da blitt slettet. Den tas tilbake når markøren er fersk (under 60 s), stien er den samme, og
-historikken har høyst fått ett innslag til siden siden ble forlatt (`sessionStorage` `setika.left`,
-skrevet i `pagehide`). Går eleven til en annen side og tilbake, har den fått to. En lukket fane som
-åpnes igjen innen 60 s *og* melder `navigate` (ikke `back_forward`), får arbeidet tilbake; det er ikke
-prøvd hva de ekte nettleserne melder.
+ville kopien da blitt slettet. Den tas tilbake når markøren er fersk (under 60 s), stien er den samme,
+fanen ikke kom fra en annen side (`navigation.activation.from`), og historikken har høyst fått ett innslag
+til siden siden ble forlatt (`sessionStorage` `setika.left`, skrevet i `pagehide`). Går eleven til en annen
+side og tilbake, har den oftest fått to, men etter «tilbake» i historikken kappes innslagene foran, og da kan
+lengden stå stille. Safari og Firefox oppgir ikke siden før når den lå på en annen opprinnelse (målt i ekte
+Safari og Firefox); står lengden også stille, er det tvetydig, og kopien beholdes. En lukket fane som åpnes
+igjen innen 60 s *og* melder `navigate` (ikke `back_forward`), får arbeidet tilbake; det er ikke prøvd hva de
+ekte nettleserne melder.
 
 **Kopier fra faner uten lås og uten markør** er *forlatte*: fanen har krasjet, eller nettleseren har
 lagt den bort for å spare minne (Memory Saver), og da kan eleven fortsatt ha den åpen. Derfor sletter

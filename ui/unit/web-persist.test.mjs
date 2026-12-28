@@ -61,13 +61,15 @@ afterEach(() => {
 
 /**
  * Last siden i en fane: `session` er fanens sessionStorage, `type` hvordan siden ble nådd og
- * `length` historikkens lengde.
+ * `length` historikkens lengde. `from` er adressen fanen kom fra (Navigation API): `undefined` når
+ * nettleseren mangler API-et, `null` når den ikke sier det.
  */
 async function load({
   session = storage(),
   type = "navigate",
   wasDiscarded = false,
   length = 1,
+  from,
   opener = false,
   name = "",
   profile = null,
@@ -78,6 +80,10 @@ async function load({
   vi.stubGlobal("sessionStorage", session);
   vi.stubGlobal("history", { length });
   vi.stubGlobal("location", { pathname: "/" });
+  vi.stubGlobal(
+    "navigation",
+    from === undefined ? undefined : { activation: { from: from && { url: from } } },
+  );
   vi.stubGlobal("document", { wasDiscarded });
   const window = { opener: opener ? {} : null, name };
   vi.stubGlobal("window", window);
@@ -99,6 +105,13 @@ async function load({
     session,
     window,
     crash,
+    /** Siden legges i hurtigbufferen (Safari): ingen markør, og låsen slippes. */
+    cache: async () => {
+      listeners.pagehide({ persisted: true });
+      await crash();
+    },
+    /** Siden hentes fram fra hurtigbufferen. */
+    show: () => listeners.pageshow({ persisted: true }),
     /** Fanen lukkes eller forlates: `pagehide`, så er siden borte. */
     close: async () => {
       listeners.pagehide({ persisted: false });
@@ -206,6 +219,46 @@ describe("lukket fane og omlasting", () => {
     const again = await load({ session: first.session, length: 3 });
     assert.deepEqual(again.resumed, []);
     assert.deepEqual(await titles(), []);
+  });
+
+  // Etter «tilbake» kapper nettleseren historikken foran, så lengden kan stå stille (#28).
+  it("kom fanen fra en annen side, slettes kopien også når historikken ikke har vokst", async () => {
+    const first = await working("a");
+    await first.close();
+    const again = await load({ session: first.session, from: "http://x.test/annen" });
+    assert.deepEqual(again.resumed, []);
+    assert.deepEqual(await titles(), []);
+  });
+
+  // Safari legger siden i hurtigbufferen, og da står markøren som «lever» (#28).
+  it("en side i hurtigbufferen er forlatt, ikke krasjet", async () => {
+    for (const how of [{ from: "http://x.test/annen" }, { from: null, length: 3 }]) {
+      const first = await working("a");
+      await first.cache();
+      const again = await load({ session: first.session, ...how });
+      assert.deepEqual(again.resumed, []);
+      assert.deepEqual(await titles(), []);
+      await again.close();
+    }
+  });
+
+  it("krasjer siden etter at den kom tilbake fra hurtigbufferen, beholdes kopien", async () => {
+    const first = await working("a");
+    await first.cache();
+    first.show();
+    await first.crash();
+    const again = await load({ session: first.session, length: 3 });
+    assert.equal(again.resumed.length, 1);
+  });
+
+  it("kom fanen fra samme side, eller sier nettleseren det ikke, beholdes kopien", async () => {
+    for (const from of ["http://x.test/", "http://x.test/#a", null]) {
+      const first = await working("a");
+      await first.close();
+      const again = await load({ session: first.session, from });
+      assert.equal(again.resumed.length, 1, String(from));
+      await again.close();
+    }
   });
 
   // H8: SEB tømmer sessionStorage, men ikke IndexedDB, mellom to elever.
