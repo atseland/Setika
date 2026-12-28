@@ -256,6 +256,107 @@ describe("inntasting i CAS-feltet", () => {
     assert.equal(await inRow(2), "2+2");
   });
 
+  /** Skriv tegn til slutt i rad `row` uten Enter. */
+  const writeIn = async (row, keys) => {
+    await t.casFocus(row);
+    await t.page.keyboard.press("End");
+    await t.page.keyboard.type(keys);
+    await t.idle();
+  };
+  const deleteButton = (row) =>
+    t.page.getByRole("button", { name: `Slett rad ${row}`, exact: true });
+
+  it("sletting av en rad tar bare med seg den raden, ikke det eleven har skrevet i de andre (#216)", async () => {
+    for (const text of ["1+1", "2+2", "4+4"]) await t.type(text);
+    await writeIn(1, "9");
+    await writeIn(2, "3");
+    // Skrevet, men uten mening for motoren: teksten finnes bare som LaTeX i feltet.
+    await writeIn(3, "+");
+    await t.page.evaluate(() => document.activeElement.insert("\\overline{7}"));
+    await t.idle();
+    const broken = await t.page.evaluate(() => document.activeElement.value);
+    await writeIn(4, "7+7");
+    await deleteButton(1).click();
+    await t.until(async () => (await inputs()).length === 2, "raden er slettet");
+    assert.deepEqual([await inRow(1), await inRow(3)], ["2+23", "7+7"]);
+    await t.casFocus(2);
+    await t.idle();
+    assert.equal(await t.page.evaluate(() => document.activeElement.value), broken);
+    // Angre: raden kommer tilbake uten det forkastede, og resten følger med igjen.
+    await t.page
+      .getByRole("button", { name: /^Angre/ })
+      .first()
+      .click();
+    await t.until(async () => (await inputs()).length === 3, "angret");
+    assert.deepEqual([await inRow(1), await inRow(2), await inRow(4)], ["1+1", "2+23", "7+7"]);
+    // Raden med utkastet, og så feltet nederst: Enter regner det som sto der.
+    await deleteButton(2).click();
+    await t.until(async () => (await inputs()).length === 2, "slettet igjen");
+    assert.equal(await inRow(3), "7+7");
+    await t.casFocus(3);
+    await t.page.keyboard.press("Enter");
+    await t.until(async () => (await inputs()).length === 3, "feltet nederst regnes");
+    assert.deepEqual(await inputs(), ["1+1", "4+4", "7+7"]);
+    assert.equal(await inRow(4), "");
+  });
+
+  it("sletting av to like rader og av en rad med andre rader på flytter utkastene riktig (#216)", async () => {
+    for (const text of ["5", "5", "A = (1, 2)", "6+6", "s = Linje(A, (3, 4))", "8+8"])
+      await t.type(text);
+    await writeIn(2, "1");
+    await writeIn(4, "2");
+    await writeIn(6, "3");
+    await writeIn(7, "7");
+    // To slettinger rett etter hverandre: den andre går først når den første er vist.
+    await deleteButton(1).click();
+    await t.until(async () => (await inputs()).length === 5, "den første");
+    assert.deepEqual([await inRow(1), await inRow(3), await inRow(6)], ["51", "6+62", "7"]);
+    await deleteButton(2).click();
+    await t.until(async () => (await inputs()).length === 3, "punktet og det som bygget på det");
+    assert.deepEqual(
+      [await inRow(1), await inRow(2), await inRow(3), await inRow(4)],
+      ["51", "6+62", "8+83", "7"],
+    );
+    await t.page
+      .getByRole("button", { name: /^Angre/ })
+      .first()
+      .click();
+    await t.until(async () => (await inputs()).length === 5, "angret");
+    assert.deepEqual(
+      [await inRow(1), await inRow(3), await inRow(5), await inRow(6)],
+      ["51", "6+62", "8+83", "7"],
+    );
+  });
+
+  it("feilet sletting, og sletting mens teksten gjøres om, mister ingenting (#216)", {
+    skip: webSkip("holder igjen kallet til testserveren"),
+  }, async () => {
+    for (const text of ["1+1", "2+2"]) await t.type(text);
+    await writeIn(3, "7+7");
+    await t.casFocus(2);
+    await t.page.keyboard.press("End");
+    await t.idle();
+    await holdFirst(async (first) => {
+      await t.page.keyboard.press("3");
+      await first;
+      await deleteButton(1).click();
+    });
+    await t.until(async () => (await inputs()).length === 1, "raden er slettet");
+    assert.deepEqual([await inRow(1), await inRow(2)], ["2+23", "7+7"]);
+    const refuse = async (route) => {
+      const { command } = JSON.parse(route.request().postData() ?? "{}");
+      if (command === "cas_delete") await route.abort();
+      else await route.fallback();
+    };
+    await t.page.route("**/rpc", refuse);
+    await deleteButton(1).click();
+    await t.idle();
+    await t.page.unroute("**/rpc", refuse);
+    t.errors.length = 0;
+    assert.deepEqual([await inRow(1), await inRow(2)], ["2+23", "7+7"]);
+    assert.deepEqual(await inputs(), ["2+2"]);
+  });
+
   it("en parentes lukkes med markøren mellom, og ) går forbi den (#47)", async () => {
     await t.casOpen();
     for (const [keys, want] of [

@@ -130,6 +130,7 @@ export default function MathField(props: {
   function resume(element: CasMathField, value: string): boolean {
     const last = typed.last();
     if (!last || (last.text ?? last.before) !== value) return false;
+    ++version;
     forgetHop(element);
     shown = value;
     element.text = value;
@@ -395,9 +396,12 @@ export default function MathField(props: {
     },
   );
   createEffect(
-    () => ({ element: field(), value: props.value }),
+    () => ({ element: field(), value: props.value, row: props.row }),
     ({ element, value }) => {
-      if (!element || value === shown) return;
+      if (!element) return;
+      // Samme tekst er samme innhold bare når det er det samme skrevne: LaTeX som ikke er gjort om
+      // ennå, eller ikke kan leses, hører til raden den ble skrevet på.
+      if (value === shown && (!showing || !props.typed || typed.last() === showing)) return;
       // Teksten til det feltet viser, ble klar hos feltet raden hadde før.
       if (showing && showing.text === value) {
         shown = value;

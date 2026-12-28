@@ -21,7 +21,7 @@ export {
 } from "./content";
 export { fail } from "./fail";
 export { drawingHeld, holdDrawing, releaseDrawing } from "./held";
-export { calmRevision, followTasks, refresh, showShelves } from "./snapshot";
+export { beforeRows, calmRevision, followTasks, refresh, showShelves } from "./snapshot";
 export { change, latest } from "./change";
 export { dragSender, newGesture, release } from "./drag";
 export { pause, pauseAll, play, playing, stopAnimations } from "./animation";

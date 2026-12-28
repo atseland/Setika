@@ -1,6 +1,6 @@
 // Henter innholdet fra motoren og viser det: øyeblikksbildet flettes inn i `content.ts`.
 import { createEffect, createRoot, createSignal, untrack } from "solid-js";
-import { api, type CasRow, type ObjectDto } from "../backend/api";
+import { api, type CasRow, type ObjectDto, type SurfaceKind } from "../backend/api";
 import { call, logError } from "../backend/transport";
 import { coalescing } from "../backend/queue";
 import type { Shelves } from "../backend/customToolsApi";
@@ -37,6 +37,16 @@ const known = { objects: "", casRows: "", subtasks: "", tools: "" };
  */
 let shownObjects: ObjectDto[] = [];
 let shownRows: CasRow[] = [];
+
+/** Oppgaven og flaten radene i et øyeblikksbilde hører til. */
+export type RowsPlace = { task: number; surface: SurfaceKind };
+const rowWatchers = new Set<(rows: CasRow[], place: RowsPlace) => void>();
+/**
+ * `watch` får radene rett før de vises, i samme oppdatering: det som er knyttet til et radnummer
+ * (utkastene), må flytte seg sammen med radene, ellers viser feltene et øyeblikk en annen rads tekst.
+ */
+export const beforeRows = (watch: (rows: CasRow[], place: RowsPlace) => void) =>
+  void rowWatchers.add(watch);
 
 /** Vis en samling hentet utenom øyeblikksbildet; neste bilde sender den da på nytt. */
 export function showShelves(next: Shelves) {
@@ -97,6 +107,8 @@ function showLists(next: Snapshot) {
   if (next.objects.kind === "all") objectsNext = kept(shownObjects, objectsNext);
   if (next.casRows.kind === "all") rowsNext = kept(shownRows, rowsNext);
   if (objectsNext !== shownObjects) setObjects((shownObjects = objectsNext));
+  const place = { task: next.tasks.active, surface: next.document.surface };
+  rowWatchers.forEach((watch) => watch(rowsNext, place));
   if (rowsNext !== shownRows) setCasRows((shownRows = rowsNext));
   known.objects = next.objectsStamp;
   known.casRows = next.casStamp;
