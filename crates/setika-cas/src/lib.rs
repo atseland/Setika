@@ -446,6 +446,14 @@ pub fn exact_crossings(curves: [&Expr; 2]) -> Option<Vec<(f64, f64)>> {
     found.ok().flatten()
 }
 
+/// Koeffisientene `[x², xy, y², x, y, 1]` til et uttrykk av høyst andre grad i `x` og `y`, regnet i
+/// brøker med mange nok siffer til å skille en liten koeffisient fra null, også med røtter, `π` og
+/// `e` i tallene (#219). `None` når uttrykket ikke er slik.
+pub fn quadratic_coefficients(expr: &Expr) -> Option<[f64; 6]> {
+    let found = budget::run(&[expr], || Ok(precise::coefficients(&convert::from_expr(expr)?)));
+    found.ok().flatten()
+}
+
 /// Er `uttrykk = 0` samme kurve for de to uttrykkene, av høyst andre grad i `x` og `y`? Avgjort i
 /// eksakte brøker, med desimaltall slik de er skrevet. `None` når koeffisientene ikke er rasjonale.
 pub fn same_curve(curves: [&Expr; 2]) -> Option<bool> {

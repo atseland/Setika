@@ -391,14 +391,17 @@ fn intersect_near(a: &Conic, b: &Conic) -> Vec<Point2> {
 
 /// Stigende etter `x` og så `y`. Nesten like x regnes som like, så rekkefølgen ikke avgjøres av
 /// avrunding.
-pub(crate) fn sort(points: &mut [Point2]) {
-    points.sort_by(|p, q| {
-        if (p.x - q.x).abs() <= 1e-9 * (1.0 + p.x.abs()) {
-            p.y.total_cmp(&q.y)
-        } else {
-            p.x.total_cmp(&q.x)
-        }
-    });
+fn sort(points: &mut [Point2]) {
+    points.sort_by(order);
+}
+
+/// Rekkefølgen i [`sort`].
+pub(crate) fn order(p: &Point2, q: &Point2) -> std::cmp::Ordering {
+    if (p.x - q.x).abs() <= 1e-9 * (1.0 + p.x.abs()) {
+        p.y.total_cmp(&q.y)
+    } else {
+        p.x.total_cmp(&q.x)
+    }
 }
 
 fn proper(conic: &Conic) -> bool {

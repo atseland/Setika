@@ -261,6 +261,15 @@ pub(crate) fn crossings(curves: &[Node; 2]) -> Option<Vec<(f64, f64)>> {
         .collect()
 }
 
+/// Koeffisientene fra [`quadratic`] i flyttall.
+pub(crate) fn coefficients(node: &Node) -> Option<[f64; 6]> {
+    let mut out = [0.0; 6];
+    for (into, v) in out.iter_mut().zip(quadratic(node)?.0) {
+        *into = v.to_f64().filter(|v| v.is_finite())?;
+    }
+    Some(out)
+}
+
 /// Er de to likningene samme kurve av høyst andre grad? `None` når ikke begge har rasjonale
 /// koeffisienter, så det ikke er avgjort eksakt.
 pub(crate) fn same_curve(curves: &[Node; 2]) -> Option<bool> {

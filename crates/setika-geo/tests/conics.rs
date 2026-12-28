@@ -732,3 +732,46 @@ fn a_steep_graph_meets_an_ellipse_twice() {
         }
     }
 }
+
+/// #219: en koeffisient som forsvinner på tvers av likhetstegnet, er ikke null når den har en rot.
+#[test]
+fn a_root_does_not_vanish_across_the_equals_sign() {
+    let mut c = Construction::new();
+    for (equation, expected) in [
+        ("(10^15 + sqrt(2)) x = 10^15 x + y", std::f64::consts::SQRT_2),
+        ("(10^14 + sqrt(2)) x = 10^14 x + y", std::f64::consts::SQRT_2),
+        ("(10^17 + pi) x = 10^17 x + y", std::f64::consts::PI),
+        ("(10^15 + 3) x = 10^15 x + y", 3.0),
+        // Dette er bare avrunding: koeffisienten er null.
+        ("y + sqrt(2) x = sqrt(8)/2 x + 1", 1.0),
+        ("y + 0.1 sqrt(2) x + 0.2 sqrt(2) x = 0.3 sqrt(2) x + 1", 1.0),
+    ] {
+        let made = input(&mut c, &format!("Skjæring({equation}, x = 1)"));
+        let p = point(&c, made[0]);
+        assert!((p.y - expected).abs() < 1e-12 && (p.x - 1.0).abs() < 1e-12, "{equation}: {p:?}");
+    }
+    // Etter en redigering følger linjen den nye likningen.
+    let l = one(&mut c, "l: (10^15 + sqrt(2)) x = 10^15 x + y");
+    let made = input(&mut c, "Skjæring(l, x = 1)");
+    let expr = c.parse("(10^15 + sqrt(3)) x = 10^15 x + y").unwrap();
+    c.edit_input(l, expr).unwrap();
+    assert!((point(&c, made[0]).y - 3f64.sqrt()).abs() < 1e-12);
+    c.delete(l).unwrap();
+    assert!(c.get(made[0]).is_none());
+}
+
+/// #219: to møtepunkter tett ved origo har hver sine koordinater, også når origo ligger langt fra
+/// punktet de ordnes fra.
+#[test]
+fn two_crossings_close_to_the_origin_keep_their_coordinates() {
+    let mut c = Construction::new();
+    one(&mut c, "h: (x-1)^2+(y-1)^2 = 2+1/10^40");
+    one(&mut c, "k: (x+1)^2+(y+1)^2 = 2+1/10^40");
+    let at = 0.5f64.sqrt() * 1e-20;
+    for (call, side) in [("Skjæring(h, k, 1)", 1.0), ("Skjæring(h, k, 2)", -1.0)] {
+        let id = one(&mut c, call);
+        let p = point(&c, id);
+        let off = (p.x - side * at).abs().max((p.y + side * at).abs());
+        assert!(off < 1e-6 * at, "{call}: {p:?}");
+    }
+}

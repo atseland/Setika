@@ -68,8 +68,20 @@ impl Coefficient for Measured {
     }
 }
 
-/// Koeffisienten som eksakt brøk; `None` når den ikke kan regnes slik (`sqrt(2)`, `π`).
+/// Koeffisienten som eksakt brøk; `None` når den ikke kan regnes slik (`sqrt(2)`, `π`), eller
+/// tallene blir for store.
 type Exact = Option<BigRational>;
+
+/// Flest biter i teller og nevner. Uten en grense vokser nøstede potenser til appen låser seg.
+const MAX_BITS: u64 = 20_000;
+
+fn bits(r: &BigRational) -> u64 {
+    r.numer().bits().max(r.denom().bits())
+}
+
+fn bounded(r: BigRational) -> Exact {
+    (bits(&r) <= MAX_BITS).then_some(r)
+}
 
 impl Coefficient for Exact {
     fn number(v: i64) -> Self {
@@ -77,7 +89,7 @@ impl Coefficient for Exact {
     }
 
     fn add(self, other: Self) -> Self {
-        Some(self? + other?)
+        bounded(self? + other?)
     }
 
     fn negate(self) -> Self {
@@ -85,12 +97,12 @@ impl Coefficient for Exact {
     }
 
     fn multiply(&self, other: &Self) -> Self {
-        Some(self.as_ref()? * other.as_ref()?)
+        bounded(self.as_ref()? * other.as_ref()?)
     }
 
     fn divide(self, divisor: &Self) -> Self {
         let divisor = divisor.as_ref().filter(|d| !d.is_zero())?;
-        Some(self? / divisor)
+        bounded(self? / divisor)
     }
 }
 
@@ -180,6 +192,12 @@ impl Polynomial {
         self.0.0.get(&powers).map_or(0.0, |c| if c.drowned() { 0.0 } else { c.value })
     }
 
+    /// Forsvinner en koeffisient i leddene den er summen av, uten at brøkene kunne avgjøre om den
+    /// er null (`(10^15 + sqrt(2)) x − 10^15 x`)?
+    pub fn undecided(&self) -> bool {
+        self.0.0.values().any(Measured::drowned)
+    }
+
     /// Leddene med en koeffisient som er mer enn avrunding.
     pub fn terms(&self) -> impl Iterator<Item = (Powers, f64)> {
         self.0.0.keys().map(|p| (*p, self.coefficient(*p))).filter(|(_, v)| *v != 0.0)
@@ -234,7 +252,7 @@ impl Expansion<'_> {
     fn exact(&self, expr: &Expr) -> Exact {
         let go = |e: &Expr| self.exact(e);
         match expr {
-            Expr::Number(n) => n.to_rational(),
+            Expr::Number(n) => n.to_rational().and_then(bounded),
             Expr::Symbol(s) => {
                 let v = self.env.var(s)?;
                 let whole = v.fract() == 0.0 && v.abs() < 9_007_199_254_740_992.0;
@@ -250,7 +268,8 @@ impl Expansion<'_> {
                 BinaryOp::Pow => {
                     let (base, n) = (go(lhs)?, go(rhs).filter(BigRational::is_integer)?);
                     let n = n.to_i32().filter(|n| n.unsigned_abs() <= MAX_EXPONENT)?;
-                    (n >= 0 || !base.is_zero()).then(|| base.pow(n))
+                    let fits = bits(&base).saturating_mul(n.unsigned_abs().into()) <= MAX_BITS;
+                    (fits && (n >= 0 || !base.is_zero())).then(|| base.pow(n))
                 }
                 _ => None,
             },
@@ -354,6 +373,24 @@ mod tests {
             let p = expand(text, 12).unwrap();
             assert_eq!(p.coefficient([1, 0, 0]), expected, "{text}");
         }
+    }
+
+    /// #219: nøstede potenser har en grense, så regningen aldri låser appen. Da er det flyttallene
+    /// som står, og koeffisienten som forsvinner, er ikke avgjort.
+    #[test]
+    fn nested_powers_do_not_grow_without_bound() {
+        for text in [
+            "x - x + (((1.000000000001^1000)^1000)^1000) y",
+            "x - x + ((1.000000000001^1000)^1000) y",
+            "x - x + (((1.0001^1000 * 1.0001^1000) * 1.0001^1000)^100) y",
+        ] {
+            let started = std::time::Instant::now();
+            let p = expand(text, 12).unwrap();
+            assert!(started.elapsed().as_secs() < 2, "{text}");
+            assert_eq!(p.coefficient([1, 0, 0]), 0.0, "{text}");
+        }
+        assert!(expand("(10^15 + sqrt(2)) x - 10^15 x", 12).unwrap().undecided());
+        assert!(!expand("(10^15 + 1) x - 10^15 x", 12).unwrap().undecided());
     }
 
     #[test]

@@ -220,9 +220,9 @@ pub(crate) fn exact_crossings(state: &State, [a, b]: [ObjectId; 2]) -> Option<Ve
             (Some(p), Some(q)) => conic::shared_origin(&p, &q),
             _ => Point2::new(0.0, 0.0),
         };
-        points = points.into_iter().map(|p| p - origin).collect();
-        conic::sort(&mut points);
-        points = points.into_iter().map(|p| p + origin).collect();
+        // Punktene selv flyttes ikke: tett ved origo forsvinner de i flyttingen, og blir ett.
+        points
+            .sort_by(|p, q| conic::order(&(*p - origin), &(*q - origin)).then(conic::order(p, q)));
     }
     // Ved en berøring har begge plassene punktet i [`geom::linear_circle`] og
     // [`geom::circle_circle`]; med et kjeglesnitt står det bare i den første.

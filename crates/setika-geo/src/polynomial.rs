@@ -1,7 +1,7 @@
 //! Det geometrien leser ut av oppbygningen til et uttrykk uten den symbolske motoren: polynomgrad
 //! og koeffisienter. Linjer, plan, kjeglesnitt og grafsøk spør her.
 
-use setika_expr::polynomial::Expansion;
+use setika_expr::polynomial::{Expansion, Polynomial};
 use setika_expr::{BinaryOp, Env, Expr, UnaryOp};
 
 /// Hva en gradsjekk regner som polynom.
@@ -68,10 +68,17 @@ type Quadratic = [f64; 6];
 /// Koeffisientene til et uttrykk av høyst andre grad i `x` og `y`. De regnes ut ledd for ledd, så
 /// store konstantledd ikke spiser presisjonen i de andre.
 pub(crate) fn quadratic(expr: &Expr, env: &dyn Env) -> Option<Quadratic> {
+    settled(&expanded(expr, env)?)
+}
+
+fn expanded(expr: &Expr, env: &dyn Env) -> Option<Polynomial> {
     degree(expr, &CONIC)?;
     let constant = |e: &Expr| degree(e, &CONIC) == Some(0);
     let expansion = Expansion { variables: &["x", "y"], env, max_degree: 2, constant: &constant };
-    let p = expansion.polynomial(expr)?;
+    expansion.polynomial(expr)
+}
+
+fn settled(p: &Polynomial) -> Option<Quadratic> {
     // Andregradsleddene og de lineære leddene er uten avrundingsrester (`0.1 y² + 0.2 y² − 0.3 y²`),
     // så klassifiseringen kan regne en liten koeffisient som det eleven skrev (#103). En rest er
     // avrunding bare når den er noen få siffer av leddene den er summen av. Kan tallene regnes
@@ -103,6 +110,27 @@ pub(crate) fn linear(expr: &Expr, env: &dyn Env) -> Option<[f64; 3]> {
     (degree(expr, &LINE)? <= 1).then_some(())?;
     let [.., x, y, one] = quadratic(expr, env)?;
     Some([x, y, one])
+}
+
+/// Koeffisientene `[a, b, c]` i `a·x + b·y + c` for linjen `lhs = rhs`. Regnet som ett uttrykk, så
+/// ledd som opphever hverandre på tvers av likhetstegnet, blir null. Kan verken flyttallene eller
+/// brøkene avgjøre om de gjør det (`(10^15 + sqrt(2)) x = 10^15 x + y`), gjelder `precise`, og uten
+/// den differansen av sidene.
+pub(crate) fn line(
+    lhs: &Expr,
+    rhs: &Expr,
+    env: &dyn Env,
+    precise: impl FnOnce(&Expr) -> Option<Quadratic>,
+) -> Option<[f64; 3]> {
+    let whole = Expr::binary(BinaryOp::Sub, lhs.clone(), rhs.clone());
+    (degree(&whole, &LINE)? <= 1).then_some(())?;
+    let p = expanded(&whole, env)?;
+    let found = if p.undecided() { precise(&whole) } else { Some(settled(&p)?) };
+    if let Some([.., x, y, one]) = found {
+        return Some([x, y, one]);
+    }
+    let (l, r) = (linear(lhs, env)?, linear(rhs, env)?);
+    Some(std::array::from_fn(|i| l[i] - r[i]))
 }
 
 #[cfg(test)]

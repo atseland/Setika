@@ -22,7 +22,8 @@ pub(crate) use expr::{coefficients, is_conic_equation};
 pub use solve::polar;
 pub(crate) use solve::tangent;
 pub(crate) use solve::{
-    delicate, five_points, intersect_all, linear_conic, lone_touch, real_roots, shared_origin, sort,
+    delicate, five_points, intersect_all, linear_conic, lone_touch, order, real_roots,
+    shared_origin,
 };
 
 /// Relativ toleranse når en koeffisient regnes som null.
