@@ -803,10 +803,10 @@ function keyboardTests() {
     await announced(/^Rad 6: /);
     await t.casField(1).fill("f(x) := x + 7");
     await submit(t.casField(1));
-    await announced(/^Rad 1: f av x er lik x pluss 7 4 rader fikk nytt svar$/);
+    await announced(/^Rad 1: f av x er lik x pluss 7\. 4 rader fikk nytt svar$/);
     // Angre leser raden som ble endret, og så følgene.
     await t.page.getByRole("button", { name: "Angre", exact: true }).click();
-    await announced(/^Rad 1: f av x er lik x pluss 5 4 rader fikk nytt svar$/);
+    await announced(/^Rad 1: f av x er lik x pluss 5\. 4 rader fikk nytt svar$/);
   });
 
   // Sa pil opp ingenting (svaret gjentar inntastingen, V5), er raden likevel den sist leste, og et
@@ -911,7 +911,7 @@ function keyboardTests() {
     await saidAgain(/^Rad 1: .*sann$/, "rad 1 med svaret sann");
     await t.casField(2).fill("a := 5");
     await submit(t.casField(2));
-    await announced(/^Rad 2: a er lik 5 Rad 3: er lik 6$/);
+    await announced(/^Rad 2: a er lik 5\. Rad 3: er lik 6$/);
     // Pil opp fra feltet nederst gjør rad 3 til den sist leste.
     await t.casFocus(4);
     await press("ArrowUp");

@@ -55,6 +55,12 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 /** Teksten som står i flaten uten mellomrom til slutt, og tom når den står med. */
 let lastRead = "";
 
+/** Meldingene etter hverandre, med punktum mellom, så skjermleseren skiller dem (#222). */
+export const separate = (messages: string[]) =>
+  messages
+    .map((text, i) => (i < messages.length - 1 && !/[.!?…:]$/.test(text) ? `${text}.` : text))
+    .join(" ");
+
 /**
  * Les opp `message` høflig. Meldinger med samme `key` erstatter hverandre. En melding med `last`
  * leses etter de andre som kommer i samme pause, også de som kommer etter den (følgene av en
@@ -68,7 +74,7 @@ export function announce(message: string, key?: string, last = false) {
   clearTimeout(timer);
   timer = setTimeout(() => {
     const ordered = [...queued.filter((q) => !q.last), ...queued.filter((q) => q.last)];
-    const text = ordered.map((q) => q.message).join(" ");
+    const text = separate(ordered.map((q) => q.message));
     queued = [];
     // Samme tekst to ganger leses ikke opp uten at innholdet endres. Å tømme det er ikke nok: Edge
     // slår sammen endringene, og NVDA tier (#204). Et usynlig mellomrom til slutt skiller dem.
