@@ -1,6 +1,6 @@
 //! Verdien til et uttrykksobjekt, tolket etter typen objektet har.
 
-use setika_expr::{Expr, eval_f64};
+use setika_expr::{BinaryOp, Expr, eval_f64};
 
 use super::radians;
 use crate::conic;
@@ -13,9 +13,8 @@ use crate::{AngleValue, GeoValue, Line, ObjectKind};
 
 /// Linjen `lhs = rhs`, eller `None` når den degenererer (`0x = 1`).
 fn equation_line(lhs: &Expr, rhs: &Expr, env: &GeoEnv<'_>) -> Option<Line> {
-    let l = polynomial::linear(lhs, env)?;
-    let r = polynomial::linear(rhs, env)?;
-    let mut k = [l[0] - r[0], l[1] - r[1], l[2] - r[2]];
+    // Som ett uttrykk, så ledd som opphever hverandre på tvers av likhetstegnet, blir null.
+    let mut k = polynomial::linear(&Expr::binary(BinaryOp::Sub, lhs.clone(), rhs.clone()), env)?;
     // Retningen peker mot høyre, og oppover for loddrette linjer.
     if k[1] < 0.0 || (k[1] == 0.0 && k[0] > 0.0) {
         k = k.map(|v| -v);

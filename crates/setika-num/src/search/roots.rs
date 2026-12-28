@@ -136,7 +136,7 @@ fn close_pair(
 
 /// Roter nærmere hverandre enn dette (relativt) kontrolleres med [`tell_apart`]. Lenger fra
 /// hverandre er de alltid to.
-const NEAR: f64 = 1e-6;
+pub(super) const NEAR: f64 = 1e-6;
 
 /// Støyen i `f` rundt `x`: største avvik fra `f(x)` i noen punkter nær ved (flere avrundingsfeil
 /// enn endring). Er `f(x)` ikke større enn en femtedel av dette, sier verdien ingenting.
@@ -348,17 +348,31 @@ fn closest(f: &dyn Fn(f64) -> f64, mut roots: Vec<f64>) -> Vec<f64> {
     out
 }
 
-/// Fjerner røtter som ligger nærmere hverandre enn relativt `1e-6`. For røtter som bare er tall
-/// (polynomet); røtter fra et søk i en funksjon slås sammen av [`closest`], som ser på funksjonen.
-pub(super) fn dedupe(mut roots: Vec<f64>) -> Vec<f64> {
-    roots.retain(|r| r.is_finite());
-    roots.sort_by(f64::total_cmp);
-    roots.dedup_by(|a, b| (*a - *b).abs() <= NEAR * b.abs().max(1.0));
-    tidy(roots)
+/// [`tidy`], men en ørliten rot av en bratt funksjon er ikke 0 når `f(0)` klart ikke er null:
+/// `e^x − 2 − 10^14·x` er `−1` i 0 og har roten `−10^−14` (#178). Mellom 0 og roten skal `f` avta
+/// jevnt, så en verdi flyttallene ikke kan skille, teller ikke.
+fn tidy_for(f: &dyn Fn(f64) -> f64, roots: Vec<f64>) -> Vec<f64> {
+    let zero = f(0.0);
+    let real = |r: f64| {
+        zero.is_finite()
+            && zero.abs() > 1e-10
+            && [0.25, 0.5, 0.75, 1.0]
+                .into_iter()
+                .all(|k| (f(k * r) - (1.0 - k) * zero).abs() <= 0.1 * zero.abs())
+    };
+    let mut out = Vec::with_capacity(roots.len());
+    for r in roots {
+        match r != 0.0 && r.abs() < 1e-13 && real(r) {
+            true => out.push(r),
+            false => out.extend(tidy(vec![r])),
+        }
+    }
+    out.dedup();
+    out
 }
 
 /// Rydder bort avrundingsstøy i røttene.
-fn tidy(roots: Vec<f64>) -> Vec<f64> {
+pub(super) fn tidy(roots: Vec<f64>) -> Vec<f64> {
     roots
         .into_iter()
         .map(|r| {
@@ -469,7 +483,7 @@ fn sampled_roots(f: &dyn Fn(f64) -> f64, a: f64, b: f64, steps: usize, charge: C
             out.push(end);
         }
     }
-    tidy(closest(f, out))
+    tidy_for(f, closest(f, out))
 }
 
 /// Skifter `f` fortegn et sted langt forbi den ytterste kjente roten i retning `side`?
@@ -524,7 +538,7 @@ pub fn roots_global_around(
     }
     let mut out = Vec::new();
     scan_points(f, &points, charge, &mut out, false);
-    let mut out = tidy(closest(f, out));
+    let mut out = tidy_for(f, closest(f, out));
     // Ved uendelig mange røtter beholdes de nærmest origo.
     let truncated = out.len() > MAX_ROOTS;
     if truncated {

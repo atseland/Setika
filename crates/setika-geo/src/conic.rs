@@ -21,7 +21,9 @@ pub(crate) use define::{
 pub(crate) use expr::{coefficients, is_conic_equation};
 pub use solve::polar;
 pub(crate) use solve::tangent;
-pub(crate) use solve::{delicate, five_points, intersect_all, linear_conic, real_roots, sort};
+pub(crate) use solve::{
+    delicate, five_points, intersect_all, linear_conic, lone_touch, real_roots, shared_origin, sort,
+};
 
 /// Relativ toleranse når en koeffisient regnes som null.
 const ZERO: f64 = 1e-10;

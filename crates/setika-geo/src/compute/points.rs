@@ -75,9 +75,15 @@ pub(super) fn intersection(
     let (va, vb) = (value_of(state, a)?, value_of(state, b)?);
     let float = curves::intersect(va, vb, index);
     let point = match curves::exact_crossings(state, [a, b]) {
-        // Er flyttallet riktig, står det: en vanlig skjæring er den samme som før.
+        // Er flyttallet riktig, står det: en vanlig skjæring er den samme som før. Ligger et annet
+        // møtepunkt like nær, er det ikke riktig: `y = 1 - 1/10^40` møter enhetssirkelen i to
+        // punkter som begge er `(0, 1)` i flyttall (#219).
         Some(exact) => match (exact.get(index).copied().flatten(), float) {
-            (Some(p), Some(f)) if p.distance(f) <= 1e-12 * (1.0 + p.norm()) => f,
+            (Some(p), Some(f)) if p.distance(f) <= 1e-12 * (1.0 + p.norm()) => {
+                let others = exact.iter().enumerate().filter(|(i, _)| *i != index);
+                let clear = |q: Point2| p.distance(f) <= 1e-3 * p.distance(q);
+                if others.filter_map(|(_, q)| *q).all(clear) { f } else { p }
+            }
             (p, _) => p?,
         },
         None => float?,
