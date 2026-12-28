@@ -2,7 +2,7 @@
 // (#212). Den skal bare vises i felt; F5 og Ctrl+R (⌘R) laster heller ikke.
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { casSet, startApp } from "./app.mjs";
+import { assertWebviewVisible, casSet, startApp } from "./app.mjs";
 
 describe("webviewens høyreklikkmeny", () => {
   let app;
@@ -61,6 +61,7 @@ describe("webviewens høyreklikkmeny", () => {
 
   // Sist: eksamensmodus gir et nytt dokument og fullskjerm.
   it("viser den heller ikke i felt i eksamensmodus, der macOS har søk på nett og KI (#217)", async () => {
+    await assertWebviewVisible(b);
     const click = async (xpath) => {
       const found = await b.$(xpath);
       await found.waitForClickable({ timeout: 30_000 });

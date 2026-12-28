@@ -229,6 +229,7 @@ export async function startApp({
     pid = listenerPid(port, dir);
     if (!pid) throw new Error(`porten ${port} er ikke bundet av appen testen startet`);
     guard.remember(pid);
+    pids.set(browser, pid);
     if (size) await resizeWindow(browser, size);
   } catch (error) {
     if (browser) await cleanupWdioSession(browser).catch(() => {});
@@ -262,17 +263,27 @@ export async function startApp({
   };
 }
 
+/** Prosess-ID-en til appen bak hver WebDriver-økt. */
+const pids = new WeakMap();
+
 /**
- * Feiler tydelig når webviewen er skjult (låst eller sovende skjerm): da kjører ikke
- * requestAnimationFrame, WebGL tegner ikke, og et tomt 3D-lerret ville ellers sett ut som en appfeil.
+ * Feiler tydelig når webviewen er skjult: da kjører ikke requestAnimationFrame, WebGL tegner ikke, og
+ * et tomt 3D-lerret ville ellers sett ut som en appfeil. På macOS er den skjult også når andre
+ * vinduer dekker hele vinduet, så det hentes fram først.
  */
 export async function assertWebviewVisible(browser) {
-  const state = await browser.execute(() => document.visibilityState);
-  if (state !== "visible") {
-    throw new Error(
-      `webviewen er ${state}: skjermen er låst eller sover, så WebGL tegner ikke. Lås opp Macen og kjør på nytt.`,
-    );
+  const visible = () => browser.execute(() => document.visibilityState === "visible");
+  if (await visible()) return;
+  const pid = pids.get(browser);
+  if (process.platform === "darwin" && pid) {
+    const front = `set frontmost of (first process whose unix id is ${pid}) to true`;
+    execFileSync("osascript", ["-e", `tell application "System Events" to ${front}`]);
   }
+  await browser.waitUntil(visible, {
+    timeout: 5_000,
+    timeoutMsg:
+      "webviewen er skjult, så WebGL tegner ikke: skjermen er låst eller sover, eller vinduet er dekket. Lås opp maskinen og kjør på nytt.",
+  });
 }
 
 /**
