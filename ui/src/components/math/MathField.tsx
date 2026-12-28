@@ -17,6 +17,7 @@ import {
   powerInExponent,
   typeInExponent,
 } from "../../cas/exponentExit";
+import { deleteEmptyPair, typeParen } from "../../cas/parens";
 
 /** Taster som bare holdes nede sammen med andre, og ikke er et tegn. */
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
@@ -165,6 +166,13 @@ export default function MathField(props: {
       changed(element);
       return;
     }
+    // Backspace i et tomt par fjerner begge parentesene (#47).
+    if (event.key === "Backspace" && plain && !event.shiftKey && deleteEmptyPair(element)) {
+      forgetHop(element);
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     // `^` rett etter en eksponent lager en ny inne i den (`2^{3^{4}}`, slik motoren leser `2^3^4`),
     // i stedet for at MathLive markerer eksponenten som står, og neste tegn overskriver den (#171).
     if (event.key === "^" && plain && element.selectionIsCollapsed && powerInExponent(element)) {
@@ -182,6 +190,12 @@ export default function MathField(props: {
         event.stopPropagation();
         return;
       }
+    }
+    // `(` lukkes med en gang, og `)` går forbi den som står der (#47, D387).
+    if (plain && typeParen(element, event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
     }
     // MathLive sender `input` en stund etter tasten. Kommer Enter før den, har ikke feltets siste
     // tegn blitt til tekst ennå, og Enter ville regnet ut den gamle teksten (og så satt den tilbake).

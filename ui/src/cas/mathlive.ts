@@ -35,6 +35,7 @@ function ours(binding: { key: string; command: unknown }) {
 /**
  * Innstillingene CAS bruker (brukerens valg e og F3/F4):
  * - ingen snarveier (`inlineShortcuts`) og ingen «smarte» parenteser: de ødela kommandonavn.
+ *   Parentesen eleven åpner, lukkes i `parens.ts`.
  *   Unntaket er `*`, som skrives som gangeprikken `\cdot` (T10); motoren leser den som gange;
  * - `smartSuperscript`: et siffer i en tom eksponent hopper ut (`x^2+1`). Tastene i eksponenten
  *   gjør `cas/exponentExit.ts` selv (#60: `3^14`, `5^(11)+2`). Brøk og eksponent avsluttes ellers
