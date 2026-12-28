@@ -34,9 +34,10 @@ const focused = () =>
   });
 const focusIs = (pattern, what) => t.until(async () => pattern.test((await focused()) ?? ""), what);
 const position = async (name) => (await t.named(name)).text;
+// Samme kunngjøring to ganger får et hardt mellomrom til slutt annenhver gang (`announce`).
 const announced = (pattern) =>
   t.until(
-    async () => pattern.test(await t.page.locator("[data-announcer]").textContent()),
+    async () => pattern.test((await t.page.locator("[data-announcer]").textContent()).trim()),
     `kunngjøringen ${pattern}`,
   );
 
@@ -68,7 +69,8 @@ const recordSaid = () =>
       subtree: true,
     });
   });
-const saidSoFar = async () => (await t.page.evaluate(() => window.__said)).filter(Boolean);
+const saidSoFar = async () =>
+  (await t.page.evaluate(() => window.__said)).map((said) => said.trim()).filter(Boolean);
 /** Vent til kunngjøreren har sagt noe som passer `pattern` siden `recordSaid`. */
 const saidAgain = (pattern, what) =>
   t.until(async () => (await saidSoFar()).some((said) => pattern.test(said)), what);
@@ -1070,6 +1072,25 @@ function keyboardTests() {
     const rest = await removed(["3 + 3", "4 + 4"], 3);
     assert.match(rest, /Rad 3: 8\b/);
     assert.doesNotMatch(rest, /: 6\b|Rad 4/);
+  });
+
+  // NVDA i Edge tier når teksten i kunngjøreren er den samme som sist, selv om den ble tømt (#204).
+  it("leser den samme raden igjen med en tekst som er ny for skjermleseren (#204)", async () => {
+    const said = () => t.page.locator("[data-announcer]").textContent();
+    await t.type("1 + 1");
+    await announced(/^Rad 1: /);
+    await t.casFocus(2);
+    const read = [];
+    for (let time = 0; time < 3; time++) {
+      await recordSaid();
+      await press("ArrowUp");
+      await saidAgain(/^Rad 1: er lik 2$/, "raden er lest");
+      read.push(await said());
+      await press("ArrowDown");
+      await afterAnnouncements();
+    }
+    assert.notEqual(read[0], read[1]);
+    assert.notEqual(read[1], read[2]);
   });
 
   // Et bytte av avrunding gir nye svar; skjermleseren skal ikke stå med det gamle (#146).

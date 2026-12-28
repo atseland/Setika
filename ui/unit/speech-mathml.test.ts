@@ -15,7 +15,7 @@ interface Sre {
 const SRE = createRequire(import.meta.url)("speech-rule-engine") as Sre;
 
 const LOCALES = ["nb", "nn", "en"] as const;
-const commands = new Set(["Løs", "Deriver"]);
+const commands = new Set(["Løs", "Deriver", "Integral", "Tangent"]);
 /** `a11y.field.empty` på hvert språk. */
 const EMPTY = { nb: "tom plass", nn: "tom plass", en: "empty slot" };
 
@@ -142,6 +142,14 @@ describe.each(LOCALES)("opplesning på %s", (locale) => {
     });
     expect(solveMathml).toContain("<mi>Løs</mi><mo>&#x2061;</mo>");
     expect(solveMathml).not.toContain("<mi>q</mi><mo>&#x2061;</mo>");
+  });
+
+  // MathLive setter funksjonsanvendelse etter f, g og h, også inne i et navn: «Integ av ral».
+  it("leser kommandonavn med f, g eller h som ett ord", () => {
+    for (const name of ["Integral", "Tangent"])
+      expect(say(`${name}(x)`, locale)).toBe(say("Deriver(x)", locale).replace("Deriver", name));
+    expect(say("gx", locale)).toBe(say("ax", locale).replace("a", "g"));
+    expect(say("g(2)", locale, ["g"])).toMatch(locale === "en" ? /^g of 2$/ : /^g av 2$/);
   });
 
   // #117: en tom plass leses som ordet, aldri som XML-feil eller «spørsmålstegn».

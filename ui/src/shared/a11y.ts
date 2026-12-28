@@ -52,6 +52,8 @@ export { announcement };
 
 let queued: { message: string; key?: string; last?: boolean }[] = [];
 let timer: ReturnType<typeof setTimeout> | undefined;
+/** Teksten som står i flaten uten mellomrom til slutt, og tom når den står med. */
+let lastRead = "";
 
 /**
  * Les opp `message` høflig. Meldinger med samme `key` erstatter hverandre. En melding med `last`
@@ -68,9 +70,12 @@ export function announce(message: string, key?: string, last = false) {
     const ordered = [...queued.filter((q) => !q.last), ...queued.filter((q) => q.last)];
     const text = ordered.map((q) => q.message).join(" ");
     queued = [];
-    // Samme tekst to ganger leses ikke opp uten at innholdet tømmes først.
+    // Samme tekst to ganger leses ikke opp uten at innholdet endres. Å tømme det er ikke nok: Edge
+    // slår sammen endringene, og NVDA tier (#204). Et usynlig mellomrom til slutt skiller dem.
+    const again = text === lastRead;
+    lastRead = again ? "" : text;
     setAnnouncement("");
-    requestAnimationFrame(() => setAnnouncement(text));
+    requestAnimationFrame(() => setAnnouncement(again ? `${text}\u00a0` : text));
   }, ANNOUNCE_MS);
 }
 

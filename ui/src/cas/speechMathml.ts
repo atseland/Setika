@@ -111,12 +111,16 @@ function entities(mathml: string): string {
 // siste bokstaven alene (`2h(2)`). Andre navn foran `(` er ingen funksjon, og raden gir en feil i
 // motoren (G4, brukerens valg 2026-12-20); de står som MathLive gir dem. Med `\left(…\right)`
 // utelater MathLive gangetegnet, og SRE gjetter selv «t av 3»; gangetegnet settes inn, så regelen
-// over gjelder også her.
-const LETTERS = /((?:<mi>[^<]<\/mi><mo>&#8290;<\/mo>)+)(?=(?:<mrow>)?<mo>\(<\/mo>)/g;
+// over gjelder også her. Etter f, g og h setter MathLive funksjonsanvendelse selv, også inne i et navn
+// («Integ av ral», #36); foran en bokstav er det et gangetegn, som ellers.
+const LETTERS = /((?:<mi>[^<]<\/mi><mo>(?:&#8290;|&#x2061;)<\/mo>)+)(?=(?:<mrow>)?<mo>\(<\/mo>)/g;
+const APPLIED_TO_LETTER = /(<mi>[^<]<\/mi><mo>)&#x2061;(?=<\/mo><mi>[^<]<\/mi>)/g;
 const BEFORE_PAREN = /(<mi>[^<]<\/mi>)(?=(?:<mrow>)?<mo>\(<\/mo>)/g;
 
 function callNames(source: string, { commands, functions }: Context): string {
-  const mathml = source.replace(BEFORE_PAREN, "$1<mo>&#8290;</mo>");
+  const mathml = source
+    .replace(BEFORE_PAREN, "$1<mo>&#8290;</mo>")
+    .replace(APPLIED_TO_LETTER, "$1&#8290;");
   const called = (name: string) => commands.has(name) || functions.has(name);
   return mathml.replace(LETTERS, (run: string) => {
     const letters = [...run.matchAll(/<mi>([^<])<\/mi>/g)].map((m) => m[1]);
