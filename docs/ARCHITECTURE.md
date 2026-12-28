@@ -43,7 +43,7 @@ crates/
   setika-cas        Symbolsk motor: eksakte rasjonale tall (num-bigint/num-rational), forenkle,
                     expand, faktoriser, løs, derivere, integrere, grenser, summer, ODE og matriser.
                     `reduce` er den eksakte regningen for Sum, Produkt, Min, Maks, Snitt, Median,
-                    kvartiler, varians og standardavvik av flere ledd.
+                    kvartiler, variasjonsbredde, varians og standardavvik av flere ledd.
                     Numerisk fallback går gjennom setika-num.
   setika-sheet      Regneark: celler, referanser, formler og omregning.
   setika-space      3D: flater, kurver og 3D-geometri med tegnelister for 3D-visningen.
@@ -175,7 +175,7 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
   nå, og oppslaget prøves på nytt først etter 10 s: utløpet er maskinlast, ikke et svar om likningene.
   Geometriobjektene beholder f64 og grafikken er uendret. 3D-`Skjæring` (`Op::Space`) er ikke berørt,
   og registeret (`commands.rs`) er uendret.
-- Oppsummeringene (`Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`,
+- Oppsummeringene (`Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`, `Variasjonsbredde`,
   `Varians`, `Standardavvik`, `Antall`) er `ListOp`-radene i registeret. `Varians` og `Standardavvik` deler på n,
   `VariansUtvalg` og `UtvalgStandardavvik` (engelsk `SampleVariance`, `SampleSD`) på n − 1. I regnearket deler
   Excel-navnene uten endelse (`VARIANS`, `STDAV`) på n − 1 og `VARIANS.P`/`STDAV.P` på n, som i Excel (#131). De tar én liste eller flere

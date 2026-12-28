@@ -6719,6 +6719,85 @@
     },
     {
       "aliases": [
+        "Range"
+      ],
+      "category": "statistics",
+      "description": "Variasjonsbredden til tallene.",
+      "examples": [
+        {
+          "answer": "= 9",
+          "fields": [
+            "cas",
+            "calculator",
+            "sheet"
+          ],
+          "index": 0,
+          "line": "Variasjonsbredde(4, 7, 13)",
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "9",
+                "sign": "=",
+                "text": "9"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
+        },
+        {
+          "answer": "= 9",
+          "fields": [
+            "cas",
+            "calculator"
+          ],
+          "index": 1,
+          "line": "Variasjonsbredde({4, 7, 13})",
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "9",
+                "sign": "=",
+                "text": "9"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
+        }
+      ],
+      "file": "kommandoer/variasjonsbredde.md",
+      "id": "Variasjonsbredde",
+      "name": "Variasjonsbredde",
+      "signatures": [
+        {
+          "fields": [
+            "sheet"
+          ],
+          "label": "Variasjonsbredde( <Område> )"
+        },
+        {
+          "fields": [
+            "cas",
+            "calculator",
+            "sheet"
+          ],
+          "label": "Variasjonsbredde( <Tall>, <Tall>, … )"
+        },
+        {
+          "fields": [
+            "cas",
+            "calculator"
+          ],
+          "label": "Variasjonsbredde( <Liste> )"
+        }
+      ],
+      "slug": "variasjonsbredde"
+    },
+    {
+      "aliases": [
         "Mode"
       ],
       "category": "statistics",
@@ -15677,6 +15756,21 @@
               "error": null,
               "note": null
             }
+          },
+          {
+            "flipped": null,
+            "input": "Variasjonsbredde(data)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "9",
+                  "sign": "=",
+                  "text": "9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
           }
         ],
         [
@@ -15781,7 +15875,8 @@
         "UtvalgStandardavvik",
         "Kvartil1",
         "Kvartil3",
-        "Typetall"
+        "Typetall",
+        "Variasjonsbredde"
       ],
       "errors": [],
       "file": "gjennomsnitt-median-standardavvik.md",

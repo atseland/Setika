@@ -663,7 +663,12 @@ fn exact_summary(source: &dyn Source, op: Op, list: &[Expr]) -> Result<Expr, Mes
     // Bare rekkefølgen avhenger av tallverdiene; en sum av bokstaver er fortsatt en sum.
     let values = match numbers(source, list) {
         Ok(v) => v,
-        Err(_) if !matches!(op, Op::Min | Op::Max | Op::Median | Op::Quartile1 | Op::Quartile3) => {
+        Err(_)
+            if !matches!(
+                op,
+                Op::Min | Op::Max | Op::Median | Op::Quartile1 | Op::Quartile3 | Op::Range
+            ) =>
+        {
             vec![f64::NAN; list.len()]
         }
         Err(e) => return Err(e),

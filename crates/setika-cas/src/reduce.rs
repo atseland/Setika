@@ -1,5 +1,5 @@
 //! Oppsummeringer av flere ledd, eksakt: `Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`,
-//! `Kvartil1`, `Kvartil3`, `Varians`, `Standardavvik` (og P-variantene) og `Antall`.
+//! `Kvartil1`, `Kvartil3`, `Variasjonsbredde`, `Varians`, `Standardavvik` (og P-variantene) og `Antall`.
 //!
 //! Dette er den ene eksakte regnemåten. Listekommandoene, den symbolske motorens rekkeutvidelse
 //! og alle navn som skrives på flere måter (`Maks`, `max`, `Max`) kommer hit; flyttallsversjonen
@@ -28,8 +28,8 @@ pub fn balanced(op: BinaryOp, mut terms: Vec<Expr>) -> Option<Expr> {
 }
 
 /// Oppsummeringen `op` av `items` som et forenklet, eksakt uttrykk. `values` er tallverdien til
-/// hvert ledd (like mange som leddene); de avgjør bare rekkefølgen for `Min`, `Maks`, `Median` og
-/// kvartilene. Kaller må ha sjekket at alle leddene er tall.
+/// hvert ledd (like mange som leddene); de avgjør bare rekkefølgen for `Min`, `Maks`, `Median`,
+/// kvartilene og `Variasjonsbredde`. Kaller må ha sjekket at alle leddene er tall.
 pub fn reduce(op: ListOp, items: &[Expr], values: &[f64]) -> Result<Expr> {
     let n = items.len();
     if op == ListOp::Count {
@@ -75,6 +75,10 @@ pub fn reduce(op: ListOp, items: &[Expr], values: &[f64]) -> Result<Expr> {
         ListOp::Product => balanced(BinaryOp::Mul, items.to_vec()).unwrap_or(Expr::int(1)),
         ListOp::Min => order().swap_remove(0),
         ListOp::Max => order().swap_remove(n - 1),
+        ListOp::Range => {
+            let sorted = order();
+            Expr::binary(BinaryOp::Sub, sorted[n - 1].clone(), sorted[0].clone())
+        }
         ListOp::Mean => mean(),
         ListOp::Median => median_of(&order(), 0, n),
         ListOp::Quartile1 | ListOp::Quartile3 => {

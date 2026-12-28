@@ -304,7 +304,7 @@ impl<'a> Scope<'a> {
         self.fail(CellError::DivZero)
     }
 
-    /// Sum, antall, snitt, minste eller største verdi.
+    /// Sum, antall, snitt, minste eller største verdi, eller variasjonsbredden.
     fn totals(&self, f: Function, args: &[Expr]) -> Result<f64, EvalError> {
         let mut found = Collected::<Totals>::default();
         // Antall hopper over feilceller; de andre arver feilen.
@@ -323,6 +323,8 @@ impl<'a> Scope<'a> {
             _ if empty => self.no_numbers(),
             Function::Min => all.min,
             Function::Max => all.max,
+            Function::Range if (all.max - all.min).is_infinite() => self.fail(CellError::Num),
+            Function::Range => all.max - all.min,
             _ => unreachable!("håndtert i apply"),
         })
     }

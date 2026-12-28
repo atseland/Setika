@@ -246,9 +246,9 @@ fn zero_to_a_variable_power_is_not_defined_everywhere() {
 /// løsninger står begge, uansett hvor nær de ligger.
 #[test]
 fn a_root_shared_by_two_factors_is_listed_once_and_close_roots_stay_apart() {
-    let pi = std::f64::consts::PI;
+    use std::f64::consts::PI;
     let ends = Some((0.0, 10.0));
-    close(&xs(&roots("sqrt(x)*sin(x)", ends)), &[0.0, pi, 2.0 * pi, 3.0 * pi]);
+    close(&xs(&roots("sqrt(x)*sin(x)", ends)), &[0.0, PI, 2.0 * PI, 3.0 * PI]);
     let near = roots("(x-1/10^10)*sin(x)", ends);
     assert_eq!(near.points.len(), 5, "{near:?}");
 }

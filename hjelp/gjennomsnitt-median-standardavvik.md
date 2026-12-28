@@ -3,7 +3,7 @@ id: gjennomsnitt-median-standardavvik
 type: veiledning
 title: Finn gjennomsnitt, median og standardavvik
 summary: Regn ut gjennomsnitt, median, kvartiler og standardavvik for et datasett i CAS.
-commands: Snitt, Median, Standardavvik, UtvalgStandardavvik, Kvartil1, Kvartil3, Typetall
+commands: Snitt, Median, Standardavvik, UtvalgStandardavvik, Kvartil1, Kvartil3, Typetall, Variasjonsbredde
 ---
 
 Du trenger en oppgave der **CAS** er åpent.
@@ -26,6 +26,8 @@ Kvartil1(data)
 = 11/2
 Kvartil3(data)
 = 11
+Variasjonsbredde(data)
+= 9
 ```
 
 Kvartilene regnes med skolemetoden: medianen av nedre og øvre halvdel av dataene.
