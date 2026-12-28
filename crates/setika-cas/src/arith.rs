@@ -20,6 +20,36 @@ pub(crate) fn frac(num: i64, den: i64) -> BigRational {
     BigRational::new(BigInt::from(num), BigInt::from(den))
 }
 
+/// To hele tall. Da trengs ingen forkorting: `BigRational` leter ellers etter en felles faktor med
+/// nevneren 1 ved hver operasjon, og det tok det meste av tiden i tunge polynomregninger.
+fn whole(a: &BigRational, b: &BigRational) -> bool {
+    a.denom().is_one() && b.denom().is_one()
+}
+
+pub(crate) fn add(a: &BigRational, b: &BigRational) -> BigRational {
+    if whole(a, b) { BigRational::from_integer(a.numer() + b.numer()) } else { a + b }
+}
+
+pub(crate) fn sub(a: &BigRational, b: &BigRational) -> BigRational {
+    if whole(a, b) { BigRational::from_integer(a.numer() - b.numer()) } else { a - b }
+}
+
+pub(crate) fn mul(a: &BigRational, b: &BigRational) -> BigRational {
+    if whole(a, b) { BigRational::from_integer(a.numer() * b.numer()) } else { a * b }
+}
+
+#[test]
+fn whole_numbers_and_fractions_give_the_same_as_the_operators() {
+    let values = [int(0), int(1), int(-1), int(6), int(-35), frac(1, 2), frac(-7, 6), frac(5, 6)];
+    for a in &values {
+        for b in &values {
+            assert_eq!(add(a, b), a + b, "{a} + {b}");
+            assert_eq!(sub(a, b), a - b, "{a} - {b}");
+            assert_eq!(mul(a, b), a * b, "{a} * {b}");
+        }
+    }
+}
+
 /// `base^exp` for heltallig eksponent. `None` for `0^negativ` og for urimelig store resultater.
 pub(crate) fn pow_int(base: &BigRational, exp: i64) -> Option<BigRational> {
     if base.is_zero() {

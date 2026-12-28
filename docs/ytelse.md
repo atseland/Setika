@@ -249,7 +249,9 @@ tallkjede / punktkjede / uavhengige. Tidene dobles omtrent når antallet dobles:
 
 ### Motoren: interaktive scenarier (`bench_interaktiv`, release)
 
-- Motorsteg, median (2026-12-11): a 1,08–1,09, b 0,24, c 2,41, d 0,87, f 1,66, g 0,10–0,30 ms.
+- Motorsteg, median (2026-12-11): a 1,08–1,09, b 0,24, c 2,41, d 0,87, g 0,10–0,30 ms.
+- f, motorsteg: 2,7 ms i median (2026-12-29). Plasseringen av kurvenavnene tok 24 ms før kurvene ble delt i
+  biter med omriss (`Obstacle` i `render/draw.rs`).
 - f, første tegning: 38, 35 og 31 ms i tre kjøringer (2026-12-13).
 - g, siste slipp (sted gjennom et numerisk ekstremalpunktsøk), med parallelle midtpunkter: 165, 161
   og 161 ms (2026-12-13). Over bildebudsjettet (#23).
@@ -344,8 +346,9 @@ enn å spille av en som er feil (orkestratorens valg etter Codex-review).
   oppslagene logges også.
 - En rad regnes ut på nytt når den har feil, leser et endret navn, en celle i regnearket, eller en
   `$n`-rad som er regnet ut på nytt, eller når raden selv er endret. De andre spilles av. Gir en ny
-  utregning radene under noe annet å lese, regnes alt ut. Tilbud (som «Flytt til 3D») står bare på
-  feilrader, som alltid regnes.
+  utregning radene under noe annet å lese, regnes alt ut. At svaret går mellom eksakt og avrundet,
+  teller ikke som det: formen leses bare gjennom navnet eller `$n`, og de radene følger med. Tilbud
+  (som «Flytt til 3D») står bare på feilrader, som alltid regnes.
 - **Objekter som leser celler** (`f(x) = A1 x`) regnes alltid som endret, med alt som bygger på dem:
   cellene er ingen foreldre, og verdien kan være den samme selv om svaret er et annet.
 - **Alt regnes ut når formen er endret** (`Reuse::new` i `cas/rows/reuse.rs`): et objekt har fått

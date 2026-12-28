@@ -141,7 +141,7 @@ pub(crate) fn import_file(
         let bytes = setika_doc::read_up_to(&path, setika_doc::MAX_FILE_BYTES)
             .map_err(|_| msg!("sheet.xlsxRead"))?;
         if bytes.len() as u64 > setika_doc::MAX_FILE_BYTES {
-            return Err(msg!("sheetTooLarge"));
+            return Err(msg!("sheet.xlsxTooLarge"));
         }
         let mut host = lock(host);
         host.require_reading()?;
