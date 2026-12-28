@@ -58,4 +58,39 @@ describe("webviewens høyreklikkmeny", () => {
       selected: true,
     });
   });
+
+  // Sist: eksamensmodus gir et nytt dokument og fullskjerm.
+  it("viser den heller ikke i felt i eksamensmodus, der macOS har søk på nett og KI (#217)", async () => {
+    const click = async (xpath) => {
+      const found = await b.$(xpath);
+      await found.waitForClickable({ timeout: 30_000 });
+      await found.click();
+    };
+    const button = (name) => `//button[normalize-space()="${name}"]`;
+    const examining = (on) =>
+      b.waitUntil(
+        () => b.execute((is) => !!document.querySelector(".app.examining #cas-ny") === is, on),
+        { timeout: 30_000, timeoutMsg: `ventet på eksamensmodus ${on ? "på" : "av"}` },
+      );
+    await click('//button[contains(normalize-space(),"Ikke lagret")]');
+    await click('//*[@role="menuitem"][starts-with(normalize-space(),"Start eksamensmodus")]');
+    await (await b.$("dialog[open] input[inputmode=numeric]")).setValue("1001");
+    await click(`//dialog${button("Start eksamensmodus")}`);
+    const save = await b.$(`//dialog${button("Ikke lagre")}`);
+    await b.waitUntil(
+      async () => (await save.isDisplayed()) || (await b.$(".app.examining").isExisting()),
+    );
+    if (await save.isDisplayed()) await save.click();
+    await examining(true);
+    const stopped = await b.execute(
+      () =>
+        !document
+          .querySelector("#cas-ny")
+          .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })),
+    );
+    await click(button("Avslutt eksamensmodus"));
+    await click(`//dialog${button("Avslutt eksamensmodus")}`);
+    await examining(false);
+    assert.equal(stopped, true);
+  });
 });

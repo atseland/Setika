@@ -22,7 +22,7 @@ Eleven kan fortsatt lagre og eksportere arbeidet. **Send tilbakemelding** vises 
 4. **Sperr innliming av tekst fra andre programmer** er på fra start. Det kan bare endres før du starter.
 5. Velg **Start eksamensmodus**. Har dokumentet endringer som ikke er lagret, spør appen først.
 
-Appen åpner et nytt, tomt dokument i fullskjerm, med et oransje banner med klokke og antall hendelser. Lukking og minimering stoppes, og appen fører en logg over tapt fokus, forsøk på å lukke og stoppede innlimninger.
+Appen åpner et nytt, tomt dokument i fullskjerm, med et oransje banner med klokke og antall hendelser. Lukking og minimering stoppes, og appen fører en logg over tapt fokus, forsøk på å lukke og stoppede innlimninger. Høyreklikk i et tekstfelt gir ingen meny, fordi den på Mac har søk på nettet og KI. Klipp ut, kopier og lim inn med tastaturet.
 
 Velg **Avslutt eksamensmodus** i banneret og bekreft. Dokumentet blir stående, så eleven kan lagre det. Oppsummeringen kan lagres med **Lagre logg …**, og **Siste eksamenslogg …** i **Arkiv** henter den fram senere.
 

@@ -41,7 +41,7 @@ dirs = "7"
 objc2 = "0.6"
 objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "WKWebView", "objc2-app-kit"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPrintInfo", "NSPrintOperation", "NSWindow", "NSView", "NSResponder"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSURL", "NSString", "NSDictionary", "NSGeometry", "NSUserDefaults"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSURL", "NSString", "NSDictionary", "NSGeometry", "NSUserDefaults", "NSBundle"] }
 
 # PDF-utskriften i WebView2 (`src/pdf.rs`). Versjonene er de wry alt bruker.
 [target.'cfg(windows)'.dependencies]

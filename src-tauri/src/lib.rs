@@ -29,6 +29,8 @@ mod policy;
 #[cfg(target_os = "macos")]
 mod quit_macos;
 mod selftest;
+#[cfg(target_os = "macos")]
+mod system_tools_macos;
 mod update;
 mod window_fit;
 
@@ -592,7 +594,17 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
                 .or_insert_with(|| csp.clone());
         });
     }
-    builder.build()?;
+    let main = builder.build()?;
+    #[cfg(target_os = "macos")]
+    main.with_webview(|webview| {
+        // SAFETY: Tauri gir webviewen på hovedtråden, og den lever så lenge kallet varer.
+        let found = unsafe { webview.inner().cast::<objc2::runtime::AnyObject>().as_ref() };
+        if !found.is_some_and(system_tools_macos::install) {
+            eprintln!("Kunne ikke stoppe skriveverktøyene i macOS under eksamen");
+        }
+    })?;
+    #[cfg(not(target_os = "macos"))]
+    drop(main);
     Ok(())
 }
 

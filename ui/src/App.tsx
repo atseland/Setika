@@ -34,7 +34,7 @@ import type { MenuAction } from "./generated/contract";
 import { language, t } from "./i18n";
 import { closeKeyboard, hideKeyboard, keyboardOpen, watchFocus } from "./cas/keyboard";
 import { openHelp } from "./cas/help";
-import { hideNativeReload } from "./shared/nativeMenu";
+import { hideNativeMenu } from "./shared/nativeMenu";
 import { onMac } from "./shared/shortcuts";
 import {
   allToolsOpen,
@@ -207,7 +207,7 @@ export default function App() {
     applyTheme();
     const unwatch = watchFocus();
     window.addEventListener("keydown", shortcuts);
-    const unreload = hideNativeReload();
+    const unreload = hideNativeMenu(examActive);
     const unmenu = onHost<MenuAction>("menu", fileCommand);
     // Dobbeltklikk på en fil mens appen kjører. Fila appen ble startet med, åpnes når
     // `startPreferences` er ferdig og `RecoveryDialog` har sluppet den.

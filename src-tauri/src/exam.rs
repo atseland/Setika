@@ -16,6 +16,8 @@ use crate::{AppState, MAIN_WINDOW};
 
 /// Lås eller frigjør vinduet. Går en av endringene galt, loggføres hendelsene likevel.
 pub(crate) fn apply(app: &AppHandle, active: bool) {
+    #[cfg(target_os = "macos")]
+    crate::system_tools_macos::stop(active);
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         let _ = window.set_fullscreen(active);
         let _ = window.set_always_on_top(active);
