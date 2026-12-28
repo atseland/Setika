@@ -70,10 +70,13 @@ export function sheetEditing(view: SheetViewport, dom: SheetDom) {
   /**
    * Rekka eleven fyller med Tab: kolonnen den startet i, og merkingen den siste Tab ga. Enter går til
    * startkolonnen på neste rad, som i Excel (#62). Enhver annen merking (klikk, piltaster, «Gå til»,
-   * nytt dokument) er et nytt objekt og avslutter rekka.
+   * nytt dokument) er et nytt objekt og avslutter rekka. Settes rader eller kolonner inn eller slettes,
+   * viser den ikke lenger til de samme cellene (`endRun`).
    */
   let run: { start: number; at: Selection } | undefined;
   const running = () => (run?.at === selection() ? run : undefined);
+
+  const endRun = () => void (run = undefined);
 
   function tab(dc: number) {
     const { active } = selection();
@@ -146,6 +149,7 @@ export function sheetEditing(view: SheetViewport, dom: SheetDom) {
     step,
     tab,
     enter,
+    endRun,
     focus,
     begin,
     setText,

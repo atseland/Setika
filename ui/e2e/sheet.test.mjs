@@ -1159,6 +1159,19 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal(await copy("B7"), "8");
   });
 
+  it("å slette eller sette inn rader og kolonner avslutter en Tab-rekke (#62)", async () => {
+    await open();
+    for (const name of ["Slett rad", "Sett inn rad over", "Slett kolonne"]) {
+      await cell("A1").click();
+      await key("Tab");
+      await active("B1");
+      await key("Shift+F10");
+      await t.page.getByRole("menuitem", { name, exact: true }).click();
+      await key("Enter");
+      await active("B2");
+    }
+  });
+
   it("adressefeltet markeres ved klikk og beholder en ugyldig adresse, med beskjed (#62)", async () => {
     await open();
     const problem = () => t.page.getByRole("alert").filter({ hasText: "Finner ikke" });

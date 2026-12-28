@@ -83,6 +83,7 @@ export default function SheetPanel() {
     const b = view.area();
     const at = rows ? b.top : b.left;
     const count = rows ? b.bottom - b.top + 1 : b.right - b.left + 1;
+    cell.endRun();
     void edit(() => sheetApi.structure(rows, remove, at, count));
   }
 
