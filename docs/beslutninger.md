@@ -2,7 +2,7 @@
 
 Fila sier hva eieren har bestemt om hvordan Setika skal oppføre seg. Et valg som står her, er tatt, og bare eieren kan endre det. Søk her før du spør.
 Endres et valg, skrives raden om i samme commit som endringen. Det legges ingen ny rad med «ERSTATTER», og historikken står i git.
-Et nytt valg får neste ledige D-nummer, nå D393. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
+Et nytt valg får neste ledige D-nummer, nå D397. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
 Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begynner med `e6019582:`, er en fil eller linje slik den var på den commiten (`git show e6019582:docs/…`); fila er slettet eller skrevet om siden. Sier kildene forskjellige ting om et valg, tas motstriden med eieren.
 
 ## Produkt og teknikk
@@ -324,6 +324,7 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | Kode | Dato | Beslutning | Kilde | Merknad |
 |---|---|---|---|---|
 | D334 | 2026-12-17 | M5: dialoger som kan lukkes uten følger (Innstillinger, Eksporter), har lukkekryss; dialoger som krever et svar («Ble filen lagret?», «Dokumentet er ikke lagret»), har ikke, og Esc oppfører seg likt. | docs/design/system/arbeidsomrader.md:108; e6019582:docs/design/AVVIK.md:50 |  |
+| D396 | 2026-12-28 | Rader eleven ikke har regnet ut med Enter, blir ikke lagret og regnes aldri ut av seg selv. Lagring sier hvilke rader det gjelder, og appen spør før vinduet lukkes eller dokumentet byttes, også når resten er lagret. | samtalen 2026-12-28; issue #220 |  |
 | D333 | 2026-12-17 | M4: det står ingen forklaringstekster under CAS-svaret. | e6019582:docs/design/AVVIK.md:125,127 |  |
 | D242 | 2026-12-17 | T1: mørkt tema bruker paletten «Varm kull» (O3). | samtalen 2026-12-17 (T1) | Kurvefargene 3 til 6 dempet er agentens valg. Venter på brukerens dom i bruk. |
 | D245 | 2026-12-17 | T22: verktøylinjens nedtrekksknapper er delte knapper (verktøy + pil), unntatt «Løs»; nytt valgt verktøy vises som aktivt. | samtalen 2026-12-17 (T22) |  |

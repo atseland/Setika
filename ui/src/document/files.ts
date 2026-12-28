@@ -3,6 +3,7 @@ import { inTao, taoUnsaved } from "../web/tao";
 import type { MenuAction } from "../generated/contract";
 import { createSignal, untrack } from "solid-js";
 import { api } from "../backend/api";
+import { rowsSettled, uncomputedNote, uncomputedRows } from "../cas/drafts";
 import { showAppNotices } from "./appdata";
 import { dialogCommand, type AppDialog } from "../state/commands";
 import { flushEdits, hasUnsentEdits, settleEdits, whileLeaving } from "../state/documentScope";
@@ -41,8 +42,19 @@ function warnFailed(key: "save.failed" | "open.failed", reason: unknown) {
   warnUser(() => t(key, { reason: reasonText(reason) }));
 }
 
-/** Handlingen som venter på at brukeren tar stilling til ulagrede endringer. */
-export const [waiting, setWaiting] = createSignal<() => Promise<void>>();
+/** Handlingen som venter på at brukeren tar stilling til det som ville gått tapt. */
+export interface Waiting {
+  run: () => Promise<void>;
+  /** Dokumentet er lagret, men eleven har rader som ikke er regnet ut (D396). */
+  rowsOnly: boolean;
+}
+export const [waiting, setWaiting] = createSignal<Waiting>();
+
+/** `text`, og hvilke rader som ikke ble med fordi de ikke er regnet ut (D396). */
+function withUncomputed(text: () => string) {
+  const rows = uncomputedRows();
+  return () => (rows.length > 0 ? `${text()} ${uncomputedNote(rows)}` : text());
+}
 
 /**
  * Webappen: motoren regner dokumentet som lagret når den har laget filen, men filen er ikke på
@@ -98,11 +110,15 @@ const askDownloaded = (name: string, replacing: boolean) =>
  */
 function offerDownloaded(name: string): SaveOutcome {
   setDownloadPending(true);
-  inform(() => t("save.downloadStarted", { name }), "info", {
-    action: { label: () => t("save.downloadConfirm"), run: confirmDownload },
-    second: { label: () => t("save.downloadAgain"), run: () => void save() },
-    valid: () => downloadPending() && saveUnconfirmed(),
-  });
+  inform(
+    withUncomputed(() => t("save.downloadStarted", { name })),
+    "info",
+    {
+      action: { label: () => t("save.downloadConfirm"), run: confirmDownload },
+      second: { label: () => t("save.downloadAgain"), run: () => void save() },
+      valid: () => downloadPending() && saveUnconfirmed(),
+    },
+  );
   return "unconfirmed";
 }
 
@@ -172,6 +188,8 @@ async function runSave(saveAs: boolean, replacing: boolean): Promise<SaveOutcome
     await flushView();
     ({ done } = await api.save(saveAs));
     await refresh();
+    // Kvitteringen sier hvilke rader som ikke ble med; en rad som var på vei, er med nå.
+    await rowsSettled();
   } catch (reason) {
     // Webappen fikk ikke skrevet til filen eleven valgte: motoren kan ha lagret (navnet er byttet),
     // men på disken er ingenting lagret, så dokumentet forblir ulagret.
@@ -199,7 +217,9 @@ async function runSave(saveAs: boolean, replacing: boolean): Promise<SaveOutcome
   }
   if (inWeb) setSaveUnconfirmed(false);
   // Kvittering: filnavnet øverst er lett å overse.
-  inform(() => t("filemenu.saved", { name }));
+  const receipt = () => t("filemenu.saved", { name });
+  // Før Ny og Åpne har spørsmålet alt sagt hvilke rader som ikke blir med.
+  inform(replacing ? receipt : withUncomputed(receipt));
   return "saved";
 }
 
@@ -215,7 +235,8 @@ export async function downloadDocument() {
     await settleEdits();
     await flushView();
     const name = await downloadCopy();
-    if (name) inform(() => t("web.close.downloaded", { name }));
+    await rowsSettled();
+    if (name) inform(withUncomputed(() => t("web.close.downloaded", { name })));
   } catch (reason) {
     logError(reason);
     warnFailed("save.failed", reason);
@@ -293,12 +314,13 @@ export function replacing(action: () => Promise<unknown>) {
     const shown = documentState();
     const keys = Object.keys(engine) as (keyof typeof engine)[];
     if (keys.some((key) => engine[key] !== shown[key])) await refresh();
+    await rowsSettled();
     // Kan en endring ha kommet etter at tilstanden ble lest (en lagring som pågikk, svarte
     // `dirty: false`), viser den siste hentingen det: spør da heller én gang for mye (Codex F1).
     return engine.dirty || untrack(documentDirty);
   })
     .then(async (dirty) => {
-      if (dirty) setWaiting(() => run);
+      if (dirty || uncomputedRows().length > 0) setWaiting({ run, rowsOnly: !dirty });
       else await run();
     })
     .catch((reason) => {
@@ -402,7 +424,7 @@ export function fileCommand(id: MenuAction | AppDialog) {
  * Webappen: eleven ble stående da nettleseren spurte før lukking, så siden tilbyr å laste ned
  * dokumentet (`CloseOfferDialog`). Nettleserens eget spørsmål kan ikke ha knapper eller egen tekst.
  */
-export const [closeOffer, setCloseOffer] = createSignal(false);
+export const [closeOffer, setCloseOffer] = createSignal<Pick<Waiting, "rowsOnly">>();
 
 // Lukker brukeren fanen i webappen mens noe kan gå tapt, spør nettleseren først (siden kan ikke vise
 // egen tekst). Det leses med en gang: motorens svar på siste kall, kall og sendinger underveis,
@@ -425,7 +447,11 @@ if (inWeb && !inTao) {
     if (!(webUnsaved() || hasUnsentEdits() || untrack(documentDirty))) return;
     if (!hasUnsentEdits() && webDownloaded()) return;
     event.preventDefault();
-    if (event.isTrusted) setTimeout(() => setCloseOffer(true), 0);
+    if (!event.isTrusted) return;
+    setTimeout(() => {
+      const unsaved = webUnsaved() || untrack(documentDirty);
+      setCloseOffer({ rowsOnly: !unsaved && uncomputedRows().length > 0 });
+    }, 0);
   });
 }
 

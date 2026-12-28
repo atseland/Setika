@@ -136,7 +136,7 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
   `MAX_DEPTH`) ble regnet ut; parseren avviser over 100 nivåer med parenteser som før.
 - Siden spør før den lukkes (`beforeunload`, `ui/src/document/files.ts`) når noe kan gå tapt. Det leses med
   en gang: motoren melder «ulagret» med hvert svar, og kall eller utsatte sendinger underveis,
-  svarutkast og Python-tekst som ikke er sendt, og en nedlasting brukeren ikke har bekreftet, teller
+  svarutkast og Python-tekst som ikke er sendt, CAS-rader som ikke er regnet ut (D396), og en nedlasting brukeren ikke har bekreftet, teller
   også. Et kall som er underveis gir derfor et spørsmål selv om det bare leser.
 
 ## Lagring per fane (E36 (1) og (5), E39)
@@ -214,7 +214,9 @@ spørre. Nettleseren viser sin egen standardtekst; teksten og knappene kan ikke 
 hopper over spørsmålet uten at brukeren har klikket eller tastet i siden. Blir brukeren stående, åpner
 siden dialogen «Dokumentet er ikke lagret» (`CloseOfferDialog`) med «Last ned dokumentet» og «Fortsett
 å arbeide». Nedlastingen er en egen kopi (`downloadDocument`), ikke en lagring: filen dokumentet hører
-til, røres ikke, og dokumentet regnes fortsatt som ulagret. Lukkes fanen, slettes kopien.
+til, røres ikke, og dokumentet regnes fortsatt som ulagret. Lukkes fanen, slettes kopien. Rader som ikke
+er regnet ut, er verken med i nedlastingen eller i kopien, og dialogen sier hvilke det gjelder. Er
+dokumentet ellers lagret, heter dialogen «Ikke alt er regnet ut» og har bare «Gå tilbake» (D396).
 
 **Det nettleseren ikke lar oss gjøre (ærlig):**
 - `pagehide` kan ikke skille omlasting fra lukking, så kopien slettes ved *neste oppstart* eller

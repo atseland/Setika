@@ -22,6 +22,8 @@ export const rules = [
   // Hypotesetest og de andre sannsynlighetsradene (E126).
   [/probability|\/hypothesis\.rs$/i, "probability"],
   [/document|history|session|files/i, "files document-state tasks"],
+  [/CloseDialog|CloseOffer|cas\/drafts/, "app document-state python-save"],
+  [/^crates\/setika-doc\//, "files document-state"],
   [/exam|shell|aboutdialog|shared\/feedback/i, "shell"],
   [/a11y|aria|styles|design\/.*css/i, "a11y a11y-axe"],
   [

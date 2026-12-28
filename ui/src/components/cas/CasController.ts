@@ -28,13 +28,21 @@ import { EngineFailure, onSurface, canCancel, inWeb, track } from "../../backend
 import type { Typed, TypedAt } from "../math/MathField";
 import { ariaField, isMathField, withPlaceholders, type CasMathField } from "../../cas/field";
 import { errorText, t, type Key } from "../../i18n";
+import {
+  draftKey,
+  draftsOf,
+  registerCasFields,
+  setAllDrafts,
+  updateDrafts,
+  type Drafts,
+} from "../../cas/drafts";
 import { insert, insertValue, typingField } from "../../cas/keyboard";
 import type { Picked } from "../../cas/answerPick";
 import { beforeRows, casRows, change, documentState, fail, refresh, taskList } from "../../state";
 import { inform } from "../../state/toast";
 import { animating, dragging } from "../../state/calm";
 import { informStep } from "../../state/flow";
-import { announce, speak, speakRow, unannounce } from "../../shared/a11y";
+import { announce, separate, speak, speakRow, unannounce } from "../../shared/a11y";
 import { answerLines, rowHints, sentences, type SpokenLine } from "../../cas/rowSpeech";
 import { booleanValue } from "../../cas/lists";
 import { type MenuItem } from "../common/ContextMenu";
@@ -68,6 +76,9 @@ interface Operation {
   source?: string;
 }
 
+/** Det skrevne er ikke gjort om til tekst ennå, så det er ikke noe utkast av det. */
+const pendingText = (typed: Typed) => typed.pending !== undefined && typed.latex.trim() !== "";
+
 /** Så lenge må eleven ha latt være å skrive før en rad som feilet, tar feltet tilbake. */
 const PAUSE = 700;
 
@@ -81,29 +92,6 @@ export type MenuAt = {
   opener?: HTMLElement;
 };
 
-// Uferdige inntastinger overlever bytte av delapp og av oppgave, og står per oppgave og flate: 2D og
-// 3D har hver sin logg, og hver oppgave sin, så utkastet til rad 3 i 2D skal ikke dukke opp som rad 3
-// i 3D eller i en annen oppgave. Oppgave-id-ene brukes aldri på nytt (`tasks.rs`), så et utkast fra
-// et dokument som er byttet ut, kan ikke havne i det nye.
-type Drafts = Partial<Record<number, string>>;
-const [allDrafts, setAllDrafts] = createSignal<Partial<Record<string, Drafts>>>({});
-const draftKey = (task: number, on: SurfaceKind) => `${task}:${on}`;
-const draftsOf = (task: number, on: SurfaceKind): Drafts => allDrafts()[draftKey(task, on)] ?? {};
-function updateDrafts(
-  task: number,
-  on: SurfaceKind,
-  update: Drafts | ((all: Drafts) => Drafts),
-): Drafts {
-  const key = draftKey(task, on);
-  let next: Drafts = {};
-  // Endringen bygger på forrige setters verdi, også når to kommer i samme løp (i Solid 2 gir
-  // `allDrafts()` den gamle til oppdateringene er kjørt; funksjonen får den nye).
-  setAllDrafts((all) => {
-    next = typeof update === "function" ? update(all[key] ?? {}) : update;
-    return { ...all, [key]: next };
-  });
-  return next;
-}
 // Utkastene til oppgaver som ikke finnes lenger (slettet, eller i et dokument som er byttet ut), glemmes.
 createRoot(() =>
   createEffect(
@@ -608,6 +596,22 @@ export function createCasController(): CasCtx {
   // oppstart kan panelet komme før oppgavelisten (id 0); da er det den første som blir valgt.
   const madeIn = untrack(() => taskList().active);
   const homeTask = () => madeIn || untrack(() => taskList().active);
+  onCleanup(
+    registerCasFields({
+      task: homeTask,
+      surface: home,
+      unread: () => [
+        ...unreadable.keys(),
+        ...[...typed]
+          .filter(([, held]) => held.epoch === documentEpoch() && pendingText(held.typed))
+          .map(([row]) => row),
+      ],
+      settled: async () => {
+        for (const held of [...typed.values()]) await held.typed.pending;
+        await evaluations.settled();
+      },
+    }),
+  );
   const onScreen = () => documentState().surface === home;
   const onHome = <T>(work: () => T) => onSurface(home, work);
   const drafts = () => draftsOf(homeTask(), home);
@@ -1096,7 +1100,7 @@ export function createCasController(): CasCtx {
     const rows = answers.rows.flatMap(({ row, text }) =>
       row && text ? [`${t("a11y.row", { row })}: ${text}`] : [],
     );
-    const said = [...rows, answers.many].filter(Boolean).join(" ");
+    const said = separate([...rows, ...(answers.many ? [answers.many] : [])]);
     if (said) announce(said, "cas-answers", true);
   }
   let answered: { rows: CasRow[]; epoch: number; task: unknown; settings: string } | undefined;

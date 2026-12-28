@@ -44,7 +44,10 @@ describe("Dokumenttilstand, angring og flyt", () => {
   const newDocument = async () => {
     const before = (await t.rpc("document_state")).generation;
     await key("Control+n");
-    const discard = t.page.getByRole("dialog").getByRole("button", { name: "Ikke lagre" });
+    // Bare rader som ikke er regnet ut, gir et eget spørsmål (D396).
+    const discard = t.page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^(Ikke lagre|Fortsett likevel)$/ });
     if (await discard.count()) await discard.click();
     await t.until(
       async () => (await t.rpc("document_state")).generation !== before,
@@ -162,6 +165,151 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await input().fill("f(x) = ");
     await newDocument();
     assert.equal(await input().inputValue(), "");
+  });
+
+  // Rader eleven ikke har regnet ut, finnes ikke i dokumentet: lagring sier fra, og lukking og bytte
+  // av dokument spør (D396, #220).
+  describe("rader som ikke er regnet ut", () => {
+    const NOTE = /Det som ikke er regnet ut, blir ikke lagret: (.*)\. Trykk Enter/;
+    const rowsDialog = () =>
+      t.page.getByRole("dialog", { name: "Ikke alt er regnet ut", exact: true });
+    const saveDialog = () => t.page.getByRole("dialog", { name: "Lagre endringene?", exact: true });
+    const listed = async (place) => NOTE.exec(await place.innerText())?.[1];
+    const receipt = () => t.page.locator(".toasts").getByText(/^Lagret «/);
+    const saveAs = async (name) => {
+      await t.idle();
+      await t.rpc("test_set_dialog_path", { name });
+      await t.page.keyboard.press("Control+s");
+      await t.until(async () => !(await t.rpc("document_state")).dirty, "lagringen");
+      await receipt().waitFor();
+      await t.idle();
+    };
+    const closeRequest = (detail) =>
+      t.page.evaluate(
+        (sent) => window.dispatchEvent(new CustomEvent("setika:close-requested", { detail: sent })),
+        detail,
+      );
+    /** Kallene til `close_window` fra nå av. */
+    const closeCalls = () => {
+      const calls = [];
+      t.page.on("request", (request) => {
+        const body = request.postData() ?? "";
+        if (request.url().endsWith("/rpc") && body.includes('"close_window"')) calls.push(body);
+      });
+      return calls;
+    };
+
+    it("lagring sier hvilke rader som ikke ble med, og lukking spør", async () => {
+      await t.casTypeAll("a := 2", "b := 3");
+      await t.casSet(1, "a := 5");
+      await t.casSet(3, "a + b");
+      await saveAs("rader.setika");
+      assert.equal(await listed(receipt()), "rad 1 og rad 3");
+      assert.equal(await t.rpc("test_close_check"), true, "skallet spør grensesnittet");
+      const calls = closeCalls();
+      await closeRequest({ verify: true });
+      await rowsDialog().waitFor();
+      assert.equal(await listed(rowsDialog()), "rad 1 og rad 3");
+      await rowsDialog().getByRole("button", { name: "Gå tilbake", exact: true }).click();
+      await rowsDialog().waitFor({ state: "detached" });
+      assert.deepEqual(calls, [], "vinduet står");
+      assert.equal((await t.casRows()).length, 2, "ingenting regnes ut av seg selv");
+      // Det skrevne står der fortsatt.
+      assert.match(await casField(3).inputValue(), /a.*b/);
+      await closeRequest({ verify: true });
+      await rowsDialog().getByRole("button", { name: "Fortsett likevel", exact: true }).click();
+      await t.until(async () => calls.length === 1, "lukkingen");
+      assert.match(calls[0], /false/);
+    });
+
+    it("lukking uten slike rader spør ikke: tom inntasting, og en rad satt tilbake", async () => {
+      await t.casType("a := 2");
+      await t.casSet(2, "a + 1");
+      await t.casSet(2, "");
+      await t.casSet(1, "a := 5");
+      await t.casSet(1, "a := 2");
+      await saveAs("ingen.setika");
+      assert.equal(await receipt().innerText(), "Lagret «ingen».");
+      const calls = closeCalls();
+      await closeRequest({ verify: true });
+      await t.until(async () => calls.length === 1, "lukkingen");
+      assert.equal(await rowsDialog().count(), 0);
+    });
+
+    it("en tømt rad, et uferdig uttrykk og en rad med feil regnes med", async () => {
+      await t.casTypeAll("a := 2", "b := 3");
+      await t.casSet(1, "");
+      await saveAs("tom.setika");
+      assert.equal(await listed(receipt()), "rad 1");
+      // Brøken mangler nevner: feltet kan ikke leses som tekst.
+      await t.casFocus(3);
+      await t.page.keyboard.type("7/");
+      await t.idle();
+      await closeRequest({ verify: true });
+      await rowsDialog().waitFor();
+      assert.equal(await listed(rowsDialog()), "rad 1 og rad 3");
+      await t.page.keyboard.press("Escape");
+      await rowsDialog().waitFor({ state: "detached" });
+      await t.reset();
+      await t.casType("a := 2");
+      await t.casType("Løs(", { rejected: true });
+      await saveAs("feil.setika");
+      assert.equal(await listed(receipt()), "rad 2");
+    });
+
+    it("rader på en annen flate og i en annen oppgave er med, med stedet", async () => {
+      await t.casType("a := 2");
+      await t.casSet(2, "a + 1");
+      await t.app("3D");
+      await t.casSet(1, "[1, 2, 3]");
+      await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
+      await t.idle();
+      await saveAs("steder.setika");
+      assert.equal(await listed(receipt()), "rad 2 i Oppgave 1 og rad 1 i 3D i Oppgave 1");
+    });
+
+    it("sletting av raden over flytter nummeret, og en slettet rad er ute", async () => {
+      await t.casTypeAll("a := 2", "b := 3", "c := 4");
+      await t.casSet(3, "c := 9");
+      await t.press(t.page.getByRole("button", { name: "Slett rad 1", exact: true }));
+      await t.until(async () => (await t.casRows()).length === 2, "slettingen");
+      await saveAs("slettet.setika");
+      assert.equal(await listed(receipt()), "rad 2");
+      await t.press(t.page.getByRole("button", { name: "Slett rad 2", exact: true }));
+      await t.until(async () => (await t.casRows()).length === 1, "slettingen");
+      await saveAs("slettet2.setika");
+      await t.page
+        .locator(".toasts")
+        .getByText(/^Lagret «[^»]*»\.$/)
+        .waitFor();
+    });
+
+    it("spørsmålet om lagring sier fra om radene, og Ny spør også når dokumentet er lagret", async () => {
+      await t.casType("a := 2");
+      await t.casSet(2, "a + 1");
+      await closeRequest({ verify: false });
+      await saveDialog().waitFor();
+      assert.equal(await listed(saveDialog()), "rad 2");
+      await saveDialog().getByRole("button", { name: "Avbryt", exact: true }).click();
+      await saveAs("ny.setika");
+      const before = (await t.rpc("document_state")).generation;
+      await key("Control+n");
+      await rowsDialog().waitFor();
+      await rowsDialog().getByRole("button", { name: "Gå tilbake", exact: true }).click();
+      await t.idle();
+      assert.equal((await t.rpc("document_state")).generation, before, "dokumentet står");
+      // Regnet ut er raden med, og dokumentet er ulagret som ellers.
+      await casField(2).press("Enter");
+      await t.until(async () => (await t.casRows()).length === 2, "rad 2");
+      await key("Control+n");
+      await saveDialog().waitFor();
+      assert.equal(await listed(saveDialog()), undefined);
+      await saveDialog().getByRole("button", { name: "Ikke lagre", exact: true }).click();
+      await t.until(
+        async () => (await t.rpc("document_state")).generation !== before,
+        "det nye dokumentet",
+      );
+    });
   });
 
   it("lar ikke utelatte funksjoner treffe objekter i neste dokument", async () => {

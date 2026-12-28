@@ -425,6 +425,36 @@ describe("Webappen husker dokumentet per fane", {
       assert.equal(await dialog(page, "Gjenopprette arbeid?").count(), 0);
     });
 
+    // Rader som ikke er regnet ut, er ikke med i dokumentet eller nedlastingen (D396, #220).
+    it("spør når bare en rad ikke er regnet ut, og tilbudet om nedlasting sier hvilken", async () => {
+      const page = t.page;
+      await t.show("CAS");
+      const note = (row) => page.getByText(`blir ikke lagret: rad ${row}.`);
+      // Dokumentet er tomt og ikke ulagret; bare det skrevne ville gått tapt.
+      await t.casSet(1, "a + 1");
+      await t.idle();
+      assert.equal(await closeAsking(page, false), true, "nettleseren spurte");
+      const rows = dialog(page, "Ikke alt er regnet ut");
+      await rows.waitFor();
+      assert.equal(await rows.locator(note(1)).count(), 1);
+      await rows.getByRole("button", { name: "Gå tilbake", exact: true }).click();
+      await rows.waitFor({ state: "detached" });
+      await t.casEnter(1, "a := 5");
+      await until(async () => (await t.casRows()).length === 1, "rad 1");
+      await t.casSet(2, "a + 1");
+      await t.idle();
+      assert.equal(await closeAsking(page, false), true, "nettleseren spurte");
+      const offer = dialog(page, "Dokumentet er ikke lagret");
+      await offer.waitFor();
+      assert.equal(await offer.locator(note(2)).count(), 1);
+      await t.answerDownloads();
+      const download = page.waitForEvent("download");
+      await offer.getByRole("button", { name: "Last ned dokumentet", exact: true }).click();
+      await download;
+      await offer.waitFor({ state: "detached" });
+      await page.getByRole("status").filter({ hasText: "blir ikke lagret: rad 2." }).waitFor();
+    });
+
     it("sletter kopien når lukkingen er bekreftet, og tilbyr den ikke senere", async () => {
       const page = t.page;
       await t.show("CAS");

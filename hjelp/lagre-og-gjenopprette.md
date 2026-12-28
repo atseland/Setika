@@ -13,6 +13,8 @@ Alt du lagrer, ligger i én Setika-fil: CAS, grafikk, regneark, Python og besvar
 2. Velg **Lagre** (`⌘S` på Mac, `Ctrl+S` ellers). Første gang velger du navn og mappe. **Lagre som …** lagrer en kopi med et nytt navn.
 3. Hvis du vil åpne et dokument, velg **Åpne …** (`⌘O` eller `Ctrl+O`), eller et dokument under **Nylige filer**.
 
+Det du har skrevet i en CAS-rad uten å trykke Enter, blir ikke lagret. Setika sier hvilke rader det gjelder når du lagrer, og spør før du lukker eller åpner et annet dokument. Trykk Enter i raden, og lagre igjen.
+
 Dobbeltklikker du på en fil som alt er åpen, kommer vinduet fram, og Setika sier **Filen er alt åpen.**
 
 ## Lagre og åpne i webappen
