@@ -94,14 +94,18 @@ pub(crate) fn total(a: &GeoValue, ka: ObjectKind, b: &GeoValue, kb: ObjectKind) 
     }
 }
 
-/// Skjæringspunkt nr. `index` der minst én av kurvene er et kjeglesnitt.
-fn intersect_conic(a: &GeoValue, b: &GeoValue, index: usize) -> Option<Point2> {
-    let curve = |v: &GeoValue| match v {
+/// Kjeglesnittet eller sirkelen som kjeglesnitt.
+fn as_conic(v: &GeoValue) -> Option<crate::Conic> {
+    match v {
         GeoValue::Conic(c) => Some(c.clone()),
         GeoValue::Circle { center, radius } => crate::Conic::circle(*center, *radius),
         _ => None,
-    };
-    match (curve(a), curve(b)) {
+    }
+}
+
+/// Skjæringspunkt nr. `index` der minst én av kurvene er et kjeglesnitt.
+fn intersect_conic(a: &GeoValue, b: &GeoValue, index: usize) -> Option<Point2> {
+    match (as_conic(a), as_conic(b)) {
         (Some(p), Some(q)) => conic::intersect_all(&p, &q).get(index).copied(),
         (Some(c), None) => conic::linear_conic(b.as_linear()?, &c).get(index).copied().flatten(),
         (None, Some(c)) => conic::linear_conic(a.as_linear()?, &c).get(index).copied().flatten(),
@@ -190,7 +194,7 @@ fn round(v: &GeoValue) -> Option<(Point2, f64)> {
 pub(crate) fn exact_crossings(state: &State, [a, b]: [ObjectId; 2]) -> Option<Vec<Option<Point2>>> {
     let (va, vb) = (&state.objects.get(&a)?.value, &state.objects.get(&b)?.value);
     if !delicate(va, vb) {
-        return None;
+        return without_false_touch(state, [a, b]);
     }
     let (ea, eb) = (graph::exact_equation(state, a)?, graph::exact_equation(state, b)?);
     let mut points: Vec<Point2> = setika_cas::exact_crossings([&ea, &eb])?
@@ -210,7 +214,15 @@ pub(crate) fn exact_crossings(state: &State, [a, b]: [ObjectId; 2]) -> Option<Ve
             left(q).total_cmp(&left(p))
         });
     } else {
-        conic::sort(&mut points);
+        // Ordnet fra samme origo som i [`conic::intersect_all`], ellers kan to punkter med nesten
+        // samme `x` bytte plass når kurvene dras inn mot en berøring (#219).
+        let origin = match (as_conic(va), as_conic(vb)) {
+            (Some(p), Some(q)) => conic::shared_origin(&p, &q),
+            _ => Point2::new(0.0, 0.0),
+        };
+        // Punktene selv flyttes ikke: tett ved origo forsvinner de i flyttingen, og blir ett.
+        points
+            .sort_by(|p, q| conic::order(&(*p - origin), &(*q - origin)).then(conic::order(p, q)));
     }
     // Ved en berøring har begge plassene punktet i [`geom::linear_circle`] og
     // [`geom::circle_circle`]; med et kjeglesnitt står det bare i den første.
@@ -224,6 +236,30 @@ pub(crate) fn exact_crossings(state: &State, [a, b]: [ObjectId; 2]) -> Option<Ve
     }
     let on_lines = |p: &Point2| lines.iter().all(|l| l.contains_param(l.project_unbounded(*p)));
     Some(points.into_iter().map(|p| Some(p).filter(on_lines)).collect())
+}
+
+/// Skjæringspunktene mellom to kjeglesnitt uten et punkt der de ser ut til å berøre hverandre, men
+/// går klar (#219). Antallet møtepunkter er avgjort av likningene slik de er skrevet
+/// ([`setika_cas::conic_meetings`]). `None` når flyttallene står: det er ingen slik berøring, eller
+/// den lar seg ikke motbevise.
+fn without_false_touch(state: &State, [a, b]: [ObjectId; 2]) -> Option<Vec<Option<Point2>>> {
+    use setika_cas::Meetings;
+    let curve = |id| as_conic(&state.objects.get(&id)?.value);
+    let (p, q) = (curve(a)?, curve(b)?);
+    let mut points = conic::intersect_all(&p, &q);
+    let touch = conic::lone_touch(&p, &q, &points)?;
+    let (ea, eb) = (graph::exact_equation(state, a)?, graph::exact_equation(state, b)?);
+    // Møtes kurvene to ganger, og begge punktene er andre steder, er det ingen her. Møtes de ingen
+    // eller fire ganger, uten andre punkter, er det ingen: høyst to kan ligge så tett.
+    let apart = match (setika_cas::conic_meetings([&ea, &eb])?, points.len() - 1) {
+        (Meetings::Two, others) => others == 2,
+        (Meetings::NoneOrFour, others) => others == 0,
+        (Meetings::Touching, _) => false,
+    };
+    apart.then(|| {
+        points.remove(touch);
+        points.into_iter().map(Some).collect()
+    })
 }
 
 /// Punktet med gitt parameter på en bærer.

@@ -131,6 +131,7 @@ pub fn set_caveat(value: Caveat) {
 pub use budget::{Approximation, Caveat};
 pub use ode::{OdeNames, ode_names};
 pub use partial::partial_fractions;
+pub use precise::Meetings;
 pub use reduce::{balanced, reduce, sort_exact};
 pub use series::{product, sum};
 pub use solve::{Domain, Solution, default_variable, solve_assuming};
@@ -441,6 +442,35 @@ pub fn exact_crossings(curves: [&Expr; 2]) -> Option<Vec<(f64, f64)>> {
     let found = budget::run(&curves, || {
         let [f, g] = curves.map(convert::from_expr);
         Ok(precise::crossings(&[f?, g?]))
+    });
+    found.ok().flatten()
+}
+
+/// Koeffisientene `[x², xy, y², x, y, 1]` til et uttrykk av høyst andre grad i `x` og `y`, regnet i
+/// brøker med mange nok siffer til å skille en liten koeffisient fra null, også med røtter, `π` og
+/// `e` i tallene (#219). `None` når uttrykket ikke er slik.
+pub fn quadratic_coefficients(expr: &Expr) -> Option<[f64; 6]> {
+    let found = budget::run(&[expr], || Ok(precise::coefficients(&convert::from_expr(expr)?)));
+    found.ok().flatten()
+}
+
+/// Er `uttrykk = 0` samme kurve for de to uttrykkene, av høyst andre grad i `x` og `y`? Avgjort i
+/// eksakte brøker, med desimaltall slik de er skrevet. `None` når koeffisientene ikke er rasjonale.
+pub fn same_curve(curves: [&Expr; 2]) -> Option<bool> {
+    let found = budget::run(&curves, || {
+        let [f, g] = curves.map(convert::from_expr);
+        Ok(precise::same_curve(&[f?, g?]))
+    });
+    found.ok().flatten()
+}
+
+/// Hvor mange punkter to kjeglesnitt `uttrykk = 0` har felles når det ene er en ellipse, avgjort i
+/// eksakte brøker der flyttall ikke skiller en berøring fra to punkter eller ingen (#219). `None`
+/// når det ikke kan avgjøres slik.
+pub fn conic_meetings(curves: [&Expr; 2]) -> Option<Meetings> {
+    let found = budget::run(&curves, || {
+        let [f, g] = curves.map(convert::from_expr);
+        Ok(precise::meetings(&[f?, g?]))
     });
     found.ok().flatten()
 }

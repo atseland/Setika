@@ -512,6 +512,27 @@ fn a_near_touch_follows_the_written_numbers() {
     assert_eq!(missing(&s, 3), none);
 }
 
+/// #178: et punkt med en ørliten koordinat vises avrundet, men radene under regner med tallet
+/// punktet har, også gjennom `$n`.
+#[test]
+fn a_tiny_coordinate_is_carried_on() {
+    let mut s = Session::new();
+    put(&mut s, "f(x) := e^x - 2");
+    put(&mut s, "Skjæring(f, y = 10^13*x)");
+    let points = shown(&s, 2);
+    assert!(points.len() == 2 && points[0] == "A ≈ (0, -1)", "{points:?}");
+    put(&mut s, "10^13*x(A)");
+    put(&mut s, "P := $2");
+    put(&mut s, "10^13*x(P)");
+    for row in [3, 5] {
+        assert_eq!(shown(&s, row), ["-1"], "rad {row}");
+    }
+    put_at(&mut s, 2, "Skjæring(f, y = 2*10^13*x)");
+    assert_eq!(shown(&s, 3), ["-0.5"]);
+    assert!(s.undo());
+    assert_eq!(shown(&s, 3), ["-1"]);
+}
+
 /// #219: et tall som avrundes i visningen, står med ≈, ikke som et eksakt uttrykk.
 #[test]
 fn a_rounded_constant_is_marked() {

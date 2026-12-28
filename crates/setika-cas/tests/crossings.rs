@@ -1,7 +1,7 @@
 //! `exact_crossings`: om og hvor en linje møter en kurve av høyst andre grad, der flyttall ikke
 //! skiller en berøring fra et par punkter eller ingen (#7, #219).
 
-use setika_cas::exact_crossings;
+use setika_cas::{Meetings, conic_meetings, exact_crossings, same_curve};
 use setika_expr::parse;
 
 #[track_caller]
@@ -35,6 +35,11 @@ fn a_long_decimal_decides_whether_the_line_meets_the_conic() {
         ("x^2 + y^2 - 4", "x^2 + y^2 - 1", 0),
         ("y - x", "y - 0.9999999999999999*x - 1", 1),
         ("y - x", "y - x - 1", 0),
+        // Brøker regnes uten avrunding, så langt inntil tangenten de er (#219).
+        ("y - 1 - 1/10^100", "x^2 + y^2 - 1", 0),
+        ("y - 1 + 1/10^100", "x^2 + y^2 - 1", 2),
+        ("y - 1 - 1/10^1000", "x^2 + y^2 - 1", 0),
+        ("y - x - 1/10^100", "y - x", 0),
     ] {
         assert_eq!(count(line, curve), expected, "{line}, {curve}");
         assert_eq!(count(curve, line), expected, "{curve}, {line}");
@@ -63,5 +68,48 @@ fn other_curves_have_no_answer() {
         ("y - a", "x^2 + y^2 - 4"),
     ] {
         assert_eq!(crossings(a, b), None, "{a}, {b}");
+    }
+}
+
+#[test]
+fn two_equations_of_the_same_curve() {
+    for (a, b, expected) in [
+        ("x^2 + (y - 1)^2 - 1", "2*x^2 + 2*y^2 - 4*y", Some(true)),
+        ("x^2 + (y - 1.0000000000000001)^2 - 1", "x^2 + (y - 1)^2 - 1", Some(false)),
+        ("x^2 + (y - 1/3)^2 - 1", "x^2 + (y - 0.3333333333333333)^2 - 1", Some(false)),
+        ("x^2 + (y - 0.1)^2 - 0.49", "x^2 + (y - 1/10)^2 - 49/100", Some(true)),
+        ("x^2 + y^2 - 2", "x^2 + y^2 - sqrt(2)^2", Some(true)),
+        ("x^2 + (y - sqrt(2))^2 - 1", "x^2 + y^2 - 1", None),
+        ("x", "y", Some(false)),
+    ] {
+        let found = same_curve([&parse(a).unwrap(), &parse(b).unwrap()]);
+        assert_eq!(found, expected, "{a}, {b}");
+    }
+}
+
+/// #219: diskriminanten til kjeglesnittbuntet skiller en berøring fra to punkter og ingen.
+#[test]
+fn an_ellipse_and_a_conic_that_almost_touch() {
+    let ellipse = "x^2 + 4*y^2 - 4";
+    for (a, b, expected) in [
+        (ellipse, "x^2 + (y - 2)^2 - 1", Some(Meetings::Touching)),
+        (ellipse, "x^2 + (y - 2.0000000000000001)^2 - 1", Some(Meetings::NoneOrFour)),
+        (ellipse, "x^2 + (y - 1.9999999999999999)^2 - 1", Some(Meetings::Two)),
+        (ellipse, "x^2 + (y - 2 - 1/10^100)^2 - 1", Some(Meetings::NoneOrFour)),
+        (ellipse, "x^2 + y^2 - 2", Some(Meetings::NoneOrFour)),
+        (ellipse, "x^2 + y^2 - 9", Some(Meetings::NoneOrFour)),
+        (ellipse, "(x - 2)^2 + y^2 - 1", Some(Meetings::Two)),
+        (ellipse, "y - x^2 - 1", Some(Meetings::Touching)),
+        (ellipse, "y - x^2 - 1.0000000000000001", Some(Meetings::NoneOrFour)),
+        (ellipse, "x^2 - y^2 - 4", Some(Meetings::Touching)),
+        // Uten en ellipse kan møtepunkter ligge i det uendelige, og røtter er ikke eksakte.
+        ("x*y - 1", "x*y - x - 1", None),
+        (ellipse, "x^2 + y^2 - sqrt(2)", None),
+        (ellipse, "x^2 - y^2", None),
+    ] {
+        let found = conic_meetings([&parse(a).unwrap(), &parse(b).unwrap()]);
+        assert_eq!(found, expected, "{a}, {b}");
+        let found = conic_meetings([&parse(b).unwrap(), &parse(a).unwrap()]);
+        assert_eq!(found, expected, "{b}, {a}");
     }
 }

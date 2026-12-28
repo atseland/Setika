@@ -1,7 +1,7 @@
 //! Det geometrien leser ut av oppbygningen til et uttrykk uten den symbolske motoren: polynomgrad
 //! og koeffisienter. Linjer, plan, kjeglesnitt og grafsøk spør her.
 
-use setika_expr::polynomial::Expansion;
+use setika_expr::polynomial::{Expansion, Polynomial};
 use setika_expr::{BinaryOp, Env, Expr, UnaryOp};
 
 /// Hva en gradsjekk regner som polynom.
@@ -68,14 +68,22 @@ type Quadratic = [f64; 6];
 /// Koeffisientene til et uttrykk av høyst andre grad i `x` og `y`. De regnes ut ledd for ledd, så
 /// store konstantledd ikke spiser presisjonen i de andre.
 pub(crate) fn quadratic(expr: &Expr, env: &dyn Env) -> Option<Quadratic> {
+    settled(&expanded(expr, env)?)
+}
+
+fn expanded(expr: &Expr, env: &dyn Env) -> Option<Polynomial> {
     degree(expr, &CONIC)?;
     let constant = |e: &Expr| degree(e, &CONIC) == Some(0);
     let expansion = Expansion { variables: &["x", "y"], env, max_degree: 2, constant: &constant };
-    let p = expansion.polynomial(expr)?;
+    expansion.polynomial(expr)
+}
+
+fn settled(p: &Polynomial) -> Option<Quadratic> {
     // Andregradsleddene og de lineære leddene er uten avrundingsrester (`0.1 y² + 0.2 y² − 0.3 y²`),
     // så klassifiseringen kan regne en liten koeffisient som det eleven skrev (#103). En rest er
-    // avrunding bare når den er noen få siffer av leddene den er summen av; en eksakt differanse
-    // av store heltall er ikke det. Mellom de to kan flyttallene ikke avgjøre det: da ingen kurve.
+    // avrunding bare når den er noen få siffer av leddene den er summen av. Kan tallene regnes
+    // eksakt, har [`Expansion`] alt gjort det, og da står differansen (#178). Mellom de to kan
+    // flyttallene ikke avgjøre det: da ingen kurve.
     // Konstantleddet summeres som det er: langt fra origo opphever store ledd hverandre med rette
     // (#51), og klassifiseringen vurderer det mot de andre leddene.
     let mut out = [0.0; 6];
@@ -102,6 +110,27 @@ pub(crate) fn linear(expr: &Expr, env: &dyn Env) -> Option<[f64; 3]> {
     (degree(expr, &LINE)? <= 1).then_some(())?;
     let [.., x, y, one] = quadratic(expr, env)?;
     Some([x, y, one])
+}
+
+/// Koeffisientene `[a, b, c]` i `a·x + b·y + c` for linjen `lhs = rhs`. Regnet som ett uttrykk, så
+/// ledd som opphever hverandre på tvers av likhetstegnet, blir null. Kan verken flyttallene eller
+/// brøkene avgjøre om de gjør det (`(10^15 + sqrt(2)) x = 10^15 x + y`), gjelder `precise`, og uten
+/// den differansen av sidene.
+pub(crate) fn line(
+    lhs: &Expr,
+    rhs: &Expr,
+    env: &dyn Env,
+    precise: impl FnOnce(&Expr) -> Option<Quadratic>,
+) -> Option<[f64; 3]> {
+    let whole = Expr::binary(BinaryOp::Sub, lhs.clone(), rhs.clone());
+    (degree(&whole, &LINE)? <= 1).then_some(())?;
+    let p = expanded(&whole, env)?;
+    let found = if p.undecided() { precise(&whole) } else { Some(settled(&p)?) };
+    if let Some([.., x, y, one]) = found {
+        return Some([x, y, one]);
+    }
+    let (l, r) = (linear(lhs, env)?, linear(rhs, env)?);
+    Some(std::array::from_fn(|i| l[i] - r[i]))
 }
 
 #[cfg(test)]
@@ -141,6 +170,22 @@ mod tests {
         assert_eq!(conic("x^0 + y"), None);
         assert_eq!(conic("x/(y - y)"), None);
         assert_eq!(conic("x y/4 - 2^2"), Some([0.0, 0.25, 0.0, 0.0, 0.0, -4.0]));
+    }
+
+    /// #178: den eksakte differansen av to lange tall er en koeffisient, ikke avrunding.
+    #[test]
+    fn a_difference_of_long_numbers_is_a_coefficient() {
+        let conic = |text: &str| quadratic(&parse(text).unwrap(), &EmptyEnv);
+        for long in ["100000000000000", "200000000000000", "10^17"] {
+            let text = format!("x^2 + ({long} + 1) y^2 - {long} y^2 - y");
+            assert_eq!(conic(&text), Some([1.0, 0.0, 1.0, 0.0, -1.0, 0.0]), "{text}");
+        }
+        assert_eq!(
+            conic("x^2 + 0.1 y^2 + 0.2 y^2 - 0.3 y^2 - y"),
+            Some([1.0, 0.0, 0.0, 0.0, -1.0, 0.0])
+        );
+        let line = |text: &str| linear(&parse(text).unwrap(), &EmptyEnv);
+        assert_eq!(line("x + (10^17 + 1) y - 10^17 y"), Some([1.0, 1.0, 0.0]));
     }
 
     #[test]

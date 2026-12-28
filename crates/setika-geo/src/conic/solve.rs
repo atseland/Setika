@@ -296,15 +296,8 @@ pub(crate) fn intersect_all(a: &Conic, b: &Conic) -> Vec<Point2> {
     // Regnet med origo i det minste kjeglesnittet, der skjæringene ligger, så koeffisientene er
     // små også langt ute (#51). Med origo i det største ble den lille kurvens konstantledd stort,
     // og nære skjæringer forsvant i avrundingen.
-    let extent = |c: &Conic| match c.shape {
-        ConicShape::Ellipse { a, b, .. } => a.max(b),
-        _ => f64::INFINITY,
-    };
+    let origin = shared_origin(a, b);
     let (a, b) = if extent(b) < extent(a) { (b, a) } else { (a, b) };
-    let origin = match own_frame(a).or_else(|| own_frame(b)) {
-        Some((origin, ..)) => origin,
-        None => Point2::new(0.0, 0.0),
-    };
     let (Some(a), Some(b)) = (moved(a, origin), moved(b, origin)) else { return Vec::new() };
     // Ved lik rang parametriseres det første, altså det minste.
     let mut out = intersect_near(&a, &b);
@@ -312,6 +305,41 @@ pub(crate) fn intersect_all(a: &Conic, b: &Conic) -> Vec<Point2> {
         *p = *p + origin;
     }
     out
+}
+
+/// Punktet skjæringene mellom kurvene regnes og ordnes fra ([`intersect_all`]).
+pub(crate) fn shared_origin(a: &Conic, b: &Conic) -> Point2 {
+    let (a, b) = if extent(b) < extent(a) { (b, a) } else { (a, b) };
+    own_frame(a).or_else(|| own_frame(b)).map_or(Point2::new(0.0, 0.0), |(origin, ..)| origin)
+}
+
+fn extent(c: &Conic) -> f64 {
+    match c.shape {
+        ConicShape::Ellipse { a, b, .. } => a.max(b),
+        _ => f64::INFINITY,
+    }
+}
+
+/// Punktet der to kurver ser ut til å berøre hverandre, uten at flyttallene kan avgjøre om de
+/// gjør det: gradientene er nesten parallelle der. `None` når det er ingen eller flere slike, eller
+/// kurvene krummer så likt at mer enn to møtepunkter kan ligge tett.
+pub(crate) fn lone_touch(a: &Conic, b: &Conic, points: &[Point2]) -> Option<usize> {
+    const PARALLEL: f64 = 1e-4;
+    let normals = |p: Point2| (gradient(&a.q, p), gradient(&b.q, p));
+    let mut near = points.iter().enumerate().filter(|(_, p)| {
+        let (u, v) = normals(**p);
+        u.cross(v).abs() <= PARALLEL * u.norm() * v.norm()
+    });
+    let (index, p) = near.next()?;
+    let alone = near.next().is_none();
+    let (u, v) = normals(*p);
+    // Krumningen, med fortegn etter hvilken side av tangenten kurven ligger på.
+    let bend = |q: &[f64; 6], g: Vec2| {
+        let turned = 2.0 * (q[0] * g.y * g.y - q[1] * g.x * g.y + q[2] * g.x * g.x);
+        turned / g.norm().powi(3)
+    };
+    let (k, l) = (bend(&a.q, u), bend(&b.q, v) * u.dot(v).signum());
+    (alone && (k - l).abs() > 1e-3 * k.abs().max(l.abs())).then_some(index)
 }
 
 /// Kjeglesnittet flyttet så `origin` blir origo, regnet fra den kanoniske formen.
@@ -363,14 +391,17 @@ fn intersect_near(a: &Conic, b: &Conic) -> Vec<Point2> {
 
 /// Stigende etter `x` og så `y`. Nesten like x regnes som like, så rekkefølgen ikke avgjøres av
 /// avrunding.
-pub(crate) fn sort(points: &mut [Point2]) {
-    points.sort_by(|p, q| {
-        if (p.x - q.x).abs() <= 1e-9 * (1.0 + p.x.abs()) {
-            p.y.total_cmp(&q.y)
-        } else {
-            p.x.total_cmp(&q.x)
-        }
-    });
+fn sort(points: &mut [Point2]) {
+    points.sort_by(order);
+}
+
+/// Rekkefølgen i [`sort`].
+pub(crate) fn order(p: &Point2, q: &Point2) -> std::cmp::Ordering {
+    if (p.x - q.x).abs() <= 1e-9 * (1.0 + p.x.abs()) {
+        p.y.total_cmp(&q.y)
+    } else {
+        p.x.total_cmp(&q.x)
+    }
 }
 
 fn proper(conic: &Conic) -> bool {

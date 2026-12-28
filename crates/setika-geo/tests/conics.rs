@@ -392,9 +392,22 @@ fn only_rounding_is_zero_in_a_written_coefficient() {
         other => panic!("{other:?}"),
     }
     c.delete(k).unwrap();
-    // Koeffisienten foran y² er 1, men flyttallene kan ikke skille den fra en rest.
-    let k = one(&mut c, "k: x^2 + 100000000000001y^2 = 100000000000000y^2 + y");
-    assert!(!matches!(c.value(k), Some(GeoValue::Conic(_))), "{:?}", c.value(k));
+    // Koeffisienten foran y² er 1, også når flyttallene ikke kan skille den fra en rest (#178):
+    // sirkelen om (0, 1/2) med radius 1/2.
+    for text in [
+        "k: x^2 + 100000000000001y^2 = 100000000000000y^2 + y",
+        "k: x^2 + 200000000000001y^2 = 200000000000000y^2 + y",
+    ] {
+        let k = one(&mut c, text);
+        let (center, radius) = c.value(k).and_then(GeoValue::as_circle).unwrap_or_else(|| {
+            let ConicShape::Ellipse { center, a, .. } = conic(&c, k).shape else {
+                panic!("{text}")
+            };
+            (center, a)
+        });
+        assert!(center.distance(Point2::new(0.0, 0.5)) < 1e-15 && (radius - 0.5).abs() < 1e-15);
+        c.delete(k).unwrap();
+    }
 }
 
 /// To kjeglesnitt langt ute er ikke den samme kurven fordi konstantleddene er store (#51).
@@ -551,5 +564,214 @@ fn a_graph_near_a_tangent_uses_the_written_numbers() {
         let expr = c.parse(call).unwrap();
         let found = c.input(expr).map_or(0, |made| made.len());
         assert_eq!(found, expected, "{call}");
+    }
+}
+
+/// Punktene bytter ikke plass når kurvene dras inn mot en berøring langt fra origo (#219): to
+/// sirkler skrevet som likninger ved `x = 10000`, som møtes i to punkter med nesten samme `x`.
+#[test]
+fn two_points_keep_their_places_towards_a_touch() {
+    let mut c = Construction::new();
+    one(&mut c, "h: (x - 10000)^2 + y^2 = 1");
+    let a = one(&mut c, "a = 0.01");
+    c.set_slider(a, Some(SliderSpec { step: 0.0, ..Default::default() })).unwrap();
+    // Sentrene ligger på en linje med stigning 0.001; `a` er hvor langt inn sirkelen er dratt.
+    let k = "k: (x - (10001.999999 - a))^2 + (y - 0.001*(1.999999 - a))^2 = 1";
+    one(&mut c, k);
+    let made = input(&mut c, "Skjæring(h, k)");
+    assert_eq!(made.len(), 2);
+    for step in 8..28 {
+        let depth = 10f64.powf(-f64::from(step) / 4.0);
+        c.set_number(a, depth).unwrap();
+        let ys = [0, 1].map(|i| c.value(made[i]).and_then(GeoValue::as_point).map(|p| p.y));
+        let [Some(first), Some(second)] = ys else { panic!("{depth:e}: {ys:?}") };
+        assert!(first > second, "{depth:e}: {ys:?}");
+    }
+}
+
+/// Antallet punkter `call` gir.
+#[track_caller]
+fn count(c: &mut Construction, call: &str) -> usize {
+    let expr = c.parse(call).unwrap_or_else(|e| panic!("{call}: {e}"));
+    let made = c.input(expr).unwrap_or_default();
+    made.iter().filter(|id| c.value(**id).is_some_and(|v| v.as_point().is_some())).count()
+}
+
+/// #219: en graf mot en kurve med lange tall eller brøker leser tallene slik de er skrevet, også i
+/// sentrum og brennpunkter. Flyttallet av `1.0000000000000001` er 1, og da ble en kurve som går
+/// klar av grafen, en berøring.
+#[test]
+fn a_graph_uses_the_written_centre_and_foci() {
+    let mut c = Construction::new();
+    one(&mut c, "f(x) = 0");
+    for (call, expected) in [
+        ("Skjæring(Sirkel((0, 1.0000000000000001), 1), f)", 0),
+        ("Skjæring(Sirkel((0, 1 + 1/10^17), 1), f)", 0),
+        ("Skjæring(Sirkel((0, 1), 1), f)", 1),
+        ("Skjæring(Sirkel((0, 0.9999999999999999), 1), f)", 2),
+        ("Skjæring(Sirkel((0, 1/3), 1/3), f)", 1),
+        ("Skjæring(Parabel((0, 1.0000000000000001), y = -1), f)", 0),
+        ("Skjæring(Parabel((0, 1), y = -1), f)", 1),
+        ("Skjæring(Ellipse((-3, 5.0000000000000001), (3, 5.0000000000000001), sqrt(34)), f)", 0),
+        ("Skjæring(Ellipse((-3, 5), (3, 5), sqrt(34)), f)", 1),
+    ] {
+        assert_eq!(count(&mut c, call), expected, "{call}");
+    }
+}
+
+/// Skjæringen følger sirkelen når den endres over grensen til en berøring og tilbake, og
+/// forsvinner med den (#219).
+#[test]
+fn a_crossing_follows_an_edited_circle() {
+    let mut c = Construction::new();
+    let f = one(&mut c, "f(x) = 0");
+    let k = one(&mut c, "k = Sirkel((0, 1), 1)");
+    let made = input(&mut c, "Skjæring(k, f)");
+    assert_eq!(made.len(), 1);
+    let at = |c: &Construction| c.value(made[0]).and_then(GeoValue::as_point);
+    assert!(at(&c).is_some_and(|p| p.norm() < 1e-12), "{:?}", at(&c));
+    for (text, touches) in [
+        ("Sirkel((0, 1.0000000000000001), 1)", false),
+        ("Sirkel((0, 1), 1)", true),
+        ("Sirkel((0, 1 + 1/10^30), 1)", false),
+        ("Sirkel((0, 1/3), 1/3)", true),
+    ] {
+        let expr = c.parse(text).unwrap();
+        c.edit_input(k, expr).unwrap();
+        assert_eq!(at(&c).is_some(), touches, "{text}: {:?}", at(&c));
+    }
+    c.delete(k).unwrap();
+    assert!(c.get(made[0]).is_none() && c.get(f).is_some());
+}
+
+/// #219: to kjeglesnitt som går så vidt klar av hverandre, har ingen berøring, heller ikke når en
+/// glider flytter dem dit.
+#[test]
+fn two_conics_that_almost_touch() {
+    let mut c = Construction::new();
+    for (call, expected) in [
+        ("Skjæring(x^2 + 4y^2 = 4, x^2 + (y - 2.0000000000000001)^2 = 1)", 0),
+        ("Skjæring(x^2 + 4y^2 = 4, x^2 + (y - 2)^2 = 1)", 1),
+        ("Skjæring(x^2 + 4y^2 = 4, x^2 + (y - 1.9)^2 = 1)", 2),
+    ] {
+        let made = input(&mut c, call);
+        let found = made.iter().filter(|id| c.value(**id).is_some_and(|v| v.as_point().is_some()));
+        assert_eq!(found.count(), expected, "{call}");
+    }
+    one(&mut c, "h: x^2 + 4y^2 = 4");
+    let a = one(&mut c, "a = 1.5");
+    c.set_slider(a, Some(SliderSpec { step: 0.0, ..Default::default() })).unwrap();
+    let k = one(&mut c, "k: x^2 + (y - a - 1/10^20)^2 = 1");
+    let made = input(&mut c, "Skjæring(h, k)");
+    let found = |c: &Construction| {
+        made.iter().filter(|id| c.value(**id).is_some_and(|v| v.as_point().is_some())).count()
+    };
+    let start = found(&c);
+    assert!(start >= 2, "{start}");
+    c.set_number(a, 2.0).unwrap();
+    assert_eq!(found(&c), 0);
+    c.set_number(a, 1.5).unwrap();
+    assert_eq!(found(&c), start);
+    c.delete(k).unwrap();
+    assert!(made.iter().all(|id| c.get(*id).is_none()));
+}
+
+/// #219: to møtepunkter som er like i flyttall for den ene kurven, er likevel to.
+#[test]
+fn two_crossings_closer_than_the_rounding() {
+    let mut c = Construction::new();
+    for call in [
+        "Skjæring(x^2 + y^2 = 1, y = 1 - 1/10^40)",
+        "Skjæring(Sirkel((0, 0), 1), y = 1 - 1/10^100)",
+    ] {
+        let made = input(&mut c, call);
+        let xs: Vec<f64> = made.iter().map(|id| point(&c, *id).x).collect();
+        assert!(
+            xs.len() == 2 && xs[0] < 0.0 && xs[1] > 0.0 && (xs[0] + xs[1]).abs() <= 1e-9 * xs[1],
+            "{call}: {xs:?}"
+        );
+    }
+    assert_eq!(count(&mut c, "Skjæring(x^2 + y^2 = 1, y = 1 + 1/10^100)"), 0);
+}
+
+/// #178: en bratt linje skrevet `y = …` er ikke loddrett. Den har begge punktene, og `x` er ikke 0.
+#[test]
+fn a_steep_line_is_not_vertical() {
+    let mut c = Construction::new();
+    one(&mut c, "f(x) = e^x - 2");
+    for (call, size) in [
+        ("Skjæring(f, y = 100000000000x)", 1e-11),
+        ("Skjæring(f, y = 10^13*x)", 1e-13),
+        ("Skjæring(f, y = 10^14*x)", 1e-14),
+    ] {
+        let made = input(&mut c, call);
+        assert_eq!(made.len(), 2, "{call}");
+        let p = point(&c, made[0]);
+        assert!((p.x / size + 1.0).abs() < 0.01 && (p.y + 1.0).abs() < 1e-9, "{call}: {p:?}");
+    }
+    assert_eq!(count(&mut c, "Skjæring(f, x = 1)"), 1);
+}
+
+/// #219: en bratt graf møter ellipsen i to punkter med nesten samme `x`, og begge er med også når
+/// en glider har gitt ellipsen et irrasjonalt tall.
+#[test]
+fn a_steep_graph_meets_an_ellipse_twice() {
+    let mut c = Construction::new();
+    one(&mut c, "f(x) = x^2 + 20000000x - 1");
+    let a = one(&mut c, "a = pi/3");
+    for call in
+        ["Skjæring(f, Ellipse((-1, 0), (1, 0), 1.1))", "Skjæring(f, Ellipse((-1, 0), (1, 0), a))"]
+    {
+        let made = input(&mut c, call);
+        let ys: Vec<f64> = made.iter().map(|id| point(&c, *id).y).collect();
+        assert!(ys.len() == 2 && ys[0] < -0.3 && ys[1] > 0.3, "{call}: {ys:?}");
+        if call.contains("a)") {
+            c.set_number(a, 1.2).unwrap();
+            let ys: Vec<f64> = made.iter().map(|id| point(&c, *id).y).collect();
+            assert!(ys[0] < -0.5 && ys[1] > 0.5, "{call}: {ys:?}");
+        }
+    }
+}
+
+/// #219: en koeffisient som forsvinner på tvers av likhetstegnet, er ikke null når den har en rot.
+#[test]
+fn a_root_does_not_vanish_across_the_equals_sign() {
+    let mut c = Construction::new();
+    for (equation, expected) in [
+        ("(10^15 + sqrt(2)) x = 10^15 x + y", std::f64::consts::SQRT_2),
+        ("(10^14 + sqrt(2)) x = 10^14 x + y", std::f64::consts::SQRT_2),
+        ("(10^17 + pi) x = 10^17 x + y", std::f64::consts::PI),
+        ("(10^15 + 3) x = 10^15 x + y", 3.0),
+        // Dette er bare avrunding: koeffisienten er null.
+        ("y + sqrt(2) x = sqrt(8)/2 x + 1", 1.0),
+        ("y + 0.1 sqrt(2) x + 0.2 sqrt(2) x = 0.3 sqrt(2) x + 1", 1.0),
+    ] {
+        let made = input(&mut c, &format!("Skjæring({equation}, x = 1)"));
+        let p = point(&c, made[0]);
+        assert!((p.y - expected).abs() < 1e-12 && (p.x - 1.0).abs() < 1e-12, "{equation}: {p:?}");
+    }
+    // Etter en redigering følger linjen den nye likningen.
+    let l = one(&mut c, "l: (10^15 + sqrt(2)) x = 10^15 x + y");
+    let made = input(&mut c, "Skjæring(l, x = 1)");
+    let expr = c.parse("(10^15 + sqrt(3)) x = 10^15 x + y").unwrap();
+    c.edit_input(l, expr).unwrap();
+    assert!((point(&c, made[0]).y - 3f64.sqrt()).abs() < 1e-12);
+    c.delete(l).unwrap();
+    assert!(c.get(made[0]).is_none());
+}
+
+/// #219: to møtepunkter tett ved origo har hver sine koordinater, også når origo ligger langt fra
+/// punktet de ordnes fra.
+#[test]
+fn two_crossings_close_to_the_origin_keep_their_coordinates() {
+    let mut c = Construction::new();
+    one(&mut c, "h: (x-1)^2+(y-1)^2 = 2+1/10^40");
+    one(&mut c, "k: (x+1)^2+(y+1)^2 = 2+1/10^40");
+    let at = 0.5f64.sqrt() * 1e-20;
+    for (call, side) in [("Skjæring(h, k, 1)", 1.0), ("Skjæring(h, k, 2)", -1.0)] {
+        let id = one(&mut c, call);
+        let p = point(&c, id);
+        let off = (p.x - side * at).abs().max((p.y + side * at).abs());
+        assert!(off < 1e-6 * at, "{call}: {p:?}");
     }
 }

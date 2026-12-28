@@ -2,7 +2,7 @@
 
 use super::Charge;
 use super::bracket::{Half, bisection};
-use super::roots::dedupe;
+use super::roots::{NEAR, tidy};
 
 /// Halvering helt ned til maskinpresisjon.
 fn halve(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> f64 {
@@ -57,7 +57,12 @@ pub fn polynomial_roots(c: &[f64], charge: Charge) -> Vec<f64> {
             out.push(*m);
         }
     }
-    dedupe(out)
+    out.sort_by(f64::total_cmp);
+    // To røtter tett i hverandre (`6·10⁻⁸` og `−3·10⁻¹⁰`) er to når polynomet er klart forskjellig
+    // fra null i ekstremalpunktet mellom dem; ellers er de to anslag for samme rot.
+    let apart = |a: f64, b: f64| marks.iter().any(|m| a < *m && *m < b && f(*m).abs() > noise(*m));
+    out.dedup_by(|b, a| (*a - *b).abs() <= NEAR * a.abs().max(1.0) && !apart(*a, *b));
+    tidy(out)
 }
 
 /// Alle komplekse røtter (Durand–Kerner), som `(reell, imaginær)`.

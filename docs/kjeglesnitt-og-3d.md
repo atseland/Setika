@@ -10,15 +10,19 @@ glidere; `e` er Eulers tall). Undertypen (sirkel, ellipse, hyperbel, parabel ell
 linjer, én linje, ett punkt, ingen punkter) følger verdiene og kan skifte når en glider dras.
 Undertypen avgjøres av koeffisientene slik eleven skrev dem: en liten koeffisient nulles aldri, så
 `x^2 + 0.00000000001y^2 = y` er en ellipse, ikke en parabel (#103). Bare avrundingsrester
-(`0.1y^2 + 0.2y^2 - 0.3y^2`) regnes som null. Er kurven dreid og den minste egenverdien så liten
-at flyttallene ikke kan skille den fra null, blir det ingen kurve, og
-raden sier «Ikke definert»: heller ingen kurve enn en gal.
+(`0.1y^2 + 0.2y^2 - 0.3y^2`) regnes som null. Drukner en koeffisient i avrundingen, ganges likningen
+ut på nytt i eksakte brøker når tallene i den er rasjonale (#219). Er kurven dreid og den minste
+egenverdien så liten at flyttallene ikke kan skille den fra null, blir det ingen kurve, og raden sier
+«Ikke definert»: heller ingen kurve enn en gal.
 
 Nær en berøring, en asymptote eller to parallelle linjer kan ikke flyttallene avgjøre om kurvene
 møtes, eller hvor. Da avgjør likningene slik de er skrevet, regnet i eksakte brøker
 (`setika_cas::exact_crossings`): `y = 1.0000000000000001` møter ikke `x^2 + 4y^2 = 4`. Det gjelder
 linjer, sirkler og en linje mot et kjeglesnitt, også `Linje(A, B)` gjennom punkter med skrevne
-koordinater. To kjeglesnitt som ikke er sirkler, og figurer uten kjent likning, har bare flyttallene.
+koordinater. For to andre kjeglesnitt regnes punktene i flyttall, men et punkt der de ser ut til å
+berøre hverandre, tas bort når likningene viser at de går klar (`setika_cas::conic_meetings`). Det
+krever at minst ett er en ellipse eller sirkel, og at koeffisientene er rasjonale. To møtepunkter så
+tett at flyttallene ser ett, vises fortsatt som ett. Figurer uten kjent likning har bare flyttallene.
 
 Likningen kan få et navn med kolon, `k: x^2/16 + y^2/4 = 1`, og navnet brukes i kommandoer:
 `Skjæring(k, y = x/2 + 1)`. Argumenter kan skrives rett inn i alle kommandoer i planet:

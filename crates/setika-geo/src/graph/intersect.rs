@@ -37,17 +37,20 @@ pub(super) fn find_intersections(
         xs.into_iter().map(|x| Point2::new(x, f(x))).filter(|p| p.is_finite()).collect::<Vec<_>>()
     };
     if let Some(l) = other.value.as_linear() {
-        let unit = match l.dir.unit() {
-            Some(unit) if unit.x.abs() > geom::EPS => unit,
-            // En loddrett linje møter grafen i høyst ett punkt, uansett intervall.
-            _ => return Answer::of(vertical_intersection(&f, l, from, to)),
+        let line = match l.dir.unit() {
+            Some(unit) if unit.x.abs() > geom::EPS => {
+                let slope = unit.y / unit.x;
+                written_line(state, other, false)
+                    .or_else(|| straight(slope, l.origin.y - slope * l.origin.x))
+            }
+            // En bratt linje er ikke loddrett når den er skrevet `y = 10^11*x` (#178). En loddrett
+            // linje møter grafen i høyst ett punkt, uansett intervall.
+            _ => match written_line(state, other, true) {
+                Some(line) => Some(line),
+                None => return Answer::of(vertical_intersection(&f, l, from, to)),
+            },
         };
-        let slope = unit.y / unit.x;
-        let Some(line) =
-            written_line(state, other).or_else(|| straight(slope, l.origin.y - slope * l.origin.x))
-        else {
-            return Answer::of_none();
-        };
+        let Some(line) = line else { return Answer::of_none() };
         let line = Branch { value: line, condition: None };
         let own = branches(state, a);
         if own.is_empty() {
@@ -75,10 +78,18 @@ pub(super) fn find_intersections(
         }
         let corners = three_points(state, other);
         let r2 = radius_squared(state, other, r);
-        let exact = exact_crossings(state, a, from, to, &f, |value| match corners {
+        let equation = |value| match corners {
             Some(corners) => three_point_equation(literals(corners)?, value),
             None => circle_equation(c, r2.clone()?, value),
-        });
+        };
+        if let Some(e) = written_when_rounded(state, b, equation(Expr::symbol("y")))
+            && let Some(found) =
+                exact_crossings(state, a, from, to, &f, |value| Some(replace_y(&e, &value)))
+            && !found.incomplete
+        {
+            return found;
+        }
+        let exact = exact_crossings(state, a, from, to, &f, equation);
         let known = exact.as_ref().map(|found| found.points.len());
         let merged = numeric_beside_exact(exact, numeric);
         // Fant bare det numeriske søket et punkt, kan det være støy: grafen går like utenfor
@@ -138,8 +149,9 @@ pub(super) fn find_intersections(
 
 /// Høyresiden i linjen `y = a·x + b` slik den er skrevet, når den bare har tall og de fire
 /// regneartene. Flyttallene i figuren gjør `1.0000000000000001` til 1, og da blir en linje like
-/// utenfor en parabel en tangent (#219).
-fn written_line(state: &State, line: &GeoObject) -> Option<Expr> {
+/// utenfor en parabel en tangent (#219). Med `any` også når den har potenser, røtter og funksjoner
+/// av tall.
+fn written_line(state: &State, line: &GeoObject, any: bool) -> Option<Expr> {
     fn plain(e: &Expr) -> bool {
         match e {
             Expr::Number(_) => true,
@@ -155,7 +167,11 @@ fn written_line(state: &State, line: &GeoObject) -> Option<Expr> {
     }
     let lookup = crate::symbolic::StateLookup(state);
     let written = crate::symbolic::expand(line.effective_expr()?, &lookup).ok()?;
-    crate::expression::explicit_graph(&written).filter(|e| plain(e)).cloned()
+    let known = |e: &&Expr| match any {
+        true => e.free_symbols().iter().all(|s| s == "x"),
+        false => plain(e),
+    };
+    crate::expression::explicit_graph(&written).filter(known).cloned()
 }
 
 /// Møtepunktene mellom grafen og kjeglesnittet hos motoren, og om likningen var eksakt. Den eksakte
@@ -183,6 +199,11 @@ fn conic_crossings(
         |e: &Expr| exact_crossings(state, id, from, to, f, |value| Some(replace_y(e, &value)));
     if let Some(e) = written_equation(conic).or_else(|| built(false)) {
         return (solve(&e), true);
+    }
+    if let Some(e) = written_when_rounded(state, conic.id, conic_equation(&c.q, Expr::symbol("y")))
+        && let Some(found) = solve(&e).filter(|found| !found.incomplete)
+    {
+        return (Some(found), true);
     }
     let float = exact_crossings(state, id, from, to, f, |value| conic_equation(&c.q, value))
         .map(|found| found.filtered(|p| beyond_noise(&c.q, f, *p)));
@@ -456,6 +477,15 @@ pub(crate) fn exact_equation(state: &State, id: ObjectId) -> Option<Expr> {
             written.or_else(|| exact_line(state, object)).filter(|e| passes(e, samples))
         }
     }
+}
+
+/// Likningen til `id` slik den er skrevet, når `figure`, likningen med tallene i figuren, er en
+/// annen kurve: `1/3` og `1.0000000000000001` er avrundet i flyttall, og da blir en sirkel som
+/// går klar av grafen, en berøring, og en berøring to punkter (#219). `None` når de er samme kurve,
+/// eller det ikke kan avgjøres.
+fn written_when_rounded(state: &State, id: ObjectId, figure: Option<Expr>) -> Option<Expr> {
+    let written = exact_equation(state, id)?;
+    (setika_cas::same_curve([&written, &figure?]) == Some(false)).then_some(written)
 }
 
 /// Punktet `id` med koordinatene slik de er skrevet. Tallene til et fritt punkt er definisjonen
@@ -750,7 +780,32 @@ fn exact_object_within(state: &State, id: ObjectId, roots: bool, depth: u32) -> 
             return found;
         }
     }
+    if let Definition::Expression(e) = &object.definition
+        && let Some(point) = long_numbers(e, value)
+    {
+        return Some(point);
+    }
     literal_point(value)
+}
+
+/// Tallparet `e` når koordinatene er tall skrevet med flere sifre enn flyttallene `value` har:
+/// `(0, 1.0000000000000001)` er ikke `(0, 1)`, og en parabel som går klar av grafen, må ikke
+/// berøre den (#219).
+fn long_numbers(e: &Expr, value: Point2) -> Option<[Expr; 2]> {
+    fn number(e: &Expr) -> bool {
+        match e {
+            Expr::Number(_) => true,
+            Expr::Unary { op: UnaryOp::Neg, expr } => matches!(**expr, Expr::Number(_)),
+            _ => false,
+        }
+    }
+    let Expr::Tuple(items) = e else { return None };
+    let [x, y] = items.as_slice() else { return None };
+    let rounded = |e: &Expr, v: f64| {
+        crate::construction::literal(v).is_ok_and(|v| !setika_cas::same_value(e, &v))
+    };
+    (number(x) && number(y) && (rounded(x, value.x) || rounded(y, value.y)))
+        .then(|| [x.clone(), y.clone()])
 }
 
 /// Midtpunktet mellom `a` og `b` som eksakte uttrykk, når det gir `value`.

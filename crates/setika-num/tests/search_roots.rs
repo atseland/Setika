@@ -3,7 +3,7 @@
 //! må gå den numeriske veien.
 
 use setika_expr::{BindVar, EmptyEnv, eval_f64, parse};
-use setika_num::search::{all_roots_in, newton_system, roots_global};
+use setika_num::search::{all_roots_in, newton_system, polynomial_roots, roots_global};
 
 fn fun(text: &str) -> impl Fn(f64) -> f64 {
     let expr = parse(text).unwrap_or_else(|e| panic!("{text}: {e}"));
@@ -207,4 +207,27 @@ fn a_wide_interval_keeps_close_roots_far_out() {
         &[-701.512_134_551_7, -700.619_061_286_7],
         1e-9,
     );
+}
+
+/// #178: en ørliten rot av en bratt funksjon er ikke 0, men støy rundt 0 er det.
+#[test]
+fn a_tiny_root_of_a_steep_function_is_not_zero() {
+    let got = roots("e^x - 2 - 10^14*x", -1.0, 1.0);
+    assert!(got.len() == 1 && (got[0] * 1e14 + 1.0).abs() < 0.01, "{got:?}");
+    for text in ["(x + 0.1) - 0.1", "cos(x + 1.5707963267948966)", "sin(x) + 10^-16"] {
+        assert_eq!(roots(text, -1.0, 1.0), [0.0], "{text}");
+    }
+}
+
+/// #219: to røtter i et polynom nærmere hverandre enn `10⁻⁶` er to når polynomet er klart
+/// forskjellig fra null mellom dem. En dobbeltrot er fortsatt én.
+#[test]
+fn two_roots_of_a_polynomial_close_together() {
+    let got = polynomial_roots(&[0.7, -40000001.0, 400000000000005.0, 4e7, 1.0], &|_| false);
+    let got: Vec<f64> = got.into_iter().filter(|x| x.abs() < 1.0).collect();
+    assert!(got.len() == 2 && (got[0] - 2.26e-8).abs() < 1e-10, "{got:?}");
+    assert!((got[1] - 7.74e-8).abs() < 1e-10, "{got:?}");
+    // (x − 0.1)²·(x² + 1) ganget ut i flyttall.
+    let double = polynomial_roots(&[0.01, -0.2, 1.01, -0.2, 1.0], &|_| false);
+    assert!(double.len() == 1 && (double[0] - 0.1).abs() < 1e-6, "{double:?}");
 }
