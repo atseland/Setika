@@ -31,6 +31,23 @@ Likningen kan få et navn med kolon, `k: x^2/16 + y^2/4 = 1`, og navnet brukes i
 Eksplisitte grafer som `y = x^2 - 4` er fortsatt **grafer**, med nullpunkter, ekstremalpunkter og
 forslag. Kommandoene for brennpunkt, aksepunkt, akser og de andre virker likevel på dem.
 
+### Andre likninger i `x` og `y`
+
+Kurven spores der `venstre − høyre` skifter fortegn. `(y - x^2)^2 = 0` og `abs(y - x) = 0` gjør
+aldri det, så likningen deles i faktorer (`setika-geo/src/graph/factors.rs`) som tegnes hver for seg,
+uten potensen og absoluttverdien. Tegning, treff, `PunktPå`, ulikheter og flater i 3D bruker de samme
+delene, og en likning uten noe å ta bort går den vanlige veien.
+
+- **Definisjonsmengden følger med.** Motoren faktoriserer bare uttrykk som har en verdi overalt. Ellers
+  deles bare det eleven har skrevet som et produkt, og hver del tegnes bare der resten har en verdi:
+  `sqrt(x)*(y - 1)^2 = 0` har ingen punkter for x < 0.
+- **Ulikheter** får bare den randen som skiller noe: `(x - y)^2 >= 0` gjelder overalt og får ingen
+  strek, `(x - y)^2 > 0` får en stiplet.
+- **Det som ikke kan deles**, som `cos(x - y) = 1`, får merknaden `cas.undrawnSolutions`. Den kommer når
+  et søk nær origo finner et nullpunkt uten fortegnsskift. Søket er uavhengig av utsnittet, så en vanlig
+  kurve utenfor det får ingen merknad. Det er numerisk: en løsning langt fra origo, eller et enkeltpunkt
+  ved siden av en kurve som tegnes, meldes ikke.
+
 ### Kommandoer
 
 | Norsk | Engelsk | Gir |

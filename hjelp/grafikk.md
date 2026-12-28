@@ -49,6 +49,12 @@ Velg fanen **2D** øverst i vinduet. Da står **CAS** til venstre og **Grafikk**
 
 Ligger det du nettopp har laget i CAS, utenfor det området Grafikk viser, står det øverst i Grafikk, for eksempel «g er utenfor utsnittet». Velg **Vis alt** for å se alle objektene, eller lukk beskjeden. Området endres ikke før du gjør det selv.
 
+## Når en likning ikke tegnes helt
+
+En likning i $x$ og $y$ tegnes som en kurve, også når den har en potens eller en absoluttverdi rundt seg, som `(y - x^2)^2 = 0`.
+
+Noen likninger har løsninger Grafikk ikke finner, som `cos(x - y) = 1`. Da står det under raden at likningen kan ha løsninger som ikke blir tegnet.
+
 ## Verktøylinja
 
 Over Grafikk står verktøygruppene: **Flytt**, **Punkt**, **Linje**, **Vektor**, **Figur** og **Mål** har hurtigtastene `1` til `6`. Så følger **Graf**, **Løs**, **Algebra**, **Kalkulus**, **Alle verktøy** og **Regresjon**. Klikk en gruppeknapp for å velge verktøyet den viser, eller ▾ for å se alle variantene. Er vinduet smalere enn 1024 px, eller får ikke hele verktøylinja plass på én rad, er gruppene mellom **Flytt** og **Mål** samlet i **Konstruer**, med hver gruppe som en overskrift i menyen. Hurtigtastene virker likt.
