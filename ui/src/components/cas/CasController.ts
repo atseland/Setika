@@ -36,6 +36,7 @@ import {
   updateDrafts,
   type Drafts,
 } from "../../cas/drafts";
+import { checkBeforeClosing } from "../../python/store";
 import { insert, insertValue, typingField } from "../../cas/keyboard";
 import type { Picked } from "../../cas/answerPick";
 import { beforeRows, casRows, change, documentState, fail, refresh, taskList } from "../../state";
@@ -669,7 +670,11 @@ export function createCasController(): CasCtx {
 
   function setUnreadable(row: number, reason: unknown, latex?: string) {
     if (reason === undefined) unreadable.delete(row);
-    else unreadable.set(row, { reason, latex });
+    else {
+      unreadable.set(row, { reason, latex });
+      // Også det første i et nytt dokument, der det ikke finnes noe utkast (D396).
+      checkBeforeClosing();
+    }
     // Som `setDraft` for lesbar tekst: feilkortet forsvinner når eleven redigerer et felt som
     // fortsatt ikke kan leses, så kildelinja aldri viser noe annet enn feltet (#102).
     const shown = error();

@@ -257,6 +257,31 @@ describe("Dokumenttilstand, angring og flyt", () => {
       assert.equal(await listed(receipt()), "rad 2");
     });
 
+    it("et uferdig uttrykk som det første i dokumentet får skallet til å spørre", async () => {
+      await t.casFocus(1);
+      await t.page.keyboard.press("/");
+      await t.until(() => t.rpc("test_close_check"), "skallet spør grensesnittet");
+    });
+
+    it("rader som venter på utregning når det lagres, er med i filen", async () => {
+      const first = await hold((call) => call.command === "cas_eval");
+      await t.casFocus(1);
+      await t.page.keyboard.type("a := 2");
+      await t.page.keyboard.press("Enter");
+      await first.arrived();
+      await t.page.keyboard.type("b := 3");
+      await t.page.keyboard.press("Enter");
+      await t.rpc("test_set_dialog_path", { name: "venter.setika" });
+      await t.page.keyboard.press("Control+s");
+      // Lagringen skal ikke gå forbi raden som står i kø.
+      await t.page.waitForTimeout(300);
+      first.release();
+      await receipt().waitFor();
+      assert.equal(await receipt().innerText(), "Lagret «venter».");
+      assert.equal((await t.casRows()).length, 2);
+      assert.equal((await t.rpc("document_state")).dirty, false, "begge radene er i filen");
+    });
+
     it("rader på en annen flate og i en annen oppgave er med, med stedet", async () => {
       await t.casType("a := 2");
       await t.casSet(2, "a + 1");

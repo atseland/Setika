@@ -3,7 +3,7 @@ import { inTao, taoUnsaved } from "../web/tao";
 import type { MenuAction } from "../generated/contract";
 import { createSignal, untrack } from "solid-js";
 import { api } from "../backend/api";
-import { rowsSettled, uncomputedNote, uncomputedRows } from "../cas/drafts";
+import { rowsSettled, uncomputedNote, uncomputedRows, type UncomputedRow } from "../cas/drafts";
 import { showAppNotices } from "./appdata";
 import { dialogCommand, type AppDialog } from "../state/commands";
 import { flushEdits, hasUnsentEdits, settleEdits, whileLeaving } from "../state/documentScope";
@@ -50,9 +50,8 @@ export interface Waiting {
 }
 export const [waiting, setWaiting] = createSignal<Waiting>();
 
-/** `text`, og hvilke rader som ikke ble med fordi de ikke er regnet ut (D396). */
-function withUncomputed(text: () => string) {
-  const rows = uncomputedRows();
+/** `text`, og hvilke rader (`rows`) som ikke ble med fordi de ikke er regnet ut (D396). */
+function withUncomputed(rows: UncomputedRow[], text: () => string) {
   return () => (rows.length > 0 ? `${text()} ${uncomputedNote(rows)}` : text());
 }
 
@@ -108,10 +107,10 @@ const askDownloaded = (name: string, replacing: boolean) =>
  * lagret og tilbyr å laste ned på nytt. Til eleven svarer ja, regnes dokumentet som ulagret, og
  * lukking av fanen advarer. Beskjeden trekkes når det ikke lenger gjelder (bekreftet eller byttet).
  */
-function offerDownloaded(name: string): SaveOutcome {
+function offerDownloaded(name: string, left: UncomputedRow[]): SaveOutcome {
   setDownloadPending(true);
   inform(
-    withUncomputed(() => t("save.downloadStarted", { name })),
+    withUncomputed(left, () => t("save.downloadStarted", { name })),
     "info",
     {
       action: { label: () => t("save.downloadConfirm"), run: confirmDownload },
@@ -182,14 +181,17 @@ async function runSave(saveAs: boolean, replacing: boolean): Promise<SaveOutcome
     pickBeforeQueue("save", { saveAs }, `${name}.setika`);
   }
   let done: boolean;
+  let left: UncomputedRow[];
   try {
+    // Det eleven alt har sendt med Enter, skal være med. Kvitteringen sier hvilke rader som ikke er
+    // det, slik det står når dokumentet lagres.
+    await rowsSettled();
     // Det eleven nettopp har skrevet (f.eks. i Python-panelet) skal være med i fila.
     await settleEdits();
     await flushView();
+    left = uncomputedRows();
     ({ done } = await api.save(saveAs));
     await refresh();
-    // Kvitteringen sier hvilke rader som ikke ble med; en rad som var på vei, er med nå.
-    await rowsSettled();
   } catch (reason) {
     // Webappen fikk ikke skrevet til filen eleven valgte: motoren kan ha lagret (navnet er byttet),
     // men på disken er ingenting lagret, så dokumentet forblir ulagret.
@@ -209,7 +211,7 @@ async function runSave(saveAs: boolean, replacing: boolean): Promise<SaveOutcome
   if (inWeb && !webFileAccess()) {
     // Nedlastingen må eleven bekrefte. Før Ny/Åpne spørres det før dokumentet byttes ut; ellers
     // står spørsmålet som en beskjed som ikke stopper arbeidet (E36 (5)).
-    if (!replacing) return offerDownloaded(name);
+    if (!replacing) return offerDownloaded(name, left);
     if (!(await askDownloaded(name, true))) {
       setDownloadPending(true);
       return "unconfirmed";
@@ -219,7 +221,7 @@ async function runSave(saveAs: boolean, replacing: boolean): Promise<SaveOutcome
   // Kvittering: filnavnet øverst er lett å overse.
   const receipt = () => t("filemenu.saved", { name });
   // Før Ny og Åpne har spørsmålet alt sagt hvilke rader som ikke blir med.
-  inform(replacing ? receipt : withUncomputed(receipt));
+  inform(replacing ? receipt : withUncomputed(left, receipt));
   return "saved";
 }
 
@@ -232,11 +234,12 @@ export const save = async (saveAs = false) => (await saveDocument(saveAs)) === "
  */
 export async function downloadDocument() {
   try {
+    await rowsSettled();
     await settleEdits();
     await flushView();
+    const left = uncomputedRows();
     const name = await downloadCopy();
-    await rowsSettled();
-    if (name) inform(withUncomputed(() => t("web.close.downloaded", { name })));
+    if (name) inform(withUncomputed(left, () => t("web.close.downloaded", { name })));
   } catch (reason) {
     logError(reason);
     warnFailed("save.failed", reason);
