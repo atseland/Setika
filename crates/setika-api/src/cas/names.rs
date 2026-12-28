@@ -327,12 +327,14 @@ fn name_lines(dto: &mut CasRowDto, row: &NamedRow) {
     }
     // Punktene motoren kan gi eksakt (`Skjæring`, `Nullpunkt`, `Ekstremalpunkt`). Uendelig mange
     // bare når raden ber om alle (R1).
+    let all = points::asks_for_all(&saved.input);
     let mut found = points::solutions(c, main, shown);
-    found.periodic &= asks_for_all(&saved.input);
+    found.periodic &= all;
     let mut found = found.listed(shown.len());
     let told = answer.map(|a| a.told_by(&mut found, shown)).unwrap_or_default();
     // Alle løsningene er eksakte og står i raden, så ingen punkter kan mangle.
     found.searched &= !told.complete;
+    found.searched |= found.crowded && all;
     let two_forms = shown.iter().any(|o| has_two_forms(c, cas, o, &found));
     name_row(dto, row, found, told, &named);
     // Knappen bytter punktene mellom eksakt og desimaltall også når raden ikke har noe annet svar
@@ -367,18 +369,6 @@ fn exact_value(
 
 /// En linje skrevet som punkt pluss parameter ganger retning (`l := (1, 2, 3) + t*[1, 1, 1]`), som
 /// raden gjør om til `Linje(…)` (`rows/parse.rs`). Et `Linje(P, v)` eleven skrev selv, står som skrevet.
-/// Raden ber om alle punktene (`Skjæring(f, g)`), ikke ett med nummer eller i et valgt intervall
-/// (`GrafSkjæring(f, g, 1, -1, 1)`): bare da kan den vise uendelig mange i utsnittet (R1).
-fn asks_for_all(input: &str) -> bool {
-    setika_expr::parse(input).is_ok_and(|e| {
-        let value = match &e {
-            Expr::Assign { params: None, pieces, .. } if pieces.len() == 1 => &pieces[0].value,
-            other => other,
-        };
-        matches!(value, Expr::Call { args, .. } if args.len() == 2)
-    })
-}
-
 fn written_as_parameter_line(input: &str, main: &GeoObject) -> bool {
     fn calls(e: &Expr) -> bool {
         use setika_expr::commands::{self, Op, SpaceOp};
@@ -504,7 +494,8 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
     if named.iter().all(|o| o.id != main.id)
         && (exact.at(main).is_some()
             || dto.result.first().is_some_and(|l| {
-                (l.sign == ResultSign::Approx && points::made_by_command(c, main))
+                ((l.sign == ResultSign::Approx || exact.crowded)
+                    && points::made_by_command(c, main))
                     || is_stale_point(c, main, &l.value.text)
             }))
         && dto.result.first().is_some_and(|first| answers_value(main, &first.value.text))
@@ -578,7 +569,8 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
         others = &named[1..];
         let line = match dto.result.first_mut() {
             // Punktet har en eksakt verdi: den står først, og ≈-linjen under når den er annerledes.
-            Some(_) if exact.at(main).is_some() => {
+            // Kan figuren ikke skille løsningene der, står det med ≈ (#207).
+            Some(_) if exact.at(main).is_some() || exact.crowded => {
                 let mut lines = lines_of(main);
                 let first = lines.remove(0);
                 dto.result = std::iter::once(first.clone()).chain(lines).collect();
@@ -620,6 +612,7 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
 pub(crate) fn existing_point_lines(
     c: &Construction,
     cas: &SymbolicCas,
+    input: &str,
     ids: &[ObjectId],
     decimal_first: bool,
 ) -> Option<(Vec<ResultLine>, Option<setika_expr::Message>)> {
@@ -627,11 +620,12 @@ pub(crate) fn existing_point_lines(
         ids.iter().filter_map(|id| c.get(*id)).filter(|o| o.value.is_defined()).collect();
     let main = *shown.first()?;
     let found = points::solutions(c, main, &shown).listed(shown.len());
-    let note = match (found.searched, found.periodic) {
-        (true, _) => Some(setika_expr::msg!("cas.searchedPoints")),
-        (false, true) => Some(setika_expr::msg!("cas.periodicPoints")),
-        _ => None,
-    };
+    let note =
+        match (found.searched || (found.crowded && points::asks_for_all(input)), found.periodic) {
+            (true, _) => Some(setika_expr::msg!("cas.searchedPoints")),
+            (false, true) => Some(setika_expr::msg!("cas.periodicPoints")),
+            _ => None,
+        };
     let lines = shown.iter().flat_map(|o| point_lines(c, cas, o, decimal_first, &found)).collect();
     Some((lines, note))
 }
@@ -645,6 +639,16 @@ fn point_lines(
     decimal_first: bool,
     exact: &Found,
 ) -> Vec<ResultLine> {
+    // Figuren kan ikke skille løsningene ved punktet (#207): flyttallet er ingen av dem, også når
+    // det er et helt tall.
+    if exact.crowded
+        && exact.at(o).is_none()
+        && let Some(p) = o.value.as_point()
+    {
+        let numbers = [p.x, p.y].map(crate::format::Value::Number).to_vec();
+        let value = crate::format::Value::Tuple(numbers).dto();
+        return vec![result::line(ResultSign::Approx, prefixed(c, o, &value))];
+    }
     match exact_value(c, cas, o, exact) {
         // Med desimalsvar står punktet med desimaler, og med → bare når ingen siffer er avrundet.
         // En linje med samme likning i desimalform (`x = 0`, `y = 1.5x`) står også med → (#8 (d)).

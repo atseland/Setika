@@ -327,7 +327,7 @@ impl Construction {
         let (from, to) = WHOLE_LINE;
         let Ok(found) = self.graph_found(a, b, search, from, to) else { return Vec::new() };
         let Some(mut existing) =
-            found.into_iter().map(|(_, _, existing)| existing).collect::<Option<Vec<_>>>()
+            found.into_iter().map(|(_, existing)| existing).collect::<Option<Vec<_>>>()
         else {
             return Vec::new();
         };

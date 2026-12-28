@@ -223,3 +223,11 @@ fn quotients_of_huge_integers() {
     let fraction = Expr::Number(Number::Rational { num: digits("3", 400), den: digits("2", 400) });
     assert_eq!(eval_f64(&fraction, &EmptyEnv), Ok(1.5));
 }
+
+/// #207: heltall over `2^53` avrundes hver for seg, så kvotienten regnes eksakt først.
+#[test]
+fn a_quotient_of_long_integers_is_not_rounded_to_one() {
+    assert_eq!(value("9999999999999999/10000000000000000"), 0.999_999_999_999_999_9);
+    assert_eq!(value("9007199254740993/9007199254740992"), 1.0 + f64::EPSILON / 2.0);
+    close("10^20/4", 2.5e19);
+}

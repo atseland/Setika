@@ -233,6 +233,15 @@ pub(crate) fn compare_values(a: (Option<&Node>, f64), b: (Option<&Node>, f64)) -
     }
 }
 
+/// [`same_value`] for to røtter uten parameter.
+pub(crate) fn same_root(a: &Root, b: &Root) -> bool {
+    match (numeric::value(&a.value), numeric::value(&b.value)) {
+        (Some(x), Some(y)) if !(a.exact && b.exact) => (x - y).abs() <= 1e-6 * y.abs().max(1.0),
+        (Some(x), Some(y)) => same_value((&a.value, x, true), (&b.value, y, true)),
+        _ => a.value == b.value,
+    }
+}
+
 /// Er to endelige verdier samme tall? To eksakte verdier slås bare sammen når forenklingen eller
 /// utregning med høy presisjon viser at de er like; toleransen gjelder tilnærminger.
 pub(crate) fn same_value(a: (&Node, f64, bool), b: (&Node, f64, bool)) -> bool {

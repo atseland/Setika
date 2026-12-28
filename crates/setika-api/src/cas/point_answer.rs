@@ -84,6 +84,9 @@ impl PointAnswer {
     pub(crate) fn told_by(&self, found: &mut Found, shown: &[&GeoObject]) -> Told {
         let at: Vec<(f64, f64)> = self.solutions.iter().map(|(_, at)| *at).collect();
         let linked = points::link_at(&at, shown);
+        // Likningssettet i `points.rs` gir en familie (`sin(x) = 1 - 1/10^18`), men svaret med
+        // grenser har løsningene hver for seg.
+        found.crowded |= points::merged_at(&at, shown);
         // D380: aldri en eksakt verdi fra en liste som ikke er komplett.
         if !self.approximate && !self.searched {
             for o in shown {

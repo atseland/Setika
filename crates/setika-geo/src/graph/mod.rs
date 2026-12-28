@@ -10,20 +10,21 @@ mod intersect;
 mod roots;
 mod source;
 
-pub(crate) use answer::{Notes, SharedSearches, Unshared};
+pub(crate) use answer::{Answer, Notes, SharedSearches, Unshared};
 pub(crate) use carry::{carries, point_at, project, span};
 pub use curves::GraphEnd;
 pub(crate) use curves::{curves, distance, ends, graph_point, nearest_x};
 pub use features::{GraphFeatures, Turning};
 pub(crate) use features::{
-    features, intersections, limited_search, needs_engine, uses_view, y_intercept,
+    features, intersection_answer, intersections, limited_search, needs_engine, uses_view,
+    y_intercept,
 };
 pub use frame::GraphFrame;
 pub(crate) use implicit::{point_at_x as implicit_point_at_x, point_near as implicit_point};
-pub(crate) use intersect::exact_conic_equation;
+pub(crate) use intersect::{exact_conic_equation, zero_side};
 pub(crate) use roots::{
-    coincide, definition, definitions, extremum_points, knot_kind, overlap, root_points,
-    zero_stretch,
+    coincide, definition, definitions, extremum_points, knot_kind, overlap, root_points, roots,
+    turning, zero_stretch,
 };
 pub(crate) use source::{is_graph, meets_graphs};
 

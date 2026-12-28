@@ -124,7 +124,8 @@ pub(super) fn find_intersections(
 
 /// Møtepunktene mellom grafen og kjeglesnittet hos motoren, og om likningen var eksakt. Den eksakte
 /// likningen (skrevet, eller bygd fra definisjonen med tall eleven kan ha skrevet) går først. Ellers
-/// løses likningen i flyttall; finner den ingenting (eller bare støy, se [`beyond_noise`]), prøves
+/// løses likningen i flyttall; finner den ingenting (eller bare støy, se [`beyond_noise`]), eller to
+/// punkter så tett at de kan være én berøring, prøves
 /// likningen bygd fra koordinater med rot (`(sqrt(3), 0)`), der et berøringspunkt ellers går tapt.
 /// Den tar motoren ofte lenger tid med, så den prøves bare da (E34).
 fn conic_crossings(
@@ -149,13 +150,15 @@ fn conic_crossings(
     }
     let float = exact_crossings(state, id, from, to, f, |value| conic_equation(&c.q, value))
         .map(|found| found.filtered(|p| beyond_noise(&c.q, f, *p)));
-    if float.as_ref().is_none_or(|found| found.points.is_empty())
+    // To punkter nærmere hverandre enn støyen i koeffisientene kan være én berøring.
+    let unsure = |found: &Answer| found.points.is_empty() || found.blurred();
+    if float.as_ref().is_none_or(unsure)
         && let Some(e) = built(true)
         && let Some(found) = solve(&e).filter(|found| !found.incomplete || !found.points.is_empty())
     {
         return (Some(found), true);
     }
-    (float, false)
+    (float.map(Answer::unblurred), false)
 }
 
 /// Motoren viste at differansen er null overalt, men det gjelder bare der begge grenene er
@@ -381,7 +384,12 @@ pub(crate) fn exact_conic_equation(state: &State, conic: &GeoObject) -> Option<E
 }
 
 fn written_equation(conic: &GeoObject) -> Option<Expr> {
-    let Some(Expr::Equation { lhs, rhs }) = conic.effective_expr() else { return None };
+    zero_side(conic.effective_expr()?)
+}
+
+/// `venstre − høyre` for en likning i bare `x` og `y`.
+pub(crate) fn zero_side(equation: &Expr) -> Option<Expr> {
+    let Expr::Equation { lhs, rhs } = equation else { return None };
     let plain = |e: &Expr| e.free_symbols().iter().all(|s| s == "x" || s == "y");
     (plain(lhs) && plain(rhs))
         .then(|| Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone()))

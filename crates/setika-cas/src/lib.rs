@@ -28,6 +28,7 @@ mod condition;
 mod constraint;
 mod convert;
 mod decimal;
+mod enclosure;
 mod error;
 mod factor;
 mod funcs;
@@ -130,7 +131,7 @@ pub fn set_caveat(value: Caveat) {
 pub use budget::{Approximation, Caveat};
 pub use ode::{OdeNames, ode_names};
 pub use partial::partial_fractions;
-pub use reduce::{balanced, reduce};
+pub use reduce::{balanced, reduce, sort_exact};
 pub use series::{product, sum};
 pub use solve::{Domain, Solution, default_variable, solve_assuming};
 pub use space_exact::command as space_measure;
@@ -429,6 +430,20 @@ pub fn numeric(expr: &Expr, digits: u8) -> Result<Expr> {
         };
         decimal::approximate(&exact, digits)
     })
+}
+
+/// Punktet nær `at` der begge uttrykkene i `x` og `y` er null, med Newtons metode regnet i eksakte
+/// brøker (et desimaltall er en eksakt brøk). Flyttall mister siffer når kurvene er nesten
+/// parallelle i punktet (#7). `None` når uttrykkene ikke gir brøker, eller metoden ikke lander.
+pub fn refine_crossing(curves: [&Expr; 2], at: (f64, f64)) -> Option<(f64, f64)> {
+    let found = budget::run(&curves, || {
+        let [f, g] = curves.map(convert::from_expr);
+        let nodes = [f?, g?];
+        let slope = |i: usize, var: &str| calculus::derivative(&nodes[i], var, 1);
+        let slopes = [slope(0, "x")?, slope(0, "y")?, slope(1, "x")?, slope(1, "y")?];
+        Ok(precise::newton(&nodes, &slopes, at))
+    });
+    found.ok().flatten()
 }
 
 /// `value` på standardform, `m·10^k` med `1 ≤ |m| < 10` og `digits` gjeldende siffer, til

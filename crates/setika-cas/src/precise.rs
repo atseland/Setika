@@ -4,7 +4,8 @@ use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 
-use crate::node::{Cn, Node};
+use crate::node::{self, Cn, Node};
+use crate::simplify::simplify;
 
 /// Antall biter bak komma i mellomresultatene.
 const BITS: u64 = 400;
@@ -103,4 +104,28 @@ pub(crate) fn evaluate(node: &Node) -> Option<BigRational> {
         }
         _ => None,
     }
+}
+
+/// Newtons metode for `f = 0` fra `at`, med de deriverte `slopes` (`f₀ₓ`, `f₀ᵧ`, `f₁ₓ`, `f₁ᵧ`).
+pub(crate) fn newton(f: &[Node; 2], slopes: &[Node; 4], at: (f64, f64)) -> Option<(f64, f64)> {
+    let (mut x, mut y) = at;
+    for _ in 0..8 {
+        let [px, py] = [x, y].map(BigRational::from_float);
+        let (px, py) = (node::num(px?), node::num(py?));
+        let value = |e: &Node| simplify(&e.subs("x", &px).subs("y", &py)).ok()?.as_num().cloned();
+        let [u, v] = [value(&f[0])?, value(&f[1])?];
+        let [a, b, c, d] = [&slopes[0], &slopes[1], &slopes[2], &slopes[3]].map(value);
+        let (a, b, c, d) = (a?, b?, c?, d?);
+        let det = &a * &d - &b * &c;
+        if det.is_zero() {
+            return None;
+        }
+        let dx = ((&b * &v - &d * &u) / &det).to_f64()?;
+        let dy = ((&c * &u - &a * &v) / &det).to_f64()?;
+        (x, y) = (x + dx, y + dy);
+        if dx.abs().max(dy.abs()) <= 4.0 * f64::EPSILON * x.abs().max(y.abs()) {
+            return Some((x, y));
+        }
+    }
+    None
 }

@@ -774,3 +774,19 @@ fn editing_all_points_to_a_search_without_points_says_it_searched() {
     assert_eq!(edited, typed);
     assert_ne!(edited, setika_geo::GeoError::InvalidDefinition(setika_expr::msg!("geo.noPoints")));
 }
+
+/// #209: to løsninger som ligger tettere enn 10⁻⁹, er to punkter; en berøring er ett.
+#[test]
+fn solutions_that_lie_close_are_separate_points() {
+    for (body, expected) in [
+        ("x*(x - 1/10^9)", 2),
+        ("x*(x - 1/10^13)", 2),
+        ("sqrt(x)*(x - 1/10^9)", 2),
+        ("x^2", 1),
+        ("(x - 1)^2*(x - 3)", 2),
+    ] {
+        assert_eq!(roots_of(body).len(), expected, "{body}");
+    }
+    assert_eq!(intersect("x^2", "x/10^10").unwrap().len(), 2);
+    assert_eq!(intersect("x^2, x < 1; 2 - x, x >= 1", "1").unwrap().len(), 2);
+}
