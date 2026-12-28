@@ -39,7 +39,7 @@ er et hjelpemiddel for tilsynet, ikke en sperre mot juks.
 | Tapt fokus | Hver gang vinduet mister fokus, loggføres det og telles i banneret. |
 | Filvelgere | Loggen viser når en av appens filvelgere kom fram, og hvor lenge den sto (står den ennå når eksamen avsluttes, regnes tiden fram dit). Fokustap i den tiden føres for seg og telles ikke i banneret: velgeren tar selv fokus, så det kan ikke skilles fra et programbytte. |
 | Innliming utenfra (valgfritt) | Bare tekst som er kopiert eller klippet ut inne i appen under eksamen, kan limes inn. Dra og slipp utenfra stoppes. Forsøk loggføres. |
-| Systemets høyreklikkmeny, skriveverktøy og «Look Up» | WebView-ens egen høyreklikkmeny vises ikke, heller ikke i felt: på macOS har den «Search with Google», «Look Up» og KI («Proofread», «Rewrite»). Appens egne menyer virker som før, og klipp, kopier og lim inn går med hurtigtastene. På macOS er også skriveverktøyene slått av: punktene i Rediger-menyen er grå, ikonet ved markert tekst vises ikke, og «Look Up» (⌃⌘D og hardt trykk) åpnes ikke (`system_tools_macos.rs`, #217). |
+| Systemets høyreklikkmeny, skriveverktøy og «Look Up» | WebView-ens egen høyreklikkmeny vises ikke, heller ikke i felt: på macOS har den «Search with Google», «Look Up» og KI («Proofread», «Rewrite»). Appens egne menyer virker som før, og klipp, kopier og lim inn går med hurtigtastene. På macOS er også skriveverktøyene slått av: punktene i Rediger-menyen er grå, ikonet ved markert tekst vises ikke, og «Look Up» (⌃⌘D og hardt trykk) åpnes ikke (`system_tools_macos.rs`, #217, D397). |
 | Omstart | Eksamensmodus lagres i appens datamappe. Avsluttes appen og startes igjen, er eksamensmodus fortsatt aktiv, og omstarten står i loggen. |
 | Ingen nettverkstrafikk fra appen | Setika bruker ikke nettet, verken i eller utenfor eksamensmodus. Se «Nettverk» under. |
 
@@ -85,7 +85,10 @@ En eksamensprofil sier hva Setika stenger under en prøve (KR1, D351). Profilene
   Eksamensvakten sammenligner den med koden `sh seb/kontrollkode.sh` gir ([seb/README.md](../seb/README.md)).
   Den vises også under SEB uten profil. SEB for Windows 3.10.3 lager `SafeExamBrowser` først om lag
   2,5 s etter at siden har startet, så `seb.ts` ser etter den i opptil ett minutt (#119, [kjørt] i
-  Windows-VM-en 2026-12-25 med grenens bygg). Ikke prøvd i SEB for macOS.
+  Windows-VM-en 2026-12-25 med grenens bygg). SEB for macOS kaller aldri funksjonen `updateKeys` får: den
+  sender bare navnet på funksjonen videre, og en funksjon uten navn blir til en syntaksfeil **[kode]**.
+  Derfor leser `seb.ts` nøkkelen selv til den er fylt. Prøvd i SEB 3.7.2 på macOS 2026-12-28 **[SEB]**:
+  koden i toppfeltet var den `kontrollkode.sh` ga.
 
 **Arbeidet etter krasj (KR11, forslag fra sporet `eksamen`, PLs avgjørelse 2026-12-19):** i profilen
 merkes kopien i nettleseren med profil og kandidatnummer. Etter at kandidatnummeret er skrevet inn,

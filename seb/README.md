@@ -25,9 +25,9 @@ moderne WebView (`browserWindowWebView` 3), nedlasting og opplasting med filpane
 ingen utskrift, privat utklippstavle, ikke i virtuelle maskiner.
 
 **Prøvd** [kjørt] 2026-12-19: `setika.seb` (med VM tillatt i en kopi) i SEB 3.10.3 i Windows-VM-en
-startet Setika fra `cas.lektorseland.no` (skjermbilde i `kjoring/skjermbilder/KR14/`). Den utrullede
-webappen hadde ennå ikke eksamensprofilen, så profilen, kontrollkoden og gjenopprettingen under SEB er
-**ikke prøvd før utrulling**. `setika-og-proveplattform.seb` er ikke prøvd (krever en Inspera- eller
+startet Setika fra `cas.lektorseland.no`. Profilen, kontrollkoden og gjenopprettingen etter krasj er
+prøvd i SEB for macOS 2026-12-28 med et mykere oppsett ([docs/webapp.md](../docs/webapp.md)); `setika.seb`
+uendret er **ikke prøvd** på macOS. `setika-og-proveplattform.seb` er ikke prøvd (krever en Inspera- eller
 Dugga-prøve, T1), heller ikke om URL-filteret slipper gjennom nedlastingen (`blob:`).
 
 Prøveverktøyet i `windows-prove/` er bare til prøver.

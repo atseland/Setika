@@ -2,7 +2,7 @@
 
 Fila sier hva eieren har bestemt om hvordan Setika skal oppføre seg. Et valg som står her, er tatt, og bare eieren kan endre det. Søk her før du spør.
 Endres et valg, skrives raden om i samme commit som endringen. Det legges ingen ny rad med «ERSTATTER», og historikken står i git.
-Et nytt valg får neste ledige D-nummer, nå D397. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
+Et nytt valg får neste ledige D-nummer, nå D398. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
 Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begynner med `e6019582:`, er en fil eller linje slik den var på den commiten (`git show e6019582:docs/…`); fila er slettet eller skrevet om siden. Sier kildene forskjellige ting om et valg, tas motstriden med eieren.
 
 ## Produkt og teknikk
@@ -426,6 +426,7 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | D350 | 2026-12-19 | Udirs krav er absolutte: skal Udir vurdere Setika, må kravene i `docs/udir-krav.md` oppfylles. Det som krever hosting på eierens egne domener, legges til rette for. At del 2 i matematikk på vgs blir uten datamaskin fra våren 2027, endrer ikke målet; Setika skal være en del av løsningen Udir arbeider med. | samtalen 2026-12-19; docs/udir-krav.md |  |
 | D351 | 2026-12-19 | Eksamensmodus er slått på så langt det trengs for at både appen og webappen (WASM) oppfyller Udirs krav (KR1). | samtalen 2026-12-19 (Q1); docs/udir-krav.md KR1 |  |
 | D352 | 2026-12-19 | Kandidatnummeret er en del av besvarelsen. I eksamensmodus kan en besvarelse uten kandidatnummer ikke leveres, og eleven blir bedt om å skrive det inn når eksamen starter (KR10). | samtalen 2026-12-19 (Q2); docs/udir-krav.md KR10 |  |
+| D397 | 2026-12-28 | Systemets høyreklikkmeny vises ikke i eksamensmodus på Mac, heller ikke i tekstfelt: den tilbyr KI-verktøy, oppslag og søk på nettet. Klipp, kopier og lim inn går med hurtigtastene, og appens egne menyer virker som før. | samtalen 2026-12-28; issue #217; docs/eksamensmodus.md |  |
 | D353 | 2026-12-19 | Låste versjoner heter etter eksamensperioden: V26, H26 osv. Både V og H holdes åpne; Udir kan bestemme noe annet senere (KR4). Når de hostes, står i D355. | samtalen 2026-12-19 (Q3); docs/udir-krav.md KR4 |  |
 | D354 | 2026-12-19 | Utrulling på skolene (KR16) avklares hvis Udir går for løsningen; vår jobb er å legge til rette for den. Appen skal ut i alle appbutikker, så skolenes styringsløsninger for apper kan rulle den ut. | samtalen 2026-12-19 (Q4); docs/udir-krav.md KR16 |  |
 | D355 | 2026-12-19 | Bare nyeste versjon hostes (`/app/`). Låste versjoner (KR4, V26/H26) venter til etter public beta; Math-RAG-grenen `setika-kr4-kr5` (cf50090) tas ikke i bruk og flettes ikke inn i Math-RAGs `main`, men står som forberedt infrastruktur. Infrastrukturen skal være klar for å flytte hostingen vekk fra Hostinger: KR5 er «tilrettelagt» når en ny vert kan settes opp fra repoet og driftssiden uten avhengighet til Hostinger. | stedfortrederen 2026-12-19 (eierens valg); docs/udir-krav.md KR4, KR5; docs/drift.md |  |

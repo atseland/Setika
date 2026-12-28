@@ -27,18 +27,14 @@ describe("sebConfigKey", () => {
     assert.equal(await sebConfigKey(), "3f9a1c7b");
   });
 
-  it("venter på updateKeys (SEB for macOS)", async () => {
+  it("venter på nøkkelen når SEB for macOS aldri kaller funksjonen updateKeys får", async () => {
     const security = {
       configKey: "",
-      updateKeys: (done: () => void) =>
-        void setTimeout(() => {
-          security.configKey = KEY;
-          done();
-        }, 50),
+      updateKeys: () => void setTimeout(() => (security.configKey = KEY), 50),
     };
     g.SafeExamBrowser = { security };
     const key = sebConfigKey();
-    await vi.advanceTimersByTimeAsync(50);
+    await vi.advanceTimersByTimeAsync(200);
     assert.equal(await key, "3f9a1c7b");
   });
 
@@ -50,6 +46,8 @@ describe("sebConfigKey", () => {
 
   it("gir null når SEB ikke har nøkkelen", async () => {
     g.SafeExamBrowser = { security: {} };
-    assert.equal(await sebConfigKey(), null);
+    const key = sebConfigKey();
+    await vi.advanceTimersByTimeAsync(61_000);
+    assert.equal(await key, null);
   });
 });

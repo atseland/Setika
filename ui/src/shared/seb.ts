@@ -15,20 +15,24 @@ const GIVE_UP_MS = 60_000;
 /**
  * De første 8 tegnene av `configKey` (KR2): SHA-256 av sidens adresse og `.seb`-filens Config Key,
  * som eksamensvakten sammenligner med `sh seb/kontrollkode.sh`. SEB for Windows lager
- * `SafeExamBrowser.security` først en stund etter at siden har startet (2,5 s i SEB 3.10.3, #119), så
- * det sees etter den til den finnes; SEB for macOS fyller nøkkelen først etter `updateKeys`. `null`
- * utenfor SEB, eller når SEB ikke har nøkkelen.
+ * `SafeExamBrowser.security` først en stund etter at siden har startet (2,5 s i SEB 3.10.3, #119), og
+ * SEB for macOS fyller nøkkelen først en stund etter `updateKeys`. Derfor sees det etter nøkkelen
+ * selv. Funksjonen `updateKeys` får, er ikke til å stole på: SEB for macOS tar bare imot navnet på
+ * den og kaller den globalt, så en lokal funksjon blir aldri kalt (3.7.2). `null` utenfor SEB, eller
+ * når SEB ikke har nøkkelen.
  */
 export function sebConfigKey(): Promise<string | null> {
-  const api = () => (globalThis as { SafeExamBrowser?: SebApi }).SafeExamBrowser?.security;
-  const read = () => api()?.configKey?.slice(0, 8) || null;
   const until = Date.now() + GIVE_UP_MS;
+  let asked = false;
   return new Promise((done) => {
     const look = () => {
-      const security = api();
-      if (typeof security?.updateKeys === "function")
-        return security.updateKeys(() => done(read()));
-      if (security || Date.now() >= until) return done(read());
+      const security = (globalThis as { SafeExamBrowser?: SebApi }).SafeExamBrowser?.security;
+      if (!asked && typeof security?.updateKeys === "function") {
+        asked = true;
+        security.updateKeys(() => {});
+      }
+      const key = security?.configKey?.slice(0, 8) || null;
+      if (key || Date.now() >= until) return done(key);
       setTimeout(look, LOOK_MS);
     };
     look();

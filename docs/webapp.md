@@ -269,14 +269,22 @@ lest i SEB-kilden (seb-mac, `71228001`, 2026-12-02), merket **[kode]**, prøvd i
 `127.0.0.1`, merket **[kjørt]**, eller prøvd i ekte SEB, merket **[SEB]**. Under eksamen brukes en eksamensprofil (`?profil=`, [eksamensmodus.md](eksamensmodus.md) «Eksamensprofil»), og ferdige `.seb`-filer ligger i [`seb/`](../seb/README.md).
 
 **Prøvd i ekte SEB** (2026-12-19, SEB 3.7.2 på macOS 27.2, mot `cas.lektorseland.no/app/`, med brukerens
-ja for denne ene prøven). Oppsettet var mykere enn på eksamen: klassisk kiosk (`lockdownModePolicy` 1,
+ja), og på nytt 2026-12-28 med eksamensprofilen (`?profil=matematikk`). Oppsettet var mykere enn på eksamen: klassisk kiosk (`lockdownModePolicy` 1,
 ikke AAC), bytte mellom apper tillatt, `detectAccessibilityApps` av (ellers krever SEB full disktilgang),
 og anbefalingene under. Virket **[SEB]**: appen starter i SEB-vinduet; CAS med brøk, `Løs` og ≈-bryteren;
 klikk på svar inn i inntastingen (D342); besvarelsen med tekstsvar og formel; «Eksporter PDF …» gir
 PDF-en av sidebilder og lastes ned til `~/Downloads`; regnearket (D339); Sannsynlighet og Hypotesetest;
 SEBs omlasting beholder arbeidet; Lagre laster ned `.setika`, og Åpne går gjennom SEBs filpanel.
-Ikke prøvd i SEB:
-AAC-modus, låst appbytte, iOS, 3D, Python og diagram i regnearket.
+Den 28.
+kom i tillegg: 3D; Python med numpy, matplotlib og `input()` (altså isolert); stolpediagram; «Eksporter
+PDF …» med graf og 3D-figur, med kandidatnummeret først i filnavnet; kontrollkoden (KR2); og krasjkopien
+(KR11): etter at SEB ble drept, fikk en annen kandidat ikke noe tilbud, mens samme kandidat fikk tilbake
+CAS, 3D, regneark og Python. **Ikke prøvd i SEB:** AAC-modus, låst appbytte, iOS og `seb/setika.seb`
+uendret på macOS.
+
+**Feller når SEB prøves på en Mac i bruk:** AAC stenger nettet for alle andre programmer mens økten varer
+(Apples dokumentasjon for `AEAssessmentSession`). SEB endrer Siri og diktering ved start og setter dem
+tilbake bare ved en vanlig avslutning **[SEB]**, så noter verdiene først hvis SEB skal drepes.
 
 **WKWebView-prøven** (`sh ui/e2e-ekte/wkwebview/seb.sh [url] [--seb]`, 2026-12-16, macOS 27.2, standard
 `WKWebViewConfiguration`, `serve:web`; med og uten `window.SafeExamBrowser`, med samme resultat).

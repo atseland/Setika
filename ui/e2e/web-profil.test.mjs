@@ -234,16 +234,12 @@ describe("Webappen med ?profil=", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" 
   });
 
   // KR2: under SEB viser toppfeltet de første 8 tegnene av Config Key, lest etter `updateKeys`
-  // (SEBs API er etterliknet; ekte SEB er ikke prøvd før utrulling, se seb/README.md).
+  // (SEBs API er etterliknet slik SEB for macOS gjør det: funksjonen siden gir, blir aldri kalt).
   it("viser SEB-kontrollkoden i toppfeltet", async () => {
     const page = await newPage();
     await page.addInitScript(() => {
       const security = { configKey: "" };
-      security.updateKeys = (done) =>
-        setTimeout(() => {
-          security.configKey = "3f9a1c7be2d04a55aa";
-          done();
-        }, 50);
+      security.updateKeys = () => setTimeout(() => (security.configKey = "3f9a1c7be2d04a55aa"), 50);
       window.SafeExamBrowser = { security };
     });
     await open(page, "?profil=matematikk");
