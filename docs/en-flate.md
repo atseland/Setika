@@ -234,7 +234,8 @@ Orkestratorens valg:
 - **Navnet foran `Nullpunkt`, `Ekstremalpunkt`, `Toppunkt`, `Bunnpunkt`, `Vendepunkt` og `Terrassepunkt` er punktet (#174, #200, D382):** `N = Nullpunkt(f)` viser
   `N = (-1, 0)` først og de andre punktene med neste ledige navn under. `N` under gir punktet,
   som `D = Skjæring(f, g)` (#105), og et punkt funnet numerisk står med ≈ også i
-  definisjonsraden (#175). Variabelen er funksjonens egen (`f(t)` gir `t = -2`), og
+  definisjonsraden (#175). Viser raden det eksakte punktet, regner radene under med det, også for
+  punktene uten navn i raden (`x(E)` gir `π/2`, `rows/compute.rs::give_exact_points`). Variabelen er funksjonens egen (`f(t)` gir `t = -2`), og
   `N = Nullpunkt(f, 1)` gir punktet raden viser, også når det er valgt i utsnittet (en periodisk
   funksjon), som `Skjæring` (#105). Er punktet skjult i Egenskaper, står det ikke i
   raden, og navnet får svaret slik raden viser det. En familie (`x = k·π`), ingen løsning, et uttrykk uten punkter

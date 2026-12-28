@@ -344,3 +344,56 @@ fn the_markdown_export_marks_a_rounded_first_line() {
     assert!(text.contains("| A ≈ (-0.567, 0) |"), "{text}");
     assert!(text.contains("| 2 |") && !text.contains("≈ 2 |"), "{text}");
 }
+
+/// Linjene med tegnet foran, for svar uten navn.
+fn signed(s: &Session, row: usize) -> Vec<(ResultSign, String)> {
+    s.cas_rows()[row - 1].result.iter().map(|l| (l.sign, l.value.text.clone())).collect()
+}
+
+/// #205: radene under regner med det eksakte punktet raden viste, ikke figurens flyttall.
+#[test]
+fn rows_below_use_the_exact_point_the_row_showed() {
+    let exact = |text: &str| vec![(ResultSign::Equals, text.to_owned())];
+    let mut s = Session::new();
+    put(&mut s, "f(x) := sin(x), 0 <= x <= 7");
+    put(&mut s, "E = Ekstremalpunkt(f)");
+    for (text, expected) in [
+        ("E", "(π/2, 1)"),
+        ("x(E)", "π/2"),
+        // Punktet uten navn i raden.
+        ("x(A)", "3*π/2"),
+        ("Avstand(E, A)", "sqrt(4 + π^2)"),
+        ("f(x(E))", "1"),
+    ] {
+        put(&mut s, text);
+        assert_eq!(signed(&s, s.cas_rows().len()), exact(expected), "{text}");
+    }
+    let row = put(&mut s, "1/(x(E) - π/2)");
+    assert_eq!(row.error.map(|e| e.code), Some("cas.undefined".to_owned()));
+
+    // Endres funksjonen, følger radene under med, også når svaret slutter å være eksakt.
+    put_at(&mut s, 1, "f(x) := 2sin(x), 0 <= x <= 7");
+    assert_eq!(signed(&s, 3), exact("(π/2, 2)"));
+    put_at(&mut s, 1, "f(x) := sin(x) - x^2/10, 0 <= x <= 7");
+    assert_eq!(signed(&s, 4)[0].0, ResultSign::Approx, "{:?}", signed(&s, 4));
+    put_at(&mut s, 1, "f(x) := sin(x), 0 <= x <= 7");
+    assert_eq!(signed(&s, 4), exact("π/2"));
+
+    // Grader.
+    set(&mut s, AnswerForm::Exact, AngleUnit::Degrees);
+    put_at(&mut s, 1, "f(x) := sin(x), 0 <= x <= 360");
+    assert_eq!(signed(&s, 4), exact("90"));
+}
+
+/// #205: et tilnærmet svar gir tilnærmede rader under.
+#[test]
+fn rows_below_an_approximate_answer_stay_approximate() {
+    let mut s = Session::new();
+    put(&mut s, "f(x) := sin(x) - x^2/10, 0 <= x <= 7");
+    put(&mut s, "T = Toppunkt(f)");
+    for text in ["T", "x(T)", "Avstand(T, (0, 0))"] {
+        put(&mut s, text);
+        let shown = signed(&s, s.cas_rows().len());
+        assert!(shown.iter().all(|l| l.0 == ResultSign::Approx), "{text}: {shown:?}");
+    }
+}

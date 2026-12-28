@@ -217,3 +217,31 @@ fn holes_found_in_a_cancelled_job_are_not_remembered() {
     assert!(cut.is_none());
     same(&c.graph_ends(f, &view()), &[end(1.0, 2.0, false)]);
 }
+
+/// #205: skjøten langt fra origo avgjøres eksakt. Bunnpunktet ligger 0.25 til venstre for skjøten,
+/// og funksjonen stiger gjennom den.
+#[test]
+fn a_seam_far_from_the_origin_is_no_false_extremum() {
+    for (text, x, maximum) in [
+        (
+            "f(x) := (x-99999.75)^2, x < 100000; (x-100000)^2+0.5(x-100000)+0.0625, x >= 100000",
+            99999.75,
+            false,
+        ),
+        (
+            "f(x) := -(x+99999.75)^2, x < -100000; -(x+100000)^2+0.5(x+100000)-0.0625, x >= -100000",
+            -99999.75,
+            true,
+        ),
+        // Så flat at flyttallene ikke skiller den fra 1 tett ved skjøten.
+        ("f(x) := 1+x^10, x < 0; 1+x^12, x >= 0", 0.0, false),
+        ("f(x) := x-100000, x < 100000; 100000-x, x >= 100000", 100_000.0, true),
+    ] {
+        let mut c = Construction::new();
+        let f = add(&mut c, text);
+        let turning = c.graph_features(f, None).expect("en graf").turning;
+        assert_eq!(turning.len(), 1, "{text}: {turning:?}");
+        assert!((turning[0].at.x - x).abs() < 1e-6, "{text}: {turning:?}");
+        assert_eq!(turning[0].maximum, maximum, "{text}");
+    }
+}

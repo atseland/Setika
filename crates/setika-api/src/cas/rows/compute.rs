@@ -152,6 +152,8 @@ pub(super) fn pass(
     let mut failed_values: BTreeMap<String, ErrorDto> = BTreeMap::new();
     // #154: glidernavnene og de frie navnene hver definisjon bærer ([`Carried`]).
     let mut carried: BTreeMap<String, Carried> = BTreeMap::new();
+    // Punktene radene over ga eksakt, av dem figuren bare har som flyttall (#205).
+    let mut exact_points: BTreeSet<String> = BTreeSet::new();
     let mut trial = None;
     // Første rad hver deloppgavebokstav står i, i denne loggen.
     let mut markers: BTreeMap<char, usize> = BTreeMap::new();
@@ -214,6 +216,7 @@ pub(super) fn pass(
                     sequential.insert(name.clone(), d);
                 }
             }
+            exact_points.extend(give_exact_points(c, locals.owned_by(row), trace, &mut sequential));
             listed_points.extend(trace.listed.iter().copied());
             out.push(Arc::clone(&r.last.dtos[index]));
             traces.push(Arc::clone(trace));
@@ -1488,7 +1491,7 @@ pub(super) fn pass(
                     .find(|t| t.passed.as_ref().is_some_and(|(s, ..)| s == name))
                     .is_some_and(|t| t.approximate)
             })
-            || outcome.used.iter().any(|name| {
+            || outcome.used.iter().filter(|name| !exact_points.contains(*name)).any(|name| {
                 c.find(name).is_some_and(|id| super::measure::found_numerically(c, id))
                     // Et figurnavn med tilnærmet lengde eller likning (#176).
                     || super::name_is_approximate(c, name)
@@ -1557,10 +1560,15 @@ pub(super) fn pass(
             if let Some((name, ..)) = &passed {
                 dirty.insert(name.clone());
             }
+            // Punktene raden eier, kan ha blitt eksakte eller sluttet å være det uten å flytte seg.
+            if r.last.traces.get(index).is_none_or(|before| before.points != trace.points) {
+                dirty.extend(locals.owned_by(row).iter().cloned());
+            }
             if let Some((name, ..)) = r.last.traces.get(index).and_then(|t| t.passed.as_ref()) {
                 dirty.insert(name.clone());
             }
         }
+        exact_points.extend(give_exact_points(c, locals.owned_by(row), &trace, &mut sequential));
         traces.push(Arc::new(trace));
         redone.push(true);
         let defined_in =
@@ -1843,6 +1851,35 @@ fn filled_in(saved: &Row, full: &Expr, result: Option<&Expr>, c: &Construction) 
                 && o.value.is_defined()
                 && c.graph_point_siblings(o.id).is_empty()
         })
+}
+
+/// Gi radene under de eksakte punktene raden viste for objektene den eier (`owned`), i stedet for
+/// figurens flyttall, og si hvilke navn det gjelder (#205). Navnet raden selv definerer, har punktet
+/// fra før ([`root_point`]).
+fn give_exact_points(
+    c: &Construction,
+    owned: &[String],
+    trace: &Trace,
+    sequential: &mut Definitions,
+) -> Vec<String> {
+    let Some(answer) = &trace.points else { return Vec::new() };
+    let objects: Vec<_> = owned.iter().filter_map(|n| c.get(c.find(n)?)).collect();
+    let mut names = Vec::new();
+    for (id, point) in answer.exact_points(&objects) {
+        let Some(object) = c.get(id) else { continue };
+        let definition = Definition::plain(None, point);
+        let own = trace.passed.as_ref().is_some_and(|(name, ..)| *name == object.name);
+        if own {
+            // Viser ikke raden punktet (det er skjult), står navnet for hele svaret.
+            if sequential.get(&object.name) != Some(&definition) {
+                continue;
+            }
+        } else {
+            sequential.insert(object.name.clone(), definition);
+        }
+        names.push(object.name.clone());
+    }
+    names
 }
 
 /// Står navnet eller `$n` for en vinkel eller et tall, ut fra radene over?

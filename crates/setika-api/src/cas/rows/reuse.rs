@@ -27,7 +27,7 @@ pub(super) struct Trace {
     /// Det `$n` til raden gir.
     pub(super) result: Option<Expr>,
     /// Løsningene i svaret som punkter, når raden er en kommando som finner punkter på en graf
-    /// (D383). Bare navngivingen av raden selv leser dem.
+    /// (D383). Navngivingen av raden leser dem, og radene under får de eksakte punktene (#205).
     pub(super) points: Option<std::sync::Arc<PointAnswer>>,
     /// Spørsmålet raden regnet, med `$n` satt inn (`Løs(x/(x - a) = 0; x)`).
     pub(super) question: Option<Expr>,

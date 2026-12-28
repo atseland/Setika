@@ -243,7 +243,8 @@ struct Critical {
     /// Fortegnet til `d` på hver side av punktet.
     left: Option<bool>,
     right: Option<bool>,
-    /// Er `d` null her? Ellers er det en knekk eller spiss.
+    /// Er `d` skrevet ut her, og da null? Ellers er det en knekk eller spiss, eller et punkt der
+    /// bare grensen er null ([`flattens`]).
     flat: bool,
     /// Argumentene i knekkpunktene roten er tilnærmet lik.
     corners: Vec<Node>,
@@ -469,6 +470,31 @@ fn scan(
     Ok(Some(Scan { f, d, found, values }))
 }
 
+/// Går den deriverte `d` mot 0 fra begge sider av knekkpunktet `root`? Da er den deriverte av
+/// funksjonen 0 der, selv om `d` ikke er skrevet ut i punktet: `x·|x|` har `f'(x) = 2|x|` (#205).
+/// Grensene avgjør i et eksakt punkt. I et tilnærmet punkt må `d` krympe for hvert steg nærmere.
+fn flattens(d: &Node, var: &str, root: &Root, at: f64) -> Result<bool> {
+    if root.exact {
+        let expr = convert::to_expr(d)?;
+        let point = root.to_expr()?;
+        // Grensene avgjør bare typen; merkene de setter, gjelder ikke punktet.
+        let level = crate::budget::peek_approximated();
+        let limits = crate::budget::unmarked(|| {
+            [false, true].map(|above| crate::limit_side(&expr, var, &point, Some(above)))
+        });
+        crate::budget::set_approximated(level);
+        if let [Ok(left), Ok(right)] = &limits {
+            return Ok([left, right].iter().all(|l| **l == Expr::int(0)));
+        }
+    }
+    let fun = Fun::new(d, var)?;
+    let size = at.abs().max(1.0);
+    Ok([-1.0, 1.0].iter().all(|side| {
+        let slope = |h: f64| fun.at(at + side * h * size).abs();
+        slope(1e-6) < 0.9 * slope(1e-4) && slope(1e-8) < 0.9 * slope(1e-6)
+    }))
+}
+
 /// Punkter der den deriverte av orden `order - 1` har ekstremalverdi, altså der den deriverte av
 /// orden `order` skifter fortegn.
 fn turning(
@@ -514,9 +540,16 @@ pub(crate) fn stationary(
         let kind = match (c.left, c.right) {
             (Some(true), Some(false)) => PointKind::Maximum,
             (Some(false), Some(true)) => PointKind::Minimum,
-            (Some(a), Some(b)) if a == b && c.flat => PointKind::Terrace,
+            (Some(a), Some(b)) if a == b => PointKind::Terrace,
             _ => continue,
         };
+        // Et knekkpunkt som ikke er spurt etter, regnes ikke ut, så det ikke gjør svaret tilnærmet.
+        if kind == PointKind::Terrace
+            && !c.flat
+            && !(wanted.contains(&kind) && flattens(&scan.d, var, &c.root, c.at)?)
+        {
+            continue;
+        }
         if let Some(point) = c.point(&scan.f, var)? {
             out.push(Classified { kind, at: c.at, point });
         }

@@ -978,7 +978,10 @@ så lagring, angring og navnebytte følger med.
   Sirkel og kjeglesnitt er geometri og søkes numerisk i geo med samme `roots_in_checked`.
 - `Toppunkt(f)`, `Bunnpunkt(f)` og `Terrassepunkt(f)` (CAS, `setika-cas/src/analysis.rs`) klassifiserer
   etter fortegnet til `f'`; `Ekstremalpunkt(f)` gir bare topp og bunn i én liste merket med typen
-  (`Toppunkt = (-1, 2)`); terrassepunkt er ikke ekstremalpunkt og finnes bare via `Terrassepunkt`. Kjeglesnittets endepunkter på aksene heter `Aksepunkt` (engelsk `AxisPoint`, variantnavnet `ConicVertex`);
+  (`Toppunkt = (-1, 2)`); terrassepunkt er ikke ekstremalpunkt og finnes bare via `Terrassepunkt`,
+  også i en knekk der `f'` går mot 0 fra begge sider (`x*abs(x)`). Skjøtene i en delt forskrift avgjøres
+  eksakt med grensene og `f'` like ved, likt i CAS og graf (`symbolic/piecewise.rs::seam_extrema`); kan en skjøt
+  ikke avgjøres, gir svaret `fn.piecewiseUnsupported`. Kjeglesnittets endepunkter på aksene heter `Aksepunkt` (engelsk `AxisPoint`, variantnavnet `ConicVertex`);
   `Toppunkt` er bare maksimum for funksjoner, og `Toppunkt(k)` med et kjeglesnitt gir feilen `cas.conicAxisPoint`.
   Med en definert funksjon blir de fire, som `Ekstremalpunkt`, punkter i konstruksjonen:
   `Definition::Extremum { turn: Turn, .. }` (`setika-geo/src/definition.rs`), der `Turn` sier hvilken

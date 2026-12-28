@@ -252,3 +252,21 @@ fn a_root_shared_by_two_factors_is_listed_once_and_close_roots_stay_apart() {
     let near = roots("(x-1/10^10)*sin(x)", ends);
     assert_eq!(near.points.len(), 5, "{near:?}");
 }
+
+/// #205: `x·|x|` har `f'(0) = 0` uten fortegnsskifte, selv om `f'` ikke er skrevet ut i knekken.
+#[test]
+fn a_kink_where_the_slope_vanishes_is_a_terrace() {
+    for (text, expected) in [
+        ("x*abs(x)", &[0.0][..]),
+        ("(x-2)*abs(x-2)+1", &[2.0]),
+        ("(x-100000)*abs(x-100000)", &[100_000.0]),
+        // Stigningen er liten eller uendelig i knekken, ikke null.
+        ("x*abs(x) + x/1000", &[]),
+        ("x + x*abs(x)", &[]),
+        ("x/2 + abs(x)", &[]),
+        ("x^(1/3)", &[]),
+        ("abs(x)", &[]),
+    ] {
+        close(&xs(&whole(Wanted::Terraces, text)), expected);
+    }
+}

@@ -2,8 +2,8 @@
 //! definisjoner. Eier ikke gjennomgangen av alle radene (`compute`) og ikke målingene mot figuren (`measure`).
 
 use super::measure::{
-    asks_area_of_crossing_polygon, bare_r_squared, distribution_lines, measured_from,
-    measures_solutions, regression_asked, wrong_list_arity,
+    asks_area_of_crossing_polygon, bare_r_squared, distribution_lines, exact_points_inserted,
+    measured_from, measures_solutions, regression_asked, wrong_list_arity,
 };
 use super::references::{MAX_NODES, rewrite, size};
 use crate::cas::engine::{self, shown};
@@ -512,6 +512,7 @@ fn run_rounded(
         return Outcome::failed(msg!("geo.predicateUndecided", name = name));
     }
     let measures = RefCell::default();
+    let expr = exact_points_inserted(&expr, c, definitions, &measures);
     let expr = measured_from(&expr, c, definitions, &measures);
     let expr = regression_asked(&expr, c, &measures);
     let measured_names = || measures.take();

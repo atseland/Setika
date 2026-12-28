@@ -1125,7 +1125,7 @@ impl Evaluator<'_> {
         }
         // Grafen spør etter skjøtene i en delt funksjon for seg; bitene spørres hver for seg.
         if let Some(query) = &mut self.graph
-            && let Some(op @ (CasOp::Inflection | CasOp::StationaryInflection)) =
+            && let Some(op @ (CasOp::Inflection | CasOp::StationaryInflection | CasOp::Extremum)) =
                 cas::command_op(name)
             && let Some(Expr::Assign { name: written, params: Some(params), pieces }) =
                 ready.first()
@@ -1133,19 +1133,28 @@ impl Evaluator<'_> {
             && pieces.len() > 1
         {
             let label = if written.is_empty() { name } else { written };
-            let found = piecewise::seam_points(pieces, var, label, op)?;
+            let found: Vec<(Expr, Option<cas::PointKind>)> = match op {
+                CasOp::Extremum => piecewise::seam_extrema(pieces, var, label)?
+                    .into_iter()
+                    .map(|(point, kind)| (point, Some(kind)))
+                    .collect(),
+                _ => piecewise::seam_points(pieces, var, label, op)?
+                    .into_iter()
+                    .map(|point| (point, None))
+                    .collect(),
+            };
             let range = match query.at {
                 cas::Where::Whole => None,
                 cas::Where::Range(a, b) | cas::Where::View(a, b) => Some((a, b)),
             };
             let mut points: Vec<cas::GraphPoint> = found
                 .iter()
-                .filter_map(|p| match p {
+                .filter_map(|(p, kind)| match p {
                     Expr::Tuple(xy) => match xy.as_slice() {
                         [x, y] => Some(cas::GraphPoint {
                             x: eval_f64(x, &EmptyEnv).ok()?,
                             y: eval_f64(y, &EmptyEnv).ok()?,
-                            kind: None,
+                            kind: *kind,
                         }),
                         _ => None,
                     },

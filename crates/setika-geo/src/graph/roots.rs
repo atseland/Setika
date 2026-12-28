@@ -329,8 +329,16 @@ pub(crate) fn extrema(state: &State, id: ObjectId, from: f64, to: f64) -> Answer
         });
         let answer = Answer::together(found);
         match g {
+            // Skjøtene avgjøres for hele funksjonen (`symbolic::piecewise::seam_extrema`), som i
+            // CAS; bare grenser motoren ikke kan lese, sjekkes med verdiene.
             Some(Graph::Piecewise { var, pieces }) => {
-                knots_rechecked(state, var, pieces, answer, interval(from, to))
+                let range = interval(from, to);
+                match whole(state, id)
+                    .and_then(|target| search::seams(state, Wanted::Extrema, target, range))
+                {
+                    Some(seams) => Answer::together([answer, Answer::from_engine(&seams, |p| p.y)]),
+                    None => knots_rechecked(state, var, pieces, answer, range),
+                }
             }
             _ => answer,
         }
@@ -366,16 +374,24 @@ fn knots_rechecked(
     Answer::together([answer, seams])
 }
 
+/// Er `x` et topp- eller bunnpunkt for `f`, sett fra verdiene tett ved? Avstanden øker bare mens
+/// ingen av sidene kan skilles fra midten (`1 + x^4` rundes til 1 tett ved 0): et punkt lenger unna
+/// kan ligge på andre siden av en topp eller bunn, særlig langt fra origo (#205).
 pub(crate) fn knot_kind(f: &dyn Fn(f64) -> f64, x: f64) -> Option<PointKind> {
-    let h = 1e-5 * x.abs().max(1.0);
+    let size = x.abs().max(1.0);
     let middle = f(x);
     if !middle.is_finite() {
         return None;
     }
-    let tolerance = 16.0 * f64::EPSILON * middle.abs();
-    // Ved f.eks. 1+x^4 rundes begge naboverdiene til 1 på første forsøk.
-    // Øk avstanden bare mens ingen av sidene kan skilles fra midten.
-    for step in [h, 10. * h, 100. * h] {
+    // Avrundingen i `f` (`x^2 - 2·10^5·x + 10^10`), målt i flyttallene nærmest `x`.
+    let grain = 4.0 * f64::EPSILON * size;
+    let noise = [-7.0, -5.0, -3.0, -2.0, -1.0, 1.0, 2.0, 3.0, 5.0, 7.0]
+        .iter()
+        .map(|k| (f(x + k * grain) - middle).abs())
+        .filter(|v| v.is_finite() && *v < 1e-6 * middle.abs().max(1.0))
+        .fold(16.0 * f64::EPSILON * middle.abs(), f64::max);
+    let tolerance = 4.0 * noise;
+    for step in [1e-8, 1e-7, 1e-6, 1e-5, 1e-4, 1e-3].map(|h| h * size) {
         let sides = [f(x - step), f(x + step)];
         if !sides.iter().all(|v| v.is_finite()) {
             return None;

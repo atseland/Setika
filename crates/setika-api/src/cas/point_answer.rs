@@ -12,7 +12,7 @@ use std::collections::HashSet;
 
 use setika_expr::commands::CasOp;
 use setika_expr::{EmptyEnv, Expr, eval_f64};
-use setika_geo::{GeoObject, angles};
+use setika_geo::{GeoObject, ObjectId, angles};
 
 use crate::cas::points::{self, Found};
 
@@ -21,6 +21,8 @@ use crate::cas::points::{self, Found};
 pub(crate) struct PointAnswer {
     /// Punktet for hver løsning, og hvor det ligger i figuren.
     solutions: Vec<(Expr, (f64, f64))>,
+    /// Punktene slik motoren regner videre med dem ([`as_calculated`]), i samme rekkefølge.
+    calculated: Vec<Expr>,
     /// Svaret sier hvilken type hvert punkt er (`Ekstremalpunkt`).
     typed: bool,
     /// Svaret er tilnærmet og står med ≈: punktene trenger ikke å være eksakte for å si det samme.
@@ -37,8 +39,10 @@ impl PointAnswer {
         let op = point_command(name).filter(|_| args.len() == 1)?;
         let result = result?;
         let Expr::List(listed) = result.assigned_value().unwrap_or(result) else { return None };
-        let solutions = solution_points(op, &as_calculated(listed))?
-            .into_iter()
+        let calculated = solution_points(op, &as_calculated(listed))?;
+        let solutions = calculated
+            .iter()
+            .cloned()
             .map(|point| {
                 let Expr::Tuple(parts) = &point else { return None };
                 let number = |e: &Expr| eval_f64(e, &EmptyEnv).ok().filter(|v| v.is_finite());
@@ -48,6 +52,7 @@ impl PointAnswer {
             .collect::<Option<Vec<_>>>()?;
         Some(PointAnswer {
             solutions,
+            calculated,
             typed: op == CasOp::Extremum,
             approximate: false,
             searched: false,
@@ -57,6 +62,20 @@ impl PointAnswer {
     /// Svaret med det utregningen vet om hvordan løsningene er funnet.
     pub(crate) fn found(self, approximate: bool, searched: bool) -> PointAnswer {
         PointAnswer { approximate, searched, ..self }
+    }
+
+    /// De eksakte punktene radene under regner med for objektene raden eier (#205): samme krav som i
+    /// raden selv, så `E` under er eksakt akkurat når raden viser det eksakte punktet (D380).
+    pub(crate) fn exact_points(&self, owned: &[&GeoObject]) -> Vec<(ObjectId, Expr)> {
+        if self.approximate || self.searched {
+            return Vec::new();
+        }
+        let at: Vec<(f64, f64)> = self.solutions.iter().map(|(_, at)| *at).collect();
+        points::link_at(&at, owned)
+            .into_iter()
+            .map(|(id, i)| (id, self.calculated[i].clone()))
+            .filter(|(_, point)| !setika_cas::has_decimal(point))
+            .collect()
     }
 
     /// Legg de eksakte verdiene i svaret på punktene i `shown` som mangler en i `found`

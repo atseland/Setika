@@ -660,3 +660,27 @@ fn parametric_functions_give_points_in_the_parameters_or_an_explaining_code() {
         assert_eq!(run_rows(&rows), expected, "{rows:?}");
     }
 }
+
+/// #205: terrassepunktet i en knekk der stigningen er null, og skjøter langt fra origo.
+#[test]
+fn kinks_and_seams_are_decided_exactly() {
+    for (rows, expected) in [
+        (&["f(x) := x*abs(x)", "Terrassepunkt(f)"][..], "A = (0, 0)"),
+        (&["f(x) := x*abs(x)", "Ekstremalpunkt(f)"], "{}"),
+        (&["f(x) := x*abs(x) + x/1000", "Terrassepunkt(f)"], "{}"),
+        (&["f(x) := 1+x^10, x < 0; 1+x^12, x >= 0", "Bunnpunkt(f)"], "A = (0, 1)"),
+        // For flat til at motoren kan avgjøre den: en feil, ikke «ingen punkter».
+        (&["f(x) := 1+x^30, x < 0; 1+x^32, x >= 0", "Bunnpunkt(f)"], "ERR fn.piecewiseUnsupported"),
+        (
+            &["f(x) := (x-100001)^2, x < 100000; 1-2*(x-100000), x >= 100000", "Ekstremalpunkt(f)"],
+            "{}",
+        ),
+    ] {
+        assert_eq!(run_rows(rows), expected, "{rows:?}");
+    }
+    // Et uønsket terrassepunkt gjør ikke svaret tilnærmet.
+    let mut s = Session::new();
+    crate::common::put(&mut s, "f(x) := (x^3-x-1)*abs(x^3-x-1)");
+    let row = crate::common::put(&mut s, "Toppunkt(f)");
+    assert_eq!(row.result[0].value.text, "D = (-sqrt(3)/3, 4*sqrt(3)/9 - 31/27)".replace('D', "A"));
+}
