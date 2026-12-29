@@ -21,6 +21,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use setika_doc::AnswerForm;
+use setika_expr::commands::{self, MeasureOp, Op};
 use setika_expr::{Expr, to_latex, to_text};
 use setika_geo::{Construction, GeoObject, ObjectId, ObjectKind};
 
@@ -1148,7 +1149,8 @@ fn angle_line(c: &Construction, cas: &SymbolicCas, o: &GeoObject) -> Option<Resu
 /// Arealet av en mangekant slik `Areal(p)` gir det, når det er eksakt.
 fn exact_area(c: &Construction, o: &GeoObject, figure: f64, cas: &SymbolicCas) -> Option<Expr> {
     matches!(o.kind, ObjectKind::Polygon | ObjectKind::Polygon3).then_some(())?;
-    let call = Expr::call("Areal", vec![Expr::symbol(o.name.clone())]);
+    let area = commands::norwegian(Op::Measure(MeasureOp::Area));
+    let call = Expr::call(area, vec![Expr::symbol(o.name.clone())]);
     rows::exact_measure(c, &call, figure, cas, &Definitions::new())
 }
 
