@@ -28,6 +28,7 @@ mod cas_input_parity;
 mod cas_interpretation;
 mod cas_matrix_series;
 mod cas_names;
+mod cas_numbers_in_fields;
 mod cas_rows_unchanged;
 mod cas_tool_rows;
 mod cas_truth;

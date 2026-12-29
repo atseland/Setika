@@ -8,6 +8,7 @@ mod carried;
 pub(crate) mod compute;
 mod curve_points;
 mod domain;
+mod field;
 mod figure_answer;
 mod figure_exact;
 mod figure_notes;
@@ -37,6 +38,7 @@ pub(crate) use alone::{Alone, Question, alone};
 pub(crate) use curve_points::{
     curve_point, follow_ranges, is_curve_function, place_slider, slider_ranges,
 };
+pub(crate) use field::{RowNumber, field_number, row_number, write_last_argument};
 pub(crate) use figure_answer::{
     exact_angle, exact_length, measured_angle, name_is_approximate, name_value,
 };

@@ -523,6 +523,11 @@ typescript-eslint ikke støtter; Biome formaterer bare
     (`cas/rows/alone.rs` kaller `run`), og `tests/it/same_answer.rs` krever likt svar på de to flatene.
     `CalcReuse` sier om et tidligere svar er tilnærmet, så `ans` gir `≈` videre. Et svar med desimaltall
     eleven skrev (`1.5/7`), regnes videre eksakt.
+  - Et felt utenfor radene som tar et tall (verdien til et verktøy, feltene i Sannsynlighet), leses av
+    `cas/rows/field.rs` som en ny rad nederst, så tall fra radene (`a := 2`) kan stå der (D400). Raden
+    verktøyet lager, skriver navnet (`Sirkel(A, a)`); Sannsynlighet beholder teksten i feltet. Et tall
+    bare CAS-en kan regne ut, og et antall hjørner fra figuren (#185), står i raden som tallet.
+    Regnearket og definisjonsfeltet i Egenskaper bruker det ikke.
 
 Dette finnes ett sted og skal ikke kopieres:
 

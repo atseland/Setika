@@ -13,6 +13,8 @@ Målet er å finne sannsynligheten for å få minst 6 riktige på en prøve med 
 1. Velg **Sannsynlighet** i toppfeltet. Panelet åpner med binomisk fordeling.
 2. Skriv 12 i feltet `n` og 0.25 i feltet `p`. Trykk `Enter` etter hvert felt.
 
+Feltene tar også tall fra **CAS**: har du raden `k := 12`, kan du skrive `k` i feltet `n`. Endrer du raden, regnes svaret ut på nytt.
+
 **Svar:** Grafen viser en stolpe for hvert antall riktige fra 0 til 12. Den høyeste stolpen står ved 3.
 
 ## Velg intervallet
