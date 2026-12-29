@@ -213,6 +213,7 @@ impl<'a> Reuse<'a> {
                 && now.mode == before.mode
                 && now.interpretation == before.interpretation
                 && now.flipped == before.flipped
+                && now.long_exact == before.long_exact
                 && now.included == before.included
                 && now.is_marker() == before.is_marker()
         };

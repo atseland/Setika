@@ -22,6 +22,10 @@ const FRACTION_DIGITS: usize = 8;
 const INTEGER_DIGITS: usize = 15;
 /// Lengste tekst for én verdi.
 const LENGTH: usize = 30;
+/// Flest ledd i en sum som står eksakt uten at eleven ber om det (D81).
+const LONG_TERMS: usize = 10;
+/// Flest siffer i teller og nevner til sammen i en brøk som står eksakt uten at eleven ber om det.
+const LONG_FRACTION: usize = 40;
 /// Røtter og tallverdier er lesbare slik de står.
 const READABLE: [&str; 4] = ["sqrt", "cbrt", "nroot", "abs"];
 
@@ -124,6 +128,46 @@ pub(crate) fn unwieldy(expr: &Expr) -> bool {
             // Uttrykk med ukjente har ingen desimalverdi.
             value.free_symbols().is_empty()
                 && (heavy(value) || setika_cas::display_text(value).chars().count() > LENGTH)
+        }
+    }
+}
+
+/// Er det eksakte svaret så langt at raden viser desimaltallet til eleven ber om det eksakte (D81)?
+/// Det gjelder et tall med mer enn [`LONG_TERMS`] ledd i en sum eller faktorer i et produkt, eller
+/// en brøk med mer enn [`LONG_FRACTION`] siffer. Et helt tall står alltid eksakt, og et uttrykk med ukjente har ingen
+/// desimalverdi. I lister, punkter og likninger vurderes hver verdi for seg.
+pub(crate) fn long(expr: &Expr) -> bool {
+    // Lengste hele tall i telleren eller nevneren.
+    fn longest(expr: &Expr) -> usize {
+        integer_digits(expr)
+            .unwrap_or_else(|| expr.children().into_iter().map(longest).max().unwrap_or(0))
+    }
+    fn long_fraction(expr: &Expr) -> bool {
+        let here = match expr {
+            Expr::Binary { op: BinaryOp::Div, lhs, rhs } => {
+                longest(lhs) + longest(rhs) > LONG_FRACTION
+            }
+            Expr::Number(Number::Rational { num, den }) => {
+                digits(num) + digits(den) > LONG_FRACTION
+            }
+            _ => false,
+        };
+        here || expr.children().into_iter().any(long_fraction)
+    }
+    if let Some(value) = setika_cas::degree_marked(expr) {
+        return long(value);
+    }
+    if let Some(items) = expr.vector_items() {
+        return items.iter().any(long);
+    }
+    match expr {
+        Expr::List(items) | Expr::Tuple(items) => items.iter().any(long),
+        Expr::Equation { lhs, rhs } | Expr::Relation { lhs, rhs, .. } => long(lhs) || long(rhs),
+        Expr::Assign { params: None, pieces, .. } => pieces.iter().any(|p| long(&p.value)),
+        Expr::Assign { .. } => false,
+        value => {
+            value.free_symbols().is_empty()
+                && (setika_cas::longest_chain(value) > LONG_TERMS || long_fraction(value))
         }
     }
 }

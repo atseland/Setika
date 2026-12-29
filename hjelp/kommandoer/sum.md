@@ -9,7 +9,8 @@ Gir summen som et tall eller et uttrykk. Med en bokstav som øvre grense, som i 
 ## Begrensninger
 
 - Grensene må være hele tall.
-- Med høyst 1000 ledd regnes summen eksakt. Med flere ledd, opp til 100 000, regnes den med desimaltall, og svaret står med ≈. Over det gir Sum en melding om at uttrykket blir for stort.
+- Med høyst 100 ledd regnes summen eksakt. Med 101 til 1000 ledd er den eksakt når leddene kan trekkes sammen, som i `Sum(k; k, 1, 1000)`. Ellers regnes den med desimaltall, og svaret står med ≈. Det gjelder også med flere ledd, opp til 100 000. Over det gir Sum en melding om at uttrykket blir for stort.
+- Et eksakt svar med mer enn ti ledd vises først som desimaltall. Klikk på knappen til høyre i raden for å se det eksakte svaret.
 - Finner motoren ingen lukket form for en bokstavgrense, står summen uregnet tilbake.
 - Med to lister, `Sum({1, 2, 3}, {4, 5, 6})`, leses den første som verdier og den andre som frekvenser, og svaret er summen av verdi ganger frekvens.
 - I **Regneark** summerer Sum et område, som `Sum(A1:A5)`.

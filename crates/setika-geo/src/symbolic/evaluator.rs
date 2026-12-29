@@ -1573,6 +1573,11 @@ impl Evaluator<'_> {
             return Err(too_large());
         }
         let count = count.max(0.0) as usize;
+        if kind == Series::Sum
+            && let Some(sum) = self.long_sum((&var, &body), (from, count), bound, keep, depth)?
+        {
+            return Ok(sum);
+        }
         let mut terms = Vec::with_capacity(count);
         let mut total = 0;
         for k in 0..count {
@@ -1597,6 +1602,32 @@ impl Evaluator<'_> {
             Series::Product => cas::reduce(lists::Op::Product, &terms, &[]),
         };
         reduced.map_err(|e| e.message())
+    }
+
+    /// `Sum` av tall med så mange ledd at svaret kan bli desimaltall ([`cas::LongSum`]). `None` for
+    /// få ledd, og når et ledd ikke er et eksakt tall.
+    fn long_sum(
+        &mut self,
+        (var, body): (&str, &Expr),
+        (from, count): (f64, usize),
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Option<Expr>, Message> {
+        if count <= cas::EXACT_TERMS {
+            return Ok(None);
+        }
+        let mut sum = cas::LongSum::default();
+        for k in 0..count {
+            let at = number(from + k as f64)?;
+            let term = substitute(body, &[(var.to_owned(), at)]);
+            let term = self.walk(&term, bound, keep, depth)?;
+            if cas::has_decimal(&term) || eval_f64(&term, &EmptyEnv).is_err() {
+                return Ok(None);
+            }
+            sum.add(term).map_err(|e| e.message())?;
+        }
+        sum.finish(None).map(Some).map_err(|e| e.message())
     }
 }
 

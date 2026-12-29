@@ -106,6 +106,11 @@ pub(crate) fn lost_period(node: &Node) -> bool {
     })
 }
 
+/// Er tallet nærmere 0 enn det minste flyttallet (`e^(-1000)`), uten at ledd nuller ut hverandre?
+pub(crate) fn underflows(node: &Node) -> bool {
+    raw_value(node) == Some(0.0) && !lost_period(node) && cancellation(node) >= 1e-3
+}
+
 pub(crate) fn reliable(node: &Node) -> Value {
     if crate::budget::charge(node.size() as u64 / 8) || lost_period(node) {
         return Value::Failed;

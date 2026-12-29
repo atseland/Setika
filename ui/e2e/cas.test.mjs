@@ -756,6 +756,56 @@ describe("CAS og kalkulator i nettleseren", () => {
     );
   });
 
+  it("et langt svar står som desimaltall, og det eksakte på én linje som ruller (#230, #244)", async () => {
+    await t.app("2D");
+    await enter(1, "Trapesmetoden(sin(x); 0, 2, 20)");
+    await enter(2, "Trapesmetoden(sin(x); 0, 2, 10)");
+    await t.until(async () => (await rows()).length === 2, "to rader");
+    await line(1).locator("output math").first().waitFor();
+    assert.match(await line(1).locator("output").innerText(), /^\s*≈\s*1[.,]415\s*$/);
+    const form = line(1).locator(".cas-form");
+    assert.equal(await form.textContent(), "≈");
+    // ≈ → ✓ → =
+    await form.click();
+    await t.until(async () => (await rows())[0].mode === "keep", "beholdt");
+    await form.click();
+    await t.until(async () => /sin/.test((await rows())[0].result[0].value.text), "eksakt");
+    await t.idle();
+    const box = await line(1).evaluate((row) => {
+      const output = row.querySelector("output");
+      const button = row.querySelector(".cas-form").getBoundingClientRect();
+      return {
+        parts: output.querySelectorAll(".math-part").length,
+        scrolls: output.scrollWidth > output.clientWidth + 100,
+        focusable: output.tabIndex === 0,
+        buttonInside: button.right <= row.getBoundingClientRect().right,
+      };
+    });
+    assert.deepEqual(box, { parts: 0, scrolls: true, focusable: true, buttonInside: true });
+
+    // Ti ledd brytes over flere linjer, med luft mellom blekket på linjene og før ≈-linja.
+    const gaps = await line(2).evaluate((row) => {
+      const lines = [];
+      for (const math of row.querySelectorAll("output math")) {
+        const { top, bottom } = math.getBoundingClientRect();
+        const style = getComputedStyle(math);
+        const ink = [
+          top + Number.parseFloat(style.paddingTop),
+          bottom - Number.parseFloat(style.paddingBottom),
+        ];
+        const middle = (ink[0] + ink[1]) / 2;
+        const same = lines.find((l) => middle > l[0] && middle < l[1]);
+        if (same) {
+          same[0] = Math.min(same[0], ink[0]);
+          same[1] = Math.max(same[1], ink[1]);
+        } else lines.push(ink);
+      }
+      return lines.slice(1).map((l, i) => l[0] - lines[i][1]);
+    });
+    assert.ok(gaps.length >= 2, `linjer: ${gaps.length + 1}`);
+    assert.ok(Math.min(...gaps) >= 4, `luft mellom linjene: ${gaps.map((g) => g.toFixed(1))}`);
+  });
+
   it("svarformknappen går rundt = ≈ ✓, hopper over former raden ikke har, og angre virker (D337)", async () => {
     await t.app("2D");
     // Tre desimaler, så 11.211 er svaret i desimalform.

@@ -58,9 +58,11 @@ const SHOWN: char = '|';
 const CHOICE: char = '~';
 /// Etter valget: svaret står i den andre formen enn dokumentets svarform.
 const FLIP: char = '^';
+/// Etter `FLIP`: eleven har bedt om å se et langt svar eksakt (`Row::long_exact`).
+const LONG: char = '=';
 /// Etter modusen `keep`: kommandoen raden hadde før den ble beholdt (`Row::kept_from`).
 const KEPT: char = '<';
-/// Etter `FLIP`: motoren skjulte objektet til raden er rettet (`Row::hidden_by_engine`).
+/// Etter `LONG`: motoren skjulte objektet til raden er rettet (`Row::hidden_by_engine`).
 const ENGINE_HIDDEN: char = '!';
 /// Etter `ENGINE_HIDDEN`: utregningen avviste definisjonen (`Row::refused`, #48). Lagres ikke i
 /// fila; utregningen etter åpning setter det igjen.
@@ -109,6 +111,9 @@ fn tagged(row: &Row, shown: Option<String>, sliders: Vec<(String, String)>) -> T
     }
     if row.flipped {
         tag.push(FLIP);
+    }
+    if row.long_exact {
+        tag.push(LONG);
     }
     if row.hidden_by_engine {
         tag.push(ENGINE_HIDDEN);
@@ -176,6 +181,10 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                 Some(rest) => (rest, true),
                 None => (tag, false),
             };
+            let (tag, long_exact) = match tag.strip_suffix(LONG) {
+                Some(rest) => (rest, true),
+                None => (tag, false),
+            };
             let (flipped_tag, flipped) = match tag.strip_suffix(FLIP) {
                 Some(rest) => (rest, true),
                 None => (tag, false),
@@ -208,6 +217,7 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                 graphics,
                 interpretation,
                 flipped,
+                long_exact,
                 kept_from,
                 included,
                 sliders,
@@ -403,6 +413,7 @@ pub(crate) fn write(
             mode: row.mode,
             interpretation: row.interpretation,
             flipped: row.flipped,
+            long_exact: row.long_exact,
             kept_from: row.kept_from,
             included: row.included,
             hidden_by_engine: row.hidden_by_engine,
@@ -524,6 +535,7 @@ fn read_content(document: &Task, kind: SurfaceKind) -> Result<Construction, Mess
                 graphics: None,
                 interpretation: r.interpretation,
                 flipped: r.flipped,
+                long_exact: r.long_exact,
                 kept_from: r.kept_from.filter(|_| r.mode == CasMode::Keep),
                 included: r.included,
                 sliders: Vec::new(),
@@ -586,6 +598,7 @@ mod tests {
                                 graphics,
                                 interpretation,
                                 flipped,
+                                long_exact: flipped != hidden_by_engine,
                                 kept_from: None,
                                 included,
                                 hidden_by_engine,
@@ -611,6 +624,7 @@ mod tests {
                         graphics,
                         interpretation,
                         flipped: true,
+                        long_exact: graphics.is_some(),
                         kept_from: None,
                         included,
                         hidden_by_engine: graphics.is_some(),
@@ -633,6 +647,7 @@ mod tests {
                     graphics,
                     interpretation: Some(Interpretation::Equation),
                     flipped: false,
+                    long_exact: false,
                     kept_from,
                     included: Some(true),
                     hidden_by_engine: false,

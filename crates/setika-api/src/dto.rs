@@ -468,6 +468,10 @@ pub struct CasRowDto {
     /// Raden viser desimalformen, også når desimaltallet er eksakt.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub showing_decimal: bool,
+    /// Det eksakte svaret er så langt at raden viser desimaltallet til eleven ber om det eksakte
+    /// (D81). Da står det på én linje som ruller.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub long: bool,
     /// Knappen til høyre i raden (D337): formen svaret står i nå og hva neste klikk gir
     /// (`cas_cycle`). `None` for rader uten svar (feil, deloppgavemerker, tomme).
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -200,6 +200,13 @@ math {
   font-size: 1.21em;
 }
 
+/* Luft mellom linjene i en formel som brytes (`breakLatex`) og mellom svarlinjene: MathML-boksen
+   slutter der blekket slutter, så nevneren sto ellers rett på telleren i linja under (#244). */
+.math-part math,
+.result-line:not(:last-child) math {
+  padding-block: 0.2em;
+}
+
 .chip {
   white-space: nowrap;
 }

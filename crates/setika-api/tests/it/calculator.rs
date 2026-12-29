@@ -256,3 +256,15 @@ fn an_exact_answer_with_a_caveat_has_the_note() {
     assert_eq!(answer(&s, "Faktoriser(x^2 - 1)", &[]).note, None);
     assert_eq!(answer(&s, "Løs(x^2 = 4)", &[]).note, None);
 }
+
+/// D81: et langt eksakt svar vises som desimaltall, også her, og `ans` regner videre med det eksakte.
+#[test]
+fn a_long_answer_is_shown_as_a_decimal() {
+    let s = Session::new();
+    let first = answer(&s, "Trapesmetoden(sin(x); 0, 2, 20)", &[]);
+    assert_eq!(first.result, first.decimal_result);
+    assert_eq!(first.result.len(), 1);
+    assert_eq!(answer(&s, "ans - ans + 1/3", &[first.reuse]).exact.text, "1/3");
+    let short = answer(&s, "Trapesmetoden(sin(x); 0, 2, 4)", &[]);
+    assert!(short.result[0].value.text.contains("sin"), "{:?}", short.result);
+}

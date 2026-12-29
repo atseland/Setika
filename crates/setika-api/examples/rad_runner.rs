@@ -97,10 +97,15 @@ fn main() {
         let id = case.id.clone();
         let started = Instant::now();
         let (tx, rx) = mpsc::channel();
-        std::thread::spawn(move || {
+        // Like stor stakk som motortråden i appen; en vanlig tråd ville krasjet på dype trær appen tåler.
+        let thread = std::thread::Builder::new().stack_size(64 << 20).spawn(move || {
             let result = std::panic::catch_unwind(|| run(&case));
             let _ = tx.send(result);
         });
+        if let Err(e) = thread {
+            eprintln!("fikk ikke startet en tråd: {e}");
+            std::process::exit(1);
+        }
         let ms = || started.elapsed().as_millis();
         let record = match rx.recv_timeout(LIMIT) {
             Ok(Ok(rows)) => json!({ "id": id, "rows": rows, "ms": ms() }),

@@ -1,7 +1,7 @@
 //! Svarform i CAS-radene: motoren regner eksakt, dokumentets valg og bytte per rad bestemmer
 //! bare hvilken form som vises.
 
-use setika_api::{CasMode, CasRowDto, DocSettings, ResultSign, Session};
+use setika_api::{CasMode, CasRowDto, DocSettings, ResultSign, RowForm, Session};
 use setika_doc::{AnswerForm, Rounding, RoundingMode};
 
 fn session(form: AnswerForm) -> Session {
@@ -269,4 +269,141 @@ fn a_computed_decimal_from_exact_input_is_approx_when_rounded() {
     // Rader under som bruker svaret, regner med en tilnærmet verdi.
     let r = row(&mut s, 5, "$2 + 1");
     assert_eq!(r.result[0].sign, ResultSign::Approx, "{r:?}");
+}
+
+/// D81: et svar med mer enn ti ledd, eller en brøk med mer enn 40 siffer, står som desimaltall til
+/// eleven ber om det eksakte. Ti ledd, hele tall og svar med ukjente står eksakt.
+#[test]
+fn a_long_answer_is_decimal_until_asked() {
+    let mut s = session(AnswerForm::Exact);
+    let cases = [
+        // Ti ledd og elleve ledd.
+        ("Sum(sqrt(k); k, 2, 14) - Sum(sqrt(k); k, 11, 11)", None),
+        ("Trapesmetoden(sin(x); 0, 2, 10)", None),
+        ("Trapesmetoden(sin(x); 0, 2, 11)", Some("1.412")),
+        // Leddene telles i svaret, ikke i summen.
+        ("Sum(k; k, 1, 100)", None),
+        ("2^200", None),
+        ("Utvid((x + 1)^12)", None),
+        ("(5/6)^20", None),
+        ("(5/6)^40", Some("0.001")),
+        ("{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}", None),
+        ("a = Trapesmetoden(sin(x); 0, 2, 20)", Some("a ≈ 1.415")),
+        ("Løs(x = Trapesmetoden(sin(x); 0, 2, 20))", Some("x ≈ 1.415")),
+    ];
+    for (at, (text, decimal)) in cases.into_iter().enumerate() {
+        let r = row(&mut s, at + 1, text);
+        assert!(r.error.is_none(), "{text}: {:?}", r.error);
+        assert_eq!(r.long, decimal.is_some(), "{text}");
+        match decimal {
+            Some(decimal) => {
+                assert_eq!(r.result.len(), 1, "{text}");
+                assert_eq!(r.result[0].value.text, decimal, "{text}");
+                assert!(r.showing_decimal && r.alternate, "{text}");
+                assert!(!r.form.unwrap().approximate, "{text}");
+            }
+            None => assert!(!r.showing_decimal, "{text}: {:?}", shown_of(&r)),
+        }
+    }
+}
+
+/// D81: motoren regner videre med det eksakte svaret, og radene som bruker det, telles for seg.
+#[test]
+fn a_long_answer_is_used_exactly() {
+    let mut s = session(AnswerForm::Exact);
+    row(&mut s, 1, "S := Trapesmetoden(sin(x); 0, 2, 20)");
+    assert_eq!(row(&mut s, 2, "S - S + sqrt(2)").result[0].value.text, "sqrt(2)");
+    let r = row(&mut s, 3, "2S + 1");
+    assert_eq!(shown_of(&r), [(ResultSign::Approx, "3.83".to_owned())]);
+    // `$n` alene følger rad n (T5).
+    let r = row(&mut s, 4, "$3");
+    assert_eq!(shown_of(&r), [(ResultSign::Approx, "3.83".to_owned())]);
+    s.cas_flip(3);
+    let rows = s.cas_rows();
+    assert!(rows[2].result[0].value.text.contains("sin"), "{:?}", shown_of(&rows[2]));
+    assert_eq!(rows[2].result[0].sign, ResultSign::Equals);
+    assert!(rows[2].long && !rows[2].showing_decimal);
+    assert_eq!(rows[3].result[0].value.text, rows[2].result[0].value.text);
+}
+
+/// D81, D337: knappen går fra ≈ til ✓ og så til det eksakte svaret, og videre til ≈.
+#[test]
+fn the_button_shows_a_long_answer_exactly() {
+    for form in [AnswerForm::Exact, AnswerForm::Decimal] {
+        let mut s = session(form);
+        row(&mut s, 1, "Trapesmetoden(sin(x); 0, 2, 20)");
+        let now = |s: &Session| {
+            let r = s.cas_rows().swap_remove(0);
+            (r.form.unwrap().now, r.result[0].value.text.contains("sin"))
+        };
+        assert_eq!(now(&s), (RowForm::Decimal, false), "{form:?}");
+        s.cas_cycle(1);
+        assert_eq!(now(&s).0, RowForm::Keep, "{form:?}");
+        s.cas_cycle(1);
+        assert_eq!(now(&s), (RowForm::Exact, true), "{form:?}");
+        s.cas_cycle(1);
+        assert_eq!(now(&s), (RowForm::Decimal, false), "{form:?}");
+        // Direkte bytte begge veier.
+        s.cas_flip(1);
+        assert_eq!(now(&s), (RowForm::Exact, true), "{form:?}");
+        s.cas_flip(1);
+        assert_eq!(now(&s), (RowForm::Decimal, false), "{form:?}");
+    }
+}
+
+/// D81: en rad eleven har satt til desimaltall, står med desimaltall også når en glider gjør svaret
+/// langt eller kort.
+#[test]
+fn the_chosen_form_stands_when_the_length_changes() {
+    let mut s = session(AnswerForm::Exact);
+    row(&mut s, 1, "n = 4");
+    row(&mut s, 2, "Trapesmetoden(sin(x); 0, 2, n)");
+    let decimal = |s: &Session| s.cas_rows()[1].showing_decimal;
+    assert!(!decimal(&s));
+    s.cas_flip(2);
+    assert!(decimal(&s));
+    for (n, long) in [(20, true), (4, false)] {
+        row(&mut s, 1, &format!("n = {n}"));
+        assert!(decimal(&s), "n = {n}");
+        assert_eq!(s.cas_rows()[1].long, long, "n = {n}");
+    }
+    // Uten valg følger formen lengden.
+    s.cas_flip(2);
+    for (n, long) in [(4, false), (20, true), (4, false)] {
+        row(&mut s, 1, &format!("n = {n}"));
+        assert_eq!(decimal(&s), long, "n = {n}");
+    }
+}
+
+/// D81: valget om å se det lange svaret eksakt følger fila.
+#[test]
+fn a_long_exact_answer_survives_a_file() {
+    let mut s = session(AnswerForm::Exact);
+    row(&mut s, 1, "Trapesmetoden(sin(x); 0, 2, 20)");
+    s.cas_flip(1);
+    let mut t = Session::new();
+    t.load_document(&s.to_document().unwrap()).unwrap();
+    let r = t.cas_rows().swap_remove(0);
+    assert!(r.long && !r.showing_decimal, "{:?}", shown_of(&r));
+}
+
+/// #230: et langt svar kan regnes videre med, og en lang sum gir et svar i stedet for «for stort».
+#[test]
+fn long_answers_never_become_too_large() {
+    let mut s = session(AnswerForm::Exact);
+    row(&mut s, 1, "S := Trapesmetoden(e^(-x^2); 0, 2, 40)");
+    for (input, expected) in [
+        ("S^2", "0.778"),
+        ("1/S", "1.134"),
+        ("S/(S + 1)", "0.469"),
+        ("Trapesmetoden(e^(-x^2); 0, 2, 400)", "0.882"),
+        ("Sum(1/(1 + sqrt(k)); k, 1, 40)", "8.381"),
+        ("Produkt(1 + sqrt(k); k, 1, 20)", "829005881423.352"),
+    ] {
+        let r = row(&mut s, 2, input);
+        assert_eq!(shown_of(&r), [(ResultSign::Approx, expected.to_owned())], "{input}");
+    }
+    // Ledd som trekkes sammen, er fortsatt eksakte.
+    let r = row(&mut s, 2, "Sum(k*π; k, 1, 300)");
+    assert_eq!(shown_of(&r)[0], (ResultSign::Equals, "45150*π".to_owned()));
 }

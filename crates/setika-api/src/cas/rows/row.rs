@@ -19,6 +19,8 @@ pub(crate) struct Row {
     pub interpretation: Option<Interpretation>,
     /// Svaret står i den andre formen enn dokumentets svarform.
     pub flipped: bool,
+    /// Eleven har bedt om å se et langt svar eksakt ([`crate::result::long`], D81).
+    pub long_exact: bool,
     /// Kommandoen (Løs, Faktoriser …) raden hadde før den ble beholdt med knappen (✓, D337), så
     /// neste klikk regner den ut igjen. Bare satt når `mode` er `Keep`.
     pub kept_from: Option<CasMode>,

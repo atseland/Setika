@@ -170,6 +170,12 @@
   position: relative;
 }
 
+/* Svaret ruller innenfor raden; uten dette skjøv et langt svar svarformknappen ut av den. */
+.svar > .clip {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .clip .math {
   display: inline-block;
   vertical-align: middle;

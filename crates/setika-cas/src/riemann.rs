@@ -1,6 +1,6 @@
 //! Trappesummer og trapesmetoden: `NedreTrappesum(f; a, b, n)`, `ØvreTrappesum(f; a, b, n)` og
 //! `Trapesmetoden(f; a, b, n)`. Intervallet fra `a` til `b` deles i `n` like brede deler, og
-//! svaret er eksakt.
+//! svaret er eksakt når leddene trekkes sammen eller er få nok ([`LongSum`]).
 //!
 //! Den nedre (øvre) summen bruker minste (største) verdi funksjonen har i hver del, ikke bare i
 //! endene: topp- og bunnpunkter inne i en del tas med. En kontroll av noen punkter i hver del
@@ -11,8 +11,9 @@ use setika_expr::{BinaryOp, BindVar, EmptyEnv, Expr, eval_f64, msg};
 
 use crate::PointKind;
 use crate::error::{CasError, Result, invalid, unsupported};
+use crate::long_sum::LongSum;
 
-/// Flest deler. Hver del er en forenkling, og summen skal ikke bli et uttrykk ingen kan lese.
+/// Flest deler. Hver del er en forenkling.
 pub(crate) const MAX_PARTS: u32 = 1000;
 
 /// Punktene som prøves i hver del for å fange en minste eller største verdi som ikke ble funnet.
@@ -64,32 +65,26 @@ pub(crate) fn step_sum(
         crate::simplify(&Expr::binary(BinaryOp::Add, a.clone(), step))
     };
     let value_at = |x: &Expr| crate::substitute(body, var, x);
-    let sum = |terms: Vec<Expr>| crate::balanced(BinaryOp::Add, terms).unwrap_or(Expr::int(0));
-    let total = match rule {
+    let mut sum = LongSum::default();
+    let factor = match rule {
         Rule::Trapezoid => {
-            let mut terms = Vec::new();
             for i in 0..=n {
                 let value = value_at(&at(i)?)?;
                 let weight = if i == 0 || i == n { 1 } else { 2 };
-                terms.push(Expr::binary(BinaryOp::Mul, Expr::int(weight), value));
+                sum.add(Expr::binary(BinaryOp::Mul, Expr::int(weight), value))?;
             }
-            Expr::binary(
-                BinaryOp::Mul,
-                Expr::binary(BinaryOp::Div, width.clone(), Expr::int(2)),
-                sum(terms),
-            )
+            Expr::binary(BinaryOp::Div, width.clone(), Expr::int(2))
         }
         Rule::Lower | Rule::Upper => {
             let critical = critical_points(f, var, from, to)?;
-            let mut terms = Vec::new();
             for i in 0..n {
                 let (left, right) = (at(i)?, at(i + 1)?);
-                terms.push(extreme(rule, body, var, &left, &right, &critical, &value_at)?);
+                sum.add(extreme(rule, body, var, &left, &right, &critical, &value_at)?)?;
             }
-            Expr::binary(BinaryOp::Mul, width, sum(terms))
+            width
         }
     };
-    crate::simplify(&total)
+    sum.finish(Some(&factor))
 }
 
 fn number(e: &Expr) -> Result<f64> {

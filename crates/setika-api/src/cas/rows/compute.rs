@@ -661,6 +661,7 @@ pub(super) fn pass(
                                         output: display.output,
                                         lines: display.lines,
                                         decimal: display.decimal,
+                                        long: display.long,
                                         approximate: display.approximate,
                                         exact_behind: display.exact_behind,
                                         ..outcome
@@ -1444,8 +1445,12 @@ pub(super) fn pass(
         // `$n` alene viser svaret i samme form som rad n viser det, begge veier (T5). `$n` i et
         // uttrykk til en rad som viser desimaltall, viser også desimaltall. Bare visningen;
         // `result` er fortsatt det eksakte svaret.
+        // Et langt svar står som desimaltall til eleven ber om det eksakte (D81).
         let decimal_form = decimal_form(&marked, &refs, form, shown_in);
-        let showing_decimal = alternate && decimal_form != saved.flipped;
+        let follows = placeholder(marked.trim()).and_then(shown_in).is_some();
+        let long = alternate && outcome.long;
+        let by_length = long && !follows && !saved.long_exact;
+        let showing_decimal = alternate && (decimal_form != saved.flipped || by_length);
         // En figurrad med eksakt form som viser desimaltall, viser dem som valgt (#94). Bare for
         // begrunnelsen på knappen; `$n` følger formen som før.
         let shown_as_decimal = showing_decimal || (is_figure && outcome.exact_behind);
@@ -1608,6 +1613,7 @@ pub(super) fn pass(
             result: lines,
             alternate,
             showing_decimal: shown_as_decimal,
+            long,
             form: None,
             boolean: outcome.boolean,
             status: outcome.status,
@@ -1662,7 +1668,7 @@ pub(super) fn pass(
 }
 
 /// Står svaret i en rad med teksten `marked` (`$n` byttet ut, `placeholders`) og henvisningene
-/// `refs` som desimaltall når raden ikke er byttet (`flipped`)? `$n` alene viser svaret i samme
+/// `refs` som desimaltall når raden ikke er byttet (`flipped`) og svaret ikke er langt? `$n` alene viser svaret i samme
 /// form som rad n (T5); `$n` i et uttrykk til en rad som viser desimaltall, viser også
 /// desimaltall. `shown_in(n)`: viser rad n desimaltall?
 pub(crate) fn decimal_form(
@@ -1694,6 +1700,7 @@ fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto 
         result: Vec::new(),
         alternate: false,
         showing_decimal: false,
+        long: false,
         form: None,
         status: CasStatus::Ok,
         error: None,
@@ -2471,6 +2478,7 @@ fn root_point(
         result: Some(Expr::assign(name.clone(), None, point)),
         lines: shown.lines,
         decimal: shown.decimal,
+        long: shown.long,
         output: shown.output,
         ..outcome
     }

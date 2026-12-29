@@ -168,7 +168,7 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
   nærmeste; bare punkter på nøyaktig samme sted (dobbeltrot) deler den. Har figuren færre punkter enn
   det er løsninger ved et sted, får raden `cas.searchedPoints` når den ber om alle. Et punkt viser `A = (-1, 0)` når det
   er koblet, ellers `A ≈ (...)`, også for punktet raden har navnet på (`P := Skjæring(c, l, 1)`).
-  Hvert punkt har én linje; en uhåndterlig eksakt verdi får ≈ i tillegg (D81, `cas/names.rs::point_lines`), og
+  Hvert punkt har én linje; en uhåndterlig eksakt verdi får ≈ i tillegg, og en lang står bare med ≈ (D81, `cas/names.rs::point_lines`), og
   knappen (D337) bytter alle punktene i raden. Når punktene står i stedet for svarlinja, avgjør
   `cas/point_answer.rs` (D383): hver løsning må ha sitt eget synlige punkt i raden.
   Raden regnet numerisk (Ctrl/Cmd+Enter) eller i desimalform viser punktene som desimaltall. Oppslaget

@@ -361,7 +361,15 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                   <output class="mat" aria-live="off">
                     <Show
                       when={linearCas()}
-                      fallback={<ResultLines lines={rowLines(slot())} wrap bare pick />}
+                      fallback={
+                        <ResultLines
+                          lines={rowLines(slot())}
+                          // Et langt eksakt svar eleven har bedt om, står på én linje som ruller (D81).
+                          wrap={!slot().long || slot().showingDecimal}
+                          bare
+                          pick
+                        />
+                      }
                     >
                       <span class="kode" style={{ "white-space": "pre-wrap" }}>
                         <ResultLines lines={rowLines(slot())} bare pick linear />

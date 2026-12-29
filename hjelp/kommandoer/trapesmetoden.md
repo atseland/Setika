@@ -4,7 +4,7 @@ kommando: Trapesmetoden
 
 ## Svaret
 
-Gir summen for $n$ like brede trapeser fra $a$ til $b$, med hjørnene på grafen. Der grafen ligger under x-aksen, teller trapesene negativt, slik som i det bestemte integralet. Summen er da ikke et areal. Med hele tall og brøker som grenser er svaret eksakt; med desimaltall kan det stå med ≈.
+Gir summen for $n$ like brede trapeser fra $a$ til $b$, med hjørnene på grafen. Der grafen ligger under x-aksen, teller trapesene negativt, slik som i det bestemte integralet. Summen er da ikke et areal. Med hele tall og brøker som grenser og høyst 100 deler er svaret eksakt. Med desimaltall eller flere deler kan det stå med ≈. Et eksakt svar med mer enn ti ledd vises først som desimaltall. Klikk på knappen til høyre i raden for å se det eksakte svaret.
 
 ## Begrensninger
 

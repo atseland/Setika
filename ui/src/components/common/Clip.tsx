@@ -7,8 +7,13 @@ export default function Clip(props: { children: JSX.Element }) {
   const [more, setMore] = createSignal(false);
   onSettled(() => {
     const scroller = box.firstElementChild as HTMLElement;
-    const check = () =>
-      setMore(scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft > 1);
+    const check = () => {
+      const hidden = scroller.scrollWidth - scroller.clientWidth;
+      setMore(hidden - scroller.scrollLeft > 1);
+      // WebKit gir ikke en rulleflate fokus av seg selv, så den må ha det for å rulles med piltastene.
+      if (hidden > 1) scroller.tabIndex = 0;
+      else scroller.removeAttribute("tabindex");
+    };
     // Formlene får sin bredde når skriften er hentet, og byttes når verdien endres. Et element som
     // begynner å observeres, meldes ved neste tegning, etter layout; å måle med en gang i `watch`
     // tvang fram en ekstra layout for hver endret rad, også under draing.

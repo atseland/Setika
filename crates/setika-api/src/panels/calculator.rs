@@ -47,9 +47,15 @@ fn written(input: &Expr, read: &Expr, decimal: &Decimal) -> CalcDto {
         Decimal::Number(v) => Value::Number(*v).dto(),
         Decimal::Written(e) => shown(e),
     };
-    let lines = result::exact(result::sign_of(read), exact.clone(), read, || Some(decimal.clone()));
     let statement = result::is_statement(read);
     let decimal_result = vec![result::decimal(Some(&exact), decimal.clone(), statement)];
+    // Et langt eksakt svar vises som desimaltall, som i en CAS-rad (D81). `ans` er fortsatt eksakt.
+    let lines = match result::long(read) {
+        true => decimal_result.clone(),
+        false => {
+            result::exact(result::sign_of(read), exact.clone(), read, || Some(decimal.clone()))
+        }
+    };
     let (note, translations) = (None, Vec::new());
     // En vinkel merket med gradtegn brukes videre som `30°` (E146).
     let reuse = to_text(&degree_answer::written(read));

@@ -4,7 +4,7 @@ kommando: NedreTrappesum
 
 ## Svaret
 
-Gir summen for $n$ like brede rektangler fra $a$ til $b$, der høyden i hver del er den minste verdien til funksjonen i delen. Hvert rektangel teller med bredden ganger funksjonsverdien, så der grafen ligger under x-aksen, teller det negativt. Summen er da ikke et areal. Med hele tall og brøker som grenser er svaret eksakt; med desimaltall kan det stå med ≈.
+Gir summen for $n$ like brede rektangler fra $a$ til $b$, der høyden i hver del er den minste verdien til funksjonen i delen. Hvert rektangel teller med bredden ganger funksjonsverdien, så der grafen ligger under x-aksen, teller det negativt. Summen er da ikke et areal. Med hele tall og brøker som grenser og høyst 100 deler er svaret eksakt. Med desimaltall eller flere deler kan det stå med ≈. Et eksakt svar med mer enn ti ledd vises først som desimaltall. Klikk på knappen til høyre i raden for å se det eksakte svaret.
 
 ## Begrensninger
 

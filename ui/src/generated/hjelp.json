@@ -14958,6 +14958,23 @@
         [
           {
             "flipped": null,
+            "input": "Trapesmetoden(sin(x); 0, 2, 20)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "1.415",
+                  "sign": "≈",
+                  "text": "1.415"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
             "input": "2000*1.05^10",
             "shown": {
               "answer": [

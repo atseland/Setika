@@ -39,6 +39,7 @@ mod inequality;
 mod integrate;
 mod interval;
 mod linear;
+mod long_sum;
 mod map_parts;
 mod matrix;
 mod mpoly;
@@ -92,6 +93,7 @@ pub use error::{CasError, Result};
 pub use graph::{
     GraphPoint, GraphPoints, MAX_FAMILY_POINTS, PointFamily, Wanted, graph_points, graph_points_in,
 };
+pub use long_sum::{EXACT_TERMS, LongSum, longest_chain};
 pub use order::with_display_order;
 
 /// Har et kall siden forrige [`clear_approximation`] regnet noe numerisk fordi motoren ikke fant

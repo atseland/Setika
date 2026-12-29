@@ -309,6 +309,11 @@ export interface CasRow {
   /** Raden viser desimalformen, også når desimaltallet er eksakt. */
   showingDecimal?: boolean;
   /**
+   * Det eksakte svaret er så langt at raden viser desimaltallet til eleven ber om det eksakte
+   * (D81). Da står det på én linje som ruller.
+   */
+  long?: boolean;
+  /**
    * Knappen til høyre i raden (D337): formen svaret står i nå og hva neste klikk gir
    * (`cas_cycle`). `None` for rader uten svar (feil, deloppgavemerker, tomme).
    */

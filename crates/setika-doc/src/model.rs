@@ -421,6 +421,9 @@ pub struct CasRow {
     /// Svaret står i den andre formen enn dokumentets svarform (`Settings::answer_form`).
     #[serde(skip_serializing_if = "std::ops::Not::not", deserialize_with = "lenient")]
     pub flipped: bool,
+    /// Eleven har bedt om å se et langt svar eksakt (D81). Uten det står det som desimaltall.
+    #[serde(skip_serializing_if = "std::ops::Not::not", deserialize_with = "lenient")]
+    pub long_exact: bool,
     /// Kommandoen raden hadde før den ble beholdt med svarformknappen (✓, D337); neste klikk
     /// regner den ut igjen. Bare satt når `mode` er `keep`.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient")]

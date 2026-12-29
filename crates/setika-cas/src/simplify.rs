@@ -9,6 +9,13 @@ use crate::node::{self, Cn, Node};
 
 const MAX_EXPAND_TERMS: usize = 5000;
 const MAX_EXPAND_POWER: i64 = 100;
+/// Et tall deles ikke på en sum med flere ledd enn dette, og så mange brøker i en sum settes ikke
+/// på felles brøkstrek ([`long_product`], [`long_fraction_sum`]).
+const LONG_SUM: usize = 10;
+/// Så mange ledd kan et tall få når det ganges ut, dersom en av summene har mer enn [`WIDE_SUM`]
+/// ledd. Korte summer (`(1 + √5)^30`) kan gå opp i hverandre og ganges ut som før.
+const MAX_NUMBER_TERMS: usize = 150;
+const WIDE_SUM: usize = 5;
 
 /// Full forenkling.
 pub(crate) fn simplify(node: &Node) -> Result<Node> {
@@ -47,19 +54,58 @@ fn has_denominator(node: &Node) -> bool {
     }
 }
 
+/// Har tallet en potens, et produkt eller en nevner av en lang sum (`S^2` og `1/S` der `S` er en
+/// trapessum)? Ganget ut får det tusenvis av ledd, tar sekunder og blir ikke enklere (#230).
+fn long_product(node: &Node) -> bool {
+    let terms = |x: &Node| if let Node::Add(t) = x { t.len() } else { 1 };
+    let many = || estimate(node) > MAX_NUMBER_TERMS;
+    match node {
+        Node::Add(t) => t.iter().any(long_product),
+        Node::Mul(f) => {
+            let wide =
+                |x: &Node| if let Node::Pow(b, _) = x { terms(b) } else { terms(x) } > WIDE_SUM;
+            f.iter().any(long_product) || f.iter().any(wide) && many()
+        }
+        Node::Pow(b, x) => {
+            let divisor = x.as_num().is_some_and(Signed::is_negative);
+            long_product(b) || divisor && terms(b) > LONG_SUM || terms(b) > WIDE_SUM && many()
+        }
+        _ => false,
+    }
+}
+
+/// En lang sum av brøker med hver sin nevner (`1/ln(2) + 1/ln(3) + …`), der leddene er forenklet
+/// hver for seg. På felles brøkstrek ville den fått alle nevnerne ganget sammen.
+fn long_fraction_sum(node: &Node) -> Result<Option<Node>> {
+    let many = |x: &Node| matches!(x, Node::Add(t) if t.iter().filter(|x| has_denominator(x)).count() > LONG_SUM);
+    let Node::Add(terms) = node else { return Ok(None) };
+    if !many(node) {
+        return Ok(None);
+    }
+    let sum = node::add(terms.iter().map(outer).collect::<Result<_>>()?);
+    if many(&sum) { Ok(Some(sum)) } else { outer(&sum).map(Some) }
+}
+
 fn outer(node: &Node) -> Result<Node> {
-    if has_denominator(node) {
-        return rational(node);
+    let number = !node.has_symbols();
+    if number {
+        if long_product(node) {
+            return Ok(node.clone());
+        }
+        if let Some(sum) = long_fraction_sum(node)? {
+            return Ok(sum);
+        }
     }
-    let constant = !node.has_symbols() && node.any(&|x| matches!(x, Node::Add(_)));
-    if matches!(node, Node::Add(_)) || constant {
-        return match rational(node) {
-            // For store uttrykk beholdes slik de er.
-            Err(CasError::TooLarge) => Ok(node.clone()),
-            other => other,
-        };
+    let denominator = has_denominator(node);
+    let sum = matches!(node, Node::Add(_)) || number && node.any(&|x| matches!(x, Node::Add(_)));
+    if !denominator && !sum {
+        return Ok(node.clone());
     }
-    Ok(node.clone())
+    match rational(node) {
+        // For store uttrykk beholdes slik de er.
+        Err(CasError::TooLarge) if number || !denominator => Ok(node.clone()),
+        other => other,
+    }
 }
 
 /// Samle til én forkortet brøk.

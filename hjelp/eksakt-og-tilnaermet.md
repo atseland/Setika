@@ -35,6 +35,17 @@ Du kan også velge form når du trykker på tastaturet:
 | `Ctrl+Enter` (`⌘+Enter` på Mac) | desimaltall |
 | `Alt+Enter` | beholder inntastingen |
 
+## Lange svar
+
+Et eksakt svar med mer enn ti ledd eller en brøk med mer enn 40 siffer vises først som desimaltall:
+
+```cas
+Trapesmetoden(sin(x); 0, 2, 20)
+≈ 1.415
+```
+
+Vil du se det eksakte svaret, klikker du på knappen til den viser `=`. Svaret står da på én linje, og du ruller sidelengs for å se resten. Bruker du svaret videre i en ny rad, regner Setika med det eksakte svaret.
+
 ## Desimaltall i inntastingen
 
 Skriver du et desimaltall, er svaret et desimaltall. Er det avrundet, er det tilnærmet, og knappen viser ≈. Er det eksakt, viser knappen `=`:

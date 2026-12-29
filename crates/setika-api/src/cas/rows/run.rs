@@ -246,6 +246,9 @@ pub(super) struct Outcome {
     pub(super) lines: Vec<ResultLine>,
     /// Svaret som desimaltall, når det skrives annerledes enn `lines`.
     pub(super) decimal: Option<Vec<ResultLine>>,
+    /// Det eksakte svaret er langt ([`result::long`]): raden viser `decimal` til eleven ber om det
+    /// eksakte.
+    pub(super) long: bool,
     /// Sammenligningen er avgjort til sann eller usann.
     pub(super) boolean: Option<bool>,
     pub(super) note: Option<Message>,
@@ -265,6 +268,7 @@ impl Outcome {
             result: None,
             lines: Vec::new(),
             decimal: None,
+            long: false,
             boolean: None,
             approximate: false,
             note: None,
@@ -287,6 +291,7 @@ impl Outcome {
             result: Some(expr),
             lines: Vec::new(),
             decimal: None,
+            long: false,
             boolean: None,
             approximate: false,
             note: None,
@@ -445,6 +450,7 @@ fn run_rounded(
     let ok = |read: &Expr, output: ValueDto, result| Outcome {
         lines: result::row(mode, read, output.clone(), c.degrees()),
         decimal: None,
+        long: false,
         output: Some(output),
         status: CasStatus::Ok,
         error: None,
@@ -874,6 +880,7 @@ fn run_rounded(
                 outcome.note = Some(note);
             }
             outcome.decimal = result::decimal_lines(mode, &read, &outcome.lines, c.degrees());
+            outcome.long = outcome.decimal.is_some() && result::long(&read);
             if mode == CasMode::Exact
                 && let Some(before) = exact_text
                 && let Some(line) = outcome.lines.first_mut()
