@@ -62,3 +62,55 @@ fn fundamental_theorem_needs_no_antiderivative() {
         ("Deriver(Integral(cos(t^2); t, x, x^2); x)", "2*x*cos(x^4) - cos(x^2)"),
     ]);
 }
+
+/// Et produkt av `sin` og `cos` med ulike vinkler: den doble vinkelen skrives om, så svaret blir det
+/// substitusjon gir, og ellers blir produktet en sum.
+#[test]
+fn products_of_sine_and_cosine_with_different_angles() {
+    table(&[
+        ("Integral(sin(x)*sin(2x); x)", "2*sin(x)^3/3"),
+        ("Integral(sin(2x)*cos(x); x)", "-2*cos(x)^3/3"),
+        ("Integral(cos(x)*cos(2x); x)", "sin(x) - 2*sin(x)^3/3"),
+        ("Integral(sin(2x)*cos(3x); x)", "cos(x)/2 - cos(5*x)/10"),
+        ("Integral(sin(x)*sin(x + 1); x)", "x*cos(1)/2 - sin(2*x + 1)/4"),
+        ("Integral(sin(x)^2*cos(2x); x)", "-x/4 + sin(2*x)/4 - sin(4*x)/16"),
+        ("Integral(x*sin(x)*cos(x); x)", "sin(2*x)/8 - x*cos(2*x)/4"),
+        ("Integral(e^x*sin(x)*cos(x); x)", "e^x*(sin(2*x) - 2*cos(2*x))/10"),
+        ("Integral(sin(x)*sin(2x); x, 0, pi/2)", "2/3"),
+        ("Integral(sin(x)^6; x, 0, 2pi)", "5*π/8"),
+        ("Integral(sin(3x)*sin(5x); x, 0, pi)", "0"),
+        // Samme vinkel går fortsatt om substitusjon.
+        ("Integral(sin(x)*cos(x); x)", "sin(x)^2/2"),
+    ]);
+}
+
+#[test]
+fn powers_of_tangent_and_quotients_of_sine_and_cosine() {
+    table(&[
+        ("Integral(tan(x)^3; x)", "ln(abs(cos(x))) + tan(x)^2/2"),
+        ("Integral(tan(x)^4; x)", "x + tan(x)^3/3 - tan(x)"),
+        ("Integral(1/tan(x); x)", "ln(abs(sin(x)))"),
+        ("Integral(1/tan(x)^2; x, pi/4, pi/2)", "1 - π/4"),
+        ("Integral(sin(x)^2/cos(x)^2; x)", "tan(x) - x"),
+        ("Integral(sin(x)^3/cos(x)^2; x)", "cos(x) + 1/cos(x)"),
+        ("Integral(tan(x)*cos(x); x)", "-cos(x)"),
+        ("Integral(tan(x)^3; x, -1, 1)", "0"),
+        ("Integral(tan(x)/cos(x)^2; x)", "tan(x)^2/2"),
+    ]);
+    for pole in ["tan(x)^3; x, 0, pi", "1/tan(x)^2; x, -1, 1", "sin(x)^3/cos(x)^2; x, 0, pi"] {
+        let answer = run(&format!("Integral({pole})")).unwrap_err();
+        assert_eq!(answer.message().code, "cas.divergentIntegral", "{pole}");
+    }
+}
+
+#[test]
+fn a_polynomial_over_cosine_squared_by_parts() {
+    table(&[
+        ("Integral(x/cos(x)^2; x)", "x*tan(x) + ln(abs(cos(x)))"),
+        ("Integral((3x + 2)/cos(x)^2; x)", "3*x*tan(x) + 2*tan(x) + 3*ln(abs(cos(x)))"),
+        ("Integral(x*tan(x)^2; x)", "-x^2/2 + x*tan(x) + ln(abs(cos(x)))"),
+        ("Integral(x/sin(x)^2; x)", "ln(abs(sin(x))) - x*cos(x)/sin(x)"),
+    ]);
+    // `x·tan(x)` har ingen antiderivert med vanlige funksjoner.
+    assert_eq!(run("Integral(x^2/cos(x)^2; x)"), Err(CasError::CannotIntegrate));
+}

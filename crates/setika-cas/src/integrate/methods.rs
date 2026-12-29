@@ -1,5 +1,5 @@
-//! Metodene som skriver om integralet: utganging, substitusjon, delvis integrasjon og de
-//! trigonometriske tilfellene.
+//! Metodene som skriver om integralet: utganging, substitusjon og delvis integrasjon. De
+//! trigonometriske står i `trig.rs`.
 
 use super::*;
 
@@ -127,9 +127,12 @@ pub(super) fn by_parts(f: &Node, x: &str, depth: u32) -> Option<Node> {
     let g = other.into_iter().next()?;
     let integrate_first = match &g {
         Node::Pow(b, e) if !b.depends_on(x) => slope(e, x).is_some(),
-        Node::Pow(b, e) if matches!(&**b, Node::Func(n, _) if n == "sin" || n == "cos") => {
-            **e == node::n(2)
-        }
+        // `1/cos(u)^2` og `tan(u)^2` har `tan(u)`, og `x·tan(u)` blir `ln(abs(cos(u)))`.
+        Node::Pow(b, e) => match &**b {
+            Node::Func(n, _) if n == "sin" || n == "cos" => **e == node::n(2) || **e == node::n(-2),
+            Node::Func(n, _) if n == "tan" => **e == node::n(2) || **e == node::n(-2),
+            _ => false,
+        },
         Node::Func(n, a) if matches!(n.as_str(), "sin" | "cos" | "sinh" | "cosh") => {
             a.len() == 1 && slope(&a[0], x).is_some()
         }
@@ -196,85 +199,6 @@ pub(super) fn linear_change(f: &Node, x: &str, depth: u32) -> Option<Node> {
         if let Some(g) = attempt(&replaced, SUBSTITUTE, depth + 1) {
             return Some(node::div(g.subs(SUBSTITUTE, &u), a));
         }
-    }
-    None
-}
-
-/// `sin^m(u)·cos^n(u)` der en av eksponentene er odde: bruk `sin² + cos² = 1` og substituer.
-pub(super) fn odd_trig_power(f: &Node, x: &str, depth: u32) -> Option<Node> {
-    let factors = match f {
-        Node::Mul(v) => v.clone(),
-        other => vec![other.clone()],
-    };
-    let mut powers: [i64; 2] = [0, 0];
-    let mut argument: Option<Node> = None;
-    for g in &factors {
-        let (base, k) = match g {
-            Node::Pow(b, e) => (&**b, e.as_num().and_then(arith::to_i64)?),
-            other => (other, 1),
-        };
-        let Node::Func(name, args) = base else { return None };
-        let [u] = args.as_slice() else { return None };
-        let index = match name.as_str() {
-            "sin" => 0,
-            "cos" => 1,
-            _ => return None,
-        };
-        if argument.as_ref().is_some_and(|a| a != u) || !(1..=25).contains(&k) {
-            return None;
-        }
-        argument = Some(u.clone());
-        powers[index] = k;
-    }
-    let u = argument?;
-    let a = slope(&u, x)?;
-    let [sines, cosines] = powers;
-    let odd = if cosines % 2 == 1 {
-        1
-    } else if sines % 2 == 1 {
-        0
-    } else {
-        return None;
-    };
-    // Med t = sin u (eller cos u) blir resten et polynom i t.
-    let variable = fresh(x);
-    let t = node::sym(&variable);
-    let (own, other) = if odd == 1 { (sines, cosines) } else { (cosines, sines) };
-    let square = node::sub(node::n(1), node::pow(t.clone(), node::n(2)));
-    let polynomial =
-        node::mul(vec![node::pow(t, node::n(own)), node::pow(square, node::n((other - 1) / 2))]);
-    let integral = attempt(&simplify::expand(&polynomial).ok()?, &variable, depth + 1)?;
-    let (name, sign) = if odd == 1 { ("sin", 1) } else { ("cos", -1) };
-    let value = integral.subs(&variable, &func1(name, u));
-    Some(node::div(node::mul(vec![node::n(sign), value]), a))
-}
-
-/// `∫e^(px)·sin(qx) dx` og tilsvarende med cosinus.
-pub(super) fn exponential_trig(f: &Node, x: &str) -> Option<Node> {
-    let Node::Mul(factors) = f else { return None };
-    let [a, b] = factors.as_slice() else { return None };
-    for (first, second) in [(a, b), (b, a)] {
-        let Node::Pow(base, e) = first else { continue };
-        if **base != node::e() {
-            continue;
-        }
-        let Node::Func(name, args) = second else { continue };
-        let [u] = args.as_slice() else { continue };
-        let (p, q) = (slope(e, x)?, slope(u, x)?);
-        let sine = func1("sin", u.clone());
-        let cosine = func1("cos", u.clone());
-        let inner = match name.as_str() {
-            "sin" => {
-                node::sub(node::mul(vec![p.clone(), sine]), node::mul(vec![q.clone(), cosine]))
-            }
-            "cos" => node::add(vec![
-                node::mul(vec![p.clone(), cosine]),
-                node::mul(vec![q.clone(), sine]),
-            ]),
-            _ => continue,
-        };
-        let norm = node::add(vec![node::pow(p, node::n(2)), node::pow(q, node::n(2))]);
-        return Some(node::div(node::mul(vec![first.clone(), inner]), norm));
     }
     None
 }

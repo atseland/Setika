@@ -29,11 +29,15 @@ mod peaks;
 mod radical;
 mod rational;
 mod table;
+mod trig;
 
 pub(crate) use definite::definite;
-use methods::{by_parts, expanded, exponential_trig, linear_change, odd_trig_power, substitution};
+use methods::{by_parts, expanded, linear_change, substitution};
 use rational::rational;
 use table::table;
+use trig::{
+    double_angle, exponential_trig, odd_trig_power, product_to_sum, tangent_power, without_tangent,
+};
 
 const MAX_DEPTH: u32 = 6;
 
@@ -186,4 +190,8 @@ fn attempt(f: &Node, x: &str, depth: u32) -> Option<Node> {
         .or_else(|| linear_change(f, x, depth))
         .or_else(|| by_parts(f, x, depth))
         .or_else(|| exponential_trig(f, x))
+        .or_else(|| tangent_power(f, x))
+        .or_else(|| without_tangent(f, x, depth))
+        .or_else(|| double_angle(f, x, depth))
+        .or_else(|| product_to_sum(f, x, depth))
 }
