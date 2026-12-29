@@ -3,27 +3,36 @@
 // ville fylt køen til siden låste seg, så da samles teksten, og bare det siste av den sendes. Vanlige
 // programmer merker det ikke. Med delt minne brukes `outbox.ts`.
 import type { Stream } from "./outbox";
-import { createTail, MAX_CHARS } from "./tail";
+import { MAX_CHARS } from "./tail";
 
-/** Så mange meldinger i sekundet sendes med en gang uten delt minne, og så ofte sendes resten. */
-const FREE_PER_SECOND = 1000;
+/**
+ * Så mange meldinger i sekundet sendes med en gang, og så ofte sendes resten. Workeren kan ikke tømme
+ * det den holder før programmet skriver igjen eller er ferdig, så grensen er så høy som siden tåler.
+ */
+const FREE_PER_SECOND = 20_000;
 const HELD_MS = 50;
 
 export function createMessageWriter(
   send: (stream: Stream, text: string) => void,
   now = () => performance.now(),
 ) {
-  const held = createTail(MAX_CHARS);
+  let held = "";
   let stream: Stream = "stdout";
   let second = 0;
   let sent = 0;
   let last = 0;
 
+  /** Bare det siste av teksten, men ett tegn over grensen, så siden ser at noe er borte. */
+  function trim(limit: number) {
+    if (held.length > limit) held = held.slice(-MAX_CHARS - 1);
+  }
+
   /** Send det som er samlet. Kalles også rett før en annen melding. */
   function flush() {
-    const { text } = held.read();
-    if (!text) return;
-    held.clear();
+    if (!held) return;
+    trim(MAX_CHARS + 1);
+    const text = held;
+    held = "";
     sent += 1;
     last = now();
     send(stream, text);
@@ -33,7 +42,8 @@ export function createMessageWriter(
     write(to: Stream, text: string) {
       if (to !== stream) flush();
       stream = to;
-      held.add(text);
+      held += text;
+      trim(2 * MAX_CHARS);
       const at = now();
       if (at - second >= 1000) {
         second = at;

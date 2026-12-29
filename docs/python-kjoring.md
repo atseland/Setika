@@ -37,7 +37,7 @@ PythonRunner ── postMessage (init, run) ──▶  worker.ts ── Pyodide 
   kjøringen (figur, turtle, input, feil og ferdig) står et skille i bufferet, og siden leser aldri
   forbi et skille før meldingen er kommet. Sammen med merker for stdout og stderr holder det
   rekkefølgen programmet hadde. Uten delt minne sendes hver skriving som en melding (`output`,
-  `messageWriter.ts`). Workeren kan ikke vente på siden da, så over 1000 meldinger i sekundet samles
+  `messageWriter.ts`). Workeren kan ikke vente på siden da, så over 20 000 meldinger i sekundet samles
   utskriften, og bare det siste av den sendes. `started` sier hvilken kjøring utskriften er fra.
 - **Grenser for utskriften:** resultatfeltet tegner høyst én gang per bilde og holder de siste
   200 000 tegnene (`MAX_CHARS` i `tail.ts`), kuttet ved et linjeskift når det finnes, med

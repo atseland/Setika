@@ -112,17 +112,38 @@ describe("utskriften uten delt minne", () => {
       ["stdout", "a"],
       ["stderr", "b"],
     ]);
-    // Ti sekunder med 100 000 skrivinger i sekundet.
+    // To sekunder med 500 000 skrivinger i sekundet.
     let all = "";
     for (let i = 0; i < 1_000_000; i++) {
-      time += 0.01;
+      time += 0.002;
       all += `${i}\n`;
       writer.write("stdout", `${i}\n`);
     }
     writer.flush();
-    assert.ok(sent.length < 12_000, `${sent.length} meldinger`);
-    assert.ok(sent.every(([, text]) => text.length <= MAX_CHARS));
+    assert.ok(sent.length < 50_000, `${sent.length} meldinger`);
     assert.equal(sent.map(([, text]) => text).join(""), all);
+  });
+
+  it("holder ikke igjen linjen før en lang beregning", () => {
+    let last = "";
+    const writer = createMessageWriter(
+      (_, text) => (last = text),
+      () => 5000,
+    );
+    for (let i = 0; i < 10_000; i++) writer.write("stdout", `${i}\n`);
+    writer.write("stdout", "Beregner …\n");
+    assert.equal(last, "Beregner …\n");
+  });
+
+  it("lar siden se at noe av teksten er borte", () => {
+    for (const length of [MAX_CHARS, 3 * MAX_CHARS]) {
+      let got = "";
+      const writer = createMessageWriter((_, text) => (got += text));
+      writer.write("stdout", `-${"1".repeat(length)}`);
+      const tail = createTail(MAX_CHARS);
+      tail.add(got);
+      assert.ok(tail.read().cut, `${length} tegn`);
+    }
   });
 });
 
