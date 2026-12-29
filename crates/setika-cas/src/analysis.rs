@@ -368,6 +368,7 @@ fn distinct(roots: Vec<Root>) -> Vec<Root> {
 /// flere ligger tettere enn søket skiller); ellers beholdes de numeriske. Et eksakt punkt søket
 /// ikke så, regnes med når det ligger i en ende av intervallet (`sin(2π)` er ikke null i flyttall),
 /// eller når innsetting viser at `d` er null der (`√(sin x)` i `2π`, på kanten av der den finnes).
+/// Svaret er om lista er vist, ikke bare funnet ved søk: også en tom liste kan være det.
 fn exact_in_range(
     roots: &mut Vec<Root>,
     d: &Node,
@@ -375,14 +376,17 @@ fn exact_in_range(
     (a, b): (f64, f64),
     sharp: &[f64],
     periodic_only: bool,
-) -> Result<()> {
-    if roots.iter().all(|r| r.exact) && !(roots.is_empty() && has_wave(d, var)) {
-        return Ok(());
+) -> Result<bool> {
+    if roots.is_empty() && solve::proves_no_roots(&convert::to_expr(d)?, var, (a, b)) {
+        return Ok(true);
+    }
+    if roots.iter().all(|r| r.exact) && !roots.is_empty() {
+        return Ok(true);
     }
     // Uendelig mange og ukjente løsninger er ikke en feil her: da gjelder det numeriske svaret.
-    let Some((all, periodic)) = exact_zeros(d, var, (a, b), sharp) else { return Ok(()) };
+    let Some((all, periodic)) = exact_zeros(d, var, (a, b), sharp) else { return Ok(false) };
     if periodic_only && !periodic {
-        return Ok(());
+        return Ok(false);
     }
     let edge = |v: f64| {
         (v - a).abs() <= 1e-9 * a.abs().max(1.0) || (v - b).abs() <= 1e-9 * b.abs().max(1.0)
@@ -410,26 +414,14 @@ fn exact_in_range(
             _ if last.is_some_and(|w| close(*v, w)) => {}
             _ if edge(*v) => {}
             _ if !beside(sharp, *v) && is_zero_at(d, var, r) => {}
-            _ => return Ok(()),
+            _ => return Ok(false),
         }
     }
     if matched == found.len() && numeric_left.next().is_none() {
         *roots = exact.into_iter().map(|(_, r)| r).collect();
+        return Ok(true);
     }
-    Ok(())
-}
-
-/// Står `var` i en `sin`, `cos` eller `tan`?
-fn has_wave(d: &Node, var: &str) -> bool {
-    match d {
-        Node::Func(name, args) => {
-            matches!(name.as_str(), "sin" | "cos" | "tan") && args[0].depends_on(var)
-                || args.iter().any(|a| has_wave(a, var))
-        }
-        Node::Add(args) | Node::Mul(args) => args.iter().any(|a| has_wave(a, var)),
-        Node::Pow(base, exponent) => has_wave(base, var) || has_wave(exponent, var),
-        _ => false,
-    }
+    Ok(false)
 }
 
 /// Er `d` nøyaktig null i den eksakte roten?
@@ -462,9 +454,7 @@ fn zeros_in_range(
     };
     let searched = crate::budget::peek_caveat();
     crate::budget::set_caveat(before);
-    exact_in_range(&mut roots, d, var, range, sharp, periodic_only)?;
-    // Fant søket ingenting, er ingenting bekreftet eksakt, og merknaden står.
-    if roots.is_empty() || !roots.iter().all(|r| r.exact) {
+    if !exact_in_range(&mut roots, d, var, range, sharp, periodic_only)? {
         crate::budget::set_caveat(crate::budget::peek_caveat().or(searched));
     }
     Ok(roots)
@@ -522,7 +512,16 @@ fn scan(
     // får eksakte svar i intervall.
     let mut roots = match (order, range) {
         (1 | 2, Some(range)) => zeros_in_range(&d, var, range, &sharp, false)?,
-        _ => zeros_of(&d, var, range, &sharp)?,
+        _ => match zeros_of(&d, var, range, &sharp) {
+            // Heller ikke søket på hele tallinja fant et nullpunkt. Det er ikke vist at det ikke
+            // finnes noe, men knekkpunktene er fortsatt punkter.
+            Err(CasError::CannotSolve) if solve::search_is_empty(&convert::to_expr(&d)?, var) => {
+                crate::budget::mark_searched();
+                crate::budget::mark_incomplete();
+                Vec::new()
+            }
+            found => found?,
+        },
     };
     drop_noise(&mut roots, &corners, &d, var)?;
     roots.extend(corners.iter().map(|k| k.root.clone()));

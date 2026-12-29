@@ -682,12 +682,13 @@ fn kinks_and_seams_are_decided_exactly() {
     // Knekken er bare kjent tilnærmet. Stigningen der er 0, 10^-6 eller umulig å avgjøre.
     for (f, expected) in [
         ("(x^3-x-1)*abs(x^3-x-1), 1 <= x <= 2", "A ≈ (1.324717957, 0)"),
-        ("(x^3-x-1)*abs(x^3-x-1)+x/1000000, 1 <= x <= 2", "{}"),
+        // Den deriverte er aldri 0, men det er ikke vist: en feil, ikke «ingen punkter» (D18).
+        ("(x^3-x-1)*abs(x^3-x-1)+x/1000000, 1 <= x <= 2", "ERR cas.noPointsFound"),
         ("(x^3-x-1)*abs((x^3-x-1)*(x-3)), 1 <= x <= 2", "ERR cas.terraceUndecided"),
         ("(e^x+x)*abs(e^x+x), -2 <= x <= 2", "A ≈ (-0.5671432904, 0)"),
-        ("(e^x+x)*abs(e^x+x)+x/1000000, -2 <= x <= 2", "{}"),
+        ("(e^x+x)*abs(e^x+x)+x/1000000, -2 <= x <= 2", "ERR cas.noPointsFound"),
         ("sin(x)*abs(sin(x)), 1 <= x <= 4", "A = (π, 0)"),
-        ("sin(x)*abs(sin(x))+x/1000000, 1 <= x <= 4", "{}"),
+        ("sin(x)*abs(sin(x))+x/1000000, 1 <= x <= 4", "ERR cas.noPointsFound"),
         ("(x-2)*abs(x-2)", "A = (2, 0)"),
         ("x^2*abs(x)", "{}"),
     ] {

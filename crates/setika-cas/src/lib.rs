@@ -531,6 +531,28 @@ pub fn extrema(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<
     Ok(points.into_iter().map(|(_, point)| point).collect())
 }
 
+/// Punktene til en funksjon. Uten et valgt intervall (`whole`) er en tom liste et svar om at punktet
+/// ikke finnes. Kommer den fra et søk, er det ikke vist, og svaret er en feil (D18).
+fn points_or_unknown<T: Send>(
+    expr: &Expr,
+    whole: bool,
+    search: impl FnOnce() -> Result<Vec<T>> + Send,
+) -> Result<Vec<T>> {
+    budget::run(&[expr], || {
+        let before = budget::peek_caveat();
+        budget::set_caveat(Caveat::default());
+        let found = search();
+        let caveat = budget::peek_caveat();
+        budget::set_caveat(before.or(caveat));
+        match found {
+            Ok(list) if whole && list.is_empty() && caveat.searched => {
+                Err(CasError::Unsupported(setika_expr::msg!("cas.noPointsFound")))
+            }
+            found => found,
+        }
+    })
+}
+
 /// Punktene av typene `wanted` (topp, bunn, terrasse) i stigende rekkefølge etter `x`, med typen
 /// hvert har. `ends` er endepunktene av det lukkede intervallet `range`; uten dem er
 /// definisjonsmengden slik uttrykket er skrevet, eller den oppgitte mengden funksjonen har. Bare
@@ -542,7 +564,8 @@ pub fn stationary_points(
     ends: Option<(&Expr, &Expr)>,
     wanted: &[PointKind],
 ) -> Result<Vec<(PointKind, Expr)>> {
-    budget::run(&[expr], || {
+    let whole = range.is_none() && ends.is_none();
+    points_or_unknown(expr, whole, || {
         let node = function_node(expr)?;
         if analysis::parametric::applies(&node, var) {
             let restricted =
@@ -581,7 +604,7 @@ pub fn stationary_points(
 
 /// Vendepunkter.
 pub fn inflection_points(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
-    budget::run(&[expr], || {
+    points_or_unknown(expr, range.is_none(), || {
         let node = function_node(expr)?;
         if analysis::parametric::applies(&node, var) {
             let restricted = range.is_some() || analysis::domain::given_domain(expr).is_some();

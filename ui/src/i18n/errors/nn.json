@@ -300,6 +300,7 @@
   "error.cas.matrixColumnsMismatch": "Dimensjonane passar ikkje: matrisa og høgresida må ha like mange kolonnar ({a} og {b}).",
   "error.cas.ode.unknownForm": "I likninga skriv ein den ukjende «{y}» eller «{y}({x})». Meiner du eit produkt, skriv «{y}*(…)».",
   "error.cas.noSolutionInInterval": "Fann inga løysing i intervallet [{a}, {b}] (numerisk søk – det prov ikkje at det ikkje finst løysingar).",
+  "error.cas.noPointsFound": "Fann ingen slike punkt, men det er ikkje vist at det ikkje finst nokon. Sjekk med grafen.",
   "error.cas.noSolutionTryInterval": "Fann inga løysing i intervallet [{a}, {b}] (numerisk søk – det prov ikkje at det ikkje finst løysingar). Prøv eit intervall: Løs(likning, a <= x <= b).",
   "error.cas.taylorUnsupported": "Taylorpolynom er ikkje støtta for «{name}».",
   "error.cas.taylorOrder": "Taylorpolynom kan ha orden høgst {max}.",
