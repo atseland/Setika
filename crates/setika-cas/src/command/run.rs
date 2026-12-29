@@ -826,6 +826,11 @@ fn points(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result
         _ => return Err(wrong()),
     };
     let kinds: &[PointKind] = match command {
+        // Med ukjente tall (`a*x^2 - 4`) avhenger nullpunktene av dem: svaret har de samme vilkårene
+        // som `Løs`, og definisjonsmengden tar bort løsningene utenfor.
+        Command::Roots if body.free_symbols().iter().any(|s| *s != var) => {
+            return general_zeros(&f, &var, wrong);
+        }
         Command::Roots => {
             return match crate::roots(&f, &var, None) {
                 Ok(list) => Ok(Expr::List(list)),
@@ -928,6 +933,9 @@ fn general_zeros(f: &Expr, var: &str, wrong: Wrong) -> Result<Expr> {
             return unsupported(msg!("cas.infinitelyManyPoints"));
         };
         return solve(Command::Solve, &equation, &bounds, wrong);
+    }
+    if equation.free_symbols().iter().any(|s| s != var) {
+        return solve(Command::Solve, &equation, &[Expr::symbol(var)], wrong);
     }
     let vars = [var.to_owned()];
     let mut list = crate::solve_assuming(&equation, &vars, Domain::Real, &Assumptions::new())?;
