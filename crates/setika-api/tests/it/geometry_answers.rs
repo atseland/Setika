@@ -240,6 +240,9 @@ fn the_equation_of_a_sphere_is_a_sphere() {
             "k: x^2 + y^2 + z^2 = 4 ;; Skjæring(k, Linje((0, 0, 0), (0, 1, 0)))",
             "→ A = (0, -2, 0) | → B = (0, 2, 0)",
         ),
+        // Radien taper ikke siffer når sentrum ligger langt fra origo.
+        ("Volum((x - 100000000)^2 + y^2 + z^2 = 9)", "= 36*π"),
+        ("Overflate(x^2 + y^2 + z^2 - 2x = 8)", "= 36*π"),
         ("Volum(x^2 + 2y^2 + z^2 = 4)", "!cas.usage"),
         ("Skjæring(z = x^2 + y^2, z = 1)", "!geo.invalidDefinition"),
     ]);

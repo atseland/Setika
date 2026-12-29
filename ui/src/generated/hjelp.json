@@ -14479,11 +14479,29 @@
               "note": null
             }
           }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(Hvis(x < 1, x^2, 2x) = 4)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-2} \\lor x = 2",
+                  "sign": "→",
+                  "text": "x = -2 ∨ x = 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
         ]
       ],
       "commands": [
         "Løs",
-        "Nullpunkt"
+        "Nullpunkt",
+        "Hvis"
       ],
       "errors": [
         "cas.undefinedAt",
@@ -14658,6 +14676,21 @@
             "shown": {
               "answer": [],
               "error": "Ikke definert for x = 3.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "u(x^2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2 x^{2},\\; -1 \\le x \\le 1",
+                  "sign": "→",
+                  "text": "2*x^2, -1 <= x <= 1"
+                }
+              ],
+              "error": null,
               "note": null
             }
           },

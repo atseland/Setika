@@ -2,7 +2,7 @@
 //! og koeffisienter. Linjer, plan, kjeglesnitt og grafsøk spør her.
 
 use setika_expr::polynomial::{Expansion, Polynomial, mentions};
-use setika_expr::{BinaryOp, Env, Expr, UnaryOp};
+use setika_expr::{BinaryOp, BindVar, Env, Expr, UnaryOp, eval_f64};
 use setika_space::Sphere;
 
 /// Hva en gradsjekk regner som polynom.
@@ -85,9 +85,14 @@ pub(crate) fn sphere(f: &Expr, env: &dyn Env) -> Option<Sphere> {
         return None;
     }
     let center = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(|m| 0.0 - p.coefficient(m) / (2.0 * k));
-    let center = setika_space::Vec3::from(center);
-    let squared = center.dot(center) - p.sum([0, 0, 0]) / k;
-    Sphere::new(center, squared.sqrt()).ok()
+    // `f` i sentrum er `−k·r²`. Lest av konstantleddet er radien forskjellen på to store tall når
+    // sentrum er langt fra origo (`(x − 10⁸)² + y² + z² = 9`).
+    let [x, y, z] = center;
+    let env = BindVar { name: "x", value: x, parent: env };
+    let env = BindVar { name: "y", value: y, parent: &env };
+    let env = BindVar { name: "z", value: z, parent: &env };
+    let squared = -eval_f64(f, &env).ok()? / k;
+    Sphere::new(setika_space::Vec3::from(center), squared.sqrt()).ok()
 }
 
 fn expanded(expr: &Expr, env: &dyn Env) -> Option<Polynomial> {

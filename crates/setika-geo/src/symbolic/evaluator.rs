@@ -602,6 +602,13 @@ impl Evaluator<'_> {
                     };
                     let body = self.walk(&piece.value, &inner, keep, depth + 1)?;
                     let values: Vec<(String, Expr)> = params.into_iter().zip(walked).collect();
+                    // `f({1, 2, 3})` med `f(x) := 3` er verdien for hvert tall, som når formelen
+                    // har `x` i seg.
+                    if let [(param, Expr::List(items))] = values.as_slice()
+                        && !body.free_symbols().contains(param)
+                    {
+                        return Ok(Expr::List(vec![body; items.len()]));
+                    }
                     let out = substitute(&body, &values);
                     if argument_is_number(&values)
                         && let Err(error) = cas::simplify(&out).map_err(|e| e.message())

@@ -3,7 +3,7 @@ id: definer-funksjon
 type: veiledning
 title: Definer en funksjon og regn ut verdier
 summary: Gi en funksjon et navn med := i CAS, og regn ut funksjonsverdier og løs likninger med den.
-commands: Løs, Nullpunkt
+commands: Løs, Nullpunkt, Hvis
 errors: cas.undefinedAt, parse.coordinateName, parse.reservedName
 ---
 
@@ -75,6 +75,13 @@ h(2)
 = 5
 Løs(h(x) = 5)
 → x = 2 ∨ x = 4
+```
+
+Du kan også bruke Hvis, med vilkåret først. Det virker både i en definisjon og rett i en kommando:
+
+```cas
+Løs(Hvis(x < 1, x^2, 2x) = 4)
+→ x = -2 ∨ x = 2
 ```
 
 Hva som skiller et uttrykk fra en funksjon, står i [Uttrykk eller funksjon](uttrykk-eller-funksjon.md).
