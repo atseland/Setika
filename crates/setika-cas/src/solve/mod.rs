@@ -49,6 +49,7 @@ pub(crate) use candidates::{
     Test, add_edge_roots, add_factor_roots, boundaries, equation, equation_between,
     has_unreal_constant, in_hole, is_unreal, satisfies,
 };
+pub(crate) use cases::finish_conditions;
 use cases::{Level, cases};
 pub(crate) use families::{KLimits, family_limits, stays_beside};
 use families::{SAMPLED, unchanged_beyond};

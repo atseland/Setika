@@ -41,7 +41,7 @@ fn zeros_with_unknown_numbers_have_the_conditions_of_the_equation() {
     let bounded = "f(x) := x^2 - a, x > 0";
     assert_eq!(run_rows(&[bounded, "Nullpunkt(f)"]), "{x = sqrt(a) når a > 0}");
     let bounded = "f(x) := x^2 - a, 0 < x < 5";
-    assert_eq!(run_rows(&[bounded, "Nullpunkt(f)"]), "ERR cas.boundUndecided");
+    assert_eq!(run_rows(&[bounded, "Nullpunkt(f)"]), "{x = sqrt(a) når 0 < a < 25}");
 }
 
 /// Et likningssett løses for alle ukjente; funksjonens variabel gjettes bare for én likning.

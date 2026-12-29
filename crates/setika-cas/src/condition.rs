@@ -319,33 +319,14 @@ pub(crate) fn settle(list: Vec<Constraint>) -> Option<Vec<Constraint>> {
 
 /// `Some(None)` er en tom mengde, og `None` at betingelsene skal stå som de er.
 fn interval(list: &[Constraint]) -> Option<Option<Vec<Constraint>>> {
-    let symbols: std::collections::BTreeSet<String> =
-        list.iter().flat_map(|c| c.argument().symbols()).collect();
-    let (Some(name), 1) = (symbols.first(), symbols.len()) else { return None };
-    let relations = list.iter().map(relation).collect::<Result<Vec<_>>>().ok()?;
-    let plain =
-        |e: &Expr| matches!(e, Expr::Relation { lhs, .. } if matches!(&**lhs, Expr::Symbol(_)));
-    if relations.iter().all(plain) {
-        return None;
-    }
-    let whole = relations.into_iter().reduce(|a, b| Expr::binary(BinaryOp::And, a, b))?;
-    // Søket avgjør bare hvordan betingelsene skrives: er det tilnærmet, brukes det ikke, og
-    // svaret merkes ikke av det.
-    let (caveat, rounded) = (crate::budget::peek_caveat(), crate::budget::take_approximated());
-    crate::budget::set_caveat(crate::budget::Caveat::default());
-    let found = crate::inequality::solve_inequality(&whole, name);
-    let exact = crate::budget::peek_caveat() == crate::budget::Caveat::default()
-        && crate::budget::peek_approximated() == crate::budget::Approximation::Exact;
-    crate::budget::set_caveat(caveat);
-    crate::budget::set_approximated(rounded);
-    let interval = match found.as_deref() {
-        _ if !exact => return None,
-        Ok([]) => return Some(None),
-        Ok([crate::Solution::Interval { interval, .. }]) => interval,
+    let (name, found) = solved(list)?;
+    let interval = match found.as_slice() {
+        [] => return Some(None),
+        [crate::Solution::Interval { interval, .. }] => interval,
         _ => return None,
     };
     let Expr::Interval { start, end, start_closed, end_closed } = interval else { return None };
-    let symbol = node::sym(name);
+    let symbol = node::sym(&name);
     let mut out = Vec::new();
     for (end, closed, lower) in [(start, start_closed, true), (end, end_closed, false)] {
         let bound = convert::from_expr(end).ok()?;
@@ -362,6 +343,31 @@ fn interval(list: &[Constraint]) -> Option<Option<Vec<Constraint>>> {
         });
     }
     Some(Some(out))
+}
+
+/// Verdiene betingelser på ett symbol gir, løst som ulikheter. `None` når de alt står som grenser
+/// på symbolet, gjelder flere symboler, eller ikke lar seg løse eksakt.
+pub(crate) fn solved(list: &[Constraint]) -> Option<(String, Vec<crate::Solution>)> {
+    let symbols: std::collections::BTreeSet<String> =
+        list.iter().flat_map(|c| c.argument().symbols()).collect();
+    let (Some(name), 1) = (symbols.first(), symbols.len()) else { return None };
+    let relations = list.iter().map(relation).collect::<Result<Vec<_>>>().ok()?;
+    let plain =
+        |e: &Expr| matches!(e, Expr::Relation { lhs, .. } if matches!(&**lhs, Expr::Symbol(_)));
+    if relations.len() < 2 && relations.iter().all(plain) {
+        return None;
+    }
+    let whole = relations.into_iter().reduce(|a, b| Expr::binary(BinaryOp::And, a, b))?;
+    // Søket avgjør bare hvordan betingelsene skrives: er det tilnærmet, brukes det ikke, og
+    // svaret merkes ikke av det.
+    let (caveat, rounded) = (crate::budget::peek_caveat(), crate::budget::take_approximated());
+    crate::budget::set_caveat(crate::budget::Caveat::default());
+    let found = crate::inequality::solve_inequality(&whole, name);
+    let exact = crate::budget::peek_caveat() == crate::budget::Caveat::default()
+        && crate::budget::peek_approximated() == crate::budget::Approximation::Exact;
+    crate::budget::set_caveat(caveat);
+    crate::budget::set_approximated(rounded);
+    found.ok().filter(|_| exact).map(|found| (name.clone(), found))
 }
 
 // Presentasjon.

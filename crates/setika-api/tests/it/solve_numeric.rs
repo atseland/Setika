@@ -166,7 +166,7 @@ fn numeric_gives_the_solutions_as_decimals() {
 fn the_domain_belongs_to_solve_with_a_parameter_and_to_derived_functions() {
     let f = "f(x) := x^2 + 2x, x >= -1";
     // N1: bare grenen i definisjonsmengden.
-    assert_eq!(answer(&[f, "Løs(f(x) = y; x)"]), "x = sqrt(4*y + 4)/2 - 1");
+    assert_eq!(answer(&[f, "Løs(f(x) = y; x)"]), "{x = sqrt(4*y + 4)/2 - 1 når y ≥ -1}");
     assert_eq!(answer(&[f, "Løs(f(x) = 3; x)"]), "x = 1");
     let g = "g(x) := x^3 + 3x^2, -1 <= x <= 4";
     assert_eq!(answer(&[g, "Løs(g'(x) > 0; x)"]), "0 < x <= 4");
@@ -179,7 +179,8 @@ fn the_domain_belongs_to_solve_with_a_parameter_and_to_derived_functions() {
     // Redigert og slettet etterpå.
     let mut s = crate::common::ten_digits();
     eval(&mut s, 1, f, CasMode::Exact);
-    assert_eq!(eval(&mut s, 2, "Løs(f(x) = y; x)", CasMode::Exact).0, "x = sqrt(4*y + 4)/2 - 1");
+    let one = "{x = sqrt(4*y + 4)/2 - 1 når y ≥ -1}";
+    assert_eq!(eval(&mut s, 2, "Løs(f(x) = y; x)", CasMode::Exact).0, one);
     eval(&mut s, 1, "f(x) := x^2 + 2x", CasMode::Exact);
     let both = eval(&mut s, 2, "Løs(f(x) = y; x)", CasMode::Exact).0;
     assert!(
@@ -285,10 +286,10 @@ fn an_assumption_keeps_the_domain_of_the_function() {
     assert!(both.contains('∨'), "{both}");
     assert!(s.cas_delete(1));
     assert!(eval(&mut s, 2, "Løs(f(x) = y, y > 0; x)", CasMode::Exact).0.starts_with("ERR"));
-    // Desimaltall og en grense som avhenger av y: svaret kan ikke avgjøres, og det sies.
+    // Desimaltall og en grense som avhenger av y: grensen er et vilkår på y.
     assert_eq!(
         answer(&["T(x) := 0.5x^2 - 4x + 25, x >= 5", "Løs(T(x) = y; x)"]),
-        "ERR cas.boundUndecided"
+        "{x = 0.5*sqrt(8*y - 136) + 4 når y ≥ 17.5}"
     );
 }
 

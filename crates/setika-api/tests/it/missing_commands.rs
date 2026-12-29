@@ -817,8 +817,8 @@ fn the_inverse_on_an_interval_with_an_open_end_leaves_out_its_value() {
         (&["f(x) := x^2, 0 < x < 1", "Invers(f)"], "sqrt(x), 0 < x < 1"),
         (&["f(x) := 2 - x, 0 < x <= 1", "Invers(f)"], "2 - x, 1 <= x < 2"),
         (&["f(x) := 1/x, 1 < x <= 2", "Invers(f)"], "1/x, 1/2 <= x < 1"),
-        (&["f(x) := sqrt(x), -1 < x <= 4", "Invers(f)"], "ERR fn.inverseUnknown"),
-        (&["f(x) := x^2, x > 0", "Invers(f)"], "ERR fn.inverseUnknown"),
+        (&["f(x) := sqrt(x), -1 < x <= 4", "Invers(f)"], "x^2, 0 <= x <= 2"),
+        (&["f(x) := x^2, x > 0", "Invers(f)"], "sqrt(x), x > 0"),
         (&["f(x) := x^2, -1 < x <= 1", "Invers(f)"], "ERR fn.inverseUnknown"),
     ]);
 }

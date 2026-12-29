@@ -227,49 +227,6 @@ fn bound_of(e: &Expr, var: &str) -> Option<Bound> {
     Some(Bound { op, node, value })
 }
 
-/// Én rot med én parameter (`x = 2(y − 1)/5` med `0 <= x <= 4`): grensene på den ukjente blir et
-/// vilkår på parameteren, løst som en ulikhet (`1 <= y <= 11`), og svaret står med vilkåret
-/// (E58 (8)). `None` når roten har flere parametre eller ulikheten ikke kan løses.
-fn bounds_on_parameter(
-    root: &solve::Root,
-    bounds: &[Bound],
-    var: &str,
-) -> Result<Option<Vec<Solution>>> {
-    let symbols = root.value.symbols();
-    let mut names = symbols.iter().filter(|s| *s != var);
-    let (Some(parameter), None) = (names.next(), names.next()) else { return Ok(None) };
-    if root.param.is_some() {
-        return Ok(None);
-    }
-    let value = root.to_expr()?;
-    let mut condition: Option<Expr> = None;
-    for b in bounds {
-        let relation = Expr::relation(b.op, value.clone(), convert::to_expr(&b.node)?);
-        condition = Some(match condition {
-            Some(c) => Expr::binary(BinaryOp::And, c, relation),
-            None => relation,
-        });
-    }
-    let Some(condition) = condition else { return Ok(None) };
-    let Ok(pieces) = crate::inequality::solve_inequality(&condition, parameter) else {
-        return Ok(None);
-    };
-    let mut out = Vec::new();
-    for piece in pieces {
-        let conditions = match &piece {
-            Solution::All { .. } => Vec::new(),
-            other if other.conditions().is_empty() => vec![other.to_expr()],
-            _ => return Ok(None),
-        };
-        out.push(Solution::Values {
-            values: vec![(var.to_owned(), value.clone())],
-            exact: root.exact,
-            conditions,
-        });
-    }
-    Ok(Some(out))
-}
-
 /// Den strengeste nedre eller øvre grensen: `(verdi, node, lukket)`.
 type Edge = (f64, Node, bool);
 
@@ -509,6 +466,10 @@ pub(super) fn equation_with_bounds(
         return Ok(Some(kept));
     }
     let roots = match solve::equation(equation, var, Domain::Real) {
+        // Løsningene har vilkår på de andre ukjente (`sqrt(x) = a` krever `a ≥ 0`).
+        Err(CasError::Unsupported(m)) if m.code == msg!("cas.parameterDependent").code => {
+            return within_bounds(equation, var, &bounds, assumptions).map(Some);
+        }
         // En familie der bare noen medlemmer er definert (`cos(x)/(1 + sin(x)) = 0`), kan løses
         // i et begrenset intervall, medlem for medlem (L2-C-4).
         Err(e) if crate::interval::retry_between(&e) => {
@@ -540,61 +501,133 @@ pub(super) fn equation_with_bounds(
         let (a, b) = (convert::to_expr(&ln)?, convert::to_expr(&hn)?);
         return crate::interval::solve(equation, var, &a, &b, (lc, hc)).map(Some);
     }
-    if roots.list.iter().all(|r| numeric::value(&r.value).is_some()) {
+    // Med andre ukjente kan også en rot som er et tall, ha vilkår (`a x = 0` gir alle x når `a = 0`).
+    let parameters = equation.free_symbols().iter().any(|s| s != var);
+    if !parameters && roots.list.iter().all(|r| numeric::value(&r.value).is_some()) {
         return Ok(None);
     }
-    // Røtter med parametre: avgjør hver grense ut fra fortegnet til differansen.
+    within_bounds(equation, var, &bounds, assumptions).map(Some)
+}
+
+/// En løsning med parametre og grensene på den ukjente i den: hvilke som er bevist, og resten som
+/// vilkår på parametrene.
+struct Candidate {
+    value: Expr,
+    exact: bool,
+    /// Vilkår som er likninger (`a = 0`).
+    fixed: Vec<Expr>,
+    conditions: Vec<Constraint>,
+    fits: Vec<(Option<Fit>, Node)>,
+}
+
+/// Løsninger med andre ukjente, prøvd mot grensene: en grense avgjøres ut fra fortegnet til
+/// differansen, og ellers blir den et vilkår på parametrene sammen med dem løsningen har fra før
+/// (`{x^2 = a, 0 < x < 5}` gir `x = sqrt(a) når 0 < a < 25`, E58 (8)).
+fn within_bounds(
+    equation: &Expr,
+    var: &str,
+    bounds: &[Bound],
+    assumptions: &Assumptions,
+) -> Result<Vec<Solution>> {
+    let undecided = || CasError::Unsupported(msg!("cas.boundUndecided"));
     let mut candidates = Vec::new();
-    for r in &roots.list {
-        let mut fits = Vec::new();
-        for b in &bounds {
-            let (s, d) = difference(&r.value, &b.node, assumptions)?;
-            match fit(b.op, s) {
-                Some(f) => fits.push((f, d)),
-                None => {
-                    if let [only] = roots.list.as_slice()
-                        && let Some(cases) = bounds_on_parameter(only, &bounds, var)?
-                    {
-                        return Ok(Some(cases));
-                    }
-                    return unsupported(msg!("cas.boundUndecided"));
-                }
+    for solution in super::equation_cases(equation, var, assumptions)? {
+        // Alle verdier når `a = 0`: `identity_in_window` svarer på det.
+        let identity = match &solution {
+            Solution::Values { values, .. } => {
+                matches!(values.as_slice(), [(_, Expr::Symbol(s))] if s == var)
             }
-        }
-        candidates.push((r, fits));
-    }
-    let mut out = Vec::new();
-    for (i, (r, fits)) in candidates.iter().enumerate() {
-        if fits.iter().any(|(f, _)| *f == Fit::No) {
+            other => matches!(other, Solution::Interval { .. }),
+        };
+        if identity && solution.conditions().iter().any(|c| matches!(c, Expr::Equation { .. })) {
             continue;
         }
-        if fits.iter().any(|(f, _)| *f == Fit::Edge) {
-            // Bare oppfylt der differansen er null. Den kan falle bort når en annen, oppfylt rot
-            // har motsatt differanse, for da er de to like akkurat der.
-            let covered = fits.iter().enumerate().all(|(k, (f, d))| {
-                *f != Fit::Edge
-                    || candidates.iter().enumerate().any(|(j, (_, other))| {
-                        j != i
-                            && other.iter().all(|(g, _)| *g == Fit::Yes)
-                            && simplify(&node::add(vec![d.clone(), other[k].1.clone()]))
-                                .is_ok_and(|s| s.is_zero())
-                    })
-            });
-            if covered {
-                continue;
-            }
-            return unsupported(msg!("cas.boundUndecided"));
-        }
-        let shown = if r.exact {
-            convert::to_expr(&r.value)?
-        } else {
-            decimal::approximate(&convert::to_expr(&r.value)?, 12)?
+        let Solution::Values { values, exact, conditions } = solution else {
+            return Err(undecided());
         };
-        out.push(Solution::Values {
-            values: vec![(var.to_owned(), shown)],
-            exact: r.exact,
-            conditions: Vec::new(),
-        });
+        let value = match values.as_slice() {
+            // Ingen løsning når `a = 0`.
+            [] => continue,
+            [(_, value)] => value,
+            _ => return Err(undecided()),
+        };
+        let (fixed, limits): (Vec<Expr>, Vec<Expr>) =
+            conditions.into_iter().partition(|c| matches!(c, Expr::Equation { .. }));
+        let mut conditions = Vec::new();
+        for limit in &limits {
+            crate::constraint::given(limit, &mut conditions)?;
+        }
+        let root = simplify(&convert::from_expr(value)?)?;
+        if root.symbols().contains(var) {
+            return Err(undecided());
+        }
+        let mut fits = Vec::new();
+        for b in bounds {
+            let (s, d) = difference(&root, &b.node, assumptions)?;
+            fits.push((fit(b.op, s), d));
+        }
+        candidates.push(Candidate { value: value.clone(), exact, fixed, conditions, fits });
     }
-    Ok(Some(out))
+    let mut found = Vec::new();
+    for (i, c) in candidates.iter().enumerate() {
+        if c.fits.iter().any(|(f, _)| *f == Some(Fit::No)) || covered(&candidates, i) {
+            continue;
+        }
+        let mut conditions = c.conditions.clone();
+        for ((f, _), b) in c.fits.iter().zip(bounds) {
+            if *f != Some(Fit::Yes) {
+                let limit = Expr::relation(b.op, c.value.clone(), convert::to_expr(&b.node)?);
+                crate::constraint::given(&limit, &mut conditions)?;
+            }
+        }
+        for conditions in cases(&conditions)? {
+            found.push(Solution::Values {
+                values: vec![(var.to_owned(), c.value.clone())],
+                exact: c.exact,
+                conditions: c.fixed.iter().cloned().chain(conditions).collect(),
+            });
+        }
+    }
+    Ok(found)
+}
+
+/// Er roten bare med der differansen til grensen er null, og en annen rot, som oppfyller grensene
+/// og gjelder under de samme vilkårene, har motsatt differanse? Da er de to like akkurat der.
+fn covered(candidates: &[Candidate], i: usize) -> bool {
+    let c = &candidates[i];
+    let edge = |f: &Option<Fit>| *f == Some(Fit::Edge);
+    c.fits.iter().any(|(f, _)| edge(f))
+        && c.fits.iter().enumerate().all(|(k, (f, d))| {
+            !edge(f)
+                || candidates.iter().enumerate().any(|(j, other)| {
+                    j != i
+                        && other.fixed == c.fixed
+                        && other.conditions.iter().all(|o| c.conditions.contains(o))
+                        && other.fits.iter().all(|(g, _)| *g == Some(Fit::Yes))
+                        && simplify(&node::add(vec![d.clone(), other.fits[k].1.clone()]))
+                            .is_ok_and(|s| s.is_zero())
+                })
+        })
+}
+
+/// Vilkårene for ett svar, eller for hvert av intervallene de gir for den ene parameteren
+/// (`1 ≤ a² ≤ 4` er `-2 ≤ a ≤ -1` og `1 ≤ a ≤ 2`). Tomt når de aldri er oppfylt.
+fn cases(conditions: &[Constraint]) -> Result<Vec<Vec<Expr>>> {
+    let Some(whole) = solve::finish_conditions(conditions)? else { return Ok(Vec::new()) };
+    let mut reduced = Vec::new();
+    for condition in &whole {
+        crate::constraint::given(condition, &mut reduced)?;
+    }
+    // `a > -1 og a ≠ 0` sier mer enn to intervaller.
+    let punctured = reduced.iter().any(|c| matches!(c, Constraint::NonZero(_)));
+    Ok(match crate::condition::solved(&reduced).filter(|_| !punctured) {
+        Some((_, pieces)) if pieces.iter().all(|p| p.conditions().is_empty()) => pieces
+            .iter()
+            .map(|p| match p {
+                Solution::All { .. } => Vec::new(),
+                other => vec![other.to_expr()],
+            })
+            .collect(),
+        _ => vec![whole],
+    })
 }

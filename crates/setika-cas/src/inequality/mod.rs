@@ -49,7 +49,7 @@ fn identity_in_window(expr: &Expr, var: &str) -> Result<Vec<Solution>> {
     if leaves.len() < 2 || equation.free_symbols().iter().all(|s| s == var) {
         return Ok(Vec::new());
     }
-    let Ok(cases) = crate::solve::single(equation, var, Domain::Real, &Assumptions::new()) else {
+    let Ok(cases) = equation_cases(equation, var, &Assumptions::new()) else {
         return Ok(Vec::new());
     };
     let mut out = Vec::new();
@@ -98,6 +98,14 @@ fn identity_in_window(expr: &Expr, var: &str) -> Result<Vec<Solution>> {
         }
     }
     Ok(out)
+}
+
+/// Løsningene av en likning med andre ukjente, med de samme tilfellene som `Løs` uten grenser.
+fn equation_cases(equation: &Expr, var: &str, assumptions: &Assumptions) -> Result<Vec<Solution>> {
+    match crate::solve::linear_cases(equation, var, Domain::Real, assumptions)? {
+        Some(cases) => Ok(cases),
+        None => crate::solve::single(equation, var, Domain::Real, assumptions),
+    }
 }
 
 /// `e` med verdiene satt inn for navnene, uten forenkling (`x^2/x` beholder kravet `x ≠ 0`).

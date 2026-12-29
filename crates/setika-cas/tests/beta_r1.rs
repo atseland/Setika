@@ -98,8 +98,8 @@ fn sum_equations_give_whole_counts() {
         ("Løs(Sum(k; k, 1, n) = 56; n)", "cas.countNotWhole"),
         ("Løs(AritmetiskLedd(3, 4, n) = 40; n)", "cas.countNotWhole"),
         ("Løs(Sum(5*1.03^(k-1); k, 1, n) = 100; n)", "cas.countNotWhole"),
-        // Røtter med bokstaver kan ikke sjekkes mot grensen: ærlig nei, ikke en negativ rot.
-        ("Løs(Sum(k; k, 1, n) = a; n)", "cas.boundUndecided"),
+        // Røtter med bokstaver kan ikke sjekkes mot hele tall: ærlig nei, ikke en negativ rot.
+        ("Løs(Sum(k; k, 1, n) = a; n)", "cas.countWithParameters"),
         // `Løs` tar ikke grensen som betingelse; røttene sjekkes etterpå.
         ("Løs(Sum(2k; k, 1, n) = 110; n)", "{n = 10}"),
         ("Løs(GeometriskSum(2, 3, n) = 242)", "{n = 5}"),
