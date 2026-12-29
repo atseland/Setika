@@ -261,6 +261,7 @@
   "error.cas.taylorFactorial": "Taylor polynomials are not supported for the factorial of the variable.",
   "error.cas.taylorUndefined": "The function (or one of its derivatives) is not defined in a neighbourhood of the expansion point.",
   "error.cas.taylorPoint": "The expansion point must be a real number.",
+  "error.cas.cellNotNumber": "{name} reads cell {cell} in the spreadsheet, and that cell has no number. Type a number in {cell}, or make {name} again without it.",
   "error.cas.undefined": "Not defined.",
   "error.cas.undefinedAt": "Not defined for {variable} = {value}.",
   "error.cas.outsideDomain": "{expr} is not defined: the number is outside the domain.",

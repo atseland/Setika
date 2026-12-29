@@ -261,6 +261,7 @@
   "error.cas.taylorFactorial": "Taylorpolynom er ikkje støtta for fakultet av variabelen.",
   "error.cas.taylorUndefined": "Funksjonen (eller ein av dei deriverte) er ikkje definert i ein omegn av utviklingspunktet.",
   "error.cas.taylorPoint": "Utviklingspunktet må vere eit reelt tal.",
+  "error.cas.cellNotNumber": "{name} les cella {cell} i reknearket, og ho har ikkje eit tal. Skriv eit tal i {cell}, eller lag {name} på nytt utan ho.",
   "error.cas.undefined": "Ikkje definert.",
   "error.cas.undefinedAt": "Ikkje definert for {variable} = {value}.",
   "error.cas.outsideDomain": "{expr} er ikkje definert: talet ligg utanfor definisjonsmengda.",

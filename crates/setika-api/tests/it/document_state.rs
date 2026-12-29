@@ -452,3 +452,64 @@ fn the_snapshot_leaves_out_lists_the_caller_already_has() {
     let undone = rpc(&mut host, "ui_snapshot", json!({ "known": known }));
     assert_eq!(undone["objects"]["kind"], "all");
 }
+
+/// Svaret i raden med teksten `input`, eller koden og cellen i feilen.
+fn answer(s: &Session, input: &str) -> String {
+    let rows = s.cas_rows();
+    let row = rows.iter().find(|r| r.input == input).expect(input);
+    match &row.error {
+        Some(e) => match e.params.get("cell") {
+            Some(cell) => format!("{} {cell}", e.code),
+            None => e.code.to_string(),
+        },
+        None => row.result.iter().map(|l| l.value.text.as_str()).collect::<Vec<_>>().join(" | "),
+    }
+}
+
+/// A9: en liste fra regnearket er tallene i cellene for radene som leser den. En celle uten et tall
+/// gir en feil som nevner cellen, ikke et svar med cellenavnet som ukjent.
+#[test]
+fn a_list_from_the_sheet_is_the_numbers_in_the_cells() {
+    let mut host = Host::new(None);
+    host.session.sheet_paste("B2", "4\n6\n5\n5").unwrap();
+    let made = rpc(&mut host, "sheet_make_list", json!({ "range": "B2:B5", "points": false }));
+    assert!(made["error"].is_null(), "{made}");
+    let s = &mut host.session;
+    let asked = ["Snitt(liste1)", "Sum(liste1)", "Median(liste1)", "Sorter(liste1)", "liste1"];
+    for text in asked {
+        eval(s, text);
+    }
+    let answers = |s: &Session| asked.map(|text| answer(s, text));
+    let full = ["5", "20", "5", "{4, 5, 5, 6}", "{4, 6, 5, 5}"];
+    assert_eq!(answers(s), full);
+    for text in ["", "fravær", "=1/0"] {
+        s.sheet_set("B3", text).unwrap();
+        let missing = "cas.cellNotNumber B3";
+        assert_eq!(answers(s), [missing; 5], "{text}");
+        // Raden som lager listen, står og sier fortsatt hvor cellene er.
+        assert_eq!(answer(s, "liste1 := {B2, B3, B4, B5}"), "liste1 := {B2, B3, B4, B5}");
+        let mut loaded = Session::new();
+        loaded.load_document(&s.to_document().unwrap()).unwrap();
+        assert_eq!(answers(&loaded), [missing; 5], "{text}");
+        assert!(s.undo());
+        assert_eq!(answers(s), full, "{text}");
+    }
+    s.sheet_set("B3", "16").unwrap();
+    assert_eq!(answer(s, "Sum(liste1)"), "30");
+}
+
+/// A9: funksjonen og punktet tegnes med tallet i cellen, så radene under regner med det samme tallet.
+#[test]
+fn rows_below_a_figure_read_the_same_cells_as_the_figure() {
+    let mut host = Host::new(None);
+    let s = &mut host.session;
+    s.sheet_paste("B2", "4\n6").unwrap();
+    for text in ["f(x) := B3*x", "f(2)", "P := (B2, B3)", "x(P) + y(P)"] {
+        eval(s, text);
+    }
+    assert_eq!(answer(s, "f(2)"), "12");
+    assert_eq!(answer(s, "x(P) + y(P)"), "10");
+    s.sheet_set("B3", "").unwrap();
+    assert_eq!(answer(s, "f(2)"), "cas.cellNotNumber B3");
+    assert_eq!(answer(s, "f(x) := B3*x"), "f(x) = B3*x");
+}

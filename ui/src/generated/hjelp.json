@@ -14276,7 +14276,8 @@
         "RegLin"
       ],
       "errors": [
-        "cellRange"
+        "cellRange",
+        "cas.cellNotNumber"
       ],
       "file": "celleomrade-i-cas.md",
       "id": "celleomrade-i-cas",
