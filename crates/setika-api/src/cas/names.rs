@@ -320,8 +320,10 @@ fn name_lines(dto: &mut CasRowDto, row: &NamedRow) {
     if dto.defines.as_deref() == Some(main.name.as_str())
         && written_as_parameter_line(&saved.input, main)
     {
-        let value = with_parameter(object_value(c, cas, main, decimal_first), &saved.input, c);
-        dto.result = vec![result::line(ResultSign::Gives, value.clone())];
+        let value = object_value(c, cas, main, decimal_first);
+        let sign = if rounded_line3(main, &value) { ResultSign::Approx } else { ResultSign::Gives };
+        let value = with_parameter(value, &saved.input, c);
+        dto.result = vec![result::line(sign, value.clone())];
         dto.output = Some(value);
         return;
     }
@@ -984,11 +986,25 @@ fn object_line(
         return vec![line];
     }
     // Bygger objektet på et punkt funnet numerisk, er tallene flyttall (#52).
-    let sign = match rows::found_numerically(c, o.id) {
+    let sign = match rows::found_numerically(c, o.id) || rounded_line3(o, &value) {
         true => ResultSign::Approx,
         false => ResultSign::Gives,
     };
     vec![result::line(sign, value)]
+}
+
+/// Er siffer falt bort fra punktet eller retningen i linjen i rommet (`(0.3333333333, 0, 0) + …`)?
+/// Da er det som vises, ikke lik linjen (D374).
+fn rounded_line3(o: &GeoObject, value: &ValueDto) -> bool {
+    let setika_geo::GeoValue::Space(setika_geo::SpaceValue::Line(l)) = &o.value else {
+        return false;
+    };
+    let shown: Vec<f64> = (value.text.rsplit("= ").next().unwrap_or_default())
+        .split(|ch: char| !(ch.is_ascii_digit() || matches!(ch, '.' | '-')))
+        .filter_map(|n| n.parse().ok())
+        .collect();
+    let of = |v: setika_space::Vec3| crate::format::tidy_coordinates([v.x, v.y, v.z]);
+    shown != [of(l.point), of(l.dir)].concat()
 }
 
 /// Svarlinjen til en vinkel fra `Vinkel` (K1, K2): tallet med svarrundingen, i grader eller i

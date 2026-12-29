@@ -148,3 +148,137 @@ fn coinciding_objects_are_told_apart_from_objects_that_never_meet() {
         ("Skjæring(z = 0, z = 1)", "[row.noCrossing]"),
     ]);
 }
+
+/// Et ja/nei-spørsmål om retninger svarer likt for linjer, vektorer og plan, enten de har navn, er
+/// skrevet rett inn eller kommer fra `$n`.
+#[test]
+fn directions_are_compared_however_they_are_written() {
+    plane(&[
+        ("ErParallell(y = 3x + 1, y = 3x - 2)", "→ true"),
+        ("ErParallell(Linje((0, 0), (1, 3)), y = 3x - 2)", "→ true"),
+        ("ErParallell(Vektor((0, 0), (1, 3)), Vektor((1, 1), (2, 5)))", "→ false"),
+        ("A = (0, 0) ;; B = (1, 3) ;; ErParallell(Vektor(A, B), [2, 6])", "→ true"),
+        ("y = 3x ;; y = -x/3 + 1 ;; ErVinkelrett($1, $2)", "→ true"),
+        ("p = ErVinkelrett(y = 3x, y = x)", "→ false"),
+    ]);
+    space(&[
+        (
+            "l = Linje((0, 0, 0), (1, 2, 1)) ;; m = Linje((0, 0, 1), (1, 2, 2)) ;; ErParallell(l, m)",
+            "→ true",
+        ),
+        ("l = Linje((0, 0, 0), (1, 2, 1)) ;; ErParallell(l, x + 2y + z = 1)", "→ false"),
+        ("l = Linje((0, 0, 0), (1, 2, 1)) ;; ErVinkelrett(l, x + 2y + z = 1)", "→ true"),
+        ("ErParallell(Linje((0, 0, 0), (1, 1, 0)), z = 2)", "→ true"),
+        ("ErParallell(z = 0, z = 2)", "→ true"),
+        ("ErVinkelrett(z = 0, x = 2)", "→ true"),
+        ("ErParallell(Vektor((0, 0, 0), (1, 2, 1)), [2, 4, 2])", "→ true"),
+        ("P = (1, 2, 3) ;; ErParallell(P, z = 1)", "!cas.usage"),
+    ]);
+}
+
+/// Vinkelen, lengden, arealet, omkretsen, volumet og overflaten av en figur er det samme svaret,
+/// eksakt når det kan være det, enten figuren er skrevet rett inn, har navn eller står i et uttrykk.
+#[test]
+fn a_figure_written_in_a_measure_is_measured_like_a_named_one() {
+    plane(&[
+        ("Vinkel(Linje((0, 1), (1, 3)), y = x)", "= acos(3*sqrt(10)/10) | ≈ 18.43494882°"),
+        (
+            "l = Linje((0, 1), (1, 3)) ;; m: y = x ;; Vinkel(l, m)",
+            "→ α = acos(3*sqrt(10)/10) | ≈ 18.43494882°",
+        ),
+        ("Vinkel(Vektor((0, 0), (1, 1)), [1, 0])", "= 45°"),
+        ("Vinkel(Stråle((0, 0), (1, 1)), y = 0)", "= 45°"),
+        ("cos(Vinkel(Linje((0, 0), (1, 1)), y = 0))", "= sqrt(2)/2"),
+        // To stykker uten en hel linje kan ha en stump vinkel mellom seg.
+        ("Vinkel(Linjestykke((0, 0), (1, 0)), Linjestykke((0, 0), (1, 1)))", "!geo.arguments"),
+        ("Lengde(Linjestykke((0, 0), (2, 2)))", "= 2*sqrt(2)"),
+        ("s = Linjestykke((0, 0), (2, 2)) ;; 3*Lengde(s)", "= 6*sqrt(2)"),
+        ("A = (0, 0) ;; B = (6, 0) ;; C = (0, 8) ;; Omkrets(Mangekant(A, B, C))", "= 24"),
+        ("Areal(Mangekant((0, 0), (1, 0), (2, 1) + [2, 2], (0, 3)))", "= 15/2"),
+        ("Areal(x^2 + y^2 = 5)", "= 5*π"),
+        ("Omkrets(x^2 + y^2 = 9)", "= 6*π"),
+        ("k: x^2 + y^2 = 9 ;; Omkrets(k)", "= 6*π"),
+        ("Areal(x^2/25 + y^2/4 = 1)", "= 10*π"),
+        ("2*Areal(Sirkel((0, 0), 3))", "= 18*π"),
+        ("a = 3 ;; Areal(Sirkel((0, 0), a))", "= 9*π"),
+        ("a := 3 ;; Areal(Sirkel((0, 0), a))", "= 9*π"),
+    ]);
+    space(&[
+        ("Volum(Prisme(Mangekant((0, 0, 0), (2, 0, 0), (0, 3, 0)), 4))", "= 12"),
+        ("Lengde(Linjestykke((0, 0, 0), (1, 1, 1)))", "= sqrt(3)"),
+        ("Vinkel(Vektor((0, 0, 0), (1, 1, 0)), [1, 0, 0])", "= 45°"),
+        (
+            "T = Mangekant((1, 0, 0), (1, 1, 1), (0, 3, 0)) ;; Omkrets(T)",
+            "= sqrt(2) + sqrt(6) + sqrt(10)",
+        ),
+    ]);
+}
+
+/// Et mål som ikke finnes, sier det; raden står ikke tom.
+#[test]
+fn a_measure_that_does_not_exist_says_so() {
+    plane(&[
+        ("Areal(Sirkel((0, 0), -3))", "!cas.undefined"),
+        ("Omkrets(Sirkel((0, 0), -3))", "!cas.undefined"),
+        ("Radius(x^2/25 + y^2/4 = 1)", "!cas.usage"),
+        ("k: x^2/25 + y^2/4 = 1 ;; Radius(k)", "!cas.usage"),
+        ("Areal(x^2 + y^2 = -2)", "!cas.undefined"),
+        // En ellipse har en omkrets, men Setika regner den ikke ut.
+        ("Omkrets(x^2/25 + y^2/4 = 1)", "!cas.usage"),
+    ]);
+}
+
+/// Likningen til en kule er en kule i alle kommandoene, med og uten navn; en annen flate er det ikke.
+#[test]
+fn the_equation_of_a_sphere_is_a_sphere() {
+    space(&[
+        ("Volum(x^2 + y^2 + z^2 = 4)", "= 32*π/3"),
+        ("k: (x - 1)^2 + y^2 + z^2 = 4 ;; Overflate(k)", "= 16*π"),
+        ("x^2 + y^2 + z^2 = 4 ;; Volum($1)", "= 32*π/3"),
+        ("Skjæring(x^2 + y^2 + z^2 = 4, z = 1)", "→ c = M = (0, 0, 1), r = sqrt(3)"),
+        (
+            "k: x^2 + y^2 + z^2 = 4 ;; Skjæring(k, Linje((0, 0, 0), (0, 1, 0)))",
+            "→ A = (0, -2, 0) | → B = (0, 2, 0)",
+        ),
+        ("Volum(x^2 + 2y^2 + z^2 = 4)", "!cas.usage"),
+        ("Skjæring(z = x^2 + y^2, z = 1)", "!geo.invalidDefinition"),
+    ]);
+}
+
+/// Skjæringslinjen mellom to plan har kryssproduktet av de skrevne normalene som retning.
+#[test]
+fn the_line_between_two_planes_keeps_whole_numbers() {
+    space(&[
+        ("Skjæring(x + y + z = 1, z = 0)", "→ l = (0.5, 0.5, 0) + t·[1, -1, 0]"),
+        ("p: 2x + y = 0 ;; q: x + z = 0 ;; Skjæring(p, q)", "→ l = (0, 0, 0) + t·[1, -2, -1]"),
+    ]);
+}
+
+/// En vektor og en mangekant skrevet med røtter måles eksakt, og en kommando for en annen figur gir
+/// skrivemåten.
+#[test]
+fn written_measures_stay_exact() {
+    plane(&[
+        ("Lengde(Vektor((0, 0), (4, 2)))", "= 2*sqrt(5)"),
+        ("A = (0, 0) ;; B = (4, 2) ;; Lengde(Vektor(A, B))", "= 2*sqrt(5)"),
+        ("Omkrets(Mangekant((0, 0), (1, 0), (0, sqrt(2))))", "= 1 + sqrt(2) + sqrt(3)"),
+        ("Lengde(Sirkel((0, 0), 2))", "!cas.usage"),
+        ("Omkrets(Linjestykke((0, 0), (1, 1)))", "!cas.usage"),
+        ("r(t) := [t^2, 2t] ;; Tangent(r, 1)", "!cas.notVector"),
+    ]);
+    space(&[(
+        "Skjæring(Plan((3, 0, 0), (0, 3, 0), (0, 0, 3)), z = 0)",
+        "→ l = (1.5, 1.5, 0) + t·[1, -1, 0]",
+    )]);
+}
+
+/// En linje i rommet med avrundede tall står med ≈ (D374).
+#[test]
+fn a_line_in_space_with_rounded_numbers_is_approximate() {
+    space(&[
+        ("Linje((0, 0, 0), (1, 1/3, 1))", "≈ l = (0, 0, 0) + t·[1, 0.3333333333, 1]"),
+        ("Linje((0, 0, 0), (1, 1, 1))", "→ l = (0, 0, 0) + t·[1, 1, 1]"),
+        ("l := (1/3, 0, 0) + k*[1, 0, 0]", "≈ l = (0.3333333333, 0, 0) + k·[1, 0, 0]"),
+        ("l := (1, 0, 0) + k*[1, 2, 0]", "→ l = (1, 0, 0) + k·[1, 2, 0]"),
+    ]);
+}

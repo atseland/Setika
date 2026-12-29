@@ -495,7 +495,46 @@ pub(super) fn figure_outcome(
     {
         outcome.note = Some(setika_expr::msg!("cas.undefined"));
     }
+    if object.is_none()
+        && outcome.lines.is_empty()
+        && let Some(message) =
+            missing_measure(c, full.assigned_value().unwrap_or(full), definitions)
+    {
+        return Outcome::failed(message);
+    }
     outcome
+}
+
+/// Feilen for et mål som ikke finnes for figuren i kallet (`Areal(Sirkel((0, 0), -2))`,
+/// `Radius` av en ellipse): uten den sto raden tom.
+fn missing_measure(c: &Construction, call: &Expr, definitions: &Definitions) -> Option<Message> {
+    let Expr::Call { name, args } = call else { return None };
+    if !measures_a_number(call) {
+        return None;
+    }
+    let (named, args) = match args.iter().all(|a| matches!(a, Expr::Symbol(_))) {
+        true => (c.clone(), args.clone()),
+        false => super::measure::written_figures_named(name, args, c, definitions)?,
+    };
+    let values = args
+        .iter()
+        .map(|a| match a {
+            Expr::Symbol(s) => named.value(named.find(s)?),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    // Figuren finnes, men kommandoen gjelder andre figurer (`Lengde` av en sirkel, `Radius` av en
+    // ellipse, `Volum` av en flate som ikke er en kule): skrivemåten sier hvilke. En ellipse har en
+    // omkrets, men Setika regner den ikke ut.
+    let is = |op| commands::named(name).any(|r| r.op == Op::Measure(op));
+    let one_kind = is(MeasureOp::Length) || is(MeasureOp::Perimeter) || is(MeasureOp::Radius);
+    let surface = |v: &&setika_geo::GeoValue| {
+        matches!(v, setika_geo::GeoValue::Space(setika_geo::SpaceValue::Surface))
+    };
+    Some(match values.iter().all(|v| v.is_defined()) && one_kind || values.iter().any(surface) {
+        true => commands::usage(name, args.len()),
+        false => setika_expr::msg!("cas.undefined"),
+    })
 }
 
 /// Tallet figuren regner ut for målet `e`: et mål ([`measures_a_number`]), eller en konstruksjon

@@ -81,12 +81,12 @@ fn angles_of_lines_are_read_in_degrees() {
 #[test]
 fn the_centre_and_radius_of_a_sphere_come_from_its_equation() {
     let cases = [
-        ("Sentrum(x^2 + y^2 + z^2 - 2x + 4y = 4)", "(1, -2, 0)"),
+        ("Sentrum(x^2 + y^2 + z^2 - 2x + 4y = 4)", "A = (1, -2, 0)"),
         ("Radius(x^2 + y^2 + z^2 - 2x + 4y = 4)", "3"),
-        ("Sentrum((x - 1)^2 + (y + 2)^2 + (z - 3)^2 = 7)", "(1, -2, 3)"),
+        ("Sentrum((x - 1)^2 + (y + 2)^2 + (z - 3)^2 = 7)", "A = (1, -2, 3)"),
         ("Radius((x - 1)^2 + (y + 2)^2 + (z - 3)^2 = 7)", "sqrt(7)"),
-        ("Sentrum(x^2 + y^2 + z^2 - 6z = 7)", "(0, 0, 3)"),
-        // Sentrum av en kule laget som objekt gir et nytt punkt (E61 (4)).
+        ("Sentrum(x^2 + y^2 + z^2 - 6z = 7)", "A = (0, 0, 3)"),
+        // Sentrum av en kule gir et nytt punkt (E61 (4)).
         ("Sentrum(Kule((1, -2, 3), 4))", "A = (1, -2, 3)"),
         ("Radius(Kule((1, -2, 3), (1, -2, 6)))", "3"),
         // Faktor foran kvadratene.
@@ -97,7 +97,7 @@ fn the_centre_and_radius_of_a_sphere_come_from_its_equation() {
     }
     assert_eq!(
         answers(&["k := (x - 2)^2 + (y + 1)^2 + (z - 5)^2 = 16", "Sentrum(k)", "Radius(k)"])[1..],
-        ["(2, -1, 5)", "4"]
+        ["A = (2, -1, 5)", "4"]
     );
 }
 

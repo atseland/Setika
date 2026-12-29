@@ -231,7 +231,8 @@ impl Env for GeoEnv<'_> {
                 .map(|(kind, value)| (kind, Cow::Owned(value))),
             })
             .collect::<Option<Vec<_>>>()?;
-        let kinds: Vec<ObjectKind> = objects.iter().map(|(kind, _)| *kind).collect();
+        let kinds: Vec<ObjectKind> =
+            objects.iter().map(|(k, v)| crate::space::kind_of(*k, v)).collect();
         if !hook.accepts(&kinds) {
             return None;
         }

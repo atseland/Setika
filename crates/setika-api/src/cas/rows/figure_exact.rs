@@ -466,7 +466,7 @@ fn distance_squared(p: &Expr, q: &Expr) -> Option<Expr> {
 
 /// Hjørnene i mangekanten `id`, skrevet med tall: punkter i figuren eller tallpar
 /// skrevet i kallet (`q := Mangekant((0, 0), (4, 0), (0, 3))`).
-fn corners(c: &Construction, id: ObjectId) -> Option<Vec<Expr>> {
+pub(super) fn corners(c: &Construction, id: ObjectId) -> Option<Vec<Expr>> {
     let polygon = c.get(id)?;
     let corners = match &polygon.definition {
         Built::Inline(def) if def.tool() == "Polygon" => {
@@ -653,6 +653,60 @@ fn line_of(c: &Construction, id: ObjectId) -> Option<[Expr; 3]> {
             _ => None,
         },
     }
+}
+
+/// Retningene til `a` og `b` i planet, skrevet med tall, slik motoren måler vinkelen mellom dem:
+/// to vektorer, eller to linjer når minst én av dem er en linje, stråle eller et linjestykke.
+pub(super) fn plane_directions(c: &Construction, a: &Expr, b: &Expr) -> Option<[Expr; 2]> {
+    // Retningen, og om den er en vektor.
+    let direction = |e: &Expr| -> Option<(Expr, Expr, bool)> {
+        if let Some(v) = e.vector_items() {
+            let (x, y) = coordinates(&Expr::Tuple(v.to_vec()))?;
+            return only_written_numbers(e).then_some((x, y, true));
+        }
+        let Expr::Symbol(name) = e else { return None };
+        let id = c.find(name)?;
+        let object = c.get(id)?;
+        let between = |p: (Expr, Expr), q: (Expr, Expr)| (bin(Sub, q.0, p.0), bin(Sub, q.1, p.1));
+        let (x, y) = match &object.definition {
+            _ if object.kind == ObjectKind::Vector => {
+                let (x, y) = vector_of(c, id)?;
+                return Some((x, y, true));
+            }
+            Built::Ray { start: a, through: b } | Built::Segment { a, b } => {
+                between(point_of(c, *a)?, point_of(c, *b)?)
+            }
+            Built::Inline(def) if matches!(def.tool(), "Ray" | "Segment") => {
+                let Some(Expr::List(args)) = object.definition.expr() else { return None };
+                let point = |i: usize| coordinates(&end_point(c, args.get(i)?)?);
+                between(point(0)?, point(1)?)
+            }
+            // `a·x + b·y = k` har retningen `[b, -a]`.
+            _ => {
+                let [a, b, _] = line_of(c, id)?;
+                (b, Expr::negate(a))
+            }
+        };
+        Some((x, y, false))
+    };
+    let (a, b) = (direction(a)?, direction(b)?);
+    let vectors = a.2 && b.2;
+    let written = |(x, y, _): (Expr, Expr, bool)| match vectors {
+        true => Expr::vector(vec![x, y]),
+        // Linjen gjennom origo med retningen, som likning.
+        false => Expr::equation(bin(Mul, x, Expr::symbol("y")), bin(Mul, y, Expr::symbol("x"))),
+    };
+    Some([written(a), written(b)])
+}
+
+/// Halvaksene til ellipsen `id`, når den er skrevet med tall.
+pub(super) fn ellipse_axes(c: &Construction, id: ObjectId) -> Option<(Expr, Expr)> {
+    let focal = focal(c, id).filter(|f| f.ellipse)?;
+    let [f1, f2] = <[Expr; 2]>::try_from(focal.foci()).ok()?;
+    let gap = distance_squared(&f1, &f2)?;
+    let square = bin(Pow, focal.a.clone(), Expr::int(2));
+    let b = Expr::call("sqrt", vec![bin(Sub, square, bin(Div, gap, Expr::int(4)))]);
+    Some((focal.a, b))
 }
 
 /// Linjen i et argument: et objekt, en likning eller `Linje(P, Q)` skrevet i kallet.

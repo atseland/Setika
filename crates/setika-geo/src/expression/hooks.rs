@@ -118,7 +118,8 @@ impl Measurement for Hook {
             (Hook::IsParallel | Hook::IsPerpendicular, [a, b]) => {
                 [a, b].iter().all(|k| k.has_direction() || **k == K::Point)
             }
-            (Hook::Area | Hook::Radius, [K::Conic]) => true,
+            // Omkretsen gjelder bare en sirkel skrevet som likning; for en ellipse finnes ingen verdi.
+            (Hook::Area | Hook::Radius | Hook::Perimeter, [K::Conic]) => true,
             (Hook::Area | Hook::Perimeter | Hook::Radius, [K::Sector]) => true,
             (Hook::Length | Hook::Perimeter | Hook::Radius, [K::Arc]) => true,
             (Hook::Area | Hook::Perimeter, [k]) => matches!(k, K::Polygon | K::Circle),

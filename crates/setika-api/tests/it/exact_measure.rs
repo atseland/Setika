@@ -217,21 +217,22 @@ fn distance_from_a_point_to_a_circle() {
 }
 
 /// E64 (3): en måling av et punkt konstruksjonen bygger inne i raden (`Midtpunkt(A, B)`) står
-/// ikke som et ekko, men med tallet i figuren, merket `≈`, og med navnet når raden har et.
+/// ikke som et ekko, men som målet av det samme punktet med navn: eksakt når punktet er det, og
+/// med navnet når raden har et.
 #[test]
-fn a_measure_of_a_point_built_in_the_row_shows_the_figure_value() {
+fn a_measure_of_a_point_built_in_the_row_is_the_measure_of_the_point() {
     use setika_api::ResultSign;
     let mut s = crate::common::ten_digits();
     make(&mut s, "A = (1, 2)");
     make(&mut s, "B = (2, 5)");
     let r = eval(&mut s, 1, "Avstand(Midtpunkt(A, B), (0, 0))", CasMode::Exact);
-    assert_eq!(answer(&r), "3.807886553");
-    assert_eq!(r.result.first().map(|l| l.sign), Some(ResultSign::Approx));
+    assert_eq!(answer(&r), "sqrt(58)/2");
+    assert_eq!(r.result.first().map(|l| l.sign), Some(ResultSign::Equals));
     let r = eval(&mut s, 2, "d := Avstand(Midtpunkt(Linjestykke(A, B)), (0, 0))", CasMode::Exact);
-    assert_eq!(answer(&r), "d ≈ 3.807886553");
+    assert_eq!(answer(&r), "d = sqrt(58)/2");
 }
 
-/// E93: tallet fra en slik måling kan brukes videre, også når det er avrundet (`≈` følger med).
+/// E93: tallet fra en slik måling kan brukes videre, og er eksakt når målet er det.
 #[test]
 fn a_measure_built_in_the_row_can_be_used_below() {
     use setika_api::ResultSign;
@@ -241,19 +242,17 @@ fn a_measure_built_in_the_row_can_be_used_below() {
     eval(&mut s, 1, "d := Avstand(Midtpunkt(A, B), (0, 0))", CasMode::Exact);
     let r = eval(&mut s, 2, "d + 1", CasMode::Exact);
     assert_eq!(answer(&r), "6");
-    // Målt i flyttall: eksakt kan ikke fastslås, så svaret under er merket ≈ (R2).
-    assert_eq!(r.result.first().map(|l| l.sign), Some(ResultSign::Approx));
+    assert_eq!(r.result.first().map(|l| l.sign), Some(ResultSign::Equals));
     make(&mut s, "P = (4, 7)");
     eval(&mut s, 3, "g := Avstand(Midtpunkt(A, P), (0, 0))", CasMode::Exact);
     let r = eval(&mut s, 4, "g + 1", CasMode::Exact);
-    assert_eq!(answer(&r), "6.14781507");
-    assert_eq!(r.result.first().map(|l| l.sign), Some(ResultSign::Approx));
-    // Et mål som er 1 + 1/(8·10^16) i flyttall, er ikke eksakt 1 i radene under.
+    assert_eq!(answer(&r), "1 + sqrt(106)/2");
+    // Et mål som er 1 + 1/(8·10^16), er ikke 1 i radene under.
     make(&mut s, "C = (1, 0)");
     make(&mut s, "D = (1, 1/100000000)");
     eval(&mut s, 5, "h := Avstand(Midtpunkt(C, D), (0, 0))", CasMode::Exact);
     let r = eval(&mut s, 6, "h - 1", CasMode::Exact);
-    assert_eq!(r.result.first().map(|l| l.sign), Some(ResultSign::Approx), "{}", answer(&r));
+    assert_ne!(answer(&r), "0");
 }
 
 /// E64 (3): bare mål som er tall, får tallet fra figuren; et ja/nei-svar blir ikke `0`.

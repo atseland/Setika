@@ -72,13 +72,28 @@ pub fn line_plane(line: &Line3, plane: &Plane) -> LinePlane {
 }
 
 pub fn plane_plane(a: &Plane, b: &Plane) -> PlanePlane {
-    let (a, b) = (a.normalized(), b.normalized());
     if parallel(a.normal, b.normal) {
         return if b.contains(a.anchor()) { PlanePlane::Coincident } else { PlanePlane::Parallel };
     }
+    // Retningen er kryssproduktet av normalene slik de er gitt, så hele tall gir hele tall.
     let dir = a.normal.cross(b.normal);
     let point = (b.normal.cross(dir) * a.d + dir.cross(a.normal) * b.d) / dir.length_squared();
-    PlanePlane::Line(Line3 { point, dir })
+    PlanePlane::Line(Line3 { point, dir: shortened(dir) })
+}
+
+/// En retning med hele tall delt på største felles faktor: `[9, -9, 0]` er `[1, -1, 0]`.
+fn shortened(dir: Vec3) -> Vec3 {
+    let parts = [dir.x, dir.y, dir.z];
+    if parts.iter().any(|v| v.fract() != 0.0 || v.abs() >= 1e15) {
+        return dir;
+    }
+    let gcd = |mut a: f64, mut b: f64| {
+        while b != 0.0 {
+            (a, b) = (b, a % b);
+        }
+        a
+    };
+    dir / parts.iter().fold(0.0, |k, v| gcd(k, v.abs()))
 }
 
 /// Punktene på `a` og `b` som ligger nærmest hverandre. For parallelle linjer velges `a.point`
