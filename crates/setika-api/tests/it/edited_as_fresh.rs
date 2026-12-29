@@ -318,6 +318,13 @@ const ANOTHER_KIND: &[Case] = &[
         &[(1, "Q := (1, f'(1))")],
         &["Midtpunkt(Q, (0, 0))"],
     ),
+    // `P'` er et eget punkt når en rad over har definert det, også med `P` under (et speilbilde).
+    case(
+        Plane,
+        &["P' := (1, 2)", "M := (0, 0)", "P := (5, 6)"],
+        &[(2, "M := Midtpunkt(P', (0, 0))")],
+        &["Avstand(P', P)", "Linje(P', M)"],
+    ),
     // En funksjon av x tegnes ikke i rommet.
     case(Space, &["(1, 2, 3)", "5"], &[(1, "g(x) := x^2")], &["7"]),
     case(
