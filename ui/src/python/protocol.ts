@@ -45,6 +45,8 @@ export interface PyError {
   name: string | null;
   /** 1-basert linje i elevens kode. */
   line: number | null;
+  /** Teksten på linjen Python ikke kunne lese (SyntaxError), ellers null. */
+  text: string | null;
   /** Fila linjen står i, eller null for hovedprogrammet. */
   file: string | null;
   /** Antall steg i elevens kode som førte til feilen. */

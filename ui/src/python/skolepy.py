@@ -170,6 +170,7 @@ def _error(exc, syntax=False):
         "detail": detail,
         "name": name if isinstance(name, str) else None,
         "line": line,
+        "text": exc.text if isinstance(exc, SyntaxError) else None,
         "file": file,
         "frames": len(frames),
         "traceback": text,

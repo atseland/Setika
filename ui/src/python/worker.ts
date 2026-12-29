@@ -360,6 +360,7 @@ function fail(message: ToWorker, error: unknown) {
         name: null,
         line: null,
         file: null,
+        text: null,
         frames: 0,
         traceback: String(error),
       },
