@@ -95,3 +95,56 @@ fn a_measure_before_the_equals_sign_is_an_equation() {
         ("Areal(r) = r^2", "→ Areal(r) = r^2"),
     ]);
 }
+
+/// Rekkefølgen på argumentene har ingenting å si, heller ikke når linjen er loddrett.
+#[test]
+fn a_vertical_line_meets_a_graph_in_either_order() {
+    plane(&[
+        ("Skjæring(x = 2, x^2)", "→ A = (2, 4)"),
+        ("Skjæring(x^2, x = 2)", "→ A = (2, 4)"),
+        ("f(x) = 1/x ;; Skjæring(x = 2, f)", "→ A = (2, 1/2)"),
+        ("x = 2 ;; x^2 ;; Skjæring($1, $2)", "→ A = (2, 4)"),
+        ("Skjæring(Linje((2, 0), (2, 1)), x^2)", "→ A = (2, 4)"),
+        ("Skjæring(x = -1, sqrt(x))", "!row.noCrossing"),
+    ]);
+}
+
+/// En tangent og en sirkel som så vidt berører hverandre, har ett felles punkt, også når tallene
+/// er avrundet; to nære punkter er fortsatt to.
+#[test]
+fn a_tangent_touches_once() {
+    plane(&[
+        ("Skjæring(x^2 + y^2 = 9, y = 3)", "→ A = (0, 3)"),
+        ("Skjæring(Sirkel((1, 0), 3), y = 3)", "→ A = (1, 3)"),
+        (
+            "Skjæring(Sirkel((0, 0), 2), Sirkel((5, 0), 3), 1)",
+            "→ A = (2, 0) | [cas.searchedPoints]",
+        ),
+        ("c = Sirkel((1, 0), 3) ;; l: x = 4 ;; Skjæring(c, l)", "→ A = (4, 0)"),
+        (
+            "Skjæring(Sirkel((0, 0), 2), y = 1.99999)",
+            "→ A ≈ (-0.006324547415, 1.99999) | → B ≈ (0.006324547415, 1.99999)",
+        ),
+    ]);
+}
+
+/// Objekter som faller sammen, har felles punkter overalt. Det sier raden enten objektene har navn,
+/// er skrevet rett inn eller kommer fra `$n`; objekter som ikke møtes, skjærer ikke hverandre.
+#[test]
+fn coinciding_objects_are_told_apart_from_objects_that_never_meet() {
+    plane(&[
+        ("Skjæring(Sirkel((0, 0), 3), Sirkel((0, 0), 3))", "[row.coincide]"),
+        ("Skjæring(Sirkel((0, 0), 3), x^2 + y^2 = 9)", "[row.coincide]"),
+        ("A = (1, 0) ;; Skjæring(Sirkel(A, 3), Sirkel(A, 3))", "[row.coincide]"),
+        ("A = (1, 0) ;; Skjæring(Sirkel(A, 3), Sirkel(A, 1))", "[row.noCrossing]"),
+        ("A = (1, 0) ;; Skjæring(Linje(A, (2, 0)), y = 1)", "[row.noCrossing]"),
+        ("x^2 + y^2 = 9 ;; x^2 + y^2 = 9 ;; Skjæring($1, $2)", "[row.coincide]"),
+    ]);
+    space(&[
+        ("Skjæring(Linje((0, 0, 0), (1, 2, 1)), Linje((2, 4, 2), (3, 6, 3)))", "[row.coincide]"),
+        ("Skjæring(Plan(z = 0), z = 0)", "[row.coincide]"),
+        ("Skjæring(z = 0, Linje((0, 0, 0), (1, 2, 0)))", "[row.coincide]"),
+        ("x + y = 1 ;; 2x + 2y = 2 ;; Skjæring($1, $2)", "[row.coincide]"),
+        ("Skjæring(z = 0, z = 1)", "[row.noCrossing]"),
+    ]);
+}

@@ -183,6 +183,17 @@ pub fn linear_linear(a: Linear, b: Linear) -> Option<Point2> {
     (a.contains_param(t) && b.contains_param(s)).then(|| a.at(t))
 }
 
+/// Halve korden i avstand `along` fra sentrum. Ligger korden innenfor avrundingsfeilen (noen få ulp av
+/// `scale`) fra sirkelen, er det en berøring og korden er null: ellers ble ett punkt til to med
+/// `sqrt(ulp)` mellom.
+fn half_chord(radius: f64, along: f64, scale: f64) -> f64 {
+    let gap = radius - along.abs();
+    if gap <= ROUNDING * scale { 0.0 } else { (gap * (radius + along.abs())).sqrt() }
+}
+
+/// Avrundingsfeilen i en avstand regnet av koordinater, som del av det største tallet.
+const ROUNDING: f64 = 64.0 * f64::EPSILON;
+
 /// Skjæring mellom rett kurve og sirkel. Indeks 0 er løsningen med minst parameter langs kurven,
 /// indeks 1 den andre; ved tangering faller de sammen. Rekkefølgen er dermed stabil under drag.
 pub fn linear_circle(l: Linear, center: Point2, radius: f64) -> [Option<Point2>; 2] {
@@ -195,7 +206,8 @@ pub fn linear_circle(l: Linear, center: Point2, radius: f64) -> [Option<Point2>;
         return [None, None];
     }
     // `(r - d)(r + d)` bevarer presisjonen nær tangering.
-    let h = ((radius - d) * (radius + d)).max(0.0).sqrt() / l.dir.norm();
+    let scale = 1.0 + l.origin.x.abs().max(l.origin.y.abs()) + center.x.abs().max(center.y.abs());
+    let h = half_chord(radius, d, scale + radius) / l.dir.norm();
     [t0 - h, t0 + h].map(|t| l.contains_param(t).then(|| l.at(t)))
 }
 
@@ -208,13 +220,13 @@ pub fn circle_circle(c1: Point2, r1: f64, c2: Point2, r2: f64) -> [Option<Point2
     // de største tallene. To sirkler 10⁻⁹ fra hverandre, eller 10⁻⁶ langt ute, skjærer ikke
     // hverandre, mens en konstruert berøring (avvik rundt 10⁻¹⁵) fortsatt gir punktet.
     let scale = 1.0 + c1.x.abs().max(c1.y.abs()) + c2.x.abs().max(c2.y.abs()) + r1 + r2;
-    let tol = 64.0 * f64::EPSILON * scale;
+    let tol = ROUNDING * scale;
     if c1.coincides(c2) || d > r1 + r2 + tol || d < (r1 - r2).abs() - tol {
         return [None, None];
     }
     let u = delta * (1.0 / d);
     let along = (d * d + r1 * r1 - r2 * r2) / (2.0 * d);
-    let h = ((r1 - along) * (r1 + along)).max(0.0).sqrt();
+    let h = half_chord(r1, along, scale);
     let base = c1 + u * along;
     [Some(base + u.perp() * h), Some(base - u.perp() * h)]
 }

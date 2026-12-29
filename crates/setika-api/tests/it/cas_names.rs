@@ -729,12 +729,12 @@ fn r2_f2_solutions_that_are_equal_in_f64_are_approximate_but_a_double_root_is_ex
     let row = put(&mut s, &format!("Skjæring({circle}, {line})"));
     assert!(!points(&row).is_empty(), "{row:?}");
     assert!(exact_points(&row).is_empty(), "{row:?}");
-    // Tangenten rører sirkelen i ett punkt; grafikken har to punkter der, og begge er eksakte.
+    // Tangenten rører sirkelen i ett punkt, og det er eksakt.
     let mut s = session_on(Plane);
     let circle = put(&mut s, "Sirkel((0, 1), 1)").defines.unwrap();
     let line = put(&mut s, "Linje((0, 0), (1, 0))").defines.unwrap();
     let row = put(&mut s, &format!("Skjæring({circle}, {line})"));
-    assert_eq!(exact_points(&row), ["A = (0, 0)", "B = (0, 0)"], "{row:?}");
+    assert_eq!(exact_points(&row), ["A = (0, 0)"], "{row:?}");
 }
 
 /// Runde 2, F11: punktene i en konstruert kurve leses i grader i gradmodus, som skrevne likninger.

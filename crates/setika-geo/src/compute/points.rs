@@ -66,7 +66,7 @@ pub(super) fn intersection_kind(
     Ok(K::Point)
 }
 
-pub(super) fn intersection(
+pub(crate) fn intersection(
     state: &State,
     a: ObjectId,
     b: ObjectId,

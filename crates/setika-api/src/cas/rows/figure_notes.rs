@@ -247,6 +247,14 @@ pub(super) fn slider_of_curve_point(
     })
 }
 
+/// Det raden selv regnet ut, av objektene den eier (`owns`): ikke punktene den bygger på
+/// (`A` og `B` i `Skjæring(Linje(A, B), y = 1)`), som har verdi uansett.
+pub(super) fn results<'c>(c: &'c Construction, owns: &[u64]) -> Vec<&'c setika_geo::GeoObject> {
+    let owned: Vec<_> = owns.iter().filter_map(|id| c.get(setika_geo::ObjectId(*id))).collect();
+    let used = |id| owned.iter().any(|o| o.parents().contains(&id));
+    owned.iter().filter(|o| !used(o.id)).copied().collect()
+}
+
 /// `Skjæring(c, l)` der ingen av objektene raden eier, har verdi: raden får en merknad, og
 /// objektene står, så de får verdi når figuren dras. Møtes objektene ikke (sirkelen og linjen,
 /// parallelle linjer, kula og planet), er merknaden «Objektene skjærer ikke hverandre» (E34 (4);
@@ -261,45 +269,26 @@ pub(super) fn crossing_note(c: &Construction, full: &Expr, owns: &[u64]) -> Opti
     if !commands::named(name).any(|r| is_intersection(&r.op)) || owns.is_empty() {
         return None;
     }
-    let objects: Vec<_> = owns.iter().map(|id| c.get(setika_geo::ObjectId(*id))).collect();
+    let objects = results(c, owns);
     let empty = objects.iter().all(|o| {
-        o.is_some_and(|o| {
-            matches!(
-                o.kind,
-                ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Line3 | ObjectKind::Circle3
-            ) && !o.value.is_defined()
-        })
+        matches!(
+            o.kind,
+            ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Line3 | ObjectKind::Circle3
+        ) && !o.value.is_defined()
     });
     if !empty {
         return None;
     }
-    let coinciding = objects
-        .iter()
-        .flatten()
-        .all(|o| c.rests_on_coinciding(o.id) || on_equal_objects(c, o.parents()))
+    let coinciding = objects.iter().all(|o| c.rests_on_coinciding(o.id))
         || matches!(args.as_slice(), [a, b] if same_equation(a, b));
+    // Et nummer i et intervall sier ikke om grafene møtes utenfor det.
+    let in_range = args.len() > 2
+        && commands::named(name)
+            .any(|r| matches!(r.op, Op::Construction { tag: "GraphIntersection", .. }));
     match coinciding {
         true => Some(msg!("row.coincide")),
+        false if in_range => Some(msg!("row.noPoints", reason = msg!("geo.noPointsInSearch"))),
         false => Some(msg!("row.noCrossing")),
-    }
-}
-
-/// Står skjæringen på to like sirkler eller to like romobjekter (kuler)?
-/// [`Construction::rests_on_coinciding`] dekker linjer og plan (E160).
-fn on_equal_objects(c: &Construction, parents: &[setika_geo::ObjectId]) -> bool {
-    use setika_geo::GeoValue as V;
-    let &[a, b] = parents else { return false };
-    match (c.value(a), c.value(b)) {
-        (Some(V::Circle { center: p, radius: r }), Some(V::Circle { center: q, radius: s })) => {
-            // Radiene sammenlignes i forhold til radiusen, aldri til avstanden fra origo. Sentrene
-            // tåler i tillegg avrundingen i koordinatene sine, som er langt under en enhet.
-            let size = 1e-9 * (1.0 + r.abs().max(s.abs()));
-            let rounding =
-                16.0 * f64::EPSILON * p.x.abs().max(p.y.abs()).max(q.x.abs()).max(q.y.abs());
-            (r - s).abs() <= size && (p.x - q.x).abs().max((p.y - q.y).abs()) <= size + rounding
-        }
-        (Some(V::Space(a)), Some(V::Space(b))) => a == b,
-        _ => false,
     }
 }
 

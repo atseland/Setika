@@ -10,7 +10,7 @@ use super::figure_answer::{
 };
 use super::figure_notes::{
     crossing_note, existing_points, figure_message, figure_refusal, intersection_call,
-    left_as_written, slider_of_curve_point, used_sliders, wanted_sliders,
+    left_as_written, results, slider_of_curve_point, used_sliders, wanted_sliders,
 };
 use super::give_rows::new_points;
 use super::locals::{Locals, defines, fails_as_written, holding, is_number_value, unknown_command};
@@ -1042,10 +1042,9 @@ pub(super) fn pass(
                         // når grafen endres igjen, men sier hvorfor, som en figurrad (E34 (4)).
                         let emptied = unanswered
                             && !owns.is_empty()
-                            && owns.iter().all(|id| {
-                                c.get(ObjectId(*id))
-                                    .is_some_and(|o| !o.value.is_defined() && !c.is_pending(o.id))
-                            });
+                            && results(c, &owns)
+                                .iter()
+                                .all(|o| !o.value.is_defined() && !c.is_pending(o.id));
                         let filled = outcome.error.is_none()
                             && filled_in(saved, full, outcome.result.as_ref(), c);
                         // E157: punktene finnes fra før (`GrafSkjæring(f, g)` over): raden viser dem.

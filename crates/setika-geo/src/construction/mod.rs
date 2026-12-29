@@ -231,38 +231,34 @@ impl Construction {
         found.into_iter().map(|(_, id)| id).collect()
     }
 
-    /// Står objektet `id` på to objekter som faller sammen (like linjer, like plan, en linje i et
-    /// plan)? Da har en skjæring av dem ingen verdi fordi de har felles punkter overalt, ikke
-    /// fordi de ikke møtes (E160).
+    /// Står objektet `id` på to objekter som faller sammen (like linjer, sirkler eller plan, en linje
+    /// i et plan), enten de har navn eller er skrevet rett inn? Da har en skjæring av dem ingen verdi
+    /// fordi de har felles punkter overalt, ikke fordi de ikke møtes (E160).
     pub fn rests_on_coinciding(&self, id: ObjectId) -> bool {
-        use crate::SpaceValue as S;
-        use setika_space::{LineLine, LinePlane, PlanePlane};
         let Some(object) = self.get(id) else { return false };
-        let &[a, b] = object.parents() else { return false };
-        let (Some(a), Some(b)) = (self.value(a), self.value(b)) else { return false };
-        match (a, b) {
-            (GeoValue::Line(a), GeoValue::Line(b)) => {
-                let (a, b) = (a.linear(), b.linear());
-                let (Some(u), Some(v)) = (a.dir.unit(), b.dir.unit()) else { return false };
-                // Avstanden mellom linjene tåler avrundingen i koordinatene, ikke en toleranse
-                // som vokser med avstanden fra origo.
-                let size = |o: crate::geom::Point2| o.x.abs().max(o.y.abs());
-                let rounding = 16.0 * f64::EPSILON * size(a.origin).max(size(b.origin));
-                u.cross(v).abs() <= 1e-12 && u.cross(b.origin - a.origin).abs() <= 1e-9 + rounding
-            }
-            (GeoValue::Space(a), GeoValue::Space(b)) => match (a, b) {
-                (S::Plane(p), S::Plane(q)) => {
-                    matches!(setika_space::plane_plane(p, q), PlanePlane::Coincident)
-                }
-                (S::Line(l), S::Plane(p)) | (S::Plane(p), S::Line(l)) => {
-                    matches!(setika_space::line_plane(l, p), LinePlane::Contained)
-                }
-                (S::Line(l), S::Line(m)) => {
-                    matches!(setika_space::line_line(l, m), LineLine::Coincident)
-                }
+        let pair = |state: &State, parents: &[ObjectId]| match parents {
+            &[a, b] => match (state.get(a), state.get(b)) {
+                (Ok(a), Ok(b)) => coinciding(&a.value, &b.value),
                 _ => false,
             },
             _ => false,
+        };
+        match &object.definition {
+            crate::Definition::Inline(def) => crate::inline::plain(&self.state, def)
+                .is_some_and(|(scratch, plain)| pair(&scratch, &plain.object_parents())),
+            // I rommet står kallet som et uttrykk, med argumentene slik de er skrevet.
+            crate::Definition::Expression(e) => match e.assigned_value().unwrap_or(e) {
+                Expr::Call { args, .. } => match args.as_slice() {
+                    [Expr::Symbol(_), Expr::Symbol(_)] => pair(&self.state, object.parents()),
+                    [a, b] => {
+                        let value = |arg| crate::inline::argument_value(&self.state, arg);
+                        matches!((value(a), value(b)), (Some((_, a)), Some((_, b))) if coinciding(&a, &b))
+                    }
+                    _ => false,
+                },
+                _ => false,
+            },
+            _ => pair(&self.state, object.parents()),
         }
     }
 
@@ -469,6 +465,54 @@ fn command_head(text: &str) -> Option<&str> {
 
 mod drag;
 mod history;
+
+/// Har de to objektene felles punkter overalt? Se [`Construction::rests_on_coinciding`].
+fn coinciding(a: &GeoValue, b: &GeoValue) -> bool {
+    use crate::SpaceValue as S;
+    use setika_space::{LineLine, LinePlane, PlanePlane};
+    // Avrundingen i koordinatene, ikke en toleranse som vokser med avstanden fra origo.
+    let rounding = |p: crate::geom::Point2, q: crate::geom::Point2| {
+        let size = |o: crate::geom::Point2| o.x.abs().max(o.y.abs());
+        16.0 * f64::EPSILON * size(p).max(size(q))
+    };
+    // En sirkel skrevet som likning (`x^2 + y^2 = 4`).
+    let circle = |v: &GeoValue| match v {
+        GeoValue::Circle { center, radius } => Some((*center, *radius)),
+        GeoValue::Conic(k) if k.kind() == crate::ConicType::Circle => match k.shape {
+            crate::ConicShape::Ellipse { center, a, .. } => Some((center, a)),
+            _ => None,
+        },
+        _ => None,
+    };
+    if let (Some((p, r)), Some((q, s))) = (circle(a), circle(b)) {
+        // Radiene sammenlignes i forhold til radiusen, aldri til avstanden fra origo.
+        let size = 1e-9 * (1.0 + r.abs().max(s.abs()));
+        return (r - s).abs() <= size
+            && (p.x - q.x).abs().max((p.y - q.y).abs()) <= size + rounding(p, q);
+    }
+    match (a, b) {
+        (GeoValue::Line(a), GeoValue::Line(b)) => {
+            let (a, b) = (a.linear(), b.linear());
+            let (Some(u), Some(v)) = (a.dir.unit(), b.dir.unit()) else { return false };
+            u.cross(v).abs() <= 1e-12
+                && u.cross(b.origin - a.origin).abs() <= 1e-9 + rounding(a.origin, b.origin)
+        }
+        (GeoValue::Space(a), GeoValue::Space(b)) => match (a, b) {
+            (S::Plane(p), S::Plane(q)) => {
+                matches!(setika_space::plane_plane(p, q), PlanePlane::Coincident)
+            }
+            (S::Line(l), S::Plane(p)) | (S::Plane(p), S::Line(l)) => {
+                matches!(setika_space::line_plane(l, p), LinePlane::Contained)
+            }
+            (S::Line(l), S::Line(m)) => {
+                matches!(setika_space::line_line(l, m), LineLine::Coincident)
+            }
+            (a, b) => a == b,
+        },
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod panic_tests;
 
