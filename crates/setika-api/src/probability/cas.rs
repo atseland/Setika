@@ -360,11 +360,16 @@ pub(crate) fn computed_in_answer(answer: &Expr, c: &Construction) -> Option<Resu
             Expr::List(items) => {
                 items.into_iter().map(|i| reduced(i, c)).collect::<Result<_, _>>().map(Expr::List)
             }
-            // Med flere siffer enn et flyttall har, regnes det eksakt, så `1 - p` ikke blir 0.
-            e if long_decimal(&e)
-                && let Some(n) = setika_cas::simplify(&e).ok().and_then(|n| plain_number(&n)) =>
-            {
-                Ok(n)
+            // Med flere siffer enn et flyttall har, regnes det eksakt, så `1 - p` ikke blir 0. Går
+            // ikke det, er flyttallet ikke noe svar: der er sannsynligheten nøyaktig 1.
+            e if long_decimal(&e) => {
+                let n = setika_cas::simplify(&e).map_err(|e| e.message())?;
+                let finite = setika_expr::eval_f64(&n, &setika_expr::EmptyEnv);
+                match plain_number(&n) {
+                    Some(number) => Ok(number),
+                    None if finite.is_ok_and(f64::is_finite) => Err(msg!("cas.unreliableDecimal")),
+                    None => Ok(n),
+                }
             }
             e if is_constant(&e)
                 && let Some(n) = eval(&e, c).ok().and_then(full_number) =>

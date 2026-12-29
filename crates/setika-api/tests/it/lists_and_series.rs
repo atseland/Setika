@@ -1,6 +1,8 @@
 //! Lister, rekker, følger og fordelinger gir det samme svaret uansett hvordan uttrykket kommer inn:
 //! skrevet rett inn, som funksjon ved navn, som regning med en liste eller som raden over.
 
+use std::time::Duration;
+
 use setika_api::{CasMode, CasResult, ResultSign, Session};
 
 /// Svaret i den siste raden, med `≈` foran når det er avrundet, eller feilkoden.
@@ -157,6 +159,10 @@ fn a_probability_close_to_one_is_not_one() {
         let answer = last(rows);
         assert_eq!(answer, "≈ 1.13*10^-19");
     }
+    // Uten tid til å regne med alle sifrene er svaret en feil, ikke flyttallet 1.
+    let hurried =
+        setika_cas::with_time_limit(Duration::ZERO, || last(&["sqrt(Normalfordeling(0, 1, 9))"]));
+    assert_eq!(hurried, "cas.tooLarge");
 }
 
 #[test]
