@@ -876,6 +876,19 @@ fn is_vertical_line(value: &Expr) -> bool {
     }
 }
 
+/// Konstruksjonene som lager et kjeglesnitt.
+const CONICS: [&str; 9] = [
+    "CircleCenterPoint",
+    "CircleCenterRadius",
+    "CircleThreePoints",
+    "EllipsePoint",
+    "EllipseRadius",
+    "HyperbolaPoint",
+    "HyperbolaRadius",
+    "ParabolaFocus",
+    "ConicFivePoints",
+];
+
 /// Et kall til en konstruksjon på et kjeglesnitt i figuren, med et navn motoren også bruker om
 /// en funksjon: `Asymptote(h)` for en hyperbel tegnes som `Akse(h)` (E138 (a)), og likeså når
 /// kjeglesnittet er skrevet i kallet (`Asymptote(x^2/4 - y^2/5 = 1)`). `Asymptote(f)` og
@@ -887,14 +900,13 @@ pub(super) fn of_a_conic(call: &Expr, c: &Construction) -> bool {
             c.find(s).and_then(|id| c.get(id)).is_some_and(|o| o.kind == ObjectKind::Conic)
         }
         Some(Expr::Equation { lhs, rhs }) => {
-            let solved = |y: &Expr, f: &Expr| matches!(y, Expr::Symbol(s) if s == "y") && !f.mentions("y");
+            let solved =
+                |y: &Expr, f: &Expr| matches!(y, Expr::Symbol(s) if s == "y") && !f.mentions("y");
             let has = |n| lhs.mentions(n) || rhs.mentions(n);
             has("x") && has("y") && !solved(lhs, rhs) && !solved(rhs, lhs)
         }
-        Some(Expr::Call { name, .. }) => commands::named(name).any(|r| {
-            matches!(r.op, Op::Construction { tag, .. }
-                if ["Ellipse", "Hyperbola", "Parabola", "Conic", "Circle"].iter().any(|t| tag.starts_with(t)))
-        }),
+        Some(Expr::Call { name, .. }) => commands::named(name)
+            .any(|r| matches!(r.op, Op::Construction { tag, .. } if CONICS.contains(&tag))),
         _ => false,
     };
     conic
