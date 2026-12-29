@@ -74,6 +74,7 @@ mod missing_commands;
 mod numbers;
 mod object_edits;
 mod ode;
+mod parameter_lines;
 mod periodic_k;
 mod piecewise_commands;
 mod piecewise_everywhere;

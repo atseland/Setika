@@ -1039,7 +1039,8 @@ pub(super) fn may_draw(
                 && (free.contains("y")
                     || free.contains("z")
                     || (space && free.contains("x"))
-                    || is_vertical_line(value))
+                    || is_vertical_line(value)
+                    || super::parameter_line::waits(&expr))
         }
         // Punktene på en graf tegnes i planet; i 3D tegnes ikke grafen av en tallfunksjon heller.
         Expr::Call { name, .. } if space && graph_points(name) => false,

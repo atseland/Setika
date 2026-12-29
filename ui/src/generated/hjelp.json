@@ -19836,6 +19836,38 @@
               "note": null
             }
           }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "l: (x, y) = (1, 2) + t*[1, 3]",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "l: y = 3 x - 1",
+                  "sign": "→",
+                  "text": "l: y = 3*x - 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "m: {x = 1 - t, y = 2 + t}",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "m: y = 3 - x",
+                  "sign": "→",
+                  "text": "m: y = 3 - x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
         ]
       ],
       "commands": [
@@ -20050,6 +20082,85 @@
                   "latex": "l = (1, 0, 0) + t [0, 1, 0]",
                   "sign": "→",
                   "text": "l = (1, 0, 0) + t·[0, 1, 0]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "m: (x, y, z) = (1, 2, 3) + t*[1, 3, 1]",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "m = (1, 2, 3) + t [1, 3, 1]",
+                  "sign": "→",
+                  "text": "m = (1, 2, 3) + t·[1, 3, 1]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "n: {x = 1 + s, y = 2 - s, z = 3}",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "n = (1, 2, 3) + s [1, {-1}, 0]",
+                  "sign": "→",
+                  "text": "n = (1, 2, 3) + s·[1, -1, 0]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Skjæring(m, n)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "E = (1, 2, 3)",
+                  "sign": "→",
+                  "text": "E = (1, 2, 3)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vinkel(m, z = 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\alpha \\approx 17.548^{\\circ}",
+                  "sign": "→",
+                  "text": "α ≈ 17.548°"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Bytt(m; t = 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "(x, y, z) = (3, 8, 5)",
+                  "sign": "→",
+                  "text": "(x, y, z) = (3, 8, 5)"
                 }
               ],
               "error": null,

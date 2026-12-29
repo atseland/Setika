@@ -396,7 +396,8 @@ Orkestratorens valg:
     2. **Brukerens valg:** `a = 3` på en rad etter `a = 5` (navnet er definert over) nektes:
        teksten blir stående, men raden gir ikke svar, definerer ingenting, tegnes ikke og har
        ikke lappen «Likning». Meldingen forklarer at et navn bare kan defineres ett sted, og at
-       eleven må bruke et annet navn (`cas.nameTaken`). Raden har to knapper: «Gå til rad n» og
+       eleven må bruke et annet navn (`cas.nameTaken`). `a: 3` og `l: (1, 2) + t*[1, 1]` nektes på
+       samme måte (agentens forslag). Raden har to knapper: «Gå til rad n» og
        «Sjekk i stedet om a = 3» (ordlyden er brukerens valg), som gjør raden om til `a == 3`.
     3. **Orkestratorens tolkning:** `=` svarer aldri sann/usann. Også rader som `2a = 10` med a
        definert over og `1/3 + 1/4 = 7/12` nektes, med meldingen

@@ -44,6 +44,15 @@ A + 2 [1, 1]
 → C = (3, 4)
 ```
 
+En linje kan skrives som parameterframstilling, med punktet og retningsvektoren i én likning eller én likning for hver koordinat. Svaret er likningen til linjen:
+
+```cas
+l: (x, y) = (1, 2) + t*[1, 3]
+→ l: y = 3*x - 1
+m: {x = 1 - t, y = 2 + t}
+→ m: y = 3 - x
+```
+
 Du kan ikke trekke et punkt fra et annet eller gange et punkt med et tall. Se [Regn med punkter og vektorer](punkt-og-vektor.md).
 
 Vektorene tegnes i **Grafikk**. Verktøyene står i [Verktøyene i Vektor](verktoy-vektor.md).

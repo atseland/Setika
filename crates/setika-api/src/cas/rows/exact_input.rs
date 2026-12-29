@@ -4,7 +4,9 @@
 //! Eier regelen om at et mål bare er med når det er eksakt.
 
 use super::figure_answer::{angle_in_unit, exactly, measured_angle, name_value};
-use super::measure::{exact_measure, found_numerically, in_written_form};
+use super::measure::{
+    exact_measure, found_numerically, in_written_form, space_form, vector_between,
+};
 use crate::cas::engine::SymbolicCas;
 use setika_expr::commands::{self, MeasureOp, Op};
 use setika_expr::{EmptyEnv, Expr, eval_f64};
@@ -82,10 +84,37 @@ impl<L> Exact<'_, L> {
         if args.iter().any(searched) {
             return None;
         }
+        if let Some(coordinate) = self.coordinate(name, args) {
+            return Some(coordinate);
+        }
         let form = exact_measure(name, args, self.c)?;
         let value = in_written_form(&form, exactly(&form, &SymbolicCas::default())?)?;
         let angle = commands::named(name).any(|r| r.op == Op::Measure(MeasureOp::Angle));
         Some(if angle { angle_in_unit(self.c, value) } else { value })
+    }
+
+    /// `x(P)`, `y(P)` eller `z(P)` av et punkt eller en vektor med eksakt form.
+    fn coordinate(&self, name: &str, args: &[Expr]) -> Option<Expr> {
+        let index = ["x", "y", "z"].iter().position(|n| *n == name)?;
+        let [arg] = args else { return None };
+        let named = match arg {
+            Expr::Symbol(name) => self.c.find(name).and_then(|id| self.c.get(id)),
+            _ => None,
+        };
+        let written = match named {
+            Some(o) if matches!(o.kind, ObjectKind::Point | ObjectKind::Vector) => {
+                match name_value(self.c, o)? {
+                    (value, false) => value,
+                    _ => return None,
+                }
+            }
+            _ => vector_between(space_form(self.c, arg, 8)?),
+        };
+        let item = match &written {
+            Expr::Tuple(items) => items.get(index),
+            other => other.vector_items()?.get(index),
+        }?;
+        exact_input(self.c, item)
     }
 }
 

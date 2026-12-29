@@ -5,6 +5,7 @@ use super::figure_notes::left_as_written;
 use super::locals::Locals;
 use super::measure::{exact_form, from_decimals, measured};
 use super::object_rows::value_of;
+use super::parameter_line::ParameterLine;
 use super::reading::{UNKNOWNS, known_name};
 use super::row::Row;
 use super::run::Outcome;
@@ -49,6 +50,7 @@ pub(super) fn figure_error(code: &str, full: &Expr, c: &Construction) -> bool {
 pub(super) fn builds_figure(
     saved: &Row,
     full: &Expr,
+    line: Option<&ParameterLine>,
     outcome: &Outcome,
     c: &Construction,
     locals: &Locals,
@@ -66,7 +68,7 @@ pub(super) fn builds_figure(
         // en vektor med en ukjent (`[1, t]`) er svaret sitt, som punktet `(1, t)`.
         None if left_as_written(outcome.result.as_ref(), full)
             && full.assigned_value().unwrap_or(full).vector_items().is_none()
-            && !written_as_parameter_line(saved, outcome)
+            && !written_as_parameter_line(line, outcome)
             && match saved.object(c) {
                 Some(object) => !object.value.is_defined(),
                 None => !sliders.is_empty(),
@@ -1231,20 +1233,22 @@ pub(super) fn answered_by_cas(saved: &Row, full: &Expr, c: &Construction) -> boo
     matches!(value_of(full, name).unwrap_or(full), Expr::Call { name, .. } if drawn_by_cas(name))
 }
 
-/// E98: en linje skrevet som punkt pluss parameter ganger retning (`l: (1, 0, 0) + t*[1, a, 0]`)
-/// gjøres om til `Linje(…)` før den regnes (`rows/parse.rs`). Med bare tall lager figuren linjen, og
-/// raden viser den i formen eleven skrev (`cas/names.rs`). Med en ukjent i punktet eller retningen
-/// blir det ingen figur, og svaret ville stått som kallet: da vises `P + t·v` med parameteren eleven
-/// skrev. Det radene under regner med (`result`), er fortsatt linjen.
+/// E98, D402: en parameterframstilling (`l: (1, 0, 0) + t*[1, a, 0]`) gjøres om til `Linje(…)` før
+/// den regnes (`rows/parameter_line.rs`). Med bare tall lager figuren linjen, og raden viser den med
+/// parameteren (`cas/names.rs`). Med en ukjent i punktet eller retningen blir det ingen figur, og
+/// svaret ville stått som kallet: da vises `P + t·v` med parameteren eleven skrev. Det radene under
+/// regner med (`result`), er fortsatt linjen.
 pub(super) fn parameter_line_answer(
     saved: &Row,
+    line: Option<&ParameterLine>,
     mut outcome: Outcome,
     c: &Construction,
 ) -> Outcome {
     if outcome.error.is_some() || saved.object(c).is_some() {
         return outcome;
     }
-    let Some(form) = outcome.result.as_ref().and_then(|r| parameter_form(&saved.input, r)) else {
+    let Some(form) = line.zip(outcome.result.as_ref()).and_then(|(l, r)| parameter_form(l, r))
+    else {
         return outcome;
     };
     let sign = outcome.lines.first().map_or(ResultSign::Gives, |l| l.sign);
@@ -1255,43 +1259,32 @@ pub(super) fn parameter_line_answer(
     outcome
 }
 
-/// Er svaret en linje eleven skrev som `P + t·v`? Den står med det ukjente tallet, som skrevet.
-pub(super) fn written_as_parameter_line(saved: &Row, outcome: &Outcome) -> bool {
-    outcome.result.as_ref().is_some_and(|r| parameter_form(&saved.input, r).is_some())
+/// Er svaret en linje eleven skrev som parameterframstilling? Den står med det ukjente tallet, som
+/// skrevet.
+pub(super) fn written_as_parameter_line(line: Option<&ParameterLine>, outcome: &Outcome) -> bool {
+    line.zip(outcome.result.as_ref()).is_some_and(|(l, r)| parameter_form(l, r).is_some())
 }
 
-/// `P + t·v` for svaret `Linje(P, v)` (eller `l = Linje(P, v)`) når raden er skrevet som punkt
-/// pluss parameter ganger retning; `t` er parameteren eleven skrev. Teksten skrives som linjene i
-/// figuren (`render/space.rs`, `l = (1, 0, 0) + t·[1, 2, 0]`). `None` ellers, også når eleven skrev
-/// `Linje(…)` selv.
-fn parameter_form(input: &str, answer: &Expr) -> Option<ValueDto> {
+/// `P + t·v` for svaret `Linje(P, v)` (eller `l = Linje(P, v)`), med parameteren eleven skrev.
+/// Teksten skrives som linjene i figuren (`render/space.rs`, `l = (1, 0, 0) + t·[1, 2, 0]`).
+/// `None` ellers, også i planet, der linjen går gjennom to punkter.
+fn parameter_form(line: &ParameterLine, answer: &Expr) -> Option<ValueDto> {
     use setika_expr::BinaryOp::{Add, Mul};
     use setika_expr::commands::{Op, SpaceOp};
-    fn split(e: &Expr) -> Option<(Option<&str>, &Expr)> {
-        match e {
-            Expr::Assign { name, params: None, pieces } => match pieces.as_slice() {
-                [piece] if piece.condition.is_none() => Some((Some(name.as_str()), &piece.value)),
-                _ => None,
-            },
-            Expr::Assign { .. } => None,
-            other => Some((None, other)),
-        }
-    }
-    let written = setika_expr::parse(input).ok()?;
-    let (_, Expr::Binary { op: Add, lhs, rhs }) = split(&written)? else { return None };
-    let parameter = [lhs, rhs].into_iter().find_map(|side| match &**side {
-        Expr::Binary { op: Mul, lhs: a, rhs: b } => match (&**a, &**b) {
-            (Expr::Symbol(t), v) | (v, Expr::Symbol(t)) if v.vector_items().is_some() => Some(t),
-            _ => None,
+    let (name, call) = match answer {
+        Expr::Assign { name, params: None, pieces } => match pieces.as_slice() {
+            [piece] if piece.condition.is_none() => (Some(name), &piece.value),
+            _ => return None,
         },
-        _ => None,
-    })?;
-    let (name, Expr::Call { name: called, args }) = split(answer)? else { return None };
+        other => (None, other),
+    };
+    let Expr::Call { name: called, args } = call else { return None };
     let [point, direction] = args.as_slice() else { return None };
-    let line = commands::named(called).any(|r| r.op == Op::Space(SpaceOp::Line));
-    if !line || direction.vector_items().is_none() {
+    let line_call = commands::named(called).any(|r| r.op == Op::Space(SpaceOp::Line));
+    if !line_call || direction.vector_items().is_none() {
         return None;
     }
+    let parameter = &line.parameter;
     let step = Expr::binary(Mul, Expr::symbol(parameter.clone()), direction.clone());
     let form = Expr::binary(Add, point.clone(), step);
     let form = match name {
@@ -1310,35 +1303,30 @@ fn parameter_form(input: &str, answer: &Expr) -> Option<ValueDto> {
 mod tests {
     use super::*;
 
-    fn form(input: &str, answer: &str) -> Option<String> {
+    fn form(parameter: &str, answer: &str) -> Option<String> {
         let answer = setika_expr::parse(answer).expect("svaret kan leses");
-        parameter_form(input, &answer).map(|v| v.text)
+        let line =
+            ParameterLine { line: answer.clone(), parameter: parameter.to_owned(), equation: None };
+        parameter_form(&line, &answer).map(|v| v.text)
     }
 
     #[test]
     fn a_parameter_line_with_unknowns_is_shown_as_written() {
-        let written = "l: (1, 0, 0) + t*[1, a, 0]";
         assert_eq!(
-            form(written, "l = Linje((1, 0, 0), [1, a, 0])").as_deref(),
+            form("t", "l = Linje((1, 0, 0), [1, a, 0])").as_deref(),
             Some("l = (1, 0, 0) + t·[1, a, 0]")
         );
-        // Parameteren eleven skrev, også bak vektoren, og uten navn.
+        // Parameteren eleven skrev, og uten navn.
         assert_eq!(
-            form("(1, b, 0) + [1, 2, 0]*s", "Linje((1, b, 0), [1, 2, 0])").as_deref(),
+            form("s", "Linje((1, b, 0), [1, 2, 0])").as_deref(),
             Some("(1, b, 0) + s·[1, 2, 0]")
-        );
-        assert_eq!(
-            form("l := (a, 0, 1) + k*[1, 1, 1]", "l = Linje((a, 0, 1), [1, 1, 1])").as_deref(),
-            Some("l = (a, 0, 1) + k·[1, 1, 1]")
         );
     }
 
     #[test]
     fn other_rows_keep_their_answer() {
-        // `Linje(…)` skrevet av eleven står som skrevet.
-        assert_eq!(form("l: Linje((1, 0, 0), [1, a, 0])", "l = Linje((1, 0, 0), [1, a, 0])"), None);
-        // I planet er svaret en likning, og et punkt pluss en vektor er et punkt.
-        assert_eq!(form("l: (1, 0) + t*[1, a]", "l: y = a*x - a"), None);
-        assert_eq!(form("(1, 0, 0) + [1, a, 0]", "(2, a, 0)"), None);
+        // I planet er svaret en likning, eller linjen gjennom to punkter.
+        assert_eq!(form("t", "l: y = a*x - a"), None);
+        assert_eq!(form("t", "Linje((1, 0), (2, a))"), None);
     }
 }

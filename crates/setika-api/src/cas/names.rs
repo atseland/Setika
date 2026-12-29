@@ -30,6 +30,7 @@ use crate::cas::parts;
 use crate::cas::point_answer::{PointAnswer, Told};
 use crate::cas::points::{self, Found};
 
+use crate::cas::rows::parameter_line;
 use crate::cas::rows::{self, Above, Groups, Locals, Row, Start, follows_text};
 use crate::render::{labels, space};
 use crate::{CasMode, CasRowDto, ResultLine, ResultSign, ValueDto, object, result};
@@ -382,8 +383,8 @@ fn exact_value(
         .or_else(|| rows::plane_exact_value(c, o, cas).map(|value| (value, None)))
 }
 
-/// En linje skrevet som punkt pluss parameter ganger retning (`l := (1, 2, 3) + t*[1, 1, 1]`), som
-/// raden gjør om til `Linje(…)` (`rows/parse.rs`). Et `Linje(P, v)` eleven skrev selv, står som skrevet.
+/// En linje skrevet som parameterframstilling (`l := (1, 2, 3) + t*[1, 1, 1]`), som raden gjør om
+/// til `Linje(…)` (`rows/parameter_line.rs`). Et `Linje(P, v)` eleven skrev selv, står som skrevet.
 fn written_as_parameter_line(input: &str, main: &GeoObject) -> bool {
     fn calls(e: &Expr) -> bool {
         use setika_expr::commands::{self, Op, SpaceOp};
@@ -397,7 +398,7 @@ fn written_as_parameter_line(input: &str, main: &GeoObject) -> bool {
                 Expr::Assign { params: None, pieces, .. } if pieces.len() == 1 => &pieces[0].value,
                 other => other,
             };
-            matches!(value, Expr::Binary { op: setika_expr::BinaryOp::Add, .. }) && !calls(value)
+            parameter_line::is_form(value) && !calls(value)
         })
 }
 
@@ -406,8 +407,8 @@ fn written_as_parameter_line(input: &str, main: &GeoObject) -> bool {
 fn with_parameter(value: ValueDto, input: &str, c: &Construction) -> ValueDto {
     let written = setika_expr::parse(input).ok().and_then(|e| {
         let free = match &e {
-            Expr::Assign { pieces, .. } => pieces.first()?.value.free_symbols(),
-            other => other.free_symbols(),
+            Expr::Assign { pieces, .. } => parameter_line::symbols_right(&pieces.first()?.value),
+            other => parameter_line::symbols_right(other),
         };
         let mut unknown = free.into_iter().filter(|s| c.find(s).is_none());
         match (unknown.next(), unknown.next()) {

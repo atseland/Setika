@@ -477,7 +477,7 @@ pub(super) fn refusal(
     statement: &Option<Statement>,
     outcome: &Outcome,
 ) -> Option<Message> {
-    if !is_single_equation(saved, expr) {
+    if !is_single_equation(saved, expr) && !labels(saved, statement) {
         return None;
     }
     // Navnet er tatt uansett svar, også når regningen feilet: `c = Sirkel(…)` der `c` er en side i
@@ -508,6 +508,15 @@ pub(super) fn single_equation(text: &str, mode: CasMode, expr: &Expr) -> bool {
         && matches!(equality_in(text, mode), Some(TopEquality::Single(_)))
 }
 
+/// Er raden skrevet `a: …` med navnet foran? Det gir navnet, som `a = …`, så med `a` definert over er
+/// den nektet på samme måte.
+fn labels(saved: &Row, statement: &Option<Statement>) -> bool {
+    statement.as_ref().is_some_and(|s| {
+        let rest = saved.input.trim_start().strip_prefix(s.name.as_str());
+        rest.is_some_and(|rest| rest.trim_start().starts_with(':'))
+    })
+}
+
 fn taken_message(s: &Statement) -> Message {
     msg!("cas.nameTaken", name = s.name.clone(), row = s.row)
 }
@@ -521,7 +530,7 @@ pub(super) fn name_taken(
     statement: &Option<Statement>,
 ) -> Option<Message> {
     let s = statement.as_ref().filter(|s| !s.function)?;
-    is_single_equation(saved, expr).then(|| taken_message(s))
+    (is_single_equation(saved, expr) || labels(saved, statement)).then(|| taken_message(s))
 }
 
 /// Er `value` et tall eller et uttrykk i tall? Bare da gir `a = value` mening som likning. Punkter,

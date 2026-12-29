@@ -95,6 +95,32 @@ const FIGURES: &[Case] = &[
         &[(1, "c := Sirkel((0, 0), r)")],
         &["Omkrets(c)", "Radius(c)"],
     ),
+    // En linje skrevet som parameterframstilling (D402), også når parameteren blir definert.
+    case(
+        Plane,
+        &[
+            "a := 1",
+            "l: {x = a + t, y = 2 + 3t}",
+            "Skjæring(l, y = 0)",
+            "Bytt(l; t = 2)",
+            "Stigning(l)",
+        ],
+        &[
+            (2, "l: X = (1, 2) + s*[1, a]"),
+            (1, "t := 1/3"),
+            (1, "s := 2"),
+            (2, "l: (x, y) = (t^2, t)"),
+            (1, "b := 1"),
+            (2, "l: (x, y) = (1, 2) + t*[k, 1]"),
+        ],
+        &["l", "Avstand((0, 0), l)", "Løs(l; y)"],
+    ),
+    case(
+        Plane,
+        &["A := (1, 2)", "v := [1, 3]", "l: X = A + t*v", "Avstand((0, 0), l)"],
+        &[(2, "w := [1, 3]"), (1, "B := (1, 2)"), (2, "t := 2"), (1, "X := (1, 2)")],
+        &["Skjæring(l, y = 0)"],
+    ),
     // En målt vinkel går eksakt inn i dreiningen også etter at punktene er skrevet om.
     case(
         Plane,
@@ -234,6 +260,27 @@ const IN_SPACE: &[Case] = &[
             (2, "l := Skjæring(x + y + z = 1, x - y = 0)"),
         ],
         &["Avstand((0, 0, 0), l)", "Linje(A, (1, 1, 1))"],
+    ),
+    // Parameterframstillinger (D402): navnene i dem, og en parameter som blir definert.
+    case(
+        Space,
+        &[
+            "A := (1, 2, 3)",
+            "l: X = A + t*[1, 3, 1]",
+            "m: {x = 1 + s, y = 2 - s, z = 3}",
+            "Skjæring(l, m)",
+            "Bytt(l; t = 2)",
+            "Avstand((0, 0, 0), l)",
+        ],
+        &[
+            (1, "A := (1/3, 2, 3)"),
+            (1, "t := 2"),
+            (1, "A := (0, 0, 0)"),
+            (1, "A := (k, 0, 0)"),
+            (2, "l: (x, y, z) = (1, 2, 3) + s*[1, 1, 0] + t*[0, 0, 1]"),
+            (2, "l: {x = 1 + r, y = r, z = 0.5}"),
+        ],
+        &["l", "Linje((0, 0, 0), l)", "Vinkel(l, z = 0)"],
     ),
     case(
         Space,
