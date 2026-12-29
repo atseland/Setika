@@ -479,13 +479,13 @@ siden krasjer.
   ([eksamensmodus.md](eksamensmodus.md)).
 - **Safari på Mac tar ⌘O selv** og gir aldri tasten til siden (⌘S, ⌘E og ⌘P kommer fram). Menyen viser derfor ikke ⌘O der; Åpne i menyen virker. Prøvd for hånd i Safari 27.2 (2026-12-28): lagring med ⌘S og «Ble filen lagret?», spørsmålet om ulagrede endringer før Åpne, og Safaris filvelger, som bare lar eleven velge filer appen leser. Kjøringene i ekte Firefox og Safari står i «Ekte Safari og Firefox» i [TESTING.md](TESTING.md).
 
-## Målinger (2026-12-13)
+## Målinger (2026-12-13, størrelsene 2026-12-29)
 
 | | |
 |---|---|
-| `engine/setika_web_bg.wasm` | 12,1 MB (4,3 MB med gzip -9) |
+| `engine/setika_web_bg.wasm` | 18,0 MB (6,3 MB med gzip -9) |
 | `engine/setika_web.js` (lim fra wasm-bindgen) | 16 kB |
-| Hele `dist-web/` | 85 MB, av det Pyodide 58 MB (lastes bare når Python åpnes) |
+| Hele `dist-web/` | 91 MB, av det Pyodide 54 MB (lastes bare når Python åpnes) |
 | Bygging av motoren (`--profile web`, LTO, varm cache) | ca. 35–50 s |
 | Første CAS-svar (`Løs(x^2-2=0)`) fra siden åpnes | 139–164 ms (lokal server, headless Chromium, ny nettleser hver gang) |
 | Vanlig CAS-rad etterpå | 1–15 ms |
