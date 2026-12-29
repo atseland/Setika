@@ -282,3 +282,26 @@ fn view_box_clipping() {
     // Bare et hjørne.
     assert!(view.clip_plane(&plane(1.0, 1.0, 1.0, 3.0)).is_empty());
 }
+
+/// Hjørner med avrundede koordinater ligger i planet de er avrundet fra, men et hjørne som er flyttet
+/// mer enn avrundingen, gjør ikke det. Kryssende sider og hjørner på en linje har også et plan.
+#[test]
+fn corners_share_a_plane_within_their_rounding() {
+    let corners = |z: [f64; 4]| {
+        [v(0.0, 0.0, z[0]), v(1.0, 0.0, z[1]), v(1.0, 1.0, z[2]), v(0.0, 1.0, z[3])].to_vec()
+    };
+    let flat = |z| in_one_plane(&corners(z)).is_some();
+    assert!(flat([0.0, 0.333, 0.667, 0.333]) && flat([0.0, 0.33, 0.67, 0.33]));
+    assert!(flat([0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0 / 3.0]));
+    assert!(!flat([0.0, 0.333, 0.67, 0.333]) && !flat([0.0, 0.0, 1.0, 0.0]));
+    assert!(!flat([0.0, 1.0 / 3.0, 0.667, 1.0 / 3.0]));
+    let mut crossing = corners([0.0, 0.0, 0.0, 0.0]);
+    crossing.swap(1, 2);
+    assert!(in_one_plane(&crossing).is_some());
+    let line: Vec<Vec3> = (0..4).map(|i| v(f64::from(i), 0.0, 1.0)).collect();
+    assert!(in_one_plane(&line).is_some());
+    // Avstandene mellom hjørnene er de samme i planet.
+    let flat = in_one_plane(&corners([0.0, 1.0, 2.0, 1.0])).unwrap();
+    let [p, q] = [flat[0], flat[1]];
+    close((p[0] - q[0]).hypot(p[1] - q[1]), 2f64.sqrt(), 1e-12);
+}

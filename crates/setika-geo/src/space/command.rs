@@ -565,6 +565,10 @@ fn upward(normal: Vec3) -> Vec3 {
 fn prism_or_pyramid(a: &Args<'_>, tys: &[Ty], pyramid: bool) -> Option<Polyhedron> {
     let last = tys.len() - 1;
     let base = if tys[0] == Ty::Polygon { value::polygon(a.object(0)?)? } else { a.points(last)? };
+    // Uten en grunnflate med areal har legemet ikke noe volum.
+    if super::corners::corner_fault(&base).is_some() {
+        return None;
+    }
     let built: Result<Polyhedron, SpaceError> = if tys[last] == Ty::Number {
         let height = a.number(last)?;
         let normal = upward(Polygon3::new(base.clone()).ok()?.plane().ok()?.unit_normal());

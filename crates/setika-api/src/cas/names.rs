@@ -455,6 +455,8 @@ fn shown_by<'c>(
                 !matches!(main.kind, ObjectKind::Polygon) && o.kind != ObjectKind::Polygon
             }
         })
+        // En mangekant i rommet viser arealet, og har ikke noe når sidene krysser.
+        .filter(|o| o.kind != ObjectKind::Polygon3 || measured_number(o).is_some())
         .collect()
 }
 
@@ -1164,9 +1166,7 @@ fn measured_number(o: &GeoObject) -> Option<f64> {
         V::Arc(a) => Some(if a.sector { a.area() } else { a.length() }),
         V::Polygon(points) => setika_geo::geom::polygon_area(points),
         V::Space(S::Segment { a, b }) => Some(a.distance(*b)),
-        V::Space(S::Polygon(points)) => {
-            setika_space::Polygon3::new(points.clone()).ok().map(|p| p.area())
-        }
+        V::Space(S::Polygon(points)) => setika_geo::space_polygon_area(points),
         V::Space(S::Solid(s)) => Some(s.volume()),
         _ => None,
     }

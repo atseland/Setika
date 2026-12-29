@@ -1,9 +1,10 @@
 //! Utregningen av én rad mot motoren (`run`) og svaret den gir (`Outcome`), med sann/usann, følger og
 //! definisjoner. Eier ikke gjennomgangen av alle radene (`compute`) og ikke målingene mot figuren (`measure`).
 
+use super::corners::measured_fault;
 use super::measure::{
-    asks_area_of_crossing_polygon, bare_r_squared, distribution_lines, exact_points_inserted,
-    measured_from, measures_solutions, regression_asked, wrong_list_arity,
+    bare_r_squared, distribution_lines, exact_points_inserted, measured_from, measures_solutions,
+    regression_asked, wrong_list_arity,
 };
 use super::references::{MAX_NODES, rewrite, size};
 use crate::cas::engine::{self, shown};
@@ -502,8 +503,8 @@ fn run_rounded(
         let read = readable(&expr);
         return ok(&read, shown(&read), expr);
     }
-    if asks_area_of_crossing_polygon(&expr, c, definitions) {
-        return Outcome::failed(msg!("geo.polygonCrosses"));
+    if let Some(message) = measured_fault(&expr, c, definitions) {
+        return Outcome::failed(message);
     }
     if let Some(name) = measures_solutions(&expr, c, definitions) {
         return Outcome::failed(msg!("cas.coordinateOfSolutions", name = name));

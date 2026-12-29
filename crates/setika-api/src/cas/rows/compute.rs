@@ -2,6 +2,7 @@
 //! sannsynlighetspanelet. Gjenbruk av forrige gjennomgang ligger i `reuse`, hukommelsen i `memo`.
 
 use super::carried::{self, Carried};
+use super::corners::undefined_figure;
 use super::curve_points::{Seen, tangent_at_point};
 use super::figure_answer::{
     FIGURE_ERRORS, answered_by_cas, builds_figure, conic_answer, defines_by_cases, figure_error,
@@ -1083,7 +1084,8 @@ pub(super) fn pass(
                         // Skjæringene får sin merknad under (`crossing_note`).
                         let empty_note = match emptied {
                             true => refused.clone().or_else(|| {
-                                (!intersection_call(full)).then(|| msg!("cas.undefined"))
+                                (!intersection_call(full))
+                                    .then(|| undefined_figure(full, c, &sequential))
                             }),
                             false => None,
                         };

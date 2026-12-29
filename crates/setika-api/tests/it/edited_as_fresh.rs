@@ -148,6 +148,17 @@ const FUNCTIONS_AND_NAMES: &[Case] = &[
 ];
 
 const IN_SPACE: &[Case] = &[
+    // Grunnflaten krysser seg selv, og får så et areal igjen.
+    case(
+        Space,
+        &[
+            "C := (2, 2, 0)",
+            "T := Pyramide((0, 0, 0), (2, 0, 0), C, (0, 2, 0), (0, 0, 3))",
+            "Volum(T)",
+        ],
+        &[(1, "C := (-1, 1, 0)"), (1, "C := (2, 2, 1)"), (1, "C := (3, 3, 0)")],
+        &["Overflate(T)", "Areal(Mangekant((0, 0, 0), C, (2, 0, 0), (0, 2, 0)))"],
+    ),
     case(
         Space,
         &["B := (2, 0, 0)", "K := Kule(B, 1)", "Avstand((0, 0, 0), B)", "Volum(K)"],

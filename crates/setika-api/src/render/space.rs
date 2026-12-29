@@ -536,10 +536,7 @@ pub(crate) fn value_text(value: &GeoValue, typed: bool) -> Option<ValueDto> {
                 latex: format!("M = {},\\ r = {r}", m.latex),
             }
         }
-        SpaceValue::Polygon(points) => {
-            let area = setika_space::Polygon3::new(points.clone()).map(|p| p.area());
-            Value::Number(area.unwrap_or(f64::NAN)).dto()
-        }
+        SpaceValue::Polygon(points) => Value::Number(setika_geo::space_polygon_area(points)?).dto(),
         SpaceValue::Solid(s) => Value::Number(s.volume()).dto(),
         SpaceValue::Surface | SpaceValue::Curve => return None,
     })

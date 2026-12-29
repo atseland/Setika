@@ -509,7 +509,17 @@ pub(super) fn figure_outcome(
         && object.is_some_and(|o| !o.value.is_defined() && !c.is_pending(o.id))
         && !super::figure_notes::intersection_call(full)
     {
-        outcome.note = Some(setika_expr::msg!("cas.undefined"));
+        outcome.note = Some(super::corners::undefined_figure(full, c, definitions));
+    }
+    // En mangekant i rommet viser arealet sitt; finnes det ikke, sier raden hvorfor.
+    if outcome.error.is_none()
+        && outcome.note.is_none()
+        && let Some(points) = object.and_then(|o| match &o.value {
+            setika_geo::GeoValue::Space(setika_geo::SpaceValue::Polygon(points)) => Some(points),
+            _ => None,
+        })
+    {
+        outcome.note = setika_geo::corner_fault(points);
     }
     if object.is_none()
         && outcome.lines.is_empty()

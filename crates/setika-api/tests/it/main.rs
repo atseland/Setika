@@ -100,6 +100,7 @@ mod shell;
 mod solution_sign_order;
 mod solve_counts;
 mod solve_numeric;
+mod space_answers;
 mod space_rows;
 mod space_shapes;
 mod subtasks;

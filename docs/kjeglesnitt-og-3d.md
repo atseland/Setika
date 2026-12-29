@@ -103,6 +103,14 @@ inni den andre). Er kulen skrevet inn (`Kule(…)` eller kulelikning) med hele t
 svaret eksakt (`cas/rows/measure.rs`). `Skjæring(linje, kule)` med skrevne hele tall og brøker gir
 eksakte punkter. Radien i sirkelen der et plan skjærer en kule, vises med desimaler.
 
+### Mangekanter og grunnflater
+
+Reglene for en mangekant er de samme som i planet (L3-G-4): krysser sidene hverandre, finnes det ikke noe areal, og
+et prisme eller en pyramide over den er ikke definert. Kryssingen avgjøres i planet hjørnene ligger i. Hjørnene må
+ha et felles plan, og feilen sier det når de ikke har det (`setika_geo::corner_fault`). Er koordinatene avrundet
+(`0.333` og `0.667`), får hjørnene ligge så langt fra planet som en halv siste siffer flytter dem (agentens forslag):
+elever skriver av avrundede svar, og hele tall, brøker og røtter må stemme helt.
+
 ### Punkt eller vektor
 
 `(1, 2, 3)` er et **punkt**. `Vektor(1, 2, 3)` (og `Vektor((1, 2, 3))`) er **vektoren** fra origo.

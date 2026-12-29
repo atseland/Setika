@@ -193,9 +193,8 @@ impl Polygon3 {
             return Err(SpaceError::Degenerate(msg!("space.polygonCorners")));
         }
         let polygon = Polygon3 { vertices };
-        let plane = polygon.plane()?;
-        let tol = tolerance(&polygon.vertices).max(EPS.sqrt() * polygon.size());
-        if polygon.vertices.iter().any(|&v| plane.signed_distance(v).abs() > tol) {
+        polygon.plane()?;
+        if in_one_plane(&polygon.vertices).is_none() {
             return Err(SpaceError::Degenerate(msg!("space.polygonPlane")));
         }
         Ok(polygon)
@@ -228,10 +227,56 @@ impl Polygon3 {
         Plane::point_normal(self.vertex_centroid(), n.normalized().unwrap_or(Vec3::Z))
     }
 
-    /// Største avstand fra tyngdepunktet til et hjørne.
     fn size(&self) -> f64 {
-        let c = self.vertex_centroid();
-        self.vertices.iter().map(|v| v.distance(c)).fold(0.0, f64::max)
+        size(&self.vertices)
+    }
+}
+
+/// Største avstand fra tyngdepunktet til et hjørne.
+fn size(vertices: &[Point3]) -> f64 {
+    let c = mean(vertices);
+    vertices.iter().map(|v| v.distance(c)).fold(0.0, f64::max)
+}
+
+/// Hjørnene som koordinater i planet de ligger i, eller `None` når de ikke ligger i ett plan.
+///
+/// Normalen er summen av kryssproduktene fra tyngdepunktet til to og to hjørner, vendt samme vei. Den
+/// finnes også når sidene krysser hverandre og arealvektoren blir null. Hjørner på en linje ligger
+/// i et plan. Er koordinatene avrundet (`0.333`, `0.667`), får hjørnene ligge så langt fra planet
+/// som en halv siste siffer flytter dem.
+pub fn in_one_plane(vertices: &[Point3]) -> Option<Vec<[f64; 2]>> {
+    let c = mean(vertices);
+    let arms: Vec<Vec3> = vertices.iter().map(|&v| v - c).collect();
+    let size = size(vertices);
+    let crosses = || {
+        (0..arms.len())
+            .flat_map(|i| (0..i).map(move |j| (i, j)))
+            .map(|(i, j)| arms[j].cross(arms[i]))
+    };
+    let widest = crosses().fold(Vec3::ZERO, |a, b| if b.length() > a.length() { b } else { a });
+    let normal = match widest.length() <= EPS * size.powi(2) {
+        true => arms.iter().find_map(|a| a.orthonormal_basis()).map_or(Vec3::Z, |(u, _)| u),
+        false => crosses()
+            .fold(Vec3::ZERO, |sum, n| if n.dot(widest) < 0.0 { sum - n } else { sum + n })
+            .normalized()?,
+    };
+    let rounding = half_last_digit(vertices) * (normal.x.abs() + normal.y.abs() + normal.z.abs());
+    let allowed = tolerance(vertices).max(EPS.sqrt() * size).max(rounding);
+    if arms.iter().any(|a| a.dot(normal).abs() > allowed) {
+        return None;
+    }
+    let (u, v) = normal.orthonormal_basis()?;
+    Some(arms.iter().map(|a| [a.dot(u), a.dot(v)]).collect())
+}
+
+/// En halv enhet i siste siffer koordinatene er skrevet med: `0.0005` for `0.333`. 0 for hele tall;
+/// for `1/3`, som fyller flyttallet, blir den uten betydning.
+fn half_last_digit(points: &[Point3]) -> f64 {
+    let digits = |v: f64| v.to_string().split_once('.').map_or(0, |(_, decimals)| decimals.len());
+    let most = points.iter().flat_map(|p| [p.x, p.y, p.z]).map(digits).max().unwrap_or(0);
+    match i32::try_from(most) {
+        Ok(d) if d > 0 => 0.5 * 10f64.powi(-d),
+        _ => 0.0,
     }
 }
 
