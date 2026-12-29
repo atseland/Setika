@@ -41,6 +41,7 @@ import {
 } from "../../python/store";
 import { subtasks, taskList } from "../../state";
 import { dismissNotice, inform, warnUser } from "../../state/toast";
+import RetryMessage from "../common/RetryMessage";
 import SubtaskBar from "../common/SubtaskBar";
 import Dialog from "../common/Dialog";
 import { programStem, programFile } from "../../python/fileName";
@@ -79,6 +80,8 @@ export interface PanelCommands {
 export default function PythonPanel(props: { ref?: (commands: PanelCommands) => void }) {
   const [phase, setPhase] = createSignal<Phase>("preparing");
   const [queued, setQueued] = createSignal(false);
+  /** Python lot seg ikke starte; står til et nytt forsøk lykkes. */
+  const [startFailed, setStartFailed] = createSignal(false);
   const [loading, setLoading] = createSignal<string[] | null>(null);
   /** Pakkene Python har lastet (bakgrunnen og kjøringene); testene og feilsøking leser dem. */
   const [packages, setPackages] = createSignal<string[]>([]);
@@ -185,8 +188,13 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       } else if (next === "starting") {
         setWarmed(false);
         if (!queued()) setPhase("preparing");
-      } else if (next === "ready" && phase() === "preparing" && !queued()) setPhase("ready");
-      else if (next === "failed") setPhase("failed");
+      } else if (next === "failed") {
+        setPhase("failed");
+        setStartFailed(true);
+      } else {
+        setStartFailed(false);
+        if (phase() === "preparing" && !queued()) setPhase("ready");
+      }
     },
     output(stream, text) {
       captured += text;
@@ -234,7 +242,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   onSettled(() => {
     // Det eleven skriver her, sendes litt senere; lukking skal vente på det.
     checkBeforeClosing();
-    runner.start().catch(() => setPhase("failed"));
+    // `state` viser at det feilet.
+    runner.start().catch(logError);
     // Et utkast Rust avviste før panelet ble bygd opp igjen, hører til en bestemt deloppgave.
     // Ellers vises programmet uten deloppgave når det finnes, så det første med bokstav.
     const first = untrack(() => subtasks().python.at(0));
@@ -397,6 +406,9 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       );
       setPhase("error");
       announcer.alert(errorAnnouncement(result.error));
+    } else if (runner.state === "failed") {
+      // Python startet ikke, eller stoppet; beskjeden med «Prøv igjen» står over utskriften.
+      setPhase("failed");
     } else if (result.interrupted) {
       output.push({ kind: "end", status: "stopped", seconds: took, line: result.stoppedAt });
       setPhase(runner.state === "starting" ? "preparing" : "stopped");
@@ -496,6 +508,12 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
 
   function stop() {
     if (busy()) runner.stop();
+  }
+
+  /** Knappen forsvinner når Python er klar, så fokus går til koden. */
+  async function retryStart() {
+    await runner.retry();
+    editor?.focus();
   }
 
   function answer(line: string) {
@@ -1050,6 +1068,9 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
               onClear={clearOutput}
             />
           </div>
+          <Show when={startFailed()}>
+            <RetryMessage text={t("python.startFailed")} retry={retryStart} />
+          </Show>
           <PythonConsole
             chunks={output.chunks()}
             waitingFor={waitingFor()}

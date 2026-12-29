@@ -117,6 +117,12 @@ export class PythonRunner {
     const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
     this.worker = worker;
     this.ready = new Promise<void>((resolve, reject) => {
+      const fail = (reason: string) => {
+        this.setState("failed");
+        reject(new Error(reason));
+        // Et program som ventet på Python, eller kjørte, blir ikke ferdig.
+        this.finish({ interrupted: true, stoppedAt: null, error: null, files: [] });
+      };
       worker.onmessage = (event: MessageEvent<FromWorker>) => {
         const message = event.data;
         if (message.type === "ready") {
@@ -130,17 +136,22 @@ export class PythonRunner {
         } else if (message.type === "warmed") {
           this.events.warmed?.();
         } else if (message.type === "fatal") {
-          this.setState("failed");
-          reject(new Error(message.message));
+          fail(message.message);
         } else this.receive(message);
       };
-      worker.onerror = (event) => {
-        this.setState("failed");
-        reject(new Error(event.message));
-      };
+      worker.onerror = (event) => fail(event.message);
     });
     this.send({ type: "init", baseUrl: this.baseUrl, shared: this.shared });
     return this.ready;
+  }
+
+  /** Prøv å starte Python igjen etter `failed`. Avvises når det feiler igjen. */
+  retry(): Promise<void> {
+    if (this.currentState !== "failed") return this.start();
+    this.worker?.terminate();
+    this.worker = null;
+    this.ready = null;
+    return this.start();
   }
 
   private send(message: ToWorker) {
@@ -202,7 +213,11 @@ export class PythonRunner {
     if (this.pending) throw new Error("run() called while a run is pending");
     const id = this.nextId++;
     const result = new Promise<RunResult>((done) => (this.pending = { id, done }));
-    await this.start();
+    // Uten Python kommer det aldri noe svar.
+    await this.start().catch(() => {
+      if (this.isPending(id))
+        this.finish({ interrupted: true, stoppedAt: null, error: null, files: [] });
+    });
     if (!this.isPending(id)) return result; // Stoppet mens Python startet.
     if (this.shared) Atomics.store(new Int32Array(this.shared.interrupt), 0, 0);
     this.setState("running");

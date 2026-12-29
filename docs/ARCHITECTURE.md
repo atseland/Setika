@@ -113,11 +113,11 @@ som sier hva den eier, og det er kartet på filnivå i alle cratene
 | `toolbox/` | Verktøy: `tools.ts` (aktivt verktøy), `geometryTools.ts` (verktøyhode, Alle verktøy), `workTools.ts` og `objectActions.ts` (handlinger ved CAS-rader og objekter), `sliders.ts`, `customTools.ts` |
 | `cas/` | Mattefeltet og inntasting: `drafts.ts` (rader som ikke er regnet ut, og hva som sies om dem ved lagring og lukking), `field.ts`, `mathlive.ts`, `latexBridge.ts` (LaTeX til motortekst), `keyboard.ts` (skjermtastatur), `help.ts` (autoforslag og kommandohjelp), `linearCas.ts`, `lists.ts`, `mathBreak.ts` (linjebrudd i svar) |
 | `canvas/` | Felles for 2D og 3D: `render.ts` (tegnelister på Canvas 2D), `canvas.ts` (farger, oppløsning, bilde), `canvasGestures.ts` og `canvasKeys.ts` |
-| `shared/` | Småhjelpere uten eget område: `a11y.ts`, `aria.ts`, `focus.ts`, `popup.ts`, `shortcuts.ts`, `windowFocus.ts`, `crash.ts`, `cover.ts`, `color.ts`, `arrays.ts`, `wording.ts`, `glidestil.ts` |
+| `shared/` | Småhjelpere uten eget område: `a11y.ts`, `aria.ts`, `focus.ts`, `popup.ts`, `shortcuts.ts`, `windowFocus.ts`, `crash.ts` og `alive.ts` (feil som stopper grensesnittet), `cover.ts`, `color.ts`, `arrays.ts`, `wording.ts`, `glidestil.ts` |
 | `components/answers/` | Besvarelsesflaten og PDF-sidene: `AnswerSheet` (flaten), `DeliveryPages` (sidene som skrives ut), `AnswerParts` (bladene begge viser), `TextAnswer` |
 | `components/app/` | Skallet: `Header`, `Workspace`, `TaskTabs`, `FileMenu`, `ExamBanner`/`ExamDialogs`, og dialoger for lukking, gjenoppretting, endret fil, om og kommandohjelp |
 | `components/cas/` | CAS-panelet og radene (`CasPanel`, `CasRow*`, `CasComposer`, `CasLog`, `CasController`, `CasTools`), `CalculatorPanel`, notater og forslag |
-| `components/common/` | Delte byggeklosser: `Dialog`, `ContextMenu`, `Icon` (og `Glyph`), `Avkrysning` (`Check`, `RadioGroup`), `Splitter`, `Panelhode`, `Toasts`, `Formula`, `Clip`, `LetterList` og `SubtaskBar` (deloppgaver) |
+| `components/common/` | Delte byggeklosser: `Dialog`, `ContextMenu`, `Icon` (og `Glyph`), `Avkrysning` (`Check`, `RadioGroup`), `Splitter`, `Panelhode`, `Toasts`, `Formula`, `Clip`, `LoadGuard` og `RetryMessage` (deler som ikke lar seg laste), `LetterList` og `SubtaskBar` (deloppgaver) |
 | `components/math/` | Matteinndata: `MathField`, `MathKeyboard`, `Komponist`, `DecimalInput`, `DecimalSuggestion`, `CompletionLayer`, `InputError`, `KeyboardToggle` |
 | `components/probability/` | Sannsynlighetspanelet: fordeling, diagram, tabell, tester, bryter |
 | `components/python/` | Python-delappen: panel, editor, konsoll, figur og skilpadde, feilkort, sendedialog, og editorens hjelpefiler (`python*.ts`, `pythonHelp.json`, `pythonMembers.json`) |

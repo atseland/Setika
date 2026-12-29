@@ -33,6 +33,22 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
   filene i `assets/`). `serve:web` sender den samme headeren for Pyodide-filene, og webappen henter
   dem på forhånd etter oppstart (se python.md, `e2e/web-pyodide.test.mjs`).
 
+## Når en del ikke lar seg laste
+
+3D, Python, «Om Setika» og MathLive lastes når de trengs. Faller nettet ut, eller er fila borte etter
+en utrulling, feiler lastingen. I Solid 2 stopper en feil som ingen fanger, hele grensesnittet, så hver
+`lazy`-del står i en `LoadGuard`: beskjeden står der delen skulle vært, med «Prøv igjen».
+
+- **Et nytt forsøk hjelper ikke alltid.** Chromium og WebKit henter en modul på nytt når `import()` av
+  den feilet. Feilet en fil modulen selv importerer, husker WebKit det til siden lastes på nytt, og
+  etter en utrulling finnes ikke de gamle filene. Derfor kommer «Last inn siden på nytt» i webappen
+  etter ett mislykket forsøk. Den tar kopien i nettleseren først (`reloadAnyway`), og spør om rader
+  som ikke er regnet ut. I TAO har prøven tilstanden, og der tilbys det ikke.
+- **Stopper grensesnittet likevel,** viser `shared/crash.ts` en boks utenfor Solid med «Last inn på
+  nytt». Den ser at grensesnittet er dødt ved at en effekt ikke lenger kjører (`shared/alive.ts`);
+  andre feil gir ingen boks. Kan kopien ikke tas, lastes dokumentet ned som fil før siden lastes.
+- `e2e/lastefeil.test.mjs` stopper lastingen av hver del, også i webmodus.
+
 ## Tester
 
 - `pnpm -C ui smoke:web`: de elleve elevflytene i `ui/e2e/smoke.mjs` mot webbygget, bare Chromium.

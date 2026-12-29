@@ -37,6 +37,11 @@ export const rules = [
   ],
   // Hurtigtastene i Fil-menyen, Hjem, Python og svarene.
   [/^ui\/src\/shared\/shortcuts\.ts$/, "app files tasks python-files tekstsvar"],
+  // Deler som ikke lar seg laste, og grensesnittet som stopper (F12).
+  [
+    /LoadGuard|RetryMessage|shared\/(crash|alive)\.ts$|^ui\/src\/index\.tsx$|cas\/mathlive\.ts$|app\/Workspace\.|SettingsDialogs|python\/runner/,
+    "lastefeil",
+  ],
   // Merknadene til `Løs` (søk, tilnærming, vilkår).
   [/^crates\/setika-api\/src\/solve_note\.rs$/, "cas cas-rows"],
   // Fokus ved oppstart og ved nytt eller åpnet dokument (E103).

@@ -1,4 +1,4 @@
-Kode: ui/src/components/common/Toasts.tsx, ui/src/state/toast.ts, ui/src/styles/layout-ux.css
+Kode: ui/src/components/common/Toasts.tsx, ui/src/components/common/RetryMessage.tsx, ui/src/components/common/LoadGuard.tsx, ui/src/shared/crash.ts, ui/src/state/toast.ts, ui/src/styles/layout-ux.css, ui/src/styles/input-menu.css
 
 # Varsel
 
@@ -10,4 +10,6 @@ Kort beskjed etter en handling som ikke kan ses direkte, eventuelt med mulighet 
 - «Angre» er en `.tekstknapp.kant` (`.toast-action`), ikke en hovedknapp. En beskjed kan ha to slike knapper (`action` og `second`): webappen uten File System Access spør etter Lagre og Ctrl+S «Ble filen lagret?» med «Ja, lagret» og «Last ned på nytt» i stedet for en dialog, så arbeidet ikke stopper (E36 (5), sporets valg etter stedfortrederens føring). Til eleven svarer ja, regnes dokumentet som ulagret, og lukking av fanen advarer. Lagring fra spørsmålet før Ny/Åpne spør fortsatt i en dialog, fordi dokumentet byttes ut rett etterpå. Et tilbud om å angre trekkes tilbake når det ikke lenger gjelder (nytt dokument, annen flate eller ny endring).
 - **Varighet:** en vanlig beskjed lukkes av seg selv etter 6 s pluss 60 ms per tegn, høyst 15 s (WCAG 2.2.1). En feilbeskjed (`kind: "error"`, `.error-toast`) får 8 s i stedet for 6 s. En kvittering uten knapp trekkes også når eleven bytter arbeidsområde eller forlater forhåndsvisningen. En beskjed med knapp («Angre») står til den lukkes, avløses eller trekkes (brukerens valg 2026-12-11). Tiden står stille mens pekeren eller fokus er på beskjeden. En ny beskjed avløser den forrige.
 - **Feil som må tas stilling til** (`warnUser`) blir stående til de lukkes (`.toast.error-toast` med `role="alert"`). Opptil fire står under hverandre, og samme tekst vises bare én gang.
+- **En del som ikke lar seg laste** (`RetryMessage`, `.lastefeil`; agentens forslag 2026-12-29): beskjeden står der 3D, Python, mattefeltet eller «Om Setika» skulle vært, ikke som `.toast`. Den har `role="alert"`, én eller to setninger og «Prøv igjen» (`.tekstknapp.kant`), i webappen også «Last inn siden på nytt» etter et mislykket forsøk. Teksten bytter mens det prøves, så skjermleseren leser den på nytt når det feiler igjen. `inline` (`.lastefeil-linje`) står i et felt, og feltet vokser med den. Lykkes forsøket, flyttes fokus inn i delen.
+- **Grensesnittet har stoppet** (`[data-stopped]`): en boks øverst, laget uten Solid, med `role="alert"` og «Last inn på nytt», som har fokus.
 - Feilfargen er `penn` på `fysikk-flate` (`--danger` og `--danger-soft` peker på dem), aldri rød.

@@ -88,7 +88,8 @@ export const mathliveNow = () => ready;
 
 /**
  * Laster MathLive (egen chunk, 223 kB gzip) og slår av det MathLive selv ville hentet (fonter,
- * lyder, compute engine). Teller som arbeid for `__setikaIdle`, så testene venter på lastingen.
+ * lyder, compute engine). Teller som arbeid for `__setikaIdle`, så testene venter på lastingen. Feiler
+ * den, avvises løftet, og neste kall prøver på nytt.
  */
 export function loadMathlive() {
   if (loaded) return loaded;
@@ -121,6 +122,10 @@ export function loadMathlive() {
       document.head.append(style);
       ready = mathlive;
       return mathlive;
+    })
+    .catch((reason: unknown) => {
+      loaded = undefined;
+      throw reason;
     })
     .finally(done);
   return loaded;

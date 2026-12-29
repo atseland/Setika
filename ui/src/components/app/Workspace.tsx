@@ -4,17 +4,7 @@ import { pendingOperation, setPendingOperation, operationTitle } from "../../too
 import ToolColumn from "../toolbar/ToolColumn";
 import AllTools from "../toolbar/AllTools";
 // Kortene for det aktive arbeidsområdet: fast bredde for panelene, og grafikken tar resten.
-import {
-  createEffect,
-  createSignal,
-  For,
-  lazy,
-  Match,
-  onSettled,
-  Show,
-  Loading,
-  Switch,
-} from "solid-js";
+import { createEffect, createSignal, For, lazy, Match, onSettled, Show, Switch } from "solid-js";
 import { t } from "../../i18n";
 import { keyboardOpen } from "../../cas/keyboard";
 import { setPropertiesFor } from "../../state/selection";
@@ -34,6 +24,7 @@ import {
   type PanelId,
 } from "../../state/layout";
 import MathKeyboard from "../math/MathKeyboard";
+import LoadGuard from "../common/LoadGuard";
 import Panelhode from "../common/Panelhode";
 import Splitter from "../common/Splitter";
 import AngleBadge from "../view/AngleBadge";
@@ -83,16 +74,17 @@ function Content(props: { panel: PanelId }) {
       <Match when={props.panel === "sheet"}>
         <SheetPanel />
       </Match>
-      {/* Suspense bare rundt de lazy kortene: de vises når koden er lastet, uten noe imens. */}
+      {/* Bare rundt de lazy kortene: de vises når koden er lastet, uten noe imens, og med «Prøv
+          igjen» når den ikke lot seg laste. */}
       <Match when={props.panel === "python"}>
-        <Loading>
+        <LoadGuard load={PythonPanel.preload}>
           <PythonPanel />
-        </Loading>
+        </LoadGuard>
       </Match>
       <Match when={props.panel === "graphics3d"}>
-        <Loading>
+        <LoadGuard load={SpaceView.preload}>
           <SpaceView />
-        </Loading>
+        </LoadGuard>
       </Match>
     </Switch>
   );
