@@ -4,6 +4,7 @@ import { useSpeech } from "../../shared/a11y";
 import { t, type Key } from "../../i18n";
 import { breakLatex } from "../../cas/mathBreak";
 import { markParts } from "../../cas/answerMarks";
+import { numberSets } from "../../cas/numberSets";
 import { joinAccents } from "../../cas/textAccents";
 import { appSettings } from "../../state/prefs";
 
@@ -73,12 +74,14 @@ export default function Formula(props: {
     // Flaten som er åpen ved slutten av forrige del av et linjebrudd.
     let open: string | undefined;
     const render = (source: string) => {
-      const mathml = joinAccents(
-        katex.renderToString(source, {
-          throwOnError: false,
-          output: "mathml",
-          macros: { ...MACROS },
-        }),
+      const mathml = numberSets(
+        joinAccents(
+          katex.renderToString(source, {
+            throwOnError: false,
+            output: "mathml",
+            macros: { ...MACROS },
+          }),
+        ),
       );
       if (!props.parts) return prefixSigns(mathml);
       const [marked, after] = markParts(mathml, open);
