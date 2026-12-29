@@ -1,7 +1,9 @@
 use std::time::{Duration, Instant};
 
 use setika_expr::{EmptyEnv, Env, EvalError, Expr, ParseContext};
-use setika_sheet::{Align, CellError, CellRange, CellRef, CsvOptions, Sheet, SheetError, Value};
+use setika_sheet::{
+    Align, CellError, CellRange, CellRef, CsvOptions, Sheet, SheetError, Value, WrittenNumber,
+};
 
 fn at(s: &str) -> CellRef {
     s.parse().unwrap()
@@ -338,6 +340,83 @@ fn errors() {
     assert_number("=Antall(A1:A4)", &data, 1.0);
 }
 
+/// A4: en mellomregning uten svar gir feil, også når uendelig ville gitt et endelig svar til slutt.
+#[test]
+fn an_intermediate_step_without_an_answer_is_an_error() {
+    let data = [("A1", "0"), ("A2", "4")];
+    for (f, expected) in [
+        ("=2/(1/A1)", "#DIV/0"),
+        ("=Hvis(1/A1>5; 1; 0)", "#DIV/0"),
+        ("=2+Hvis(1/A1>5; 1; 0)", "#DIV/0"),
+        ("=atan(1/A1)", "#DIV/0"),
+        ("=e^(-1/A1)", "#DIV/0"),
+        ("=(1/A1)^0", "#DIV/0"),
+        ("=1^(1/A1)", "#DIV/0"),
+        ("=Sum(A2; 1/A1)", "#DIV/0"),
+        ("=1/(0.3-0.1-0.2)", "#DIV/0"),
+        ("=1/ln(A1)", "#TALL"),
+        ("=1/e^1000", "#TALL"),
+        ("=1/200!", "#TALL"),
+        ("=1/tan(pi/2)", "#TALL"),
+    ] {
+        match eval(f, &data) {
+            Value::Error(e) => assert_eq!(e.code(), expected, "{f}"),
+            other => panic!("{f}: {other:?}"),
+        }
+    }
+    // Det som ikke regnes ut eller ikke avgjør, gir ingen feil.
+    assert_number("=Hvis(A1=0; 0; 1/A1)", &data, 0.0);
+    assert_number("=Hvis(A1=0 eller 1/A1>5; 1; 0)", &data, 1.0);
+    assert_number("=Eller(A1=0; 1/A1>5)", &data, 1.0);
+    assert_number("=Antall(A1:A2; 1/A1)", &data, 2.0);
+}
+
+/// A11: det som bare er rest etter avrundingen av desimaltall, er 0. Ekte små tall står.
+#[test]
+fn a_rounding_remainder_is_zero() {
+    let data = [("A1", "0.7"), ("B1", "0.6"), ("C1", "0.1"), ("D1", "0")];
+    let exactly = |f: &str| match eval(f, &data) {
+        Value::Number(v) => v,
+        other => panic!("{f}: {other:?}"),
+    };
+    for f in [
+        "=0.5-0.4-0.1",
+        "=0.1+0.2-0.3",
+        "=100*1.1-110",
+        "=5.3-5.1-0.2",
+        "=10.1-10-0.1",
+        "=1000.1-(1000+0.1)",
+        "=A1-B1-C1",
+        "=3*(A1-B1-C1)",
+        "=Sum(A1; -B1; -C1)",
+        "=Snitt(A1; -B1; -C1)",
+        "=sqrt(0.3-0.1-0.2)",
+        "=sqrt(2)^2-2",
+        "=sin(pi)",
+        "=cos(pi/2)",
+        "=tan(2*pi)",
+        "=Hvis(A1-B1-C1=0; 0; 1)",
+        "=Hvis(A1-B1-C1<0; 1; 0)",
+    ] {
+        assert_eq!(exactly(f), 0.0, "{f}");
+    }
+    for (f, want) in [
+        ("=1-0.9999999999", 1e-10),
+        ("=1-0.99999999999999", 1e-14),
+        ("=10^-20-0", 1e-20),
+        ("=10^-20-2*10^-20", -1e-20),
+        ("=D1-10^-20", -1e-20),
+        ("=1000000-1000000+10^-10", 1e-10),
+        ("=sin(10^-20)", 1e-20),
+        ("=Sum(10^-20; D1)", 1e-20),
+        ("=9007199254740991-9007199254740990", 1.0),
+        ("=Sum(10^16; 1; -10^16)", 1.0),
+    ] {
+        let got = exactly(f);
+        assert!((got - want).abs() <= 0.01 * want.abs(), "{f}: {got}");
+    }
+}
+
 #[test]
 fn cycles() {
     let mut s = sheet(&[("A1", "=B1+1"), ("B1", "=C1"), ("C1", "=A1"), ("D1", "=C1*2")]);
@@ -486,6 +565,84 @@ fn delete_rows_and_columns() {
     assert!(s.used_range().is_none());
 }
 
+/// Klipp ut `source` og lim inn i `to`, som grensesnittet gjør: cellene tømmes ved klippingen.
+fn cut_and_paste(s: &mut Sheet, source: &str, to: &str) {
+    let clip = s.clip(range(source));
+    s.clear(range(source), &EmptyEnv);
+    let moved = clip.moved_to(at(to)).unwrap();
+    s.paste_moved(&clip, moved, true, &EmptyEnv).unwrap();
+}
+
+/// A1: referanser til celler i blokken følger med, i blokken og i resten av arket, også med `$`.
+/// Referanser ut av blokken står.
+#[test]
+fn moved_cells_keep_their_references() {
+    let mut s = sheet(&[
+        ("A1", "5"),
+        ("B1", "3"),
+        ("C1", "=A1*B1"),
+        ("C2", "=Sum(A1:B1)+$A$1+G$9"),
+        ("E1", "=C1+$C$1"),
+        ("E2", "=Sum(C1:C2)"),
+        ("G9", "100"),
+    ]);
+    cut_and_paste(&mut s, "A1:C2", "B4");
+    assert_eq!(s.input(at("D4")), "=B4*C4");
+    assert_eq!(s.input(at("D5")), "=Sum(B4:C4)+$B$4+G$9");
+    assert_eq!(s.input(at("E1")), "=D4+$D$4");
+    assert_eq!(s.input(at("E2")), "=Sum(D4:D5)");
+    assert_eq!(
+        (num(&s, "D4"), num(&s, "D5"), num(&s, "E1"), num(&s, "E2")),
+        (15., 113., 30., 128.)
+    );
+
+    // Ny plass som overlapper den gamle.
+    let mut s = sheet(&[("A1", "1"), ("A2", "=A1+1"), ("A3", "=A2+1"), ("C1", "=A3")]);
+    cut_and_paste(&mut s, "A1:A3", "A2");
+    assert_eq!(
+        (s.input(at("A3")), s.input(at("A4")), s.input(at("C1"))),
+        ("=A2+1", "=A3+1", "=A4")
+    );
+    assert_eq!(num(&s, "C1"), 3.0);
+
+    // En celle noen viser til, blir borte når noe limes oppå den.
+    let mut s = sheet(&[("A1", "1"), ("B1", "5"), ("C1", "=B1*2"), ("C2", "=A1")]);
+    cut_and_paste(&mut s, "A1", "B1");
+    assert_eq!((s.input(at("C1")), s.input(at("C2"))), ("=#REF*2", "=B1"));
+}
+
+/// A1: et område der bare noe av det flyttes. Enden følger med langs området, som i Excel.
+#[test]
+fn a_range_follows_when_one_end_is_moved() {
+    for (source, to, want) in [
+        ("A5", "A9", "=Sum(A2:A9)"),
+        ("A5", "A4", "=Sum(A2:A4)"),
+        ("A2", "A1", "=Sum(A1:A5)"),
+        ("A2", "A3", "=Sum(A3:A5)"),
+        ("A2:A3", "A4", "=Sum(A4:A5)"),
+        // Forbi hele området, til siden, fra midten og for smalt på tvers: området står.
+        ("A2", "A9", "=Sum(A2:A5)"),
+        ("A5", "B5", "=Sum(A2:A5)"),
+        ("A3", "A9", "=Sum(A2:A5)"),
+        // Oppå en ende eller hele området.
+        ("D1:D2", "A5", "=Sum(A2:A4)"),
+        ("D1:D2", "A1", "=Sum(A3:A5)"),
+        ("D1:D4", "A2", "=Sum(#REF)"),
+    ] {
+        let mut s =
+            sheet(&[("A2", "1"), ("A3", "2"), ("A4", "3"), ("A5", "4"), ("F1", "=Sum(A2:A5)")]);
+        cut_and_paste(&mut s, source, to);
+        assert_eq!(s.input(at("F1")), want, "{source} til {to}");
+    }
+    let mut s = sheet(&[("A1", "1"), ("B1", "2"), ("C1", "3"), ("F1", "=Sum(A1:C1)")]);
+    cut_and_paste(&mut s, "C1", "D1");
+    assert_eq!(s.input(at("F1")), "=Sum(A1:D1)");
+    // En hel kolonne følger kolonnen, men mister ikke de åpne endene.
+    let mut s = sheet(&[("A1", "1"), ("F1", "=Sum(A:A)"), ("F2", "=Sum(A2:A)")]);
+    cut_and_paste(&mut s, "A1:A2", "A4");
+    assert_eq!((s.input(at("F1")), s.input(at("F2"))), ("=Sum(A:A)", "=Sum(A5:A)"));
+}
+
 struct App {
     a: f64,
 }
@@ -592,7 +749,7 @@ fn csv_keeps_a_decimal_comma_as_text() {
     // Et komma gjør ikke feltet til et tall, verken nå eller når dokumentet åpnes igjen.
     assert_eq!(s.input(at("A5")), "'2,5");
     assert_eq!(s.value(at("A5")), &Value::Text("2,5".into()));
-    assert_eq!(s.input(at("B5")), "'1234,5");
+    assert_eq!(s.input(at("B5")), "'1 234,5");
 
     let semicolon = CsvOptions { delimiter: ';', ..CsvOptions::default() };
     let out = s.export_csv(semicolon);
@@ -612,6 +769,20 @@ fn csv_with_comma_delimiter() {
     assert_eq!(from_csv("1\t2.5").map(|s| num(&s, "B1")), Ok(2.5));
     assert_eq!(s.import_csv("\"åpen", at("A1"), &EmptyEnv), Err(SheetError::UnterminatedQuote));
     assert_eq!(s.import_csv("1,2", at("ZZ1"), &EmptyEnv), Err(SheetError::OutOfBounds));
+}
+
+/// A13: `;` og tabulator i en celle får anførselstegn, så filen leses med de samme kolonnene.
+#[test]
+fn a_delimiter_inside_a_field_does_not_split_it() {
+    let mut s = Sheet::new();
+    s.set_many([(at("A1"), "[0; 5>"), (at("B1"), "3"), (at("A2"), "a\tb")], &EmptyEnv);
+    let out = s.export_csv(CsvOptions::default());
+    assert_eq!(out, "\"[0; 5>\",3\r\n\"a\tb\",\r\n");
+    assert_eq!(from_csv(&out).unwrap().export_csv(CsvOptions::default()), out);
+    let mut column = Sheet::new();
+    column.set_many([(at("A1"), "a,b"), (at("A2"), "c")], &EmptyEnv);
+    let out = column.export_csv(CsvOptions { delimiter: ';', ..CsvOptions::default() });
+    assert_eq!(from_csv(&out).unwrap().input(at("A1")), "a,b");
 }
 
 /// 10 000 formler: en lang kjede, enkeltreferanser og noen områder.
@@ -701,9 +872,72 @@ fn percent_in_criteria_and_comma_numbers() {
     assert_eq!(eval("=AntallHvis(A1:A3; \">50%\")", &data), Value::Number(2.0));
     assert_eq!(eval("=AntallHvis(A1:A3; \"40%\")", &data), Value::Number(1.0));
     assert_eq!(eval("=AntallHvis(A1:A3; \"<=0.4\")", &data), Value::Number(1.0));
-    assert_eq!(setika_sheet::comma_number("25,5%").as_deref(), Some("25.5%"));
-    assert_eq!(setika_sheet::comma_number(" 2,5 ").as_deref(), Some("2.5"));
-    assert_eq!(setika_sheet::comma_number("25%"), None);
+}
+
+/// A2: et tall med mellomrom mellom tusenene er et tall, også med tankestrek som minus. Andre
+/// skrivemåter av et tall blir tekst som kan rettes, og resten er tekst.
+#[test]
+fn numbers_as_other_programs_write_them() {
+    use WrittenNumber::{DecimalComma, Decorated, Plain};
+    let read = |text: &str| WrittenNumber::read(text);
+    for space in [' ', '\u{a0}', '\u{202f}', '\u{2009}'] {
+        for (text, want) in [("1_234", "1234"), ("12_345_678.5", "12345678.5"), ("–1_234", "-1234")]
+        {
+            let text = text.replace('_', &space.to_string());
+            assert_eq!(read(&text), Some(Plain(want.into())), "{text:?}");
+            assert_eq!(
+                num(&sheet(&[("A1", &text)]), "A1"),
+                want.parse::<f64>().unwrap(),
+                "{text:?}"
+            );
+        }
+        assert_eq!(read(&format!("1{space}234,50")), Some(DecimalComma("1234.50".into())));
+        assert_eq!(read(&format!("5{space}000{space}kr")), Some(Decorated("5000".into())));
+    }
+    for text in ["–5", "−5", "-5"] {
+        assert_eq!(num(&sheet(&[("A1", text)]), "A1"), -5.0, "{text}");
+    }
+    assert_eq!(num(&sheet(&[("A1", "1 250 %")]), "A1"), 12.5);
+    for (text, want) in [
+        (" 2,5 ", "2.5"),
+        ("25,5%", "25.5%"),
+        ("1.234,50", "1234.50"),
+        ("1.234.567,5", "1234567.5"),
+        ("–1 234,50 kr", "-1234.50"),
+    ] {
+        assert_eq!(read(text), Some(DecimalComma(want.into())), "{text}");
+    }
+    for (text, want) in [
+        ("1,234.50", "1234.50"),
+        ("1.234.567", "1234567"),
+        ("kr 5 000", "5000"),
+        ("500 kr.", "500"),
+        ("250,-", "250"),
+    ] {
+        assert_eq!(read(text), Some(Decorated(want.into())), "{text}");
+    }
+    for text in [
+        "",
+        "–",
+        "kr",
+        "1 23",
+        "12 34",
+        "1234 567",
+        "1 2345",
+        "0–10",
+        "1.23,5",
+        "1,2,3",
+        "24.12.2026",
+        "12 stk",
+        "2020 2021",
+        "12:30",
+        "=1 234",
+        "[1, 2>",
+    ] {
+        assert_eq!(read(text), None, "{text}");
+        let s = sheet(&[("A1", text)]);
+        assert_eq!(s.value(at("A1")).number(), None, "{text}");
+    }
 }
 
 #[test]
@@ -739,6 +973,82 @@ fn e44_percent_entry_and_formatting() {
         s.set(a, input, &EmptyEnv);
         assert_eq!(num(&s, "A1"), expected, "{input}");
     }
+}
+
+/// A5: en kopiert prosentcelle gir tallet med de sifrene prosenten viser.
+#[test]
+fn a_copied_percent_cell_keeps_the_digits_it_shows() {
+    let copied = |input: &str, decimals: Option<u8>| {
+        let mut s = sheet(&[("A1", input)]);
+        s.update_format(at("A1").into(), |f| (f.percent, f.decimals) = (true, decimals));
+        s.exchange_text(at("A1"))
+    };
+    assert_eq!(copied("0.256", Some(0)), "0.26");
+    assert_eq!(copied("0.256", Some(1)), "0.256");
+    assert_eq!(copied("-0.4", Some(0)), "-0.40");
+    assert_eq!(copied("0.5", None), "0.5");
+}
+
+/// A6: celler skrevet med små bokstaver er de samme cellene, og formelen står med store etterpå.
+#[test]
+fn cells_in_lower_case_are_the_same_cells() {
+    let data = [("A1", "5"), ("A2", "7"), ("A3", "9"), ("B1", "2")];
+    for (typed, stored, want) in [
+        ("=a1*2", "=A1*2", 10.0),
+        ("=2a1+b1", "=2A1+B1", 12.0),
+        ("=$a$1+a$2", "=$A$1+A$2", 12.0),
+        ("=sum(a1:a3)", "=sum(A1:A3)", 21.0),
+        ("=Sum(A1 : a3; b1)", "=Sum(A1 : A3; B1)", 23.0),
+        ("=snitt(a1;a2)", "=snitt(A1;A2)", 6.0),
+        ("=q1(a1:a3)", "=q1(A1:A3)", 5.0),
+        ("=AntallHvis(a1:a3; x>a1)", "=AntallHvis(A1:A3; x>A1)", 2.0),
+        ("=Hvis(\"a1\"=\"A1\"; a1; 0)", "=Hvis(\"a1\"=\"A1\"; A1; 0)", 5.0),
+        ("=a1²", "=A1²", 25.0),
+        // Funksjoner uten parentes er ikke celler.
+        ("=ln2", "=ln2", 2.0f64.ln()),
+    ] {
+        let mut s = sheet(&data);
+        s.set(at("D1"), typed, &EmptyEnv);
+        assert_eq!(s.input(at("D1")).replace(' ', ""), stored.replace(' ', ""), "{typed}");
+        assert!((num(&s, "D1") - want).abs() < 1e-12, "{typed}: {}", num(&s, "D1"));
+    }
+    // Indeksen i et navn er ikke en celle.
+    for f in ["=a_{b1}+1", "=a_{}", "=a_{"] {
+        let mut s = sheet(&data);
+        s.set(at("D1"), f, &EmptyEnv);
+        assert_eq!(s.input(at("D1")), f);
+    }
+    // Formelen følger med når den kopieres og cellene flyttes.
+    let mut s = sheet(&[("A1", "5"), ("A2", "7"), ("B1", "=a1*2")]);
+    s.fill_down(range("B1:B1"), 1, &EmptyEnv).unwrap();
+    assert_eq!((s.input(at("B2")), num(&s, "B2")), ("=A2*2", 14.0));
+    // Tall og feil med E er som før, og `a1(2)` er et kall.
+    for (f, expected) in [("=2e3", "#SYNTAKS"), ("=a1b1", "#NAVN?"), ("=a1(2)", "#NAVN?")] {
+        let mut s = sheet(&data);
+        s.set(at("D1"), f, &EmptyEnv);
+        assert_eq!((code(&s, "D1"), s.input(at("D1"))), (expected, f));
+    }
+}
+
+/// A6: et navn i appen går foran cellen, og en lagret formel med navnet endrer ikke mening når
+/// navnet er borte.
+#[test]
+fn names_in_the_app_come_before_cells_in_lower_case() {
+    let mut context = ParseContext::default();
+    context.define_variable("a1");
+    context.define_function("f1");
+    let mut s = sheet(&[("A1", "5"), ("F1", "3")]);
+    s.set_parse_context(context, &EmptyEnv);
+    for f in ["=a1*2", "=f1(2)", "=f1(a1)"] {
+        s.set(at("D1"), f, &EmptyEnv);
+        assert_eq!((code(&s, "D1"), s.input(at("D1"))), ("#NAVN?", f));
+    }
+    s.set(at("D1"), "=a1*2", &EmptyEnv);
+    s.set_parse_context(ParseContext::default(), &EmptyEnv);
+    assert_eq!((code(&s, "D1"), s.input(at("D1"))), ("#NAVN?", "=a1*2"));
+    let text = serde_json::to_string(&s).unwrap();
+    let opened: Sheet = serde_json::from_str(&text).unwrap();
+    assert_eq!((code(&opened, "D1"), opened.input(at("D1"))), ("#NAVN?", "=a1*2"));
 }
 
 #[test]

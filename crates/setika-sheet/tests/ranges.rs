@@ -127,22 +127,25 @@ fn counting_in_a_list_sees_only_numbers() {
     }
 }
 
-/// Et ukjent eller uendelig tall i et vilkår teller som før.
+/// Et tall som ikke finnes, i et vilkår gir feil og ikke antallet 0. Uendelig skrevet av eleven er
+/// en grense som andre.
 #[test]
 fn counting_against_undefined_and_infinite_thresholds() {
+    let count = |n: f64| Ok(Value::Number(n));
     let mut sheet = Sheet::new();
     let mut inputs: Vec<(CellRef, String)> =
         (0..100).map(|r| (cell(0, r), "1".to_owned())).collect();
     let formulas = [
-        ("=AntallHvis(A1:A100; x > sqrt(-1))", 0.0),
-        ("=AntallHvis(A1:A100; x != sqrt(-1))", 0.0),
-        ("=AntallHvis(A1:A100; x < 1/0)", 100.0),
-        ("=AntallHvis(A1:A100; x > 1/0)", 0.0),
-        ("=AntallHvis(A1:A100; sqrt(-1))", 0.0),
+        ("=AntallHvis(A1:A100; x > sqrt(-1))", Err("#TALL")),
+        ("=AntallHvis(A1:A100; x != sqrt(-1))", Err("#TALL")),
+        ("=AntallHvis(A1:A100; sqrt(-1))", Err("#TALL")),
+        ("=AntallHvis(A1:A100; x < 1/0)", Err("#DIV/0")),
+        ("=AntallHvis(A1:A100; 1/0)", Err("#DIV/0")),
+        ("=AntallHvis(A1:A100; x < ∞)", count(100.0)),
+        ("=AntallHvis(A1:A100; x > ∞)", count(0.0)),
         // Uendelig er bare lik seg selv (L4-G-02: én likhetsregel for alle sammenlikninger).
-        ("=AntallHvis(A1:A100; x = 1/0)", 0.0),
-        ("=AntallHvis(A1:A100; 1/0)", 0.0),
-        ("=AntallHvis(A1:A100; x <> 1/0)", 100.0),
+        ("=AntallHvis(A1:A100; x = ∞)", count(0.0)),
+        ("=AntallHvis(A1:A100; x <> ∞)", count(100.0)),
     ];
     for (row, (formula, _)) in formulas.iter().enumerate() {
         // To like, så den andre bruker det den første leste.
@@ -153,7 +156,11 @@ fn counting_against_undefined_and_infinite_thresholds() {
     sheet.set_many(inputs, &EmptyEnv);
     for (row, (formula, wanted)) in formulas.iter().enumerate() {
         for col in [1, 2] {
-            assert_eq!(sheet.value(cell(col, row as u16)), &Value::Number(*wanted), "{formula}");
+            let got = match sheet.value(cell(col, row as u16)) {
+                Value::Error(e) => Err(e.code()),
+                value => Ok(value.clone()),
+            };
+            assert_eq!(&got, wanted, "{formula}");
         }
     }
 }

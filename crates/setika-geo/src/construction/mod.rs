@@ -428,6 +428,13 @@ impl Construction {
         if env.limit_reached() { Err(LimitReached) } else { Ok(value) }
     }
 
+    /// Verdien til et funksjonsobjekt slik en verditabell viser den, uten avrundingsrest. `None` der
+    /// funksjonen ikke er definert, også når bare en mellomregning ikke er det (`1/(1/x)` i 0).
+    pub fn defined_value(&self, id: ObjectId, args: &[f64]) -> Option<f64> {
+        let env = GeoEnv::strict(&self.state);
+        env.function(id, args).filter(|v| v.is_finite() && !env.limit_reached())
+    }
+
     /// Evaluatormiljø med konstruksjonens tall, funksjoner og målefunksjoner.
     pub fn env(&self) -> impl Env + '_ {
         GeoEnv::new(&self.state)

@@ -103,7 +103,8 @@ pub struct ChartView {
     pub frequency: bool,
     pub labels: Vec<String>,
     pub series: Vec<String>,
-    pub values: Vec<Vec<f64>>,
+    /// Én rad per navn i `labels`. En tom celle er et hull: ingen søyle og ikke noe punkt.
+    pub values: Vec<Vec<Option<f64>>>,
     pub widths: Vec<f64>,
     /// Tallet på hver søyle, hvert punkt og hver sektor, ferdig skrevet; tom når «Vis verdier» er av.
     pub value_labels: Vec<Vec<String>>,
@@ -112,6 +113,13 @@ pub struct ChartView {
     pub value_texts: Vec<Vec<String>>,
     /// Sier hvilket tall histogrammet viser; tom ellers.
     pub value_note: String,
+}
+
+impl ChartView {
+    /// Tallene i diagrammet, uten hullene.
+    pub(crate) fn numbers(&self) -> impl Iterator<Item = f64> + '_ {
+        self.values.iter().flatten().filter_map(|v| *v)
+    }
 }
 
 /// Hvorfor en diagramtype ikke passer til de markerte dataene; teksten står i `sheet.unfit.*`.

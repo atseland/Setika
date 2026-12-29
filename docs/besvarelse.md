@@ -310,6 +310,8 @@ Agentens valg (forslag, ikke avklart med brukeren):
   luften til høyre, og søylene er da smalere. I linjediagram står tallet over punktet og flyttes
   høyere ved kollisjon. Tall med hvit bunn. Får et tall ikke plass med lesbar skrift, eller ville
   det gått opp i navnet på y-aksen, utelates det, og diagrammet sier «Ikke plass til alle tallene».
+- En tom celle er et hull i serien, som i Excel: ingen søyle, og linjen brytes. Det gjelder skjermen, PDF-en,
+  Excel-filen og grafikken. Bare helt tomme rader er ikke med, og rader uten tall i sektor og histogram.
 - Valgene settes når diagrammet lages (et diagram kan ikke redigeres; fjern det og lag nytt).
   De lagres med diagrammet (filformat 3.10).
 
@@ -366,8 +368,16 @@ eller frekvensen når den er valgt med «Vis verdier».
 Diagrammer med samme festepunkt (to diagrammer av samme område) står i stabel i Excel-fila, hvert
 nytt 24 px ned og til høyre; ellers beholdt Excel bare det siste (#26, agentens forslag).
 
+Formlene skrives til Excel-fila fra uttrykket arket regner med, ikke fra teksten i cellen
+(`setika-sheet/src/excel.rs`): `2A1` blir `2*A1`, `2^3^2` blir `2^(3^2)`, `-A1^2` blir `-(A1^2)`, og en
+sammenlikning som er hele svaret, blir `IF(…,1,0)`, for Excel ville vist SANN og latt være å summere den.
+Det Excel ikke har eller regner annerledes (`Variasjonsbredde`, kvartilene, `sin`, navn fra CAS,
+`AntallHvis` med `≠`), lagres som svaret (D389), og en celle med feil som formelteksten. Eleven får en
+melding med cellene det gjelder.
+
 Agentens forslag for import er innholdet på første ark fra den aktive cellen. Formler som
-ikke kan tolkes, beholdes som tekst med varsel. Diagrammer og formatering importeres ikke.
+ikke kan tolkes, beholdes som tekst med varsel, og har filen flere synlige ark, sier varselet hvilket som er
+satt inn. Diagrammer og formatering importeres ikke.
 
 ## Innlevering i EPS
 

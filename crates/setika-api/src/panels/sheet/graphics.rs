@@ -74,8 +74,11 @@ fn figure(
                 };
                 for (j, items) in (1..width).zip(&mut series) {
                     let cell = beside(first, j).ok_or_else(invalid)?;
-                    let y = s.value(cell).number().ok_or_else(invalid)?;
-                    points.push([x, y]);
+                    // Linjen brytes ved en tom celle.
+                    match s.value(cell) {
+                        CellValue::Empty => {}
+                        value => points.push([x, value.number().ok_or_else(invalid)?]),
+                    }
                     items.push(Expr::Tuple(vec![cell_symbol(c, first)?, cell_symbol(c, cell)?]));
                 }
             }

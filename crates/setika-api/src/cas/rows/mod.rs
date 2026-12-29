@@ -56,14 +56,14 @@ pub(crate) use measure::{
 pub(crate) use memo::evaluate_fresh;
 pub(crate) use memo::{Memo, Stamp};
 pub(crate) use object_rows::{
-    adopt, defined_name, defined_names, give_up_name, give_way, mark_written, rename_rows,
-    value_of, write_definition,
+    adopt, defined_name, defined_names, give_up_name, give_way, mark_written, relocate_rows,
+    rename_rows, value_of, write_definition,
 };
 pub(crate) use parse::{edit_latex, parse_input, parse_row};
 pub(crate) use point_rows::follow_points;
-pub(crate) use references::{copy_outputs, unchanged_with_gone};
+pub(crate) use references::{copy_outputs, rewrite, unchanged_with_gone};
 pub(crate) use removal::{Removal, removal, remove_rows};
-pub(crate) use reuse::{changed_since, reads_cells, with_descendants};
+pub(crate) use reuse::{cell_like, changed_since, reads_cells, with_descendants};
 pub(crate) use row::{Row, RowError, RowSlider};
 pub(crate) use row_sliders::{
     Display, drop_unused_sliders, make_sliders, slider_rows, undefined_in, use_values_text,

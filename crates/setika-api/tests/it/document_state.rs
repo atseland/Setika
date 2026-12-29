@@ -5,7 +5,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::common::{input, row_of, rpc};
+use crate::common::{input, inputs as row_inputs, row_of, rpc};
 use serde_json::{Value, json};
 use setika_api::{CasMode, Host, InputResult, ObjectDto, Session};
 
@@ -98,6 +98,70 @@ fn a_cut_is_pasted_with_its_formulas_unchanged() {
     paste(&mut host, "C5", &text);
     assert_eq!(inputs(&host, "C5"), "=A1*10");
     assert!(host.session.sheet_cell("C5").unwrap().bold);
+}
+
+fn cut(host: &mut Host, range: &str) -> String {
+    let text = copy(host, range, true);
+    host.session.sheet_clear(range).unwrap();
+    text
+}
+
+/// A1 og A8: raden i CAS sier den adressen den regner med, etter klipp og lim, etter at rader og
+/// kolonner er satt inn eller slettet, etter angre og i den lagrede fila.
+#[test]
+fn cas_rows_say_where_the_cells_are() {
+    let mut host = Host::new(None);
+    host.session.sheet_paste("A1", "4\t1\n6\t2\n5\t3").unwrap();
+    let written = ["liste1 := {A1,A2, A3}", "P := (A1, B1)", "2*A1 + $1", "B9 := 3", "B9 + A2"];
+    for text in written {
+        eval(&mut host.session, text);
+    }
+    let point = |host: &Host| {
+        let id = host.session.construction().find("P").expect("punktet");
+        host.session
+            .construction()
+            .value(id)
+            .and_then(setika_geo::GeoValue::as_point)
+            .map(|p| (p.x, p.y))
+    };
+
+    let text = cut(&mut host, "A1:B3");
+    paste(&mut host, "D5", &text);
+    let moved = ["liste1 := {D5,D6, D7}", "P := (D5, E5)", "2*D5 + $1", "B9 := 3", "B9 + D6"];
+    assert_eq!(row_inputs(&host.session), moved);
+    assert_eq!(point(&host), Some((4.0, 1.0)));
+    let mut loaded = Session::new();
+    loaded.load_document(&host.session.to_document().unwrap()).unwrap();
+    assert_eq!(row_inputs(&loaded), moved);
+
+    // Innlimingen og radene er ett angresteg.
+    assert!(host.session.undo());
+    assert_eq!(row_inputs(&host.session), written);
+    assert!(host.session.redo());
+    assert_eq!(row_inputs(&host.session), moved);
+
+    host.session.sheet_structure(false, false, 0, 1).unwrap();
+    assert_eq!(row_inputs(&host.session)[1], "P := (E5, F5)");
+    host.session.sheet_structure(true, true, 0, 2).unwrap();
+    assert_eq!(row_inputs(&host.session)[..2], ["liste1 := {E3,E4, E5}", "P := (E3, F3)"]);
+    // Navnet B9 er en rad, ikke cellen.
+    assert_eq!(row_inputs(&host.session)[3..], ["B9 := 3", "B9 + E4"]);
+    host.session.sheet_set("E3", "7").unwrap();
+    assert_eq!(point(&host), Some((7.0, 1.0)));
+}
+
+/// Et utklipp fra et annet dokument er ikke en flytting: det som står i dette, beholder adressene.
+#[test]
+fn a_cut_from_another_document_moves_nothing_here() {
+    let mut host = Host::new(None);
+    set(&mut host, "A1", "1");
+    set(&mut host, "B1", "=A1+A9");
+    let text = cut(&mut host, "A1:B1");
+    host.new_document().unwrap();
+    set(&mut host, "C1", "=A1*2");
+    paste(&mut host, "A3", &text);
+    assert_eq!(inputs(&host, "A3:B3"), "1\t=A3+A9");
+    assert_eq!(inputs(&host, "C1"), "=A1*2");
 }
 
 #[test]
@@ -387,4 +451,65 @@ fn the_snapshot_leaves_out_lists_the_caller_already_has() {
     rpc(&mut host, "undo", json!({}));
     let undone = rpc(&mut host, "ui_snapshot", json!({ "known": known }));
     assert_eq!(undone["objects"]["kind"], "all");
+}
+
+/// Svaret i raden med teksten `input`, eller koden og cellen i feilen.
+fn answer(s: &Session, input: &str) -> String {
+    let rows = s.cas_rows();
+    let row = rows.iter().find(|r| r.input == input).expect(input);
+    match &row.error {
+        Some(e) => match e.params.get("cell") {
+            Some(cell) => format!("{} {cell}", e.code),
+            None => e.code.to_string(),
+        },
+        None => row.result.iter().map(|l| l.value.text.as_str()).collect::<Vec<_>>().join(" | "),
+    }
+}
+
+/// A9: en liste fra regnearket er tallene i cellene for radene som leser den. En celle uten et tall
+/// gir en feil som nevner cellen, ikke et svar med cellenavnet som ukjent.
+#[test]
+fn a_list_from_the_sheet_is_the_numbers_in_the_cells() {
+    let mut host = Host::new(None);
+    host.session.sheet_paste("B2", "4\n6\n5\n5").unwrap();
+    let made = rpc(&mut host, "sheet_make_list", json!({ "range": "B2:B5", "points": false }));
+    assert!(made["error"].is_null(), "{made}");
+    let s = &mut host.session;
+    let asked = ["Snitt(liste1)", "Sum(liste1)", "Median(liste1)", "Sorter(liste1)", "liste1"];
+    for text in asked {
+        eval(s, text);
+    }
+    let answers = |s: &Session| asked.map(|text| answer(s, text));
+    let full = ["5", "20", "5", "{4, 5, 5, 6}", "{4, 6, 5, 5}"];
+    assert_eq!(answers(s), full);
+    for text in ["", "fravær", "=1/0"] {
+        s.sheet_set("B3", text).unwrap();
+        let missing = "cas.cellNotNumber B3";
+        assert_eq!(answers(s), [missing; 5], "{text}");
+        // Raden som lager listen, står og sier fortsatt hvor cellene er.
+        assert_eq!(answer(s, "liste1 := {B2, B3, B4, B5}"), "liste1 := {B2, B3, B4, B5}");
+        let mut loaded = Session::new();
+        loaded.load_document(&s.to_document().unwrap()).unwrap();
+        assert_eq!(answers(&loaded), [missing; 5], "{text}");
+        assert!(s.undo());
+        assert_eq!(answers(s), full, "{text}");
+    }
+    s.sheet_set("B3", "16").unwrap();
+    assert_eq!(answer(s, "Sum(liste1)"), "30");
+}
+
+/// A9: funksjonen og punktet tegnes med tallet i cellen, så radene under regner med det samme tallet.
+#[test]
+fn rows_below_a_figure_read_the_same_cells_as_the_figure() {
+    let mut host = Host::new(None);
+    let s = &mut host.session;
+    s.sheet_paste("B2", "4\n6").unwrap();
+    for text in ["f(x) := B3*x", "f(2)", "P := (B2, B3)", "x(P) + y(P)"] {
+        eval(s, text);
+    }
+    assert_eq!(answer(s, "f(2)"), "12");
+    assert_eq!(answer(s, "x(P) + y(P)"), "10");
+    s.sheet_set("B3", "").unwrap();
+    assert_eq!(answer(s, "f(2)"), "cas.cellNotNumber B3");
+    assert_eq!(answer(s, "f(x) := B3*x"), "f(x) = B3*x");
 }

@@ -27,6 +27,23 @@ pub trait Env {
     fn degrees(&self) -> bool {
         false
     }
+    /// Regn slik en celle eller en verditabell viser tallene. Hver mellomregning må ha et endelig
+    /// svar: `1/0`, `ln(0)` og `e^1000` er udefinert (NaN), så `2/(1/0)` ikke blir 0. Det som bare
+    /// er avrundingsrest, er 0: `0.5 - 0.4 - 0.1` og `sin(pi)`. Grafene regner uten, for der viser
+    /// `±∞` og fortegnet på resten hvor asymptoter og nullpunkter ligger.
+    fn strict(&self) -> bool {
+        false
+    }
+}
+
+/// Et svar som er så mye mindre enn tallene det er regnet av, er avrundingsrest. To ulike tall med
+/// 15 sifre ligger lenger fra hverandre, så en ekte liten differanse står.
+const REMAINDER: f64 = 3.0 * f64::EPSILON;
+
+/// Er `value` bare avrundingsrest etter en sum der det største leddet er `largest`? Grensen er
+/// under 1, for en differanse av hele tall har ingen rest.
+pub fn is_remainder(value: f64, largest: f64) -> bool {
+    value.abs() <= (REMAINDER * largest.abs()).min(0.49)
 }
 
 /// Tomt miljø: kun konstanter og innebygde funksjoner.
@@ -59,6 +76,9 @@ impl Env for BindVar<'_> {
     }
     fn degrees(&self) -> bool {
         self.parent.degrees()
+    }
+    fn strict(&self) -> bool {
+        self.parent.strict()
     }
 }
 
@@ -118,15 +138,18 @@ pub fn eval_f64(expr: &Expr, env: &dyn Env) -> Result<f64, EvalError> {
             match op {
                 UnaryOp::Neg => -v,
                 UnaryOp::Not => not(v),
-                UnaryOp::Factorial => gamma(v + 1.0),
+                UnaryOp::Factorial => finite_step(gamma(v + 1.0), &[v], env),
                 UnaryOp::Percent => v / 100.0,
                 UnaryOp::Degree if env.degrees() => v,
                 UnaryOp::Degree => v.to_radians(),
             }
         }
+        Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, .. } if env.strict() => {
+            strict_sum(expr, env)?.0
+        }
         Expr::Binary { op, lhs, rhs } => {
             let (a, b) = (ev(lhs)?, ev(rhs)?);
-            match op {
+            let value = match op {
                 BinaryOp::Add => a + b,
                 BinaryOp::Sub => a - b,
                 BinaryOp::Mul => a * b,
@@ -137,10 +160,13 @@ pub fn eval_f64(expr: &Expr, env: &dyn Env) -> Result<f64, EvalError> {
                     integer_quotient(lhs, rhs).unwrap_or(a / b)
                 }
                 BinaryOp::Div => a / b,
+                // `NaN^0` og `1^NaN` er 1 for flyttall.
+                BinaryOp::Pow if (a.is_nan() || b.is_nan()) && env.strict() => f64::NAN,
                 BinaryOp::Pow => pow(a, b),
                 BinaryOp::And => and(a, b),
                 BinaryOp::Or => not(and(not(a), not(b))),
-            }
+            };
+            finite_step(value, &[a, b], env)
         }
         Expr::Relation { op, lhs, rhs } => {
             let (a, b) = (ev(lhs)?, ev(rhs)?);
@@ -170,6 +196,33 @@ pub fn eval_f64(expr: &Expr, env: &dyn Env) -> Result<f64, EvalError> {
         }
         Expr::Call { name, args } => return call(name, args, env),
         _ => return Err(EvalError::NotNumeric),
+    })
+}
+
+/// `value` regnet av `from`. Når utregningen er streng ([`Env::strict`]), er et svar som ikke er
+/// endelig, udefinert. Uendelig skrevet av eleven (`1/∞`) er ikke en mellomregning.
+fn finite_step(value: f64, from: &[f64], env: &dyn Env) -> f64 {
+    if value.is_infinite() && from.iter().all(|v| v.is_finite()) && env.strict() {
+        f64::NAN
+    } else {
+        value
+    }
+}
+
+/// En sum eller differanse i en streng utregning ([`Env::strict`]), og det største leddet i den.
+/// Leddene følges gjennom hele rekken: i `5.3 - 5.1 - 0.2` kommer resten av avrundingen i 5.3.
+fn strict_sum(expr: &Expr, env: &dyn Env) -> Result<(f64, f64), EvalError> {
+    let Expr::Binary { op: op @ (BinaryOp::Add | BinaryOp::Sub), lhs, rhs } = expr else {
+        let value = eval_f64(expr, env)?;
+        return Ok((value, value.abs()));
+    };
+    let ((a, largest_a), (b, largest_b)) = (strict_sum(lhs, env)?, strict_sum(rhs, env)?);
+    let value = finite_step(if *op == BinaryOp::Add { a + b } else { a - b }, &[a, b], env);
+    let largest = largest_a.max(largest_b);
+    Ok(if value.is_finite() && is_remainder(value, largest) {
+        (0.0, 0.0)
+    } else {
+        (value, largest)
     })
 }
 
@@ -373,6 +426,32 @@ fn call(name: &str, args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
             return Ok(result);
         }
     }
+    let value = in_unit(name, v, env)?;
+    // Den billige sjekken først: grafer regner ut tusenvis av kall.
+    Ok(match v {
+        [x] if (is_remainder(value, *x) || is_remainder(1.0 / value, *x)) && env.strict() => {
+            near_a_turn(name, value, *x, env)
+        }
+        _ => finite_step(value, v, env),
+    })
+}
+
+/// En funksjon av `x` i en streng utregning ([`Env::strict`]), der svaret er forsvinnende lite
+/// eller stort. `x` er avrundet, så for en vinkel i radianer er svaret nær et nullpunkt bare
+/// avrundingsrest (`sin(pi)`), og nær en asymptote udefinert (`tan(pi/2)`). En vinkel på mange
+/// tusen omdreininger er et tall eleven har skrevet, ikke et avrundet multiplum av `pi`.
+fn near_a_turn(name: &str, value: f64, x: f64, env: &dyn Env) -> f64 {
+    if !builtins::takes_angle(name) || env.degrees() || x.abs() > 1e6 {
+        finite_step(value, &[x], env)
+    } else if is_remainder(value, x) {
+        0.0
+    } else {
+        f64::NAN
+    }
+}
+
+/// En funksjon brukt på utregnede argumenter, i vinkelenheten til `env`.
+fn in_unit(name: &str, v: &[f64], env: &dyn Env) -> Result<f64, EvalError> {
     if !env.degrees() {
         return in_radians(name, v, env);
     }

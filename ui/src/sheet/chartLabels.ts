@@ -1,4 +1,4 @@
-// Plasseringen av tallene i diagrammene i regnearket («Vis verdier», B30). Ren geometri i viewBox-
+// Plasseringen av tallene i diagrammene i regnearket («Vis verdier», B30), og linjestykkene. Ren geometri i viewBox-
 // enhetene til `SheetChart`: tallet står vannrett når det får plass i bredden, ellers stående, og
 // inni søylen når den er lang nok, ellers utenfor. Får det ikke plass med lesbar skrift, gis `null`
 // (diagrammet sier da fra). Teksten selv lages i Rust, så skjerm, PDF og Excel har samme tall.
@@ -112,4 +112,14 @@ export function pointLabels(
     labels[i] = { ...size, cx: x, cy };
   }
   return labels;
+}
+
+/** Punktene i ett linjestykke av gangen: linjen går ikke over et hull (`null`). `i` er plassen i raden. */
+export function unbroken(values: (number | null)[]): { i: number; v: number }[][] {
+  const parts: { i: number; v: number }[][] = [[]];
+  values.forEach((v, i) => {
+    if (v === null) parts.push([]);
+    else parts[parts.length - 1].push({ i, v });
+  });
+  return parts.filter((part) => part.length > 0);
 }

@@ -91,6 +91,51 @@ fn table_of_values_and_manual_points() {
     assert!(s.table_manual().is_empty());
 }
 
+/// A3 og A4: x har ikke avrundingsrest, så rader på en grense er riktige, og `?` står der
+/// funksjonen ikke er definert, også når bare en mellomregning er uendelig.
+#[test]
+fn table_values_at_boundaries_and_undefined_points() {
+    let column = |formula: &str, start: f64, end: f64, step: f64| {
+        let mut s = Session::new();
+        eval(&mut s, formula);
+        let id = s.table_functions()[0].id;
+        let rows = s.table_values(&[id], start, end, step).unwrap().rows;
+        rows.into_iter().map(|r| format!("{} {}", r.x, r.values[0])).collect::<Vec<_>>()
+    };
+    let last = |formula: &str, end: f64, step: f64| column(formula, 0.0, end, step).pop().unwrap();
+    assert_eq!(last("f(x) := x^2, 0<=x<=0.6", 0.6, 0.1), "0.6 0.36");
+    assert_eq!(last("f(x) := Hvis(x<=0.3, 1, 2)", 0.3, 0.1), "0.3 1");
+    assert_eq!(last("f(x) := sqrt(0.6-x)", 0.6, 0.1), "0.6 0");
+    assert_eq!(last("f(x) := 1/(x-0.6)", 0.6, 0.1), "0.6 ?");
+    assert_eq!(last("f(x) := x^2-0.01", 0.1, 0.1), "0.1 0");
+    assert_eq!(column("f(x) := x-0.1-0.2", -0.3, 0.3, 0.3), ["-0.3 -0.6", "0 -0.3", "0.3 0"]);
+    // Steg uten et kort desimaltall, og steg som er små i seg selv.
+    let quarter = std::f64::consts::FRAC_PI_2;
+    let sines = column("f(x) := sin(x)", 0.0, 4.0 * quarter, quarter);
+    let values: Vec<_> = sines.iter().map(|r| r.split(' ').next_back().unwrap()).collect();
+    assert_eq!(values, ["0", "1", "0", "-1", "0"]);
+    assert_eq!(last("f(x) := x", 1.0, 1.0 / 3.0), "1 1");
+    assert_eq!(column("f(x) := x*10^20", 1e-20, 3e-20, 1e-20).len(), 3);
+    assert!(column("f(x) := x*10^20", 1e-20, 3e-20, 1e-20)[2].ends_with(" 3"));
+
+    for formula in ["1/x", "ln(x)", "e^(-1/x)", "1/(1/x)", "1/ln(x)", "atan(1/x)"] {
+        assert_eq!(column(&format!("f(x) := {formula}"), 0.0, 0.0, 1.0), ["0 ?"], "{formula}");
+    }
+    assert_eq!(column("f(x) := e^x", 710.0, 710.0, 1.0), ["710 ?"]);
+}
+
+/// A4: også en funksjon fra CAS brukt i en celle, og den nullen en differanse etterlater.
+#[test]
+fn functions_in_cells_follow_the_same_rules() {
+    let mut s = Session::new();
+    eval(&mut s, "f(x) := 2/(1/x)");
+    eval(&mut s, "g(x) := x-0.1-0.2");
+    for (cell, input) in [("A1", "=f(0)"), ("A2", "=g(0.3)"), ("A3", "=f(4)")] {
+        s.sheet_set(cell, input).unwrap();
+    }
+    assert_eq!(rows(&s, "A1:A3"), "#TALL\n0\n8");
+}
+
 #[test]
 fn csv_uses_a_period_and_says_when_a_comma_is_kept_as_text() {
     let mut s = Session::new();
@@ -101,12 +146,50 @@ fn csv_uses_a_period_and_says_when_a_comma_is_kept_as_text() {
     let notice = s.sheet_import_csv("D1", "tall\n1,5\n2,25\n").unwrap_err();
     assert_eq!(
         (notice.code.as_str(), notice.text_param("count")),
-        ("decimalCommaCells", Some("2"))
+        ("sheet.numbersAsText", Some("2"))
     );
     assert_eq!(rows(&s, "D2:E3"), "1,5\t\n2,25\t");
     s.sheet_use_points("D1:D3").unwrap();
     assert_eq!(s.sheet_cell("D2").unwrap().kind, CellKind::Number);
     assert_eq!(rows(&s, "D2:E3"), "1.5\t\n2.25\t");
+}
+
+/// A2: tall fra et annet program med mellomrom mellom tusenene er tall. Det som ikke er et entydig
+/// tall her, telles i meldingen, og knappen gjør alt sammen om til tall. Likt for innliming, CSV
+/// og det som skrives rett inn.
+#[test]
+fn numbers_from_other_programs_are_numbers_or_counted() {
+    let mut s = Session::new();
+    s.sheet_paste("A1", "Beløp\n1\u{a0}234\n2\u{202f}500\n980\n–14").unwrap();
+    s.sheet_set("B1", "=Sum(A2:A5)").unwrap();
+    assert_eq!(rows(&s, "B1"), "4700");
+    assert_eq!(s.stats_one("A1:A5").unwrap().rows[0].value, "4");
+
+    let fields = ["1 234,50", "1.234,50", "5 000 kr", "7"];
+    let mut from_paste = Session::new();
+    let mut from_csv = Session::new();
+    let pasted = from_paste.sheet_paste("A1", &fields.join("\n")).unwrap_err();
+    let read = from_csv.sheet_import_csv("A1", &format!("{};\n", fields.join(";\n"))).unwrap_err();
+    for (mut s, notice) in [(from_paste, pasted), (from_csv, read)] {
+        assert_eq!(notice.code, "sheet.numbersAsText");
+        assert_eq!(notice.text_param("count"), Some("3"));
+        assert_eq!(rows(&s, "A1:A4"), fields.join("\n"), "teksten står som den var");
+        s.sheet_use_points("A1:A4").unwrap();
+        s.sheet_set("B1", "=Sum(A1:A4)").unwrap();
+        assert_eq!(rows(&s, "B1"), "7476");
+        assert!(s.undo() && s.undo());
+        assert_eq!(rows(&s, "A1"), "1 234,50");
+    }
+
+    let mut s = Session::new();
+    s.sheet_set("A1", "1 234").unwrap();
+    assert_eq!(s.sheet_cell("A1").unwrap().input, "1234");
+    let comma = s.sheet_set("A1", "1 234,50").unwrap_err();
+    assert_eq!((comma.code.as_str(), comma.text_param("name")), ("decimalComma", Some("1234.50")));
+    assert_eq!(rows(&s, "A1"), "1234", "cellen står");
+    assert_eq!(s.sheet_set("A2", "500 kr").unwrap_err().code, "sheet.numbersAsText");
+    assert_eq!(rows(&s, "A2"), "500 kr");
+    s.sheet_set("A3", "12 stk").unwrap();
 }
 
 /// L4-C-8 (R2-STAT): uten overskrift kan `5,5` være to tall eller ett tall med desimalkomma.

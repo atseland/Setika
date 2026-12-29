@@ -4,8 +4,9 @@ use crate::wire::{arguments, reply};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use setika_expr::Message;
+use setika_expr::format::round_significant;
 use setika_expr::msg;
-use setika_expr::{Expr, Number, UnaryOp, to_text};
+use setika_expr::{Expr, Number, UnaryOp, is_remainder, to_text};
 use setika_geo::{Construction, Definition, GeoObject, ObjectId, ObjectKind};
 
 use crate::errors::geo_error;
@@ -119,6 +120,22 @@ pub(crate) fn field(c: &Construction, text: &str) -> Result<Expr, ErrorDto> {
     number(value).ok_or(invalid)
 }
 
+/// `x` i rad `i`, uten avrundingsresten: `0 + 0.1·6` er 0.6, ikke 0.6000000000000001, som kan ligge
+/// utenfor definisjonsmengden. En `x` uten et kort desimaltall like ved (`pi`), står.
+fn row_x(start: f64, step: f64, i: usize) -> f64 {
+    let along = step * i as f64;
+    let x = start + along;
+    let short = round_significant(x, 12);
+    let size = start.abs().max(along.abs());
+    if is_remainder(x, size) {
+        0.0
+    } else if is_remainder(x - short, size) {
+        short
+    } else {
+        x
+    }
+}
+
 fn interval_error() -> ErrorDto {
     ErrorDto::from(msg!("tableInterval"))
 }
@@ -154,13 +171,11 @@ impl Session {
         let wanted = (steps + 1e-9).floor().min(MAX_ROWS as f64) as usize + 1;
         let rows = (0..wanted.min(MAX_ROWS))
             .map(|i| {
-                let x = start + step * i as f64;
-                // Avrundingsrester rundt null gir ellers tall som 1e-17.
-                let x = if x.abs() < step.abs() * 1e-9 { 0.0 } else { x };
+                let x = row_x(start, step, i);
                 let values = columns
                     .iter()
                     .map(|f| {
-                        decimal_text(c.eval_function(ObjectId(f.id), &[x]).unwrap_or(f64::NAN))
+                        decimal_text(c.defined_value(ObjectId(f.id), &[x]).unwrap_or(f64::NAN))
                     })
                     .collect();
                 TableRow { x: decimal_text(x), values }

@@ -483,17 +483,18 @@
         "inputLatex": "f(2)",
         "inputViewLatex": "f(2)",
         "mode": "exact",
+        "noGraph": true,
         "output": {
-          "latex": "2 A_{1}",
-          "text": "2*A1"
+          "latex": "6",
+          "text": "6"
         },
         "result": [
           {
-            "insert": "2*A1",
+            "insert": "6",
             "sign": "equals",
             "value": {
-              "latex": "2 A_{1}",
-              "text": "2*A1"
+              "latex": "6",
+              "text": "6"
             }
           }
         ],
@@ -711,17 +712,18 @@
           "inputLatex": "f(2)",
           "inputViewLatex": "f(2)",
           "mode": "exact",
+          "noGraph": true,
           "output": {
-            "latex": "2 A_{1}",
-            "text": "2*A1"
+            "latex": "2",
+            "text": "2"
           },
           "result": [
             {
-              "insert": "2*A1",
+              "insert": "2",
               "sign": "equals",
               "value": {
-                "latex": "2 A_{1}",
-                "text": "2*A1"
+                "latex": "2",
+                "text": "2"
               }
             }
           ],
@@ -848,17 +850,18 @@
             "inputLatex": "f(2)",
             "inputViewLatex": "f(2)",
             "mode": "exact",
+            "noGraph": true,
             "output": {
-              "latex": "2 A_{1}",
-              "text": "2*A1"
+              "latex": "2",
+              "text": "2"
             },
             "result": [
               {
-                "insert": "2*A1",
+                "insert": "2",
                 "sign": "equals",
                 "value": {
-                  "latex": "2 A_{1}",
-                  "text": "2*A1"
+                  "latex": "2",
+                  "text": "2"
                 }
               }
             ],
@@ -1073,17 +1076,18 @@
             "inputLatex": "f(2)",
             "inputViewLatex": "f(2)",
             "mode": "exact",
+            "noGraph": true,
             "output": {
-              "latex": "2 A_{1}",
-              "text": "2*A1"
+              "latex": "4",
+              "text": "4"
             },
             "result": [
               {
-                "insert": "2*A1",
+                "insert": "4",
                 "sign": "equals",
                 "value": {
-                  "latex": "2 A_{1}",
-                  "text": "2*A1"
+                  "latex": "4",
+                  "text": "4"
                 }
               }
             ],
@@ -1327,17 +1331,18 @@
             "inputLatex": "f(2)",
             "inputViewLatex": "f(2)",
             "mode": "exact",
+            "noGraph": true,
             "output": {
-              "latex": "2 A_{1}",
-              "text": "2*A1"
+              "latex": "4",
+              "text": "4"
             },
             "result": [
               {
-                "insert": "2*A1",
+                "insert": "4",
                 "sign": "equals",
                 "value": {
-                  "latex": "2 A_{1}",
-                  "text": "2*A1"
+                  "latex": "4",
+                  "text": "4"
                 }
               }
             ],
@@ -1581,17 +1586,18 @@
             "inputLatex": "f(2)",
             "inputViewLatex": "f(2)",
             "mode": "exact",
+            "noGraph": true,
             "output": {
-              "latex": "2 A_{1}",
-              "text": "2*A1"
+              "latex": "4",
+              "text": "4"
             },
             "result": [
               {
-                "insert": "2*A1",
+                "insert": "4",
                 "sign": "equals",
                 "value": {
-                  "latex": "2 A_{1}",
-                  "text": "2*A1"
+                  "latex": "4",
+                  "text": "4"
                 }
               }
             ],
@@ -1835,17 +1841,18 @@
             "inputLatex": "f(2)",
             "inputViewLatex": "f(2)",
             "mode": "exact",
+            "noGraph": true,
             "output": {
-              "latex": "2 A_{1}",
-              "text": "2*A1"
+              "latex": "6",
+              "text": "6"
             },
             "result": [
               {
-                "insert": "2*A1",
+                "insert": "6",
                 "sign": "equals",
                 "value": {
-                  "latex": "2 A_{1}",
-                  "text": "2*A1"
+                  "latex": "6",
+                  "text": "6"
                 }
               }
             ],

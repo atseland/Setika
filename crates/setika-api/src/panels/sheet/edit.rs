@@ -1,10 +1,10 @@
 //! Celleoperasjonene: vise, skrive, tømme, flytte og lime inn.
 
-use setika_expr::{find_decimal_comma, msg};
+use setika_expr::msg;
 use setika_geo::GeoError;
 use setika_geo::spreadsheet::{
     CellError, CellFormat, CellRange, CellRef, CsvOptions, MAX_COLS, MAX_ROWS, Sheet,
-    Value as CellValue, comma_number, comma_numbers,
+    Value as CellValue, WrittenNumber, csv_numbers_as_text, numbers_as_text, pasted,
 };
 
 use super::{
@@ -59,13 +59,12 @@ impl Session {
     }
 
     /// Skriv råteksten i en celle. Et tall med komma som desimaltegn avvises; en formel med et
-    /// slikt tall settes inn, og svaret forklarer hva som er galt.
+    /// slikt tall settes inn, og svaret forklarer hva som er galt. Andre tall arket ikke leser
+    /// (`5 000 kr`), settes inn som tekst, og svaret sier det.
     pub fn sheet_set(&mut self, cell: &str, text: &str) -> Result<(), ErrorDto> {
         let at = parse_range(cell)?.start();
-        if comma_number(text).is_some()
-            && let Some(comma) = find_decimal_comma(text)
-        {
-            return Err(comma.message().into());
+        if let Some(number) = decimal_comma(text) {
+            return Err(msg!("decimalComma", name = number).into());
         }
         self.change_sheet(|sheet, env| {
             sheet.set(at, text, env);
@@ -77,7 +76,7 @@ impl Session {
             {
                 Err(message.clone().into())
             }
-            _ => Ok(()),
+            _ => kept_as_text(numbers_as_text([text])),
         }
     }
 
@@ -104,14 +103,14 @@ impl Session {
         Ok(fields.chunks(width).map(|r| r.join("\t")).collect::<Vec<_>>().join("\n"))
     }
 
-    /// Lim inn tabulatorskilt tekst med øverste venstre felt i `at`. Tall med desimalkomma settes
-    /// inn som tekst; da er innholdet limt inn, og feilen `decimalCommaCells` sier hvor mange.
+    /// Lim inn tabulatorskilt tekst med øverste venstre felt i `at`. Tall arket ikke leser
+    /// (`1 234,50`), settes inn som tekst; da er innholdet limt inn, og feilen
+    /// `sheet.numbersAsText` sier hvor mange.
     pub fn sheet_paste(&mut self, at: &str, text: &str) -> Result<(), ErrorDto> {
         let at = parse_range(at)?.start();
         let text = text.replace("\r\n", "\n").replace('\r', "\n");
         let text = text.strip_suffix('\n').unwrap_or(&text);
         let mut writes = Vec::new();
-        let mut commas = 0;
         for (r, line) in text.split('\n').enumerate() {
             for (c, field) in line.split('\t').enumerate() {
                 let offset = i32::try_from(c).ok().zip(i32::try_from(r).ok());
@@ -119,30 +118,23 @@ impl Session {
                     .and_then(|(c, r)| at.offset(c, r))
                     .filter(|_| writes.len() < MAX_BLOCK)
                     .ok_or_else(|| failed(&TOO_LARGE))?;
-                let text = match comma_number(field) {
-                    Some(_) => {
-                        commas += 1;
-                        format!("'{}", field.trim())
-                    }
-                    None => field.to_owned(),
-                };
-                writes.push((cell, text));
+                writes.push((cell, pasted(field)));
             }
         }
         self.change_sheet(|sheet, env| {
             sheet.set_many(writes, env);
             Ok(())
         })?;
-        kept_as_text(commas)
+        kept_as_text(numbers_as_text(text.split(['\n', '\t'])))
     }
 
-    /// Gjør tallene med desimalkomma i området, skrevet som tekst, om til tall med punktum.
+    /// Gjør tallene i området som står som tekst (`1 234,50`), om til tall med punktum.
     pub fn sheet_use_points(&mut self, range: &str) -> Result<(), ErrorDto> {
         let range = parse_range(range)?;
         let sheet = self.construction().sheet();
         let writes: Vec<(CellRef, String)> = used_part(sheet, range)
             .into_iter()
-            .filter_map(|c| comma_text(sheet.input(c)).map(|corrected| (c, corrected)))
+            .filter_map(|c| Some((c, number_in_text(sheet.input(c))?)))
             .collect();
         if writes.is_empty() {
             return Ok(());
@@ -179,6 +171,7 @@ impl Session {
         })
     }
 
+    /// Sett inn eller slett rader (`rows`) eller kolonner. Alt som viser til cellene, følger med.
     pub fn sheet_structure(
         &mut self,
         rows: bool,
@@ -186,7 +179,8 @@ impl Session {
         at: u16,
         count: u16,
     ) -> Result<(), ErrorDto> {
-        self.construction_mut().shift_sheet(rows, delete, at, count).map_err(|e| failed(&e))?;
+        self.with_moved_cells(|c| c.shift_sheet(rows, delete, at, count).map(Some))
+            .map_err(|e| failed(&e))?;
         // Adressene i det som er kopiert gjelder ikke lenger.
         self.clipboard.clear();
         Ok(())
@@ -234,7 +228,7 @@ impl Session {
                 .map(drop)
                 .map_err(|_| GeoError::InvalidDefinition(msg!("sheet.csvUnreadable")))
         })?;
-        kept_as_text(comma_numbers(text))?;
+        kept_as_text(csv_numbers_as_text(text))?;
         if comma_split(text) {
             return Err(msg!("sheet.csvCommaColumns").into());
         }
@@ -251,7 +245,7 @@ impl Session {
             return Err(msg!("sheet.csvUnreadable").into());
         }
         let lines: Vec<String> =
-            text.lines().map(|l| comma_number(l).unwrap_or_default()).collect();
+            text.lines().map(|l| decimal_comma(l).unwrap_or_default()).collect();
         let right: Vec<(CellRef, String)> = (0..lines.len())
             .filter_map(|r| at.offset(1, i32::try_from(r).ok()?))
             .map(|cell| (cell, String::new()))
@@ -286,7 +280,7 @@ fn single_column(text: &str) -> bool {
     !text.contains([';', '\t', '"'])
         && lines().any(|l| !l.contains(','))
         && lines().all(|l| l.matches(',').count() <= 1)
-        && lines().any(|l| comma_number(l).is_some())
+        && lines().any(|l| decimal_comma(l).is_some())
 }
 
 /// Har hver linje ett komma mellom to tall (`5,5`)? Da kan filen være én kolonne med
@@ -296,20 +290,28 @@ fn comma_split(text: &str) -> bool {
     let mut lines = text.lines().filter(|l| !l.trim().is_empty()).peekable();
     !text.contains([';', '\t', '"'])
         && lines.peek().is_some()
-        && lines.all(|l| comma_number(l).is_some())
+        && lines.all(|l| decimal_comma(l).is_some())
 }
 
-/// Tallet med punktum, når celleteksten er et tall med desimalkomma skrevet som tekst.
-fn comma_text(input: &str) -> Option<String> {
-    comma_number(input.strip_prefix('\'').unwrap_or(input))
+/// Tallet med punktum, når teksten er ett tall med komma som desimaltegn.
+fn decimal_comma(text: &str) -> Option<String> {
+    match WrittenNumber::read(text) {
+        Some(WrittenNumber::DecimalComma(number)) => Some(number),
+        _ => None,
+    }
 }
 
-/// Si fra når `count` innlagte celler med desimalkomma står som tekst.
+/// Tallet med punktum, når celleteksten er et tall arket ikke leser.
+fn number_in_text(input: &str) -> Option<String> {
+    WrittenNumber::read(input.strip_prefix('\'').unwrap_or(input))?.corrected()
+}
+
+/// Si fra når `count` innlagte celler med tall står som tekst.
 fn kept_as_text(count: usize) -> Result<(), ErrorDto> {
     if count == 0 {
         return Ok(());
     }
-    Err(msg!("decimalCommaCells", count = count).into())
+    Err(msg!("sheet.numbersAsText", count = count).into())
 }
 
 #[cfg(test)]
@@ -321,7 +323,7 @@ mod tests {
     fn a_percent_with_a_decimal_comma_gets_the_warning() {
         let mut session = Session::new();
         let pasted = session.sheet_paste("A1", "25,5%\t3").unwrap_err();
-        assert_eq!(pasted.code, "decimalCommaCells");
+        assert_eq!(pasted.code, "sheet.numbersAsText");
         let typed = session.sheet_set("A2", "25,5%").unwrap_err();
         assert_eq!(typed.code, "decimalComma");
     }

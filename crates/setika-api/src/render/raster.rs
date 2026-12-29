@@ -322,13 +322,13 @@ pub(crate) fn histogram(d: &crate::panels::sheet::ChartView) -> Option<Vec<u8>> 
     };
     c.pixmap.fill(Color::WHITE);
     let total = d.widths.iter().sum::<f64>();
-    let high = d.values.iter().map(|v| v[0]).fold(0., f64::max).max(f64::EPSILON);
+    let high = d.numbers().fold(0., f64::max).max(f64::EPSILON);
     let mut x = 58.;
     c.text((60., 22.), &d.title, 17., "#243950");
     c.text((10., 45.), &d.y, 14., "#243950");
-    for (i, w) in d.widths.iter().enumerate() {
+    for (i, (w, value)) in d.widths.iter().zip(d.numbers()).enumerate() {
         let end = x + 560. * w / total;
-        let y = 288. - 220. * d.values[i][0] / high;
+        let y = 288. - 220. * value / high;
         let p = path([(x, 288.), (x, y), (end, y), (end, 288.)], true)?;
         c.fill(&p, (99, 164, 217), 1.);
         c.line(&p, (36, 57, 80), &Stroke::default());
@@ -338,7 +338,7 @@ pub(crate) fn histogram(d: &crate::panels::sheet::ChartView) -> Option<Vec<u8>> 
         // eleven valgte med «Vis verdier». I smale søyler krympes skriften, men tallet utelates ikke.
         let text = match d.value_labels.get(i) {
             Some(chosen) => chosen[0].clone(),
-            None => format!("{:.3}", d.values[i][0]),
+            None => format!("{value:.3}"),
         };
         let chars = text.chars().count() as f64;
         let size = ((end - x) / (0.6 * chars)).clamp(8., 12.);

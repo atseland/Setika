@@ -1433,7 +1433,8 @@ export interface ChartView {
   frequency: boolean;
   labels: string[];
   series: string[];
-  values: number[][];
+  /** Én rad per navn i `labels`. En tom celle er et hull: ingen søyle og ikke noe punkt. */
+  values: ((number | null)[])[];
   widths: number[];
   /** Tallet på hver søyle, hvert punkt og hver sektor, ferdig skrevet; tom når «Vis verdier» er av. */
   valueLabels: string[][];

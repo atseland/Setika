@@ -3,8 +3,9 @@
 use setika_expr::Env;
 
 use crate::error::SheetError;
+use crate::number::{numbers_as_text, parse_number, pasted};
 use crate::refs::{CellRef, MAX_COLS, MAX_ROWS};
-use crate::sheet::{Content, Sheet, Value, comma_number, parse_number};
+use crate::sheet::{Content, Sheet, Value};
 
 /// Valg for CSV-eksport. Desimaltegnet er alltid punktum.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,40 +83,11 @@ fn records(text: &str, delimiter: char) -> Result<Vec<Vec<String>>, SheetError> 
     Ok(rows)
 }
 
-/// Feltet uten mellomrom mellom tusener, når det har slike.
-fn ungrouped(field: &str) -> String {
-    const SPACES: [char; 3] = [' ', '\u{a0}', '\u{202f}'];
-    let trimmed = field.trim();
-    let whole = trimmed.split(['.', ',']).next().unwrap_or("");
-    let mut groups = whole.trim_start_matches(['-', '+', '−']).split(SPACES);
-    let first = groups.next().unwrap_or("");
-    let grouped = (1..=3).contains(&first.len())
-        && groups.all(|g| g.len() == 3 && g.bytes().all(|b| b.is_ascii_digit()));
-    if grouped {
-        trimmed.chars().filter(|c| !SPACES.contains(c)).collect()
-    } else {
-        trimmed.to_owned()
-    }
-}
-
-/// Skriv tall med mellomrom mellom tusener om til vanlig form. Et tall med komma blir stående som
-/// tekst, merket med `'`, så det heller ikke senere leses som et tall.
-fn normalize(field: &str) -> String {
-    let compact = ungrouped(field);
-    if comma_number(&compact).is_some() {
-        format!("'{compact}")
-    } else if compact != field.trim() && parse_number(&compact).is_some() {
-        compact
-    } else {
-        field.to_owned()
-    }
-}
-
-/// Antall felt i CSV-teksten som er tall skrevet med desimalkomma.
-pub fn comma_numbers(text: &str) -> usize {
+/// Antall felt i CSV-teksten som er tall arket ikke leser ([`numbers_as_text`]).
+pub fn csv_numbers_as_text(text: &str) -> usize {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let rows = records(text, detect_delimiter(text)).unwrap_or_default();
-    rows.iter().flatten().filter(|field| comma_number(&ungrouped(field)).is_some()).count()
+    numbers_as_text(rows.iter().flatten().map(String::as_str))
 }
 
 impl Sheet {
@@ -139,7 +111,7 @@ impl Sheet {
         for (r, row) in rows.iter().enumerate() {
             for (c, field) in row.iter().enumerate() {
                 let cell = at.offset(c as i32, r as i32).ok_or(SheetError::OutOfBounds)?;
-                inputs.push((cell, normalize(field)));
+                inputs.push((cell, pasted(field)));
             }
         }
         Ok(self.set_many(inputs, external))
@@ -158,7 +130,9 @@ impl Sheet {
                 }
                 if let Some(c) = CellRef::new(col, row) {
                     let field = self.csv_field(c, options);
-                    if field.contains([options.delimiter, '"', '\n', '\r']) {
+                    // Alle skilletegnene, ikke bare det valgte: programmet som leser filen, kan gjette
+                    // et annet, som `;` i intervallet `[0; 5>`.
+                    if field.contains([options.delimiter, ',', ';', '\t', '"', '\n', '\r']) {
                         out.push('"');
                         out.push_str(&field.replace('"', "\"\""));
                         out.push('"');

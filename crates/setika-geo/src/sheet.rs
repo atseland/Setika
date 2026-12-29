@@ -11,7 +11,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use setika_expr::{Env, EvalError, Expr, ParseContext};
-use setika_sheet::{CellRange, CellRef, GraphNode, Sheet, SheetPatch, strongly_connected};
+use setika_sheet::{
+    CellRange, CellRef, Clip, GraphNode, Relocation, Sheet, SheetError, SheetPatch, Shift,
+    strongly_connected,
+};
 
 use crate::construction::{State, parse_context};
 use crate::expression::{self, GeoEnv};
@@ -171,17 +174,19 @@ fn cells_of(state: &State, id: ObjectId) -> Vec<CellRef> {
 /// Cellene et objekt viser til noe sted: i definisjonen, i en tekst, i vilkåret eller i fargen.
 /// Til forskjell fra [`cells_of`] er ikke alle disse avhengigheter, men alle må flyttes med arket.
 fn mentioned_cells(state: &State, object: &GeoObject) -> BTreeSet<CellRef> {
+    object.expressions().flat_map(|expr| cells_in(state, expr)).collect()
+}
+
+/// Cellene et uttrykk viser til, også i tekstene i det.
+fn cells_in(state: &State, expr: &Expr) -> BTreeSet<CellRef> {
     fn collect(expr: &Expr, out: &mut BTreeSet<String>) {
         if let Expr::Text(template) = expr {
             out.extend(crate::text::names(template));
         }
         expr.children().into_iter().for_each(|e| collect(e, out));
     }
-    let mut names = BTreeSet::new();
-    for expr in object.expressions() {
-        names.extend(expression::free_names(expr));
-        collect(expr, &mut names);
-    }
+    let mut names = expression::free_names(expr);
+    collect(expr, &mut names);
     names.iter().filter(|n| !state.names.contains_key(*n)).filter_map(|n| cell_name(n)).collect()
 }
 
@@ -355,13 +360,17 @@ impl Env for CellEnv<'_> {
     fn degrees(&self) -> bool {
         self.env.degrees()
     }
+
+    fn strict(&self) -> bool {
+        self.env.strict()
+    }
 }
 
 /// Regn om arket med objektene i `state` som eksterne navn.
 fn with_sheet<T>(state: &mut State, f: impl FnOnce(&mut Sheet, &dyn Env) -> T) -> T {
     // Funksjoner kan lese celler under utregningen; de ser arket slik det var.
     let mut next = Arc::clone(&state.sheet.sheet);
-    let out = f(Arc::make_mut(&mut next), &CellEnv { env: GeoEnv::new(state), state });
+    let out = f(Arc::make_mut(&mut next), &CellEnv { env: GeoEnv::strict(state), state });
     state.sheet.sheet = next;
     out
 }
@@ -507,19 +516,45 @@ pub(crate) fn recalculate(state: &mut State) {
     }
 }
 
-/// Hvor en celle havner når rader eller kolonner settes inn eller slettes.
-fn shifted(cell: CellRef, rows: bool, delete: bool, at: u16, count: u16) -> Option<CellRef> {
-    let index = if rows { cell.row() } else { cell.col() };
-    let moved = if index < at {
-        index
-    } else if !delete {
-        index.checked_add(count)?
-    } else if index < at.saturating_add(count) {
-        return None;
-    } else {
-        index - count
-    };
-    if rows { CellRef::new(cell.col(), moved) } else { CellRef::new(moved, cell.row()) }
+/// Regn om arket med `change`, og flytt alt som viser til cellene, dit `to` sier: formlene i
+/// `change`, og her diagrammene, objektene, tekstene, vilkårene og fargene.
+fn relocate(
+    state: &mut State,
+    to: Relocation,
+    change: impl FnOnce(&mut Sheet, &dyn Env) -> Result<(), SheetError>,
+) -> Result<(), GeoError> {
+    // Objektene må leses før arket regnes om, mens referansene ennå er kjent.
+    let reading = readers(state);
+    let mentions: Vec<(ObjectId, BTreeSet<CellRef>)> = state
+        .objects
+        .values()
+        .map(|o| (o.id, mentioned_cells(state, o)))
+        .filter(|(_, cells)| !cells.is_empty())
+        .collect();
+    with_sheet(state, change).map_err(|_| GeoError::InvalidDefinition(msg!("geo.outsideSheet")))?;
+    Arc::make_mut(&mut state.sheet.extras).charts.retain_mut(|chart| {
+        let range = to.range(CellRange::new(chart.first, chart.last));
+        if let Some(range) = range {
+            (chart.first, chart.last) = (range.start(), range.end());
+        }
+        // Et diagram står på siden, så en blokk som limes inn, flytter det ikke og sletter det
+        // ikke; det viser det som nå står i cellene.
+        let Relocation::Shift(_) = to else { return true };
+        chart.anchor = to.cell(chart.anchor).unwrap_or(chart.anchor);
+        range.is_some()
+    });
+    for (id, cells) in &mentions {
+        let map = |name: &str| {
+            let cell = cell_name(name).filter(|c| cells.contains(c))?;
+            Some(to.cell(cell))
+        };
+        shift_object(state.get_mut(*id)?, &map);
+    }
+    let ids: Vec<ObjectId> = reading.keys().copied().collect();
+    for id in state.ordered(&state.closure(&ids)) {
+        state.refresh(id);
+    }
+    Ok(())
 }
 
 /// Flytt cellereferansene i et objektuttrykk. En referanse til en slettet celle blir udefinert.
@@ -587,81 +622,93 @@ impl Construction {
     }
 
     /// Sett inn eller slett rader (`rows`) eller kolonner. Formler og objekter som viser til
-    /// cellene følger med.
+    /// cellene følger med. Gir flyttingen, til CAS-radene.
     pub fn shift_sheet(
         &mut self,
         rows: bool,
         delete: bool,
         at: u16,
         count: u16,
-    ) -> Result<(), GeoError> {
+    ) -> Result<Relocation, GeoError> {
         self.edit(|state| {
             sync_names(state);
-            // Objektene må flyttes før arket regnes om, mens referansene ennå er kjent.
-            let reading = readers(state);
-            let mentions: Vec<(ObjectId, BTreeSet<CellRef>)> = state
-                .objects
-                .values()
-                .map(|o| (o.id, mentioned_cells(state, o)))
-                .filter(|(_, cells)| !cells.is_empty())
-                .collect();
-            with_sheet(state, |sheet, env| match (rows, delete) {
-                (true, false) => sheet.insert_rows(at, count, env),
-                (true, true) => sheet.delete_rows(at, count, env),
-                (false, false) => sheet.insert_cols(at, count, env),
-                (false, true) => sheet.delete_cols(at, count, env),
-            })
-            .map_err(|_| GeoError::InvalidDefinition(msg!("geo.outsideSheet")))?;
-            let extras = Arc::make_mut(&mut state.sheet.extras);
-            let move_cell = |c| shifted(c, rows, delete, at, count);
+            let shift = Shift { rows, delete, at, count };
+            let to = Relocation::Shift(shift);
+            relocate(state, to, |sheet, env| sheet.shift(shift, env))?;
             if rows {
                 // To skiller havner på samme rad bare når alle radene til den første deloppgaven
                 // slettes; da forsvinner den skilleren, og den neste står (E44 (3)). Lista går i
                 // stigende rekkefølge, så den siste vinner.
+                let extras = Arc::make_mut(&mut state.sheet.extras);
                 extras.markers = std::mem::take(&mut extras.markers)
                     .into_iter()
                     .filter_map(|(r, l)| {
                         let row = if delete && r >= at {
                             r.saturating_sub(count).max(at)
                         } else {
-                            move_cell(CellRef::new(0, r)?)?.row()
+                            to.cell(CellRef::new(0, r)?)?.row()
                         };
                         Some((row, l))
                     })
                     .collect();
-            }
-            extras.charts.retain_mut(|chart| {
-                let Some(range) =
-                    CellRange::new(chart.first, chart.last).shifted(rows, delete, at, count)
-                else {
-                    return false;
-                };
-                chart.first = range.start();
-                chart.last = range.end();
-                chart.anchor = move_cell(chart.anchor).unwrap_or(chart.anchor);
-                true
-            });
-            if !rows {
+            } else {
                 let widths = std::mem::take(Arc::make_mut(&mut state.sheet.widths));
-                let moved = widths.into_iter().filter_map(|(col, w)| {
-                    let to = shifted(CellRef::new(col, 0)?, false, delete, at, count)?;
-                    Some((to.col(), w))
-                });
+                let moved = widths
+                    .into_iter()
+                    .filter_map(|(col, w)| Some((to.cell(CellRef::new(col, 0)?)?.col(), w)));
                 state.sheet.widths = Arc::new(moved.collect());
             }
-            for (id, cells) in &mentions {
-                let map = |name: &str| {
-                    let cell = cell_name(name).filter(|c| cells.contains(c))?;
-                    Some(shifted(cell, rows, delete, at, count))
-                };
-                shift_object(state.get_mut(*id)?, &map);
-            }
-            let ids: Vec<ObjectId> = reading.keys().copied().collect();
-            for id in state.ordered(&state.closure(&ids)) {
-                state.refresh(id);
-            }
-            Ok(())
+            Ok(to)
         })
+    }
+
+    /// Lim inn et utklipp som er klippet ut, på en ny plass. Er området det ble klippet ut fra
+    /// (`cut_here`: i dette arket), fortsatt tomt, følger formler, diagrammer og objekter som
+    /// viser til cellene med, som i Excel. Ellers er det ingen flytting lenger: det som viser til
+    /// cellene, står, og bare referansene inne i blokken følger den. Gir flyttingen når det som
+    /// viser til cellene, fulgte med.
+    pub fn move_cells(
+        &mut self,
+        clip: &Clip,
+        corner: CellRef,
+        cut_here: bool,
+    ) -> Result<Option<Relocation>, GeoError> {
+        let outside = |_| GeoError::InvalidDefinition(msg!("geo.outsideSheet"));
+        let to = clip.moved_to(corner).map_err(outside)?;
+        self.edit(|state| {
+            sync_names(state);
+            let follow = cut_here && state.sheet.sheet.is_blank(clip.source());
+            if follow {
+                relocate(state, to, |sheet, env| sheet.paste_moved(clip, to, true, env))?;
+            } else {
+                with_sheet(state, |sheet, env| sheet.paste_moved(clip, to, false, env))
+                    .map_err(outside)?;
+            }
+            Ok(follow.then_some(to))
+        })
+    }
+
+    /// `expr` med cellene det viser til, der de er etter flyttingen, og navnene som skal byttes.
+    /// En celle som er borte, er udefinert, og navnene i `taken` er ikke celler. `None` når
+    /// uttrykket ikke viser til en celle som er flyttet.
+    pub fn relocated(
+        &self,
+        expr: &Expr,
+        to: Relocation,
+        taken: &BTreeSet<String>,
+    ) -> Option<(Expr, Vec<(String, String)>)> {
+        let mut cells = cells_in(&self.state, expr);
+        cells.retain(|c| to.cell(*c) != Some(*c) && !taken.contains(&c.to_string()));
+        if cells.is_empty() {
+            return None;
+        }
+        let mut moved = expr.clone();
+        shift_references(&mut moved, &|name| {
+            cell_name(name).filter(|c| cells.contains(c)).map(|c| to.cell(c))
+        });
+        let names =
+            cells.iter().filter_map(|c| Some((c.to_string(), to.cell(*c)?.to_string()))).collect();
+        Some((moved, names))
     }
 
     /// Cellene i arket på lagringsform.
@@ -687,7 +734,7 @@ impl Construction {
             self.set_column_width(col, Some(width))?;
         }
         self.edit_sheet(|sheet, env| {
-            sheet.set_many(cells.iter().map(|c| (c.cell, c.input.as_str())), env);
+            sheet.restore(cells.iter().map(|c| (c.cell, c.input.as_str())), env);
             for c in &cells {
                 sheet.set_format(c.cell, c.format);
             }

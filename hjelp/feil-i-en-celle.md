@@ -11,11 +11,11 @@ Når **Regneark** ikke kan regne ut en formel, står en kode i cellen i stedet f
 | Kode i cellen | Årsak |
 |---|---|
 | `#SIRKEL` | Formelen viser til seg selv, direkte eller gjennom andre celler, som `=A1+1` i A1. |
-| `#REF` | Formelen peker på en celle som ikke finnes. |
-| `#DIV/0` | Formelen deler på null, eller på en tom celle. |
+| `#REF` | Cellen formelen pekte på, finnes ikke lenger: den er slettet, eller en utklipt celle er limt inn oppå den. |
+| `#DIV/0` | Formelen deler på null eller på en tom celle, også midt i utregningen. |
 | `#NAVN?` | Funksjonsnavnet er ukjent i regnearket, eller skrevet feil. |
 | `#VERDI` | En verdi passer ikke, som tekst der det skal stå et tall, et vilkår som ikke kan leses i AntallHvis, eller områder med ulik størrelse i SummerProdukt. |
-| `#TALL` | Svaret er ikke et reelt tall, som kvadratroten av et negativt tall. |
+| `#TALL` | Svaret eller en mellomregning er ikke et reelt tall, som kvadratroten av et negativt tall, eller er for stort. |
 | `#SYNTAKS` | Formelen kan ikke leses, som `=A1B1` uten gangetegn. |
 
 `###` er ikke en feil: tallet er for bredt for kolonnen. Med **Automatisk** desimaler viser cellen først tallet med færre desimaler, så med tierpotens, og `###` bare når ikke engang det får plass. Dra kanten i kolonneoverskriften for å gjøre kolonnen bredere; da kommer desimalene tilbake.
