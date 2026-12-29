@@ -37,9 +37,56 @@ fn inner(node: &Node) -> Result<Node> {
             node::pow(inner(b)?, x)
         }
         Node::Add(t) => node::add(t.iter().map(inner).collect::<Result<_>>()?),
-        Node::Mul(f) => node::mul(f.iter().map(inner).collect::<Result<_>>()?),
+        Node::Mul(f) => node::mul(factorials(f.iter().map(inner).collect::<Result<_>>()?)),
         other => other.clone(),
     })
+}
+
+/// Fakulteter i teller og nevner som skiller seg med et lite helt tall, forkortet:
+/// `n!/(n − 2)! = n(n − 1)` og `2000!/1998! = 2000·1999`.
+fn factorials(mut factors: Vec<Node>) -> Vec<Node> {
+    /// Så mange faktorer skrives ut når argumentene er tall, og når de har bokstaver.
+    const NUMBERS: i64 = 1000;
+    const LETTERS: i64 = 10;
+    let factorial = |f: &Node| {
+        let (base, power) = match f {
+            Node::Pow(b, x) => (&**b, x.as_num()?.clone()),
+            other => (other, crate::arith::int(1)),
+        };
+        let Node::Func(name, args) = base else { return None };
+        let whole = power.is_integer().then(|| power.numer().to_i64()).flatten()?;
+        (name == "factorial").then(|| Some((args.first()?.clone(), whole)))?
+    };
+    let found: Vec<(usize, Node, i64)> = factors
+        .iter()
+        .enumerate()
+        .filter_map(|(i, f)| factorial(f).map(|(arg, k)| (i, arg, k)))
+        .collect();
+    for (i, over, k) in found.iter().filter(|(.., k)| *k > 0) {
+        for (j, under, m) in found.iter().filter(|(.., m)| *m < 0) {
+            let gap = expand(&node::sub(over.clone(), under.clone())).ok();
+            let gap = gap.as_ref().and_then(Node::as_num).filter(|r| r.is_integer());
+            let Some(gap) = gap.and_then(|r| r.numer().to_i64()) else {
+                continue;
+            };
+            let most = if over.has_symbols() { LETTERS } else { NUMBERS };
+            if gap.abs() > most {
+                continue;
+            }
+            let shared = (*k).min(-m);
+            let (low, sign) = if gap > 0 { (under, shared) } else { (over, -shared) };
+            let written = node::mul(
+                (1..=gap.abs()).map(|s| node::add(vec![low.clone(), node::n(s)])).collect(),
+            );
+            factors[*i] =
+                node::pow(node::func("factorial", vec![over.clone()]), node::n(k - shared));
+            factors[*j] =
+                node::pow(node::func("factorial", vec![under.clone()]), node::n(m + shared));
+            factors.push(node::pow(written, node::n(sign)));
+            return factorials(factors);
+        }
+    }
+    factors
 }
 
 /// Har uttrykket en nevner som bør samles og forkortes?

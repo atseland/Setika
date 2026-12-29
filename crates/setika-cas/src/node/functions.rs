@@ -179,6 +179,10 @@ pub(super) fn integers(args: &[Node]) -> Option<Vec<BigInt>> {
 
 pub(super) fn combinatorics(name: &str, args: &[Node]) -> Option<Node> {
     let v = integers(args)?;
+    // `(−1)!` finnes ikke.
+    if name == "factorial" && v.iter().any(Signed::is_negative) {
+        return Some(Node::Undefined);
+    }
     setika_expr::combinatorics::integer(name, &v).map(|r| num(BigRational::from_integer(r)))
 }
 
