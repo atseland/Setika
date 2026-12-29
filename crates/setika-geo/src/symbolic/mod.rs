@@ -52,11 +52,11 @@ pub(crate) use scan::scan;
 use sequence::Tables;
 pub use sequence::{MAX_INDEX, Sequence};
 pub use state::lookup;
-pub(crate) use state::{FunctionsOnly, StateLookup};
+pub(crate) use state::{AsWritten, FunctionsOnly, StateLookup};
 
 use evaluator::Evaluator;
 use families::{
-    Family, Reading, between, command_variables, command_view, derived_function,
+    Family, Reading, between, command_variables, command_view, derived_function, derived_parameter,
     explicit_variables, family, is_command_call, primed, reading, series, series_body, series_flat,
 };
 use setika_expr::commands::SeriesOp as Series;
@@ -236,14 +236,14 @@ pub(crate) fn numbered_tangents(state: &State, expr: &Expr) -> Option<Vec<Expr>>
 pub fn named_functions_in(var: &str, expr: &Expr, lookup: &dyn Lookup) -> Expr {
     match expr {
         Expr::Symbol(s) if s != var => {
-            let params = match lookup.binding(s) {
-                Some(Binding::Function { params, .. }) => Some(params),
-                Some(_) => None,
-                None => derived_function(s, lookup).map(|(params, ..)| params),
+            let function = match lookup.binding(s) {
+                Some(Binding::Function { params, .. }) => params.len() == 1,
+                Some(_) => false,
+                None => derived_parameter(s, lookup).is_some(),
             };
-            match params.as_deref() {
-                Some([_]) => Expr::call(s.clone(), vec![Expr::symbol(var)]),
-                _ => expr.clone(),
+            match function {
+                true => Expr::call(s.clone(), vec![Expr::symbol(var)]),
+                false => expr.clone(),
             }
         }
         Expr::Call { name, .. }
@@ -276,6 +276,12 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
     match expr {
         Expr::Assign { name, params, pieces } => {
             let bound: Names = params.iter().flatten().cloned().collect();
+            // `g(x) := Hvis(x < 0, f(x), 1)` med en delt `f` må selv være delt.
+            let split = params
+                .as_deref()
+                .filter(|_| pieces.iter().any(|p| is_if(&p.value) && splits(&p.value, lookup)))
+                .map(|params| if_pieces(params, pieces));
+            let pieces = split.as_ref().unwrap_or(pieces);
             let mut out = Vec::with_capacity(pieces.len());
             for piece in pieces {
                 let value = in_own_parameter(&piece.value, params.as_deref(), lookup);
@@ -431,34 +437,78 @@ pub fn graph_points(
 }
 
 /// Bitene en definisjon får av en bit `piece` hvis svar er `result`. Er svaret selv en delt
-/// forskrift (`g(x) := f(x) + 1`), blir bitene definisjonens egne, med betingelsen til `piece`.
+/// forskrift (`g(x) := f(x) + 1`), blir bitene definisjonens egne, innenfor betingelsen til `piece`.
 fn spread(result: Expr, piece: &Piece, params: Option<&[String]>) -> Result<Vec<Piece>, Message> {
     let Expr::Assign { name, params: Some(inner), pieces } = result else {
         return Ok(vec![Piece::new(result, piece.condition.clone())]);
     };
-    if !name.is_empty() {
-        return Ok(vec![Piece::new(Expr::Assign { name, params: Some(inner), pieces }, None)]);
-    }
     let rename = match (params, inner.as_slice()) {
         (Some([own]), [var]) if own != var => Some((var.clone(), Expr::symbol(own.clone()))),
         (Some([_]), [_]) | (None, [_]) => None,
+        _ if !name.is_empty() => {
+            return Ok(vec![Piece::new(Expr::Assign { name, params: Some(inner), pieces }, None)]);
+        }
         _ => return Err(msg!("fn.piecewiseUnsupported", name = "")),
     };
+    if params.is_none() && !name.is_empty() {
+        return Ok(vec![Piece::new(Expr::Assign { name, params: Some(inner), pieces }, None)]);
+    }
     let rename = |e: &Expr| match &rename {
         Some(pair) => substitute(e, std::slice::from_ref(pair)),
         None => e.clone(),
     };
+    let var = params.unwrap_or(&inner).first().map_or("", String::as_str);
     Ok(pieces
         .into_iter()
-        .map(|p| {
+        .filter_map(|p| {
             let own = p.condition.as_ref().map(rename);
-            let condition = match (own, piece.condition.clone()) {
-                (Some(a), Some(b)) => Some(Expr::binary(BinaryOp::And, b, a)),
-                (a, b) => a.or(b),
-            };
-            Piece::new(rename(&p.value), condition)
+            let condition = piecewise::both(piece.condition.clone(), own, var)?;
+            Some(Piece::new(rename(&p.value), condition))
         })
         .collect())
+}
+
+/// Bruker uttrykket en delt funksjon, slik at det selv er delt?
+fn splits(expr: &Expr, lookup: &dyn Lookup) -> bool {
+    let named = |name: &String| Evaluator::new(lookup).is_piecewise(name);
+    match expr {
+        Expr::Symbol(name) => named(name),
+        Expr::Call { name, args } => {
+            args.len() == 1 && named(name) || args.iter().any(|a| splits(a, lookup))
+        }
+        other => other.children().into_iter().any(|e| splits(e, lookup)),
+    }
+}
+
+/// Bitene til en funksjon slik figuren leser den: `Hvis` ([`if_pieces`]) og kall av delte
+/// funksjoner (`g(x) := f(x) + 1`) skrevet ut, uten å forenkle.
+pub(crate) fn drawn_pieces(params: &[String], pieces: &[Piece], lookup: &dyn Lookup) -> Vec<Piece> {
+    let split = if_pieces(params, pieces);
+    let [param] = params else { return split };
+    if !split.iter().any(|p| splits(&p.value, lookup)) {
+        return split;
+    }
+    let mut evaluator = Evaluator::new(lookup);
+    let bound = Names::from([param.clone()]);
+    let mut out = Vec::new();
+    for piece in &split {
+        match evaluator.lift(&piece.value, &bound, &Names::new(), 0) {
+            Ok(None) => out.push(piece.clone()),
+            Ok(Some(lifted)) if lifted.var == *param => {
+                out.extend(lifted.pieces.into_iter().filter_map(|p| {
+                    let condition = piecewise::both(piece.condition.clone(), p.condition, param)?;
+                    Some(Piece::new(p.value, condition))
+                }));
+            }
+            _ => return split,
+        }
+    }
+    out
+}
+
+/// Uttrykket `e` i `var` som biter: én, eller flere når det bygger på en delt funksjon.
+pub fn pieces_in(var: &str, e: &Expr, lookup: &dyn Lookup) -> Vec<Piece> {
+    drawn_pieces(&[var.to_owned()], &[Piece::new(e.clone(), None)], lookup)
 }
 
 fn is_ode(expr: &Expr, lookup: &dyn Lookup) -> bool {
@@ -595,20 +645,25 @@ fn split_if(param: &str, value: &Expr) -> Option<Vec<Piece>> {
     if name != "If" || args.len() < 2 {
         return None;
     }
-    let read = |c: &Expr| {
+    let direct = |c: &Expr| domain::bounds(c, param).ok();
+    let read = |c: &Expr| -> Option<Vec<Bounds>> {
         let free = c.free_symbols();
         if !free.contains(param) || free.len() != 1 {
             return None;
         }
-        domain::bounds(c, param).ok()
+        match direct(c) {
+            Some(b) => nonempty(&b).then(|| vec![b]),
+            // `|x| < 2` og `x < 0 ∨ x > 3` er like klare vilkår, og leses av løsningen.
+            None => setika_cas::solution_intervals(c, param)?.iter().map(as_bounds).collect(),
+        }
     };
     if let [condition, then, otherwise] = args.as_slice()
         && !is_if(otherwise)
+        && direct(condition).is_some()
     {
         // Det motsatte vilkåret: én ulikhet, eller to biter utenfor et intervall.
-        let b = read(condition).filter(nonempty)?;
         let mut out = vec![Piece::new(then.clone(), Some(condition.clone()))];
-        for rest in outside(&b) {
+        for rest in read(condition)?.iter().flat_map(outside) {
             out.push(Piece::new(otherwise.clone(), Some(rest.to_expr(param)?)));
         }
         return Some(out);
@@ -628,29 +683,43 @@ fn split_if(param: &str, value: &Expr) -> Option<Vec<Piece>> {
             _ => break,
         }
     }
+    // Et vilkår som gjelder for alle verdier (`x^2 >= 0`), gir én bit uten betingelse.
     let mut left = vec![Bounds::default()];
     let mut out = Vec::new();
     for [condition, value] in pairs {
-        let b = read(condition).filter(nonempty)?;
-        let mut rest = Vec::new();
-        for free in left {
-            let own = meet(&free, &b)?;
-            if nonempty(&own) {
-                let written = if own == b { condition.clone() } else { own.to_expr(param)? };
-                out.push(Piece::new(value.clone(), Some(written)));
+        for b in read(condition)? {
+            let mut rest = Vec::new();
+            for free in left {
+                let own = meet(&free, &b)?;
+                if nonempty(&own) {
+                    let as_written = direct(condition).is_some_and(|b| b == own);
+                    let own = if as_written { Some(condition.clone()) } else { own.to_expr(param) };
+                    out.push(Piece::new(value.clone(), own));
+                }
+                for side in outside(&b) {
+                    rest.extend(Some(meet(&free, &side)?).filter(nonempty));
+                }
             }
-            for side in outside(&b) {
-                rest.extend(Some(meet(&free, &side)?).filter(nonempty));
-            }
+            left = rest;
         }
-        left = rest;
     }
     if let Some(value) = otherwise {
         for free in left {
-            out.push(Piece::new(value.clone(), Some(free.to_expr(param)?)));
+            out.push(Piece::new(value.clone(), free.to_expr(param)));
         }
     }
     Some(out)
+}
+
+/// Endene av et intervall fra løsningen av en ulikhet.
+fn as_bounds(interval: &Expr) -> Option<setika_expr::domain::Bounds> {
+    use setika_expr::domain::{Bound, Bounds};
+    let Expr::Interval { start, end, start_closed, end_closed } = interval else { return None };
+    let bound = |value: &Expr, closed: bool| {
+        let finite = eval_f64(value, &EmptyEnv).is_ok_and(f64::is_finite);
+        finite.then(|| Bound { value: value.clone(), closed })
+    };
+    Some(Bounds { lower: bound(start, *start_closed), upper: bound(end, *end_closed) })
 }
 
 fn is_if(e: &Expr) -> bool {

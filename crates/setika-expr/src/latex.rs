@@ -84,7 +84,8 @@ pub fn to_latex(e: &Expr) -> String {
             if let Some(parts) = crate::sequence::parts(e) {
                 return format!("{head} = {}", signed(&crate::sequence::definition_call(&parts)));
             }
-            let [Piece { value, condition: domain }] = pieces.as_slice() else {
+            let pieces = crate::domain::shown_pieces(pieces);
+            let [Piece { value, condition: domain }] = &*pieces else {
                 // Delt forskrift: en klamme med én rad per bit.
                 let rows: Vec<String> = pieces
                     .iter()
@@ -361,6 +362,9 @@ fn negative_fraction(e: &Expr) -> bool {
 
 /// Definisjonsmengden som en kjede `0 \le x < 5` når den har to grenser.
 fn domain_latex(domain: &Expr) -> String {
+    if let Some((x, at)) = crate::domain::single_point(domain) {
+        return format!("{} = {}", to_latex(x), to_latex(at));
+    }
     if let Expr::Binary { op: BinaryOp::And, lhs, rhs } = domain
         && let (Expr::Relation { rhs: middle, .. }, Expr::Relation { op, lhs: again, rhs: end }) =
             (&**lhs, &**rhs)

@@ -4,10 +4,13 @@ use setika_expr::Expr;
 use setika_expr::msg;
 
 use crate::analysis;
-use crate::analysis::domain::{domain_of, given_ends};
+use crate::analysis::domain::{Ends, domain_of, given_ends};
 use crate::budget;
+use crate::convert;
 use crate::error::{CasError, Result};
 use crate::function::{body, function_node};
+use crate::numeric;
+use crate::simplify::simplify;
 use crate::solve;
 
 /// Lot ikke likningen seg løse for hele tallinja: ingen eksakt form, eller uendelig mange løsninger?
@@ -33,6 +36,18 @@ pub(crate) fn roots_found(
     budget::run(&[expr], || {
         let body = body(expr)?;
         let (f, domain) = (function_node(expr)?, domain_of(expr, var)?);
+        // En bit som bare gjelder i ett punkt (`0, x = 2`): verdien der avgjør, ikke likningen.
+        if let Some(at) = given_ends(expr, var).as_ref().and_then(Ends::point) {
+            let at = solve::Root::exact(simplify(&convert::from_expr(at)?)?);
+            let value = simplify(&f.subs(var, &at.value))?;
+            if !value.has_symbols() {
+                let inside = |(a, b)| numeric::value(&at.value).is_some_and(|v| a <= v && v <= b);
+                let is_root = value.is_zero()
+                    && range.is_none_or(inside)
+                    && domain.iter().all(|c| c.holds(var, &at));
+                return Ok(is_root.then_some(at).into_iter().collect());
+            }
+        }
         // Også en definisjonsmengde med begge ender er et intervall funksjonen kan være null på.
         let stretch_range = range.or_else(|| given_ends(expr, var).and_then(|e| e.range()));
         if let Some(range) = stretch_range

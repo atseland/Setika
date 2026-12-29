@@ -8,7 +8,7 @@ use crate::builtins::{self, COORDINATES};
 use crate::domain;
 use crate::lexer::{self, ParseContext, Tok, Token};
 use crate::sequence::{self, int_literal};
-use crate::{Constant, Expr, ParseError, Piece, Span, msg};
+use crate::{Constant, Expr, ParseError, Piece, RelOp, Span, msg};
 
 /// Regelen for når `navn = verdi` og `navn(p, …) = verdi` på øverste nivå er en tilordning:
 /// navnet er ikke en koordinat, og parametrene, om det er noen, er ulike variabler. Tolkingen,
@@ -121,14 +121,10 @@ fn sequence_or_domain(
     limits: &'static Limits,
 ) -> Result<Expr, ParseError> {
     if let Ok(formula) = Parser::new(parts[0].0.clone(), limits).complete()
-        && let Some(domain) = conditions(&parts[1..], &name, &params[0], limits)
+        && let Some(domain) = domains(&parts[1..], &name, &params[0], limits)
     {
-        let domain = domain?;
-        return Ok(Expr::Assign {
-            name,
-            params: Some(params),
-            pieces: vec![Piece::new(formula, Some(domain))],
-        });
+        let pieces = pieces_on(&formula, domain?);
+        return Ok(Expr::Assign { name, params: Some(params), pieces });
     }
     let at = parts[1].1.unwrap_or(parts[1].0[0].span);
     Err(ParseError::new(msg!("parse.sequenceUseCommand", name = name), at))
@@ -158,11 +154,11 @@ fn equals_with_domain(
     if sequence::calls(&rhs, &name) {
         return None;
     }
-    let domain = conditions(rest, &name, &params[0], limits)?;
+    let domain = domains(rest, &name, &params[0], limits)?;
     Some(domain.map(|domain| Expr::Assign {
         name,
         params: Some(params),
-        pieces: vec![Piece::new(*rhs, Some(domain))],
+        pieces: pieces_on(&rhs, domain),
     }))
 }
 
@@ -203,6 +199,26 @@ fn conditions(
     domain::is_relations(&expr).then(|| {
         domain::normalize(&expr, param).map_err(|p| domain_problem(&tokens, name, param, p))
     })
+}
+
+/// Definisjonsmengden til en funksjon med én formel: et intervall, eller alt utenom et punkt
+/// (`x != 2`). `x = 2` alene er en feil; det er skrevet for å regne ut verdien, ikke for å
+/// begrense funksjonen.
+fn domains(
+    rest: &[(Vec<Token>, Option<Span>)],
+    name: &str,
+    param: &str,
+    limits: &'static Limits,
+) -> Option<Result<Vec<Expr>, ParseError>> {
+    match at_or_beside(rest, param, limits) {
+        Some(sides) if sides.len() == 2 => Some(Ok(sides)),
+        _ => Some(conditions(rest, name, param, limits)?.map(|c| vec![c])),
+    }
+}
+
+/// Den samme formelen på hver av mengdene.
+fn pieces_on(value: &Expr, domains: Vec<Expr>) -> Vec<Piece> {
+    domains.into_iter().map(|c| Piece::new(value.clone(), Some(c))).collect()
 }
 
 /// Delene av `tokens` mellom skilletegnene `separator` på øverste nivå, hver med avsluttende
@@ -248,6 +264,29 @@ fn equals_pieces(tokens: &[Token], limits: &'static Limits) -> Option<Result<Exp
     Some(pieces(name, params, &rest, limits))
 }
 
+/// Betingelsen `x = 1` eller `x != 1` på en bit, som mengdene den består av: ett punkt, eller alt
+/// under og alt over. `None` for alle andre betingelser.
+fn at_or_beside(
+    rest: &[(Vec<Token>, Option<Span>)],
+    param: &str,
+    limits: &'static Limits,
+) -> Option<Vec<Expr>> {
+    let [(tokens, _)] = rest else { return None };
+    let (lhs, value, beside) = match Parser::new(tokens.clone(), limits).complete().ok()? {
+        Expr::Equation { lhs, rhs } => (lhs, rhs, false),
+        Expr::Relation { op: RelOp::Ne, lhs, rhs } => (lhs, rhs, true),
+        _ => return None,
+    };
+    if !matches!(&*lhs, Expr::Symbol(s) if s == param) || value.mentions(param) {
+        return None;
+    }
+    if !beside {
+        return domain::Bounds::closed((*value).clone(), *value).to_expr(param).map(|e| vec![e]);
+    }
+    let side = |op| Expr::relation(op, Expr::symbol(param), (*value).clone());
+    Some(vec![side(RelOp::Lt), side(RelOp::Gt)])
+}
+
 /// Bitene av en delt forskrift: `a, x < 0; b, x >= 0`. Hver bit er en formel og en betingelse.
 /// Bitene skal ikke overlappe der grensene er tall; hull er lov. Skrives en grense med en ukjent
 /// (`x < k`), kan det ikke kontrolleres, og bitene står i den rekkefølgen eleven skrev dem.
@@ -266,17 +305,21 @@ fn pieces(
         let parts = split_top_level(&tokens, &Tok::Comma);
         let shape =
             || ParseError::new(msg!("parse.pieceShape", name = &name), Span::new(first, end.end));
-        let piece = match parts.as_slice() {
-            [(value, _)] => Piece::new(Parser::new(value.clone(), limits).complete()?, None),
+        let read = match parts.as_slice() {
+            [(value, _)] => vec![Piece::new(Parser::new(value.clone(), limits).complete()?, None)],
             [(value, _), rest @ ..] => {
                 let value = Parser::new(value.clone(), limits).complete()?;
-                let condition = conditions(rest, &name, param, limits).ok_or_else(shape)??;
-                Piece::new(value, Some(condition))
+                let conditions = match at_or_beside(rest, param, limits) {
+                    Some(conditions) => conditions,
+                    None => vec![conditions(rest, &name, param, limits).ok_or_else(shape)??],
+                };
+                pieces_on(&value, conditions)
             }
             _ => return Err(shape()),
         };
-        spans.push(Span::new(first, tokens.last().map_or(first, |t| t.span.end)));
-        out.push(piece);
+        let span = Span::new(first, tokens.last().map_or(first, |t| t.span.end));
+        spans.extend(read.iter().map(|_| span));
+        out.extend(read);
     }
     if out.len() > 1
         && let Some(at) = out.iter().position(|p| p.condition.is_none())
@@ -905,7 +948,7 @@ mod tests {
     fn a_domain_must_be_about_the_parameter_of_the_function() {
         let code = |src: &str| parse(src).unwrap_err().message.code.into_owned();
         assert_eq!(code("f(x) := x^2, y > 0"), "parse.domainVariable");
-        assert_eq!(code("f(x) := x^2, x != 3"), "parse.domainShape");
+        assert_eq!(code("f(x) := x^2, x != x + 3"), "parse.domainShape");
         assert_eq!(code("f(x) := x^2, x > 1 and x > 2"), "parse.domainShape");
         assert_eq!(code("f(x) := x^2, D_g = [0, 5⟩"), "parse.inequality");
         assert!(parse("f(x) = 2,5").unwrap_err().decimal_comma().is_some());

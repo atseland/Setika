@@ -20,8 +20,39 @@ impl Lookup for FunctionsOnly<'_> {
 /// Konstruksjonens objekter sett fra den symbolske motoren.
 pub(crate) struct StateLookup<'a>(pub &'a State);
 
-impl Lookup for StateLookup<'_> {
+/// Som [`StateLookup`], men med forskriftene slik de er skrevet: i gradmodus står `sin(x)`, ikke
+/// `sin(x°)`. Figuren regner selv i grader, så en forskrift den skal lese, settes sammen herfra.
+pub(crate) struct AsWritten<'a>(pub &'a State);
+
+impl Lookup for AsWritten<'_> {
     fn binding(&self, name: &str) -> Option<Binding> {
+        StateLookup(self.0).written(name)
+    }
+
+    fn hook(&self, name: &str, args: &[Expr]) -> Option<Expr> {
+        StateLookup(self.0).hook(name, args)
+    }
+
+    fn defines(&self, name: &str) -> bool {
+        StateLookup(self.0).defines(name)
+    }
+
+    fn is_list(&self, name: &str) -> bool {
+        StateLookup(self.0).is_list(name)
+    }
+
+    fn is_matrix(&self, name: &str) -> bool {
+        StateLookup(self.0).is_matrix(name)
+    }
+
+    fn definition(&self, name: &str) -> Option<Expr> {
+        StateLookup(self.0).definition(name)
+    }
+}
+
+impl StateLookup<'_> {
+    /// Det navnet står for, slik det er skrevet.
+    fn written(&self, name: &str) -> Option<Binding> {
         let Ok(object) = self.0.by_name(name) else {
             // En celle i regnearket står for tallet i den.
             if !crate::sheet::refers_to_cell(self.0, name) {
@@ -68,8 +99,15 @@ impl Lookup for StateLookup<'_> {
                 None => Binding::Unusable,
             },
         };
-        // Motoren regner i radianer, også når definisjonene er skrevet i grader.
-        Some(match binding {
+        Some(binding)
+    }
+}
+
+impl Lookup for StateLookup<'_> {
+    fn binding(&self, name: &str) -> Option<Binding> {
+        // Motoren regner i radianer, også når definisjonene er skrevet i grader. (En celle i
+        // regnearket er et tall, og blir den samme.)
+        Some(match self.written(name)? {
             Binding::Function { params, pieces } if self.0.degrees => Binding::Function {
                 params,
                 pieces: pieces

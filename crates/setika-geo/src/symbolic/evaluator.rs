@@ -481,10 +481,17 @@ impl Evaluator<'_> {
         // `Skjæring(f, g)` og `Skjæring(2f(x), x + 1)`: figuren bruker selve grafene og holder seg i
         // definisjonsmengdene deres, så svaret trenger dem ikke.
         let in_figure = self.lookup.binding(name).is_none()
-            && commands::named(name).any(|r| r.owner() == Owner::Construction);
+            && commands::named(name)
+                .any(|r| matches!(r.owner(), Owner::Construction | Owner::Curve));
         let mut walked = Vec::with_capacity(args.len());
         for arg in args {
             let known = self.restrictions.len();
+            // Grafen til en delt funksjon er hele funksjonen; den har ikke én formel å sette inn.
+            if in_figure && self.lift(arg, bound, keep, depth)?.is_some() {
+                self.restrictions.truncate(known);
+                walked.push(arg.clone());
+                continue;
+            }
             let value = self.walk(arg, bound, keep, depth)?;
             let graph = value.coordinates().is_none() && value.free_symbols().contains("x");
             if in_figure && (matches!(arg, Expr::Symbol(_)) || graph) {
@@ -543,6 +550,16 @@ impl Evaluator<'_> {
             return Ok(Expr::call(name, walked));
         }
         if !is_builtin_function(name) {
+            // `f({1, 2, 3})` med `f` på en mengde eller delt: mengden og biten avgjøres for hvert
+            // tall, så svaret er lista av verdiene, som for en funksjon uten mengde.
+            if let [Expr::List(items)] = walked.as_slice()
+                && self.is_restricted(name)
+            {
+                let values = items
+                    .iter()
+                    .map(|i| self.call(name, std::slice::from_ref(i), bound, keep, depth + 1));
+                return Ok(Expr::List(values.collect::<Result<_, _>>()?));
+            }
             if let [argument] = walked.as_slice()
                 && primed(name).is_some()
                 && self.lookup.binding(name).is_none()
@@ -835,7 +852,7 @@ impl Evaluator<'_> {
         let function = |s: &str| {
             matches!(self.lookup.binding(s),
                 Some(Binding::Function { params, .. }) if params.len() == 1)
-                || derived_function(s, self.lookup).is_some()
+                || derived_parameter(s, self.lookup).is_some()
         };
         match e {
             Expr::Symbol(s) if s != var && !skip(s) && function(s) => {
@@ -894,13 +911,12 @@ impl Evaluator<'_> {
     ) {
         match e {
             Expr::Symbol(s) if !skip(s) => {
-                let params = match self.lookup.binding(s) {
-                    Some(Binding::Function { params, .. }) => Some(params),
-                    _ => derived_function(s, self.lookup).map(|(params, ..)| params),
+                let param = match self.lookup.binding(s) {
+                    Some(Binding::Function { mut params, .. }) if params.len() == 1 => params.pop(),
+                    Some(Binding::Function { .. }) => None,
+                    _ => derived_parameter(s, self.lookup),
                 };
-                if let Some([param]) = params.as_deref() {
-                    out.push((s.clone(), param.clone()));
-                }
+                out.extend(param.map(|param| (s.clone(), param)));
             }
             Expr::Call { name, .. } if cas::command_op(name).is_some() => {}
             other => {
@@ -1206,7 +1222,9 @@ impl Evaluator<'_> {
                     }
                     _ => (name, params, pieces),
                 });
-            let lifted = if function.is_none() && index == 0 && self.graph.is_none() {
+            // Funksjonen er første argument, eller det andre i `Tangent(2, f(x) + 1)`.
+            let curve = index == 0 || kind == Family::Tangent && !matches!(a, Expr::Tuple(_));
+            let lifted = if function.is_none() && curve && self.graph.is_none() {
                 self.lift(a, bound, &inner, depth)?
             } else {
                 None
@@ -1676,20 +1694,38 @@ impl Evaluator<'_> {
         let extreme = matches!(op, lists::Op::Max | lists::Op::Min);
         let on_values = op.summarizes()
             && !matches!(op, lists::Op::Sum | lists::Op::Product | lists::Op::Count);
-        // `Maks(m(x))` med delt forskrift er `Maks(m)`: bitene kan ikke velges før x er kjent
-        // (#138). Bare når argumentet er variabelen selv, ikke et tall eller et uttrykk.
-        if extreme
-            && let [Expr::Call { name: s, args: inner }] = args
-            && let [Expr::Symbol(v)] = inner.as_slice()
+        // `Maks(m(x))` og `Maks(2*m(x) + 1)` med delt forskrift: bitene kan ikke velges før x er
+        // kjent, så uttrykket deles som i de andre kommandoene, og verdiene sammenlignes (#138).
+        if on_values
+            && let [arg, rest @ ..] = args
+            && matches!(rest.len(), 0 | 2)
+            && rest.iter().all(|e| e.free_symbols().is_empty())
+            && !matches!(arg, Expr::Symbol(_) | Expr::List(_))
+        {
+            let outer = std::mem::take(&mut self.restrictions);
+            let lifted = self.lift(arg, bound, keep, depth);
+            let found = std::mem::replace(&mut self.restrictions, outer);
+            if let Some(piecewise::Lifted { var, pieces }) = lifted? {
+                match (extreme, rest) {
+                    (true, []) => {}
+                    (true, _) => return Err(msg!("list.summaryInterval", name = name)),
+                    (false, _) => return Err(msg!("list.summaryFunction", name = name)),
+                }
+                let own = std::slice::from_ref(&var);
+                let pieces = carried(pieces, &found, Some(own), self.lookup)?;
+                return piecewise::global_value(&pieces, &var, op == lists::Op::Max, name);
+            }
+        }
+        // `f'` alene er `f'(x)`, og har mengden og bitene til `f`.
+        if on_values
+            && let [Expr::Symbol(s), rest @ ..] = args
             && !bound.contains(s)
             && !keep.contains(s)
-            && self.lookup.binding(v).is_none()
-            && let Some(Binding::Function { params, pieces }) = self.binding(s, depth)?
-            && let [var] = params.as_slice()
-            && pieces.len() > 1
+            && let Some(var) = derived_parameter(s, self.lookup)
         {
-            let parts = self.extreme_parts(s, var, &pieces, keep, depth)?;
-            return piecewise::global_value(&parts, var, op == lists::Op::Max, name);
+            let call = Expr::call(s.clone(), vec![Expr::Symbol(var)]);
+            let args = [&[call], rest].concat();
+            return self.list(op, name, &args, bound, keep, depth);
         }
         if on_values
             && let [Expr::Symbol(s), rest @ ..] = args

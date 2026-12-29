@@ -993,7 +993,10 @@ fn open_breakpoints(pieces: &[Piece], var: &str, name: &str) -> Result<Vec<Piece
                 end.closed = false;
             }
         }
-        out.push(Piece::new(piece.value.clone(), bounds.to_expr(var)));
+        // Et enkelt punkt (`3, x = 2`) har ingen derivert.
+        if intersect(&bounds, &bounds) != Some(None) {
+            out.push(Piece::new(piece.value.clone(), bounds.to_expr(var)));
+        }
     }
     Ok(out)
 }
@@ -1043,6 +1046,17 @@ fn intersect(a: &Bounds, b: &Bounds) -> Option<Option<Bounds>> {
     Some(Some(Bounds { lower, upper }))
 }
 
+/// Begge betingelsene samtidig, som ett intervall når endene er tall. `None` når ingen verdi
+/// oppfyller begge; `Some(None)` når ingen av dem er gitt.
+pub(super) fn both(a: Option<Expr>, b: Option<Expr>, var: &str) -> Option<Option<Expr>> {
+    let (Some(a), Some(b)) = (&a, &b) else { return Some(a.or(b)) };
+    let read = |e: &Expr| domain::bounds(e, var).ok();
+    match read(a).zip(read(b)).and_then(|(x, y)| (!uncertain(&x, &y)).then(|| intersect(&x, &y))) {
+        Some(Some(common)) => common.map(|c| c.to_expr(var)),
+        _ => Some(Some(Expr::binary(BinaryOp::And, a.clone(), b.clone()))),
+    }
+}
+
 /// Verdi og betingelse for hver kombinasjon av bitene i kallene, med snittet av betingelsene.
 /// Én kombinasjon av delene (en indeks per sted) med felles betingelse.
 type Combination = (Vec<usize>, Option<Expr>);
@@ -1089,15 +1103,28 @@ fn combine(sites: &[Site], var: &str) -> Result<Vec<Combination>, Message> {
 impl Evaluator<'_> {
     /// Er `name` en delt funksjon av én variabel, eller den deriverte av en?
     pub(super) fn is_piecewise(&self, name: &str) -> bool {
+        self.pieces_of(name).is_some_and(|pieces| pieces.len() > 1)
+    }
+
+    /// Er `name` en funksjon av én variabel (eller den deriverte av en) som er delt eller har en
+    /// definisjonsmengde?
+    pub(super) fn is_restricted(&self, name: &str) -> bool {
+        self.pieces_of(name).is_some_and(|pieces| pieces.iter().any(|p| p.condition.is_some()))
+    }
+
+    /// Bitene til funksjonen av én variabel `name`, eller til funksjonen den er den deriverte av.
+    fn pieces_of(&self, name: &str) -> Option<Vec<Piece>> {
         if is_builtin_function(name) {
-            return false;
+            return None;
         }
         let base = match primed(name) {
             Some((base, _)) if self.lookup.binding(name).is_none() => base,
             _ => name,
         };
-        matches!(self.lookup.binding(base),
-            Some(Binding::Function { params, pieces }) if params.len() == 1 && pieces.len() > 1)
+        match self.lookup.binding(base) {
+            Some(Binding::Function { params, pieces }) if params.len() == 1 => Some(pieces),
+            _ => None,
+        }
     }
 
     /// Parameteren til den delte funksjonen `name` (`f` eller `f'`).
@@ -1172,6 +1199,13 @@ impl Evaluator<'_> {
         match expr {
             Expr::Call { name, args } => {
                 if self.lookup.binding(name).is_none() && reading(name, args, self.lookup).is_some()
+                {
+                    return Ok(expr.clone());
+                }
+                // `SkjæringYAkse(f)` gjelder grafen til hele funksjonen, ikke hver bit for seg.
+                if self.lookup.binding(name).is_none()
+                    && commands::named(name)
+                        .any(|c| matches!(c.owner(), Owner::Construction | Owner::Curve))
                 {
                     return Ok(expr.clone());
                 }
@@ -1325,6 +1359,71 @@ fn plain(result: Expr) -> Expr {
     }
 }
 
+/// Løsningene av en ulikhet fra alle bitene som én mengde, i stigende rekkefølge: `1 < x < 2` for
+/// `1 < x < 3/2` og `3/2 <= x < 2`, og `x ∈ ℝ` for `x < 0` og `x >= 0`. `None` når ingen av dem er
+/// et intervall, eller når rekkefølgen ikke er sikker.
+fn joined(found: &[Expr], var: &str) -> Option<Vec<Expr>> {
+    let same_point = |b: &Bounds| match (&b.lower, &b.upper) {
+        (Some(l), Some(u)) if l.value == u.value => Some(l.value.clone()),
+        _ => None,
+    };
+    let mut parts = Vec::new();
+    for item in found {
+        parts.push(match item {
+            Expr::Equation { lhs, rhs } if matches!(&**lhs, Expr::Symbol(s) if s == var) => {
+                Bounds::closed((**rhs).clone(), (**rhs).clone())
+            }
+            other => domain::bounds(other, var).ok()?,
+        });
+    }
+    if parts.iter().all(|b| same_point(b).is_some()) {
+        return None;
+    }
+    let low = |b: &Bounds| b.lower.as_ref().map_or(Some(f64::NEG_INFINITY), |l| number(&l.value));
+    let keys = parts.iter().map(low).collect::<Option<Vec<_>>>()?;
+    let mut order: Vec<usize> = (0..parts.len()).collect();
+    // Med samme nedre grense kommer den lukkede først, så et endepunkt ikke blir borte.
+    let open = |b: &Bounds| b.lower.as_ref().is_some_and(|l| !l.closed);
+    order.sort_by(|&i, &j| keys[i].total_cmp(&keys[j]).then(open(&parts[i]).cmp(&open(&parts[j]))));
+    let mut out: Vec<Bounds> = Vec::new();
+    for i in order {
+        let next = parts[i].clone();
+        let Some(last) = out.last_mut() else {
+            out.push(next);
+            continue;
+        };
+        let apart = match (&last.upper, &next.lower) {
+            (Some(u), Some(l)) => match exact_order(&u.value, &l.value)? {
+                std::cmp::Ordering::Less => true,
+                std::cmp::Ordering::Equal => !(u.closed || l.closed),
+                std::cmp::Ordering::Greater => false,
+            },
+            _ => false,
+        };
+        if apart {
+            out.push(next);
+            continue;
+        }
+        let further = match (&last.upper, &next.upper) {
+            (None, _) => false,
+            (_, None) => true,
+            (Some(u), Some(v)) => match exact_order(&u.value, &v.value)? {
+                std::cmp::Ordering::Less => true,
+                std::cmp::Ordering::Equal => v.closed,
+                std::cmp::Ordering::Greater => false,
+            },
+        };
+        if further {
+            last.upper = next.upper;
+        }
+    }
+    let shown = |b: &Bounds| match same_point(b) {
+        Some(at) => Expr::equation(Expr::symbol(var), at),
+        None => b.to_expr(var).unwrap_or_else(|| Expr::call(cas::ALL, vec![Expr::symbol(var)])),
+    };
+    Some(out.iter().map(shown).collect())
+}
+
 /// Sorteringsnøkkelen til et punkt eller en løsning: `x`-verdien.
 fn key(e: &Expr) -> Option<f64> {
     match e {
@@ -1395,11 +1494,9 @@ impl Split<'_> {
                 Err(m) if m.code == "cas.assumptionContradiction" => continue,
                 Err(m) => return Err(m),
             };
-            for item in items {
-                found.push(item);
-            }
+            found.extend(items);
         }
-        Ok(Self::merged(found))
+        Ok(joined(&found, self.var).map_or_else(|| Self::merged(found), Expr::List))
     }
 
     fn points(&self, op: CasOp) -> Result<Expr, Message> {

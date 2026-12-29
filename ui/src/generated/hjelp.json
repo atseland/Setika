@@ -14437,6 +14437,53 @@
               "note": null
             }
           }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "h(x) := x + 1, x ≠ 2; 5, x = 2",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "h(x) = \\begin{cases} x + 1, & x \\ne 2 \\\\ 5, & x = 2 \\end{cases}",
+                  "sign": "→",
+                  "text": "h(x) := x + 1, x != 2; 5, x = 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "h(2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "5",
+                  "sign": "=",
+                  "text": "5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Løs(h(x) = 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 2 \\lor x = 4",
+                  "sign": "→",
+                  "text": "x = 2 ∨ x = 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
         ]
       ],
       "commands": [

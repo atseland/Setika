@@ -68,6 +68,29 @@ fn closed_ends_are_filled_and_open_ends_are_open() {
 }
 
 #[test]
+fn a_piece_that_is_one_point_is_a_filled_ring_over_the_hole() {
+    let mut c = Construction::new();
+    let f = add(&mut c, "f(x) := x + 1, x ≠ 2; -1, x = 2");
+    same(&c.graph_ends(f, &view()), &[end(2.0, 3.0, false), end(2.0, -1.0, true)]);
+    assert_eq!(c.eval_function(f, &[2.0]), Some(-1.0));
+    // Fyller punktet hullet, er grafen sammenhengende.
+    let g = add(&mut c, "g(x) := x + 1, x ≠ 2; 3, x = 2");
+    assert!(c.graph_ends(g, &view()).is_empty());
+}
+
+/// `g(x) := f(x) - 3` og en forskrift med `Hvis` har de samme bitene i grafen som når de skrives ut.
+#[test]
+fn a_graph_built_on_a_piecewise_function_has_its_pieces() {
+    let mut c = Construction::new();
+    add(&mut c, "f(x) := 0, x < 1; 3, x >= 1");
+    let g = add(&mut c, "g(x) := f(x) - 2");
+    same(&c.graph_ends(g, &view()), &[end(1.0, -2.0, false), end(1.0, 1.0, true)]);
+    assert_eq!(c.curves(g, &view()).len(), 2);
+    let h = add(&mut c, "h(x) := Hvis(2x < 2, 0, 3)");
+    same(&c.graph_ends(h, &view()), &[end(1.0, 0.0, false), end(1.0, 3.0, true)]);
+}
+
+#[test]
 fn a_continuous_transition_gets_no_marker() {
     let mut c = Construction::new();
     let f = add(&mut c, ABS_LIKE);

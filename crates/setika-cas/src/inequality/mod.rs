@@ -5,8 +5,12 @@ mod pieces;
 mod sign_chart;
 mod window;
 
+use std::cell::RefCell;
+use std::collections::VecDeque;
+
 use setika_expr::Expr;
 
+use crate::budget;
 use crate::condition::Assumptions;
 use crate::error::{CasError, Result};
 use crate::solve::{Domain, Solution};
@@ -117,6 +121,51 @@ pub(crate) fn put(e: &Expr, fixed: &[(String, Expr)]) -> Expr {
         }
         _ => e.map_children(|c| put(c, fixed)),
     }
+}
+
+/// Et vilkår om en variabel og intervallene der det gjelder.
+type Known = (Expr, String, Option<Vec<Expr>>);
+
+/// Vilkårene som huskes. En forskrift spørres på nytt hver gang figuren regnes ut.
+const KNOWN: usize = 32;
+
+thread_local! {
+    static INTERVALS: RefCell<VecDeque<Known>> = const { RefCell::new(VecDeque::new()) };
+}
+
+/// Intervallene der vilkåret `expr` om `var` gjelder (`|x| < 2` gir `⟨-2, 2⟩`), i stigende
+/// rekkefølge. `None` når de ikke lar seg finne eksakt. Svaret er bestemt av `expr` og `var` alene
+/// og huskes, også når det er `None`, med mindre utregningen ble avbrutt.
+pub fn solution_intervals(expr: &Expr, var: &str) -> Option<Vec<Expr>> {
+    let known = INTERVALS.with_borrow(|known| {
+        known.iter().find(|(e, v, _)| v == var && e == expr).map(|(.., found)| found.clone())
+    });
+    if let Some(found) = known {
+        return found;
+    }
+    let exactly = || -> Option<Vec<Expr>> {
+        let pieces = set(expr, var).ok()?;
+        pieces
+            .iter()
+            .map(|p| {
+                (p.low.exact && p.high.exact).then_some(())?;
+                Some(Expr::Interval {
+                    start: Box::new(end_expr(&p.low).ok()?),
+                    end: Box::new(end_expr(&p.high).ok()?),
+                    start_closed: p.low.closed,
+                    end_closed: p.high.closed,
+                })
+            })
+            .collect()
+    };
+    let found = budget::run(&[expr], || Ok(budget::unmarked(exactly))).ok()?;
+    if !budget::exhausted() {
+        INTERVALS.with_borrow_mut(|known| {
+            known.truncate(KNOWN - 1);
+            known.push_front((expr.clone(), var.to_owned(), found.clone()));
+        });
+    }
+    found
 }
 
 fn solved(expr: &Expr, var: &str, assumptions: &Assumptions) -> Result<Vec<Solution>> {

@@ -42,6 +42,12 @@ impl Ends {
         let (a, b) = (self.lower.as_ref()?.0, self.upper.as_ref()?.0);
         (a < b).then_some((a, b))
     }
+
+    /// Verdien når mengden er ett punkt (`2 <= x <= 2`, vist `x = 2`).
+    pub(crate) fn point(&self) -> Option<&Expr> {
+        let ((_, from), (_, to)) = (self.lower.as_ref()?, self.upper.as_ref()?);
+        (from == to).then_some(from)
+    }
 }
 
 /// Definisjonsmengden brukeren ga funksjonen. En delt forskrift har ingen felles mengde, og

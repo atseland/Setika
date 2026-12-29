@@ -787,8 +787,10 @@ pub(crate) fn follows_text(
         .filter(|(name, _)| *name == object.name)
         .map(|(_, call)| call);
     let own = derivative.as_ref().unwrap_or(own);
-    // `Skjæring(f, x)` er lagret som `Skjæring(f, y = x)`.
-    let own = &super::figure_notes::graphs_written(own, c, &Definitions::default());
+    // `Skjæring(f, x)` er lagret som `Skjæring(f, y = x)`, og `Tangent(2, f')` som den er skrevet:
+    // begge leses likt.
+    let graphs = |e: &Expr| super::figure_notes::graphs_written(e, c, &Definitions::default());
+    let (own, now) = (&graphs(own), graphs(&now));
     let bare = |e: &Expr| match e {
         Expr::Assign { .. } => e.assigned_value().unwrap_or(e).clone(),
         Expr::Equation { lhs, rhs } if matches!(&**lhs, Expr::Symbol(n) if *n == object.name) => {

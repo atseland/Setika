@@ -30,7 +30,7 @@ pub struct GeoObject {
     pub(crate) parents: Vec<ObjectId>,
     /// Svaret fra den symbolske motoren, for definisjoner med CAS-kommandoer.
     pub(crate) derived: Option<Result<Expr, Message>>,
-    /// Funksjonen `f(x) := Hvis(…)` som delt forskrift ([`crate::symbolic::if_pieces`]), når den
+    /// Funksjonen `f(x) := Hvis(…)` som delt forskrift ([`crate::symbolic::drawn_pieces`]), når den
     /// er skrevet med `Hvis`.
     pub(crate) split: Option<Expr>,
     /// Brukeren har gitt likningen eller ulikheten navnet; da skrives den `k: …`.
@@ -91,12 +91,14 @@ impl GeoObject {
         }
     }
 
-    /// `Hvis` i forskriften skrevet som biter, så grafen, punktene og kommandoene leser den likt.
-    fn split_pieces(&self) -> Option<Expr> {
+    /// `Hvis` og kall av delte funksjoner i forskriften skrevet som biter, så grafen, punktene og
+    /// kommandoene leser den likt.
+    fn split_pieces(&self, state: &State) -> Option<Expr> {
         let Expr::Assign { name, params: Some(params), pieces } = self.unsplit_expr()? else {
             return None;
         };
-        let split = crate::symbolic::if_pieces(params, pieces);
+        let split =
+            crate::symbolic::drawn_pieces(params, pieces, &crate::symbolic::AsWritten(state));
         (split.len() > 1 || split != *pieces).then(|| Expr::Assign {
             name: name.clone(),
             params: Some(params.clone()),
@@ -238,7 +240,7 @@ impl State {
         {
             object.derived = derived;
         }
-        if let Some(split) = self.objects.get(&id).map(|o| o.split_pieces())
+        if let Some(split) = self.objects.get(&id).map(|o| o.split_pieces(self))
             && self.objects.get(&id).is_some_and(|o| o.split != split)
             && let Ok(object) = self.get_mut(id)
         {

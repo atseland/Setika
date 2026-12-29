@@ -95,6 +95,7 @@ pub use error::{CasError, Result};
 pub use graph::{
     GraphPoint, GraphPoints, MAX_FAMILY_POINTS, PointFamily, Wanted, graph_points, graph_points_in,
 };
+pub use inequality::solution_intervals;
 pub use long_sum::{EXACT_TERMS, LongSum, longest_chain};
 pub use order::with_display_order;
 

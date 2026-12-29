@@ -157,6 +157,19 @@ pub(super) fn derived_function(
     }
 }
 
+/// Parameteren til den deriverte `f'`, også når `f` har delt forskrift. `None` når `f` ikke er en
+/// funksjon av én variabel, eller `f'` er definert selv.
+pub(super) fn derived_parameter(name: &str, lookup: &dyn Lookup) -> Option<String> {
+    let (base, _) = primed(name)?;
+    if lookup.binding(name).is_some() {
+        return None;
+    }
+    match lookup.binding(base)?.callable() {
+        Binding::Function { mut params, .. } if params.len() == 1 => params.pop(),
+        _ => None,
+    }
+}
+
 /// Hva den symbolske motoren leser et kall som.
 pub(super) enum Reading {
     /// En listekommando; `Sum(l)` av en liste er ikke CAS-summen.
@@ -216,12 +229,12 @@ pub(crate) fn calls_engine(expr: &Expr, lookup: &dyn Lookup) -> bool {
     match expr {
         Expr::Call { name, args } => {
             is_command_call(name, args, lookup)
-                || derived_function(name, lookup).is_some()
+                || derived_parameter(name, lookup).is_some()
                 || matches!(reading(name, args, lookup),
                     Some(Reading::List(op)) if extreme_of_function(op, args, lookup))
         }
         Expr::Symbol(name) => {
-            derived_function(name, lookup).is_some() || crate::matrices::involves(expr, lookup)
+            derived_parameter(name, lookup).is_some() || crate::matrices::involves(expr, lookup)
         }
         _ => crate::matrices::involves(expr, lookup),
     }
@@ -329,7 +342,7 @@ pub(super) fn command_variables(
     }
     let undefined: Vec<&String> = free
         .iter()
-        .filter(|s| lookup.binding(s).is_none() && derived_function(s, lookup).is_none())
+        .filter(|s| lookup.binding(s).is_none() && derived_parameter(s, lookup).is_none())
         .collect();
     match undefined.as_slice() {
         [] if free.len() == 1 && !matches!(first, Expr::Symbol(_)) => free

@@ -9,7 +9,8 @@
 //! desimaltall i likningene, regner motoren dem som eksakte tall, og punktet skrives med desimaler,
 //! som i andre CAS-rader: det er eksakt bare når desimalene ikke er avrundet.
 //!
-//! Kurver som får en likning: funksjoner (navngitte eller skrevet inn), likninger i `x` og `y`
+//! Kurver som får en likning: funksjoner (navngitte eller skrevet inn; en delt forskrift løses bit
+//! for bit), likninger i `x` og `y`
 //! (`y = 2x + 1`, `x^2 + y^2 = 4`), `Sirkel(M, r)`, `Sirkel(M, P)`, `Linje(P, Q)`, og ellipser og
 //! hyperbler fra brennpunktene (`Hyperbel(F, G, a)`, `Ellipse(F, G, P)`). Punktene leses fra
 //! definisjonene (`A := (1/3, 1)`), ikke fra flyttallene på objektet; et punkt uten skrevet par av
@@ -105,18 +106,15 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
     let Some(kind) = command_kind(name) else { return Found::default() };
     let lookup = symbolic::lookup(c);
     let cx = Ctx { c, lookup: &lookup };
-    let Some(mut query) = query(&cx, kind, args) else { return Found::default() };
-    if matches!(kind, Kind::Intersection) {
-        query.domains = args.iter().take(2).filter_map(|a| domain_of(&cx, a)).collect();
-    }
-    let decimal = query.equations.iter().any(setika_cas::has_decimal);
+    let Some(queries) = queries(&cx, kind, args) else { return Found::default() };
+    let decimal = queries.iter().flat_map(|q| &q.equations).any(setika_cas::has_decimal);
     let Solved { branches, searched, periodic, unread, inside } =
-        lookup_cached(cache(), &query, c.degrees(), LOOKUP_LIMIT, Instant::now());
+        solve_all(&queries, c.degrees(), LOOKUP_LIMIT);
     // Merknaden om søket gjelder grafer, også med desimaltall (E158: `g(x) := 0.1x` hadde ingen
     // merknad). `Nullpunkt` og `Ekstremalpunkt` skriver familien selv i svaret («x = k·π (k ∈ ℤ)»).
     // Motoren løste systemet uten søk og uten en periodisk familie: lista er komplett (#7).
     let complete = !searched && !periodic;
-    let marks = !decimal || graphs_meet(&query).is_some();
+    let marks = !decimal || queries.iter().any(|q| graphs_meet(q).is_some());
     let (searched, periodic) = (searched && marks, periodic && marks);
     let periodic = periodic && matches!(kind, Kind::Intersection);
     let mut points: Vec<Exact> = Vec::new();
@@ -331,6 +329,26 @@ struct Query {
     domains: Vec<Expr>,
 }
 
+/// En bit av kurven i en kommando: likningen i `x` og `y`, og mengden biten gjelder på (ulikheter i
+/// `x`). En funksjon med delt forskrift har flere, alle andre kurver én.
+struct Part {
+    equation: Expr,
+    domain: Option<Expr>,
+}
+
+impl Part {
+    fn whole(equation: Expr) -> Vec<Part> {
+        vec![Part { equation, domain: None }]
+    }
+
+    /// `x = 2` når biten bare gjelder i det ene punktet.
+    fn only_at(&self) -> Option<Expr> {
+        let bounds = setika_expr::domain::bounds(self.domain.as_ref()?, "x").ok()?;
+        let (lower, upper) = (bounds.lower?, bounds.upper?);
+        (lower == upper).then(|| Expr::equation(Expr::symbol("x"), lower.value))
+    }
+}
+
 /// Det vi trenger fra konstruksjonen for å lese likninger.
 struct Ctx<'a> {
     c: &'a Construction,
@@ -390,52 +408,72 @@ fn command_kind(name: &str) -> Option<Kind> {
     })
 }
 
-fn query(cx: &Ctx, kind: Kind, args: &[Expr]) -> Option<Query> {
+/// Systemene kommandoen spør om: ett for hver kombinasjon av biter i en skjæring, ellers ett. Punktene
+/// til en delt forskrift i `Nullpunkt` og `Ekstremalpunkt` står eksakt i svaret (`point_answer.rs`).
+fn queries(cx: &Ctx, kind: Kind, args: &[Expr]) -> Option<Vec<Query>> {
+    let first = curve(cx, args.first()?)?;
+    let y_is = |e: &Expr| Expr::equation(Expr::symbol("y"), e.clone());
     match kind {
-        Kind::Intersection => Some(Query {
-            equations: vec![curve(cx, args.first()?)?, curve(cx, args.get(1)?)?],
-            ..Query::default()
-        }),
-        Kind::Roots | Kind::Extremum | Kind::Inflection | Kind::YIntercept => {
-            // Funksjonen som `y = f(x)`; rotene har `y = 0`, ekstremalpunktene `f'(x) = 0` og
-            // skjæringen med y-aksen `x = 0` (E139).
-            let function = curve(cx, args.first()?)?;
-            let Expr::Equation { lhs, rhs: body } = &function else { return None };
-            if !matches!(&**lhs, Expr::Symbol(y) if y == "y")
-                || body.free_symbols().iter().any(|s| s != "x")
-            {
-                return None;
-            }
-            Some(match kind {
-                Kind::Roots => Query {
-                    equations: vec![
-                        function.clone(),
-                        Expr::equation(Expr::symbol("y"), Expr::int(0)),
-                    ],
+        Kind::Intersection => {
+            let second = curve(cx, args.get(1)?)?;
+            let pairs = first.iter().flat_map(|a| second.iter().map(move |b| (a, b)));
+            Some(
+                pairs
+                    .map(|(a, b)| {
+                        let own = [&a.equation, &b.equation].into_iter().cloned();
+                        let points = [a, b].into_iter().filter_map(Part::only_at);
+                        Query {
+                            equations: own.chain(points).collect(),
+                            domains: [a, b].into_iter().filter_map(|p| p.domain.clone()).collect(),
+                            ..Query::default()
+                        }
+                    })
+                    .collect(),
+            )
+        }
+        // Skjæringen med y-aksen har `x = 0` (E139).
+        Kind::YIntercept => first
+            .into_iter()
+            .map(|part| {
+                height(&part.equation)?;
+                Some(Query {
+                    equations: vec![part.equation, Expr::equation(Expr::symbol("x"), Expr::int(0))],
+                    domains: part.domain.into_iter().collect(),
                     ..Query::default()
-                },
-                Kind::YIntercept => Query {
-                    equations: vec![
-                        function.clone(),
-                        Expr::equation(Expr::symbol("x"), Expr::int(0)),
-                    ],
+                })
+            })
+            .collect(),
+        // Rotene har `y = 0`, og ekstremalpunktene `f'(x) = 0`.
+        Kind::Roots | Kind::Extremum | Kind::Inflection => {
+            let [Part { equation, .. }] = first.as_slice() else { return None };
+            let body = height(equation)?;
+            Some(vec![match kind {
+                Kind::Roots => Query {
+                    equations: vec![equation.clone(), y_is(&Expr::int(0))],
                     ..Query::default()
                 },
                 _ => {
                     let order = if matches!(kind, Kind::Inflection) { 2 } else { 1 };
                     Query {
-                        derive: Some(((**body).clone(), order)),
-                        equations: vec![function.clone()],
+                        derive: Some((body.clone(), order)),
+                        equations: vec![equation.clone()],
                         ..Query::default()
                     }
                 }
-            })
+            }])
         }
     }
 }
 
-/// Likningen i `x` og `y` til kurven `arg` står for.
-fn curve(cx: &Ctx, arg: &Expr) -> Option<Expr> {
+/// `f(x)` i `y = f(x)`, når likningen er grafen til en funksjon av `x`.
+fn height(equation: &Expr) -> Option<&Expr> {
+    let Expr::Equation { lhs, rhs } = equation else { return None };
+    (matches!(&**lhs, Expr::Symbol(y) if y == "y") && rhs.free_symbols().iter().all(|s| s == "x"))
+        .then_some(&**rhs)
+}
+
+/// Kurven `arg` står for, som likninger i `x` og `y`.
+fn curve(cx: &Ctx, arg: &Expr) -> Option<Vec<Part>> {
     let object = match arg {
         Expr::Symbol(name) => Some(cx.c.get(cx.c.find(name)?)?),
         _ => None,
@@ -444,15 +482,14 @@ fn curve(cx: &Ctx, arg: &Expr) -> Option<Expr> {
         (Some(o), _) => object_curve(cx, o),
         // `Sirkel((0, 0), 2)` skrevet i raden er en kurve, ikke `y = Sirkel(…)`.
         (None, Expr::Call { name, args }) if is_construction(name) => {
-            constructed_curve(cx, name, args)
+            constructed_curve(cx, name, args).map(Part::whole)
         }
         (None, _) => written_curve(cx, arg),
     }
 }
 
-/// Definisjonsmengden til funksjonen `arg` står for, som ulikheter i `x`.
-fn domain_of(cx: &Ctx, arg: &Expr) -> Option<Expr> {
-    let Expr::Symbol(name) = arg else { return None };
+/// Definisjonsmengden til funksjonen `name`, som ulikheter i `x`.
+fn domain_of(cx: &Ctx, name: &str) -> Option<Expr> {
     let Expr::Assign { params: Some(params), pieces, .. } =
         cx.c.definition_expr(cx.c.find(name)?).ok()?
     else {
@@ -463,52 +500,78 @@ fn domain_of(cx: &Ctx, arg: &Expr) -> Option<Expr> {
     setika_cas::substitute(&domain, param, &Expr::symbol("x")).ok()
 }
 
-/// Uttrykket slik motoren skal regne det: det som er skrevet i gradmodus leses i grader (motoren
-/// regner i radianer, som for funksjoner), og definisjonene settes inn.
-fn read(cx: &Ctx, e: &Expr) -> Option<Expr> {
-    let written = if cx.c.degrees() { angles::radian_form(e) } else { e.clone() };
-    // En målefunksjon gir et flyttall, også når den står inne i en annen definisjon.
-    struct ExactLookup<'a>(&'a dyn Lookup, std::cell::Cell<bool>);
-    impl Lookup for ExactLookup<'_> {
-        fn binding(&self, name: &str) -> Option<symbolic::Binding> {
-            self.0.binding(name)
-        }
-        fn hook(&self, name: &str, args: &[Expr]) -> Option<Expr> {
-            let value = self.0.hook(name, args)?;
-            self.1.set(true);
-            Some(value)
-        }
+/// En målefunksjon gir et flyttall, også når den står inne i en annen definisjon: da er det ingen
+/// eksakt likning.
+struct ExactLookup<'a>(&'a dyn Lookup, std::cell::Cell<bool>);
+
+impl Lookup for ExactLookup<'_> {
+    fn binding(&self, name: &str) -> Option<symbolic::Binding> {
+        self.0.binding(name)
     }
+    fn hook(&self, name: &str, args: &[Expr]) -> Option<Expr> {
+        let value = self.0.hook(name, args)?;
+        self.1.set(true);
+        Some(value)
+    }
+}
+
+/// Det `f` leser med definisjonene i konstruksjonen, når ingen målefunksjon er med.
+fn exactly<T>(cx: &Ctx, f: impl FnOnce(&dyn Lookup) -> Option<T>) -> Option<T> {
     let lookup = ExactLookup(cx.lookup, std::cell::Cell::new(false));
-    let expanded = symbolic::expand(&written, &lookup).ok()?;
-    (!lookup.1.get()).then_some(expanded)
+    let found = f(&lookup)?;
+    (!lookup.1.get()).then_some(found)
+}
+
+/// Det som er skrevet i gradmodus, leses i grader (motoren regner i radianer, som for funksjoner).
+fn in_radians(cx: &Ctx, e: &Expr) -> Expr {
+    if cx.c.degrees() { angles::radian_form(e) } else { e.clone() }
+}
+
+/// Uttrykket slik motoren skal regne det, med definisjonene satt inn.
+fn read(cx: &Ctx, e: &Expr) -> Option<Expr> {
+    exactly(cx, |lookup| symbolic::expand(&in_radians(cx, e), lookup).ok())
 }
 
 /// En kurve skrevet som likning, eller som uttrykk i `x` (`y = uttrykk`).
-fn written_curve(cx: &Ctx, e: &Expr) -> Option<Expr> {
+fn written_curve(cx: &Ctx, e: &Expr) -> Option<Vec<Part>> {
     // `f + 1` er grafen til `f(x) + 1`, også når `f` er skrevet i en annen variabel.
-    let e = read(cx, &symbolic::named_functions_in("x", e, cx.lookup))?;
+    let e = in_radians(cx, &symbolic::named_functions_in("x", e, cx.lookup));
     let allowed =
         |e: &Expr, names: &[&str]| e.free_symbols().iter().all(|s| names.contains(&s.as_str()));
-    match e {
-        Expr::Equation { .. } if allowed(&e, &["x", "y"]) => Some(e),
-        other if !matches!(other, Expr::Equation { .. }) && allowed(&other, &["x"]) => {
-            Some(Expr::equation(Expr::symbol("y"), other))
+    exactly(cx, |lookup| {
+        if let Expr::Equation { .. } = e {
+            let equation = symbolic::expand(&e, lookup).ok()?;
+            return allowed(&equation, &["x", "y"]).then(|| Part::whole(equation));
         }
-        _ => None,
-    }
+        symbolic::pieces_in("x", &e, lookup)
+            .into_iter()
+            .map(|piece| {
+                let height = symbolic::expand(&piece.value, lookup).ok()?;
+                let domain = match &piece.condition {
+                    Some(condition) => Some(symbolic::expand(condition, lookup).ok()?),
+                    None => None,
+                };
+                (!matches!(height, Expr::Equation { .. }) && allowed(&height, &["x"]))
+                    .then(|| Part { equation: Expr::equation(Expr::symbol("y"), height), domain })
+            })
+            .collect()
+    })
 }
 
-fn object_curve(cx: &Ctx, o: &GeoObject) -> Option<Expr> {
+fn object_curve(cx: &Ctx, o: &GeoObject) -> Option<Vec<Part>> {
     let x = Expr::symbol("x");
     if o.kind == ObjectKind::Function {
-        return written_curve(cx, &Expr::call(o.name.clone(), vec![x]));
+        let mut parts = written_curve(cx, &Expr::call(o.name.clone(), vec![x]))?;
+        if let [Part { domain: domain @ None, .. }] = parts.as_mut_slice() {
+            *domain = domain_of(cx, &o.name);
+        }
+        return Some(parts);
     }
     let definition = cx.c.definition_expr(o.id).ok()?;
     let value = rows::value_of(&definition, &o.name).unwrap_or(&definition);
     match value {
         Expr::Equation { .. } => written_curve(cx, value),
-        Expr::Call { name, args } => constructed_curve(cx, name, args),
+        Expr::Call { name, args } => constructed_curve(cx, name, args).map(Part::whole),
         _ => None,
     }
 }
@@ -654,6 +717,36 @@ struct Cache(Mutex<HashMap<String, Entry>>);
 fn cache() -> &'static Cache {
     static CACHE: OnceLock<Cache> = OnceLock::new();
     CACHE.get_or_init(Cache::default)
+}
+
+/// Løsningene av alle systemene, hver i mengden der bitene gjelder. De deler tidsgrensen.
+fn solve_all(queries: &[Query], degrees: bool, limit: Duration) -> Solved {
+    let start = Instant::now();
+    let mut all = Solved::default();
+    let mut complete = true;
+    for query in queries {
+        let left = limit.saturating_sub(start.elapsed());
+        let solved = lookup_cached(cache(), query, degrees, left, Instant::now());
+        complete &= solved.inside || !(solved.searched || solved.periodic || solved.unread);
+        all.searched |= solved.searched;
+        all.periodic |= solved.periodic;
+        all.unread |= solved.unread;
+        all.inside |= solved.inside;
+        all.branches.extend(solved.branches.into_iter().filter(|b| within(query, b.at.0)));
+    }
+    all.inside &= complete;
+    all
+}
+
+/// Ligger `x` i mengdene bitene i spørsmålet gjelder på? En grense motoren ikke kan lese, stenger
+/// ikke ute.
+fn within(query: &Query, x: f64) -> bool {
+    query.domains.iter().all(|domain| {
+        setika_expr::domain::bounds(domain, "x")
+            .ok()
+            .and_then(|b| b.admits(x, &setika_expr::EmptyEnv))
+            .unwrap_or(true)
+    })
 }
 
 /// Grenene til systemet, fra bufferen når de er regnet ut. Et utløp gir ingen grener (≈) nå, og

@@ -74,6 +74,7 @@ mod object_edits;
 mod ode;
 mod periodic_k;
 mod piecewise_commands;
+mod piecewise_everywhere;
 mod plane_exact;
 mod point_answer;
 mod point_on_angle;

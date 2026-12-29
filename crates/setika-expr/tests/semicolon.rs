@@ -1,6 +1,6 @@
 //! Semikolon: grupper i kall (U1), delt forskrift, `Liste` og `Matrise` (docs/inntasting.md).
 
-use setika_expr::{Expr, parse, to_text};
+use setika_expr::{Expr, parse, to_latex, to_text};
 
 fn error_code(input: &str) -> String {
     parse(input).expect_err(input).message.code.to_string()
@@ -154,6 +154,33 @@ fn overlapping_pieces_are_refused() {
         panic!()
     };
     assert_eq!(pieces.len(), 2);
+}
+
+/// En funksjon med en egen verdi i ett punkt skrives som i boka: `x ≠ 2` på den ene biten og
+/// `x = 2` på den andre.
+#[test]
+fn a_piece_can_be_one_point_or_everything_beside_it() {
+    let read = |input: &str| to_text(&parse(input).unwrap_or_else(|e| panic!("{input}: {e}")));
+    let shown = "f(x) := x + 2, x != 2; 3, x = 2";
+    assert_eq!(read("f(x) := x + 2, x ≠ 2; 3, x = 2"), shown);
+    assert_eq!(read("f(x) := x + 2, x != 2; 3, x = 2"), shown);
+    round_trips(shown);
+    assert_eq!(
+        parse("f(x) := x, x < 1; 3, x = 1; 2x, x > 1").unwrap(),
+        parse("f(x) := x, x < 1; 3, 1 <= x <= 1; 2x, x > 1").unwrap()
+    );
+    let latex = to_latex(&parse("f(x) := x, x < 1; 3, x = 1").unwrap());
+    assert!(latex.contains("x = 1"), "{latex}");
+    let latex = to_latex(&parse("f(x) := x + 2, x ≠ 2; 3, x = 2").unwrap());
+    assert!(latex.contains(r"x \ne 2") && !latex.contains('<'), "{latex}");
+    // Med én formel: alt utenom et punkt. `x = 2` alene er skrevet for å regne ut verdien.
+    assert_eq!(read("f(x) = x + 2, x ≠ 2"), "f(x) = x + 2, x != 2");
+    round_trips("f(x) = x + 2, x != 2");
+    assert!(parse("f(x) := x + 2, x = 2").is_err());
+    // Punktet hører til én bit.
+    assert_eq!(error_code("f(x) := x + 2, x <= 2; 3, x = 2"), "parse.pieceOverlap");
+    assert_eq!(error_code("f(x) := x + 2, x ≠ 2; 3, x = 2; 1, x = 2"), "parse.pieceOverlap");
+    assert_eq!(error_code("f(x) := x + 2, x ≠ x; 3, x = 2"), "parse.domainShape");
 }
 
 #[test]

@@ -7,8 +7,11 @@
 //!
 //! Den lagrede formen ([`normalize`]) er `a <= x < b` med to grenser (en kjede av to ulikheter) eller
 //! `x >= a` / `x <= b` med én. [`bounds`] leser den (og de andre skrivemåtene av ulikheter) tilbake.
+//! `x != 2` lagres som to biter med samme formel, og vises som skrevet ([`shown_pieces`]).
 
-use crate::{BinaryOp, Constant, Env, Expr, RelOp, UnaryOp, eval_f64};
+use std::borrow::Cow;
+
+use crate::{BinaryOp, Constant, Env, Expr, Piece, RelOp, UnaryOp, eval_f64};
 
 /// Én ende av definisjonsmengden. Grensen er et uttrykk (`e`, `sqrt(2)`, `pi/2` eller et navn).
 #[derive(Debug, Clone, PartialEq)]
@@ -176,6 +179,47 @@ impl Bounds {
             inside &= if u.closed { x <= v } else { x < v };
         }
         Some(inside)
+    }
+}
+
+/// Betingelsen som bare ett punkt oppfyller (`1 <= x <= 1`), vist `x = 1`: parameteren og verdien.
+pub(crate) fn single_point(domain: &Expr) -> Option<(&Expr, &Expr)> {
+    let Expr::Binary { op: BinaryOp::And, lhs, rhs } = domain else { return None };
+    match (&**lhs, &**rhs) {
+        (
+            Expr::Relation { op: RelOp::Le, lhs: from, rhs: x },
+            Expr::Relation { op: RelOp::Le, lhs: again, rhs: to },
+        ) if x == again && from == to => Some((x, to)),
+        _ => None,
+    }
+}
+
+/// Bitene slik de vises: samme verdi like under og like over et punkt er én bit, `x ≠ 2`.
+pub(crate) fn shown_pieces(pieces: &[Piece]) -> Cow<'_, [Piece]> {
+    if pieces.len() < 2 {
+        return Cow::Borrowed(pieces);
+    }
+    let mut out: Vec<Piece> = Vec::with_capacity(pieces.len());
+    for piece in pieces {
+        match out.last_mut() {
+            Some(last) if last.value == piece.value => match beside(last, piece) {
+                Some(condition) => last.condition = Some(condition),
+                None => out.push(piece.clone()),
+            },
+            _ => out.push(piece.clone()),
+        }
+    }
+    Cow::Owned(out)
+}
+
+/// `x ≠ a` når `under` gjelder for `x < a` og `over` for `x > a`.
+fn beside(under: &Piece, over: &Piece) -> Option<Expr> {
+    match (under.condition.as_ref()?, over.condition.as_ref()?) {
+        (
+            Expr::Relation { op: RelOp::Lt, lhs: x, rhs: a },
+            Expr::Relation { op: RelOp::Gt, lhs: again, rhs: b },
+        ) if x == again && a == b => Some(Expr::relation(RelOp::Ne, (**x).clone(), (**a).clone())),
+        _ => None,
     }
 }
 

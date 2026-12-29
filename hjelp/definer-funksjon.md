@@ -62,4 +62,19 @@ g(7)
 Feil: Ikke definert for x = 7.
 ```
 
-Mer om dette står i [Definisjonsmengde](definisjonsmengde.md). Hva som skiller et uttrykk fra en funksjon, står i [Uttrykk eller funksjon](uttrykk-eller-funksjon.md).
+Mer om dette står i [Definisjonsmengde](definisjonsmengde.md).
+
+## Når funksjonen har flere uttrykk
+
+Skriv hvert uttrykk med sine x-verdier, og skill dem med semikolon. En del kan også gjelde for bare én x-verdi:
+
+```cas
+h(x) := x + 1, x ≠ 2; 5, x = 2
+→ h(x) := x + 1, x != 2; 5, x = 2
+h(2)
+= 5
+Løs(h(x) = 5)
+→ x = 2 ∨ x = 4
+```
+
+Hva som skiller et uttrykk fra en funksjon, står i [Uttrykk eller funksjon](uttrykk-eller-funksjon.md).

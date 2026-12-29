@@ -219,7 +219,7 @@ pub(crate) fn result_parameter(
                     Some(Binding::Function { mut params, .. }) if params.len() == 1 => {
                         Some(params.remove(0))
                     }
-                    _ => derived_function(f, &lookup).map(|(mut p, ..)| p.remove(0)),
+                    _ => derived_parameter(f, &lookup),
                 },
                 _ => None,
             };

@@ -114,12 +114,13 @@ pub fn to_text(e: &Expr) -> String {
                 head.push(')');
                 return format!("{head} := {}", to_text(&crate::sequence::definition_call(&parts)));
             }
-            let [Piece { value, condition: domain }] = pieces.as_slice() else {
-                return write_pieces(name, params.as_deref(), pieces);
+            let pieces = crate::domain::shown_pieces(pieces);
+            let [Piece { value, condition: domain }] = &*pieces else {
+                return write_pieces(name, params.as_deref(), &pieces);
             };
             // Uten navn er den et uttrykk med definisjonsmengde (`Invers(f)`), som en delt forskrift.
             if name.is_empty() && params.is_some() {
-                return write_pieces(name, params.as_deref(), pieces);
+                return write_pieces(name, params.as_deref(), &pieces);
             }
             let plain = equals_defines(name, params.as_deref())
                 && (params.is_some() || reads_as_symbol(name));
@@ -196,7 +197,11 @@ pub(crate) fn domain_text(domain: &Expr) -> String {
 
 /// Definisjonsmengden som en kjede `0 <= x < 5` når den har to grenser.
 fn write_domain(out: &mut String, domain: &Expr) {
-    if let Expr::Binary { op: BinaryOp::And, lhs, rhs } = domain
+    if let Some((x, at)) = crate::domain::single_point(domain) {
+        write(out, x);
+        out.push_str(" = ");
+        wrap(out, at, LEVEL_ADD);
+    } else if let Expr::Binary { op: BinaryOp::And, lhs, rhs } = domain
         && let (Expr::Relation { rhs: middle, .. }, Expr::Relation { op, lhs: again, rhs: end }) =
             (&**lhs, &**rhs)
         && middle == again
