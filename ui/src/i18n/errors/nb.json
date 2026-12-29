@@ -12,6 +12,8 @@
   "error.sheet.xlsxTooLarge": "Excel-filen er for stor for regnearket.",
   "error.sheet.xlsxWrite": "Kunne ikke skrive Excel-filen. Kontroller celler og diagrammer.",
   "error.sheet.xlsxFormula": "Noen Excel-formler kunne ikke beregnes og er satt inn som tekst.",
+  "error.sheet.xlsxSheets": "Excel-filen har flere ark. Bare det første, «{sheet}», er satt inn.",
+  "error.sheet.xlsxSheetsAndFormula": "Excel-filen har flere ark. Bare det første, «{sheet}», er satt inn. Noen Excel-formler kunne ikke beregnes og er satt inn som tekst.",
   "error.unknownName": "Ukjent navn «{name}».",
   "error.unknownFunction": "Ukjent funksjon «{name}».",
   "error.decimalComma": "Bruk punktum som desimaltegn: {name}",

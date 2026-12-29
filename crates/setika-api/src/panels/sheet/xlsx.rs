@@ -1,7 +1,7 @@
 //! Excel-filer. Les celler fortløpende så et glissent ark ikke blir en tett matrise.
 use super::{Align, CellRef, CellValue, ChartView, MAX_BLOCK, Sheet, charts};
 use crate::{ErrorDto, Session};
-use calamine::{DataRef, Reader, Xlsx};
+use calamine::{DataRef, Reader, SheetType, SheetVisible, Xlsx};
 use rust_xlsxwriter::*;
 use setika_expr::{Message, msg};
 use setika_geo::Construction;
@@ -13,6 +13,9 @@ use std::{
 /// Største samlede størrelse på innholdet i en Excel-fil, pakket ut. Et fullt ark
 /// ([`MAX_BLOCK`] celler) er under 20 MB (forslag 2026-12-29).
 const MAX_UNPACKED: u64 = 200 << 20;
+
+/// Arket eksporten legger tallene bak histogrammene i.
+const HISTOGRAM_SHEET: &str = "Histogramdata";
 
 /// Får innholdet plass i `limit` byte når det er pakket ut? Biblioteket leser tekstene i fila inn i
 /// minnet før cellene kan telles, og en liten fil kan pakkes ut til mange gigabyte. Innholdet
@@ -116,6 +119,13 @@ pub(super) fn import(
     }
     let mut book = Xlsx::new(Cursor::new(bytes)).map_err(|_| bad())?;
     let name = book.sheet_names().into_iter().next().ok_or_else(bad)?;
+    // Skjulte ark er ofte hjelpetabeller, og diagramark har ingen celler.
+    let more_sheets = book.sheets_metadata().iter().any(|sheet| {
+        sheet.name != name
+            && sheet.name != HISTOGRAM_SHEET
+            && sheet.typ == SheetType::WorkSheet
+            && sheet.visible == SheetVisible::Visible
+    });
     let mut data = BTreeMap::new();
     let mut warned = false;
     let origin = super::parse_range(at)?.start();
@@ -180,7 +190,12 @@ pub(super) fn import(
         sheet.set_many(writes, env);
         Ok(())
     })?;
-    Ok(warned.then(|| msg!("sheet.xlsxFormula").into()))
+    Ok(match (more_sheets, warned) {
+        (true, true) => Some(msg!("sheet.xlsxSheetsAndFormula", sheet = name).into()),
+        (true, false) => Some(msg!("sheet.xlsxSheets", sheet = name).into()),
+        (false, true) => Some(msg!("sheet.xlsxFormula").into()),
+        (false, false) => None,
+    })
 }
 
 pub(super) fn export(c: &Construction) -> Result<(Vec<u8>, Option<ErrorDto>), XlsxError> {
@@ -257,7 +272,7 @@ pub(super) fn export(c: &Construction) -> Result<(Vec<u8>, Option<ErrorDto>), Xl
         }
     }
     let mut helper = Worksheet::new();
-    helper.set_name("Histogramdata")?;
+    helper.set_name(HISTOGRAM_SHEET)?;
     let mut used = false;
     let mut places = Places::default();
     for (i, chart) in c.sheet_extras().charts.iter().enumerate() {
@@ -451,14 +466,14 @@ fn histogram(
     let last = labels.len() as u32 - 1;
     let mut area = Chart::new(ChartType::Area);
     let mut line = Chart::new(ChartType::Line);
-    let x = ("Histogramdata", 0, col, last, col);
+    let x = (HISTOGRAM_SHEET, 0, col, last, col);
     area.add_series()
         .set_categories(x)
-        .set_values(("Histogramdata", 0, col + 1, last, col + 1))
+        .set_values((HISTOGRAM_SHEET, 0, col + 1, last, col + 1))
         .set_format(ChartFormat::new().set_line(ChartLine::new().set_color("#243950")));
     line.add_series()
         .set_categories(x)
-        .set_values(("Histogramdata", 0, col + 2, last, col + 2))
+        .set_values((HISTOGRAM_SHEET, 0, col + 2, last, col + 2))
         .set_format(ChartFormat::new().set_no_line())
         .set_marker(ChartMarker::new().set_none())
         .set_data_label(ChartDataLabel::new().show_value())
@@ -466,7 +481,7 @@ fn histogram(
     if !d.value_labels.is_empty() {
         line.add_series()
             .set_categories(x)
-            .set_values(("Histogramdata", 0, col + 3, last, col + 3))
+            .set_values((HISTOGRAM_SHEET, 0, col + 3, last, col + 3))
             .set_format(ChartFormat::new().set_no_line())
             .set_marker(ChartMarker::new().set_none())
             .set_data_label(ChartDataLabel::new().show_value())
@@ -896,6 +911,44 @@ mod tests {
         let values = book.worksheet_range("Ark").unwrap();
         assert_eq!(values.get_value((1, 1)), Some(&calamine::Data::Float(4.0)));
         assert_eq!(values.get_value((3, 1)), Some(&calamine::Data::String("=A1/0".into())));
+    }
+
+    /// Bare det første arket settes inn, så eleven får vite at det er flere. Et skjult ark er ikke
+    /// noe eleven savner.
+    #[test]
+    fn a_file_with_more_sheets_says_which_one_was_read() {
+        let file = |first: &[(&str, bool)], others: &[bool]| {
+            let mut book = Workbook::new();
+            let ws = book.add_worksheet();
+            ws.set_name("Høyder").unwrap();
+            for (row, (text, formula)) in first.iter().enumerate() {
+                match formula {
+                    true => ws.write_formula(row as u32, 0, *text).unwrap(),
+                    false => ws.write_string(row as u32, 0, *text).unwrap(),
+                };
+            }
+            for hidden in others {
+                let ws = book.add_worksheet();
+                ws.write_number(0, 0, 7).unwrap();
+                ws.set_hidden(*hidden);
+            }
+            book.save_to_buffer().unwrap()
+        };
+        let notice = |bytes| {
+            let mut s = Session::new();
+            let notice = import(&mut s, bytes, "A1").unwrap()?;
+            let sheet = notice.params.get("sheet").map(ToString::to_string);
+            Some((notice.code, sheet))
+        };
+        let named = |code: &str| Some((code.to_owned(), Some("Høyder".to_owned())));
+        let text = [("tekst", false)];
+        let formula = [("=XLOOKUP(1,B1:B3,C1:C3)", true)];
+        assert_eq!(notice(file(&text, &[])), None);
+        assert_eq!(notice(file(&text, &[false])), named("sheet.xlsxSheets"));
+        assert_eq!(notice(file(&[], &[false])), named("sheet.xlsxSheets"));
+        assert_eq!(notice(file(&text, &[true])), None);
+        assert_eq!(notice(file(&formula, &[])), Some(("sheet.xlsxFormula".to_owned(), None)));
+        assert_eq!(notice(file(&formula, &[false])), named("sheet.xlsxSheetsAndFormula"));
     }
 
     /// #153: navn med punktum (`STDAV.P`, `VARIANS.P`, `.S`) lagres som formel, og importen gir

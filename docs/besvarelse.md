@@ -376,7 +376,8 @@ Det Excel ikke har eller regner annerledes (`Variasjonsbredde`, kvartilene, `sin
 melding med cellene det gjelder.
 
 Agentens forslag for import er innholdet på første ark fra den aktive cellen. Formler som
-ikke kan tolkes, beholdes som tekst med varsel. Diagrammer og formatering importeres ikke.
+ikke kan tolkes, beholdes som tekst med varsel, og har filen flere synlige ark, sier varselet hvilket som er
+satt inn. Diagrammer og formatering importeres ikke.
 
 ## Innlevering i EPS
 

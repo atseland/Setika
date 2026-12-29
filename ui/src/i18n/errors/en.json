@@ -12,6 +12,8 @@
   "error.sheet.xlsxTooLarge": "The Excel file is too large for the spreadsheet.",
   "error.sheet.xlsxWrite": "Could not write the Excel file. Check cells and charts.",
   "error.sheet.xlsxFormula": "Some Excel formulas could not be calculated and were inserted as text.",
+  "error.sheet.xlsxSheets": "The Excel file has several sheets. Only the first one, “{sheet}”, was inserted.",
+  "error.sheet.xlsxSheetsAndFormula": "The Excel file has several sheets. Only the first one, “{sheet}”, was inserted. Some Excel formulas could not be calculated and were inserted as text.",
   "error.unknownName": "Unknown name “{name}”.",
   "error.unknownFunction": "Unknown function “{name}”.",
   "error.decimalComma": "Use a period as the decimal separator: {name}",
