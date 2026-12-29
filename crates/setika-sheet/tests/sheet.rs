@@ -340,6 +340,83 @@ fn errors() {
     assert_number("=Antall(A1:A4)", &data, 1.0);
 }
 
+/// A4: en mellomregning uten svar gir feil, også når uendelig ville gitt et endelig svar til slutt.
+#[test]
+fn an_intermediate_step_without_an_answer_is_an_error() {
+    let data = [("A1", "0"), ("A2", "4")];
+    for (f, expected) in [
+        ("=2/(1/A1)", "#DIV/0"),
+        ("=Hvis(1/A1>5; 1; 0)", "#DIV/0"),
+        ("=2+Hvis(1/A1>5; 1; 0)", "#DIV/0"),
+        ("=atan(1/A1)", "#DIV/0"),
+        ("=e^(-1/A1)", "#DIV/0"),
+        ("=(1/A1)^0", "#DIV/0"),
+        ("=1^(1/A1)", "#DIV/0"),
+        ("=Sum(A2; 1/A1)", "#DIV/0"),
+        ("=1/(0.3-0.1-0.2)", "#DIV/0"),
+        ("=1/ln(A1)", "#TALL"),
+        ("=1/e^1000", "#TALL"),
+        ("=1/200!", "#TALL"),
+        ("=1/tan(pi/2)", "#TALL"),
+    ] {
+        match eval(f, &data) {
+            Value::Error(e) => assert_eq!(e.code(), expected, "{f}"),
+            other => panic!("{f}: {other:?}"),
+        }
+    }
+    // Det som ikke regnes ut eller ikke avgjør, gir ingen feil.
+    assert_number("=Hvis(A1=0; 0; 1/A1)", &data, 0.0);
+    assert_number("=Hvis(A1=0 eller 1/A1>5; 1; 0)", &data, 1.0);
+    assert_number("=Eller(A1=0; 1/A1>5)", &data, 1.0);
+    assert_number("=Antall(A1:A2; 1/A1)", &data, 2.0);
+}
+
+/// A11: det som bare er rest etter avrundingen av desimaltall, er 0. Ekte små tall står.
+#[test]
+fn a_rounding_remainder_is_zero() {
+    let data = [("A1", "0.7"), ("B1", "0.6"), ("C1", "0.1"), ("D1", "0")];
+    let exactly = |f: &str| match eval(f, &data) {
+        Value::Number(v) => v,
+        other => panic!("{f}: {other:?}"),
+    };
+    for f in [
+        "=0.5-0.4-0.1",
+        "=0.1+0.2-0.3",
+        "=100*1.1-110",
+        "=5.3-5.1-0.2",
+        "=10.1-10-0.1",
+        "=1000.1-(1000+0.1)",
+        "=A1-B1-C1",
+        "=3*(A1-B1-C1)",
+        "=Sum(A1; -B1; -C1)",
+        "=Snitt(A1; -B1; -C1)",
+        "=sqrt(0.3-0.1-0.2)",
+        "=sqrt(2)^2-2",
+        "=sin(pi)",
+        "=cos(pi/2)",
+        "=tan(2*pi)",
+        "=Hvis(A1-B1-C1=0; 0; 1)",
+        "=Hvis(A1-B1-C1<0; 1; 0)",
+    ] {
+        assert_eq!(exactly(f), 0.0, "{f}");
+    }
+    for (f, want) in [
+        ("=1-0.9999999999", 1e-10),
+        ("=1-0.99999999999999", 1e-14),
+        ("=10^-20-0", 1e-20),
+        ("=10^-20-2*10^-20", -1e-20),
+        ("=D1-10^-20", -1e-20),
+        ("=1000000-1000000+10^-10", 1e-10),
+        ("=sin(10^-20)", 1e-20),
+        ("=Sum(10^-20; D1)", 1e-20),
+        ("=9007199254740991-9007199254740990", 1.0),
+        ("=Sum(10^16; 1; -10^16)", 1.0),
+    ] {
+        let got = exactly(f);
+        assert!((got - want).abs() <= 0.01 * want.abs(), "{f}: {got}");
+    }
+}
+
 #[test]
 fn cycles() {
     let mut s = sheet(&[("A1", "=B1+1"), ("B1", "=C1"), ("C1", "=A1"), ("D1", "=C1*2")]);

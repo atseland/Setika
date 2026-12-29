@@ -5,7 +5,9 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use setika_expr::commands::{self, Op, Owner};
-use setika_expr::{BinaryOp, BindVar, Env, EvalError, Expr, RelOp, UnaryOp, eval_f64};
+use setika_expr::{
+    BinaryOp, BindVar, Env, EvalError, Expr, RelOp, UnaryOp, eval_f64, is_remainder,
+};
 
 use crate::aggregate::{Aggregates, Collected, Gathered, Ordered, Spread, Totals};
 use crate::error::CellError;
@@ -143,10 +145,16 @@ impl<'a> Scope<'a> {
         match eval_f64(expr, self) {
             Err(e) => Value::Error(eval_error(e)),
             Ok(v) if v.is_finite() => Value::Number(v + 0.0),
-            Ok(_) if self.failed().is_none() && self.divides_by_zero(expr) => {
-                Value::Error(CellError::DivZero)
-            }
-            Ok(_) => Value::Error(CellError::Num),
+            Ok(_) => Value::Error(self.undefined(expr)),
+        }
+    }
+
+    /// Hvorfor `expr` ikke ble et tall.
+    fn undefined(&self, expr: &Expr) -> CellError {
+        match self.failed() {
+            Some(e) => e,
+            None if self.divides_by_zero(expr) => CellError::DivZero,
+            None => CellError::Num,
         }
     }
 
@@ -156,7 +164,7 @@ impl<'a> Scope<'a> {
         for [test, value] in pairs {
             match eval_f64(test, self) {
                 Err(e) => return Value::Error(eval_error(e)),
-                Ok(c) if c.is_nan() => return Value::Error(CellError::Num),
+                Ok(c) if c.is_nan() => return Value::Error(self.undefined(test)),
                 Ok(c) if c != 0.0 => return self.top(value),
                 Ok(_) => {}
             }
@@ -240,7 +248,7 @@ impl<'a> Scope<'a> {
                     if v.is_finite() {
                         out.loose.take(&Value::Number(v));
                     } else if strict {
-                        self.fail(CellError::Num);
+                        self.fail(self.undefined(arg));
                     }
                 }
             }
@@ -316,11 +324,14 @@ impl<'a> Scope<'a> {
         let mut all = found.loose;
         found.stretches.iter().for_each(|s| all.merge(&s.data));
         let empty = all.count == 0;
+        // Summen er nøyaktig, men tallene er avrundet: `Sum(0.7; -0.6; -0.1)` er 0.
+        let largest = all.max.abs().max(all.min.abs());
+        let without_remainder = |v: f64| if is_remainder(v, largest) { 0.0 } else { v };
         Ok(match f {
-            Function::Sum => all.sum.value(),
+            Function::Sum => without_remainder(all.sum.value()),
             Function::Count => all.count as f64,
             Function::Mean if empty => self.too_few_numbers(),
-            Function::Mean => all.sum.divided(all.count),
+            Function::Mean => without_remainder(all.sum.divided(all.count)),
             _ if empty => self.no_numbers(),
             Function::Min => all.min,
             Function::Max => all.max,
@@ -480,7 +491,7 @@ impl<'a> Scope<'a> {
                     if v.is_finite() {
                         out.push(v);
                     } else {
-                        self.fail(CellError::Num);
+                        self.fail(self.undefined(arg));
                     }
                 }
             }
@@ -524,7 +535,7 @@ impl<'a> Scope<'a> {
                 if v.is_finite() {
                     out.push(v);
                 } else {
-                    self.fail(CellError::Num);
+                    self.fail(self.undefined(target));
                 }
             }
         }
@@ -552,6 +563,9 @@ impl<'a> Scope<'a> {
                         return Ok(self.fail(CellError::Value(msg!("cell.criterion", text = &t))));
                     }
                 }
+            }
+            Operand::Number(v) if v.is_nan() => {
+                return Ok(self.fail(self.undefined(criterion)));
             }
             number => (Comparison::Equal, number),
         };
@@ -582,9 +596,8 @@ impl<'a> Scope<'a> {
             }
             let bound = BindVar { name: "x", value: 0.0, parent: self };
             let wanted = eval_f64(other, &bound)?;
-            // Et ukjent tall gjør vilkåret ukjent for alle.
             if wanted.is_nan() {
-                return Ok(0.0);
+                return Ok(self.fail(self.undefined(other)));
             }
             return Ok(found.count_numbers(comparison, wanted) as f64);
         }
@@ -764,5 +777,9 @@ impl Env for Scope<'_> {
 
     fn degrees(&self) -> bool {
         self.external.degrees()
+    }
+
+    fn strict(&self) -> bool {
+        true
     }
 }

@@ -56,6 +56,8 @@ pub(crate) struct GeoEnv<'a> {
     reach: Cell<u32>,
     /// Svar `NaN` på hvert funksjonskall etter at taket er nådd, i stedet for å regne på nytt.
     stop_at_limit: bool,
+    /// Regn slik en celle eller en verditabell viser tallene, se [`Env::strict`].
+    strict: bool,
 }
 
 /// En utregning nådde taket for dybde eller antall funksjonskall, så verdien er ukjent.
@@ -73,6 +75,7 @@ impl<'a> GeoEnv<'a> {
             known: RefCell::new(HashMap::new()),
             reach: Cell::new(0),
             stop_at_limit: false,
+            strict: false,
         }
     }
 
@@ -81,6 +84,11 @@ impl<'a> GeoEnv<'a> {
     /// blitt regnet ut på nytt i hvert punkt.
     pub(crate) fn stopping(state: &'a State) -> Self {
         GeoEnv { stop_at_limit: true, ..GeoEnv::new(state) }
+    }
+
+    /// Som [`GeoEnv::new`], for tall som vises i en celle eller en verditabell ([`Env::strict`]).
+    pub(crate) fn strict(state: &'a State) -> Self {
+        GeoEnv { strict: true, ..GeoEnv::new(state) }
     }
 
     /// Har en utregning med dette miljøet nådd taket for dybde eller kall?
@@ -245,6 +253,10 @@ impl Env for GeoEnv<'_> {
 
     fn degrees(&self) -> bool {
         self.state.degrees
+    }
+
+    fn strict(&self) -> bool {
+        self.strict
     }
 }
 

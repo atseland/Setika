@@ -134,6 +134,8 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
 - `setika_expr::parse(&str) -> Result<Expr, ParseError>` og `to_latex(&Expr) -> String`.
 - `setika_expr::{eval_f64, Env, BindVar, EmptyEnv, EvalError, gamma}` er den **eneste**
   flyttallsevaluatoren. Andre crates utvider den via `Env`, aldri med egne evaluatorer.
+  Celler og verditabellen regner strengt (`Env::strict`): en mellomregning uten endelig svar er
+  udefinert, og ren avrundingsrest er 0. Grafene beholder `±∞` og resten.
 - `setika_geo::Construction` er det **eneste** lageret for objekter (tall, glidere, funksjoner,
   likninger, lister, tekst, geometri). Et dokument har to flater ([to-flater.md](to-flater.md)):
   `Session` holder én `Construction` per flate (`session/surface.rs`), 2D (`Dimension::Plane`) og 3D

@@ -91,6 +91,51 @@ fn table_of_values_and_manual_points() {
     assert!(s.table_manual().is_empty());
 }
 
+/// A3 og A4: x har ikke avrundingsrest, så rader på en grense er riktige, og `?` står der
+/// funksjonen ikke er definert, også når bare en mellomregning er uendelig.
+#[test]
+fn table_values_at_boundaries_and_undefined_points() {
+    let column = |formula: &str, start: f64, end: f64, step: f64| {
+        let mut s = Session::new();
+        eval(&mut s, formula);
+        let id = s.table_functions()[0].id;
+        let rows = s.table_values(&[id], start, end, step).unwrap().rows;
+        rows.into_iter().map(|r| format!("{} {}", r.x, r.values[0])).collect::<Vec<_>>()
+    };
+    let last = |formula: &str, end: f64, step: f64| column(formula, 0.0, end, step).pop().unwrap();
+    assert_eq!(last("f(x) := x^2, 0<=x<=0.6", 0.6, 0.1), "0.6 0.36");
+    assert_eq!(last("f(x) := Hvis(x<=0.3, 1, 2)", 0.3, 0.1), "0.3 1");
+    assert_eq!(last("f(x) := sqrt(0.6-x)", 0.6, 0.1), "0.6 0");
+    assert_eq!(last("f(x) := 1/(x-0.6)", 0.6, 0.1), "0.6 ?");
+    assert_eq!(last("f(x) := x^2-0.01", 0.1, 0.1), "0.1 0");
+    assert_eq!(column("f(x) := x-0.1-0.2", -0.3, 0.3, 0.3), ["-0.3 -0.6", "0 -0.3", "0.3 0"]);
+    // Steg uten et kort desimaltall, og steg som er små i seg selv.
+    let quarter = std::f64::consts::FRAC_PI_2;
+    let sines = column("f(x) := sin(x)", 0.0, 4.0 * quarter, quarter);
+    let values: Vec<_> = sines.iter().map(|r| r.split(' ').next_back().unwrap()).collect();
+    assert_eq!(values, ["0", "1", "0", "-1", "0"]);
+    assert_eq!(last("f(x) := x", 1.0, 1.0 / 3.0), "1 1");
+    assert_eq!(column("f(x) := x*10^20", 1e-20, 3e-20, 1e-20).len(), 3);
+    assert!(column("f(x) := x*10^20", 1e-20, 3e-20, 1e-20)[2].ends_with(" 3"));
+
+    for formula in ["1/x", "ln(x)", "e^(-1/x)", "1/(1/x)", "1/ln(x)", "atan(1/x)"] {
+        assert_eq!(column(&format!("f(x) := {formula}"), 0.0, 0.0, 1.0), ["0 ?"], "{formula}");
+    }
+    assert_eq!(column("f(x) := e^x", 710.0, 710.0, 1.0), ["710 ?"]);
+}
+
+/// A4: også en funksjon fra CAS brukt i en celle, og den nullen en differanse etterlater.
+#[test]
+fn functions_in_cells_follow_the_same_rules() {
+    let mut s = Session::new();
+    eval(&mut s, "f(x) := 2/(1/x)");
+    eval(&mut s, "g(x) := x-0.1-0.2");
+    for (cell, input) in [("A1", "=f(0)"), ("A2", "=g(0.3)"), ("A3", "=f(4)")] {
+        s.sheet_set(cell, input).unwrap();
+    }
+    assert_eq!(rows(&s, "A1:A3"), "#TALL\n0\n8");
+}
+
 #[test]
 fn csv_uses_a_period_and_says_when_a_comma_is_kept_as_text() {
     let mut s = Session::new();

@@ -360,13 +360,17 @@ impl Env for CellEnv<'_> {
     fn degrees(&self) -> bool {
         self.env.degrees()
     }
+
+    fn strict(&self) -> bool {
+        self.env.strict()
+    }
 }
 
 /// Regn om arket med objektene i `state` som eksterne navn.
 fn with_sheet<T>(state: &mut State, f: impl FnOnce(&mut Sheet, &dyn Env) -> T) -> T {
     // Funksjoner kan lese celler under utregningen; de ser arket slik det var.
     let mut next = Arc::clone(&state.sheet.sheet);
-    let out = f(Arc::make_mut(&mut next), &CellEnv { env: GeoEnv::new(state), state });
+    let out = f(Arc::make_mut(&mut next), &CellEnv { env: GeoEnv::strict(state), state });
     state.sheet.sheet = next;
     out
 }
