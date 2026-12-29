@@ -635,6 +635,21 @@ fn a_vector_from_an_unnamed_row_is_exact_below() {
         let mut s = rows(&["w = [3, 4]", command]);
         assert_eq!(told(&mut s, "abs(u)"), length, "{command}");
     }
+    // Raden under viser det raden over viste, også uten endelig desimalform.
+    for (above, name, answer) in [
+        ("w/7", "u", "= [3/7, 4/7]"),
+        ("Vektor((1/7, 0), (1, 1))", "u", "= [6/7, 1]"),
+        ("Vektor(P, (1, 1))", "u", "= [2/3, 0]"),
+        ("P + w", "A", "= (10/3, 5)"),
+    ] {
+        let mut s = rows(&["w = [3, 4]", "P = (1/3, 1)", above]);
+        assert!(told(&mut s, name).starts_with(answer), "{above}");
+    }
+    // Fra desimaltall er den desimaltall (D45).
+    let mut s = rows(&["w = [0.3, 1]", "w/7"]);
+    assert_eq!(told(&mut s, "u"), "≈ [0.04285714286, 0.1428571429]");
+    let mut s = rows(&["w = [0.5, 1]", "w/2"]);
+    assert_eq!(told(&mut s, "u"), "= [0.25, 0.5]");
     // Den dreide vektoren er bare funnet i figuren, og det er også det som er regnet fra den.
     let mut s = rows(&["w = [3, 4]", "Z = Roter(w, (0, 0), 90°)", "2Z"]);
     assert_eq!(told(&mut s, "abs(u)"), "≈ 10");

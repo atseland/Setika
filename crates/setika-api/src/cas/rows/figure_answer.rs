@@ -288,21 +288,55 @@ fn exact_point(
         .then_some(Expr::Tuple(items))
 }
 
-/// Vektoren fra en rad uten navn (`Enhetsvektor(w)`, `w/7`, `Vektor(A, B)`), regnet av motoren fra
-/// de eksakte navnene i den, som i raden selv.
-fn exact_vector(
+/// Punktet eller vektoren fra en rad uten navn (`w/7`, `Vektor(A, B)`, `(1/7, 0, 0)`), regnet av
+/// motoren fra de eksakte navnene i den, som i raden selv. Regnet fra desimaltall er svaret
+/// desimaltall (D45); står koordinatene hver for seg, gjelder det hver av dem.
+fn exact_written(
     c: &Construction,
     object: &setika_geo::GeoObject,
     cas: &SymbolicCas,
 ) -> Option<Expr> {
-    let Built::Expression(written) = &object.definition else { return None };
-    if !matches!(object.kind, ObjectKind::Vector | ObjectKind::Vector3) {
+    let with_values = |e: &Expr| super::exact_input::exact_input(c, e);
+    let named = |id| Some(Expr::symbol(c.get(id)?.name.clone()));
+    let between = commands::norwegian(Op::Vector(commands::VectorOp::Position));
+    // Punktene i `Vektor(A, B)` hver for seg: hele kallet ville figuren målt med flyttall.
+    let vector = |ends: Vec<Expr>| {
+        let ends = ends.iter().map(with_values).collect::<Option<Vec<_>>>()?;
+        Some(super::measure::vector_between(Expr::call(between, ends)))
+    };
+    let form = match &object.definition {
+        Built::Expression(Expr::Call { name, args }) if name == between => vector(args.clone())?,
+        Built::Expression(written) => with_values(written)?,
+        Built::Inline(def) if def.tool() == "Vector" => match def.written() {
+            Expr::List(ends) => vector(ends.clone())?,
+            _ => return None,
+        },
+        Built::Vector { from, to } => vector(vec![named(*from)?, named(*to)?])?,
+        _ => return None,
+    };
+    let value = unrounded(&form, cas)?;
+    let (items, numbers) = (parts(&value)?, coordinates(object)?);
+    if items.len() != numbers.len() || !items.iter().zip(numbers).all(|(e, x)| is_near(e, x)) {
         return None;
     }
-    let value = unrounded(&super::exact_input::exact_input(c, written)?, cas)?;
-    let (items, numbers) = (value.vector_items()?, coordinates(object)?);
-    (items.len() == numbers.len() && items.iter().zip(numbers).all(|(e, x)| is_near(e, x)))
-        .then_some(value)
+    let written = parts(&form).filter(|written| written.len() == items.len());
+    let in_form = |(i, e): (usize, &Expr)| {
+        let from = written.map_or(&form, |written| &written[i]);
+        if setika_cas::has_decimal(from) { from_decimals(e) } else { e.clone() }
+    };
+    let items = items.iter().enumerate().map(in_form).collect();
+    Some(match value {
+        Expr::Tuple(_) => Expr::Tuple(items),
+        _ => Expr::vector(items),
+    })
+}
+
+/// Koordinatene i et tallpar, et tallsett eller en vektor.
+fn parts(e: &Expr) -> Option<&[Expr]> {
+    match e {
+        Expr::Tuple(items) => Some(items),
+        other => other.vector_items(),
+    }
 }
 
 /// Er uttrykket `e` tallet `x` i figuren, med plass til avrundingen i flyttallene?
@@ -325,7 +359,7 @@ fn coordinate_value(
             super::measure::plane_exact_value(c, object, cas)
                 .filter(|e| e.free_symbols().is_empty())
         })
-        .or_else(|| exact_vector(c, object, cas));
+        .or_else(|| exact_written(c, object, cas));
     if let Some(exact) = exact {
         return Some((exact, false));
     }
