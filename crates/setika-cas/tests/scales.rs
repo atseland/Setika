@@ -101,3 +101,15 @@ fn a_small_difference_is_not_zero() {
         ),
     ]);
 }
+
+/// Tapte siffer i flere ledd etter hverandre blir til avrunding som ikke er et fortegn: roten står som
+/// `216√323·cos(…) + 1944`, trekkes fra 3 og settes i en nevner.
+#[test]
+fn rounding_is_not_a_sign() {
+    for (input, count) in
+        [("Løs(sqrt(x/2)/cbrt(3 - x) = 3)", 1), ("Løs(sqrt(2*x)/cbrt(3 - x) = 6)", 1)]
+    {
+        let shown = answer(input);
+        assert_eq!(shown.matches("x = ").count(), count, "{input}: {shown}");
+    }
+}

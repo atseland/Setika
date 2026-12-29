@@ -137,7 +137,9 @@ pub(crate) fn reliable(node: &Node) -> Value {
             _ => Value::Failed,
         };
     }
-    if loss < 1e-11 { Value::Cancelled(v) } else { Value::Good(v) }
+    // Små tap i flere ledd etter hverandre ganges sammen, så verdien kan være bare avrunding.
+    let noise = || error_bound(node).is_some_and(|(_, error)| v.abs() <= error);
+    if loss < 1e-11 || noise() { Value::Cancelled(v) } else { Value::Good(v) }
 }
 
 /// Graden til leddet `c·var^k`, når det er et.
