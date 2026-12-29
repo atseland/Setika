@@ -44,8 +44,8 @@ pub(super) enum Reading {
 /// navn som viser noe (`cas/names.rs`).
 /// Punktet og retningen kan også være navn på et punkt og en vektor. `None` for alt annet: en
 /// funksjon `r(t) := …` av parameteren, to parametre (et plan), et uttrykk som ikke er lineært i
-/// parameteren, en koordinat som mangler, og et punkt pluss en vektor uten parameter. `text` er
-/// raden slik eleven skrev den.
+/// parameteren, en koordinat som mangler, et punkt pluss en vektor uten parameter, og en rad med
+/// `==`, som spør om noe stemmer. `text` er raden slik eleven skrev den.
 pub(super) fn read(
     expr: &Expr,
     text: &str,
@@ -53,6 +53,9 @@ pub(super) fn read(
     c: &Construction,
     locals: &Locals,
 ) -> Option<Reading> {
+    if text.contains("==") {
+        return None;
+    }
     let (name, value) = match expr {
         Expr::Assign { name, params: None, pieces } => match pieces.as_slice() {
             [piece] if piece.condition.is_none() => (Some(name), &piece.value),

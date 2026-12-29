@@ -283,6 +283,27 @@ fn view_box_clipping() {
     assert!(view.clip_plane(&plane(1.0, 1.0, 1.0, 3.0)).is_empty());
 }
 
+/// Hjørnene i en regulær mangekant i et skrått plan, avrundet til to eller tre desimaler, har fortsatt
+/// et felles plan: også når planet er regnet av de avrundede hjørnene.
+#[test]
+fn a_rounded_regular_polygon_is_flat() {
+    for (n, places, k) in (4..=9).flat_map(|n| (0..200).map(move |k| (n, 2 + k % 2, k))) {
+        let k = f64::from(k);
+        let normal = v((k * 0.7).sin(), (k * 1.3).cos(), 0.3 + (k * 0.37).sin());
+        let (a, b) = normal.orthonormal_basis().unwrap();
+        let radius = 1.0 + (k * 0.11).fract() * 4.0;
+        let round = |x: f64| (x * 10f64.powi(places)).round() / 10f64.powi(places);
+        let corners: Vec<Vec3> = (0..n)
+            .map(|i| {
+                let t = std::f64::consts::TAU * f64::from(i) / f64::from(n) + k;
+                let p = v(1.0, -2.0, 0.5) + a * (radius * t.cos()) + b * (radius * t.sin());
+                v(round(p.x), round(p.y), round(p.z))
+            })
+            .collect();
+        assert!(in_one_plane(&corners).is_some(), "{n} hjørner, {places} desimaler, {k}");
+    }
+}
+
 /// Hjørner med avrundede koordinater ligger i planet de er avrundet fra, men et hjørne som er flyttet
 /// mer enn avrundingen, gjør ikke det. Kryssende sider og hjørner på en linje har også et plan.
 #[test]
@@ -291,9 +312,13 @@ fn corners_share_a_plane_within_their_rounding() {
         [v(0.0, 0.0, z[0]), v(1.0, 0.0, z[1]), v(1.0, 1.0, z[2]), v(0.0, 1.0, z[3])].to_vec()
     };
     let flat = |z| in_one_plane(&corners(z)).is_some();
-    assert!(flat([0.0, 0.333, 0.667, 0.333]) && flat([0.0, 0.33, 0.67, 0.33]));
+    assert!(flat([0.0, 0.333, 0.667, 0.333]) && flat([0.0, 1.33, 2.67, 1.33]));
     assert!(flat([0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0 / 3.0]));
-    assert!(!flat([0.0, 0.333, 0.67, 0.333]) && !flat([0.0, 0.0, 1.0, 0.0]));
+    assert!(!flat([0.0, 0.333, 0.68, 0.333]) && !flat([0.0, 0.0, 1.0, 0.0]));
+    // Tall med ett eller to siffer er valgt, ikke avrundet.
+    for z in [0.1, 0.5, 0.01, 0.25, 0.001] {
+        assert!(!flat([0.0, 0.0, z, 0.0]), "{z}");
+    }
     assert!(!flat([0.0, 1.0 / 3.0, 0.667, 1.0 / 3.0]));
     let mut crossing = corners([0.0, 0.0, 0.0, 0.0]);
     crossing.swap(1, 2);

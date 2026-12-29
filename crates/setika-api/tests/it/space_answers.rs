@@ -83,6 +83,11 @@ fn corners_without_a_common_plane_are_refused() {
     let m = format!("m := Mangekant({corners})");
     assert_eq!(note(&[&m]).as_deref(), Some("space.polygonPlane"));
     assert_eq!(last(&[&m, "Areal(m)"]), "space.polygonPlane");
+    // `1/10` og `0.1` er tall eleven har valgt, ikke en avrunding av et hjørne i planet.
+    for z in ["1/10", "0.1", "1/1000"] {
+        let text = format!("Areal(Mangekant((0,0,0),(1,0,0),(1,1,{z}),(0,1,0)))");
+        assert_eq!(last(&[&text]), "space.polygonPlane", "{text}");
+    }
 }
 
 /// Avrundede hjørner i et felles plan har både areal og figur, og et hjørne med en ukjent gir

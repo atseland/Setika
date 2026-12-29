@@ -243,7 +243,8 @@ fn size(vertices: &[Point3]) -> f64 {
 /// Normalen er summen av kryssproduktene fra tyngdepunktet til to og to hjørner, vendt samme vei. Den
 /// finnes også når sidene krysser hverandre og arealvektoren blir null. Hjørner på en linje ligger
 /// i et plan. Er koordinatene avrundet (`0.333`, `0.667`), får hjørnene ligge så langt fra planet
-/// som en halv siste siffer flytter dem.
+/// som et halvt siste siffer flytter dem: én gang for hjørnet selv, og én gang for planet, som er
+/// regnet av de samme avrundede hjørnene.
 pub fn in_one_plane(vertices: &[Point3]) -> Option<Vec<[f64; 2]>> {
     let c = mean(vertices);
     let arms: Vec<Vec3> = vertices.iter().map(|&v| v - c).collect();
@@ -260,7 +261,8 @@ pub fn in_one_plane(vertices: &[Point3]) -> Option<Vec<[f64; 2]>> {
             .fold(Vec3::ZERO, |sum, n| if n.dot(widest) < 0.0 { sum - n } else { sum + n })
             .normalized()?,
     };
-    let rounding = half_last_digit(vertices) * (normal.x.abs() + normal.y.abs() + normal.z.abs());
+    let rounding =
+        2.0 * half_last_digit(vertices) * (normal.x.abs() + normal.y.abs() + normal.z.abs());
     let allowed = tolerance(vertices).max(EPS.sqrt() * size).max(rounding);
     if arms.iter().any(|a| a.dot(normal).abs() > allowed) {
         return None;
@@ -269,13 +271,20 @@ pub fn in_one_plane(vertices: &[Point3]) -> Option<Vec<[f64; 2]>> {
     Some(arms.iter().map(|a| [a.dot(u), a.dot(v)]).collect())
 }
 
-/// En halv enhet i siste siffer koordinatene er skrevet med: `0.0005` for `0.333`. 0 for hele tall;
-/// for `1/3`, som fyller flyttallet, blir den uten betydning.
+/// En halv enhet i siste siffer når koordinatene ser avrundet ut: `0.0005` for `0.333`. Det gjør de
+/// når tallet med flest desimaler har minst tre gjeldende siffer. `0.1`, `1/10` og `0.25` er tall
+/// noen har valgt, og der er det ingenting å gi rom for. For `1/3`, som fyller flyttallet, blir den
+/// uten betydning.
 fn half_last_digit(points: &[Point3]) -> f64 {
-    let digits = |v: f64| v.to_string().split_once('.').map_or(0, |(_, decimals)| decimals.len());
-    let most = points.iter().flat_map(|p| [p.x, p.y, p.z]).map(digits).max().unwrap_or(0);
-    match i32::try_from(most) {
-        Ok(d) if d > 0 => 0.5 * 10f64.powi(-d),
+    let digits = |v: f64| {
+        let text = v.to_string();
+        let decimals = text.split_once('.').map_or(0, |(_, decimals)| decimals.len());
+        let digits: String = text.chars().filter(char::is_ascii_digit).collect();
+        (decimals, digits.trim_start_matches('0').len())
+    };
+    let most = points.iter().flat_map(|p| [p.x, p.y, p.z]).map(digits).max().unwrap_or((0, 0));
+    match (i32::try_from(most.0), most.1) {
+        (Ok(decimals), 3..) if decimals > 0 => 0.5 * 10f64.powi(-decimals),
         _ => 0.0,
     }
 }

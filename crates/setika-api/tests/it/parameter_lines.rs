@@ -274,6 +274,20 @@ fn a_name_that_is_taken_is_refused_with_a_colon_too() {
     assert_eq!(told(&put(&mut s, "b: 5")), "→ b = 5");
 }
 
+/// `==` spør om noe stemmer, og lager aldri en linje.
+#[test]
+fn a_check_is_not_a_line() {
+    for (surface, text, answer) in [
+        (Plane, "(x,y) == (1+t,2+3t)", "→ (x, y) = (t + 1, 3*t + 2)"),
+        (Plane, "X == (1,2)+t*[1,3]", "→ X == (t + 1, 3*t + 2)"),
+        (Plane, "{x == 1+t, y == 2}", "→ {x = t + 1, y = 2}"),
+        (Space, "(x,y,z) == (1+t,2,3)", "→ (x, y, z) = (t + 1, 2, 3)"),
+    ] {
+        let s = with(surface, &[text]);
+        assert_eq!((told(&s.cas_rows()[0]).as_str(), lines(&s)), (answer, 0), "{text}");
+    }
+}
+
 #[test]
 fn a_file_with_the_line_opens_with_the_same_answers() {
     for (surface, text, below) in [
