@@ -30,6 +30,8 @@ export const rules = [
     /casrow|cas_row|\/cas\.|\/cas\/|caspanel|cascontroller/i,
     "cas cas-rows cas-row-sliders pupil-ux cas-review",
   ],
+  // Glidere, omskrevne rader og objektene de lager.
+  [/^crates\/setika-api\/src\/cas\/rows\//, "app"],
   // Klikk på svar (D342): delene av svaret, flatene i formelen, klikk og tastatur.
   [
     /cas\/parts\.rs$|^crates\/setika-api\/src\/result\.rs$|answerPick|answerMarks|answer-pick\.css|mathBreak|common\/Formula|ResultLines|CasController|cas\/keyboard|TextAnswer|AnswerParts|AnswerSheet/,

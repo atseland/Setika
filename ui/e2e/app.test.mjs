@@ -131,10 +131,11 @@ describe("Setika i nettleseren", () => {
     );
   });
 
-  // En redigert rad som trenger glidere, lagres og spør med «Lag glider»; objektet står til eleven
-  // ber om gliderne.
-  it("spør før en redefinisjon som trenger glidere, og lar objektet stå", async () => {
+  // En redigert rad som trenger glidere, lagres og spør med «Lag glider». Som i et nytt dokument er det
+  // ingen graf før eleven ber om gliderne (D366); da kommer den samme grafen tilbake.
+  it("spør før en redefinisjon som trenger glidere, og tar grafen ut til de er laget", async () => {
     await t.type("f(x) = x^2");
+    const [graph] = await t.objects();
     // I CAS redigeres raden i sitt eget felt.
     const edit = t.casField(1);
     await edit.fill("f(x) = a x^2");
@@ -142,15 +143,13 @@ describe("Setika i nettleseren", () => {
     await edit.press("Enter");
     const button = makeSliders(1, "Lag glider a");
     await button.waitFor();
-    assert.deepEqual(
-      (await t.objects()).map((o) => o.text),
-      ["f(x) = x^2"],
-    );
+    assert.deepEqual(await t.objects(), []);
     await button.click();
     await t.until(
       async () => (await t.objects()).map((o) => o.text).join("|") === "f(x) = a*x^2",
       "redefinisjonen med glideren",
     );
+    assert.equal((await t.objects())[0].id, graph.id);
   });
 
   it("lager glidere med Skift+Enter når en rad redigeres", async () => {
@@ -161,16 +160,15 @@ describe("Setika i nettleseren", () => {
     // Uten en rad som spør, er Skift+Enter vanlig Enter.
     await edit.press("Shift+Enter");
     await t.casLine(1).getByText("eller trykk Skift+Enter i feltet").waitFor();
-    assert.deepEqual(
-      (await t.objects()).map((o) => o.text),
-      ["f(x) = x^2"],
-    );
+    assert.deepEqual(await t.objects(), []);
     await edit.press("Shift+Enter");
     await t.until(
       async () => (await t.objects()).map((o) => o.text).join("|") === "f(x) = a*x^2 + b",
       "redefinisjonen med gliderne",
     );
-    // Ett angresteg tar tilbake redefinisjonen og fjerner gliderne.
+    // Ett angresteg fjerner gliderne, og ett til tar tilbake omskrivingen.
+    await t.rpc("undo");
+    assert.deepEqual(await t.objects(), []);
     await t.rpc("undo");
     assert.deepEqual(
       (await t.objects()).map((o) => o.text),
