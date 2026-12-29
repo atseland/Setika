@@ -2,7 +2,7 @@
 
 Fila sier hva eieren har bestemt om hvordan Setika skal oppføre seg. Et valg som står her, er tatt, og bare eieren kan endre det. Søk her før du spør.
 Endres et valg, skrives raden om i samme commit som endringen. Det legges ingen ny rad med «ERSTATTER», og historikken står i git.
-Et nytt valg får neste ledige D-nummer, nå D399. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
+Et nytt valg får neste ledige D-nummer, nå D403. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
 Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begynner med `e6019582:`, er en fil eller linje slik den var på den commiten (`git show e6019582:docs/…`); fila er slettet eller skrevet om siden. Sier kildene forskjellige ting om et valg, tas motstriden med eieren.
 
 ## Produkt og teknikk
@@ -107,6 +107,8 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | D84 | ? | K2: delt forskrift hører til funksjonsdefinisjonen som definisjonsmengden fra P1, og `Node` i setika-cas endres ikke. | docs/inntasting.md:66-67 | Resten av K2-seksjonen er forslag. |
 | D85 | ? | Følger: egen kommando `Følge` (eksplisitt, rekursiv og endelig; uten valg n ≥ 1); uten `Følge` er `a(n) := …, n >= 1` en vanlig funksjon, og appen gjetter ikke følger ut fra formen. | docs/inntasting.md:96; docs/inntasting.md:102 |  |
 | D398 | 2026-12-29 | Følger er indeksert med heltall: `a(1.5)` gir en feil, og `Løs(a(n) = 22)` svarer at ingen hele leddnumre passer. | samtalen 2026-12-29; docs/inntasting.md | Hva det betyr for kommandoene, visningen og grafen, er agentens forslag og står i docs/inntasting.md. |
+| D401 | 2026-12-29 | `Antall` med to lister leser dem som verdier og frekvenser, slik `Snitt`, `Median` og `Sum` gjør: `Antall({5, 6, 7}, {4, 5, 6})` er 15. | samtalen 2026-12-29 |  |
+| D402 | 2026-12-29 | En parameterframstilling skrevet som likning er en linje eleven kan regne videre med, også som `l: (x, y, z) = (1, 2, 3) + t*[1, 3, 1]`. | samtalen 2026-12-29; docs/kjeglesnitt-og-3d.md | At det også gjelder linjer i planet, er agentens forslag. |
 | D335 | 2026-12-17 | T9 (O2): objektnavn kan inneholde `'`, så `f'(x)` i en CAS-rad gir grafen `f'`, som er den deriverte av `f`. Gjelder også `f''`. | samtalen 2026-12-17 (T9) |  |
 | D337 | 2026-12-18 | A1 (T4, T6, T13, T21): knappen til høyre i CAS-raden er én firkant som går rundt = → ≈ → ✓ (eksakt, desimaltall, behold) per klikk og viser formen svaret står i nå; hintet sier hva neste klikk gir. Former raden ikke har, hoppes over; svar som bare finnes tilnærmet, gir ≈ → ✓ med rav knapp og forklaringen i hintet. ✓ betyr at raden ikke regnes ut. Kan formen ikke byttes, er knappen grå og viser formen. «Behold» står ikke i Algebra-menyen. Inntastingen er dempet og litt mindre enn svaret. | samtalen 2026-12-18 |  |
 | D342 | 2026-12-18 | A6 (T7): klikk på svar. Hver løsning eller verdi i et CAS-svar er en klikkflate; klikk setter inn verdien som ren tekst ved markøren, uten kobling til raden (flaten rundt `x = −1` gir `-1`). Klikk ellers i svaret setter inn hele svaret. Ingen midtnivå: vil eleven ha `x = -1`, skriver hen `x =` selv. Det som vises, settes inn, også avrundet ved ≈; eksakt verdi får eleven med `$1`. Ingen automatiske parenteser: eleven skal selv forstå at `2·f(x)` må skrives slik. Rammen rundt flaten vises bare når pekeren er over den; dra markerer fortsatt tekst. Tastatur (agentens forslag, godkjent): Alt+↑ i et inndatafelt markerer svaret på raden over, ↑/↓ til andre rader, hele svaret først og →/← mellom løsningene, Enter setter inn, Esc avbryter; skjermleseren leser for eksempel «x = −1, løsning 1 av 2». Gjelder CAS-feltet og tekstsvar (som ferdig formel, D341); Python, regneark, sannsynlighetskalkulatoren og kalkulatoren er holdt utenfor. | samtalen 2026-12-18 ||  |
@@ -167,6 +169,8 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 
 | Kode | Dato | Beslutning | Kilde | Merknad |
 |---|---|---|---|---|
+| D399 | 2026-12-29 | Linjer, sirkler og legemer med navn i 3D viser svaret sitt i CAS-raden, som i 2D og som uten navn. | samtalen 2026-12-29; docs/en-flate.md |  |
+| D400 | 2026-12-29 | Tall fra CAS (`a := 2`) kan brukes i verdifeltet til verktøyene (radius, vinkel) og i feltene i Sannsynlighet. Regnearket er fortsatt sin egen verden (D116). | samtalen 2026-12-29 |  |
 | D119 | 2026-12-15 | A3: riktig zoom er ikke en del av elevens kompetanse, så figuren velger utsnitt ut fra særpunkter på funksjonsgrafer. | e6019582:docs/besvarelse.md:149-152 |  |
 | D120 | 2026-12-15 | B25: eleven kan strekke aksene hver for seg, «1:1» setter dem tilbake, og målestokken lagres og følges av figuren i besvarelsen og PDF-en. | e6019582:docs/besvarelse.md:162-165 | Automatisk ulik målestokk i «Vis alt» (l.168-170) er orkestratorens valg etter at brukeren lot den velge. |
 | D121 | 2026-12-10 | Omdreiningslegemer visualiseres ikke; de er en utregning i CAS (volum med integral). | e6019582:docs/to-flater.md:19 |  |
