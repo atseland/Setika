@@ -30,8 +30,9 @@ use crate::cas::parts;
 use crate::cas::point_answer::{PointAnswer, Told};
 use crate::cas::points::{self, Found};
 
+use crate::cas::rows::parameter_line;
 use crate::cas::rows::{self, Above, Groups, Locals, Row, Start, follows_text};
-use crate::render::labels;
+use crate::render::{labels, space};
 use crate::{CasMode, CasRowDto, ResultLine, ResultSign, ValueDto, object, result};
 
 /// Det [`name_rows`] regner ut av radene og konstruksjonen alene, ikke av verdiene, så det kan
@@ -305,7 +306,8 @@ fn name_lines(dto: &mut CasRowDto, row: &NamedRow) {
     // Raden som gir navnet selv, viser ikke navnet på nytt. Unntaket er linjestykket og buen
     // (#104, #8): `s = Linjestykke(A, B)` svarer med lengden, som raden uten navn, og navnet er
     // lengden i regning (#176). Likeså vinkelen når raden ellers ikke viser noe
-    // (`v = Vinkel(B, A, (1, 0))`); motoren svarer selv på `α := Vinkel(A, B, C)`.
+    // (`v = Vinkel(B, A, (1, 0))`); motoren svarer selv på `α := Vinkel(A, B, C)`. En linje, sirkel,
+    // mangekant eller et legeme i rommet med navn svarer også som uten navn (D399).
     let unanswered = dto.result.is_empty();
     let named: Vec<&GeoObject> = shown
         .iter()
@@ -313,7 +315,7 @@ fn name_lines(dto: &mut CasRowDto, row: &NamedRow) {
         .filter(|o| {
             Some(o.name.as_str()) != dto.defines.as_deref()
                 || matches!(o.kind, ObjectKind::Segment | ObjectKind::Segment3 | ObjectKind::Arc)
-                || (o.kind == ObjectKind::Angle && unanswered)
+                || ((o.kind == ObjectKind::Angle || o.kind.is_space()) && unanswered)
         })
         .collect();
     // E61 (7)/(8): en navngitt parameterlinje (`l := P + t*v`) vises som den automatisk
@@ -321,11 +323,14 @@ fn name_lines(dto: &mut CasRowDto, row: &NamedRow) {
     if dto.defines.as_deref() == Some(main.name.as_str())
         && written_as_parameter_line(&saved.input, main)
     {
-        let value = object_value(c, cas, main, decimal_first);
-        let sign = if rounded_line3(main, &value) { ResultSign::Approx } else { ResultSign::Gives };
-        let value = with_parameter(value, &saved.input, c);
-        dto.result = vec![result::line(sign, value.clone())];
-        dto.output = Some(value);
+        let mut lines = object_line(c, cas, main, decimal_first);
+        for line in &mut lines {
+            let value = with_parameter(line.value.clone(), &saved.input, c);
+            result::set_value(line, value);
+        }
+        dto.output = lines.first().map(|l| l.value.clone());
+        dto.result = lines;
+        offer_both_forms(dto, saved, decimal_first, has_two_forms(c, cas, main, &Found::default()));
         return;
     }
     // Punktene motoren kan gi eksakt (`Skjæring`, `Nullpunkt`, `Ekstremalpunkt`). Uendelig mange
@@ -340,16 +345,24 @@ fn name_lines(dto: &mut CasRowDto, row: &NamedRow) {
     found.searched |= found.crowded && all;
     let two_forms = shown.iter().any(|o| has_two_forms(c, cas, o, &found));
     name_row(dto, row, found, told, &named);
-    // Knappen bytter punktene mellom eksakt og desimaltall også når raden ikke har noe annet svar
-    // (`Skjæring(f, g)`, D337).
+    offer_both_forms(dto, saved, decimal_first, two_forms);
+}
+
+/// Knappen bytter objektene mellom eksakt og desimaltall også når raden ikke har noe annet svar
+/// (`Skjæring(f, g)`, D337).
+fn offer_both_forms(dto: &mut CasRowDto, saved: &Row, decimal_first: bool, two_forms: bool) {
     if two_forms && !dto.alternate && !matches!(saved.mode, CasMode::Numeric | CasMode::Keep) {
         dto.alternate = true;
         dto.showing_decimal = decimal_first;
     }
 }
 
-/// Har punktet en eksakt verdi som skrives annerledes med desimaltall?
+/// Har punktet eller linjen i rommet en eksakt verdi som skrives annerledes med desimaltall?
 fn has_two_forms(c: &Construction, cas: &SymbolicCas, o: &GeoObject, found: &Found) -> bool {
+    if matches!(o.kind, ObjectKind::Line3 | ObjectKind::Circle3) {
+        return space::exact_text(c, o, cas)
+            .is_some_and(|exact| object::decimal_value(o).is_some_and(|d| d.text != exact.text));
+    }
     matches!(o.kind, ObjectKind::Point | ObjectKind::Point3)
         && exact_value(c, cas, o, found).is_some_and(|(value, _)| {
             rows::decimal_form(value.clone()).is_none_or(|d| to_text(&d) != to_text(&value))
@@ -370,8 +383,8 @@ fn exact_value(
         .or_else(|| rows::plane_exact_value(c, o, cas).map(|value| (value, None)))
 }
 
-/// En linje skrevet som punkt pluss parameter ganger retning (`l := (1, 2, 3) + t*[1, 1, 1]`), som
-/// raden gjør om til `Linje(…)` (`rows/parse.rs`). Et `Linje(P, v)` eleven skrev selv, står som skrevet.
+/// En linje skrevet som parameterframstilling (`l := (1, 2, 3) + t*[1, 1, 1]`), som raden gjør om
+/// til `Linje(…)` (`rows/parameter_line.rs`). Et `Linje(P, v)` eleven skrev selv, står som skrevet.
 fn written_as_parameter_line(input: &str, main: &GeoObject) -> bool {
     fn calls(e: &Expr) -> bool {
         use setika_expr::commands::{self, Op, SpaceOp};
@@ -385,7 +398,7 @@ fn written_as_parameter_line(input: &str, main: &GeoObject) -> bool {
                 Expr::Assign { params: None, pieces, .. } if pieces.len() == 1 => &pieces[0].value,
                 other => other,
             };
-            matches!(value, Expr::Binary { op: setika_expr::BinaryOp::Add, .. }) && !calls(value)
+            parameter_line::is_form(value) && !calls(value)
         })
 }
 
@@ -394,8 +407,8 @@ fn written_as_parameter_line(input: &str, main: &GeoObject) -> bool {
 fn with_parameter(value: ValueDto, input: &str, c: &Construction) -> ValueDto {
     let written = setika_expr::parse(input).ok().and_then(|e| {
         let free = match &e {
-            Expr::Assign { pieces, .. } => pieces.first()?.value.free_symbols(),
-            other => other.free_symbols(),
+            Expr::Assign { pieces, .. } => parameter_line::symbols_right(&pieces.first()?.value),
+            other => parameter_line::symbols_right(other),
         };
         let mut unknown = free.into_iter().filter(|s| c.find(s).is_none());
         match (unknown.next(), unknown.next()) {
@@ -455,6 +468,8 @@ fn shown_by<'c>(
                 !matches!(main.kind, ObjectKind::Polygon) && o.kind != ObjectKind::Polygon
             }
         })
+        // En mangekant i rommet viser arealet, og har ikke noe når sidene krysser.
+        .filter(|o| o.kind != ObjectKind::Polygon3 || measured_number(o).is_some())
         .collect()
 }
 
@@ -531,12 +546,12 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
         let lines = lines_of(main);
         dto.result.extend(lines);
     }
-    if named.is_empty() {
-        return;
-    }
     // Har raden flere punkter (`F = Brennpunkt(d)`, `P = Skjæring(k, l)` i rommet), står navnet
-    // også foran det første, så hver linje sier hvilket punkt den er (#206).
-    if matches!(main.kind, ObjectKind::Point | ObjectKind::Point3)
+    // også foran det første, så hver linje sier hvilket punkt den er (#206). Ett skjæringspunkt i
+    // rommet står også med navnet, som i planet (D399).
+    let crossing = main.kind == ObjectKind::Point3 && points::made_by_command(c, main);
+    if (!named.is_empty() || crossing)
+        && matches!(main.kind, ObjectKind::Point | ObjectKind::Point3)
         && dto.defines.as_deref() == Some(main.name.as_str())
         && named.iter().all(|o| o.id != main.id)
     {
@@ -547,6 +562,9 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
             }
         }
         dto.output = dto.result.first().map(|l| l.value.clone());
+    }
+    if named.is_empty() {
+        return;
     }
     let mut others = named;
     // Navnet raden definerer: hovedobjektet når raden viser det, også når punkter som fantes fra
@@ -985,6 +1003,9 @@ fn object_lines(
     o: &GeoObject,
     decimal_first: bool,
 ) -> Vec<ResultLine> {
+    if let Some(line) = space_line(c, cas, o, decimal_first) {
+        return vec![line];
+    }
     let shown = object::dto(c, o, cas);
     let mut lines = shown.result;
     // Desimalformen er regnet med flyttall: en likning med avrundede tall står med ≈, ikke med
@@ -1030,7 +1051,7 @@ fn object_line(
     o: &GeoObject,
     decimal_first: bool,
 ) -> Vec<ResultLine> {
-    if let Some(line) = angle_line(c, cas, o) {
+    if let Some(line) = angle_line(c, cas, o).or_else(|| space_line(c, cas, o, decimal_first)) {
         return vec![line];
     }
     let value = object_value(c, cas, o, decimal_first);
@@ -1075,25 +1096,41 @@ fn object_line(
         return vec![line];
     }
     // Bygger objektet på et punkt funnet numerisk, er tallene flyttall (#52).
-    let sign = match rows::found_numerically(c, o.id) || rounded_line3(o, &value) {
+    let sign = match rows::found_numerically(c, o.id) {
         true => ResultSign::Approx,
         false => ResultSign::Gives,
     };
     vec![result::line(sign, value)]
 }
 
-/// Er siffer falt bort fra punktet eller retningen i linjen i rommet (`(0.3333333333, 0, 0) + …`)?
-/// Da er det som vises, ikke lik linjen (D374).
-fn rounded_line3(o: &GeoObject, value: &ValueDto) -> bool {
-    let setika_geo::GeoValue::Space(setika_geo::SpaceValue::Line(l)) = &o.value else {
-        return false;
+/// Svarlinjen til en linje eller sirkel i rommet: eksakt når den har en eksakt form, ellers med
+/// svarrundingen, og ≈ når siffer er falt bort (D374). `None` for andre objekter.
+fn space_line(
+    c: &Construction,
+    cas: &SymbolicCas,
+    o: &GeoObject,
+    decimal_first: bool,
+) -> Option<ResultLine> {
+    if !matches!(o.kind, ObjectKind::Line3 | ObjectKind::Circle3) {
+        return None;
+    }
+    let exact = if decimal_first { None } else { space::exact_text(c, o, cas) };
+    let (mut value, sign) = match exact {
+        Some(exact) => (exact, ResultSign::Gives),
+        None => {
+            let value = object::rounded_line_value(o)?;
+            let rounded =
+                rows::found_numerically(c, o.id) || !space::shows_all_digits(&o.value, &value.text);
+            (value, if rounded { ResultSign::Approx } else { ResultSign::Gives })
+        }
     };
-    let shown: Vec<f64> = (value.text.rsplit("= ").next().unwrap_or_default())
-        .split(|ch: char| !(ch.is_ascii_digit() || matches!(ch, '.' | '-')))
-        .filter_map(|n| n.parse().ok())
-        .collect();
-    let of = |v: setika_space::Vec3| crate::format::tidy_coordinates([v.x, v.y, v.z]);
-    shown != [of(l.point), of(l.dir)].concat()
+    // Linjen settes som en rad eleven skriver: `t [1, 1, 1]` uten gangetegn.
+    if o.kind == ObjectKind::Line3
+        && let Ok(written) = setika_expr::parse(&value.text)
+    {
+        value.latex = to_latex(&written);
+    }
+    Some(result::line(sign, prefixed(c, o, &value)))
 }
 
 /// Svarlinjen til en vinkel fra `Vinkel` (K1, K2): tallet med svarrundingen, i grader eller i
@@ -1164,9 +1201,7 @@ fn measured_number(o: &GeoObject) -> Option<f64> {
         V::Arc(a) => Some(if a.sector { a.area() } else { a.length() }),
         V::Polygon(points) => setika_geo::geom::polygon_area(points),
         V::Space(S::Segment { a, b }) => Some(a.distance(*b)),
-        V::Space(S::Polygon(points)) => {
-            setika_space::Polygon3::new(points.clone()).ok().map(|p| p.area())
-        }
+        V::Space(S::Polygon(points)) => setika_geo::space_polygon_area(points),
         V::Space(S::Solid(s)) => Some(s.volume()),
         _ => None,
     }

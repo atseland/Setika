@@ -2,6 +2,7 @@
 //! sannsynlighetspanelet. Gjenbruk av forrige gjennomgang ligger i `reuse`, hukommelsen i `memo`.
 
 use super::carried::{self, Carried};
+use super::corners::undefined_figure;
 use super::curve_points::{Seen, tangent_at_point};
 use super::figure_answer::{
     FIGURE_ERRORS, answered_by_cas, builds_figure, conic_answer, defines_by_cases, figure_error,
@@ -16,6 +17,7 @@ use super::figure_notes::{
 use super::give_rows::new_points;
 use super::locals::{Locals, defines, fails_as_written, holding, is_number_value, unknown_command};
 use super::measure::{bare_r_squared, owned_definition, regression_row_named};
+use super::parameter_line::with_equations;
 use super::parse::{Read, edit_latex, input_latex, parse_row_read};
 use super::reading::{
     Statement, is_check, known_name, refusal, statement_of, unasked_name, unknown_function,
@@ -279,6 +281,8 @@ pub(super) fn pass(
         // Raden slik den er skrevet, når den har en rekke med bokstav i grensen (E33).
         let mut counted_form: Option<Expr> = None;
         let mut question: Option<Expr> = None;
+        // Likningen raden er skrevet som, når den er en linje (D402).
+        let mut row_equation: Option<Expr> = None;
         let mut angle = false;
         // Raden slik den er skrevet, til kjeglesnittets svar (T36).
         let mut row_expr: Option<Expr> = None;
@@ -292,7 +296,7 @@ pub(super) fn pass(
         let mut cannot_draw =
             saved.object(c).is_none() && is_plain_expression(saved, row, c, &locals);
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
-            Ok(Read { expr, refs, choice, written }) => {
+            Ok(Read { expr, refs, choice, written, parameter, note: read_note }) => {
                 // `l(x) := Linje(A, B)` regnes som funksjonen linjen er grafen til (E120).
                 let line_function =
                     written.clone().filter(|w| matches!(w, Expr::Assign { params: Some(_), .. }));
@@ -332,7 +336,7 @@ pub(super) fn pass(
                     input_latex(&saved.input, written.as_ref().unwrap_or(&expr), &refs)
                 });
                 // Et likningssett og en sjekk (`a == 3`, med ≟) vises som formel over svaret.
-                let set = setika_expr::is_equation_set(&expr)
+                let set = setika_expr::is_equation_set(written.as_ref().unwrap_or(&expr))
                     || (is_check(saved) && matches!(expr, Expr::Equation { .. }));
                 // Før svar fra tidligere rader settes inn; de er alt på radianform.
                 // `Tangentvektor(r, A)` i et punkt på kurven regnes med punktets parameter, som
@@ -368,6 +372,15 @@ pub(super) fn pass(
                     // `RegLin(L)` uten navn får navnet til funksjonen raden laget.
                     let made = || trace.saved.object(c).map(|o| o.name.clone());
                     trace.passed.as_ref().map(|(name, ..)| name.clone()).or_else(made)
+                });
+                // Likningen en linje over er skrevet som, for navnet og `$n` (D402).
+                let asked = with_equations(&asked, c.dimension() == Dimension::Space, &|name| {
+                    let named = |t: &&Arc<Trace>| t.passed.as_ref().is_some_and(|p| p.0 == name);
+                    let trace = match placeholder(name) {
+                        Some(n) => traces.get(n.checked_sub(1)?)?,
+                        None => traces.iter().rev().find(named)?,
+                    };
+                    trace.equation.clone()
                 });
                 // `$n` får summen slik den står (`Trace::counted`), ellers svaret.
                 let values = reference_values(&asked, |i| {
@@ -1083,7 +1096,8 @@ pub(super) fn pass(
                         // Skjæringene får sin merknad under (`crossing_note`).
                         let empty_note = match emptied {
                             true => refused.clone().or_else(|| {
-                                (!intersection_call(full)).then(|| msg!("cas.undefined"))
+                                (!intersection_call(full))
+                                    .then(|| undefined_figure(full, c, &sequential))
                             }),
                             false => None,
                         };
@@ -1131,11 +1145,19 @@ pub(super) fn pass(
                                 ..outcome
                             }
                         } else if filled
-                            || builds_figure(saved, full, &outcome, c, &locals)
+                            || builds_figure(
+                                saved,
+                                full,
+                                parameter.as_deref(),
+                                &outcome,
+                                c,
+                                &locals,
+                            )
                             || named_echo
                         {
                             is_figure = true;
                             let kept = run(CasMode::Keep, full.clone(), c, cas, definitions);
+                            let approximate = kept.approximate;
                             let mut out = figure_outcome(
                                 saved,
                                 full,
@@ -1151,8 +1173,8 @@ pub(super) fn pass(
                             // radene under regner med punktet i figuren (`Tangent(A, f)`). E165:
                             // `P := Skjæring(f, g)` likeså (`P` under er punktet, ikke kallet).
                             // Det eksakte punktet når motoren har gitt hele lista. Ellers punktet i
-                            // figuren, med ≈ (#105): flytter søket det, er objektet endret, og
-                            // radene som leser navnet, regnes ut på nytt (E10).
+                            // figuren, med ≈ (#105, [`super::name_value`]): flytter søket det, er
+                            // objektet endret, og radene som leser navnet, regnes ut på nytt (E10).
                             // R3 (#174): `N = Nullpunkt(f, 1)` likeså; motoren regner ikke ut
                             // kallet med nummer.
                             let named = named || numbered_point(full, saved, c);
@@ -1163,7 +1185,9 @@ pub(super) fn pass(
                             });
                             if let Some(point) = exact {
                                 out.result = Some(named_value(full, point));
-                            } else if (filled || named)
+                                out.approximate = approximate;
+                            } else if filled
+                                && !matches!(full, Expr::Assign { .. })
                                 && let Some(point) =
                                     saved.object(c).and_then(|o| point_expr(&o.value))
                             {
@@ -1173,7 +1197,7 @@ pub(super) fn pass(
                             }
                             out
                         } else if unbuilt
-                            && !written_as_parameter_line(saved, &outcome)
+                            && !written_as_parameter_line(parameter.as_deref(), &outcome)
                             && let Some(name) =
                                 unknown_in_echo(full, &outcome, &|n| known_name(n, c, &locals))
                         {
@@ -1182,8 +1206,11 @@ pub(super) fn pass(
                             kept_definition = true;
                             as_definition(run(CasMode::Keep, full.clone(), c, cas, definitions))
                         } else {
-                            let outcome =
-                                in_degrees(saved, parameter_line_answer(saved, outcome, c), c);
+                            let outcome = in_degrees(
+                                saved,
+                                parameter_line_answer(saved, parameter.as_deref(), outcome, c),
+                                c,
+                            );
                             points = PointAnswer::read(full, outcome.result.as_ref(), c.degrees());
                             root_point(saved, full, outcome, c, cas, definitions)
                         }
@@ -1247,7 +1274,10 @@ pub(super) fn pass(
                     _ => None,
                 };
                 // «Sjekk i stedet» bare når regningen gikk: ellers ville sjekken gitt samme feil.
-                can_check = refused.is_some() && outcome.error.is_none();
+                // `a: 5` har ikke noe `=` knappen kan bytte.
+                can_check = refused.is_some()
+                    && outcome.error.is_none()
+                    && setika_expr::as_check(&saved.input).is_some();
                 reads.extend(outcome.used.iter().cloned());
                 let outcome = match refused {
                     Some(message) => Outcome::failed(message),
@@ -1384,6 +1414,13 @@ pub(super) fn pass(
                     }
                     _ => outcome,
                 };
+                let outcome = match read_note {
+                    Some(note) if outcome.error.is_none() && outcome.note.is_none() => {
+                        Outcome { note: Some(note), ..outcome }
+                    }
+                    _ => outcome,
+                };
+                row_equation = parameter.and_then(|p| p.equation);
                 // En sjekk som er avgjort (`a == 3` gir usann), er ingen likning å løse: ingen lapp.
                 equation = outcome.error.is_none()
                     && outcome.boolean.is_none()
@@ -1555,6 +1592,7 @@ pub(super) fn pass(
         let new_points = new_points(c, saved, &shown_by_rows, &mut listed_points, &mut listed);
         reads.extend(figure.iter().cloned());
         reads.extend(seen.finish());
+
         let approximate = outcome.approximate
             || refs.iter().any(|n| {
                 n.checked_sub(1).and_then(|i| traces.get(i)).is_some_and(|t| t.approximate)
@@ -1594,6 +1632,7 @@ pub(super) fn pass(
             points,
             question,
             counted,
+            equation: row_equation,
             marks: figure,
             valued: passed.as_ref().and_then(|(name, ..)| valued.get(name)).cloned(),
             carried: row_carried,
@@ -1898,10 +1937,11 @@ fn filled_in(saved: &Row, full: &Expr, result: Option<&Expr>, c: &Construction) 
     };
     let replaced = before.len() == after.len()
         && before.iter().zip(&after).any(|(b, a)| match b {
-            Expr::Symbol(name) if a != b => c
-                .find(name)
-                .and_then(|id| c.get(id))
-                .is_some_and(|o| matches!(o.kind, ObjectKind::Segment | ObjectKind::Function)),
+            Expr::Symbol(name) if a != b => {
+                c.find(name).and_then(|id| c.get(id)).is_some_and(|o| {
+                    matches!(o.kind, ObjectKind::Segment | ObjectKind::Arc | ObjectKind::Function)
+                })
+            }
             _ => false,
         });
     written == answered

@@ -59,6 +59,32 @@ Skjæring(q, r)
 → l = (1, 0, 0) + t·[0, 1, 0]
 ```
 
+## Linje som parameterframstilling
+
+Skriv punktet og retningsvektoren i én likning, eller én likning for hver koordinat i klammer. Begge gir en linje som tegnes, og som kan brukes i andre kommandoer:
+
+```cas
+m: (x, y, z) = (1, 2, 3) + t*[1, 3, 1]
+→ m = (1, 2, 3) + t·[1, 3, 1]
+n: {x = 1 + s, y = 2 - s, z = 3}
+→ n = (1, 2, 3) + s·[1, -1, 0]
+Skjæring(m, n)
+→ E = (1, 2, 3)
+Vinkel(m, z = 0)
+→ α ≈ 17.548°
+```
+
+Parameteren kan ha et hvilket som helst navn som ikke er definert. Er `t` definert i en rad over, gir raden ett punkt, og en merknad sier det.
+
+Punktet på linjen for en bestemt verdi av parameteren:
+
+```cas
+Bytt(m; t = 2)
+→ (x, y, z) = (3, 8, 5)
+```
+
+En linje med definisjonsmengde skrives som en vektorfunksjon, for eksempel `r(t) := (1, 2, 3) + t*[1, 3, 1], 0 <= t <= 2`.
+
 ## Avstand og vinkel
 
 ```cas

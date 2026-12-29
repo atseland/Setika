@@ -558,3 +558,200 @@ fn a_measured_line_has_no_float_noise() {
     let mut s = rows(&["f(x) := x^4 - x - 3", "g(x) := 0x", "Skjæring(f, g)", "l = Linje(A, B)"]);
     assert_eq!(answer_of(&mut s, "l"), "y ≈ 0");
 }
+
+/// Svaret til raden `text`, med tegnet foran hver linje, eller feilkoden.
+fn told(s: &mut Session, text: &str) -> String {
+    let row = put(s, text);
+    if let Some(code) = code(&row) {
+        return code.to_owned();
+    }
+    let sign = |l: &setika_api::ResultLine| match l.sign {
+        setika_api::ResultSign::Approx => "≈",
+        setika_api::ResultSign::Equals => "=",
+        _ => "→",
+    };
+    row.result
+        .iter()
+        .map(|l| format!("{} {}", sign(l), l.value.text))
+        .collect::<Vec<_>>()
+        .join(" | ")
+}
+
+/// G10: et punkt uten eksakt form er punktet raden viser, med ≈, i radene under.
+#[test]
+fn a_point_without_an_exact_form_can_be_used_below() {
+    let point = ["c = Sirkel((1, 1), 3)", "A := PunktPå(c, 60°)"];
+    for (text, answer) in [
+        ("A", "≈ (2.5, 3.598076211)"),
+        ("A + [1, 0]", "→ B ≈ (3.5, 3.598076211)"),
+        ("A + (1, 0)", "cas.pointSum"),
+        ("2A", "cas.pointProduct"),
+        ("abs(A)", "≈ 4.381341395"),
+        ("x(A) + 1", "≈ 3.5"),
+        ("Avstand(A, (0, 0))", "≈ 4.381341395"),
+    ] {
+        assert_eq!(told(&mut rows(&point), text), answer, "{text}");
+        // Uten navn i raden er svaret det samme.
+        let mut s = rows(&["c = Sirkel((1, 1), 3)", "PunktPå(c, 60°)"]);
+        assert_eq!(told(&mut s, text), answer, "{text} uten navn");
+    }
+    let mut s =
+        rows(&["c = Sirkel((1, 1), 3)", "A := PunktPå(c, 60°)", "M := Midtpunkt(A, (0, 0))"]);
+    assert_eq!(told(&mut s, "M"), "≈ (1.25, 1.799038106)");
+    // Tallene i figuren uten avrunding er punktet, og en eksakt form er eksakt.
+    let mut s =
+        rows(&["L := PunktPå(Sirkel((0, 0), 2), 90°)", "T := Tyngdepunkt((0, 0), (1, 0), (0, 1))"]);
+    assert_eq!(told(&mut s, "L"), "= (0, 2)");
+    assert_eq!(told(&mut s, "T"), "= (1/3, 1/3)");
+    // Desimaltall i det punktet er laget av, gir desimalsvar videre (D45).
+    let mut s = rows(&["K := Speil((0, 0), (0.5, 1.5))"]);
+    assert_eq!(told(&mut s, "x(K)/2"), "= 0.5");
+    assert_eq!(told(&mut s, "abs(K)"), "≈ 3.16227766");
+}
+
+/// G11: en dreid vektor er vektoren raden viser, og svarer med svarrundingen.
+#[test]
+fn a_turned_vector_can_be_used_below() {
+    let turned = ["u = [2, 1]", "Z := Roter(u, (0, 0), 90°)"];
+    for (text, answer) in
+        [("Z", "≈ [-1, 2]"), ("Z + u", "→ v ≈ [1, 3]"), ("abs(Z)", "≈ 2.236067977"), ("Z*u", "≈ 0")]
+    {
+        assert_eq!(told(&mut rows(&turned), text), answer, "{text}");
+    }
+    // Også vektoren uten navn i raden er tilnærmet, selv om tallene er hele.
+    let mut s = rows(&["Roter([2, 1], (0, 0), 90°)"]);
+    assert_eq!(told(&mut s, "u"), "≈ [-1, 2]");
+    assert_eq!(told(&mut s, "abs(u)"), "≈ 2.236067977");
+    let mut s = crate::common::session_on(setika_api::SurfaceKind::Plane);
+    assert_eq!(told(&mut s, "Y := Roter([2, 1], (0, 0), 30°)"), "≈ [1.232, 1.866]");
+    assert_eq!(told(&mut s, "Y"), "≈ [1.232, 1.866]");
+    assert_eq!(told(&mut s, "Roter([2, 1], (0, 0), 30°)"), "→ u ≈ [1.232, 1.866]");
+}
+
+/// Vektoren fra en rad uten navn er regnet fra eksakte navn, så radene under får ikke ≈.
+#[test]
+fn a_vector_from_an_unnamed_row_is_exact_below() {
+    for (command, length) in [("Enhetsvektor(w)", "= 1"), ("Projeksjon(w, [0, 1])", "= 4")] {
+        let mut s = rows(&["w = [3, 4]", command]);
+        assert_eq!(told(&mut s, "abs(u)"), length, "{command}");
+    }
+    // Raden under viser det raden over viste, også uten endelig desimalform.
+    for (above, name, answer) in [
+        ("w/7", "u", "= [3/7, 4/7]"),
+        ("Vektor((1/7, 0), (1, 1))", "u", "= [6/7, 1]"),
+        ("Vektor(P, (1, 1))", "u", "= [2/3, 0]"),
+        ("P + w", "A", "= (10/3, 5)"),
+    ] {
+        let mut s = rows(&["w = [3, 4]", "P = (1/3, 1)", above]);
+        assert!(told(&mut s, name).starts_with(answer), "{above}");
+    }
+    // Fra desimaltall er den desimaltall (D45).
+    let mut s = rows(&["w = [0.3, 1]", "w/7"]);
+    assert_eq!(told(&mut s, "u"), "≈ [0.04285714286, 0.1428571429]");
+    let mut s = rows(&["w = [0.5, 1]", "w/2"]);
+    assert_eq!(told(&mut s, "u"), "= [0.25, 0.5]");
+    // Den dreide vektoren er bare funnet i figuren, og det er også det som er regnet fra den.
+    let mut s = rows(&["w = [3, 4]", "Z = Roter(w, (0, 0), 90°)", "2Z"]);
+    assert_eq!(told(&mut s, "abs(u)"), "≈ 10");
+}
+
+/// G4: et punkt på en bue er punktet, ikke kallet med buelengden satt inn for buen.
+#[test]
+fn a_point_on_an_arc_is_a_point() {
+    for (command, answer) in
+        [("PunktPå(b, 0.5)", "(2, 2)"), ("Midtpunkt(b)", "(2, 0)"), ("Sentrum(b)", "(2, 0)")]
+    {
+        let mut s = rows(&["b = Halvsirkel((0, 0), (4, 0))"]);
+        assert_eq!(told(&mut s, command), format!("→ A = {answer}"), "{command}");
+        assert_eq!(told(&mut s, &format!("P := {command}")), format!("→ {answer}"), "{command}");
+        assert_eq!(told(&mut s, "P"), format!("= {answer}"), "{command}");
+        assert!(told(&mut s, "P + [1, 0]").starts_with("→ B = ("), "{command}");
+    }
+}
+
+/// G9: avstanden fra et linjestykke eller en stråle til et punkt skrevet som tallpar kan stå i et
+/// regnestykke, også når det nærmeste punktet er et endepunkt.
+#[test]
+fn the_distance_to_a_segment_can_be_used_in_arithmetic() {
+    let mut s = rows(&["s = Linjestykke((0, 0), (3, 4))", "r = Stråle((0, 0), (1, 1))"]);
+    assert_eq!(told(&mut s, "2*Avstand(s, (5, 0))"), "= 8");
+    assert_eq!(told(&mut s, "Avstand(s, (5, 0)) + 1"), "= 5");
+    assert_eq!(told(&mut s, "2*Avstand(s, (-3, -4))"), "= 10");
+    assert_eq!(told(&mut s, "2*Avstand(s, (9, 0))"), "≈ 14.4222051");
+    assert_eq!(told(&mut s, "2*Avstand(r, (1, 0))"), "≈ 1.414213562");
+}
+
+/// En koordinat regnet fra hele tall er eksakt, også når den andre koordinaten er et desimaltall, med
+/// og uten navn på punktet i raden.
+#[test]
+fn a_coordinate_is_decimal_only_when_made_of_decimals() {
+    for (row, name) in [("M := Midtpunkt(A, B)", "M"), ("Midtpunkt(A, B)", "C")] {
+        let mut s = rows(&["A = (2, 2)", "B = (-1, 0.5)", row]);
+        assert_eq!(told(&mut s, name), "= (0.5, 1.25)", "{row}");
+        assert_eq!(told(&mut s, &format!("x({name}) + 1")), "= 3/2", "{row}");
+        assert_eq!(told(&mut s, &format!("y({name}) + 1")), "= 2.25", "{row}");
+    }
+}
+
+/// Målet av noe skrevet med desimaltall er et desimaltall (D45), med og uten navn, også når
+/// koordinaten er et helt tall (`x(u)`) eller målet er regnet av det navnet bygger på.
+#[test]
+fn a_measure_of_decimals_is_decimal() {
+    let mut s = rows(&[
+        "A = (0, 1.5)",
+        "l := Linje((0, 0), (2, 1))",
+        "c := Sirkel((0, 0), 1.5)",
+        "u := [2, 0.5]",
+        "M := Midtpunkt(A, (1, 0))",
+    ]);
+    for (row, answer) in [
+        ("Avstand(A, l)", "≈ 1.341640786"),
+        ("Avstand((0, 1.5), l)", "≈ 1.341640786"),
+        ("2*Avstand(A, l)", "≈ 2.683281573"),
+        ("Areal(c)", "≈ 7.068583471"),
+        ("Radius(c)", "= 1.5"),
+        ("Avstand((4, 0), c)", "= 2.5"),
+        ("x(u)/3", "≈ 0.6666666667"),
+        ("Avstand(M, Linje((0, 0), (1, 1)))", "≈ 0.1767766953"),
+        ("Avstand((0, 2), l)", "= 4*sqrt(5)/5"),
+    ] {
+        assert_eq!(told(&mut s, row), answer, "{row}");
+    }
+    put_at(&mut s, 0, "A = (0, 2)");
+    assert_eq!(told(&mut s, "Avstand(A, l)"), "= 4*sqrt(5)/5");
+}
+
+/// Vinkelen mellom punkter radene under kan regne eksakt med, er eksakt der også; mellom punkter som
+/// bare finnes i figuren, står den med ≈.
+#[test]
+fn an_angle_from_a_point_on_a_graph_is_exact_below() {
+    let mut s = rows(&[
+        "f(x) := x^2",
+        "A := PunktPå(f, 2)",
+        "B := (0, 0)",
+        "u := Vinkel(A, B, (1, 0))",
+        "c := Sirkel((1, 1), 3)",
+        "w := Vinkel(PunktPå(c, 60°), (1, 1), (4, 1))",
+    ]);
+    assert_eq!(told(&mut s, "u"), "= atan(2) | ≈ 1.107148718");
+    assert_eq!(told(&mut s, "u + 1"), "= 1 + atan(2) | ≈ 2.107148718");
+    assert_eq!(told(&mut s, "w"), "≈ 1.047197551");
+}
+
+/// Et punkt laget med en glider er den eksakte verdien for glideren, og følger endringer over.
+#[test]
+fn a_point_made_with_a_slider_is_exact_below() {
+    let mut s = ten_digits();
+    for text in ["t = 1", "A = (0, 0)", "C = (t, 3)", "M = Midtpunkt(A, C)"] {
+        crate::common::make(&mut s, text);
+    }
+    assert_eq!(told(&mut s, "Avstand(A, M)"), "= sqrt(10)/2");
+    assert_eq!(told(&mut s, "M"), "= (1/2, 3/2)");
+    assert_eq!(told(&mut s, "abs(M)"), "= sqrt(10)/2");
+    assert_eq!(told(&mut s, "abs(M)^2"), "= 5/2");
+    let row = put_at(&mut s, 3, "C = (4, 3)");
+    assert_eq!(code(&row), None);
+    assert_eq!(told(&mut s, "abs(M)"), "= 5/2");
+    put_at(&mut s, 4, "M = 5");
+    assert_eq!(told(&mut s, "M + 1"), "= 6");
+}

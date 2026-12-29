@@ -1,9 +1,10 @@
 //! Utregningen av én rad mot motoren (`run`) og svaret den gir (`Outcome`), med sann/usann, følger og
 //! definisjoner. Eier ikke gjennomgangen av alle radene (`compute`) og ikke målingene mot figuren (`measure`).
 
+use super::corners::measured_fault;
 use super::measure::{
-    asks_area_of_crossing_polygon, bare_r_squared, distribution_lines, exact_points_inserted,
-    measured_from, measures_solutions, regression_asked, wrong_list_arity,
+    bare_r_squared, distribution_lines, exact_points_inserted, measured_from, measures_solutions,
+    regression_asked, wrong_list_arity,
 };
 use super::references::{MAX_NODES, rewrite, size};
 use crate::cas::engine::{self, shown};
@@ -502,8 +503,8 @@ fn run_rounded(
         let read = readable(&expr);
         return ok(&read, shown(&read), expr);
     }
-    if asks_area_of_crossing_polygon(&expr, c, definitions) {
-        return Outcome::failed(msg!("geo.polygonCrosses"));
+    if let Some(message) = measured_fault(&expr, c, definitions) {
+        return Outcome::failed(message);
     }
     if let Some(name) = measures_solutions(&expr, c, definitions) {
         return Outcome::failed(msg!("cas.coordinateOfSolutions", name = name));
@@ -600,6 +601,8 @@ fn run_rounded(
             .filter(|_| approximate || matches!(solve, Some(CasOp::Solve | CasOp::ComplexSolve)))
             .cloned()
     };
+    // Et mål står i `expr` med tallene det er regnet av, desimaltall bare når de er det.
+    let by_value = used.clone();
     used.extend(measured_names());
     // Brukerens valg 2026-12-07: en rad med desimaltall, direkte eller via en definisjon, har
     // praktiske tall som svaret skal skrives med desimaler. Det samme gjelder når motoren selv
@@ -617,7 +620,7 @@ fn run_rounded(
                 // E162: et tall avrundet av `Numerisk` og regnet videre (`Numerisk(1/3; 15) + 1`)
                 // er blitt en brøk; den skrives med desimaler som tallet den kom fra.
                 || rounded_by_command && answer.as_ref().is_ok_and(|a| !setika_cas::has_decimal(a))
-                || used.iter().any(|n| {
+                || by_value.iter().any(|n| {
                     definitions
                         .get(n)
                         .is_some_and(|d| d.pieces.iter().any(|p| setika_cas::has_decimal(&p.value)))
@@ -918,7 +921,7 @@ fn run_rounded(
                     let pieces = definitions.get(n).map(|d| d.pieces.as_slice());
                     pieces.unwrap_or_default().iter().any(|p| setika_cas::has_decimal(&p.value))
                 };
-                !computed && !setika_cas::has_decimal(e) && !outcome.used.iter().any(rounded_name)
+                !computed && !setika_cas::has_decimal(e) && !by_value.iter().any(rounded_name)
             });
             if let Some(note) = crate::solve_note::caveat(solve, caveat, approximate) {
                 outcome.note = Some(note);

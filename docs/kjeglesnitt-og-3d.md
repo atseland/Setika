@@ -101,7 +101,39 @@ feil om argumentene som i planet (`space/command.rs` `centre_name`).
 og mellom to kuler 0 når flatene møtes, ellers avstanden mellom flatene (også når den ene ligger
 inni den andre). Er kulen skrevet inn (`Kule(…)` eller kulelikning) med hele tall og brøker, er
 svaret eksakt (`cas/rows/measure.rs`). `Skjæring(linje, kule)` med skrevne hele tall og brøker gir
-eksakte punkter. Radien i sirkelen der et plan skjærer en kule, vises med desimaler.
+eksakte punkter. En linje og en sirkel i rommet vises med det eksakte punktet, retningen og radien når
+alt de er laget av, har en eksakt form (`cas/rows/exact_space_line.rs`, `space_circle_exact`), ellers
+med svarrundingen og ≈.
+
+### Parameterframstilling
+
+En linje kan skrives `P + t*v`, eller som likning (D402): `(x, y, z) = P + t*v`, `[x, y, z] = …`, `X = P + t*v` og
+`{x = 1 + t, y = 2 + 3t, z = 3 + t}`, med navn foran (`l: …`) eller uten. Det samme gjelder i planet med to
+koordinater (agentens forslag). Alle blir `Linje(P, v)` før raden regnes (`cas/rows/parameter_line.rs`), så linjen
+tegnes og måles som andre linjer, og raden viser den med parameteren eleven skrev. I likningene kan høyresiden være et
+hvilket som helst uttrykk av punkter, vektorer og tall som er lineært i parameteren slik det er skrevet (`A - t/2*v`).
+
+Grensene er valgt så noe annet aldri blir en gal linje (agentens forslag):
+
+- **Nøyaktig én ukjent.** To parametre er et plan og en koordinat som mangler, er ukjent, ikke null; begge står som
+  likningen eleven skrev, uten figur. Det gjør også `t^2/t`, som ikke er definert for alle `t`.
+- **Parameteren er definert fra før:** raden gir ett punkt, med merknaden `row.parameterDefined`. `P := A + t*v` med
+  en glider `t` er et punkt eleven flytter, og får ingen merknad.
+- **Ulikt antall koordinater** på de to sidene gir `row.coordinateCount`.
+- **Uten klammer** (`x = 1 + t, y = 2, z = 3 - t`) gir `row.parameterBraces`, og en definisjonsmengde etter linjen gir
+  `row.parameterDomain` med vektorfunksjonen `r(t) := …, 0 <= t <= 2`, som har definisjonsmengden med seg. Begge har
+  en rett-knapp.
+
+Raden husker likningen: `Bytt(l; t = 2)` gir punktet for `t = 2`, og i rommet er `l` alene og i `Løs` likningen
+(`with_equations`). I planet er navnet likningen i `x` og `y`, som for andre linjer (D376).
+
+### Mangekanter og grunnflater
+
+Reglene for en mangekant er de samme som i planet (L3-G-4): krysser sidene hverandre, finnes det ikke noe areal, og
+et prisme eller en pyramide over den er ikke definert. Kryssingen avgjøres i planet hjørnene ligger i. Hjørnene må
+ha et felles plan, og feilen sier det når de ikke har det (`setika_geo::corner_fault`). Er koordinatene avrundet
+(`0.333` og `0.667`), får hjørnene ligge så langt fra planet som en halv siste siffer flytter dem (agentens forslag):
+elever skriver av avrundede svar, og hele tall, brøker og røtter må stemme helt.
 
 ### Punkt eller vektor
 

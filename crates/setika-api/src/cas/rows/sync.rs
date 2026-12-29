@@ -6,6 +6,7 @@ use super::groups::{companion_number, companions, side_of};
 use super::locals::{Locals, defines};
 use super::object_rows::value_of;
 use super::parse::parse_row;
+use super::reading::{name_taken, statement_of};
 use super::row::Row;
 use super::source::{Known, Walk, collect_sources, graphics_source_over, graphics_source_with};
 use crate::cas::engine::{self};
@@ -1014,7 +1015,10 @@ pub(super) fn may_draw(
     if sequences::classify(&saved.input, saved.mode, &expr).is_some() {
         return false;
     }
+    // Er navnet i `A: (2, 2)` eller `A = (2, 2)` definert over, venter raden på det som `A := (2, 2)`.
+    let taken = name_taken(saved, &expr, &statement_of(saved, &expr, &locals)).is_some();
     let value = match &expr {
+        Expr::Equation { rhs, .. } if taken => rhs,
         Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(&expr),
         // I 3D er `f(x, y) := …` en flate `z = f(x, y)`; om kjernen kjenner den igjen, avgjør
         // `show_drawable`. I 2D tegnes den ikke.
@@ -1026,7 +1030,8 @@ pub(super) fn may_draw(
     // `sin(x)`), er et uttrykk eleven regner med: ingen funksjon, ikke noe navn og ingen graf.
     // Punkter, linjer, figurer og glidere tegnes som før. En rad med navn (`a := x + 1`) tegnes
     // som før (agentens forslag: eksemplene i K1 har ikke navn).
-    if !matches!(expr, Expr::Assign { .. }) && is_expression_in_a_variable(value, &locals, c) {
+    let named = taken || matches!(expr, Expr::Assign { .. });
+    if !named && is_expression_in_a_variable(value, &locals, c) {
         return false;
     }
     match value {
@@ -1039,7 +1044,8 @@ pub(super) fn may_draw(
                 && (free.contains("y")
                     || free.contains("z")
                     || (space && free.contains("x"))
-                    || is_vertical_line(value))
+                    || is_vertical_line(value)
+                    || super::parameter_line::waits(&expr))
         }
         // Punktene på en graf tegnes i planet; i 3D tegnes ikke grafen av en tallfunksjon heller.
         Expr::Call { name, .. } if space && graph_points(name) => false,

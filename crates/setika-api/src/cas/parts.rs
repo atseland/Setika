@@ -144,7 +144,7 @@ impl<'a> Parts<'a> {
 }
 
 /// `s` delt ved `sep` der den står utenfor alle parenteser.
-fn split_top<'a>(s: &'a str, sep: &str) -> Vec<&'a str> {
+pub(super) fn split_top<'a>(s: &'a str, sep: &str) -> Vec<&'a str> {
     let mut out = Vec::new();
     let (mut depth, mut start, mut i) = (0i32, 0, 0);
     let bytes = s.as_bytes();

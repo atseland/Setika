@@ -450,6 +450,14 @@ pub(crate) fn definitions_of<'c>(
                 {
                     Definition::plain(None, value)
                 }
+                // Et punkt eller en vektor er den eksakte verdien raden viser (`w/7`), ellers
+                // tilnærmede desimaltall, også når tallene i figuren er hele (`Roter(u, A, 90°)`).
+                Binding::Value(_)
+                    if rows::is_point_or_vector(o.kind)
+                        && let Some((value, _)) = rows::name_value(c, o) =>
+                {
+                    Definition::plain(None, value)
+                }
                 Binding::Value(value) => Definition::plain(None, measured(&value)),
                 Binding::Unusable | Binding::Sequence(_) => return None,
             };

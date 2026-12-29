@@ -7,6 +7,7 @@
 //! Regningen gjøres av `setika-space`.
 
 mod command;
+mod corners;
 mod extent;
 mod forms;
 mod gate;
@@ -32,6 +33,7 @@ use crate::polynomial;
 use crate::symbolic;
 use crate::{Construction, Definition, Dimension, GeoError, GeoValue, ObjectId, ObjectKind};
 
+pub use corners::{corner_fault, space_polygon_area};
 pub(crate) use gate::{check as gate, check_row as gate_row, room};
 pub(crate) use measure::{accepts, apply, involves_space};
 pub(crate) use nested::{check as check_nested, value as nested_value};

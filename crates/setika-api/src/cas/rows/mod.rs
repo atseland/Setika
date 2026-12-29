@@ -6,8 +6,11 @@ pub(crate) mod above;
 mod alone;
 mod carried;
 pub(crate) mod compute;
+mod corners;
 mod curve_points;
 mod domain;
+mod exact_input;
+mod exact_space_line;
 mod field;
 mod figure_answer;
 mod figure_exact;
@@ -19,6 +22,7 @@ pub(crate) mod locals;
 mod measure;
 mod memo;
 mod object_rows;
+pub(crate) mod parameter_line;
 mod parse;
 mod point_rows;
 mod reading;
@@ -38,6 +42,7 @@ pub(crate) use alone::{Alone, Question, alone};
 pub(crate) use curve_points::{
     curve_point, follow_ranges, is_curve_function, place_slider, slider_ranges,
 };
+pub(crate) use exact_space_line::exact_space_line;
 pub(crate) use field::{RowNumber, field_number, row_number, write_last_argument};
 pub(crate) use figure_answer::{
     exact_angle, exact_length, measured_angle, name_is_approximate, name_value,
@@ -49,8 +54,8 @@ pub(crate) use give_rows::{
 pub(crate) use groups::{Groups, companions};
 pub(crate) use locals::{Locals, locals_after};
 pub(crate) use measure::{
-    built_on_decimals, decimal_equation, decimal_form, found_numerically, measured,
-    plane_exact_value, space_circle_exact,
+    built_on_decimals, decimal_equation, decimal_form, found_numerically, is_point_or_vector,
+    measured, plane_exact_value, space_circle_exact,
 };
 #[cfg(test)]
 pub(crate) use memo::evaluate_fresh;

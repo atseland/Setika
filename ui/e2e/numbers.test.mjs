@@ -66,6 +66,13 @@ describe("Tall og vinkler i alle delapper", () => {
     );
   });
 
+  it("setter klammer rundt en parameterframstilling med ett klikk (D402)", async () => {
+    await t.app("3D");
+    await t.casType("x = 1+t, y = 2, z = 3-t", { rejected: true });
+    await t.page.getByRole("button", { name: /^Mente du \{x = ?1 ?\+ ?t, .*\}\?$/ }).click();
+    await t.until(async () => (await t.casAnswer(1))?.includes("[1, 0, -1]"), "linjen er laget");
+  });
+
   it("retter bare det markerte når raden har $n, og bare kallet i x(…) (G4)", async () => {
     await t.casTypeAll("a := 2", "b := 3", "5");
     await t.casType("ab$3", { rejected: true });

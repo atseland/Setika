@@ -1,0 +1,227 @@
+//! Svaret CAS-raden gir for en figur i rommet: målene, og objektene med navn.
+
+use crate::common::{code, put, session_on};
+use setika_api::{CasRowDto, ResultSign, Session, SurfaceKind};
+
+fn space(rows: &[&str]) -> Session {
+    let mut s = session_on(SurfaceKind::Space);
+    for text in rows {
+        put(&mut s, text);
+    }
+    s
+}
+
+/// Det siste raden svarer: feilen, eller linjene med tegnet foran.
+fn told(row: &CasRowDto) -> String {
+    if let Some(code) = code(row) {
+        return code.to_owned();
+    }
+    let sign = |s: &ResultSign| match s {
+        ResultSign::Approx => "≈",
+        ResultSign::Equals => "=",
+        _ => "→",
+    };
+    let lines: Vec<String> =
+        row.result.iter().map(|l| format!("{} {}", sign(&l.sign), l.value.text)).collect();
+    lines.join(" | ")
+}
+
+fn last(rows: &[&str]) -> String {
+    let (text, above) = rows.split_last().expect("en rad");
+    told(&put(&mut space(above), text))
+}
+
+fn note(rows: &[&str]) -> Option<String> {
+    let (text, above) = rows.split_last().expect("en rad");
+    put(&mut space(above), text).note.map(|n| n.code)
+}
+
+/// R3: en mangekant i rommet med sider som krysser, har ikke noe areal, som i planet, og et legeme
+/// over den har ikke noe volum. Omkretsen er summen av sidene.
+#[test]
+fn crossing_sides_in_space_have_no_area_or_volume() {
+    let crossing = "(0,0,0),(3,3,0),(2,0,0),(0,2,0)";
+    for text in [
+        format!("Areal(Mangekant({crossing}))"),
+        "Areal(Mangekant((0,0,0),(2,2,0),(2,0,0),(0,2,0)))".to_owned(),
+        // Kryssingen ses i planet hjørnene ligger i, ikke ovenfra.
+        "Areal(Mangekant((0,0,0),(0,3,3),(0,2,0),(0,0,2)))".to_owned(),
+        format!("Volum(Pyramide({crossing},(0,0,3)))"),
+        format!("Volum(Prisme({crossing},(0,0,3)))"),
+        format!("Overflate(Pyramide(Mangekant({crossing}),4))"),
+        format!("2*Volum(Pyramide({crossing},(0,0,3)))"),
+    ] {
+        assert_eq!(last(&[&text]), "geo.polygonCrosses", "{text}");
+    }
+    for (row, measure) in [
+        (format!("m := Mangekant({crossing})"), "Areal(m)"),
+        (format!("m := Pyramide({crossing},(0,0,3))"), "Volum(m)"),
+        (format!("m := Prisme({crossing},(0,0,3))"), "Overflate(m)"),
+    ] {
+        assert_eq!(note(&[&row]).as_deref(), Some("geo.polygonCrosses"), "{row}");
+        assert_eq!(last(&[&row, measure]), "geo.polygonCrosses", "{row}");
+    }
+    let named = ["A := (0,0,0)", "B := (2,0,0)", "C := (2,2,0)", "D := (0,2,0)"];
+    let with = |text| last(&[named[0], named[1], named[2], named[3], text]);
+    assert_eq!(with("Areal(Mangekant(A,C,B,D))"), "geo.polygonCrosses");
+    assert_eq!(with("Omkrets(Mangekant(A,C,B,D))"), "= 4 + 4*sqrt(2)");
+    assert_eq!(with("Areal(Mangekant(A,B,C,D))"), "= 4");
+}
+
+/// R3: hjørner uten felles plan avgrenser ingen flate, og raden sier det.
+#[test]
+fn corners_without_a_common_plane_are_refused() {
+    let corners = "(0,0,0),(2,0,0),(2,2,1),(0,2,0)";
+    for text in [
+        format!("Areal(Mangekant({corners}))"),
+        format!("Omkrets(Mangekant({corners}))"),
+        format!("Volum(Pyramide({corners},(0,0,3)))"),
+        format!("Volum(Prisme({corners},(0,0,3)))"),
+    ] {
+        assert_eq!(last(&[&text]), "space.polygonPlane", "{text}");
+    }
+    let m = format!("m := Mangekant({corners})");
+    assert_eq!(note(&[&m]).as_deref(), Some("space.polygonPlane"));
+    assert_eq!(last(&[&m, "Areal(m)"]), "space.polygonPlane");
+}
+
+/// Avrundede hjørner i et felles plan har både areal og figur, og et hjørne med en ukjent gir
+/// svaret med den ukjente.
+#[test]
+fn rounded_and_unknown_corners_still_have_an_area() {
+    let rounded = "(0,0,0),(1,0,0.333),(1,1,0.667),(0,1,0.333)";
+    assert_eq!(last(&[&format!("Areal(Mangekant({rounded}))")]), "≈ 1.106");
+    let m = format!("m := Mangekant({rounded})");
+    assert_eq!(note(&[&m]), None);
+    assert_eq!(last(&[&format!("Volum(Pyramide({rounded},(0,0,4)))")]), "≈ 1.334");
+    assert_eq!(last(&["Areal(Mangekant((0,0,0),(1,0,1/3),(1,1,2/3),(0,1,1/3)))"]), "= sqrt(11)/3");
+    assert_eq!(last(&["Areal(Mangekant((0,0,0),(1,0,0),(1,1,k),(0,1,k)))"]), "= sqrt(4*k^2 + 4)/2");
+}
+
+/// D399: linjen, sirkelen, mangekanten og legemet svarer det samme med navn som uten, bare med
+/// elevens navn foran.
+#[test]
+fn a_named_figure_in_space_answers_as_without_the_name() {
+    let above = ["K := Kule((0,0,0),2)", "g := Linje((1,0,0),(0,2,0))"];
+    for (command, own) in [
+        ("Linje((1,0,0),(0,2,0))", "l"),
+        ("Skjæring(x+y+z=1,x-y=0)", "l"),
+        ("Skjæring(K,z=1)", "c"),
+        ("Skjæring(K,x+y+z=1)", "c"),
+        ("Mangekant((0,0,0),(1,0,0),(0,1,0))", "mangekant1"),
+        ("Pyramide((0,0,0),(1,0,0),(0,1,0),(0,0,1))", "figur1"),
+        ("Prisme((0,0,0),(1,0,0),(0,1,0),(0,0,1))", "figur1"),
+        ("Kube((0,0,0),(1,0,0))", "figur1"),
+        ("Sylinder((0,0,0),(0,0,2),1)", "figur1"),
+        ("Kjegle((0,0,0),(0,0,2),1)", "figur1"),
+        ("Skjæring(g,x=0)", "A"),
+    ] {
+        let bare = last(&[above[0], above[1], command]);
+        let named = last(&[above[0], above[1], &format!("N := {command}")]);
+        assert!(!bare.is_empty(), "{command}");
+        assert_eq!(named, bare.replace(&format!(" {own} "), " N "), "{command}");
+    }
+    // Målene står på flere linjer, alle med navnet.
+    assert_eq!(last(&["S := Sylinder((0,0,0),(0,0,2),1)"]), "→ S = 2*π | → S ≈ 6.283");
+    assert_eq!(last(&["m := Mangekant((0,0,0),(1,0,0),(0,1,0))"]), "→ m = 1/2 | → m = 0.5");
+    assert_eq!(
+        last(&[above[0], above[1], "S := Skjæring(K,g)"]),
+        "→ S = (8/5, -6/5, 0) | → A = (0, 2, 0)"
+    );
+    // Kulen og planet har likningen sin, og en rad uten skjæring har ikke noe svar.
+    assert_eq!(last(&["k := Kule((0,0,0),2)"]), "→ x^2 + y^2 + z^2 = 4");
+    assert_eq!(last(&["k := Skjæring(Kule((0,0,0),2),z=5)"]), "");
+    assert_eq!(note(&["k := Skjæring(Kule((0,0,0),2),z=5)"]).as_deref(), Some("row.noCrossing"));
+}
+
+/// R5: et skjæringspunkt med navn er et punkt radene under regner med, eksakt når det kan være det.
+#[test]
+fn a_named_crossing_in_space_is_used_below() {
+    let below = |rows: &[&str], text: &str| {
+        let mut all = vec!["l := Linje((0,0,1),(1,1,2))", "Q := (0,0,0)"];
+        all.extend(rows);
+        all.push(text);
+        last(&all)
+    };
+    let point = ["P := Skjæring(l,x=1)"];
+    assert_eq!(below(&[], point[0]), "→ P = (1, 1, 2)");
+    assert_eq!(below(&point, "P"), "= (1, 1, 2)");
+    assert_eq!(below(&point, "abs(P)"), "= sqrt(6)");
+    assert_eq!(below(&point, "Vektor(P,Q)"), "→ u = [-1, -1, -2]");
+
+    // Uten eksakt form er verdien den i figuren, med ≈ også i radene under.
+    let rounded = ["P := Skjæring(l,x=0.123456789)"];
+    assert_eq!(below(&rounded, "P"), "≈ (0.123, 0.123, 1.123)");
+    assert_eq!(below(&rounded, "abs(P)"), "≈ 1.137");
+}
+
+/// `u := [1, t]` er en vektor med en ukjent, som punktet `(1, t)`.
+#[test]
+fn a_vector_with_an_unknown_answers_as_the_point_does() {
+    assert_eq!(last(&["u := [1,t,2]"]), "→ u = [1, t, 2]");
+    assert_eq!(last(&["u := [1,t,2]", "u"]), "= [1, t, 2]");
+    assert_eq!(last(&["A := (1,t,2)"]), "→ A = (1, t, 2)");
+    let plane = |rows: &[&str]| {
+        let mut s = session_on(SurfaceKind::Plane);
+        rows.iter().map(|text| told(&put(&mut s, text))).last().unwrap_or_default()
+    };
+    assert_eq!(plane(&["u := [1,t]"]), "→ u = [1, t]");
+    assert_eq!(plane(&["A := (1,t)"]), "→ A = (1, t)");
+    assert_eq!(plane(&["[1,t]"]), "= [1, t]");
+    assert_eq!(plane(&["u := [1,t]", "abs(u)"]), "= sqrt(t^2 + 1)");
+    // En ukjent bokstav gir ingen feil: eleven løser likningen den står i, eller lager en glider.
+    assert_eq!(plane(&["u := [1,a]"]), "→ u = [1, a]");
+    assert_eq!(plane(&["[1,a]"]), "= [1, a]");
+    assert_eq!(plane(&["u := [1,a]", "Løs(u*[1,2] = 0)"]), "→ a = -1/2");
+    assert_eq!(last(&["u := [1,0,a]", "u*[1,2,3] = 0"]), "→ 3*a + 1 = 0");
+    assert_eq!(last(&["u := [1,0,a]", "Løs(u*[1,2,3] = 0)"]), "→ a = -1/3");
+    let mut s = session_on(SurfaceKind::Space);
+    assert_eq!(put(&mut s, "u := [1,0,a]").undefined_names, ["a"]);
+}
+
+/// N13: en linje i rommet står med den eksakte formen til punktene og retningen, som punktene
+/// selv, og ellers med svarrundingen og ≈.
+#[test]
+fn a_line_in_space_shows_the_exact_point_and_direction() {
+    let above = ["A := (1/3, 0, 0)", "B := (0, 1/7, 1)", "v := [1, 1/3, 0]"];
+    for (command, line) in [
+        ("Linje(A, B)", "→ l = (1/3, 0, 0) + t·[-1/3, 1/7, 1]"),
+        ("Linje(A, v)", "→ l = (1/3, 0, 0) + t·[1, 1/3, 0]"),
+        ("Linje((sqrt(2), 0, 0), B)", "→ l = (sqrt(2), 0, 0) + t·[-sqrt(2), 1/7, 1]"),
+        ("A + t*[1, 1/3, 0]", "→ l = (1/3, 0, 0) + t·[1, 1/3, 0]"),
+        ("Skjæring(x + y + z = 1, x - y = 0)", "→ l = (1/3, 1/3, 1/3) + t·[1, 1, -2]"),
+        // Figuren forkorter retningen [3, 3, -6]: linjen er den samme.
+        ("Skjæring(3x + 3y + 3z = 3, x - y = 0)", "→ l = (1/3, 1/3, 1/3) + t·[1, 1, -2]"),
+        ("Normal(A, x + y/3 = 1)", "→ l = (1/3, 0, 0) + t·[1, 1/3, 0]"),
+        ("Linje(A, (0.5, 1, 1))", "≈ l = (0.333, 0, 0) + t·[0.167, 1, 1]"),
+        ("Linje((0.5, 0, 0), (0, 1, 1))", "→ l = (0.5, 0, 0) + t·[-0.5, 1, 1]"),
+    ] {
+        let rows = |text: &str| last(&[above[0], above[1], above[2], text]);
+        assert_eq!(rows(command), line, "{command}");
+        assert_eq!(rows(&format!("l := {command}")), line, "{command} med navn");
+    }
+    // Linjen gjennom et punkt som bare er funnet numerisk, og sirkelen uten eksakt form.
+    let numeric =
+        ["Q := Skjæring(Linje((0,0,0),(1,1,1)), Kule((0.1,0,0),1), 2)", "Linje(Q, (0,0,1))"];
+    assert!(last(&numeric).starts_with("≈ l = (0."), "{}", last(&numeric));
+    assert_eq!(
+        last(&["Skjæring(Kule((0,0,0),2), x + y + z = 1.1)"]),
+        "≈ c = M = (0.367, 0.367, 0.367), r = 1.896"
+    );
+}
+
+/// Knappen i raden og numerisk modus gir linjen med desimaltall.
+#[test]
+fn a_line_in_space_has_a_decimal_form() {
+    let mut s = space(&[]);
+    let row = put(&mut s, "l := Linje((1/3, 0, 0), (0, 0, 1))");
+    assert!(row.alternate);
+    assert!(!put(&mut space(&[]), "l := Linje((1, 0, 0), (0, 0, 1))").alternate);
+    let decimal = "≈ l = (0.333, 0, 0) + t·[-0.333, 0, 1]";
+    s.cas_eval(2, "m := Linje((1/3, 0, 0), (0, 0, 1))", setika_api::CasMode::Numeric);
+    assert_eq!(told(&s.cas_rows()[1]), decimal.replace("l =", "m ="));
+    let mut settings = s.settings();
+    settings.answer_form = setika_doc::AnswerForm::Decimal;
+    s.set_settings(settings);
+    assert_eq!(told(&s.cas_rows()[0]), decimal);
+}

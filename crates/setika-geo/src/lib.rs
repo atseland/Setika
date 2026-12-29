@@ -111,7 +111,9 @@ pub use shapes::{ArcValue, ShapeDef};
 #[doc(hidden)]
 pub use sheet::sheet_settled;
 pub use sheet::{SheetCell, SheetChart, SheetExtras};
-pub use space::{Solid, SpaceClick, SpaceTool, SpaceToolSession, SpaceValue};
+pub use space::{
+    Solid, SpaceClick, SpaceTool, SpaceToolSession, SpaceValue, corner_fault, space_polygon_area,
+};
 pub use style::{DEPENDENT, INK, PALETTE, SliderSpec, Style};
 pub use text::TextPiece;
 pub use tools::{Click, NextPick, Tool, ToolOutcome, ToolSession};

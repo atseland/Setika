@@ -34,6 +34,17 @@ export default function InputError(props: {
         source: params.suggestion,
       };
     }
+    // D402: likningene med klammer, eller linjen som vektorfunksjon, hele raden.
+    if (
+      props.onCorrect &&
+      (code === "row.parameterBraces" || code === "row.parameterDomain") &&
+      typeof params?.suggestion === "string"
+    ) {
+      return {
+        label: t("input.correctDecimal", { number: params.suggestion }),
+        source: params.suggestion,
+      };
+    }
     if (
       props.onCorrect &&
       (code === "parse.product" ||

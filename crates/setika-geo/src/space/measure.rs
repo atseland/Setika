@@ -269,7 +269,7 @@ pub(crate) fn apply(hook: Hook, values: &[&GeoValue]) -> Option<f64> {
         },
         Hook::Area => match one()? {
             S::Circle(c) => Some(c.area()),
-            S::Polygon(p) => setika_space::Polygon3::new(p).ok().map(|p| p.area()),
+            S::Polygon(p) => super::corners::space_polygon_area(&p),
             _ => None,
         },
         Hook::Perimeter => match one()? {

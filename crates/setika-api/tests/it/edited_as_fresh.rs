@@ -29,6 +29,42 @@ const fn case(
 
 /// Raden mister objektet sitt fordi et navn mangler: punkter, linjer og sirkler.
 const FIGURES: &[Case] = &[
+    // Verdien fra figuren videre i radene under (G4, G9, G10, G11).
+    case(
+        Plane,
+        &[
+            "c := Sirkel((1, 1), 3)",
+            "A := PunktPå(c, 60°)",
+            "A + [1, 0]",
+            "M := Midtpunkt(A, (0, 0))",
+            "abs(M)",
+        ],
+        &[
+            (1, "c := Sirkel((0, 0), 2)"),
+            (2, "A := PunktPå(c, 90°)"),
+            (2, "A := (1/3, 2)"),
+            (1, "c := Sirkel((k, 0), 2)"),
+        ],
+        &["M", "x(M) + 1", "Avstand(A, M)"],
+    ),
+    case(
+        Plane,
+        &["u := [2, 1]", "Z := Roter(u, (0, 0), 90°)", "Z + u", "abs(Z)"],
+        &[(1, "u := [1, t]"), (1, "u := [0, 0]"), (2, "Z := [1/3, 2]")],
+        &["Z", "2Z"],
+    ),
+    case(
+        Plane,
+        &["b := Halvsirkel((0, 0), (4, 0))", "S := Sentrum(b)", "P := PunktPå(b, 0.5)", "abs(P)"],
+        &[(1, "b := Linjestykke((0, 0), (4, 0))"), (1, "b := Sirkelbue((0, 0), (1, 0), (0, 1))")],
+        &["S", "P", "2*Avstand(P, S)"],
+    ),
+    case(
+        Plane,
+        &["s := Linjestykke((0, 0), (3, 4))", "2*Avstand(s, (5, 0))"],
+        &[(1, "s := Stråle((0, 0), (1, 1))"), (1, "s := 3")],
+        &["Avstand(s, (9, 0)) + 1"],
+    ),
     case(
         Plane,
         &["A := (1, 2)", "B := (3, 1)", "l := Linje(A, B)", "Avstand((0, 0), l)"],
@@ -58,6 +94,54 @@ const FIGURES: &[Case] = &[
         &["c := Sirkel((0, 0), 2)", "Areal(c)"],
         &[(1, "c := Sirkel((0, 0), r)")],
         &["Omkrets(c)", "Radius(c)"],
+    ),
+    // En linje skrevet som parameterframstilling (D402), også når parameteren blir definert.
+    case(
+        Plane,
+        &[
+            "a := 1",
+            "l: {x = a + t, y = 2 + 3t}",
+            "Skjæring(l, y = 0)",
+            "Bytt(l; t = 2)",
+            "Stigning(l)",
+        ],
+        &[
+            (2, "l: X = (1, 2) + s*[1, a]"),
+            (1, "t := 1/3"),
+            (1, "s := 2"),
+            (2, "l: (x, y) = (t^2, t)"),
+            (1, "b := 1"),
+            (2, "l: (x, y) = (1, 2) + t*[k, 1]"),
+        ],
+        &["l", "Avstand((0, 0), l)", "Løs(l; y)"],
+    ),
+    case(
+        Plane,
+        &["A := (1, 2)", "v := [1, 3]", "l: X = A + t*v", "Avstand((0, 0), l)"],
+        &[(2, "w := [1, 3]"), (1, "B := (1, 2)"), (2, "t := 2"), (1, "X := (1, 2)")],
+        &["Skjæring(l, y = 0)"],
+    ),
+    // Navnet er tatt av raden over, og blir ledig når den skrives om.
+    case(Plane, &["A := (1, 1)", "A: (2, 2)"], &[(1, "2 + 3")], &["A", "Avstand(A, (0, 0))"]),
+    case(
+        Plane,
+        &["c := (1, 1)", "c = Sirkel((0, 0), 2)"],
+        &[(1, "2 + 3")],
+        &["Areal(c)", "Skjæring(c, y = x)"],
+    ),
+    case(Plane, &["f(x) := x^2", "f = x + 1"], &[(1, "2 + 3")], &["f(2)"]),
+    case(
+        Plane,
+        &["l := (1, 1)", "l: {x = 1 + t, y = 2 + 3t}"],
+        &[(1, "2 + 3"), (1, "l := (0, 0)"), (1, "B := (1, 1)")],
+        &["Skjæring(l, y = 0)"],
+    ),
+    // En målt vinkel går eksakt inn i dreiningen også etter at punktene er skrevet om.
+    case(
+        Plane,
+        &["P := (0, 0)", "Q := (3, 0)", "S := (0, 4)", "α := Vinkel(P, Q, S)", "Roter(P, Q, α)"],
+        &[(3, "S := (0, k)")],
+        &["Roter(P, Q, 2*α)", "Skaler(Q, P, Avstand(P, S))"],
     ),
 ];
 
@@ -148,6 +232,94 @@ const FUNCTIONS_AND_NAMES: &[Case] = &[
 ];
 
 const IN_SPACE: &[Case] = &[
+    // Figurer med navn (D399): linjen, skjæringspunktet, skjæringslinjen, sirkelen og legemet.
+    case(
+        Space,
+        &[
+            "A := (1, 0, 0)",
+            "l := Linje(A, (0, 2, 0))",
+            "P := Skjæring(l, x = 0)",
+            "abs(P)",
+            "T := Pyramide((0, 0, 0), A, (0, 1, 0), (0, 0, 1))",
+            "m := Mangekant((0, 0, 0), A, (0, 1, 0))",
+        ],
+        &[
+            (1, "A := (3, 0, 1)"),
+            (1, "A := (0, 0, 0)"),
+            (1, "A := (1, k, 0)"),
+            (1, "A := (1/3, 0, 0)"),
+        ],
+        &["P", "Vektor(P, (0, 0, 0))", "Volum(T)", "Areal(m)"],
+    ),
+    case(
+        Space,
+        &[
+            "a := 1",
+            "k := Kule((0, 0, 0), 2)",
+            "c := Skjæring(k, z = a)",
+            "m := Skjæring(x + y + z = a, x - y = 0)",
+            "S := Sylinder((0, 0, 0), (0, 0, a), 1)",
+        ],
+        &[(1, "a := 5"), (1, "a := sqrt(2)"), (3, "c := Skjæring(k, x = 0)"), (1, "a := 0")],
+        &["Radius(c)", "Avstand((0, 0, 0), m)", "Volum(S)"],
+    ),
+    // Linjen er eksakt eller avrundet etter punktene den går gjennom.
+    case(
+        Space,
+        &["A := (1/3, 0, 0)", "l := Linje(A, (0, 1/7, 1))", "Linje(A, l)", "Skjæring(l, z = 1)"],
+        &[
+            (1, "A := (0.1, 0, 0)"),
+            (1, "A := (sqrt(2), 0, 0)"),
+            (1, "A := (0, 1/7, 1)"),
+            (1, "A := (k, 0, 0)"),
+            (2, "l := Skjæring(x + y + z = 1, x - y = 0)"),
+        ],
+        &["Avstand((0, 0, 0), l)", "Linje(A, (1, 1, 1))"],
+    ),
+    case(
+        Space,
+        &["m := (1, 1, 1)", "m: (x, y, z) = (1, 2, 3) + t*[1, 3, 1]"],
+        &[(1, "2 + 3")],
+        &["Skjæring(m, z = 5)"],
+    ),
+    // Parameterframstillinger (D402): navnene i dem, og en parameter som blir definert.
+    case(
+        Space,
+        &[
+            "A := (1, 2, 3)",
+            "l: X = A + t*[1, 3, 1]",
+            "m: {x = 1 + s, y = 2 - s, z = 3}",
+            "Skjæring(l, m)",
+            "Bytt(l; t = 2)",
+            "Avstand((0, 0, 0), l)",
+        ],
+        &[
+            (1, "A := (1/3, 2, 3)"),
+            (1, "t := 2"),
+            (1, "A := (0, 0, 0)"),
+            (1, "A := (k, 0, 0)"),
+            (2, "l: (x, y, z) = (1, 2, 3) + s*[1, 1, 0] + t*[0, 0, 1]"),
+            (2, "l: {x = 1 + r, y = r, z = 0.5}"),
+        ],
+        &["l", "Linje((0, 0, 0), l)", "Vinkel(l, z = 0)"],
+    ),
+    case(
+        Space,
+        &["u := [1, t, 2]", "u", "abs(u)"],
+        &[(1, "u := [1, 2, 2]"), (1, "u := Vektor((0, 0, 0), (1, 1, 1))")],
+        &["2u"],
+    ),
+    // Grunnflaten krysser seg selv, og får så et areal igjen.
+    case(
+        Space,
+        &[
+            "C := (2, 2, 0)",
+            "T := Pyramide((0, 0, 0), (2, 0, 0), C, (0, 2, 0), (0, 0, 3))",
+            "Volum(T)",
+        ],
+        &[(1, "C := (-1, 1, 0)"), (1, "C := (2, 2, 1)"), (1, "C := (3, 3, 0)")],
+        &["Overflate(T)", "Areal(Mangekant((0, 0, 0), C, (2, 0, 0), (0, 2, 0)))"],
+    ),
     case(
         Space,
         &["B := (2, 0, 0)", "K := Kule(B, 1)", "Avstand((0, 0, 0), B)", "Volum(K)"],

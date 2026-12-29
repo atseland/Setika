@@ -5,6 +5,7 @@ use super::figure_notes::left_as_written;
 use super::locals::Locals;
 use super::measure::{exact_form, from_decimals, measured};
 use super::object_rows::value_of;
+use super::parameter_line::ParameterLine;
 use super::reading::{UNKNOWNS, known_name};
 use super::row::Row;
 use super::run::Outcome;
@@ -49,6 +50,7 @@ pub(super) fn figure_error(code: &str, full: &Expr, c: &Construction) -> bool {
 pub(super) fn builds_figure(
     saved: &Row,
     full: &Expr,
+    line: Option<&ParameterLine>,
     outcome: &Outcome,
     c: &Construction,
     locals: &Locals,
@@ -62,9 +64,11 @@ pub(super) fn builds_figure(
         Some(error) if figure_error(&error.code, full, c) => {}
         _ if action => {}
         // Motoren ga bare kallet tilbake (`Skjæring(x^2, a*x)`, `GrafSkjæring(f, g, 9, -5, 5)`): det er
-        // ikke et svar. En linje skrevet som `P + t·v` står som skrevet ([`parameter_line_answer`]).
+        // ikke et svar. En linje skrevet som `P + t·v` står som skrevet ([`parameter_line_answer`]), og
+        // en vektor med en ukjent (`[1, t]`) er svaret sitt, som punktet `(1, t)`.
         None if left_as_written(outcome.result.as_ref(), full)
-            && !written_as_parameter_line(saved, outcome)
+            && full.assigned_value().unwrap_or(full).vector_items().is_none()
+            && !written_as_parameter_line(line, outcome)
             && match saved.object(c) {
                 Some(object) => !object.value.is_defined(),
                 None => !sliders.is_empty(),
@@ -257,6 +261,129 @@ fn shows_floats(xs: &[f64], text: &str) -> bool {
     items.len() == xs.len() && items.iter().zip(xs).all(|(e, x)| number(e) == Some(*x))
 }
 
+/// Er tallene `value` viser, punktet eller vektoren `o`, så raden kan stå uten `≈`? En vektor også når
+/// motoren har vist at tallene er vektoren mellom punkter skrevet med hele tall og brøker.
+fn shows_the_floats(c: &Construction, o: &setika_geo::GeoObject, value: &ValueDto) -> bool {
+    o.kind == ObjectKind::Vector && shows_exact_vector(c, o, value)
+        || coordinates(o).is_some_and(|xs| shows_floats(&xs, &value.text))
+            && !known_to_differ(c, o.id, &value.text)
+}
+
+/// Den eksakte formen til punktet `object` ([`exact_form`]) med gliderne satt inn. En koordinat er
+/// desimaltall bare når den selv er regnet fra desimaltall (D45): midtpunktet mellom (2, 2) og
+/// (-1, 0.5) har x = 1/2 og y = 1.25.
+fn exact_point(
+    c: &Construction,
+    object: &setika_geo::GeoObject,
+    cas: &SymbolicCas,
+) -> Option<Expr> {
+    let form = super::exact_input::exact_input(c, &exact_form(c, object.id)?)?;
+    let Expr::Tuple(parts) = &form else { return None };
+    let items = parts
+        .iter()
+        .map(|part| super::measure::in_written_form(part, cas.simplify(part)?))
+        .collect::<Option<Vec<_>>>()?;
+    let numbers = coordinates(object)?;
+    (items.len() == numbers.len() && items.iter().zip(numbers).all(|(e, x)| is_near(e, x)))
+        .then_some(Expr::Tuple(items))
+}
+
+/// Punktet eller vektoren fra en rad uten navn (`w/7`, `Vektor(A, B)`, `(1/7, 0, 0)`), regnet av
+/// motoren fra de eksakte navnene i den, som i raden selv. Regnet fra desimaltall er svaret
+/// desimaltall (D45); står koordinatene hver for seg, gjelder det hver av dem.
+fn exact_written(
+    c: &Construction,
+    object: &setika_geo::GeoObject,
+    cas: &SymbolicCas,
+) -> Option<Expr> {
+    let with_values = |e: &Expr| super::exact_input::exact_input(c, e);
+    let named = |id| Some(Expr::symbol(c.get(id)?.name.clone()));
+    let between = commands::norwegian(Op::Vector(commands::VectorOp::Position));
+    // Punktene i `Vektor(A, B)` hver for seg: hele kallet ville figuren målt med flyttall.
+    let vector = |ends: Vec<Expr>| {
+        let ends = ends.iter().map(with_values).collect::<Option<Vec<_>>>()?;
+        Some(super::measure::vector_between(Expr::call(between, ends)))
+    };
+    let form = match &object.definition {
+        Built::Expression(Expr::Call { name, args }) if name == between => vector(args.clone())?,
+        Built::Expression(written) => with_values(written)?,
+        Built::Inline(def) if def.tool() == "Vector" => match def.written() {
+            Expr::List(ends) => vector(ends.clone())?,
+            _ => return None,
+        },
+        Built::Vector { from, to } => vector(vec![named(*from)?, named(*to)?])?,
+        _ => return None,
+    };
+    let value = unrounded(&form, cas)?;
+    let (items, numbers) = (parts(&value)?, coordinates(object)?);
+    if items.len() != numbers.len() || !items.iter().zip(numbers).all(|(e, x)| is_near(e, x)) {
+        return None;
+    }
+    let written = parts(&form).filter(|written| written.len() == items.len());
+    let in_form = |(i, e): (usize, &Expr)| {
+        let from = written.map_or(&form, |written| &written[i]);
+        if setika_cas::has_decimal(from) { from_decimals(e) } else { e.clone() }
+    };
+    let items = items.iter().enumerate().map(in_form).collect();
+    Some(match value {
+        Expr::Tuple(_) => Expr::Tuple(items),
+        _ => Expr::vector(items),
+    })
+}
+
+/// Koordinatene i et tallpar, et tallsett eller en vektor.
+fn parts(e: &Expr) -> Option<&[Expr]> {
+    match e {
+        Expr::Tuple(items) => Some(items),
+        other => other.vector_items(),
+    }
+}
+
+/// Er uttrykket `e` tallet `x` i figuren, med plass til avrundingen i flyttallene?
+fn is_near(e: &Expr, x: f64) -> bool {
+    setika_expr::eval_f64(e, &setika_expr::EmptyEnv)
+        .is_ok_and(|v| (v - x).abs() <= 1e-9 * (1.0 + x.abs()))
+}
+
+/// Koordinatene til punktet eller vektoren `object` som uttrykk, og om de er tilnærmet: de eksakte når
+/// de finnes (regnet fra desimaltall er de desimaltall, D45), ellers tallene i figuren, tilnærmet når
+/// raden viser dem med `≈`. Et tilnærmet helt tall er et desimaltall: `|Z|` med Z ≈ [-1, 2] er 2.236
+/// og ikke `sqrt(5)`.
+fn coordinate_value(
+    c: &Construction,
+    object: &setika_geo::GeoObject,
+    cas: &SymbolicCas,
+) -> Option<(Expr, bool)> {
+    let exact = exact_point(c, object, cas)
+        .or_else(|| {
+            super::measure::plane_exact_value(c, object, cas)
+                .filter(|e| e.free_symbols().is_empty())
+        })
+        .or_else(|| exact_written(c, object, cas));
+    if let Some(exact) = exact {
+        return Some((exact, false));
+    }
+    // Avrundingsrester (`-3.67·10^-16` ved siden av `-9.425`) er null, som i punktet figuren viser.
+    let numbers = match *coordinates(object)? {
+        [x, y] => format::tidy_coordinates([x, y]).to_vec(),
+        [x, y, z] => format::tidy_coordinates([x, y, z]).to_vec(),
+        _ => return None,
+    };
+    let shown = crate::object::rounded_line_value(object)
+        .or_else(|| crate::object::decimal_value(object))
+        .is_none_or(|value| shows_the_floats(c, object, &value));
+    let number = |v: f64| match shown {
+        true => written(v),
+        false => setika_expr::Number::decimal(v).map(Expr::Number),
+    };
+    let items = numbers.into_iter().map(number).collect::<Option<Vec<_>>>()?;
+    let value = match object.kind {
+        ObjectKind::Vector | ObjectKind::Vector3 => Expr::vector(items),
+        _ => Expr::Tuple(items),
+    };
+    Some((value, !shown))
+}
+
 /// Er den eksakte formen til punktet et annet tallpar enn `text`? Flyttallet kan være tallet som
 /// vises, uten at svaret er det: midtpunktet mellom `(2.0, 0)` og `(0.0000000000000001, 0)` er ikke
 /// `(1, 0)` (D374, #183).
@@ -297,7 +424,8 @@ pub(super) fn defines_by_cases(full: &Expr, outcome: &Outcome) -> bool {
 
 /// Svaret til en figurrad. Raden står som den er skrevet og har ikke noe svar, bortsett fra en
 /// sirkel, et plan og en kule, som svarer med likningen sin, og et punkt eller en vektor, som
-/// svarer med verdien i figuren. Et mål uten eget objekt (`Avstand(Midtpunkt(A, B), O)`) svarer
+/// svarer med verdien i figuren. Linjen, sirkelen, mangekanten og legemet i rommet får linjen sin
+/// av `cas/names.rs` (D399). Et mål uten eget objekt (`Avstand(Midtpunkt(A, B), O)`) svarer
 /// med tallet konstruksjonen regner ut (E64 (3)). Et objekt figuren ikke kunne lage, viser motorens
 /// feil. `decimal`: raden viser desimaltall (regnet numerisk, eller dokumentet har desimalsvar).
 #[expect(clippy::too_many_arguments, reason = "raden, figuren, motoren og svarformen")]
@@ -380,8 +508,10 @@ pub(super) fn figure_outcome(
             outcome.approximate |= ran.approximate || approximate;
         }
     } else if let Some(o) = object.filter(|o| {
-        matches!(o.kind, ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Vector)
-            && o.value.is_defined()
+        matches!(
+            o.kind,
+            ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Vector | ObjectKind::Vector3
+        ) && o.value.is_defined()
     }) && let Some(value) = crate::object::decimal_value(o)
     {
         // Et punkt uten eksakt form er regnet ut med flyttall: `≈` når siffer faller bort når
@@ -391,13 +521,9 @@ pub(super) fn figure_outcome(
         // Punktet står med svarrundingen, som andre desimalsvar (D5, #87); de ti sifrene er for
         // Egenskaper.
         let value = crate::object::rounded_line_value(o).unwrap_or(value);
-        let sign = if o.kind == ObjectKind::Vector && shows_exact_vector(c, o, &value)
-            || coordinates(o).is_some_and(|xs| shows_floats(&xs, &value.text))
-                && !known_to_differ(c, o.id, &value.text)
-        {
-            ResultSign::Gives
-        } else {
-            ResultSign::Approx
+        let sign = match shows_the_floats(c, o, &value) {
+            true => ResultSign::Gives,
+            false => ResultSign::Approx,
         };
 
         outcome.lines = vec![result::line(sign, value.clone())];
@@ -509,7 +635,17 @@ pub(super) fn figure_outcome(
         && object.is_some_and(|o| !o.value.is_defined() && !c.is_pending(o.id))
         && !super::figure_notes::intersection_call(full)
     {
-        outcome.note = Some(setika_expr::msg!("cas.undefined"));
+        outcome.note = Some(super::corners::undefined_figure(full, c, definitions));
+    }
+    // En mangekant i rommet viser arealet sitt; finnes det ikke, sier raden hvorfor.
+    if outcome.error.is_none()
+        && outcome.note.is_none()
+        && let Some(points) = object.and_then(|o| match &o.value {
+            setika_geo::GeoValue::Space(setika_geo::SpaceValue::Polygon(points)) => Some(points),
+            _ => None,
+        })
+    {
+        outcome.note = setika_geo::corner_fault(points);
     }
     if object.is_none()
         && outcome.lines.is_empty()
@@ -574,9 +710,9 @@ fn figure_number(c: &Construction, e: &Expr) -> Option<f64> {
 /// Det navnet på figuren `object` står for i regningen (#176, D376 og D377):
 /// det raden som lager figuren, viser, og om det er tilnærmet. Et linjestykke og en bue er
 /// lengden sin, eksakt når den kan avgjøres (D53), ellers figurens flyttall med full presisjon og
-/// merket tilnærmet, så radene som bruker navnet, arver ≈. En sirkel og en linje er likningen.
-/// `None` for figurene uten ett tall eller én likning (mangekant, stråle): de kan ikke brukes i
-/// regning.
+/// merket tilnærmet, så radene som bruker navnet, arver ≈. En sirkel og en linje er likningen, og
+/// et punkt eller en vektor er koordinatene ([`coordinate_value`]). `None` for figurene uten ett
+/// tall eller én likning (mangekant, stråle, legeme): de kan ikke brukes i regning.
 pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Option<(Expr, bool)> {
     if !object.value.is_defined() {
         return None;
@@ -605,19 +741,7 @@ pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Op
         ObjectKind::Angle => {
             let radians = object.value.as_number()?;
             if let Some(exact) = exact_angle(c, object, &cas) {
-                let value = match c.degrees() {
-                    true => {
-                        let factor = Expr::binary(
-                            BinaryOp::Div,
-                            Expr::int(180),
-                            Expr::Constant(Constant::Pi),
-                        );
-                        let turned = Expr::binary(BinaryOp::Mul, exact, factor);
-                        setika_cas::simplify(&turned).unwrap_or(turned)
-                    }
-                    false => exact,
-                };
-                return Some((value, false));
+                return Some((angle_in_unit(c, exact), false));
             }
             let value = match c.degrees() {
                 true => setika_expr::Number::decimal(radians.to_degrees())?,
@@ -630,8 +754,38 @@ pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Op
         ObjectKind::Line => super::measure::exact_line(c, object, &cas)
             .map(|e| (e, false))
             .or_else(|| Some((measured_line(c, object)?, true))),
+        ObjectKind::Point | ObjectKind::Vector | ObjectKind::Point3 | ObjectKind::Vector3 => {
+            coordinate_value(c, object, &cas)
+        }
         _ => None,
     }
+}
+
+/// Vinkelen `radians` i vinkelmålet appen står i: et antall grader, eller radianer.
+pub(super) fn angle_in_unit(c: &Construction, radians: Expr) -> Expr {
+    if !c.degrees() {
+        return radians;
+    }
+    let factor = Expr::binary(BinaryOp::Div, Expr::int(180), Expr::Constant(Constant::Pi));
+    let turned = Expr::binary(BinaryOp::Mul, radians, factor);
+    setika_cas::simplify(&turned).unwrap_or(turned)
+}
+
+/// Målet `call` regnet ut av motoren, når svaret er et eksakt tall uten desimaler. Målingen er en
+/// del av svarlinja, ikke av radens utregning: merkene står som før.
+pub(super) fn exactly(call: &Expr, cas: &SymbolicCas) -> Option<Expr> {
+    unrounded(call, cas).filter(|e| !setika_cas::has_decimal(e))
+}
+
+/// Som [`exactly`], også når tallene er skrevet med desimaler, så lenge motoren ikke har rundet av.
+fn unrounded(call: &Expr, cas: &SymbolicCas) -> Option<Expr> {
+    let (approx, caveat) = (setika_cas::approximation(), setika_cas::caveat());
+    setika_cas::clear_approximation();
+    let answer = cas.evaluate(CasMode::Exact, call, &Definitions::new());
+    let exact = !setika_cas::was_approximated() && !setika_cas::caveat().searched;
+    setika_cas::set_approximation(approx);
+    setika_cas::set_caveat(caveat);
+    answer.ok().filter(|e| exact && e.free_symbols().is_empty())
 }
 
 /// Grensen figuren bruker for null når den viser en linje ([`crate::object::near_zero`]).
@@ -676,8 +830,9 @@ fn measured_line(c: &Construction, object: &setika_geo::GeoObject) -> Option<Exp
 }
 
 /// Står navnet `name` for en figur med en tilnærmet verdi ([`name_value`])? Da er en rad som
-/// regner med navnet, tilnærmet. En linje raden over har gitt videre (`from_row`) eller som er
-/// skrevet som likning, har sin egen definisjon, og ikke tallene fra figuren.
+/// regner med navnet, tilnærmet. En linje, et punkt eller en vektor raden over har gitt videre
+/// (`from_row`), er merket der. Et punkt med eksakt form står med den i radene
+/// ([`super::measure::exact_form`]), og en linje skrevet som likning har sin egen definisjon.
 pub(crate) fn name_is_approximate(c: &Construction, name: &str, from_row: bool) -> bool {
     c.find(name)
         .and_then(|id| c.get(id))
@@ -689,9 +844,13 @@ pub(crate) fn name_is_approximate(c: &Construction, name: &str, from_row: bool) 
                     | ObjectKind::Arc
                     | ObjectKind::Angle
                     | ObjectKind::Circle
-            ) || o.kind == ObjectKind::Line
-                && !from_row
-                && matches!(symbolic::lookup(c).binding(name), Some(symbolic::Binding::Unusable))
+            ) || !from_row
+                && (super::measure::is_point_or_vector(o.kind) && exact_form(c, o.id).is_none()
+                    || o.kind == ObjectKind::Line
+                        && matches!(
+                            symbolic::lookup(c).binding(name),
+                            Some(symbolic::Binding::Unusable)
+                        ))
         })
         .and_then(|o| name_value(c, o))
         .is_some_and(|(_, approximate)| approximate)
@@ -714,19 +873,8 @@ pub(crate) fn exact_length(
         };
         let exact_end = |id| exact_form(c, id).is_some_and(|e| !setika_cas::has_decimal(&e));
         (ends.into_iter().all(exact_end) && !super::measure::found_numerically(c, object.id))
-            .then(|| {
-                // Målingen er en del av svarlinja, ikke av radens utregning: merkene står som før.
-                let (approx, caveat) = (setika_cas::approximation(), setika_cas::caveat());
-                setika_cas::clear_approximation();
-                let length = measured_length(c, object);
-                let answer = cas.evaluate(CasMode::Exact, &length, &Definitions::new());
-                let exact = !setika_cas::was_approximated() && !setika_cas::caveat().searched;
-                setika_cas::set_approximation(approx);
-                setika_cas::set_caveat(caveat);
-                answer.ok().filter(|_| exact)
-            })
+            .then(|| exactly(&measured_length(c, object), cas))
             .flatten()
-            .filter(|e| !setika_cas::has_decimal(e))
     })
 }
 
@@ -751,15 +899,22 @@ pub(crate) fn exact_angle(
     if super::measure::found_numerically(c, object.id) {
         return None;
     }
+    // Et punkt uten egen form (`PunktPå(f, 2)`) står med den eksakte verdien radene under får.
+    let form = |id| {
+        exact_form(c, id).or_else(|| match name_value(c, c.get(id)?)? {
+            (value, false) => Some(value),
+            _ => None,
+        })
+    };
     // Et punkt som objekt, eller skrevet inn i kallet (`Vinkel((1, 0), A, (0, 1))`).
     let point = |e: &Expr| match e {
-        Expr::Symbol(name) => exact_form(c, c.find(name)?),
+        Expr::Symbol(name) => form(c.find(name)?),
         Expr::Tuple(_) if e.free_symbols().is_empty() => Some(e.clone()),
         _ => None,
     };
     let forms: Vec<Expr> = match &object.definition {
         Built::Angle { a, vertex, c: end } => {
-            [*a, *vertex, *end].into_iter().map(|id| exact_form(c, id)).collect::<Option<_>>()?
+            [*a, *vertex, *end].into_iter().map(form).collect::<Option<_>>()?
         }
         Built::Inline(inline) if inline.tool() == "Angle" => match object.definition.expr() {
             Some(Expr::List(args)) if args.len() == 3 => {
@@ -773,17 +928,7 @@ pub(crate) fn exact_angle(
         return None;
     }
     let call = Expr::call(commands::norwegian(Op::Measure(MeasureOp::Angle)), forms);
-    // Målingen er en del av svarlinja, ikke av radens utregning: merkene står som før.
-    let (approx, caveat) = (setika_cas::approximation(), setika_cas::caveat());
-    setika_cas::clear_approximation();
-    let answer = cas.evaluate(CasMode::Exact, &call, &Definitions::new());
-    let exact = !setika_cas::was_approximated() && !setika_cas::caveat().searched;
-    setika_cas::set_approximation(approx);
-    setika_cas::set_caveat(caveat);
-    let answer = answer.ok().filter(|e| exact && e.free_symbols().is_empty())?;
-    if setika_cas::has_decimal(&answer) {
-        return None;
-    }
+    let answer = exactly(&call, cas)?;
     // Et kall motoren ikke regnet ut, gir ikke noe tall her.
     let radians = object.value.as_number()?;
     let value = setika_expr::eval_f64(&answer, &setika_expr::EmptyEnv).ok()?;
@@ -1155,20 +1300,22 @@ pub(super) fn answered_by_cas(saved: &Row, full: &Expr, c: &Construction) -> boo
     matches!(value_of(full, name).unwrap_or(full), Expr::Call { name, .. } if drawn_by_cas(name))
 }
 
-/// E98: en linje skrevet som punkt pluss parameter ganger retning (`l: (1, 0, 0) + t*[1, a, 0]`)
-/// gjøres om til `Linje(…)` før den regnes (`rows/parse.rs`). Med bare tall lager figuren linjen, og
-/// raden viser den i formen eleven skrev (`cas/names.rs`). Med en ukjent i punktet eller retningen
-/// blir det ingen figur, og svaret ville stått som kallet: da vises `P + t·v` med parameteren eleven
-/// skrev. Det radene under regner med (`result`), er fortsatt linjen.
+/// E98, D402: en parameterframstilling (`l: (1, 0, 0) + t*[1, a, 0]`) gjøres om til `Linje(…)` før
+/// den regnes (`rows/parameter_line.rs`). Med bare tall lager figuren linjen, og raden viser den med
+/// parameteren (`cas/names.rs`). Med en ukjent i punktet eller retningen blir det ingen figur, og
+/// svaret ville stått som kallet: da vises `P + t·v` med parameteren eleven skrev. Det radene under
+/// regner med (`result`), er fortsatt linjen.
 pub(super) fn parameter_line_answer(
     saved: &Row,
+    line: Option<&ParameterLine>,
     mut outcome: Outcome,
     c: &Construction,
 ) -> Outcome {
     if outcome.error.is_some() || saved.object(c).is_some() {
         return outcome;
     }
-    let Some(form) = outcome.result.as_ref().and_then(|r| parameter_form(&saved.input, r)) else {
+    let Some(form) = line.zip(outcome.result.as_ref()).and_then(|(l, r)| parameter_form(l, r))
+    else {
         return outcome;
     };
     let sign = outcome.lines.first().map_or(ResultSign::Gives, |l| l.sign);
@@ -1179,43 +1326,32 @@ pub(super) fn parameter_line_answer(
     outcome
 }
 
-/// Er svaret en linje eleven skrev som `P + t·v`? Den står med det ukjente tallet, som skrevet.
-pub(super) fn written_as_parameter_line(saved: &Row, outcome: &Outcome) -> bool {
-    outcome.result.as_ref().is_some_and(|r| parameter_form(&saved.input, r).is_some())
+/// Er svaret en linje eleven skrev som parameterframstilling? Den står med det ukjente tallet, som
+/// skrevet.
+pub(super) fn written_as_parameter_line(line: Option<&ParameterLine>, outcome: &Outcome) -> bool {
+    line.zip(outcome.result.as_ref()).is_some_and(|(l, r)| parameter_form(l, r).is_some())
 }
 
-/// `P + t·v` for svaret `Linje(P, v)` (eller `l = Linje(P, v)`) når raden er skrevet som punkt
-/// pluss parameter ganger retning; `t` er parameteren eleven skrev. Teksten skrives som linjene i
-/// figuren (`render/space.rs`, `l = (1, 0, 0) + t·[1, 2, 0]`). `None` ellers, også når eleven skrev
-/// `Linje(…)` selv.
-fn parameter_form(input: &str, answer: &Expr) -> Option<ValueDto> {
+/// `P + t·v` for svaret `Linje(P, v)` (eller `l = Linje(P, v)`), med parameteren eleven skrev.
+/// Teksten skrives som linjene i figuren (`render/space.rs`, `l = (1, 0, 0) + t·[1, 2, 0]`).
+/// `None` ellers, også i planet, der linjen går gjennom to punkter.
+fn parameter_form(line: &ParameterLine, answer: &Expr) -> Option<ValueDto> {
     use setika_expr::BinaryOp::{Add, Mul};
     use setika_expr::commands::{Op, SpaceOp};
-    fn split(e: &Expr) -> Option<(Option<&str>, &Expr)> {
-        match e {
-            Expr::Assign { name, params: None, pieces } => match pieces.as_slice() {
-                [piece] if piece.condition.is_none() => Some((Some(name.as_str()), &piece.value)),
-                _ => None,
-            },
-            Expr::Assign { .. } => None,
-            other => Some((None, other)),
-        }
-    }
-    let written = setika_expr::parse(input).ok()?;
-    let (_, Expr::Binary { op: Add, lhs, rhs }) = split(&written)? else { return None };
-    let parameter = [lhs, rhs].into_iter().find_map(|side| match &**side {
-        Expr::Binary { op: Mul, lhs: a, rhs: b } => match (&**a, &**b) {
-            (Expr::Symbol(t), v) | (v, Expr::Symbol(t)) if v.vector_items().is_some() => Some(t),
-            _ => None,
+    let (name, call) = match answer {
+        Expr::Assign { name, params: None, pieces } => match pieces.as_slice() {
+            [piece] if piece.condition.is_none() => (Some(name), &piece.value),
+            _ => return None,
         },
-        _ => None,
-    })?;
-    let (name, Expr::Call { name: called, args }) = split(answer)? else { return None };
+        other => (None, other),
+    };
+    let Expr::Call { name: called, args } = call else { return None };
     let [point, direction] = args.as_slice() else { return None };
-    let line = commands::named(called).any(|r| r.op == Op::Space(SpaceOp::Line));
-    if !line || direction.vector_items().is_none() {
+    let line_call = commands::named(called).any(|r| r.op == Op::Space(SpaceOp::Line));
+    if !line_call || direction.vector_items().is_none() {
         return None;
     }
+    let parameter = &line.parameter;
     let step = Expr::binary(Mul, Expr::symbol(parameter.clone()), direction.clone());
     let form = Expr::binary(Add, point.clone(), step);
     let form = match name {
@@ -1234,35 +1370,30 @@ fn parameter_form(input: &str, answer: &Expr) -> Option<ValueDto> {
 mod tests {
     use super::*;
 
-    fn form(input: &str, answer: &str) -> Option<String> {
+    fn form(parameter: &str, answer: &str) -> Option<String> {
         let answer = setika_expr::parse(answer).expect("svaret kan leses");
-        parameter_form(input, &answer).map(|v| v.text)
+        let line =
+            ParameterLine { line: answer.clone(), parameter: parameter.to_owned(), equation: None };
+        parameter_form(&line, &answer).map(|v| v.text)
     }
 
     #[test]
     fn a_parameter_line_with_unknowns_is_shown_as_written() {
-        let written = "l: (1, 0, 0) + t*[1, a, 0]";
         assert_eq!(
-            form(written, "l = Linje((1, 0, 0), [1, a, 0])").as_deref(),
+            form("t", "l = Linje((1, 0, 0), [1, a, 0])").as_deref(),
             Some("l = (1, 0, 0) + t·[1, a, 0]")
         );
-        // Parameteren eleven skrev, også bak vektoren, og uten navn.
+        // Parameteren eleven skrev, og uten navn.
         assert_eq!(
-            form("(1, b, 0) + [1, 2, 0]*s", "Linje((1, b, 0), [1, 2, 0])").as_deref(),
+            form("s", "Linje((1, b, 0), [1, 2, 0])").as_deref(),
             Some("(1, b, 0) + s·[1, 2, 0]")
-        );
-        assert_eq!(
-            form("l := (a, 0, 1) + k*[1, 1, 1]", "l = Linje((a, 0, 1), [1, 1, 1])").as_deref(),
-            Some("l = (a, 0, 1) + k·[1, 1, 1]")
         );
     }
 
     #[test]
     fn other_rows_keep_their_answer() {
-        // `Linje(…)` skrevet av eleven står som skrevet.
-        assert_eq!(form("l: Linje((1, 0, 0), [1, a, 0])", "l = Linje((1, 0, 0), [1, a, 0])"), None);
-        // I planet er svaret en likning, og et punkt pluss en vektor er et punkt.
-        assert_eq!(form("l: (1, 0) + t*[1, a]", "l: y = a*x - a"), None);
-        assert_eq!(form("(1, 0, 0) + [1, a, 0]", "(2, a, 0)"), None);
+        // I planet er svaret en likning, eller linjen gjennom to punkter.
+        assert_eq!(form("t", "l: y = a*x - a"), None);
+        assert_eq!(form("t", "Linje((1, 0), (2, a))"), None);
     }
 }

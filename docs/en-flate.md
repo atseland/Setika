@@ -269,7 +269,9 @@ Orkestratorens valg:
   (`k + 1` gir `cas.notRelation`), i samme form i raden som lager den og i radene under. Er
   punktene skrevet med desimaltall, regnes likningen eksakt og vises med desimaltall (D45); en
   linje uten eksakt form (`exact_line` i `measure.rs`) er figurens tall, og raden og radene under
-  har ≈. En mangekant, stråle eller annen figur uten ett tall gir
+  har ≈. Et punkt eller en vektor er koordinatene, med samme regel: eksakt når de har en eksakt
+  form, ellers figurens tall med ≈, også når tallene er hele (`Roter(u, A, 90°)`). Svaret er det
+  samme uten navn i raden. En mangekant, stråle eller annen figur uten ett tall gir
   `fn.unusable`; appen velger aldri areal eller omkrets for eleven (D368), og `Areal(m)` står
   som før. `x(N)` der `N` står for alle løsningene (en periodisk funksjon), gir
   `cas.coordinateOfSolutions`, aldri punktet utsnittet valgte. Verdien kommer fra
@@ -394,7 +396,8 @@ Orkestratorens valg:
     2. **Brukerens valg:** `a = 3` på en rad etter `a = 5` (navnet er definert over) nektes:
        teksten blir stående, men raden gir ikke svar, definerer ingenting, tegnes ikke og har
        ikke lappen «Likning». Meldingen forklarer at et navn bare kan defineres ett sted, og at
-       eleven må bruke et annet navn (`cas.nameTaken`). Raden har to knapper: «Gå til rad n» og
+       eleven må bruke et annet navn (`cas.nameTaken`). `a: 3` og `l: (1, 2) + t*[1, 1]` nektes på
+       samme måte (agentens forslag). Raden har to knapper: «Gå til rad n» og
        «Sjekk i stedet om a = 3» (ordlyden er brukerens valg), som gjør raden om til `a == 3`.
     3. **Orkestratorens tolkning:** `=` svarer aldri sann/usann. Også rader som `2a = 10` med a
        definert over og `1/3 + 1/4 = 7/12` nektes, med meldingen
@@ -467,9 +470,14 @@ Orkestratorens valg:
   `cas.rowDeleted`. Det overlever lagring, angre og nye slettinger uten eget felt i filen. Enter på
   raden uten endring holder den slettet; skriver eleven raden om, er `$1` det eleven skrev nå.
   Låst av `deleted_rows.rs`.
-- **Kule og plan svarer med likningen (R3, orkestratorens valg 2026-12-09):** som en sirkel i
-  planet (`space::equation`). Agentens forslag: bare plan og kule; linjer og sirkler i rommet har
-  ingen likning på én linje og svarer uten likning. `≈` når tallene i likningen er avrundet.
+- **Figurer i rommet svarer med og uten navn (D399):** en kule og et plan svarer med likningen
+  (`space::equation`), en linje med `l = (1, 0, 0) + t·[-1, 2, 0]`, en sirkel med sentrum og
+  radius, en mangekant med arealet og et legeme med volumet. Raden med navn (`T := Pyramide(…)`)
+  viser det samme som raden uten, med elevens navn foran. `≈` når tallene er avrundet. Et
+  skjæringspunkt (`P := Skjæring(l, p)`) er et punkt radene under regner med. Agentens forslag:
+  linjen, sirkelen, mangekanten og legemet kan ikke stå i et regnestykke (`T + 1` gir
+  `fn.unusable`), som mangekanten i planet (D376); eleven skriver `Volum(T)`. Låst av
+  `tests/it/space_answers.rs`.
 - **«Fra figuren» (B1, agentens funn):** merket står for punkter et verktøy lager uten
   egen rad («Punkter»): `Avstand(A, B)` etter sirkelverktøyet. Testen bruker det tilfellet.
   At merket sjelden ses (E40 (2)), følger av at hvert objekt har en rad: et navn en rad viser, er

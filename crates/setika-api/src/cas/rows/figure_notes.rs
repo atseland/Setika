@@ -373,15 +373,17 @@ pub(super) fn is_derivative(name: &str, c: &Construction) -> bool {
 }
 
 /// Navnet som mangler når motoren ga konstruksjonen tilbake uregnet (`Skjæring(f, g)` med
-/// `g(x) = a*x` og ingen `a`).
+/// `g(x) = a*x` og ingen `a`). Vektoren `[1, a]` er svaret sitt, som punktet `(1, a)`.
 pub(super) fn unknown_in_echo(
     full: &Expr,
     outcome: &super::run::Outcome,
     known: &dyn Fn(&str) -> bool,
 ) -> Option<String> {
     let result = outcome.result.as_ref()?;
-    let Expr::Call { name, .. } = full.assigned_value().unwrap_or(full) else { return None };
-    let builds = commands::named(name).any(|r| matches!(r.op, Op::Construction { .. }));
+    let value = full.assigned_value().unwrap_or(full);
+    let Expr::Call { name, .. } = value else { return None };
+    let builds = value.vector_items().is_none()
+        && commands::named(name).any(|r| matches!(r.op, Op::Construction { .. }));
     if outcome.error.is_some() || !builds || !left_as_written(Some(result), full) {
         return None;
     }

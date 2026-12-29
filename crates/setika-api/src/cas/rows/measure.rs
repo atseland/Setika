@@ -20,130 +20,6 @@ pub(crate) fn measured(expr: &Expr, c: &Construction, definitions: &Definitions)
     measured_from(expr, c, definitions, &RefCell::default())
 }
 
-/// Navn oppløst til tall for kontrollen av mangekanter: enkle definisjoner (`t = 4`) og tall i
-/// konstruksjonen (glidere).
-struct CornerEnv<'a> {
-    c: &'a Construction,
-    definitions: &'a Definitions,
-    depth: u8,
-}
-
-impl setika_expr::Env for CornerEnv<'_> {
-    fn var(&self, name: &str) -> Option<f64> {
-        if let Some(d) = self.definitions.get(name) {
-            let plain = d.params.is_none() && d.sequence.is_none() && d.pieces.len() == 1;
-            let deeper = CornerEnv { depth: self.depth.checked_sub(1)?, ..*self };
-            return plain.then(|| setika_expr::eval_f64(&d.pieces[0].value, &deeper).ok())?;
-        }
-        self.c.find(name).and_then(|id| self.c.value(id)).and_then(setika_geo::GeoValue::as_number)
-    }
-
-    /// Funksjonskall i et hjørne (`(f(2), 3)`), så en kryssende mangekant ikke slipper unna
-    /// kontrollen (E22): en definisjon med én parameter, med biten der argumentet ligger, eller
-    /// en funksjon i konstruksjonen.
-    fn call(&self, name: &str, args: &[f64]) -> Option<f64> {
-        if let Some(d) = self.definitions.get(name) {
-            let ([param], [x], None) = (d.params.as_deref()?, args, &d.sequence) else {
-                return None;
-            };
-            let deeper = CornerEnv { depth: self.depth.checked_sub(1)?, ..*self };
-            let at = setika_expr::BindVar { name: param, value: *x, parent: &deeper };
-            let piece = setika_expr::pieces::index_at(&d.pieces, param, *x, &at)?;
-            return setika_expr::eval_f64(&d.pieces[piece].value, &at).ok();
-        }
-        self.c.find(name).and_then(|id| self.c.eval_function(id, args))
-    }
-}
-
-/// Hjørnet slik det ligger nå: et punkt i konstruksjonen, et navn definert som punkt, eller
-/// `(x, y)` der navnene i uttrykkene er oppløst.
-fn corner_point(
-    corner: &Expr,
-    c: &Construction,
-    definitions: &Definitions,
-    depth: u8,
-) -> Option<setika_geo::geom::Point2> {
-    let env = CornerEnv { c, definitions, depth };
-    match corner {
-        Expr::Call { args, .. } if corner.vector_items().is_some() => {
-            corner_point(&args[0], c, definitions, depth)
-        }
-        Expr::Tuple(xy) if xy.len() == 2 => {
-            let at = |e| setika_expr::eval_f64(e, &env).ok();
-            Some(setika_geo::geom::Point2::new(at(&xy[0])?, at(&xy[1])?))
-        }
-        Expr::Symbol(name) => {
-            if let Some(point) =
-                c.find(name).and_then(|id| c.value(id)).and_then(setika_geo::GeoValue::as_point)
-            {
-                return Some(point);
-            }
-            let d = definitions.get(name)?;
-            let plain = d.params.is_none() && d.sequence.is_none() && d.pieces.len() == 1;
-            let depth = depth.checked_sub(1)?;
-            plain.then(|| corner_point(&d.pieces[0].value, c, definitions, depth))?
-        }
-        // Punktregning (`(2,1)+(2,2)`, `2*(2,1.5)`), så et beregnet hjørne ikke slipper unna
-        // kontrollen (L3-G-2).
-        Expr::Binary { op, lhs, rhs } => {
-            let point = |e| corner_point(e, c, definitions, depth);
-            let number = |e| setika_expr::eval_f64(e, &env).ok();
-            let scaled = |p: setika_geo::geom::Point2, k: f64| {
-                setika_geo::geom::Point2::new(p.x * k, p.y * k)
-            };
-            use setika_expr::BinaryOp;
-            match op {
-                BinaryOp::Add => Some(point(lhs)? + point(rhs)?),
-                BinaryOp::Sub => Some(point(lhs)? - point(rhs)?),
-                BinaryOp::Mul => match (point(lhs), point(rhs)) {
-                    (Some(p), None) => Some(scaled(p, number(rhs)?)),
-                    (None, Some(p)) => Some(scaled(p, number(lhs)?)),
-                    _ => None,
-                },
-                BinaryOp::Div => Some(scaled(point(lhs)?, 1.0 / number(rhs)?)),
-                _ => None,
-            }
-        }
-        Expr::Unary { op: setika_expr::UnaryOp::Neg, expr } => {
-            let p = corner_point(expr, c, definitions, depth)?;
-            Some(setika_geo::geom::Point2::new(-p.x, -p.y))
-        }
-        _ => None,
-    }
-}
-
-/// Spør uttrykket etter arealet av en mangekant som krysser seg selv (L3-G-4)? Arealet er da ikke
-/// entydig, og raden sier fra i stedet for å vise et tall som ser riktig ut. Hjørner skrevet med
-/// navn (glidere og definisjoner) er oppløst før kontrollen.
-pub(super) fn asks_area_of_crossing_polygon(
-    expr: &Expr,
-    c: &Construction,
-    definitions: &Definitions,
-) -> bool {
-    let crossing = |arg: &Expr| match arg {
-        Expr::Symbol(name) => c
-            .find(name)
-            .and_then(|id| c.value(id))
-            .and_then(setika_geo::GeoValue::as_polygon)
-            .is_some_and(setika_geo::geom::crosses_itself),
-        // Mangekanten skrevet rett inn.
-        Expr::Call { args: corners, .. } => {
-            let points: Option<Vec<setika_geo::geom::Point2>> =
-                corners.iter().map(|corner| corner_point(corner, c, definitions, 8)).collect();
-            points.is_some_and(|p| setika_geo::geom::crosses_itself(&p))
-        }
-        _ => false,
-    };
-    let is_area =
-        |name: &str| commands::named(name).any(|row| row.op == Op::Measure(MeasureOp::Area));
-    match expr {
-        Expr::Call { name, args } if is_area(name) && args.len() == 1 && crossing(&args[0]) => true,
-        other => {
-            other.children().into_iter().any(|e| asks_area_of_crossing_polygon(e, c, definitions))
-        }
-    }
-}
-
 /// Som [`measured`], og navnene på objektene som ble målt, legges i `used`.
 pub(super) fn measured_from(
     expr: &Expr,
@@ -172,10 +48,18 @@ pub(super) fn measured_from(
         let object = |a: &Expr| matches!(a, Expr::Symbol(s) if c.find(s).is_some() && !for_solutions(s, c, definitions));
         // Avstanden fra et punkt til en sirkel skrevet rett inn regnes her (E64 (6)).
         let distance = commands::named(name).any(|r| r.op == Op::Measure(MeasureOp::Distance));
-        // En linje eller sirkel i planet blant argumentene: et punkt skrevet som tallpar måles mot den.
+        // En linje, et linjestykke eller en sirkel i planet blant argumentene: et punkt skrevet som
+        // tallpar måles mot den.
         let plane = args.iter().any(|a| {
             matches!(a, Expr::Symbol(s) if c.find(s).and_then(|id| c.get(id)).is_some_and(|o| {
-                matches!(o.kind, ObjectKind::Line | ObjectKind::Circle | ObjectKind::Conic)
+                matches!(
+                    o.kind,
+                    ObjectKind::Line
+                        | ObjectKind::Segment
+                        | ObjectKind::Ray
+                        | ObjectKind::Circle
+                        | ObjectKind::Conic
+                )
             }))
         });
         // Linjer, plan og kuler skrevet rett inn i målet (`Avstand(A, Plan(z = 1))`) måles
@@ -229,7 +113,7 @@ fn measured_value(
 ) -> Option<Expr> {
     let Some(exact) = exact_measure(name, args, c) else {
         let call = Expr::call(name, args.to_vec());
-        return symbolic::number(c.eval(&call).ok()?).ok();
+        return Some(kept_decimals(name, args, c, symbolic::number(c.eval(&call).ok()?).ok()?));
     };
     // Koordinatene ble hentet etter at selve CAS-raden ble gjort om til radianer.
     let exact = if c.degrees() { angles::radian_form(&exact) } else { exact };
@@ -253,6 +137,12 @@ fn measured_value(
         }
         _ => Some(measured_from(&expanded, c, definitions, used)),
     }
+}
+
+/// Et punkt eller en vektor, i planet eller rommet.
+pub(crate) fn is_point_or_vector(kind: ObjectKind) -> bool {
+    use ObjectKind::{Point, Point3, Vector, Vector3};
+    matches!(kind, Point | Vector | Point3 | Vector3)
 }
 
 fn names_object(c: &Construction) -> impl Fn(&Expr) -> bool + '_ {
@@ -473,18 +363,23 @@ pub(super) fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
 /// Definisjonen radene under ser for et objekt en rad eier uten å gi det videre: punktene fra en
 /// rad som lager flere punkter (`Skjæring(k, y = x)` gir `A` og `B`). Et punkt med eksakt form
 /// ([`exact_form`]) står med den, som punktet fra `P = Skjæring(k, y = x, 2)`; figurens flyttall
-/// ville gjort `x(A)` og `A` til desimalsvar med ≈ (#7). Ellers definisjonen i figuren.
+/// ville gjort `x(A)` og `A` til desimalsvar med ≈ (#7). Et punkt i rommet står med den eksakte
+/// formen raden viser ([`super::name_value`]). Ellers definisjonen i figuren.
 pub(crate) fn owned_definition(
     c: &Construction,
     name: &str,
     figure: &Definitions,
 ) -> Option<Definition> {
     let in_figure = figure.get(name)?;
-    let exact = c
-        .find(name)
-        .filter(|id| c.get(*id).is_some_and(|o| o.kind == ObjectKind::Point))
-        .and_then(|id| exact_form(c, id))
-        .filter(|e| matches!(e, Expr::Tuple(items) if items.len() == 2));
+    let object = c.find(name).and_then(|id| c.get(id));
+    let exact = object
+        .filter(|o| o.kind == ObjectKind::Point)
+        .and_then(|o| exact_form(c, o.id))
+        .filter(|e| matches!(e, Expr::Tuple(items) if items.len() == 2))
+        .or_else(|| {
+            let o = object.filter(|o| o.kind == ObjectKind::Point3)?;
+            super::name_value(c, o).and_then(|(point, approximate)| (!approximate).then_some(point))
+        });
     Some(match exact {
         Some(point) => Definition::plain(None, point),
         None => in_figure.clone(),
@@ -518,21 +413,38 @@ pub(crate) fn found_numerically(c: &Construction, id: ObjectId) -> bool {
 /// Bygger objektet på et uttrykk eleven skrev med desimaltall (`p(x) = 0.5x + 1`)? Da er et svar
 /// med ≈ tilnærmet fordi tallene er det (D45), ikke fordi det bare finnes som desimaltall (#63).
 pub(crate) fn built_on_decimals(c: &Construction, id: ObjectId) -> bool {
+    rests_on(c, id, &expression_with_decimals)
+}
+
+/// Er `id`, eller noe det bygger på, slik `test` sier?
+fn rests_on(c: &Construction, id: ObjectId, test: &dyn Fn(&setika_geo::GeoObject) -> bool) -> bool {
     let mut seen = std::collections::HashSet::new();
     let mut todo = vec![id];
     while let Some(next) = todo.pop() {
         let Some(object) = c.get(next).filter(|_| seen.insert(next)) else { continue };
-        // Også en linje skrevet rett inn i kallet: `Skjæring(y = 0.5x + 1, y = 3 - 0.25x)`.
-        let written = match &object.definition {
-            Built::Inline(def) => Some(def.written()),
-            other => other.expr(),
-        };
-        if written.is_some_and(setika_cas::has_decimal) {
+        if test(object) {
             return true;
         }
         todo.extend_from_slice(object.parents());
     }
     false
+}
+
+/// Er objektet definert med et uttrykk med desimaltall?
+fn expression_with_decimals(object: &setika_geo::GeoObject) -> bool {
+    match &object.definition {
+        // Også en linje skrevet rett inn i kallet: `Skjæring(y = 0.5x + 1, y = 3 - 0.25x)`.
+        Built::Inline(def) => setika_cas::has_decimal(def.written()),
+        other => other.expr().is_some_and(setika_cas::has_decimal),
+    }
+}
+
+/// Som [`expression_with_decimals`], også for et fritt punkt, som har koordinatene som tall.
+fn written_with_decimals(object: &setika_geo::GeoObject) -> bool {
+    match &object.definition {
+        Built::FreePoint { x, y } => [x, y].iter().any(|v| v.fract() != 0.0),
+        _ => expression_with_decimals(object),
+    }
 }
 
 /// Hvor mange konstruerte punkter på rad [`exact_form`] går gjennom. Grensen verner stakken; hvert
@@ -766,7 +678,7 @@ fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> 
         Built::PointAtDistance { from, length, angle } if *angle == 0.0 => {
             let Expr::Tuple(start) = exact_form(c, *from)? else { return None };
             let [x, y] = start.as_slice() else { return None };
-            let length = symbolic::expand(length, &symbolic::lookup(c)).ok()?;
+            let length = super::exact_input::exact_input(c, length)?;
             let x = Expr::binary(setika_expr::BinaryOp::Add, x.clone(), length);
             Some(Expr::Tuple(vec![x, y.clone()]))
         }
@@ -1042,29 +954,9 @@ pub(crate) fn space_circle_exact(
         (None, Some(s)) => (s, a),
         _ => return None,
     };
-    let equation = match &plane {
-        Expr::Call { name, args }
-            if commands::named(name).any(|r| r.op == Op::Space(SpaceOp::Plane)) =>
-        {
-            match args.as_slice() {
-                [e @ Expr::Equation { .. }] => e.clone(),
-                _ => return None,
-            }
-        }
-        e @ Expr::Equation { .. } => e.clone(),
-        _ => return None,
-    };
-    let Expr::Equation { lhs, rhs } = &equation else { return None };
+    let (f, normal) = plane_function(&plane)?;
     let Expr::Tuple(m) = &center else { return None };
     let bin = |op, x: Expr, y: Expr| Expr::binary(op, x, y);
-    let f = bin(Sub, (**lhs).clone(), (**rhs).clone());
-    let normal: Vec<Expr> = ["x", "y", "z"]
-        .iter()
-        .map(|v| setika_cas::derivative(&f, v, 1).ok())
-        .collect::<Option<_>>()?;
-    if normal.iter().any(|n| !n.free_symbols().is_empty()) {
-        return None;
-    }
     let at_center = rewrite(&f, &|node| match node {
         Expr::Symbol(s) => ["x", "y", "z"].iter().position(|v| v == s).map(|i| m[i].clone()),
         _ => None,
@@ -1259,7 +1151,7 @@ pub(super) fn space_form(c: &Construction, arg: &Expr, depth: u8) -> Option<Expr
 }
 
 /// `Vektor(P, Q)` mellom to skrevne punkter som vektoren med koordinatene sine.
-fn vector_between(form: Expr) -> Expr {
+pub(super) fn vector_between(form: Expr) -> Expr {
     use setika_expr::commands::{Op, VectorOp};
     match &form {
         Expr::Call { name, args }
@@ -1345,6 +1237,29 @@ pub(super) fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Opti
 fn written_sphere(arg: &Expr) -> bool {
     matches!(arg, Expr::Call { name, .. }
         if commands::named(name).any(|r| r.op == Op::Space(SpaceOp::Sphere)))
+}
+
+/// Planet skrevet som likning eller `Plan(likning)`: venstre side minus høyre, og normalen. `None`
+/// når det ikke er et plan.
+pub(super) fn plane_function(plane: &Expr) -> Option<(Expr, Vec<Expr>)> {
+    let equation = match plane {
+        Expr::Call { name, args }
+            if commands::named(name).any(|r| r.op == Op::Space(SpaceOp::Plane)) =>
+        {
+            match args.as_slice() {
+                [e] => e,
+                _ => return None,
+            }
+        }
+        e => e,
+    };
+    let Expr::Equation { lhs, rhs } = equation else { return None };
+    let f = Expr::binary(setika_expr::BinaryOp::Sub, (**lhs).clone(), (**rhs).clone());
+    let normal = ["x", "y", "z"]
+        .iter()
+        .map(|v| setika_cas::derivative(&f, v, 1).ok().filter(|n| n.free_symbols().is_empty()))
+        .collect::<Option<_>>()?;
+    Some((f, normal))
 }
 
 /// Sentrum og radius til en kule i rommet, skrevet som `Kule(M, r)` eller som likning i `x`, `y`
@@ -1447,6 +1362,29 @@ fn point_to_circle(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> 
 /// `Avstand(A, B)`, `Areal(T)` og `Omkrets(T)` skrevet med [`exact_form`], så motoren regner dem
 /// eksakt. `None` for andre målinger og objekter som ikke er skrevet inn hele veien.
 pub(super) fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
+    Some(kept_decimals(name, args, c, measure_form(name, args, c)?))
+}
+
+/// Målet `form` av `args`. Er noe av det skrevet med desimaltall, er tallene i formen desimaltall
+/// også når de er regnet ferdig (`Avstand(A, l)` med `A = (0, 1.5)`), så svaret får desimaler
+/// (D45). En koordinat av et konstruert punkt følger tallene den er regnet av (`x(M)`).
+fn kept_decimals(name: &str, args: &[Expr], c: &Construction, form: Expr) -> Expr {
+    let coordinate = matches!(name, "x" | "y" | "z");
+    let on_decimals = |id| match coordinate {
+        true => c.get(id).is_some_and(written_with_decimals),
+        false => rests_on(c, id, &written_with_decimals),
+    };
+    let decimals = |a: &Expr| {
+        setika_cas::has_decimal(a)
+            || a.free_symbols().iter().filter_map(|n| c.find(n)).any(on_decimals)
+    };
+    match !setika_cas::has_decimal(&form) && args.iter().any(decimals) {
+        true => from_decimals(&form),
+        false => form,
+    }
+}
+
+fn measure_form(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
     let is = |op: MeasureOp| commands::named(name).any(|row| row.op == Op::Measure(op));
     // `x(D)`: koordinaten i punktets eksakte form, ikke flyttallet i figuren (#52). En koordinat
     // med navn (en glider, en celle som `A1`) står med tallet i figuren som før.

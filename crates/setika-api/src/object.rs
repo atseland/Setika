@@ -202,17 +202,23 @@ pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
     }
 }
 
-/// Desimallikningen til en linje, et punkt eller en vinkel, slik et CAS-svar viser det: med
-/// svarrundingen, som andre ≈-svar (E145, #87, #8 (d)). [`decimal_value`] har ti gjeldende siffer for Egenskaper.
-/// `None` for andre objekter.
+/// Desimallikningen til en linje, et punkt, en vektor, en vinkel eller en sirkel i rommet, slik et
+/// CAS-svar viser den: med svarrundingen, som andre ≈-svar (E145, #87, #8 (d)). [`decimal_value`]
+/// har ti gjeldende siffer for Egenskaper. `None` for andre objekter.
 pub(crate) fn rounded_line_value(object: &GeoObject) -> Option<ValueDto> {
     use setika_geo::SpaceValue;
     matches!(
         object.value,
         GeoValue::Line(_)
             | GeoValue::Point(_)
+            | GeoValue::Vector { .. }
             | GeoValue::Angle(_)
-            | GeoValue::Space(SpaceValue::Point(_))
+            | GeoValue::Space(
+                SpaceValue::Point(_)
+                    | SpaceValue::Vector { .. }
+                    | SpaceValue::Line(_)
+                    | SpaceValue::Circle(_)
+            )
     )
     .then(|| value_dto(object))
     .flatten()
@@ -393,9 +399,10 @@ pub(crate) fn dto_with(
             (None, None)
         }
         // Standardformen er den eksakte visningen.
-        // Sirkelen der et skrevet plan skjærer en skrevet kule (E61 (2)).
-        None if object.kind == Kind::Circle3
-            && let Some(exact) = crate::render::space::exact_circle_text(c, object) =>
+        // Sirkelen der et skrevet plan skjærer en skrevet kule (E61 (2)), og en linje i rommet
+        // gjennom punkter med eksakt form.
+        None if matches!(object.kind, Kind::Circle3 | Kind::Line3)
+            && let Some(exact) = crate::render::space::exact_text(c, object, cas) =>
         {
             (Some(exact), decimal_value(object))
         }

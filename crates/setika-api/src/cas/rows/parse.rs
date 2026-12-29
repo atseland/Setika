@@ -2,6 +2,7 @@
 //! Eier ikke avgjørelsen definisjon eller likning (`reading`).
 
 use super::locals::Locals;
+use super::parameter_line::{self, ParameterLine, Reading};
 use super::reading::interpret;
 use super::references::{PLACEHOLDER, placeholders, written_position};
 use super::row::{Row, RowError};
@@ -74,6 +75,10 @@ pub(super) struct Read {
     /// Raden slik eleven skrev den, når den er skrevet om før regningen: en parameterlinje
     /// (`l: (1, 0, 0) + t*[1, a, 0]`) regnes som `Linje(…)`, men vises som skrevet (E98).
     pub written: Option<Expr>,
+    /// Linjen, når raden er en parameterframstilling.
+    pub parameter: Option<Box<ParameterLine>>,
+    /// Det raden ikke er, når parameteren i en parameterframstilling er definert fra før.
+    pub note: Option<Message>,
 }
 
 pub(super) fn parse_row_read(
@@ -126,6 +131,13 @@ pub(super) fn parse_row_read(
         {
             return RowError::whole(text, msg!("cellRange", range = range));
         }
+        if refs.is_empty()
+            && message.is("parse.unexpected")
+            && text[span.start..].starts_with(',')
+            && let Some(message) = parameter_line::with_commas(text, c, locals)
+        {
+            return RowError::whole(text, message);
+        }
         // Posisjonene gjelder teksten med plassholdere; regn dem tilbake til det eleven skrev.
         let span = if refs.is_empty() {
             span
@@ -147,13 +159,19 @@ pub(super) fn parse_row_read(
     if let Some(hidden) = c.hidden_name_in(&expr) {
         return Err(RowError::whole(text, msg!("unknownName", name = hidden)));
     }
-    let (expr, written) = match parameter_line(&expr, c, locals).or_else(|| line_function(&expr, c))
-    {
+    let (parameter, note) = match parameter_line::read(&expr, text, saved.mode, c, locals) {
+        Some(Reading::Line(line)) => (Some(line), None),
+        Some(Reading::Point(note)) => (None, Some(note)),
+        Some(Reading::Refused(message)) => return Err(RowError::whole(text, message)),
+        None => (None, None),
+    };
+    let line = parameter.as_ref().map(|p| p.line.clone()).or_else(|| line_function(&expr, c));
+    let (expr, written) = match line {
         Some(line) => (line, Some(expr)),
         None => (expr, None),
     };
     let (expr, choice) = interpret(saved, expr, c, locals);
-    Ok(Read { expr, refs, choice, written })
+    Ok(Read { expr, refs, choice, written, parameter, note })
 }
 
 /// Har definisjonen `f($1) := …` et svar fra en rad over der parameteren skal stå?
@@ -243,80 +261,6 @@ fn vertical_line_equation(expr: &Expr) -> Option<&str> {
     };
     (x == "x" && piece.condition.is_none() && !other.mentions("x") && !other.mentions("y"))
         .then_some(name.as_str())
-}
-
-/// `l: (1, -2, 3) + t*[2, 0, 1]` i rommet (og `(1, 2) + t*[1, 1]` i planet) er linjen gjennom punktet med retningen, så den lages
-/// som `Linje((1, -2, 3), [2, 0, 1])` og kan tegnes og brukes i skjæring, avstand og vinkel.
-/// Uten navn (`(1, -2, 3) + t*[2, 0, 1]`) blir raden linjen alene, og linjen får et automatisk
-/// navn som alle andre rader uten navn som viser noe (`cas/names.rs`).
-/// Punktet og retningen kan også være navn på et punkt og en vektor i rommet. `None` for alt
-/// annet: en funksjon `r(t) := …` av parameteren, en parameter som er definert fra før, og et
-/// punkt pluss en vektor uten parameter, som er et punkt.
-fn parameter_line(expr: &Expr, c: &Construction, locals: &Locals) -> Option<Expr> {
-    use setika_expr::BinaryOp;
-    use setika_expr::commands::{Op, SpaceOp, norwegian};
-    use setika_geo::{Dimension, ObjectKind};
-    // I planet gjelder det samme med to koordinater (`(1, 2) + t*[1, 1]`, E61 (8)).
-    let (size, point_kind, vector_kind) = match c.dimension() {
-        Dimension::Space => (3, ObjectKind::Point3, ObjectKind::Vector3),
-        _ => (2, ObjectKind::Point, ObjectKind::Vector),
-    };
-    let (name, value) = match expr {
-        Expr::Assign { name, params: None, pieces } => match pieces.as_slice() {
-            [piece] if piece.condition.is_none() => (Some(name), &piece.value),
-            _ => return None,
-        },
-        Expr::Assign { .. } => return None,
-        other => (None, other),
-    };
-    let object_of = |e: &Expr, kind: ObjectKind| matches!(e, Expr::Symbol(s) if c.find(s).and_then(|id| c.get(id)).is_some_and(|o| o.kind == kind));
-    let point =
-        |e: &Expr| matches!(e, Expr::Tuple(v) if v.len() == size) || object_of(e, point_kind);
-    let vector =
-        |e: &Expr| e.vector_items().is_some_and(|i| i.len() == size) || object_of(e, vector_kind);
-    let Expr::Binary { op: BinaryOp::Add, lhs, rhs } = value else { return None };
-    let (base, step) = if point(lhs) { (&**lhs, &**rhs) } else { (&**rhs, &**lhs) };
-    if !point(base) {
-        return None;
-    }
-    // `t*[v]` eller `[v]*t`.
-    let Expr::Binary { op: BinaryOp::Mul, lhs: a, rhs: b } = step else { return None };
-    let (parameter, direction) = match (&**a, &**b) {
-        (Expr::Symbol(t), v) | (v, Expr::Symbol(t)) if vector(v) => (t, v),
-        _ => return None,
-    };
-    if c.find(parameter).is_some()
-        || locals.context.is_variable(parameter)
-        || locals.context.is_function(parameter)
-        || base.mentions(parameter)
-        || direction.mentions(parameter)
-    {
-        return None;
-    }
-    // Planets linjeobjekt går gjennom to punkter, så retningen blir punktet `P + v`.
-    let through = match size {
-        3 => direction.clone(),
-        _ => {
-            let sum = Expr::binary(BinaryOp::Add, base.clone(), direction.clone());
-            match (base, direction.vector_items()) {
-                (Expr::Tuple(p), Some(v)) => Expr::Tuple(
-                    p.iter()
-                        .zip(v)
-                        .map(|(a, b)| {
-                            let s = Expr::binary(BinaryOp::Add, a.clone(), b.clone());
-                            setika_cas::simplify(&s).unwrap_or(s)
-                        })
-                        .collect(),
-                ),
-                _ => sum,
-            }
-        }
-    };
-    let line = Expr::call(norwegian(Op::Space(SpaceOp::Line)), vec![base.clone(), through]);
-    Some(match name {
-        Some(name) => Expr::assign(name.clone(), None, line),
-        None => line,
-    })
 }
 
 /// `l(x) := Linje(A, B)`, `Parallell(g, P)` og `Vinkelrett(g, P)` i planet er funksjonen som
@@ -613,9 +557,10 @@ fn scalar_in_xy(e: &Expr) -> bool {
 }
 
 /// Hele inndataen skrevet om etter forslaget i feilen, for rett-knappen: `x(…)` som `x*(…)` (G4),
-/// flaten fra `parse.coordinateName` (D367), eller `Løs` med de ukjente etter semikolon (#54). Bare
-/// kallet byttes; resten står slik eleven skrev det. `None` når feilen er en annen, eller kallet ikke
-/// finnes i teksten slik motoren leste det.
+/// flaten fra `parse.coordinateName` (D367), parameterframstillingen med klammer eller som
+/// vektorfunksjon (D402), eller `Løs` med de ukjente etter semikolon (#54). Bare kallet byttes;
+/// resten står slik eleven skrev det. `None` når feilen er en annen, eller kallet ikke finnes i
+/// teksten slik motoren leste det.
 pub(crate) fn correction(input: &str, error: &crate::ErrorDto) -> Option<String> {
     let text = |param: &str| match error.params.get(param) {
         Some(Param::Text(value)) => Some(value.as_str()),
@@ -623,7 +568,9 @@ pub(crate) fn correction(input: &str, error: &crate::ErrorDto) -> Option<String>
     };
     match error.code.as_str() {
         // D367: `z(x, y) := uttrykk` i rommet blir flaten, hele raden.
-        "parse.coordinateName" => text("suggestion").map(str::to_owned),
+        "parse.coordinateName" | "row.parameterBraces" | "row.parameterDomain" => {
+            text("suggestion").map(str::to_owned)
+        }
         "cas.coordinateOfValue" => {
             let (name, suggestion) = (text("name")?, text("suggestion")?);
             calls(input).find_map(|call| {

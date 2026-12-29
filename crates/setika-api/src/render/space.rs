@@ -486,6 +486,46 @@ pub(crate) fn exact_circle_text(
     })
 }
 
+/// Linjen i rommet med det eksakte punktet og den eksakte retningen
+/// ([`crate::cas::rows::exact_space_line`]).
+fn exact_line_text(
+    c: &setika_geo::Construction,
+    o: &setika_geo::GeoObject,
+    cas: &crate::cas::engine::SymbolicCas,
+) -> Option<ValueDto> {
+    let (point, direction) = crate::cas::rows::exact_space_line(c, o, cas)?;
+    let (text, latex) = (setika_expr::to_text, setika_expr::to_latex);
+    Some(ValueDto {
+        text: format!("{} + t·{}", text(&point), text(&direction)),
+        latex: format!(r"{} + t \cdot {}", latex(&point), latex(&direction)),
+    })
+}
+
+/// Linjen eller sirkelen `o` i rommet skrevet eksakt. `None` når den bare er kjent som flyttall.
+pub(crate) fn exact_text(
+    c: &setika_geo::Construction,
+    o: &setika_geo::GeoObject,
+    cas: &crate::cas::engine::SymbolicCas,
+) -> Option<ValueDto> {
+    exact_circle_text(c, o).or_else(|| exact_line_text(c, o, cas))
+}
+
+/// Står tallene i linjen eller sirkelen `value` uten avrunding i `text`? Ellers er det som vises,
+/// ikke lik objektet (D374).
+pub(crate) fn shows_all_digits(value: &GeoValue, text: &str) -> bool {
+    let of = |v: Vec3| tidy_coordinates([v.x, v.y, v.z]).to_vec();
+    let numbers = match value {
+        GeoValue::Space(SpaceValue::Line(l)) => [of(l.point), of(l.dir)].concat(),
+        GeoValue::Space(SpaceValue::Circle(k)) => [of(k.center), vec![k.radius]].concat(),
+        _ => return true,
+    };
+    let shown: Vec<f64> = text
+        .split(|ch: char| !(ch.is_ascii_digit() || matches!(ch, '.' | '-')))
+        .filter_map(|n| n.parse().ok())
+        .collect();
+    shown == numbers
+}
+
 /// Det som vises under definisjonen til et 3D-objekt. `typed` er sant når definisjonen selv er
 /// en likning.
 pub(crate) fn value_text(value: &GeoValue, typed: bool) -> Option<ValueDto> {
@@ -536,10 +576,7 @@ pub(crate) fn value_text(value: &GeoValue, typed: bool) -> Option<ValueDto> {
                 latex: format!("M = {},\\ r = {r}", m.latex),
             }
         }
-        SpaceValue::Polygon(points) => {
-            let area = setika_space::Polygon3::new(points.clone()).map(|p| p.area());
-            Value::Number(area.unwrap_or(f64::NAN)).dto()
-        }
+        SpaceValue::Polygon(points) => Value::Number(setika_geo::space_polygon_area(points)?).dto(),
         SpaceValue::Solid(s) => Value::Number(s.volume()).dto(),
         SpaceValue::Surface | SpaceValue::Curve => return None,
     })
