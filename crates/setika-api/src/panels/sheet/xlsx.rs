@@ -161,6 +161,8 @@ pub(super) fn import(
             DataRef::Empty => continue,
             DataRef::Float(v) => v.to_string(),
             DataRef::Int(v) => v.to_string(),
+            // En dato er et tall i Excel, og formlene regner med det (`=A2-A1` er antall dager).
+            DataRef::DateTime(v) => v.as_f64().to_string(),
             v => {
                 let text = calamine::Data::from(v.clone()).to_string();
                 if text.starts_with(['[', '<', '⟨']) && text.ends_with([']', '>', '⟩']) {
@@ -616,6 +618,24 @@ mod tests {
             let read = s.sheet_cell(cell).unwrap();
             assert_eq!((read.input.as_str(), read.text.as_str()), (input, value), "{cell}");
         }
+    }
+
+    /// Datoer leses som tallene de er i Excel. Som tekst telte de ikke i `COUNT` og `SUM`, uten at
+    /// noe sa fra.
+    #[test]
+    fn dates_are_read_as_numbers() {
+        let mut b = Workbook::new();
+        let ws = b.add_worksheet();
+        let date = Format::new().set_num_format("yyyy-mm-dd");
+        for (row, day) in [45000., 45031.5].into_iter().enumerate() {
+            ws.write_number_with_format(row as u32, 0, day, &date).unwrap();
+        }
+        ws.write_formula(0, 1, "=A2-A1").unwrap();
+        ws.write_formula(1, 1, "=COUNT(A1:A2)").unwrap();
+        let mut s = Session::new();
+        assert!(import(&mut s, b.save_to_buffer().unwrap(), "A1").unwrap().is_none());
+        let text = |cell: &str| s.sheet_cell(cell).unwrap().text;
+        assert_eq!(["A1", "B1", "B2"].map(text), ["45000", "31.5", "2"]);
     }
 
     /// En fil som er liten pakket, men stor utpakket, stoppes før den leses, og et ark med flere
