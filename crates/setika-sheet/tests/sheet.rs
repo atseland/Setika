@@ -771,6 +771,20 @@ fn csv_with_comma_delimiter() {
     assert_eq!(s.import_csv("1,2", at("ZZ1"), &EmptyEnv), Err(SheetError::OutOfBounds));
 }
 
+/// A13: `;` og tabulator i en celle får anførselstegn, så filen leses med de samme kolonnene.
+#[test]
+fn a_delimiter_inside_a_field_does_not_split_it() {
+    let mut s = Sheet::new();
+    s.set_many([(at("A1"), "[0; 5>"), (at("B1"), "3"), (at("A2"), "a\tb")], &EmptyEnv);
+    let out = s.export_csv(CsvOptions::default());
+    assert_eq!(out, "\"[0; 5>\",3\r\n\"a\tb\",\r\n");
+    assert_eq!(from_csv(&out).unwrap().export_csv(CsvOptions::default()), out);
+    let mut column = Sheet::new();
+    column.set_many([(at("A1"), "a,b"), (at("A2"), "c")], &EmptyEnv);
+    let out = column.export_csv(CsvOptions { delimiter: ';', ..CsvOptions::default() });
+    assert_eq!(from_csv(&out).unwrap().input(at("A1")), "a,b");
+}
+
 /// 10 000 formler: en lang kjede, enkeltreferanser og noen områder.
 fn big_sheet() -> Sheet {
     let mut inputs = vec![(at("A1"), "1".to_owned())];

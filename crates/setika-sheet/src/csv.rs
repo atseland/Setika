@@ -130,7 +130,9 @@ impl Sheet {
                 }
                 if let Some(c) = CellRef::new(col, row) {
                     let field = self.csv_field(c, options);
-                    if field.contains([options.delimiter, '"', '\n', '\r']) {
+                    // Alle skilletegnene, ikke bare det valgte: programmet som leser filen, kan gjette
+                    // et annet, som `;` i intervallet `[0; 5>`.
+                    if field.contains([options.delimiter, ',', ';', '\t', '"', '\n', '\r']) {
                         out.push('"');
                         out.push_str(&field.replace('"', "\"\""));
                         out.push('"');
