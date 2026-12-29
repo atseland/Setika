@@ -3,6 +3,7 @@
 mod answer;
 mod carry;
 mod curves;
+mod factors;
 mod features;
 mod frame;
 mod implicit;
@@ -14,6 +15,7 @@ pub(crate) use answer::{Answer, Notes, SharedSearches, Unshared};
 pub(crate) use carry::{carries, point_at, project, span};
 pub use curves::GraphEnd;
 pub(crate) use curves::{curves, distance, ends, graph_point, nearest_x};
+pub(crate) use factors::{SPACE, difference_of, leaves_solutions_undrawn, parts};
 pub use features::{GraphFeatures, Turning};
 pub(crate) use features::{
     features, intersection_answer, intersections, limited_search, needs_engine, uses_view,

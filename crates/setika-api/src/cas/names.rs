@@ -468,6 +468,8 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
         } else if exact.periodic {
             // Uendelig mange punkter, og raden viser dem i utsnittet (E158).
             dto.note = Some(setika_expr::msg!("cas.periodicPoints").into());
+        } else if c.leaves_solutions_undrawn(main.id) {
+            dto.note = Some(setika_expr::msg!("cas.undrawnSolutions").into());
         }
     }
     // Likningene i motorens eksakte svar (`Tangent(A, c)` gir begge tangentene): en linje figuren

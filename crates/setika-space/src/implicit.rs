@@ -19,7 +19,7 @@ const TETRAHEDRA: [[usize; 4]; 6] =
 
 /// Flaten `expr = 0` (en likning leses som `venstre − høyre = 0`) i boksen, med `cells` ruter
 /// langs hver akse (4–128). Normalene peker mot økende `F`. Flater der `F` ikke skifter fortegn
-/// og detaljer mindre enn en rute finnes ikke.
+/// og detaljer mindre enn en rute finnes ikke; `setika-geo` deler slike likninger i faktorer først.
 pub fn implicit_surface(
     expr: &Expr,
     vars: [&str; 3],
@@ -78,6 +78,11 @@ fn march<F: FnMut(Point3) -> f64>(mut f: F, view: &ViewBox, n: usize) -> Mesh3 {
     let side = n + 1;
     let mut lattice = Lattice { n, min: view.min, step, values: Vec::new() };
     lattice.values = (0..side * side * side).map(|node| f(lattice.position(node))).collect();
+    // Er `F` bare null uten å skifte fortegn, ville hjørnene som treffer flaten, gitt tilfeldige biter.
+    let values = &lattice.values;
+    if !(values.iter().any(|v| *v < 0.0) && values.iter().any(|v| *v > 0.0)) {
+        return Mesh3::default();
+    }
     let mut m =
         Marcher { f, lattice, crossings: HashMap::new(), mesh: Mesh3::default(), flat: Vec::new() };
     for k in 0..n {

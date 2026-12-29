@@ -639,6 +639,7 @@
   "error.geo.wrongType": "«{name}» er {found}, som ikke kan brukes her.",
   "error.geo.cycle": "Definisjonen ville gjort at objektet avhenger av seg selv.",
   "error.cas.scientificReading": "{readings}: e-notasjon er en tierpotens, ikke Eulers tall. Vil du ha Eulers tall, skriv for eksempel 2*e-1.",
+  "error.cas.undrawnSolutions": "Likningen kan ha løsninger som ikke blir tegnet. Grafikken finner bare punktene der forskjellen mellom de to sidene skifter fortegn.",
   "error.cas.fromFigure": "Fra figuren: {names}",
   "error.cas.newPoints": "Punkter: {names}",
   "error.cas.alreadyDefined": "{name} er alt definert i rad {row}.",

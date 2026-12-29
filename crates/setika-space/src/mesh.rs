@@ -46,6 +46,19 @@ impl Mesh3 {
             .sum()
     }
 
+    /// Behold bare trekantene der midtpunktet godtas.
+    pub fn retain_triangles(&mut self, keep: impl Fn(Point3) -> bool) {
+        let kept = (0..self.triangle_count())
+            .filter(|&i| {
+                let [a, b, c] = self.triangle(i);
+                keep((a + b + c) / 3.0)
+            })
+            .flat_map(|i| [0, 1, 2].map(|k| self.indices[3 * i + k]))
+            .collect();
+        self.indices = kept;
+        self.edges_from_triangles();
+    }
+
     pub(crate) fn push_vertex(&mut self, position: Point3, normal: Vec3) -> u32 {
         let index = self.positions.len() as u32;
         self.positions.push(position.to_f32());
