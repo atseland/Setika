@@ -674,7 +674,7 @@ fn top_level_position(tokens: &[Token], wanted: &Tok) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{parse, to_text};
+    use crate::{BinaryOp, parse, to_text};
 
     fn assigned(src: &str) -> Option<(String, Option<Vec<String>>)> {
         match parse(src).unwrap_or_else(|e| panic!("{src}: {e}")) {
@@ -930,14 +930,25 @@ mod tests {
             assert!(sequence::parts(&e).is_some(), "{src}");
             assert_eq!(parse(&to_text(&e)).unwrap(), e, "{src}");
         }
-        // Eksplisitt formel er en funksjon med definisjonsmengde, med n >= 1 som standard.
+        // Eksplisitt formel er en funksjon på de hele tallene, med n >= 1 som standard.
         let e = parse("a(n) := Følge(3n + 1; n >= 2)").unwrap();
         assert!(sequence::parts(&e).is_none());
-        assert_eq!(e, parse("a(n) := 3n + 1, n >= 2").unwrap());
+        assert_eq!(sequence::explicit(&e).map(|p| (p.name, p.param, p.from)), Some(("a", "n", 2)));
+        assert_ne!(e, parse("a(n) := 3n + 1, n >= 2").unwrap());
         assert_eq!(
             parse("a(n) := Følge(3n + 1)").unwrap(),
-            parse("a(n) := 3n + 1, n >= 1").unwrap()
+            parse("a(n) := Følge(3n + 1; n >= 1)").unwrap()
         );
+        assert_eq!(to_text(&e), "a(n) := Følge(3*n + 1; n >= 2)");
+        assert_eq!(crate::to_latex(&e), r"a(n) = 3 n + 1,\; n \ge 2");
+        assert_eq!(parse(&to_text(&e)).unwrap(), e);
+        // Det samme med en mengde `Følge` ikke kan skrive: teksten har hele kravet.
+        let Expr::Assign { name, params, mut pieces } = e else { panic!() };
+        let whole = domain::whole(parse("2n").unwrap());
+        pieces[0].condition = Some(Expr::binary(BinaryOp::And, parse("n <= 4").unwrap(), whole));
+        let e = Expr::Assign { name, params, pieces };
+        assert_eq!(parse(&to_text(&e)).unwrap(), e);
+        assert_eq!(crate::to_latex(&e), r"a(n) = 3 n + 1,\; n \le 4,\; 2 n \in \mathbb{Z}");
         // Følgen gjettes aldri fra formen: komma med startverdier uten `Følge` er en feil.
         let code = |src: &str| parse(src).unwrap_err().message.code.into_owned();
         assert_eq!(code("a(n) := 2a(n-1), a(1) = 3"), "parse.sequenceUseCommand");

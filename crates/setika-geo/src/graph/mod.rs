@@ -10,6 +10,7 @@ mod implicit;
 mod intersect;
 mod roots;
 mod source;
+mod terms;
 
 pub(crate) use answer::{Answer, Notes, SharedSearches, Unshared};
 pub(crate) use carry::{carries, point_at, project, span};
@@ -29,6 +30,7 @@ pub(crate) use roots::{
     turning, zero_stretch,
 };
 pub(crate) use source::{is_graph, meets_graphs};
+pub(crate) use terms::is_sequence;
 
 #[cfg(test)]
 mod tests {

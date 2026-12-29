@@ -236,6 +236,9 @@ fn editable_latex_looks_like_what_mathlive_writes() {
         ("l = {4, 4, 9}", r"l=\lbrace 4,4,9\rbrace"),
         ("sin(x)^2", r"\sin(x)^{2}"),
         ("e^x", r"\mathrm{e}^{x}"),
+        // `Følge` blir stående, og standarden `n >= 1` vises ikke når den ikke er skrevet (D398).
+        ("a(n) := Følge(2n + 1)", "a(n):=Følge(2n+1)"),
+        ("a(n) := Følge(2n + 1; n >= 0)", r"a(n):=Følge(2n+1;n\ge 0)"),
     ] {
         assert_eq!(input_latex(text, &ctx).as_deref(), Some(want), "{text}");
     }

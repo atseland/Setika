@@ -5,7 +5,10 @@
 //! aldri ut fra stikkprøver. Alle omskrivinger her er ekvivalenser; definisjonsbetingelsene til
 //! delene samles inn for seg ([`domain`]).
 
+use std::borrow::Cow;
+
 use num_traits::{One, Signed, Zero};
+use setika_expr::domain::{as_whole, needs_whole, split_whole, whole};
 use setika_expr::{BinaryOp, Expr, RelOp, to_latex, to_text};
 use setika_expr::{Message, msg};
 
@@ -476,6 +479,31 @@ fn parts(e: &Expr) -> Option<(&Expr, &[Expr])> {
     }
 }
 
+/// Vilkårene slik de vises: at leddnummeret i en følge er et helt tall, er underforstått, som i
+/// definisjonsmengden ([`setika_expr::domain::visible`]). Et krav om et uttrykk (`2n`) står for seg.
+fn told(condition: &Expr) -> Vec<Expr> {
+    let (rest, found) = split_whole(condition);
+    let found = found.into_iter().filter(|v| !matches!(v, Expr::Symbol(_))).map(whole);
+    rest.into_iter().chain(found).collect()
+}
+
+/// Svaret med vilkårene slik de vises (se [`told`]).
+fn shown(e: &Expr) -> Cow<'_, Expr> {
+    fn hides(e: &Expr) -> bool {
+        parts(e).is_some_and(|(_, c)| c.iter().any(needs_whole))
+            || e.children().into_iter().any(hides)
+    }
+    fn rewrite(e: &Expr) -> Expr {
+        let Some((base, conditions)) = parts(e) else { return e.map_children(rewrite) };
+        let told: Vec<Expr> = conditions.iter().flat_map(told).collect();
+        match told.is_empty() {
+            true => rewrite(base),
+            false => Expr::call(WHEN, std::iter::once(rewrite(base)).chain(told).collect()),
+        }
+    }
+    if hides(e) { Cow::Owned(rewrite(e)) } else { Cow::Borrowed(e) }
+}
+
 fn conditional(e: &Expr) -> bool {
     parts(e).is_some() || all_unknowns(e).is_some() || e.children().iter().any(|c| conditional(c))
 }
@@ -502,6 +530,10 @@ fn side(e: &Expr, latex: bool) -> String {
 
 /// En betingelse slik den vises etter «når»: `x ≥ 0`, `x ≠ 1`.
 pub fn condition_text(c: &Expr, latex: bool) -> String {
+    if let Some(value) = as_whole(c) {
+        let member = if latex { r"\in \mathbb{Z}" } else { "∈ ℤ" };
+        return format!("{} {member}", side(value, latex));
+    }
     match c {
         Expr::Relation { op, lhs, rhs } => {
             let (text, tex) = symbol_for(*op);
@@ -641,7 +673,7 @@ pub fn join_solutions(groups: &[Vec<String>], latex: bool) -> String {
 
 /// Er svaret skrevet med betingelser («når a ≥ 0», «k ∈ ℤ»)? Løsninger skrevet med ∨ regnes ikke.
 pub fn has_conditions(e: &Expr) -> bool {
-    conditional(e)
+    conditional(&shown(e))
 }
 
 fn plain(e: &Expr, latex: bool) -> String {
@@ -844,8 +876,8 @@ fn display(e: &Expr, latex: bool) -> String {
         {
             // Har svaret vilkår om andre bokstaver, står definisjonsmengden sammen med dem.
             let domain = pieces[0].condition.clone();
-            let value =
-                &crate::with_conditions(pieces[0].value.clone(), domain.into_iter().collect());
+            let told = domain.iter().flat_map(told).collect();
+            let value = &crate::with_conditions(pieces[0].value.clone(), told);
             let named = match params {
                 Some(p) => Expr::call(name.clone(), p.iter().cloned().map(Expr::symbol).collect()),
                 None => Expr::symbol(name.clone()),
@@ -870,12 +902,12 @@ fn display(e: &Expr, latex: bool) -> String {
 /// Uttrykket som tekst, med betingede løsninger skrevet «x = a^2 når a ≥ 0» og periodiske
 /// «x = π/6 + k·2π (k ∈ ℤ)».
 pub fn display_text(e: &Expr) -> String {
-    top(e, false)
+    top(&shown(e), false)
 }
 
 /// Som [`display_text`], i LaTeX: `x = a^{2} \text{ når } a \geq 0`.
 pub fn display_latex(e: &Expr) -> String {
-    top(e, true)
+    top(&shown(e), true)
 }
 
 /// Svaret uten betingelser og betingelsene som gjelder alle løsningene, hver for seg.
@@ -894,7 +926,8 @@ pub struct SplitAnswer {
 /// betingelse, svaret er periodisk («k ∈ ℤ») eller ikke har noen betingelser. Bare visning:
 /// verdien beholder betingelsen på hver løsning.
 pub fn split_condition(e: &Expr) -> Option<SplitAnswer> {
-    let (items, list) = match e {
+    let e = shown(e);
+    let (items, list) = match &*e {
         Expr::List(items) if !items.is_empty() => (items.as_slice(), true),
         other => (std::slice::from_ref(other), false),
     };

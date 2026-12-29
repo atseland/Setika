@@ -65,9 +65,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["Følge", "Sequence"],
         &[f(SYM, &["Uttrykk", "Betingelse"])],
         [
-            "Følger. En endelig følge er en liste: Følge(2n + 1; 1 <= n <= 5). En eksplisitt følge defineres som a(n) := Følge(2n + 1; n >= 1), en rekursiv med startverdier: a(n) := Følge(2a(n - 1), a(1) = 2; n >= 2). Uten valg er første indeks 1.",
-            "Fylgjer. Ei endeleg fylgje er ei liste: Følge(2n + 1; 1 <= n <= 5). Ei eksplisitt fylgje blir definert som a(n) := Følge(2n + 1; n >= 1), ei rekursiv med startverdiar: a(n) := Følge(2a(n - 1), a(1) = 2; n >= 2). Utan val er første indeks 1.",
-            "Sequences. A finite sequence is a list: Sequence(2n + 1; 1 <= n <= 5). An explicit sequence is defined as a(n) := Sequence(2n + 1; n >= 1), a recursive one with starting values: a(n) := Sequence(2a(n - 1), a(1) = 2; n >= 2). Without options the first index is 1.",
+            "Følger. En endelig følge er en liste: Følge(2n + 1; 1 <= n <= 5). En eksplisitt følge defineres som a(n) := Følge(2n + 1; n >= 1), en rekursiv med startverdier: a(n) := Følge(2a(n - 1), a(1) = 2; n >= 2). Uten valg er første indeks 1. Indeksen er et helt tall, så a(1.5) gir en feil.",
+            "Fylgjer. Ei endeleg fylgje er ei liste: Følge(2n + 1; 1 <= n <= 5). Ei eksplisitt fylgje blir definert som a(n) := Følge(2n + 1; n >= 1), ei rekursiv med startverdiar: a(n) := Følge(2a(n - 1), a(1) = 2; n >= 2). Utan val er første indeks 1. Indeksen er eit heilt tal, så a(1.5) gir ein feil.",
+            "Sequences. A finite sequence is a list: Sequence(2n + 1; 1 <= n <= 5). An explicit sequence is defined as a(n) := Sequence(2n + 1; n >= 1), a recursive one with starting values: a(n) := Sequence(2a(n - 1), a(1) = 2; n >= 2). Without options the first index is 1. The index is an integer, so a(1.5) gives an error.",
         ],
         &[ex(SYM, "Følge(2n + 1; 1 <= n <= 5)").gives("= {3, 5, 7, 9, 11}"), ex(SYM, "Følge(k^2; 0 <= k <= 10)").gives("= {0, 1, 4, 9, 16, 25, 36, 49, 64, 81, 100}")],
     )

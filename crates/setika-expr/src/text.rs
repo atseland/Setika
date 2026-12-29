@@ -106,13 +106,16 @@ pub fn to_text(e: &Expr) -> String {
             wrap(&mut out, rhs, LEVEL_ADD);
         }
         Expr::Assign { name, params, pieces } => {
-            if let Some(parts) = crate::sequence::parts(e) {
+            let sequence = crate::sequence::parts(e)
+                .map(|p| (p.param, crate::sequence::definition_call(&p)))
+                .or_else(|| crate::sequence::explicit(e).map(|p| (p.param, p.call())));
+            if let Some((param, call)) = sequence {
                 let mut head = String::new();
                 symbol(&mut head, name);
                 head.push('(');
-                symbol(&mut head, parts.param);
+                symbol(&mut head, param);
                 head.push(')');
-                return format!("{head} := {}", to_text(&crate::sequence::definition_call(&parts)));
+                return format!("{head} := {}", to_text(&call));
             }
             let pieces = crate::domain::shown_pieces(pieces);
             let [Piece { value, condition: domain }] = &*pieces else {
@@ -180,9 +183,23 @@ fn write_pieces(name: &str, params: Option<&[String]>, pieces: &[Piece]) -> Stri
             out.push_str("; ");
         }
         write(&mut out, &piece.value);
-        if let Some(condition) = &piece.condition {
+        let Some(condition) = &piece.condition else { continue };
+        // Med navn leses teksten tilbake som en definisjon, så hele mengden må stå.
+        if !name.is_empty() {
             out.push_str(", ");
             write_domain(&mut out, condition);
+            continue;
+        }
+        let Some(shown) = crate::domain::visible(condition) else { continue };
+        let (range, whole) = crate::domain::split_whole(&shown);
+        if let Some(range) = &range {
+            out.push_str(", ");
+            write_domain(&mut out, range);
+        }
+        for value in &whole {
+            out.push_str(", ");
+            write(&mut out, value);
+            out.push_str(" ∈ ℤ");
         }
     }
     out

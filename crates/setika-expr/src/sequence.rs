@@ -3,15 +3,15 @@
 //! - `a(n) := Følge(formel, a(1) = 2, a(2) = 4; n >= 3)` er `Expr::Assign` med funksjonshodet
 //!   `a(n)` og en liste som verdi. Det første elementet er formelen, resten er startverdier og
 //!   eventuelt `n >= k`. Parseren lager den formen fra `Følge`, og utskriften skriver `Følge`
-//!   igjen. Uten startverdier er `a(n) := Følge(formel; n >= 1)` en vanlig funksjon med
-//!   definisjonsmengde. Følgen skal aldri gjettes fra formen alene.
+//!   igjen. Uten startverdier er `a(n) := Følge(formel; n >= 1)` en funksjon med definisjonsmengden
+//!   «hele tall fra 1» ([`explicit`]). Følgen skal aldri gjettes fra formen alene.
 //! - `a(1) := 2` er en `Expr::Equation` med `a(1)` til venstre (se [`start_value`]); at den er en
 //!   definisjon og ikke en likning, avgjør `:=` i teksten.
 //!
 //! Utregningen av leddene ligger i `setika-geo`.
 
 use crate::commands::{self, Op, Owner, SeriesOp};
-use crate::{Expr, Message, Number, Piece, RelOp, UnaryOp, domain, msg};
+use crate::{BinaryOp, Expr, Message, Number, Piece, RelOp, UnaryOp, domain, msg};
 
 /// Delene av en følgedefinisjon skrevet på én rad.
 #[derive(Debug, Clone, Copy)]
@@ -122,7 +122,7 @@ pub fn finite_arguments(args: &[Expr]) -> Result<Vec<Expr>, Message> {
     let bounds = domain::bounds(condition, var).map_err(|_| wrong())?;
     let (Some(lower), Some(upper)) = (bounds.lower, bounds.upper) else { return Err(wrong()) };
     let step = |value: Expr, closed: bool, by: i64| {
-        if closed { value } else { Expr::binary(crate::BinaryOp::Add, value, Expr::int(by)) }
+        if closed { value } else { Expr::binary(BinaryOp::Add, value, Expr::int(by)) }
     };
     Ok(vec![
         term.clone(),
@@ -153,11 +153,16 @@ pub fn definition(name: &str, param: &str, args: &[Expr]) -> Result<Expr, Messag
     let condition = |k: i64| Expr::relation(RelOp::Ge, Expr::symbol(param), Expr::int(k));
     let recursive = calls(formula, name);
     if starts.is_empty() && !recursive {
-        // En vanlig funksjon over indeksene fra `k`.
+        // En funksjon over de hele tallene fra `k`.
+        let indexes = Expr::binary(
+            BinaryOp::And,
+            condition(from.unwrap_or(1)),
+            domain::whole(Expr::symbol(param)),
+        );
         return Ok(Expr::Assign {
             name: name.to_owned(),
             params: Some(vec![param.to_owned()]),
-            pieces: vec![Piece::new(formula.clone(), Some(condition(from.unwrap_or(1))))],
+            pieces: vec![Piece::new(formula.clone(), Some(indexes))],
         });
     }
     if starts.is_empty() {
@@ -169,6 +174,41 @@ pub fn definition(name: &str, param: &str, args: &[Expr]) -> Result<Expr, Messag
         items.push(condition(k));
     }
     Ok(Expr::assign(name.to_owned(), Some(vec![param.to_owned()]), Expr::List(items)))
+}
+
+/// En eksplisitt følge, `a(n) := Følge(2n + 1; n >= 1)`, slik den er lagret.
+#[derive(Debug, Clone, Copy)]
+pub struct Explicit<'a> {
+    pub name: &'a str,
+    pub param: &'a str,
+    pub formula: &'a Expr,
+    /// Første leddnummer.
+    pub from: i64,
+}
+
+/// Delene av en eksplisitt følge: én formel på de hele tallene fra et tall. `None` for alt annet.
+pub fn explicit(expr: &Expr) -> Option<Explicit<'_>> {
+    let Expr::Assign { name, params: Some(params), pieces } = expr else { return None };
+    let ([param], [Piece { value, condition: Some(domain) }]) =
+        (params.as_slice(), pieces.as_slice())
+    else {
+        return None;
+    };
+    let (Some(range), whole) = domain::split_whole(domain) else { return None };
+    let own = matches!(whole.as_slice(), [Expr::Symbol(s)] if s == param);
+    (own && !name.is_empty() && !calls(value, name))
+        .then(|| first_index(&range, param))
+        .flatten()
+        .map(|from| Explicit { name, param, formula: value, from })
+}
+
+impl Explicit<'_> {
+    /// `Følge(formel; n >= k)`.
+    pub fn call(&self) -> Expr {
+        let from = Expr::relation(RelOp::Ge, Expr::symbol(self.param), Expr::int(self.from));
+        let args = vec![self.formula.clone(), Expr::options(vec![from])];
+        Expr::call(commands::norwegian(Op::Series(SeriesOp::Sequence)), args)
+    }
 }
 
 /// Kallet `Følge(formel, startverdier; n >= k)` en følgedefinisjon skrives som.

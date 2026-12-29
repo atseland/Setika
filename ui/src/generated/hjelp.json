@@ -4155,7 +4155,7 @@
         "Sequence"
       ],
       "category": "lists",
-      "description": "Følger. En endelig følge er en liste: Følge(2n + 1; 1 <= n <= 5). En eksplisitt følge defineres som a(n) := Følge(2n + 1; n >= 1), en rekursiv med startverdier: a(n) := Følge(2a(n - 1), a(1) = 2; n >= 2). Uten valg er første indeks 1.",
+      "description": "Følger. En endelig følge er en liste: Følge(2n + 1; 1 <= n <= 5). En eksplisitt følge defineres som a(n) := Følge(2n + 1; n >= 1), en rekursiv med startverdier: a(n) := Følge(2a(n - 1), a(1) = 2; n >= 2). Uten valg er første indeks 1. Indeksen er et helt tall, så a(1.5) gir en feil.",
       "examples": [
         {
           "answer": "= {3, 5, 7, 9, 11}",
@@ -17220,7 +17220,7 @@
                 {
                   "latex": "a(n) = 3 n - 1,\\; n \\ge 1",
                   "sign": "→",
-                  "text": "a(n) = 3*n - 1, n >= 1"
+                  "text": "a(n) := Følge(3*n - 1; n >= 1)"
                 }
               ],
               "error": null,
@@ -17236,6 +17236,21 @@
                   "latex": "29",
                   "sign": "=",
                   "text": "29"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Løs(a(n) = 59)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "n = 20",
+                  "sign": "→",
+                  "text": "n = 20"
                 }
               ],
               "error": null,

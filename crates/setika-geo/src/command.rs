@@ -1049,6 +1049,12 @@ fn explain(
     written: &BTreeMap<String, Expr>,
 ) -> GeoError {
     let found = match &error {
+        // En følge er løsrevne punkter: der en graf ville passet, sier meldingen hvorfor den ikke gjør det.
+        GeoError::WrongType { name: object, .. }
+            if takes_graph(name) && state.by_name(object).is_ok_and(graph::is_sequence) =>
+        {
+            return GeoError::InvalidDefinition(msg!("sequence.needsFunction", command = name));
+        }
         GeoError::WrongType { name: object, found } => {
             if written.contains_key(object) || state.by_name(object).is_err() {
                 found.description()
@@ -1060,6 +1066,25 @@ fn explain(
         _ => return error,
     };
     GeoError::Arguments { command: name.to_owned(), expected: expected(name), found }
+}
+
+/// Tar kommandoen en graf?
+fn takes_graph(name: &str) -> bool {
+    specs_named(name).any(|s| {
+        matches!(
+            s.tag,
+            "PointOnObject"
+                | "Intersection"
+                | "GraphIntersection"
+                | "Root"
+                | "Extremum"
+                | "LocalMaximum"
+                | "LocalMinimum"
+                | "StationaryInflection"
+                | "Inflection"
+                | "YIntercept"
+        )
+    })
 }
 
 /// Det kommandoen tar, slik det står i feilmeldingene.

@@ -8,10 +8,16 @@
 //! Den lagrede formen ([`normalize`]) er `a <= x < b` med to grenser (en kjede av to ulikheter) eller
 //! `x >= a` / `x <= b` med én. [`bounds`] leser den (og de andre skrivemåtene av ulikheter) tilbake.
 //! `x != 2` lagres som to biter med samme formel, og vises som skrevet ([`shown_pieces`]).
+//!
+//! En følge er bare definert for hele tall. Kravet står i mengden som et ledd for seg ([`whole`]), så
+//! det følger med til alt som bygger på følgen (`b(n) := a(n)^2`), slik grensene gjør.
 
 use std::borrow::Cow;
 
-use crate::{BinaryOp, Constant, Env, Expr, Piece, RelOp, UnaryOp, eval_f64};
+use crate::{BinaryOp, BindVar, Constant, Env, Expr, Piece, RelOp, UnaryOp, eval_f64};
+
+/// Avrundingen et leddnummer regnet med flyttall kan ha, relativt til størrelsen.
+const WHOLE_TOLERANCE: f64 = 1e-9;
 
 /// Én ende av definisjonsmengden. Grensen er et uttrykk (`e`, `sqrt(2)`, `pi/2` eller et navn).
 #[derive(Debug, Clone, PartialEq)]
@@ -25,13 +31,76 @@ pub struct Bound {
 pub struct Bounds {
     pub lower: Option<Bound>,
     pub upper: Option<Bound>,
+    /// Uttrykkene i parameteren som må være hele tall (`n` i en følge). Tom for en vanlig funksjon.
+    pub whole: Vec<Whole>,
+}
+
+/// Et uttrykk i parameteren som må være et helt tall.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Whole {
+    pub param: String,
+    pub value: Expr,
+}
+
+/// Uttrykkene som må være hele tall i minst én av de to mengdene: i snittet gjelder alle kravene.
+pub fn both_whole(a: &Bounds, b: &Bounds) -> Vec<Whole> {
+    let new = b.whole.iter().filter(|w| !a.whole.contains(w));
+    a.whole.iter().chain(new).cloned().collect()
+}
+
+/// Kravet om at `value` er et helt tall, som ledd i en definisjonsmengde. `floor(n) >= n` gjelder
+/// for de hele tallene og ingen andre, så leddet kan settes inn i og avgjøres som en ulikhet.
+pub fn whole(value: Expr) -> Expr {
+    Expr::relation(RelOp::Ge, Expr::call("floor", vec![value.clone()]), value)
+}
+
+/// Uttrykket som må være et helt tall, når `leaf` er et krav fra [`whole`].
+pub fn as_whole(leaf: &Expr) -> Option<&Expr> {
+    match leaf {
+        Expr::Relation { op: RelOp::Ge, lhs, rhs } => match &**lhs {
+            Expr::Call { name, args }
+                if name == "floor" && args.as_slice() == [(**rhs).clone()] =>
+            {
+                Some(rhs)
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Mengden delt i ulikhetene (`None` uten noen) og uttrykkene som må være hele tall.
+pub fn split_whole(domain: &Expr) -> (Option<Expr>, Vec<Expr>) {
+    let mut all = Vec::new();
+    leaves(domain, &mut all);
+    let found: Vec<Expr> = all.iter().filter_map(|l| as_whole(l).cloned()).collect();
+    if found.is_empty() {
+        return (Some(domain.clone()), found);
+    }
+    let rest = all.into_iter().filter(|l| as_whole(l).is_none()).cloned();
+    (rest.reduce(|a, b| Expr::binary(BinaryOp::And, a, b)), found)
+}
+
+/// Mengden slik den vises: at variabelen i en følge er et helt tall, er underforstått. Gjelder
+/// kravet et uttrykk (`2n` i `a(2n)`), står det. `None` når det ikke er noe igjen å vise.
+pub fn visible(domain: &Expr) -> Option<Expr> {
+    let (rest, found) = split_whole(domain);
+    let told = found.into_iter().filter(|v| !matches!(v, Expr::Symbol(_))).map(whole);
+    rest.into_iter().chain(told).reduce(|a, b| Expr::binary(BinaryOp::And, a, b))
+}
+
+/// Er mengden bare hele tall, som i en følge?
+pub fn needs_whole(domain: &Expr) -> bool {
+    let mut all = Vec::new();
+    leaves(domain, &mut all);
+    all.iter().any(|l| as_whole(l).is_some())
 }
 
 impl Bounds {
     /// Det lukkede intervallet `[from, to]`.
     pub fn closed(from: Expr, to: Expr) -> Self {
         let end = |value| Some(Bound { value, closed: true });
-        Bounds { lower: end(from), upper: end(to) }
+        Bounds { lower: end(from), upper: end(to), whole: Vec::new() }
     }
 }
 
@@ -89,6 +158,16 @@ pub fn bounds(domain: &Expr, param: &str) -> Result<Bounds, Problem> {
     let mut all = Vec::new();
     leaves(domain, &mut all);
     for leaf in all {
+        if let Some(value) = as_whole(leaf) {
+            if let Some(other) = value.free_symbols().iter().find(|s| *s != param) {
+                return Err(Problem::Variable(other.clone()));
+            }
+            let new = Whole { param: param.to_owned(), value: value.clone() };
+            if !found.whole.contains(&new) {
+                found.whole.push(new);
+            }
+            continue;
+        }
         let Expr::Relation { op, lhs, rhs } = leaf else { return Err(Problem::Shape) };
         let (symbol, op, other) = match (&**lhs, &**rhs) {
             (Expr::Symbol(s), o) => (s, *op, o),
@@ -119,8 +198,16 @@ pub fn bounds(domain: &Expr, param: &str) -> Result<Bounds, Problem> {
 }
 
 impl Bounds {
-    /// Ulikhetene i lagret form. `None` når det ikke er noen grenser.
+    /// Ulikhetene i lagret form, og så kravene om hele tall. `None` når det ikke er noen av delene.
     pub fn to_expr(&self, param: &str) -> Option<Expr> {
+        let whole = self.whole.iter().map(|w| whole(w.value.clone()));
+        self.interval(param)
+            .into_iter()
+            .chain(whole)
+            .reduce(|a, b| Expr::binary(BinaryOp::And, a, b))
+    }
+
+    fn interval(&self, param: &str) -> Option<Expr> {
         let x = || Expr::symbol(param);
         let rel = |op, lhs, rhs| Expr::relation(op, lhs, rhs);
         let low_op = |b: &Bound| if b.closed { RelOp::Le } else { RelOp::Lt };
@@ -177,6 +264,11 @@ impl Bounds {
         if let Some(u) = &self.upper {
             let v = value(u)?;
             inside &= if u.closed { x <= v } else { x < v };
+        }
+        for w in &self.whole {
+            let at = BindVar { name: &w.param, value: x, parent: env };
+            let v = eval_f64(&w.value, &at).ok().filter(|v| !v.is_nan())?;
+            inside &= (v - v.round()).abs() <= WHOLE_TOLERANCE * v.abs().max(1.0);
         }
         Some(inside)
     }
@@ -281,6 +373,25 @@ mod tests {
         assert_eq!(bounds(&parse("y > 3").unwrap(), "x"), Err(Problem::Variable("y".into())));
         assert_eq!(bounds(&parse("x != 3").unwrap(), "x"), Err(Problem::Shape));
         assert_eq!(bounds(&parse("x > 1 and x > 2").unwrap(), "x"), Err(Problem::Shape));
+    }
+
+    #[test]
+    fn whole_numbers_are_a_part_of_the_domain() {
+        let n = || Expr::symbol("x");
+        let domain = Expr::binary(BinaryOp::And, parse("x >= 1").unwrap(), whole(n()));
+        let b = bounds(&domain, "x").unwrap();
+        assert_eq!(b.admits(3.0, &EmptyEnv), Some(true));
+        assert_eq!(b.admits(3.0 + 1e-12, &EmptyEnv), Some(true));
+        assert_eq!(b.admits(3.5, &EmptyEnv), Some(false));
+        assert_eq!(b.admits(0.0, &EmptyEnv), Some(false));
+        assert_eq!(b.to_expr("x"), Some(domain.clone()));
+        assert_eq!(split_whole(&domain), (parse("x >= 1").ok(), vec![n()]));
+        assert!(needs_whole(&domain) && !needs_whole(&parse("x >= 1").unwrap()));
+        // Kravet kan gjelde et uttrykk i parameteren: `a(2x)` har hele tall for x = 1/2.
+        let twice = bounds(&whole(parse("2*x").unwrap()), "x").unwrap();
+        assert_eq!(twice.admits(1.5, &EmptyEnv), Some(true));
+        assert_eq!(twice.admits(1.25, &EmptyEnv), Some(false));
+        assert_eq!(bounds(&whole(Expr::symbol("k")), "x"), Err(Problem::Variable("k".into())));
     }
 
     #[test]

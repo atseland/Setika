@@ -9,6 +9,7 @@ Med en grense på begge sider, som `1 <= n <= 5`, gir Følge en liste med ledden
 ## Begrensninger
 
 - Første indeks er 1 hvis ikke annet er valgt.
+- Leddnummeret må være et helt tall. Deriver, Integral, Nullpunkt og andre kommandoer som trenger en sammenhengende graf, tar ikke en følge. Skriv formelen som en funksjon i stedet, for eksempel `f(x) := 2x + 1`.
 - En endelig følge med mange ledd kan bli for stor: med 1000 ledd går det, med 3000 gir Følge en melding om at uttrykket blir for stort.
 
 ## Se også

@@ -2,7 +2,7 @@
 
 use super::*;
 
-pub(super) fn system_variables(equations: &[Expr]) -> Vec<String> {
+pub(crate) fn system_variables(equations: &[Expr]) -> Vec<String> {
     let all: BTreeSet<String> = equations.iter().flat_map(Expr::free_symbols).collect();
     if all.len() > equations.len() {
         let usual: Vec<String> =

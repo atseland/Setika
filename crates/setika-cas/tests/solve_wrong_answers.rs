@@ -33,8 +33,8 @@ fn negative_ratio_term_count() {
         ("Løs(GeometriskLedd(1/2, -2, n) = 8)", "{n = 5}"),
         ("Løs(GeometriskLedd(2, -3, 2n) = 18)", "{n = 3/2}"),
         // 54 = 2·27 trenger (−3)^(n−1) = 27, som ingen hel eksponent gir; 100 er ingen potens av 3.
-        ("Løs(GeometriskLedd(2, -3, n) = 54)", "cas.cannotSolve"),
-        ("Løs(GeometriskLedd(2, -3, n) = 100)", "cas.cannotSolve"),
+        ("Løs(GeometriskLedd(2, -3, n) = 54)", "cas.countNotWhole"),
+        ("Løs(GeometriskLedd(2, -3, n) = 100)", "cas.countNotWhole"),
         ("Løs(GeometriskLedd(2, 3, n) = 54)", "{n = 4}"),
     ]);
 }

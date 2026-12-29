@@ -509,7 +509,13 @@ typescript-eslint ikke støtter; Biome formaterer bare
     `Expr::Equation` for `a(1) := 2`; ingen egen AST-variant). `cas/sequences.rs` samler radene
     til én `Sequence` per navn i `Definitions`, og motoren (`geo/symbolic/sequence.rs`, via
     `Binding::Sequence`) regner leddene eksakt, ett om gangen, til og med `MAX_INDEX` (1 000; skolebruk trenger sjelden mer, og store ledd vokser kvadratisk i tid).
-    Radene vises som de står og regnes først ut når `a(k)` brukes; følger vises ikke i grafikken.
+    Radene vises som de står og regnes først ut når `a(k)` brukes; rekursive følger vises ikke i grafikken.
+  - **Eksplisitte følger** (`a(n) := Følge(2n + 1)`) er funksjoner med et ledd til i definisjonsmengden: `n` er et helt tall.
+    Kravet lages og kjennes igjen bare av `setika_expr::domain` (`whole`, `as_whole`, `split_whole`), og er skrevet som
+    en ulikhet (`floor(n) >= n`), så det settes inn, avgjøres og følger med som resten av mengden. `Løs` tar det ut og
+    siler løsningene (`command/counts.rs`, felles med antall ledd i en sum), kommandoene for tallinja sier nei
+    (`symbolic/whole.rs`), og grafen er ett punkt per ledd (`graph/terms.rs`). Leser du en definisjonsmengde som et
+    intervall, må du også ta stilling til `Bounds::whole`.
   - Kalkulatoren (`Session::calculate`) er frakoblet og leser ikke dokumentets objekter: den regner
     på et tomt dokument med dokumentets vinkelenhet. `a + b` med glidere `a` og `b` i figuren
     gir det samme som uten dem (`a + b`, uten verdi). Det er CAS som regner med figuren.

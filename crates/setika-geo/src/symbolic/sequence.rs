@@ -157,6 +157,43 @@ impl Evaluator<'_> {
             || expr.children().into_iter().any(|c| self.has_sequence_call(c))
     }
 
+    /// Er `name` en rekursiv følge?
+    pub(super) fn is_recursive(&self, name: &str) -> bool {
+        matches!(self.lookup.binding(name), Some(Binding::Sequence(_)))
+    }
+
+    /// Feil når `arg` er en rekursiv følge gitt ved navn (`a`), eller har et ledd der
+    /// leddnummeret avhenger av variabelen kommandoen `command` regner med (`a(n)`). Navnene i
+    /// `taken` er variabler, ikke følger.
+    pub(super) fn refuse_recursive(
+        &self,
+        command: &str,
+        explicit: &[String],
+        arg: &Expr,
+        taken: &[&Names],
+    ) -> Result<(), Message> {
+        fn terms(this: &Evaluator<'_>, e: &Expr, taken: &[&Names], var: Option<&str>) -> bool {
+            let recursive =
+                |s: &String| !taken.iter().any(|t| t.contains(s)) && this.is_recursive(s);
+            match e {
+                Expr::Symbol(s) => recursive(s),
+                Expr::Call { name, args } if recursive(name) => {
+                    let free: BTreeSet<String> = args.iter().flat_map(Expr::free_symbols).collect();
+                    var.map_or(!free.is_empty(), |v| free.contains(v))
+                }
+                other => other.children().into_iter().any(|c| terms(this, c, taken, var)),
+            }
+        }
+        let chosen = match explicit {
+            [var, ..] => Some(var.clone()),
+            [] => cas::default_variable(&arg.free_symbols()).ok(),
+        };
+        match terms(self, arg, taken, chosen.as_deref()) {
+            true => Err(whole::needs_function(command)),
+            false => Ok(()),
+        }
+    }
+
     /// `a(arg)` for en følge `a`. En ukjent i leddnummeret lar kallet stå.
     pub(super) fn sequence_call(
         &mut self,

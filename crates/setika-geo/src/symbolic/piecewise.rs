@@ -6,7 +6,7 @@
 //! (P1), og svarene slås sammen. Det som ikke kan deles slik, gir `fn.piecewiseUnsupported`.
 
 use super::*;
-use setika_expr::domain::{self, Bound, Bounds};
+use setika_expr::domain::{self, Bound, Bounds, Whole};
 use setika_expr::polynomial::Expansion;
 use setika_expr::{BindVar, EmptyEnv, RelOp};
 
@@ -58,6 +58,10 @@ pub(super) fn global_value(
     name: &str,
 ) -> Result<Expr, Message> {
     let unknown = || msg!("fn.extremeUnknown", name = name);
+    // Største ledd i en følge er ikke største verdi av formelen, som kan ligge mellom to ledd.
+    if whole::indexed(parts.iter().filter_map(|p| p.condition.as_ref()), Some(var)) {
+        return Err(whole::needs_function(name));
+    }
     let mut found = Vec::new();
     for p in parts {
         let bounds = match &p.condition {
@@ -576,7 +580,16 @@ pub(super) fn carried_domain(conditions: &[Expr], var: &str) -> Result<Option<Ex
         split_and(c, &mut leaves);
     }
     let mut bounds = Bounds::default();
+    let mut whole = Vec::new();
     for leaf in leaves {
+        if let Some(value) = domain::as_whole(leaf) {
+            if value.free_symbols().iter().any(|s| s != var) {
+                return Err(lost());
+            }
+            let value = whole::requirement(value);
+            whole.extend(domain::as_whole(&value).cloned());
+            continue;
+        }
         let Expr::Relation { op, lhs, rhs } = leaf else { return Err(lost()) };
         if infinite(lhs).is_some() || infinite(rhs).is_some() {
             continue;
@@ -607,7 +620,70 @@ pub(super) fn carried_domain(conditions: &[Expr], var: &str) -> Result<Option<Ex
             return Err(lost());
         }
     }
+    bounds.whole = needed(whole, var);
     Ok(bounds.to_expr(var))
+}
+
+/// Kravene om hele tall uten dubletter, og uten dem som følger av at `var` selv er helt (`2n`).
+fn needed(values: Vec<Expr>, var: &str) -> Vec<Whole> {
+    let own = values.iter().any(|v| matches!(v, Expr::Symbol(s) if s == var));
+    let mut out: Vec<Whole> = Vec::new();
+    for value in values {
+        let implied = own && !matches!(value, Expr::Symbol(_)) && whole::follows(&value, var);
+        let new = Whole { param: var.to_owned(), value };
+        if !implied && !out.contains(&new) {
+            out.push(new);
+        }
+    }
+    out
+}
+
+/// Vilkåret `found` om løpevariabelen `var` i en rekke, som vilkår om grensene `from` og `to`.
+/// Et vilkår som ikke er lineært i `var`, sier ikke noe om grensene alene: `fn.domainNotCarried`.
+pub(super) fn each_term(
+    found: &Expr,
+    var: &str,
+    from: &Expr,
+    to: &Expr,
+) -> Result<Vec<Expr>, Message> {
+    let mut leaves = Vec::new();
+    split_and(found, &mut leaves);
+    let mut out = Vec::new();
+    for leaf in leaves {
+        let at = |end: &Expr| substitute(leaf, &[(var.to_owned(), end.clone())]);
+        if let Some(value) = domain::as_whole(leaf) {
+            // Løpevariabelen er hel, så leddnummeret er det når formen sier det.
+            if whole::follows(value, var) {
+                continue;
+            }
+            return Err(match cas::decide(&at(from)) {
+                Some(false) => undefined_at(var, from),
+                _ => msg!("fn.domainNotCarried"),
+            });
+        }
+        let Expr::Relation { op, lhs, rhs } = leaf else {
+            return Err(msg!("fn.domainNotCarried"));
+        };
+        if infinite(lhs).is_some() || infinite(rhs).is_some() {
+            continue;
+        }
+        let difference = Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone());
+        let rising = slope(&difference, var)
+            .and_then(|k| number(&k))
+            .map(|k| (k > 0.0) == matches!(op, RelOp::Gt | RelOp::Ge));
+        let end = match (rising, op) {
+            (_, RelOp::Ne) | (None, _) => return Err(msg!("fn.domainNotCarried")),
+            (Some(true), _) => from,
+            (Some(false), _) => to,
+        };
+        let condition = at(end);
+        match cas::decide(&condition) {
+            Some(true) => {}
+            Some(false) => return Err(undefined_at(var, end)),
+            None => out.push(condition),
+        }
+    }
+    Ok(out)
 }
 
 /// Der alle vilkårene `conditions` gjelder, som intervaller i `var`. Lineære vilkår løses direkte
@@ -621,9 +697,25 @@ pub(super) fn where_holds(conditions: &[Expr], var: &str) -> Option<Vec<Option<E
     if all.free_symbols().iter().any(|s| s != var) {
         return None;
     }
-    let places =
-        cas::solution_intervals(&all, var)?.iter().map(as_bounds).collect::<Option<Vec<_>>>()?;
-    Some(places.iter().map(|b| b.to_expr(var)).collect())
+    // Kravene om hele tall er ingen ulikheter å løse; de følger med til hvert sted.
+    let (range, indices) = domain::split_whole(&all);
+    let whole = needed(
+        indices.iter().filter_map(|v| domain::as_whole(&whole::requirement(v)).cloned()).collect(),
+        var,
+    );
+    let places = match range {
+        Some(range) => cas::solution_intervals(&range, var)?
+            .iter()
+            .map(as_bounds)
+            .collect::<Option<Vec<_>>>()?,
+        None => vec![Bounds::default()],
+    };
+    Some(
+        places
+            .into_iter()
+            .map(|place| Bounds { whole: whole.clone(), ..place }.to_expr(var))
+            .collect(),
+    )
 }
 
 /// Biten der også kravene `own` holder: ett stykke for hvert intervall, og ingen når de aldri gjør
@@ -687,7 +779,7 @@ fn within_by_extreme(
     let end = |(value, (finite, _)): &(&Expr, (Option<f64>, bool))| {
         finite.map(|_| Bound { value: (*value).clone(), closed: true })
     };
-    let interval = Bounds { lower: end(low), upper: end(high) };
+    let interval = Bounds { lower: end(low), upper: end(high), ..Bounds::default() };
     let upward = matches!(op, RelOp::Gt | RelOp::Ge);
     let piece = Piece::new(difference.clone(), interval.to_expr(var));
     let value =
@@ -716,7 +808,7 @@ fn within_by_extreme(
 }
 
 /// `Some(true)` for `inf`, `Some(false)` for `-inf`.
-fn infinite(e: &Expr) -> Option<bool> {
+pub(super) fn infinite(e: &Expr) -> Option<bool> {
     match e {
         Expr::Constant(Constant::Infinity) => Some(true),
         Expr::Unary { op: UnaryOp::Neg, expr }
@@ -1077,7 +1169,7 @@ fn intersect(a: &Bounds, b: &Bounds) -> Option<Option<Bounds>> {
             return Some(None);
         }
     }
-    Some(Some(Bounds { lower, upper }))
+    Some(Some(Bounds { lower, upper, whole: domain::both_whole(a, b) }))
 }
 
 /// Begge betingelsene samtidig, som ett intervall når endene er tall. `None` når ingen verdi
@@ -1655,15 +1747,24 @@ impl Split<'_> {
 
     fn solve(&self) -> Result<Expr, Message> {
         let mut found = Vec::new();
+        let mut not_whole = None;
         for i in 0..self.pieces.len() {
             // Løsningen må ligge i bitens mengde, også der motoren ikke selv tar den med.
             let items = match self.run(&self.with_condition(i)) {
                 Ok(result) => Self::items(result),
                 // Betingelsen i kallet strider mot bitens mengde: ingen løsninger i den biten.
                 Err(m) if m.code == "cas.assumptionContradiction" => continue,
+                // Løsningen ligger mellom to ledd i en følge; en annen bit kan ha en.
+                Err(m) if matches!(m.code.as_ref(), "cas.indexNotWhole" | "cas.countNotWhole") => {
+                    not_whole = Some(m);
+                    continue;
+                }
                 Err(m) => return Err(m),
             };
             found.extend(items);
+        }
+        if let Some(m) = not_whole.filter(|_| found.is_empty()) {
+            return Err(m);
         }
         Ok(joined(&found, self.var).map_or_else(|| Self::merged(found), Expr::List))
     }

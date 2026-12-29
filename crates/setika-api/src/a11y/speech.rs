@@ -6,6 +6,7 @@
 
 use setika_doc::Language;
 use setika_expr::commands::{self, CasOp, OdeOp, Op, Owner};
+use setika_expr::domain;
 use setika_expr::{
     BinaryOp, CATALOG_LANGUAGES, Constant, Expr, Message, Number, RelOp, UnaryOp, msg,
 };
@@ -242,6 +243,12 @@ impl Speaker {
             Expr::Equation { lhs, rhs } => {
                 format!("{} {} {}", self.say(lhs, false), self.lang.equals(), self.say(rhs, tail))
             }
+            // Kravet om hele tall i en følge (`2n` i `a(2n)`), som vises `2n ∈ ℤ`.
+            e if let Some(value) = domain::as_whole(e) => {
+                let whole =
+                    self.t("er et helt tall", "er eit heilt tal", "is an integer").to_owned();
+                format!("{} {whole}", self.say(value, false))
+            }
             Expr::Relation { op, lhs, rhs } => {
                 let word = self.relation_word(*op);
                 format!("{} {word} {}", self.say(lhs, false), self.say(rhs, tail))
@@ -271,8 +278,8 @@ impl Speaker {
                     .iter()
                     .map(|piece| {
                         let said = self.say(&piece.value, tail);
-                        match &piece.condition {
-                            Some(c) => format!("{said}, {}", self.say(c, tail)),
+                        match piece.condition.as_ref().and_then(domain::visible) {
+                            Some(c) => format!("{said}, {}", self.say(&c, tail)),
                             None => said,
                         }
                     })
@@ -1027,7 +1034,8 @@ impl Speaker {
         let conditions: Vec<String> = rest
             .iter()
             .filter(|c| marker(c, INTEGER).is_none() && marker(c, DEGREES).is_none())
-            .map(|c| self.say(c, false).trim_end_matches(',').to_owned())
+            .filter_map(domain::visible)
+            .map(|c| self.say(&c, false).trim_end_matches(',').to_owned())
             .collect();
         if !conditions.is_empty() {
             let when = self.t("når", "når", "when");
@@ -1194,5 +1202,24 @@ mod tests {
         assert_eq!(said("x^2 = 4", Language::En), "x squared equals 4");
         assert_eq!(said("2.5", Language::En), "2.5");
         assert_eq!(said("1/2", Language::En), "fraction: numerator 1, denominator 2");
+    }
+
+    /// En følge leses som det eleven ser: leddnummeret `n` er helt uten at det sies, men `2n` må
+    /// nevnes (D398).
+    #[test]
+    fn hele_leddnumre_leses_bare_nar_de_vises() {
+        let said = |text: &str, lang| said(text, lang).trim_end_matches(',').to_owned();
+        assert_eq!(
+            said("a(n) := Følge(3n - 1; n >= 1)", Language::Nb),
+            "a av n er lik 3 n minus 1, n er større enn eller lik 1"
+        );
+        for (lang, whole) in [
+            (Language::Nb, "2 n er et helt tall"),
+            (Language::Nn, "2 n er eit heilt tal"),
+            (Language::En, "2 n is an integer"),
+        ] {
+            let text = said("Når(4n + 1, floor(2n) >= 2n)", lang);
+            assert!(text.ends_with(whole), "{text}");
+        }
     }
 }

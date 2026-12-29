@@ -92,6 +92,7 @@ impl Evaluator<'_> {
                         let call = Expr::call(s.clone(), vec![Expr::symbol(param)]);
                         (call, param.clone(), domain)
                     }
+                    Some(Binding::Sequence(_)) => return Err(whole::needs_function(name)),
                     _ => return Ok(None),
                 }
             }
@@ -130,6 +131,10 @@ impl Evaluator<'_> {
                 }
             }
         };
+        // Verdiene til en følge er løsrevne punkter; den omvendte er bare definert i dem.
+        if whole::indexed(&domain, Some(&var)) {
+            return Err(whole::needs_function(name));
+        }
         // Bokstaven for funksjonsverdien i likningen: en som ikke står i funksjonen slik den er
         // regnet ut, eller i mengden (`f(x) := x - y` har y i kroppen, ikke i kallet `f(x)`).
         let before = self.restrictions.len();

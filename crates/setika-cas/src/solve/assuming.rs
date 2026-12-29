@@ -44,6 +44,19 @@ pub(crate) fn unknown(expr: &Expr, vars: &[String]) -> Result<String> {
     }
 }
 
+/// De ukjente løseren velger når ingen er oppgitt: flere likninger løses for flere bokstaver, én
+/// for en. Tom når valget ikke er entydig.
+pub(crate) fn chosen_unknowns(expr: &Expr) -> Vec<String> {
+    let mut leaves = Vec::new();
+    inequality::conjuncts(expr, &mut leaves);
+    let equations: Vec<Expr> =
+        leaves.into_iter().filter(|e| matches!(e, Expr::Equation { .. })).cloned().collect();
+    match equations.len() {
+        0 | 1 => default_variable(&expr.free_symbols()).into_iter().collect(),
+        _ => solve::system_variables(&equations),
+    }
+}
+
 /// Som [`solve_in`], med antakelser om fortegnet til symbolene. Betingelser som følger av
 /// antakelsene vises ikke, og løsninger som strider mot dem faller bort.
 pub fn solve_assuming(

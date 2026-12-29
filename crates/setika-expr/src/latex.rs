@@ -90,8 +90,10 @@ pub fn to_latex(e: &Expr) -> String {
                 let rows: Vec<String> = pieces
                     .iter()
                     .map(|p| match &p.condition {
-                        Some(c) => format!("{}, & {}", to_latex(&p.value), domain_latex(c)),
-                        None => to_latex(&p.value),
+                        Some(c) if let Some(c) = domain_latex(c) => {
+                            format!("{}, & {c}", to_latex(&p.value))
+                        }
+                        _ => to_latex(&p.value),
                     })
                     .collect();
                 // Uten navn er den et uttrykk (`f(x) + 1`, D344 K1): bare klammen.
@@ -100,8 +102,10 @@ pub fn to_latex(e: &Expr) -> String {
                 }
                 return format!("{head} = {}", cases_block(&rows));
             };
-            let tail =
-                domain.as_ref().map_or_else(String::new, |d| format!(r",\; {}", domain_latex(d)));
+            let tail = domain
+                .as_ref()
+                .and_then(domain_latex)
+                .map_or_else(String::new, |d| format!(r",\; {d}"));
             // Uten navn er den et uttrykk med definisjonsmengde (`Invers(f)`): bare verdien.
             if name.is_empty() && params.is_some() {
                 return format!("{}{tail}", to_latex(value));
@@ -361,7 +365,15 @@ fn negative_fraction(e: &Expr) -> bool {
 }
 
 /// Definisjonsmengden som en kjede `0 \le x < 5` når den har to grenser.
-fn domain_latex(domain: &Expr) -> String {
+fn domain_latex(domain: &Expr) -> Option<String> {
+    let (range, whole) = crate::domain::split_whole(&crate::domain::visible(domain)?);
+    let whole = whole.iter().map(|e| format!(r"{} \in \mathbb{{Z}}", to_latex(e)));
+    let parts: Vec<String> = range.iter().map(range_latex).chain(whole).collect();
+    Some(parts.join(r",\; "))
+}
+
+/// Ulikhetene i definisjonsmengden.
+fn range_latex(domain: &Expr) -> String {
     if let Some((x, at)) = crate::domain::single_point(domain) {
         return format!("{} = {}", to_latex(x), to_latex(at));
     }
@@ -607,7 +619,7 @@ pub fn parametric_latex(
         .zip(coordinates)
         .map(|(axis, value)| format!("{axis} = {}", signed(value)))
         .collect();
-    let tail = domain.map_or_else(String::new, |d| format!(r",\; {}", domain_latex(d)));
+    let tail = domain.and_then(domain_latex).map_or_else(String::new, |d| format!(r",\; {d}"));
     Some(format!(r"{head}\colon {}{tail}", cases_block(&rows)))
 }
 

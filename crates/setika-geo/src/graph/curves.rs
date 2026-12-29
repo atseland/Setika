@@ -3,6 +3,7 @@
 use super::factors::{self, PLANE, Part};
 use super::intersect::borders;
 use super::source::{Graph, body, bounds_of, graph_of, piecewise, value_of, within_domain};
+use super::terms;
 use crate::construction::{GeoObject, State};
 use crate::expression::{self, GeoEnv};
 use crate::geom::{self, Point2};
@@ -37,6 +38,11 @@ fn sampled_curves(
     env: &GeoEnv<'_>,
     view: &Viewport,
 ) -> Vec<Vec<(f64, f64)>> {
+    if terms::is_sequence(object)
+        && let Some((var, pieces)) = terms::parts(object)
+    {
+        return pieces.iter().flat_map(|piece| sequence_curves(piece, var, env, view)).collect();
+    }
     if let Some((body, var)) = body(object) {
         let range = (view.ymin, view.ymax);
         let g = Graph::Body { body, var, domain: bounds_of(object) };
@@ -171,6 +177,24 @@ fn point_curve(x: &Expr, y: &Expr, env: &GeoEnv<'_>) -> Vec<Vec<(f64, f64)>> {
     if p.0.is_finite() && p.1.is_finite() { vec![vec![p, p]] } else { Vec::new() }
 }
 
+/// Leddene i en bit av en følge, ett punkt for hvert (se [`point_curve`]). En bit som er definert på
+/// tallinja (`n >= 3` i `Hvis(n < 3, a(n), n)`), tegnes som en vanlig graf.
+fn sequence_curves(
+    piece: &Piece,
+    var: &str,
+    env: &GeoEnv<'_>,
+    view: &Viewport,
+) -> Vec<Vec<(f64, f64)>> {
+    if !terms::is_discrete(piece, var) {
+        return piece_curves(std::slice::from_ref(piece), var, env, view);
+    }
+    // Flere punkter enn piksler skilles ikke fra hverandre.
+    let most = view.px_width.max(100.0) as usize;
+    let inside = |p: &Point2| p.y >= view.ymin && p.y <= view.ymax;
+    let found = terms::terms(piece, var, env, (view.xmin, view.xmax), most);
+    found.into_iter().filter(inside).map(|p| vec![(p.x, p.y); 2]).collect()
+}
+
 /// Hver bit tegnes for seg på sitt eget intervall, så det ikke blir en strek over et sprang eller
 /// et hull. Biter som ikke kan leses som et intervall, tegnes ikke.
 fn piece_curves(
@@ -230,8 +254,11 @@ pub(crate) fn ends(state: &State, id: ObjectId, view: &Viewport) -> Vec<GraphEnd
         }
         _ => return Vec::new(),
     };
-    let spans: Vec<Option<pieces::Span>> =
-        pieces.iter().map(|p| pieces::span(p, var, &env)).collect();
+    // Leddene i en følge er punkter, og har ingen ender.
+    let spans: Vec<Option<pieces::Span>> = pieces
+        .iter()
+        .map(|p| pieces::span(p, var, &env).filter(|_| !terms::is_discrete(p, var)))
+        .collect();
     // Verdien i en ende, eller grensen der uttrykket ikke har verdi, men et hull (E119 (1)):
     // `x/x` i 0. `false` sammen med grensen: funksjonen har ingen verdi der.
     let value = |piece: &Piece, x: f64| -> Option<(f64, bool)> {
@@ -411,6 +438,9 @@ pub(crate) fn distance(state: &State, id: ObjectId, p: Point2, tolerance: f64) -
     if let Some(g) = graph_of(object) {
         return nearest(&mut graph_samples(&g, &env, p, tolerance).into_iter());
     }
+    if terms::is_sequence(object) {
+        return sequence_distance(object, &env, p, tolerance);
+    }
     let expr = object.effective_expr()?;
     match (object.kind, &object.value) {
         (ObjectKind::Equation, _) => {
@@ -456,6 +486,28 @@ pub(crate) fn distance(state: &State, id: ObjectId, p: Point2, tolerance: f64) -
         }
         _ => None,
     }
+}
+
+/// Avstanden fra `p` til det nærmeste leddet i en følge, eller til grafen der en bit er
+/// definert på tallinja.
+fn sequence_distance(
+    object: &GeoObject,
+    env: &GeoEnv<'_>,
+    p: Point2,
+    tolerance: f64,
+) -> Option<f64> {
+    let (var, pieces) = terms::parts(object)?;
+    let near = |piece: &Piece| {
+        if terms::is_discrete(piece, var) {
+            let range = (p.x - tolerance, p.x + tolerance);
+            let found = terms::terms(piece, var, env, range, CURVE_PROBES as usize);
+            return found.iter().map(|q| q.distance(p)).min_by(f64::total_cmp);
+        }
+        let g = Graph::Piecewise { var, pieces: std::slice::from_ref(piece) };
+        nearest_of(&mut graph_samples(&g, env, p, tolerance).into_iter(), p, tolerance)
+            .map(|(d, _)| d)
+    };
+    pieces.iter().filter_map(near).filter(|d| *d <= tolerance).min_by(f64::total_cmp)
 }
 
 /// Definisjoner som gir et punkt på en graf: slaget (med typen til et ekstremalpunkt, så et

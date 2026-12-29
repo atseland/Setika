@@ -34,10 +34,14 @@ Element teller fra 1. Filtrer bruker x for hvert ledd.
 
 ```cas
 a(n) := Følge(3n - 1; n >= 1)
-→ a(n) = 3*n - 1, n >= 1
+→ a(n) := Følge(3*n - 1; n >= 1)
 a(10)
 = 29
+Løs(a(n) = 59)
+→ n = 20
 ```
+
+Leddnummeret er et helt tall. `a(1.5)` gir en feil, og Løs svarer bare med hele n. Skriv en ulikhet, som `Løs(a(n) > 100)`, for å finne når leddene blir store nok. I grafikkfeltet er følgen ett punkt for hvert ledd.
 
 Hvis du vil se de første leddene, skriv grensene på begge sider:
 

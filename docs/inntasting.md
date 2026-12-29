@@ -111,13 +111,14 @@ Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden f
 ## Avgjort etter gjennomgangen (bruker)
 - U1: valgene står alltid etter semikolon i alle kommandoer (`Deriver(f; x)`, `Integral(f; x, 0, 1)`). Komma foran valgene gir en feilmelding med riktig skrivemåte.
 - A8 tas før denne runden (se A8 over).
-- Følger (bruker): egen kommando `Følge`, som U1. Eksplisitt `a(n) := Følge(2n + 1; n >= 1)`, rekursiv `a(n) := Følge(2a(n − 1), a(1) = 2; n >= 2)`, endelig `Følge(2n + 1; 1 <= n <= 5)` (vises som ledd), og uten valg n ≥ 1. Uten `Følge` er `a(n) := …, n >= 1` alltid en vanlig funksjon, og gjettingen av følger ut fra formen (F9) er fjernet. `Følge(e, n, a, b)` og den rekursive kommaformen er erstattet (bygd; feil gir `error.parse.sequence*` og `error.list.sequence*`).
+- Følger (bruker): egen kommando `Følge`, som U1. Leddnummeret er et helt tall (D398). Eksplisitt `a(n) := Følge(2n + 1; n >= 1)`, rekursiv `a(n) := Følge(2a(n − 1), a(1) = 2; n >= 2)`, endelig `Følge(2n + 1; 1 <= n <= 5)` (vises som ledd), og uten valg n ≥ 1. Uten `Følge` er `a(n) := …, n >= 1` alltid en vanlig funksjon, og gjettingen av følger ut fra formen (F9) er fjernet. `Følge(e, n, a, b)` og den rekursive kommaformen er erstattet (bygd; feil gir `error.parse.sequence*` og `error.list.sequence*`).
 
 ## Avklart av brukeren 2026-12-12
 - U1 gjelder der en kommando har valg. Skriv `Deriver(f; x)`. Se `semicolon.rs`.
 - Biter kan ha parametre og symbolske grenser. Når grensene har verdi, brukes den til å velge bit.
 - `Grense(f'(x); x, -1, -)` og motsatt side testes i `piecewise_commands.rs`.
-- Uten `Følge` er `a(n) := 2n + 1, n >= 1` en funksjon med reell definisjonsmengde.
+- Uten `Følge` er `a(n) := 2n + 1, n >= 1` en funksjon med reell definisjonsmengde. Med `Følge` er mengden bare de hele tallene (D398).
+  - Det betyr (agentens forslag): kravet følger med til det som bygger på følgen (`b(n) := a(n)^2`), og vises bare når det gjelder et uttrykk (`2n ∈ ℤ` for `a(2n)`). `Løs` gir bare hele `n`; passer ingen, er svaret `cas.indexNotWhole`. En ulikhet svarer `n > 21/2`, og eleven finner det første leddet selv (D368). Kommandoer som trenger en funksjon på tallinja (`Deriver`, `Integral`, `Nullpunkt`, `Maks`, `Skjæring` og lignende), gir `sequence.needsFunction`; `Sum` og `Grense` mot ∞ regner med formelen. Grafen er ett punkt for hvert ledd.
 - `Løs` og `NLøs` er samme kommando. En betingelse (`Løs(x³ − x = 0.2, x >= 0.5, x <= 2)`) gir det samme som intervallformen (`u1_solve.rs`, `solve_numeric.rs`). Et tallsvar uten eksakt løsning har merknaden «ingen eksakt løsning funnet» og vises med 12 siffer. Et søk uten treff er en feil, ikke `{}`; `{}` gis bare når en eksakt metode har vist at det ikke finnes løsning.
 
 ## Akseptkontrakt (forslag)

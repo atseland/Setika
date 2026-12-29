@@ -4,6 +4,7 @@
 
 use super::features::{features, intersection_answer, y_intercept};
 use super::source::{Graph, body, bounds_of, graph, is_graph, piecewise, value_of, within_domain};
+use super::terms::{all_terms, is_sequence};
 use crate::construction::State;
 use crate::expression::GeoEnv;
 use crate::geom::Point2;
@@ -49,8 +50,9 @@ impl Construction {
             let straight = |(expr, var): (&Expr, &str)| {
                 var == "x" && degree(expr, &GRAPH).is_some_and(|d| d <= 1)
             };
-            graph(&self.state, *id).is_some_and(|g| !matches!(g, Graph::Straight { .. }))
-                && !body(object).is_some_and(straight)
+            is_sequence(object)
+                || graph(&self.state, *id).is_some_and(|g| !matches!(g, Graph::Straight { .. }))
+                    && !body(object).is_some_and(straight)
         })
     }
 
@@ -89,6 +91,15 @@ impl Construction {
             frame.key.extend(key);
             frame.y_axis.extend(y_axis);
             frame.shape.extend(shape);
+        }
+        // Leddene i en følge: ett for hvert heltall i søkeområdet, så langt de ligger nær midten.
+        let env = GeoEnv::new(state);
+        for object in ids.iter().filter_map(|id| state.objects.get(id)).filter(|o| is_sequence(o)) {
+            frame.key.extend(near_middle(
+                all_terms(object, &env, search, SAMPLES as usize),
+                search,
+                0.0,
+            ));
         }
         // Rette linjer, også loddrette, har ingen punkter selv: et punkt på linja holder den i
         // rammen.
@@ -192,13 +203,18 @@ fn samples(state: &State, id: ObjectId, search: (f64, f64), scale: f64) -> Vec<P
     let Some((from, to)) = finite.or_else(|| within_domain(&g, &env, search.0, search.1)) else {
         return Vec::new();
     };
-    // Like høyt som bredt, så en brå kurve (1/x nær null) ikke drar utsnittet ut.
-    let limit = ((to - from) / 2.0).max(1.0).max(2.0 * scale);
-    let mut found: Vec<Point2> = (0..=SAMPLES)
+    let found = (0..=SAMPLES)
         .map(|i| from + (to - from) * f64::from(i) / f64::from(SAMPLES))
         .map(|x| Point2::new(x, g.at(&env, x)))
         .filter(|p| p.y.is_finite())
         .collect();
+    near_middle(found, (from, to), scale)
+}
+
+/// Punktene uten dem som ligger langt fra midten, sett fra bredden på området og `scale`.
+fn near_middle(mut found: Vec<Point2>, (from, to): (f64, f64), scale: f64) -> Vec<Point2> {
+    // Like høyt som bredt, så en brå kurve (1/x nær null) ikke drar utsnittet ut.
+    let limit = ((to - from) / 2.0).max(1.0).max(2.0 * scale);
     if found.iter().any(|p| p.y.abs() <= limit) {
         found.retain(|p| p.y.abs() <= limit);
     } else {

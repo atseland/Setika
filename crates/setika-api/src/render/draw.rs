@@ -26,7 +26,7 @@ const ARROW_PX: f64 = 12.0;
 /// Strekmønsteret til forhåndsvisning og randen til ulikheter.
 pub(crate) const DASH: [f32; 2] = [6.0, 4.0];
 
-/// Diameteren til ringene i endene av en bit, i piksler.
+/// Diameteren til ringene i endene av en bit og leddene i en følge, i piksler.
 const END_RING_PX: f32 = 8.0;
 
 /// Tegnerekkefølgen: flater nederst, punkter øverst.
@@ -594,6 +594,16 @@ impl Painter<'_> {
             let seen: Vec<(f64, f64)> = line.iter().filter(inside).copied().collect();
             let step = (seen.len() / LABEL_CANDIDATES).max(1);
             candidates.extend(seen.iter().step_by(step).copied());
+            // Et ledd i en følge er ett punkt, tegnet som endene av en graf.
+            if let (ObjectKind::Function, [a, b]) = (object.kind, line.as_slice())
+                && a == b
+            {
+                let style = Style { point_size: END_RING_PX, dash: None, ..style.clone() };
+                let (pos, label, object) = ([a.0, a.1], None, Some(id));
+                let item = DrawItem::Point { pos, style, label, object, draggable: false };
+                self.push(POINT, layer, item);
+                continue;
+            }
             let points = line.iter().map(|&(x, y)| [x, y]).collect();
             self.polyline(CURVE, layer, points, style.clone(), Some(id));
         }

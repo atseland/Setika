@@ -43,7 +43,7 @@ mod stretch;
 mod systems;
 
 pub use assuming::solve_assuming;
-pub(crate) use assuming::{as_equations, is_inequality, unknown};
+pub(crate) use assuming::{as_equations, chosen_unknowns, is_inequality, unknown};
 use candidates::*;
 pub(crate) use candidates::{
     Test, add_edge_roots, add_factor_roots, boundaries, equation, equation_between,
@@ -66,7 +66,7 @@ use polynomials::*;
 pub(crate) use polynomials::{compare_values, same_root, same_value, with_cubic_form};
 pub(crate) use stretch::zero_stretch;
 use systems::*;
-pub(crate) use systems::{relation_holds, system};
+pub(crate) use systems::{relation_holds, system, system_variables};
 
 const MAX_DEPTH: u32 = 12;
 

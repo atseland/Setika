@@ -8,6 +8,7 @@
 use crate::builtins;
 use crate::lexer::{self, ParseContext, Tok};
 use crate::parser::{assigns_with_equals, equals_defines};
+use crate::sequence;
 use crate::text::{LEVEL_ADD, LEVEL_ATOM, LEVEL_MUL, LEVEL_NEG, LEVEL_NOT, LEVEL_POSTFIX, level};
 use crate::{BinaryOp, Constant, Expr, Number, Piece, RelOp, UnaryOp};
 
@@ -420,6 +421,21 @@ fn head(out: &mut L, name: &str, params: Option<&[String]>) {
     }
 }
 
+/// Kallet `Følge(…)` som definerer følgen `e`. `n >= 1` er standard, og står bare når eleven har
+/// skrevet det i `src` (uten mellomrom).
+fn sequence_call(e: &Expr, src: &str) -> Option<Expr> {
+    if let Some(parts) = sequence::parts(e) {
+        return Some(sequence::definition_call(&parts));
+    }
+    let parts = sequence::explicit(e)?;
+    match parts.call() {
+        Expr::Call { name, args } if parts.from == 1 && !src.contains(';') => {
+            Some(Expr::call(name, args[..1].to_vec()))
+        }
+        call => Some(call),
+    }
+}
+
 fn statement_into(out: &mut L, e: &Expr, top: Top) {
     match e {
         Expr::Equation { lhs, rhs } => {
@@ -433,6 +449,12 @@ fn statement_into(out: &mut L, e: &Expr, top: Top) {
             wrap(out, lhs, LEVEL_ADD);
             out.push(op);
             wrap(out, rhs, LEVEL_ADD);
+        }
+        // `Følge` må stå: uten den leses raden som en vanlig funksjon, eller som en liste.
+        Expr::Assign { name, params, .. } if let Some(call) = sequence_call(e, out.3) => {
+            head(out, name, params.as_deref());
+            out.push(if top == Top::Equals { "=" } else { ":=" });
+            write(out, &call);
         }
         Expr::Assign { name, params, pieces } => {
             head(out, name, params.as_deref());

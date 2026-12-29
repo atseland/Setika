@@ -638,15 +638,23 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
         args
     };
     // `Løs(Sum(2k; k, 1, n) = 110)`: antallet ledd må leses før rekken regnes ut (L2-C-1).
-    let counted = (command(op) == Command::Solve).then(|| {
-        let mut out = Vec::new();
-        counts::counted(&args[0], &mut out);
+    // Leddnummeret i en følge har kravet i mengden sin, og det tas ut der.
+    let mut counted = Vec::new();
+    let indexed;
+    let args = if command(op) == Command::Solve {
+        counts::counted(&args[0], &mut counted);
         if let Some(written) = written {
-            counts::counted(written, &mut out);
+            counts::counted(written, &mut counted);
         }
-        out
-    });
-    let counted = counted.filter(|c| !c.is_empty());
+        indexed = counts::split(args, &mut counted);
+        // Bare et krav om hele tall (`Løs(floor(n) >= n)`): det er ingen likning igjen å løse.
+        if indexed.is_empty() {
+            return unsupported(msg!("cas.cannotSolve"));
+        }
+        indexed.as_slice()
+    } else {
+        args
+    };
     let inputs: Vec<&Expr> = args.iter().collect();
     let run = || {
         crate::budget::run(&inputs, || {
@@ -659,39 +667,20 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
                 };
             }
             let mut args = args.iter().map(resolve).collect::<Result<Vec<_>>>()?;
-            let count = counted.and_then(|counts| {
-                let var = match args.get(1).and_then(variables) {
-                    Some(vars) => match vars.as_slice() {
-                        [only] => only.clone(),
-                        // Et system: antallet er den ene ukjente som står i grensene.
-                        many => {
-                            let mut hit = many.iter().filter(|v| {
-                                counts.iter().any(|c| c.bound.free_symbols().contains(*v))
-                            });
-                            match (hit.next(), hit.next()) {
-                                (Some(only), None) => only.clone(),
-                                _ => return None,
-                            }
-                        }
-                    },
-                    None => crate::solve::default_variable(&args[0].free_symbols()).ok()?,
-                };
-                let mine: Vec<counts::Count> = counts
-                    .iter()
-                    .filter(|c| c.bound.free_symbols().contains(&var))
-                    .cloned()
-                    .collect();
-                (!mine.is_empty()).then_some((var, mine))
-            });
+            let (count, given) =
+                counts::of_unknowns(counted, || match args.get(1).and_then(variables) {
+                    Some(vars) => vars,
+                    None => crate::solve::chosen_unknowns(counts::problem(&args[0])),
+                });
             // Likningen slik den står, til kontrollen av røttene i `NLøs`.
-            let equation = count.as_ref().map(|_| args[0].clone());
+            let equation = count.as_ref().map(|_| counts::problem(&args[0]).clone());
             // `2·(−3)^(n−1) = −54`: et negativt grunntall er bare definert for hele eksponenter, så
             // med et antall som ukjent leses likningen som `n − 1 = 3` (E35, forslag fra implementereren).
-            if let Some((var, _)) = &count
-                && command(op) == Command::Solve
-                && let Some(odd) = counts::negative_base(&args[0], var)
+            if let Some((vars, counts)) = &count
+                && let [var] = vars.as_slice()
+                && let Some(odd) = counts::negative_base(counts::problem(&args[0]), var, counts)?
             {
-                args[0] = odd;
+                args[0] = counts::with_problem(&args[0], odd);
             }
             // Søkebetingelsene (`0 ≤ n ≤ 1`), som en eksakt kandidat i `NLøs` ikke må bryte.
             let conditions: Vec<Expr> = args
@@ -708,7 +697,6 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
             let assumed = matches!(equation, Some(Expr::Equation { .. }))
                 && args.iter().skip(1).any(is_condition);
             if let Some((_, counts)) = &count
-                && command(op) == Command::Solve
                 && match &args[0] {
                     Expr::List(items) => items.iter().all(is_condition),
                     _ => true,
@@ -728,12 +716,13 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
             run::clear_numeric_used();
             let result = run(command(op), &args, mode, &wrong)?;
             let result = match (&count, &equation) {
-                (Some((var, counts)), Some(equation)) if run::numeric_used() => {
-                    counts::whole_numeric(result, var, counts, equation, &conditions)?
+                (Some((vars, counts)), Some(equation)) if run::numeric_used() => {
+                    counts::whole_numeric(result, vars, counts, equation, &conditions)?
                 }
-                (Some((var, counts)), _) => counts::whole(result, var, counts)?,
+                (Some((vars, counts)), _) => counts::whole(result, vars, counts)?,
                 (None, _) => result,
             };
+            let result = crate::with_conditions(result, given);
             match mode {
                 Mode::Exact => Ok(result),
                 Mode::Numeric { digits } => decimal::approximate(&result, digits),

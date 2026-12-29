@@ -1,5 +1,6 @@
 //! Grafen bak et objekt: `Graph` gir `y` for hver `x` for funksjoner, likninger og delte forskrifter.
 
+use super::terms::is_sequence;
 use crate::construction::{GeoObject, State};
 use crate::expression::{self, GeoEnv};
 use crate::{GeoValue, ObjectId, ObjectKind};
@@ -86,8 +87,12 @@ pub(super) fn piecewise(object: &GeoObject) -> Option<(&str, &[Piece])> {
     }
 }
 
-/// Grafen til et objekt, uten å se på om verdien er definert.
+/// Grafen til et objekt, uten å se på om verdien er definert. En følge er løsrevne punkter
+/// ([`super::terms`]) og har ingen.
 pub(super) fn graph_of(object: &GeoObject) -> Option<Graph<'_>> {
+    if is_sequence(object) {
+        return None;
+    }
     if let Some((var, pieces)) = piecewise(object) {
         return Some(Graph::Piecewise { var, pieces });
     }
@@ -122,8 +127,9 @@ pub(super) fn within_domain(
 }
 
 /// Kan objektet leses som en graf? Rette linjer regnes med; loddrette gir udefinerte punkter.
+/// Leddene i en følge er ikke en graf.
 pub(crate) fn is_graph(object: &GeoObject) -> bool {
-    object.kind == ObjectKind::Line || body(object).is_some() || piecewise(object).is_some()
+    object.kind == ObjectKind::Line || graph_of(object).is_some()
 }
 
 /// Kan objektet inngå i en skjæring med en graf?

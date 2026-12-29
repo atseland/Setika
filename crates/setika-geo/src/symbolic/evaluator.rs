@@ -1,6 +1,7 @@
 //! Utregningen: definisjonene settes inn, og kommandoene regnes ut.
 
 use super::*;
+use setika_expr::domain::split_whole;
 
 pub(super) struct Evaluator<'a> {
     pub(super) lookup: &'a dyn Lookup,
@@ -68,6 +69,71 @@ fn checks_domain(name: &str) -> bool {
             CasOp::Limit | CasOp::Taylor | CasOp::LowerSum | CasOp::UpperSum | CasOp::TrapezoidRule
         )
     )
+}
+
+/// Kommandoene som bare gir mening for en funksjon på tallinja: stigning, areal, nullpunkter og
+/// ekstremalpunkter mellom leddene i en følge finnes ikke. `KLøs` søker blant de komplekse tallene.
+fn needs_line(kind: Family, name: &str) -> bool {
+    matches!(kind, Family::Derivative | Family::Integral | Family::Analysis | Family::StepSum)
+        || cas::command_op(name) == Some(CasOp::ComplexSolve)
+}
+
+/// Feil når funksjonen `item`, med mengdene `found` fra funksjonene i den, er en følge i variabelen
+/// kommandoen regner med. I `Deriver(a(k)*x; x)` er `a(k)` et tall.
+fn refuse_sequence(
+    kind: Family,
+    name: &str,
+    view: &[Expr],
+    item: &Expr,
+    found: &[Expr],
+) -> Result<(), Message> {
+    let explicit = match kind {
+        Family::Tangent => None,
+        _ => explicit_variables(kind, view).into_iter().next(),
+    };
+    let (value, conditions) = split_item(item);
+    let (var, domains) = match &value {
+        Expr::Assign { name: own, params: Some(params), pieces } => {
+            let param = params.first().cloned();
+            let var = if own.is_empty() { explicit.or(param) } else { param };
+            (var, pieces.iter().filter_map(|p| p.condition.clone()).collect::<Vec<_>>())
+        }
+        // Uten bokstaver (`u(n)` med `u(n) := Følge(5)`) er det bare følgen selv igjen.
+        other => {
+            let free = other.free_symbols();
+            let var = || cas::default_variable(&free).ok().filter(|v| free.contains(v));
+            (explicit.or_else(var), Vec::new())
+        }
+    };
+    match whole::indexed(found.iter().chain(&conditions).chain(&domains), var.as_deref()) {
+        true => Err(whole::needs_function(name)),
+        false => Ok(()),
+    }
+}
+
+/// Feilen for `a'` når `a` er en følge.
+fn no_derivative() -> Message {
+    whole::needs_function(commands::norwegian(Op::Cas(CasOp::Derivative)))
+}
+
+/// `Grense(a(n); n, ∞)` av en følge er grensen av formelen når den finnes. Mot et tall har en følge
+/// ingen grense. Kravet om hele tall tas ut av mengden, så resten sjekkes som for en funksjon.
+fn at_infinity(name: &str, ready: &mut [Expr]) -> Result<(), Message> {
+    let Some((Expr::Assign { params: Some(params), pieces, .. }, rest)) = ready.split_first_mut()
+    else {
+        return Ok(());
+    };
+    let conditions = pieces.iter().filter_map(|p| p.condition.as_ref());
+    if !whole::indexed(conditions, params.first().map(String::as_str)) {
+        return Ok(());
+    }
+    if !rest.iter().any(|a| piecewise::infinite(a).is_some()) {
+        return Err(whole::needs_function(name));
+    }
+    for piece in pieces {
+        piece.condition = piece.condition.as_ref().and_then(|c| split_whole(c).0);
+    }
+    Ok(())
 }
 
 /// Kommandoene som skal holde seg innenfor definisjonsmengdene til funksjonene i første argument.
@@ -214,15 +280,32 @@ impl<'a> Evaluator<'a> {
 impl Evaluator<'_> {
     /// En funksjon settes inn med argumentet `argument`: ligger det utenfor
     /// definisjonsmengden `domain` (ulikheter om parameteren), er det en feil. Kan det ikke
-    /// avgjøres ennå, huskes betingelsen for kommandoen funksjonen står i.
-    fn within(&mut self, param: &str, domain: &Expr, argument: &Expr) -> Result<(), Message> {
-        let condition = substitute(domain, &[(param.to_owned(), argument.clone())]);
-        match cas::decide(&condition) {
-            Some(true) => {}
-            Some(false) => {
-                return Err(undefined_at(param, argument));
+    /// avgjøres ennå, huskes betingelsen for kommandoen funksjonen står i. Leddnummeret i en følge
+    /// må i tillegg være et helt tall.
+    fn within(
+        &mut self,
+        name: &str,
+        param: &str,
+        domain: &Expr,
+        argument: &Expr,
+    ) -> Result<(), Message> {
+        let at = [(param.to_owned(), argument.clone())];
+        let (range, indices) = split_whole(domain);
+        if let Some(range) = range {
+            let condition = substitute(&range, &at);
+            match cas::decide(&condition) {
+                Some(true) => {}
+                Some(false) => return Err(undefined_at(param, argument)),
+                None => self.restrictions.push(condition),
             }
-            None => self.restrictions.push(condition),
+        }
+        for index in indices {
+            let condition = whole::requirement(&substitute(&index, &at));
+            match cas::decide(&condition) {
+                Some(true) => {}
+                Some(false) => return Err(msg!("sequence.notInteger", name = name)),
+                None => self.restrictions.push(condition),
+            }
         }
         Ok(())
     }
@@ -282,14 +365,24 @@ impl Evaluator<'_> {
         depth: u32,
     ) -> Result<Option<(String, Expr)>, Message> {
         let Some((mut params, body, order)) = derived_function(name, self.lookup) else {
-            return Ok(None);
+            let base = primed(name).filter(|_| self.lookup.binding(name).is_none());
+            return match base {
+                Some((base, _)) if self.is_recursive(base) => Err(no_derivative()),
+                _ => Ok(None),
+            };
         };
         self.expansions += 1;
         if depth >= MAX_DEPTH || self.expansions > MAX_NODES {
             return Err(too_large());
         }
         let param = params.remove(0);
+        let before = self.restrictions.len();
         let body = self.walk(&body, &Names::from([param.clone()]), keep, depth + 1)?;
+        // En følge har bare verdier for hele tall, så den har ingen derivert.
+        let own = self.base_domain(name, keep, depth)?.map(|(_, domain)| domain);
+        if whole::indexed(self.restrictions[before..].iter().chain(&own), Some(&param)) {
+            return Err(no_derivative());
+        }
         // `S'` der `S` er en rekke som bare gjelder på en mengde: den deriverte gjelder der.
         let (body, conditions) = cas::split_conditions(&body);
         let result = cas::derivative(&body, &param, order).map_err(|e| e.message())?;
@@ -306,7 +399,7 @@ impl Evaluator<'_> {
         depth: u32,
     ) -> Result<(), Message> {
         match self.base_domain(name, keep, depth)? {
-            Some((param, domain)) => self.within(&param, &domain, argument),
+            Some((param, domain)) => self.within(name, &param, &domain, argument),
             None => Ok(()),
         }
     }
@@ -594,7 +687,7 @@ impl Evaluator<'_> {
                     let piece = if let [only] = pieces.as_slice() {
                         if let Some(domain) = &only.condition {
                             let domain = self.walk(domain, &inner, keep, depth + 1)?;
-                            self.within(&params[0], &domain, &walked[0])?;
+                            self.within(name, &params[0], &domain, &walked[0])?;
                         }
                         only
                     } else {
@@ -1136,6 +1229,11 @@ impl Evaluator<'_> {
                 ready.push(Expr::options(walked));
                 continue;
             }
+            let curve = index == 0 || kind == Family::Tangent;
+            if curve && (matches!(kind, Family::Tangent | Family::Limit) || needs_line(kind, name))
+            {
+                self.refuse_recursive(name, &explicit_variables(kind, view), a, &[bound, &inner])?;
+            }
             let outer = std::mem::take(&mut self.restrictions);
             // `Tangent(A, f(v))` betyr funksjonen `f` selv, med definisjonsmengden (E42), skrevet i
             // `v`. Får motoren bare uttrykket, må den gjette hvilken bokstav som er variabelen, og
@@ -1268,6 +1366,9 @@ impl Evaluator<'_> {
             }
             // Funksjonene som står i argumentet har sine definisjonsmengder med inn i kommandoen.
             let mut found = std::mem::replace(&mut self.restrictions, outer);
+            if index == 0 && needs_line(kind, name) {
+                refuse_sequence(kind, name, view, &item, &found)?;
+            }
             // Kommandoen regner på verdien av et svar med vilkår. Vilkår på variabelen er
             // mengden verdien gjelder på, og leses som definisjonsmengden til en funksjon; de
             // andre følger med svaret, og det gjør alle når svaret er et uttrykk i variabelen.
@@ -1353,6 +1454,7 @@ impl Evaluator<'_> {
             for (index, found) in tangent_domains.into_iter().enumerate() {
                 if index == curve {
                     let item = std::mem::replace(&mut ready[index], Expr::int(0));
+                    refuse_sequence(kind, name, view, &item, &found)?;
                     ready[index] = self.restricted(name, item, found)?;
                 } else {
                     self.restrictions.extend(found);
@@ -1425,6 +1527,9 @@ impl Evaluator<'_> {
         }
         // `Grense(f(x); x, 2)` og `Taylor(f; 2, 2)` med `f` på `[0, 1]`: punktet må ligge i
         // mengden, for `Taylor` inne i den (#150).
+        if cas::command_op(name) == Some(CasOp::Limit) {
+            at_infinity(name, &mut ready)?;
+        }
         if let Some(op @ (CasOp::Limit | CasOp::Taylor)) = cas::command_op(name)
             && let Some(Expr::Assign { params: Some(params), pieces, .. }) = ready.first()
             && let ([var], [Piece { condition: Some(condition), .. }]) =
@@ -1703,6 +1808,9 @@ impl Evaluator<'_> {
         let extreme = matches!(op, lists::Op::Max | lists::Op::Min);
         let on_values = op.summarizes()
             && !matches!(op, lists::Op::Sum | lists::Op::Product | lists::Op::Count);
+        if extreme && let [arg] = args {
+            self.refuse_recursive(name, &[], arg, &[bound, keep])?;
+        }
         // `Maks(m(x))` og `Maks(2*m(x) + 1)` med delt forskrift: bitene kan ikke velges før x er
         // kjent, så uttrykket deles som i de andre kommandoene, og verdiene sammenlignes (#138).
         if on_values
@@ -1921,8 +2029,9 @@ impl Evaluator<'_> {
             Series::Product => Some(cas::product as _),
             Series::Sequence => None,
         };
+        let before = self.restrictions.len();
         if let Some(closed_form) = closed_form.filter(|_| args.len() == 4 && !countable) {
-            let term = self.walk(&body, bound, &inner, depth)?;
+            let term = self.open_term(&body, &var, &limits, bound, &inner, depth)?;
             // En divergent rekke skal gi feilmelding, ikke bli stående uregnet.
             let infinite = limits.iter().any(|l| match l {
                 Expr::Unary { op: UnaryOp::Neg, expr } => {
@@ -1933,12 +2042,12 @@ impl Evaluator<'_> {
             match closed_form(&term, &Expr::symbol(var.clone()), &limits[0], &limits[1]) {
                 Ok(closed) => return Ok(closed),
                 Err(e) if infinite => return Err(e.message()),
-                Err(_) => {}
+                Err(_) => self.restrictions.truncate(before),
             }
         }
         let Some(numbers) = numbers else {
             // Ukjente grenser: la uttrykket stå.
-            let body = self.walk(&body, bound, &inner, depth)?;
+            let body = self.open_term(&body, &var, &limits, bound, &inner, depth)?;
             let mut options = vec![Expr::symbol(var)];
             options.extend(limits);
             return Ok(match kind {
@@ -1997,6 +2106,34 @@ impl Evaluator<'_> {
             Series::Product => cas::reduce(lists::Op::Product, &terms, &[]),
         };
         reduced.map_err(|e| e.message())
+    }
+
+    /// Leddet i en rekke der leddene ikke telles opp, som uttrykk i løpevariabelen `var`.
+    /// Mengdene til funksjonene i det gjelder hvert ledd fra `limits[0]` til `limits[1]`. Løpe-
+    /// variabelen finnes ikke i svaret, så vilkårene om den blir vilkår om grensene: en lineær
+    /// ulikhet holder for alle leddene når den holder i den enden der den er strengest.
+    fn open_term(
+        &mut self,
+        body: &Expr,
+        var: &str,
+        limits: &[Expr],
+        bound: &Names,
+        inner: &Names,
+        depth: u32,
+    ) -> Result<Expr, Message> {
+        let before = self.restrictions.len();
+        let term = self.walk(body, bound, inner, depth)?;
+        let [from, to] = limits else { return Ok(term) };
+        for found in self.restrictions.split_off(before) {
+            if !found.free_symbols().contains(var) {
+                self.restrictions.push(found);
+                continue;
+            }
+            for condition in piecewise::each_term(&found, var, from, to)? {
+                self.restrictions.push(condition);
+            }
+        }
+        Ok(term)
     }
 
     /// `Sum` av tall med så mange ledd at svaret kan bli desimaltall ([`cas::LongSum`]). `None` for

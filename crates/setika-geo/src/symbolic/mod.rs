@@ -39,6 +39,7 @@ mod piecewise;
 mod scan;
 mod sequence;
 mod state;
+mod whole;
 
 pub(crate) use evaluator::undefined_at;
 pub(crate) use families::calls_engine;
@@ -505,10 +506,16 @@ fn splits(expr: &Expr, lookup: &dyn Lookup) -> bool {
 }
 
 /// Bitene til en funksjon slik figuren leser den: `Hvis` ([`if_pieces`]) og kall av delte
-/// funksjoner (`g(x) := f(x) + 1`) skrevet ut, uten å forenkle.
+/// funksjoner (`g(x) := f(x) + 1`) skrevet ut, uten å forenkle. En bit som bygger på en følge
+/// (`b(n) := a(n) - 5`), har mengden til følgen.
 pub(crate) fn drawn_pieces(params: &[String], pieces: &[Piece], lookup: &dyn Lookup) -> Vec<Piece> {
     let split = if_pieces(params, pieces);
     let [param] = params else { return split };
+    let lifted = lifted_pieces(param, split, lookup);
+    lifted.into_iter().map(|piece| whole::inherited(piece, param, lookup)).collect()
+}
+
+fn lifted_pieces(param: &String, split: Vec<Piece>, lookup: &dyn Lookup) -> Vec<Piece> {
     if !split.iter().any(|p| splits(&p.value, lookup)) {
         return split;
     }
@@ -674,7 +681,8 @@ fn split_if(param: &str, value: &Expr) -> Option<Vec<Piece>> {
     if name != "If" || args.len() < 2 {
         return None;
     }
-    let direct = |c: &Expr| domain::bounds(c, param).ok();
+    // Et krav om hele tall har ikke et motsatt vilkår skrevet som intervaller.
+    let direct = |c: &Expr| domain::bounds(c, param).ok().filter(|b: &Bounds| b.whole.is_empty());
     // Vilkåret slik en mengde skrives: `-2 < x < 0` for `x < 0 ∧ x > -2`.
     let shown = |c: &Expr| domain::normalize(c, param).unwrap_or_else(|_| c.clone());
     let read = |c: &Expr| -> Option<Vec<Bounds>> {
@@ -768,7 +776,11 @@ fn as_bounds(interval: &Expr) -> Option<setika_expr::domain::Bounds> {
         let finite = eval_f64(value, &EmptyEnv).is_ok_and(f64::is_finite);
         finite.then(|| Bound { value: value.clone(), closed })
     };
-    Some(Bounds { lower: bound(start, *start_closed), upper: bound(end, *end_closed) })
+    Some(Bounds {
+        lower: bound(start, *start_closed),
+        upper: bound(end, *end_closed),
+        ..Bounds::default()
+    })
 }
 
 fn is_if(e: &Expr) -> bool {
@@ -786,8 +798,8 @@ fn nonempty(b: &setika_expr::domain::Bounds) -> bool {
 fn outside(b: &setika_expr::domain::Bounds) -> impl Iterator<Item = setika_expr::domain::Bounds> {
     use setika_expr::domain::{Bound, Bounds};
     let flipped = |b: &Bound| Some(Bound { value: b.value.clone(), closed: !b.closed });
-    let below = b.lower.as_ref().map(|l| Bounds { lower: None, upper: flipped(l) });
-    let above = b.upper.as_ref().map(|u| Bounds { lower: flipped(u), upper: None });
+    let below = b.lower.as_ref().map(|l| Bounds { upper: flipped(l), ..Bounds::default() });
+    let above = b.upper.as_ref().map(|u| Bounds { lower: flipped(u), ..Bounds::default() });
     below.into_iter().chain(above)
 }
 
@@ -796,7 +808,7 @@ fn meet(
     a: &setika_expr::domain::Bounds,
     b: &setika_expr::domain::Bounds,
 ) -> Option<setika_expr::domain::Bounds> {
-    use setika_expr::domain::{Bound, Bounds};
+    use setika_expr::domain::{self, Bound, Bounds};
     let tightest = |a: &Option<Bound>, b: &Option<Bound>, sign: f64| {
         let (Some(p), Some(q)) = (a, b) else { return Some(a.clone().or_else(|| b.clone())) };
         let value = |b: &Bound| eval_f64(&b.value, &EmptyEnv).ok().filter(|v| !v.is_nan());
@@ -808,6 +820,7 @@ fn meet(
     Some(Bounds {
         lower: tightest(&a.lower, &b.lower, 1.0)?,
         upper: tightest(&a.upper, &b.upper, -1.0)?,
+        whole: domain::both_whole(a, b),
     })
 }
 
