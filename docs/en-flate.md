@@ -341,7 +341,9 @@ Orkestratorens valg:
     er et automatisk navn som viker (D363): radene som viste til det, får det nye navnet. Bare
     endringer utenfor CAS (Python, regnearket, Egenskaper, vektorformen) skriver raden som viser
     objektet, på nytt (`follow_definitions`). (#44; orkestratorens regel 2026-12-22.)
-  - R-b: en rad ser bare oppover. Et navn som bare er definert lenger ned, er et fritt symbol
+  - R-b: en rad ser bare oppover. Det gjelder også en ny definisjon i Egenskaper, som
+    avvises når den bruker noe fra en rad lenger ned (`cas.definedBelow`), og den deriverte `f'` av en
+    funksjon under. Et navn som bare er definert lenger ned, er et fritt symbol
     (`Løs(f(1) = 3, f(2) = 9; a, b)` med frie a og b virker), og grafen følger samme regel som
     svaret (`Locals` i `cas/rows/locals.rs`, som både `compute` og `graphics_source` spør).
   - R-c: dras en glider eller et punkt, eller endres en rad, regnes radene under på nytt.

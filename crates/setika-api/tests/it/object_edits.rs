@@ -157,3 +157,55 @@ fn a_name_a_cas_row_defines_is_taken_in_the_properties_too() {
     let derivative: Edit = (&["f(x) := x^2", "g'(x) := x"], "f", "name", "g");
     assert_eq!(edited("plane", derivative).0["params"]["name"], "g'");
 }
+
+#[test]
+fn a_definition_cannot_use_what_a_row_below_defines() {
+    // G18: raden ser bare radene over seg (R-b), og det gjelder også definisjonsfeltet.
+    let refused: [(&str, Edit, &str, &str); 6] = [
+        (
+            "plane",
+            (
+                &["P := (0, 0)", "Q := (4, 0)", "l := Linje(P, Q)", "R := (5, 3)"],
+                "Q",
+                "definition",
+                "Midtpunkt(P, R)",
+            ),
+            "R",
+            "4",
+        ),
+        (
+            "space",
+            (&["Q := (4, 0, 0)", "R := (5, 3, 0)"], "Q", "definition", "Midtpunkt(R, (0, 0, 0))"),
+            "R",
+            "2",
+        ),
+        ("plane", (&["Q := (4, 0)", "f(x) := x^2"], "Q", "definition", "PunktPå(f, 1)"), "f", "2"),
+        ("plane", (&["Q := (4, 0)", "f(x) := x^2"], "Q", "definition", "(1, f(1))"), "f", "2"),
+        ("plane", (&["Q := (4, 0)", "f(x) := x^2"], "Q", "definition", "(1, f'(1))"), "f'", "2"),
+        ("plane", (&["f(x) := x^2", "g(x) := x"], "f", "definition", "f(x) = g(x) + 1"), "g", "2"),
+    ];
+    for (surface, edit, name, at) in refused {
+        let (reply, before, after) = edited(surface, edit);
+        assert_eq!(reply["code"], "cas.definedBelow", "{edit:?}: {reply}");
+        assert_eq!(
+            (reply["params"]["name"].as_str(), reply["params"]["row"].as_str()),
+            (Some(name), Some(at)),
+            "{edit:?}"
+        );
+        assert_eq!(before, after, "{edit:?}");
+    }
+    // Det raden selv kan bruke, går: navn over, parametre og bundne navn som også er definert under.
+    let allowed: [Edit; 6] = [
+        (&["R := (5, 3)", "P := (0, 0)", "Q := (4, 0)"], "Q", "definition", "Midtpunkt(P, R)"),
+        (&["g(x) := x", "f(x) := x^2", "h := 3"], "f", "definition", "f(x) = g(x) + 1"),
+        (&["f(x) := x^2", "a := 3"], "f", "definition", "f(a) = a^2 + 1"),
+        (&["A := (0, 0)", "t := 5"], "A", "definition", "Kurve(t, t^2, t, 0, 1)"),
+        (&["A := (0, 0)", "k := 5"], "A", "definition", "(Sum(k; k, 1, 3), 1)"),
+        (&["f(x) := x^2", "Tangent(1, f)", "f'(x)"], "f", "definition", "f(x) = x^3"),
+    ];
+    for edit in allowed {
+        let (reply, _, after) = edited("plane", edit);
+        assert_eq!(reply["status"], "ok", "{edit:?}: {reply}");
+        assert!(after.iter().all(|r| r[2].is_null()), "{edit:?}: {after:?}");
+    }
+}

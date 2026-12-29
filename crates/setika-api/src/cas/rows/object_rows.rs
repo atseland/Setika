@@ -77,6 +77,28 @@ pub(crate) fn write_definition(
     true
 }
 
+/// Bruker den nye definisjonen `expr` av objektet `id` et navn som først er definert i en rad under
+/// raden som viser objektet, så raden selv ville gitt en feil (R-b)? Gir feilen, med navnet og raden
+/// som definerer det. Et navn uttrykket selv binder (`Sum(k, k, 1, 3)` over `k := 5`), er ikke det.
+pub(crate) fn defined_below(
+    c: &Construction,
+    rows: &[Row],
+    id: ObjectId,
+    expr: &Expr,
+) -> Option<setika_expr::Message> {
+    let all = super::locals_after(rows, c);
+    let own = rows.iter().position(|r| r.graphics == Some(id)).map(|at| at + 1);
+    // En løsning nummer to har ikke egen rad; den står i raden som lager den.
+    let row = own.or_else(|| all.defined_at(&c.get(id)?.name))?;
+    let (name, at) = super::surface::names_in(expr)
+        .into_iter()
+        .find_map(|n| all.defined_or_derived_at(&n).filter(|at| *at > row).map(|at| (n, at)))?;
+    let mut written = rows.to_vec();
+    let fails = !write_definition(c, &mut written, id, expr)
+        || super::graphics_source(&written, row, c).is_err();
+    fails.then(|| msg!("cas.definedBelow", name = name, row = at))
+}
+
 /// [`object_row_input`] med definisjonen slik den er skrevet (`expr`).
 fn written_row_input(c: &Construction, id: ObjectId, expr: &Expr) -> Result<String, GeoError> {
     let name = c.get(id).map(|o| o.name.clone()).ok_or(GeoError::UnknownObject(id))?;

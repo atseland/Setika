@@ -240,6 +240,10 @@ impl Session {
                         return Err(error);
                     }
                     c.edit_input_with(id, expr.clone(), Sliders::Reject)?;
+                    let rows = crate::storage::document::rows(c);
+                    if let Some(message) = crate::cas::rows::defined_below(c, &rows, id, &expr) {
+                        return Err(GeoError::Symbolic(message));
+                    }
                     *written = Some((id, expr));
                 }
                 if single && let Some(name) = &patch.name {

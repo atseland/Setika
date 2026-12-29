@@ -651,6 +651,7 @@
   "error.cas.alreadyDefined": "{name} er alt definert i rad {row}.",
   "error.cas.subtaskAgain": "{letter}) står alt i rad {row}. Radene under høyrer òg til {letter}).",
   "error.cas.definedAbove": "{name} er definert i rad {row}.",
+  "error.cas.definedBelow": "«{name}» er definert i rad {row}, som står lenger nede. Ei rad kan berre bruke det som står over henne.",
   "error.cas.sliderOfPoint": "«{name}» er glidaren til punktet {point} på rad {row} og gjeld berre der. Skriv {fix} for vektoren i punktet.",
   "error.cas.ode.general": "Den generelle løysinga har konstantar (C_1, C_2) og ingen graf. Gi ein startverdi for å teikne henne, til dømes LøysODE(y' = 2y, y(0) = 1).",
   "error.cas.nameTaken": "{name} er definert i rad {row}. I CAS kan eit namn berre definerast éin stad, så bruk eit anna namn.",

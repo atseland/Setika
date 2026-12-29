@@ -311,6 +311,13 @@ const ANOTHER_KIND: &[Case] = &[
         &[(1, "A: x = 3")],
         &["Vinkel(A, z = 0)"],
     ),
+    // Den deriverte av en funksjon under er like ukjent som funksjonen.
+    case(
+        Plane,
+        &["Q := (4, 0)", "f(x) := x^2", "Avstand(Q, (0, 0))"],
+        &[(1, "Q := (1, f'(1))")],
+        &["Midtpunkt(Q, (0, 0))"],
+    ),
     // En funksjon av x tegnes ikke i rommet.
     case(Space, &["(1, 2, 3)", "5"], &[(1, "g(x) := x^2")], &["7"]),
     case(

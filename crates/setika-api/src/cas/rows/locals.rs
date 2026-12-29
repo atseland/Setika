@@ -127,6 +127,12 @@ impl Locals {
         self.below.contains(name)
     }
 
+    /// Er `name` den deriverte `f'` av en funksjon `f` som hører til en rad under (D335)?
+    pub(super) fn is_derivative_of_below(&self, name: &str) -> bool {
+        let base = name.trim_end_matches('\'');
+        base.len() < name.len() && self.is_below(base)
+    }
+
     /// Navnene på objektene rad `row` (fra 1) eier.
     pub(super) fn owned_by(&self, row: usize) -> &[String] {
         self.owned.get(row.wrapping_sub(1)).map_or(&[], Vec::as_slice)
