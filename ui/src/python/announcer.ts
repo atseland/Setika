@@ -3,6 +3,7 @@
 // lange porsjoner oppsummeres. Tallene er utgangspunkt og bør prøves med NVDA, JAWS og VoiceOver.
 import { createSignal } from "solid-js";
 import { t } from "../i18n";
+import { createTail } from "./tail";
 
 /** Hvor mye av utskriften som leses: alt, sammendrag (standard) eller bare tilstander. */
 export type Verbosity = "all" | "summary" | "status";
@@ -14,11 +15,15 @@ const MAX_WAIT_MS = 2000;
 /** Lengre porsjoner enn dette oppsummeres. */
 const MAX_LINES = 5;
 const MAX_CHARS = 400;
+/** Mest tekst som leses, også med «alt». Er det mer, oppsummeres porsjonen. */
+const MAX_SPOKEN = 20_000;
 
 export function createAnnouncer(verbosity: () => Verbosity) {
   const [polite, setPolite] = createSignal("");
   const [alert, setAlert] = createSignal("");
-  let pending = "";
+  const pending = createTail(MAX_SPOKEN);
+  /** Linjeskift i porsjonen, også i det som ikke er holdt. */
+  let breaks = 0;
   let quiet: ReturnType<typeof setTimeout> | undefined;
   let deadline: ReturnType<typeof setTimeout> | undefined;
 
@@ -32,16 +37,22 @@ export function createAnnouncer(verbosity: () => Verbosity) {
     clearTimeout(quiet);
     clearTimeout(deadline);
     quiet = deadline = undefined;
-    const text = pending.replace(/\s+$/, "");
-    pending = "";
+    const { text: held, cut } = pending.read();
+    const text = held.replace(/\s+$/, "");
+    // De tomme linjene på slutten regnes ikke med.
+    const count = breaks + 1 - (held.slice(text.length).match(/\n/g) ?? []).length;
+    pending.clear();
+    breaks = 0;
     if (!text) return;
-    const lines = text.split("\n");
     const summarise =
-      verbosity() === "summary" && (lines.length > MAX_LINES || text.length > MAX_CHARS);
+      cut || (verbosity() === "summary" && (count > MAX_LINES || text.length > MAX_CHARS));
     speak(
       setPolite,
       summarise
-        ? t("python.say.lines", { count: lines.length, last: lines[lines.length - 1] })
+        ? t("python.say.lines", {
+            count,
+            last: text.slice(text.lastIndexOf("\n") + 1).slice(-MAX_CHARS),
+          })
         : text,
     );
   }
@@ -54,7 +65,8 @@ export function createAnnouncer(verbosity: () => Verbosity) {
     /** Utskrift fra programmet. */
     output(text: string) {
       if (verbosity() === "status") return;
-      pending += text;
+      pending.add(text);
+      breaks += (text.match(/\n/g) ?? []).length;
       clearTimeout(quiet);
       quiet = setTimeout(flushOutput, QUIET_MS);
       deadline ??= setTimeout(flushOutput, MAX_WAIT_MS);
@@ -73,7 +85,8 @@ export function createAnnouncer(verbosity: () => Verbosity) {
       clearTimeout(quiet);
       clearTimeout(deadline);
       quiet = deadline = undefined;
-      pending = "";
+      pending.clear();
+      breaks = 0;
       setAlert("");
     },
   };

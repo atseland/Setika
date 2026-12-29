@@ -13,6 +13,7 @@ import {
   type UserFile,
   type WrittenFile,
 } from "./protocol";
+import { createOutboxReader, OUTBOX_BYTES, type OutboxReader, type Stream } from "./outbox";
 import { markPythonStarted } from "./pyodideFiles";
 import { sharedMemory } from "./shared";
 
@@ -29,7 +30,7 @@ export type RunnerState = "starting" | "ready" | "running" | "waiting" | "failed
 
 export interface RunnerEvents {
   state(state: RunnerState): void;
-  output(stream: "stdout" | "stderr", text: string): void;
+  output(stream: Stream, text: string): void;
   figure(
     png: Blob,
     width: number,
@@ -66,12 +67,17 @@ export interface RunResult {
 
 /** Hvor lenge Stopp venter på at Python avbryter selv før workeren startes på nytt. */
 const HARD_STOP_MS = 2000;
+/** Korteste tid mellom to lesinger av utskriften, så siden rekker alt annet imens. */
+const READ_EVERY_MS = 32;
 /** Hvor ofte avbruddet skrives på nytt mens Stopp venter. */
 const REASSERT_MS = 100;
 
 export class PythonRunner {
   private worker: Worker | null = null;
   private shared: SharedBuffers | null = null;
+  private outbox: OutboxReader | null = null;
+  private reading: ReturnType<typeof setTimeout> | undefined;
+  private lastRead = 0;
   private nextId = 1;
   private pending: { id: number; done: (result: RunResult) => void } | null = null;
   private ready: Promise<void> | null = null;
@@ -113,7 +119,10 @@ export class PythonRunner {
     const control = sharedMemory(8);
     const data = sharedMemory(DATA_BYTES);
     const interrupt = sharedMemory(4);
-    this.shared = control && data && interrupt ? { control, data, interrupt } : null;
+    const output = sharedMemory(OUTBOX_BYTES);
+    this.shared =
+      control && data && interrupt && output ? { control, data, interrupt, output } : null;
+    this.outbox = this.shared && createOutboxReader(this.shared.output);
     const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
     this.worker = worker;
     this.ready = new Promise<void>((resolve, reject) => {
@@ -124,6 +133,8 @@ export class PythonRunner {
         this.finish({ interrupted: true, stoppedAt: null, error: null, files: [] });
       };
       worker.onmessage = (event: MessageEvent<FromWorker>) => {
+        // En stoppet worker kan ha meldinger på vei; utskriften hører til den nye.
+        if (worker !== this.worker) return;
         const message = event.data;
         if (message.type === "ready") {
           this.python = message.python;
@@ -137,7 +148,14 @@ export class PythonRunner {
           this.events.warmed?.();
         } else if (message.type === "fatal") {
           fail(message.message);
-        } else this.receive(message);
+        } else if (message.type === "written") {
+          this.readSoon();
+        } else {
+          this.read(true);
+          this.receive(message);
+          // Det som ble skrevet etter meldingen, kan være meldt før den.
+          this.readSoon();
+        }
       };
       worker.onerror = (event) => fail(event.message);
     });
@@ -156,6 +174,23 @@ export class PythonRunner {
 
   private send(message: ToWorker) {
     this.worker?.postMessage(message);
+  }
+
+  /** Les utskriften fram til neste melding fra kjøringen; `past`: den meldingen er kommet. */
+  private read(past = false) {
+    clearTimeout(this.reading);
+    this.reading = undefined;
+    this.lastRead = performance.now();
+    // Uten en kjøring er den fra en som er stoppet.
+    this.outbox?.((stream, text) => this.pending && this.events.output?.(stream, text), past);
+  }
+
+  private readSoon() {
+    if (!this.outbox || this.reading !== undefined) return;
+    const wait = this.lastRead + READ_EVERY_MS - performance.now();
+    // Nettleseren holder tidtakere tilbake i en fane som er skjult; programmet skal gå likevel.
+    if (wait <= 0 || document.hidden) this.read();
+    else this.reading = setTimeout(() => this.read(), wait);
   }
 
   private receive(message: FromWorker) {
@@ -277,6 +312,8 @@ export class PythonRunner {
 
   /** Avslutt workeren og start en ny. Brukes når Python ikke kan avbrytes. */
   private restart() {
+    // Det programmet rakk å skrive.
+    this.read();
     this.worker?.terminate();
     this.worker = null;
     this.ready = null;
@@ -287,6 +324,7 @@ export class PythonRunner {
   dispose() {
     clearTimeout(this.hardStop);
     clearInterval(this.reassert);
+    clearTimeout(this.reading);
     this.worker?.terminate();
     this.worker = null;
     this.ready = null;

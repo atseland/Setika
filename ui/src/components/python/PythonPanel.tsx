@@ -47,7 +47,8 @@ import Dialog from "../common/Dialog";
 import { programStem, programFile } from "../../python/fileName";
 import { EngineFailure, logError, reasonText } from "../../backend/transport";
 import { createAnnouncer } from "../../python/announcer";
-import { createConsole } from "../../python/consoleModel";
+import { createConsole, MAX_CHARS } from "../../python/consoleModel";
+import { createTail } from "../../python/tail";
 import { figureText } from "../../python/figureText";
 import PythonConsole, { seconds } from "./PythonConsole";
 import type { ImageSource } from "./PythonFigureActions";
@@ -148,8 +149,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   let known = "";
   /** Alt programmet har skrevet i kjøringen som pågår eller sist ble ferdig, med elevens svar og
    * feilmeldingen: det som lagres som utskrift. Figurene og tegningen fra turtle lagres som bilder
-   * (`made`). */
-  let captured = "";
+   * (`made`). Holder det resultatfeltet holder. */
+  const captured = createTail(MAX_CHARS);
   /** Figurene og turtle-tegningen i kjøringen som pågår, i den rekkefølgen de ble laget. */
   let made: Made[] = [];
   let disposed = false;
@@ -197,7 +198,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       }
     },
     output(stream, text) {
-      captured += text;
+      captured.add(text);
       setLoading(null);
       lines += (text.match(/\n/g) ?? []).length;
       output.push({ kind: stream, text });
@@ -334,7 +335,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     const code = editor.getText(letter()) ?? "";
     const runLetter = letter();
     const runTask = taskList().active;
-    captured = "";
+    captured.clear();
     // En ny liste per kjøring: lagringen av forrige kjøring kan fortsatt gå.
     made = [];
     const images = made;
@@ -387,7 +388,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     if (result.error) {
       // Feilmeldingen er utskriften: Pythons egen tekst, med linjene i elevens kode.
       const error = result.error.traceback || result.error.message;
-      captured += (captured === "" || captured.endsWith("\n") ? "" : "\n") + error + "\n";
+      const before = captured.read().text;
+      captured.add(`${before === "" || before.endsWith("\n") ? "" : "\n"}${error}\n`);
       // Feil i en modul fra Python selv har en fil; linjen der hører ikke til programmet.
       const { file } = result.error;
       const line = file ? null : result.error.line;
@@ -420,7 +422,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     }
     output.flush();
     // En stoppet kjøring har ikke skrevet ferdig, så den lagres ikke.
-    if (!result.interrupted) void saveRun(runTask, runLetter, runProgram, code, captured, images);
+    if (!result.interrupted) void saveRun(runTask, runLetter, runProgram, code, printed(), images);
     // Fokus som sto i svarfeltet (eller ble liggende i resultatet etter svaret), går tilbake til koden.
     if (
       answered &&
@@ -429,6 +431,12 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       editor.focus();
     answered = false;
     setRuns((n) => n + 1);
+  }
+
+  /** Utskriften som lagres, med merket øverst når starten er borte. */
+  function printed() {
+    const { text, cut } = captured.read();
+    return cut ? `${t("python.truncated")}\n${text}` : text;
   }
 
   /** Lagre utskriften fra kjøringen hos programmet den startet fra (`program`, id-en i økten),
@@ -517,7 +525,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   }
 
   function answer(line: string) {
-    captured += `${line}\n`;
+    captured.add(`${line}\n`);
     output.push({ kind: "answer", text: `${line}\n` });
     lines += 1;
     answered = true;
@@ -757,7 +765,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       if (next === letter()) editor?.setText(next, mainCode);
       setRunState(program.run);
       output.clear();
-      captured = "";
+      captured.clear();
       setErrorAt(null);
       setStale(false);
       setRanOnce(false);

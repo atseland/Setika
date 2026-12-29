@@ -37,6 +37,75 @@ test("hver kjøring starter med tomt navnerom", async () => {
   assert.match(text, /NameError/);
 });
 
+test("utskrift på stdout og stderr, figurer og input() kommer i programmets rekkefølge", async () => {
+  await app.setCode(
+    `import sys
+import matplotlib.pyplot as plt
+print("en")
+print("to", file=sys.stderr)
+print("tre")
+plt.plot([1, 2])
+plt.show()
+print("fire")
+navn = input("fem? ")
+print("seks")`,
+  );
+  await app.run();
+  const field = app.page.getByRole("textbox", { name: "fem?" });
+  await field.fill("svar");
+  await field.press("Enter");
+  await app.finished();
+  const parts = await app
+    .output()
+    .evaluate((el) =>
+      [...el.querySelectorAll(".python-stdout, .python-stderr, img")].map((e) =>
+        e.tagName === "IMG" ? "figur" : e.textContent.trim(),
+      ),
+    );
+  assert.deepEqual(parts.slice(0, 5), ["en", "to", "tre", "figur", "fire\nfem?"]);
+  assert.equal(parts.at(-1), "seks");
+});
+
+test("en evig løkke med print() lar siden svare, og Stopp virker raskt", async () => {
+  await app.setCode('i = 0\nwhile True:\n    i += 1\n    print("x", i)');
+  await app.run();
+  await app.output().getByText("Eldre utskrift er fjernet.").waitFor();
+  // Siden svarer mens programmet skriver.
+  const waits = await app.page.evaluate(async () => {
+    const waits = [];
+    for (let i = 0; i < 30; i++) {
+      const from = performance.now();
+      await new Promise((done) => setTimeout(done, 50));
+      waits.push(performance.now() - from - 50);
+    }
+    return waits;
+  });
+  assert.ok(Math.max(...waits) < 1000, `siden stod stille: ${Math.max(...waits)} ms`);
+  const from = Date.now();
+  await app.page.getByRole("button", { name: "Stopp", exact: true }).click();
+  await app.finished();
+  const took = Date.now() - from;
+  // Under grensen der workeren startes på nytt (2 s): Python ble avbrutt, og alt er vist.
+  assert.ok(took < 2000, `Stopp tok ${took} ms`);
+  // Utskriften er kuttet foran, ved en hel linje, og henger sammen til slutten.
+  const { lines, chars } = await app.output().evaluate((el) => {
+    const text = [...el.querySelectorAll(".python-stdout")].map((e) => e.textContent).join("");
+    return { lines: text.trimEnd().split("\n"), chars: text.length };
+  });
+  assert.ok(chars <= 200_000, `${chars} tegn`);
+  const numbers = lines.map((line) => Number(/^x (\d+)$/.exec(line)?.[1]));
+  // Den siste linjen kan være avbrutt.
+  for (let k = 1; k < numbers.length - 1; k++) assert.equal(numbers[k], numbers[k - 1] + 1);
+});
+
+test("det som er skrevet før en stille løkke, vises med en gang", async () => {
+  await app.setCode('print("start")\nwhile True:\n    pass');
+  await app.run();
+  await app.output().getByText("start", { exact: true }).waitFor({ timeout: 5000 });
+  await app.page.getByRole("button", { name: "Stopp", exact: true }).click();
+  await app.finished();
+});
+
 test("input() venter på svar fra eleven", async () => {
   await app.setCode('navn = input("Hva heter du? ")\nprint("Hei,", navn)');
   await app.run();

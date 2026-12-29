@@ -2,6 +2,7 @@
 // samles og tegnes høyst én gang per bilde, så et program som skriver mye ikke låser grensesnittet.
 import { createSignal } from "solid-js";
 import type { FigureData, FigureDescription, FigureLayout, PyError } from "./runner";
+import { tailOf } from "./tail";
 import type { TurtleScene } from "./turtleScene";
 
 export type Chunk =
@@ -36,8 +37,8 @@ export type Chunk =
   | { kind: "end"; status: "done" | "stopped"; seconds: number; line: number | null }
   | { kind: "truncated" };
 
-/** Mest tekst som holdes i resultatfeltet. Eldre utskrift fjernes. */
-const MAX_CHARS = 200_000;
+/** Mest tekst som holdes i resultatfeltet og lagres fra en kjøring. Eldre utskrift fjernes. */
+export const MAX_CHARS = 200_000;
 
 const textOf = (c: Chunk) =>
   c.kind === "stdout" || c.kind === "stderr" || c.kind === "answer" ? c.text : "";
@@ -68,10 +69,20 @@ export function createConsole() {
     queued = [];
     let chars = next.reduce((sum, c) => sum + textOf(c).length, 0);
     let dropped = false;
-    while (chars > MAX_CHARS && next.length > 1) {
+    while (chars > MAX_CHARS) {
       const first = next.shift();
       if (!first) break;
-      chars -= textOf(first).length;
+      const size = textOf(first).length;
+      // Bare starten av teksten må bort: resten blir stående.
+      if (chars - size < MAX_CHARS && (first.kind === "stdout" || first.kind === "stderr")) {
+        next.unshift({
+          kind: first.kind,
+          text: tailOf(first.text, MAX_CHARS - (chars - size)),
+        });
+        dropped = true;
+        break;
+      }
+      chars -= size;
       if (first.kind === "figure") URL.revokeObjectURL(first.url);
       dropped = true;
     }
@@ -80,7 +91,16 @@ export function createConsole() {
   }
 
   function push(chunk: Chunk) {
-    queued.push(chunk);
+    const last = queued.at(-1);
+    if ((chunk.kind === "stdout" || chunk.kind === "stderr") && last?.kind === chunk.kind) {
+      // I en skjult fane tegnes ingenting, og køen skal ikke vokse uten grense. Én over grensen
+      // er nok til at `flush` ser at noe er borte.
+      const text = last.text + chunk.text;
+      queued[queued.length - 1] = {
+        kind: chunk.kind,
+        text: text.length > 2 * MAX_CHARS ? text.slice(-MAX_CHARS - 1) : text,
+      };
+    } else queued.push(chunk);
     if (!frame) frame = requestAnimationFrame(flush);
   }
 

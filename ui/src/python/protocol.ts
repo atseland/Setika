@@ -2,7 +2,7 @@
 // i Setika.
 import type { Bounds, PythonSeriesItem } from "../generated/dto";
 
-/** Delt minne for det som må gå synkront mens Python kjører: input() og avbrudd. */
+/** Delt minne for det som må gå synkront mens Python kjører: input(), avbrudd og utskrift. */
 export interface SharedBuffers {
   /** Int32Array(2): tilstand og lengde for svaret i `data`. */
   control: SharedArrayBuffer;
@@ -10,6 +10,8 @@ export interface SharedBuffers {
   data: SharedArrayBuffer;
   /** Int32Array(1) som Pyodide leser for å avbryte (verdien 2 betyr SIGINT). */
   interrupt: SharedArrayBuffer;
+  /** Utskriften (`outbox.ts`). */
+  output: SharedArrayBuffer;
 }
 
 /** En av elevens andre filer: en modul (.py) eller data (.csv, .txt …). */
@@ -158,6 +160,9 @@ export type FromWorker =
   | { type: "fatal"; message: string }
   /** Kjøringen venter på disse pakkene; tom liste når ventingen er over. */
   | { type: "loading"; id: number; packages: string[] }
+  /** Det ligger utskrift i `SharedBuffers.output`. */
+  | { type: "written" }
+  /** Utskrift uten delt minne. */
   | { type: "output"; id: number; stream: "stdout" | "stderr"; text: string }
   | {
       type: "figure";
