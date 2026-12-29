@@ -142,6 +142,9 @@ pub(crate) struct State {
     /// Navnene på de midlertidige objektene i en kladd (se [`crate::inline`]), holdt utenfor
     /// `names` så kladden deler navnetabellen. Tom ellers.
     pub(crate) temporary_names: BTreeMap<String, ObjectId>,
+    /// Objektene en CAS-rad venter med ([`Construction::rest`](super::Construction::rest)), etter
+    /// id-en til det første: de er ikke i figuren og holder ingen navn.
+    pub(crate) resting: BTreeMap<ObjectId, Arc<[GeoObject]>>,
     // Glider- og cellesteg beholder normalt samme CAS-logg.
     pub(crate) rows: Arc<[TextRow]>,
     /// Vinkelenheten verdiene er regnet ut med.
@@ -174,6 +177,7 @@ impl PartialEq for State {
                 .zip(other.objects.iter())
                 .all(|((a, x), (b, y))| a == b && (Arc::ptr_eq(x, y) || x == y))
             && (Arc::ptr_eq(&self.names, &other.names) || self.names == other.names)
+            && self.resting == other.resting
             && (Arc::ptr_eq(&self.rows, &other.rows) || self.rows == other.rows)
             && self.sheet == other.sheet
             && self.panels == other.panels

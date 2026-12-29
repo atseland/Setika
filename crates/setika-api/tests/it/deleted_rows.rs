@@ -105,8 +105,8 @@ fn a_reference_to_a_deleted_row_never_points_at_another_row() {
 }
 
 /// #161: `7`, `f(x) := x^2` med egen linjetykkelse, skjult i Egenskaper, skrevet om til
-/// `f(x) := a*x` uten a. Å slette rad 1, som f ikke bruker, endrer ikke f: objektet står skjult
-/// med stilen sin, og raden får det tilbake, fortsatt skjult, når den er rettet (E131).
+/// `f(x) := a*x` uten a. Å slette rad 1, som f ikke bruker, endrer ikke f: raden får objektet
+/// tilbake med stilen, fortsatt skjult, når den er rettet (E131), også fra en lagret fil.
 #[test]
 fn deleting_an_unrelated_row_keeps_the_object_of_a_hidden_row_waiting_for_a_name() {
     use setika_api::ObjectPatch;
@@ -119,17 +119,21 @@ fn deleting_an_unrelated_row_keeps_the_object_of_a_hidden_row_waiting_for_a_name
     assert!(!s.cas_rows()[1].shown);
     assert!(matches!(s.cas_eval(2, "f(x) := a*x", CasMode::Exact), CasResult::Ok { .. }));
     let kept = |s: &Session| s.objects().into_iter().find(|o| o.id == f);
-    let before = kept(&s).expect("f står etter omskrivingen");
+    assert!(kept(&s).is_none(), "den gamle f står i figuren");
     assert!(s.cas_delete(1));
-    let after = kept(&s).expect("f står etter slettingen");
-    assert_eq!((after.line_width, after.visible), (6.0, false));
-    assert_eq!(after.line_width, before.line_width);
-    // Angre gir rad 1 tilbake, og f står som før.
+    // Angre gir rad 1 tilbake, og før omskrivingen står f som før.
     assert!(s.undo());
     assert_eq!(s.cas_rows().len(), 2);
+    assert!(s.undo());
     let undone = kept(&s).expect("f står etter angre");
     assert_eq!((undone.line_width, undone.visible), (6.0, false));
+    assert!(s.redo());
     assert!(s.cas_delete(1));
+    // Lagret mens raden venter, og rettet etter åpning: stilen er der, og f er fortsatt skjult.
+    let mut opened = reopened(&s);
+    assert!(!eval(&mut opened, 1, "f(x) := 2x").shown);
+    let object = opened.objects().into_iter().find(|o| o.name.as_deref() == Some("f")).expect("f");
+    assert_eq!((object.line_width, object.visible), (6.0, false));
     // Rettet: samme objekt, med stilen og fortsatt skjult.
     let row = eval(&mut s, 1, "f(x) := 2x");
     assert_eq!(row.object, Some(f), "samme objekt");

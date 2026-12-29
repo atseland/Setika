@@ -624,11 +624,15 @@ impl Walk {
                     (self.locals.is_below(n) || own_below.contains(n))
                         && !saved.sliders.iter().any(|s| s.name == *n)
                 };
-                let below: Vec<String> = shown
+                let mut below: Vec<String> = shown
                     .free_symbols()
                     .into_iter()
                     .filter(|n| blocked(n) && !params.contains(n) && Some(n) != own.as_ref())
                     .collect();
+                // `f(1)` med `f` under er en feil alt når raden leses; `f'(1)` er et kall.
+                below.extend(
+                    names_in(shown).into_iter().filter(|n| self.locals.is_derivative_of_below(n)),
+                );
                 if !below.is_empty() {
                     answer = Err(GeoError::UndefinedNames(below));
                 }

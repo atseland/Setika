@@ -214,6 +214,7 @@ fn full_task() -> Task {
                 hidden_by_engine: true,
                 sliders: vec![CasSlider { name: "a".into(), object: "a_r1".into() }],
                 hidden_companions: vec![0],
+                resting: vec![ObjectRecord { name: "g".into(), ..ObjectRecord::default() }],
                 mode: CasMode::Numeric,
                 output: Some(CasOutput {
                     text: "x = 1.41".into(),
@@ -325,7 +326,7 @@ fn default_and_new_documents_round_trip() {
 #[test]
 fn json_uses_the_agreed_names() {
     let value = serde_json::to_value(full_document()).unwrap();
-    assert_eq!(value["format"], json!({"major": 3, "minor": 15}));
+    assert_eq!(value["format"], json!({"major": 3, "minor": 16}));
     assert_eq!(value["casLogAttached"], true);
     assert_eq!(value["header"]["date"], "2027-05-20");
     let task = &value["tasks"][0];
@@ -444,7 +445,7 @@ fn newer_major_version_is_refused_in_norwegian() {
 #[test]
 fn unknown_fields_and_choices_from_newer_minor_versions_are_ignored() {
     let mut value = serde_json::to_value(full_document()).unwrap();
-    value["format"]["minor"] = json!(15);
+    value["format"]["minor"] = json!(17);
     value["nyttFelt"] = json!({"a": 1});
     value["metadata"]["forfatter"] = json!("x");
     let task = &mut value["tasks"][0];
@@ -454,7 +455,7 @@ fn unknown_fields_and_choices_from_newer_minor_versions_are_ignored() {
     task["layout"]["subApp"] = json!("statistikk");
     value["settings"]["language"] = json!("se");
     let document = from_bytes(&file_with(&value)).unwrap();
-    assert_eq!(document.format, FormatVersion { major: 3, minor: 15 });
+    assert_eq!(document.format, FormatVersion { major: 3, minor: 17 });
     let task = first(&document);
     assert_eq!(task.plane.objects[0].style.line_dash, LineDash::Solid);
     assert_eq!(task.views.graphics.grid_type, GridType::Major);
@@ -841,6 +842,7 @@ fn markdown_export_escapes_table_syntax() {
             hidden_by_engine: false,
             sliders: Vec::new(),
             hidden_companions: Vec::new(),
+            resting: Vec::new(),
             unknown: UnknownFields::new(),
         },
         full_task().plane.cas_rows.remove(0),

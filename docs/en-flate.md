@@ -57,13 +57,17 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   av navnene** (`f(x) := a x e^(-k x)`). Den tilbys ikke på `f(1/k)` eller `Løs(…)`; et `a` definert
   over raden gjør det ikke udefinert, og da er det ingen knapp. `SLIDERS_ON_ENTER` er
   `Reject`.
-- **En vist rad som skrives om med et navn som mangler** (`f(x) = a x^2` over en vist `f`, også et
-  punkt eller en sirkel) oppfører seg som en ny rad: objektet skjules (det står med stilen sin
-  til raden er rettet, men det som bygger på det, går, D366), raden er ikke vist og tilbyr
-  «Lag glidere», som tegner den nye
-  definisjonen. Retter eleven raden, vises den igjen som ved Enter (`sync.rs::sync_rewritten`);
-  et objekt eleven selv har skjult i Egenskaper, står skjult (E40 (7), sporets forslag
-  2026-12-17).
+- **En rad som skrives om, gir det samme som i et nytt dokument** (D366), også når et navn mangler
+  (`f(x) = a x^2` over en vist `f`, `B := (3, k)` over et punkt, en sirkel, et plan eller en kule):
+  objektet tas ut av figuren, så ingen annen rad, liste eller tegning ser den gamle verdien, og det
+  som bygger på det, går. Raden tilbyr «Lag glidere», som tegner den nye definisjonen. Retter
+  eleven raden, kommer objektet tilbake med id-en og stilen; et objekt eleven selv har skjult i
+  Egenskaper, står skjult (E40 (7)). Til da holder konstruksjonen det på radens venteplass
+  (`Construction::rest`, i fila `CasRow::resting`). Det gjelder også når raden får flere eller færre
+  løsninger, eller blir et annet slag (`Tangent((0, -1), x^2)` til `Tangent((0, -4), x^2)`, et punkt
+  til `Skjæring(Kule(…), Linje(…))`): alle løsningene tegnes, og de som ikke finnes lenger, går med
+  det som bygger på dem. Har eleven skjult figuren, står også de nye løsningene skjult.
+  Tester: `tests/it/edited_as_fresh.rs`.
 - **Å skjule og vise en rad endrer aldri hva den betyr (#126).** Bygger noe på objektet (glideren
   `a := 2` under `f(x) := a x^2`), står det skjult og hører fortsatt til raden, så øyet viser det
   igjen og en lagret fil åpnes uten ekstra rad (`sync.rs::set_shown_with`). Øyet følger om
@@ -288,7 +292,9 @@ Orkestratorens valg:
   - R-a: en rad som definerer et navn som alt er definert i en rad over (`:=`, og `f(x) = …` når
     den leses som definisjon; ikke følger som `a(1) := …`), gir feilen «f er alt definert i rad n» (`cas.alreadyDefined`) med
     en knapp som går til rad n. Feilen og `CasRowDto::defined_in` utledes hver gang og lagres ikke;
-    en fil med to definisjoner av samme navn åpnes, og den senere raden viser feilen. Objektet
+    en fil med to definisjoner av samme navn åpnes, og den senere raden viser feilen. Får et objekt
+    nytt navn i Egenskaper, og en annen rad, over eller under, alt definerer det (`w := 5`), avvises
+    navnet med samme feil (`locals.rs::already_defined`). Objektet
     den senere raden viste, går mens raden over definerer navnet; skrives raden over om eller
     slettes, får den senere raden objektet igjen, som om radene var skrevet på nytt. En rad eleven
     har skjult, står skjult. En rad som skrives om uten navnet eleven skrev (`A := (3, 3)` til `1`
@@ -319,10 +325,12 @@ Orkestratorens valg:
     blir et punkt), og en rad under en slettet rad (`g(x) := x + $1` eller `f(x) := a*x` når rad 1
     slettes, #148, `sync.rs::sync_removed`). Radene står, viser feilen og lager objektet på nytt når de virker igjen; stilen
     går tapt, og angre gir alt tilbake. En rad som alt ikke ga objektet sitt før slettingen, endres
-    ikke av den, også når eleven har skjult objektet (#161, `sync.rs::waiting`). Venter den omskrevne raden bare på et navn eller en retting
-    (E40 (7), R2), står objektet dens skjult med stilen sin; bare det som bygger på det, går. Et
-    kall uten løsning (`Skjæring(f, g)` uten skjæringspunkter) står med notisen, som i et nytt
-    dokument (`sync.rs::drop_built_on`, `let_go`).
+    ikke av den, også når eleven har skjult objektet (#161, `sync.rs::waiting`). Den omskrevne
+    raden får objektet sitt igjen fra venteplassen (over). En rad som manglet noe da den ble
+    skrevet (`Linje(A, B)` uten `B`), tegnes når en rad over gir det. Et tall, som en ny rad ikke
+    tegner (`A := 5`), går ut av figuren når ingenting bygger på det (`sync.rs::drop_undrawn`). Et
+    kall uten løsning (`Skjæring(f, g)` uten skjæringspunkter) står med notisen
+    (`sync.rs::drop_built_on`, `let_go`).
   - **En omskrevet rad tegnes som en ny rad med samme tekst** (#144): tegnet den gamle raden seg
     selv ved Enter (`y = 2x`, `f(x) := x^2`, `Tangent(2, x^2)`, `x = 5`), og blir den en likning
     eller et uttrykk en ny rad ikke tegner (`2x + 3`, `2x + 1 = 7`, D344 K1), går objektet med
@@ -335,7 +343,9 @@ Orkestratorens valg:
     objektet, på nytt (`follow_definitions`). (#44; orkestratorens regel 2026-12-22.) Flyttes celler
     i regnearket (rader og kolonner settes inn eller slettes, klipp og lim), får radene som viser
     til dem, de nye adressene i samme angresteg (`relocate_rows`).
-  - R-b: en rad ser bare oppover. Et navn som bare er definert lenger ned, er et fritt symbol
+  - R-b: en rad ser bare oppover. Det gjelder også en ny definisjon i Egenskaper, som
+    avvises når den bruker noe fra en rad lenger ned (`cas.definedBelow`), og den deriverte `f'` av en
+    funksjon under. Et navn som bare er definert lenger ned, er et fritt symbol
     (`Løs(f(1) = 3, f(2) = 9; a, b)` med frie a og b virker), og grafen følger samme regel som
     svaret (`Locals` i `cas/rows/locals.rs`, som både `compute` og `graphics_source` spør).
   - R-c: dras en glider eller et punkt, eller endres en rad, regnes radene under på nytt.

@@ -97,3 +97,115 @@ fn several_objects_change_together_and_an_unknown_one_stops_it() {
     assert_eq!(missing["code"], "notFound", "{missing}");
     assert_eq!(props(&mut host, a)["visible"], json!(false));
 }
+
+/// Radene, og navnet på objektet og endringen av det i Egenskaper. `Err` er feilen og raden den
+/// viser til.
+type Edit = (&'static [&'static str], &'static str, &'static str, &'static str);
+
+fn edited(surface: &str, (rows, object, field, text): Edit) -> (Value, Vec<Value>, Vec<Value>) {
+    let mut host = Host::new(None);
+    rpc(&mut host, "set_surface", json!({ "surface": surface }));
+    let shown = |host: &mut Host| -> Vec<Value> {
+        let rows = rpc(host, "cas_rows", json!({ "surface": surface }));
+        let rows = rows.as_array().unwrap().iter();
+        rows.map(|r| json!([r["input"], r["result"], r["error"]["code"], r["object"]])).collect()
+    };
+    for (at, row) in rows.iter().enumerate() {
+        let row = json!({ "surface": surface, "row": at + 1, "text": row, "mode": "exact" });
+        rpc(&mut host, "cas_eval", row);
+    }
+    let objects = rpc(&mut host, "ui_snapshot", json!({}))["objects"]["items"].clone();
+    let found = objects.as_array().unwrap().iter().find(|o| o["name"] == object);
+    let id = found.unwrap_or_else(|| panic!("{object}: {objects}"))["id"].as_u64().unwrap();
+    let before = shown(&mut host);
+    let reply = update(&mut host, &[id], json!({ field: text }));
+    (reply, before, shown(&mut host))
+}
+
+#[test]
+fn a_name_a_cas_row_defines_is_taken_in_the_properties_too() {
+    // G17: også et navn som ikke er i figuren, over eller under, og på begge flater.
+    let point = |surface| if surface == "space" { "A := (1, 2, 3)" } else { "A := (1, 2)" };
+    for surface in ["plane", "space"] {
+        let a = point(surface);
+        let cases: [(&[&str], &str, &str, u32); 8] = [
+            (&["w := 5", a], "name", "w", 1),
+            (&["w = 5", a], "name", "w", 1),
+            (&[a, "L := {1, 2, 3}", "Sum(L)"], "name", "L", 2),
+            (&["w := 5", a], "definition", "w := (0, 0)", 1),
+            (&[a, "L := {1, 2, 3}"], "definition", "L = (0, 0)", 2),
+            (&["a(1) := 1", "a(n) := a(n - 1) + 1", a], "name", "a", 1),
+            (&["B := (1, 1)", a], "name", "B", 1),
+            (&["(1, 1)", "P := (1, 1)", a], "name", "P", 2),
+        ];
+        for (rows, field, text, at) in cases {
+            let rows: &'static [&'static str] = Vec::leak(rows.to_vec());
+            let (reply, before, after) = edited(surface, (rows, "A", field, text));
+            assert_eq!(reply["code"], "cas.alreadyDefined", "{surface} {rows:?} {text}: {reply}");
+            assert_eq!(reply["params"]["row"], at.to_string(), "{surface} {rows:?}: {reply}");
+            assert_eq!(before, after, "{surface} {rows:?} {text}");
+        }
+        // Et ledig navn, det samme navnet, og navnet en avvist rad ikke eier (#48).
+        for (rows, text) in
+            [(&["w := 5", a][..], "q"), (&["w := 5", a], "A"), (&[a, "x^2 = 4", "w"], "w")]
+        {
+            let rows: &'static [&'static str] = Vec::leak(rows.to_vec());
+            let (reply, ..) = edited(surface, (rows, "A", "name", text));
+            assert_eq!(reply["status"], "ok", "{surface} {rows:?} {text}: {reply}");
+        }
+    }
+    let derivative: Edit = (&["f(x) := x^2", "g'(x) := x"], "f", "name", "g");
+    assert_eq!(edited("plane", derivative).0["params"]["name"], "g'");
+}
+
+#[test]
+fn a_definition_cannot_use_what_a_row_below_defines() {
+    // G18: raden ser bare radene over seg (R-b), og det gjelder også definisjonsfeltet.
+    let refused: [(&str, Edit, &str, &str); 6] = [
+        (
+            "plane",
+            (
+                &["P := (0, 0)", "Q := (4, 0)", "l := Linje(P, Q)", "R := (5, 3)"],
+                "Q",
+                "definition",
+                "Midtpunkt(P, R)",
+            ),
+            "R",
+            "4",
+        ),
+        (
+            "space",
+            (&["Q := (4, 0, 0)", "R := (5, 3, 0)"], "Q", "definition", "Midtpunkt(R, (0, 0, 0))"),
+            "R",
+            "2",
+        ),
+        ("plane", (&["Q := (4, 0)", "f(x) := x^2"], "Q", "definition", "PunktPå(f, 1)"), "f", "2"),
+        ("plane", (&["Q := (4, 0)", "f(x) := x^2"], "Q", "definition", "(1, f(1))"), "f", "2"),
+        ("plane", (&["Q := (4, 0)", "f(x) := x^2"], "Q", "definition", "(1, f'(1))"), "f'", "2"),
+        ("plane", (&["f(x) := x^2", "g(x) := x"], "f", "definition", "f(x) = g(x) + 1"), "g", "2"),
+    ];
+    for (surface, edit, name, at) in refused {
+        let (reply, before, after) = edited(surface, edit);
+        assert_eq!(reply["code"], "cas.definedBelow", "{edit:?}: {reply}");
+        assert_eq!(
+            (reply["params"]["name"].as_str(), reply["params"]["row"].as_str()),
+            (Some(name), Some(at)),
+            "{edit:?}"
+        );
+        assert_eq!(before, after, "{edit:?}");
+    }
+    // Det raden selv kan bruke, går: navn over, parametre og bundne navn som også er definert under.
+    let allowed: [Edit; 6] = [
+        (&["R := (5, 3)", "P := (0, 0)", "Q := (4, 0)"], "Q", "definition", "Midtpunkt(P, R)"),
+        (&["g(x) := x", "f(x) := x^2", "h := 3"], "f", "definition", "f(x) = g(x) + 1"),
+        (&["f(x) := x^2", "a := 3"], "f", "definition", "f(a) = a^2 + 1"),
+        (&["A := (0, 0)", "t := 5"], "A", "definition", "Kurve(t, t^2, t, 0, 1)"),
+        (&["A := (0, 0)", "k := 5"], "A", "definition", "(Sum(k; k, 1, 3), 1)"),
+        (&["f(x) := x^2", "Tangent(1, f)", "f'(x)"], "f", "definition", "f(x) = x^3"),
+    ];
+    for edit in allowed {
+        let (reply, _, after) = edited("plane", edit);
+        assert_eq!(reply["status"], "ok", "{edit:?}: {reply}");
+        assert!(after.iter().all(|r| r[2].is_null()), "{edit:?}: {after:?}");
+    }
+}

@@ -47,7 +47,7 @@ pub(crate) use give_rows::{
     follow_definitions, give_rows, give_rows_above, give_rows_replacing, shown_definitions,
 };
 pub(crate) use groups::{Groups, companions};
-pub(crate) use locals::Locals;
+pub(crate) use locals::{Locals, locals_after};
 pub(crate) use measure::{
     built_on_decimals, decimal_equation, decimal_form, found_numerically, measured,
     plane_exact_value, space_circle_exact,
@@ -56,8 +56,8 @@ pub(crate) use measure::{
 pub(crate) use memo::evaluate_fresh;
 pub(crate) use memo::{Memo, Stamp};
 pub(crate) use object_rows::{
-    adopt, defined_name, defined_names, give_up_name, give_way, mark_written, relocate_rows,
-    rename_rows, value_of, write_definition,
+    adopt, defined_below, defined_name, defined_names, give_up_name, give_way, mark_written,
+    relocate_rows, rename_rows, value_of, write_definition,
 };
 pub(crate) use parse::{edit_latex, parse_input, parse_row};
 pub(crate) use point_rows::follow_points;
@@ -76,6 +76,6 @@ pub(crate) use surface::fits_surface;
 #[cfg(test)]
 pub(crate) use sync::REDEFINED;
 pub(crate) use sync::{
-    drawable, set_shown, show_on_enter, sync, sync_references, sync_removed, sync_rewritten,
-    waiting, withdraw,
+    drawable, drawn_kinds, drop_undrawn, set_shown, show_on_enter, sync, sync_references,
+    sync_removed, sync_rewritten, sync_waiting, waiting, withdraw,
 };

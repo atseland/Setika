@@ -410,15 +410,7 @@ impl Construction {
             for id in ids {
                 state.get(*id)?;
             }
-            let doomed = state.ordered(&state.closure(ids));
-            for id in &doomed {
-                if let Some(o) = state.objects.remove(id) {
-                    Arc::make_mut(&mut state.names).remove(&o.name);
-                    state.deferred.pending.remove(id);
-                    state.loci.remove(id);
-                }
-            }
-            Ok(doomed)
+            Ok(state.remove(ids))
         })
     }
 

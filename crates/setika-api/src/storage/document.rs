@@ -276,6 +276,46 @@ fn look(object: &ObjectRecord) -> Look {
     }
 }
 
+/// Objektene radene venter med ([`Construction::rest`]).
+fn restore_resting(c: &mut Construction, saved: &[CasRow]) -> Result<(), Message> {
+    let mut rows = rows(c);
+    for (row, saved) in rows.iter_mut().zip(saved) {
+        if row.graphics.is_none() && !saved.resting.is_empty() {
+            let records = resting_records(c, &saved.resting)?;
+            row.graphics = c.import_resting(&records);
+        }
+    }
+    c.set_rows(rows.iter().map(text_row).collect());
+    c.clear_history();
+    Ok(())
+}
+
+/// Et vilkår eller en farge som viser til noe som ikke finnes mer, faller bort: objektet vises ikke
+/// før raden er rettet.
+fn resting_records(c: &Construction, saved: &[ObjectRecord]) -> Result<Vec<Record>, Message> {
+    saved
+        .iter()
+        .map(|object| {
+            let mut kept = record(object)?;
+            let parse = |text: &String| c.parse_stored(text);
+            kept.style.look.condition = object.style.condition.as_ref().and_then(|t| parse(t).ok());
+            kept.style.look.color_rule = color_texts(object)
+                .iter()
+                .map(parse)
+                .collect::<Result<Vec<_>, _>>()
+                .ok()
+                .and_then(ColorRule::from_channels);
+            Ok(kept)
+        })
+        .collect()
+}
+
+/// Fargeuttrykkene til et lagret objekt, som tekst.
+fn color_texts(object: &ObjectRecord) -> Vec<String> {
+    let tool = object.tool_definition.clone().map(serde_json::from_value::<ToolDefinition>);
+    tool.and_then(Result::ok).map(|tool| tool.color_rule).unwrap_or_default()
+}
+
 fn restore_conditions(c: &mut Construction, objects: &[ObjectRecord]) -> Result<(), Message> {
     for object in objects {
         let Some(text) = &object.style.condition else { continue };
@@ -296,15 +336,13 @@ fn restore_conditions(c: &mut Construction, objects: &[ObjectRecord]) -> Result<
 /// Dynamiske farger kan vise til alle objekter, så de tolkes etter at objektene er laget.
 fn restore_colors(c: &mut Construction, objects: &[ObjectRecord]) -> Result<(), Message> {
     for object in objects {
-        let Some(tool) = &object.tool_definition else { continue };
-        let Ok(tool) = serde_json::from_value::<ToolDefinition>(tool.clone()) else { continue };
-        if tool.color_rule.is_empty() {
+        let colors = color_texts(object);
+        if colors.is_empty() {
             continue;
         }
         let broken = |e: Message| msg!("file.color", name = &object.name, reason = e);
         let Some(id) = c.find(&object.name) else { continue };
-        let channels = tool
-            .color_rule
+        let channels = colors
             .iter()
             .map(|t| c.parse_stored(t).map_err(|e| broken(e.message)))
             .collect::<Result<Vec<_>, _>>()?;
@@ -418,6 +456,10 @@ pub(crate) fn write(
             included: row.included,
             hidden_by_engine: row.hidden_by_engine,
             hidden_companions: row.hidden_companions,
+            resting: row
+                .graphics
+                .map(|id| c.resting_records(id).into_iter().map(object_record).collect())
+                .unwrap_or_default(),
             sliders: row
                 .sliders
                 .iter()
@@ -567,6 +609,7 @@ fn read_content(document: &Task, kind: SurfaceKind) -> Result<Construction, Mess
     // Vilkår kan vise til celler, så de kommer sist.
     restore_conditions(&mut c, &surface.objects)?;
     restore_colors(&mut c, &surface.objects)?;
+    restore_resting(&mut c, &surface.cas_rows)?;
     Ok(c)
 }
 

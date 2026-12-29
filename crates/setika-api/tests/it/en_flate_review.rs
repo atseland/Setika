@@ -128,6 +128,67 @@ fn m3_intersection_of_circle_and_secant_gives_one_row_with_both_points() {
     assert_eq!(names(&s).len(), before);
 }
 
+/// Som M3, med grafer: raden er den eleven ville skrevet, og eier alle punktene, også dem utenfor
+/// utsnittet (beskjeden om dem følger radens objekter, D385).
+#[test]
+fn an_intersection_of_graphs_gives_one_row_with_every_point() {
+    let points = |s: &Session| -> Vec<(String, String)> {
+        s.construction()
+            .objects()
+            .filter(|o| o.kind == setika_geo::ObjectKind::Point)
+            .map(|o| (o.name.clone(), format!("{:?}", o.value)))
+            .collect()
+    };
+    let mut s = Session::new();
+    let mut hand = Session::new();
+    for s in [&mut s, &mut hand] {
+        put_at(s, 1, "f(x) := x^2");
+        put_at(s, 2, "g(x) := 20x");
+    }
+    put_at(&mut hand, 3, "A := Skjæring(f, g)");
+    tool(&mut s, "intersect", &[(-3.0, 9.0), (0.25, 5.0)]);
+    assert_eq!(inputs(&s).last().unwrap(), "A := Skjæring(f, g)", "{:?}", inputs(&s));
+    assert_eq!(points(&s), points(&hand));
+    assert_eq!(names(&s), ["f", "g", "A", "B"]);
+    assert_eq!(s.cas_rows()[2].owns.len(), 2, "{:?}", s.cas_rows()[2]);
+    // Ett angresteg fram og tilbake.
+    assert!(s.undo());
+    assert_eq!(names(&s), ["f", "g"]);
+    assert!(s.redo());
+    assert_eq!(names(&s), ["f", "g", "A", "B"]);
+    let mut opened = Session::new();
+    opened.load_document(&s.to_document().unwrap()).unwrap();
+    assert_eq!(inputs(&opened), inputs(&s));
+    assert_eq!(points(&opened), points(&s));
+    // Punktene følger grafen som raden for hånd, også når den ikke lenger skjærer.
+    for g in ["g(x) := x + 2", "g(x) := -1", "g(x) := 2x"] {
+        for s in [&mut s, &mut hand] {
+            put_at(s, 2, g);
+        }
+        assert_eq!(points(&s), points(&hand), "{g}");
+        assert_eq!(s.cas_rows()[2].output, hand.cas_rows()[2].output, "{g}");
+    }
+    assert!(s.cas_delete(3));
+    assert_eq!(names(&s), ["f", "g"]);
+}
+
+/// Ett klikk i krysset er ett bestemt punkt, og en skjæring som bare har ett, er hele svaret.
+#[test]
+fn one_crossing_of_graphs_is_one_point() {
+    let mut s = Session::new();
+    put_at(&mut s, 1, "f(x) := x^2 - 4");
+    put_at(&mut s, 2, "g(x) := x + 2");
+    tool(&mut s, "intersect", &[(3.0, 5.0)]);
+    assert_eq!(names(&s), ["f", "g", "A"]);
+    assert!(inputs(&s)[2].starts_with("A := GrafSkjæring("), "{:?}", inputs(&s));
+    let mut s = Session::new();
+    put_at(&mut s, 1, "f(x) := x^2");
+    put_at(&mut s, 2, "g(x) := 0");
+    tool(&mut s, "intersect", &[(-3.0, 9.0), (6.0, 0.0)]);
+    assert_eq!(names(&s), ["f", "g", "A"]);
+    assert_eq!(inputs(&s)[2], "A := Skjæring(f, g)");
+}
+
 #[test]
 fn m7_fixed_length_segment_row_represents_the_segment() {
     let mut s = Session::new();

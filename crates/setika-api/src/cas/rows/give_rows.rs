@@ -130,16 +130,21 @@ fn all_solutions_input(c: &Construction, id: ObjectId) -> Option<String> {
     if *first != Expr::int(1) {
         return None;
     }
-    let tagged = |op: &Op, tag: &str| matches!(op, Op::Construction { tag: t, .. } if *t == tag);
     let call = if drawn_by_cas(name) {
         Expr::call(name.clone(), rest.to_vec())
-    } else if commands::named(name).any(|r| tagged(&r.op, "GraphIntersection")) {
-        let typed = commands::COMMANDS.iter().find(|r| tagged(&r.op, "Intersection"))?;
-        Expr::call(commands::norwegian(typed.op), rest.iter().take(2).cloned().collect())
     } else {
-        return None;
+        Expr::call(typed_intersection(name)?, rest.iter().take(2).cloned().collect())
     };
     Some(to_text(&call))
+}
+
+/// Navnet eleven skriver for `GrafSkjæring`, som skjæringer med grafer lagres med: `Skjæring`.
+/// `None` for alle andre kommandoer.
+pub(super) fn typed_intersection(name: &str) -> Option<&'static str> {
+    let tagged = |op: &Op, tag: &str| matches!(op, Op::Construction { tag: t, .. } if *t == tag);
+    let stored = commands::named(name).any(|r| tagged(&r.op, "GraphIntersection"));
+    let typed = commands::COMMANDS.iter().find(|r| tagged(&r.op, "Intersection"))?;
+    stored.then(|| commands::norwegian(typed.op))
 }
 
 /// Definisjonene til objektene radene viser, slik de er nå; til [`follow_definitions`].

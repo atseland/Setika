@@ -96,9 +96,24 @@ pub(crate) fn resolve_click(c: &Construction, slot: Slot, click: Click) -> Optio
     }
 }
 
+/// Skjæringspunktene mellom to rette kurver, sirkler eller kjeglesnitt, med punktet hver gir.
+pub(super) fn curve_crossings(
+    c: &Construction,
+    a: ObjectId,
+    b: ObjectId,
+) -> Vec<(Definition, Point2)> {
+    let (Some(first), Some(second)) = (c.get(a), c.get(b)) else { return Vec::new() };
+    (0..total(&first.value, first.kind, &second.value, second.kind))
+        .filter_map(|index| {
+            let p = intersect(&first.value, &second.value, index)?;
+            Some((Definition::Intersection { a, b, index }, p))
+        })
+        .collect()
+}
+
 /// Definisjonene av skjæringspunktene mellom to objekter, med punktet hver gir. Grafer søkes i
 /// `view`.
-pub(super) fn intersections_between(
+fn intersections_between(
     c: &Construction,
     a: ObjectId,
     b: ObjectId,
@@ -106,12 +121,7 @@ pub(super) fn intersections_between(
 ) -> Vec<(Definition, Point2)> {
     let (Some(first), Some(second)) = (c.get(a), c.get(b)) else { return Vec::new() };
     if first.kind.is_intersectable() && second.kind.is_intersectable() {
-        return (0..total(&first.value, first.kind, &second.value, second.kind))
-            .filter_map(|index| {
-                let p = intersect(&first.value, &second.value, index)?;
-                Some((Definition::Intersection { a, b, index }, p))
-            })
-            .collect();
+        return curve_crossings(c, a, b);
     }
     // Grafen må stå først.
     let (a, b) = if first.kind.may_be_graph() { (a, b) } else { (b, a) };

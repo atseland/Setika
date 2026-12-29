@@ -46,6 +46,7 @@ pub struct FormatVersion {
 }
 
 impl FormatVersion {
+    /// 3.16: objektene en CAS-rad venter med til den er rettet (`CasRow::resting`, D366).
     /// 3.15: motoren skjulte objektet til en CAS-rad som ble skrevet om til en feil
     /// (`CasRow::hidden_by_engine`, E131).
     /// 3.13: punkt på en implisitt kurve (`PointOnImplicit` med ankeret, E21 (2)).
@@ -68,7 +69,7 @@ impl FormatVersion {
     /// ●/○ på CAS-radene (`CasRow::included`), docs/besvarelse.md P4 og P5. 3.0: dokumentet har
     /// en liste med oppgaver, og hver har det et 2.0-dokument hadde (P2). 2.0: to flater, `plane`
     /// og `space` (docs/to-flater.md).
-    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 15 };
+    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 16 };
 
     /// Er dette en nyere underversjon av gjeldende format? Den kan ha innhold appen ikke kjenner.
     pub fn minor_is_newer(self) -> bool {
@@ -446,6 +447,11 @@ pub struct CasRow {
     /// løsningen eller hjørnet, fra 1.
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "lenient")]
     pub hidden_companions: Vec<usize>,
+    /// Objektene raden venter med: den er skrevet om til noe som ikke gir dem (et navn mangler), så
+    /// de er tatt ut av figuren og kommer tilbake med stilen når raden er rettet (D366).
+    /// Hovedobjektet først, så de andre løsningene; `definition` er tom.
+    #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "lenient")]
+    pub resting: Vec<ObjectRecord>,
     #[serde(flatten)]
     pub unknown: UnknownFields,
 }

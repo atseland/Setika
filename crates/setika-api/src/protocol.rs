@@ -374,13 +374,11 @@ mod tests {
         let b = input(&mut s, "B = (4, 2)");
         let m = input(&mut s, "M = Midtpunkt(A, B)");
         let g = input(&mut s, "g = Linje(A, B)");
-        // Omdefinert til å bygge på et nyere objekt: rekkefølgen følger avhengighetene.
+        // Bygger på et nyere objekt, som en funksjon på glideren som ble laget til den: rekkefølgen
+        // følger avhengighetene.
         let c = input(&mut s, "C = (1, 1)");
-        let patch = ObjectPatch {
-            definition: Some("M = Midtpunkt(A, C)".to_owned()),
-            ..Default::default()
-        };
-        assert!(matches!(s.update_objects(&[m], &patch), InputResult::Ok { .. }));
+        let newer = s.construction().parse("Midtpunkt(A, C)").unwrap();
+        s.surface.construction.edit_input(ObjectId(m), newer).unwrap();
         let found = s.protocol();
         let order: Vec<u64> = found.steps.iter().map(|x| x.id).collect();
         assert_eq!(order, [a, b, g, c, m]);

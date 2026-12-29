@@ -140,6 +140,7 @@ impl Session {
             let ranges = crate::cas::rows::slider_ranges(&document::rows(c), c);
             // Radene lagres først, så objektene bygges mot den nye teksten.
             f(c, &mut rows)?;
+            c.retain_resting(&rows.iter().filter_map(|r| r.graphics).collect());
             c.set_rows(rows.iter().map(document::text_row).collect());
             // En kurve med ny definisjonsmengde gir punktene på den nye grenser (B27).
             crate::cas::rows::follow_ranges(c, &rows, &ranges)
@@ -366,6 +367,7 @@ impl Session {
             None => rows.push(saved),
         }
         let stored = self.change_rows(rows, |c, rows| {
+            c.reserve_names(crate::cas::rows::defined_names(rows));
             // Et navn eleven skriver, går foran et automatisk navn (D363), i samme angresteg. Det
             // som er husket om radene over, kjenner det gamle navnet.
             if crate::cas::rows::give_way(c, rows, row, above.as_deref())? {
@@ -399,6 +401,7 @@ impl Session {
                 .and_then(|r| r.graphics)
                 .map(|id| crate::cas::rows::companions(c, &old_rows, id))
                 .unwrap_or_default();
+            let drawn = crate::cas::rows::drawn_kinds(c, rows, row);
             // Radene under ser bare det raden gir (R-b), så de regnes ut på nytt (R-c).
             crate::cas::rows::sync_rewritten(c, rows, row, before.as_ref());
             // Nevner raden ikke lenger navnet eleven skrev, gir den det fra seg, og radene under
@@ -407,6 +410,7 @@ impl Session {
                 above = None;
                 crate::cas::rows::sync(c, rows, row + 1);
             }
+            crate::cas::rows::drop_undrawn(c, rows, &drawn);
             // Gliderne raden ikke bruker lenger, går med (G1).
             crate::cas::rows::drop_unused_sliders(c, rows, row)?;
             if let Some(point) = &on_curve {
@@ -427,6 +431,8 @@ impl Session {
             // (`Skjæring(l, y = 1)` når `2x + 3` skrives tilbake til `y = 2x`, review S24 F1).
             if had.is_none() && rows[row - 1].graphics.is_some() {
                 crate::cas::rows::sync(c, rows, row + 1);
+            } else {
+                crate::cas::rows::sync_waiting(c, rows, row + 1);
             }
             // Har eleven skrevet navnet objektet har (`(1, 2)` skrevet om til `A := (1, 2)`), viker
             // det ikke lenger (D363). Bare når teksten er endret: å bytte svarform (`cas_cycle`)
