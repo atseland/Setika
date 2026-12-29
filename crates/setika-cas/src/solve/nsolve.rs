@@ -60,6 +60,16 @@ pub(crate) fn numeric_roots(
     let f = |x: f64| fun.at(x);
     let mut conditions = Vec::new();
     constraint::as_written(expr, var, &mut conditions);
+    // `sqrt(u)` har ingen flyttallsverdi for `u < 0`, men `n!` har det for de fleste negative n.
+    let allowed = |x: f64| {
+        Root::approximate(x).is_none_or(|r| {
+            let at = [(var.to_owned(), r.value)];
+            conditions
+                .iter()
+                .filter(|c| matches!(c, Constraint::NonNegative(_)))
+                .all(|c| c.allows(&at, false))
+        })
+    };
     let found = match range {
         Some((a, b)) if a.is_finite() && b.is_finite() && a < b => {
             let difference = convert::difference(expr)?;
@@ -69,7 +79,7 @@ pub(crate) fn numeric_roots(
             let mut found = numeric::all_roots_in(&f, a, b)?;
             add_factor_roots(&mut found, &difference, &f, &conditions, var, (a, b))?;
             add_edge_roots(&mut found, &f, &conditions, var, (a, b));
-            found.retain(|x| !in_hole(&conditions, var, *x));
+            found.retain(|x| !in_hole(&conditions, var, *x) && allowed(*x));
             for v in edge::recover(&difference, var, &conditions, (a, b)) {
                 if !found.iter().any(|x| (*x - v).abs() <= 4. * f64::EPSILON * v.abs()) {
                     found.push(v);
@@ -101,7 +111,7 @@ pub(crate) fn numeric_roots(
         None => {
             let (mut found, endless) = global_roots(&f, &conditions, var);
             add_edge_roots(&mut found, &f, &conditions, var, (f64::NEG_INFINITY, f64::INFINITY));
-            found.retain(|x| !in_hole(&conditions, var, *x));
+            found.retain(|x| !in_hole(&conditions, var, *x) && allowed(*x));
             for v in edge::recover(&convert::difference(expr)?, var, &conditions, SEARCHED) {
                 if !found.iter().any(|x| (*x - v).abs() <= 4. * f64::EPSILON * v.abs()) {
                     found.push(v);
@@ -176,7 +186,21 @@ pub(crate) fn numeric_system(equations: &[Expr], vars: &[String]) -> Result<Vec<
     let eval = |p: &[f64]| -> Result<Vec<f64>> {
         functions.iter().map(|f| Ok(eval_f64(f, &Point(&vars, p))?)).collect()
     };
-    let found = setika_num::search::newton_system(n, eval)?;
+    let mut found = setika_num::search::newton_system(n, eval)?;
+    // Newton følger flyttallsfunksjonen, som kan ha verdier utenfor definisjonsmengden slik
+    // likningene er skrevet (`n!` for negative n).
+    let mut conditions = Vec::new();
+    for (e, v) in equations.iter().flat_map(|e| vars.iter().map(move |v| (e, v))) {
+        constraint::as_written(e, v, &mut conditions);
+    }
+    found.retain(|p| {
+        let at: Vec<(String, Node)> = vars
+            .iter()
+            .zip(p)
+            .filter_map(|(v, x)| Some((v.clone(), Root::approximate(*x)?.value)))
+            .collect();
+        conditions.iter().all(|c| c.allows(&at, false))
+    });
     if found.is_empty() {
         return unsupported(msg!("cas.numericNoSolution"));
     }

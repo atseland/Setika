@@ -210,3 +210,79 @@ fn an_assumption_on_a_parameter_is_used_in_the_answer() {
         ("Løs(x^2 = 9k^2, k >= 0; x)", "{x = -3*k, x = 3*k}"),
     ]);
 }
+
+/// S56 F3: fakultet av en ukjent er definert for argument `≥ 0`. Gammafunksjonen mellom de negative
+/// hele tallene ga `n! = 120` tolv svar til.
+#[test]
+fn factorial_of_an_unknown_needs_a_nonnegative_argument() {
+    table(&[
+        ("Løs(n! = 120; n)", "{n = 5}"),
+        ("Løs(n!/(n-2)! = 56; n)", "{n = 8}"),
+        ("Løs(n! = 1; n)", "{n = 0, n = 1}"),
+        ("Løs((n+1)! = 24; n)", "{n = 3}"),
+        ("Løs((3-n)! = 24; n)", "{n = -1}"),
+        ("Løs(factorial(n) = 120; n)", "{n = 5}"),
+        ("Løs(sqrt(n!) = 12; n)", "{n = 5.10626713675}"),
+        ("Løs(n! = 120, -5 < n < 6)", "{n = 5}"),
+        ("Løs(n! <= 24; n)", "{0 <= n <= 4}"),
+        // Systemer går gjennom Newtons metode, som har egen kontroll.
+        ("Løs({n! = 6, m = n + 1}; n, m)", "{{n = 3, m = 4}}"),
+    ]);
+}
+
+/// Et tall satt rett inn regnes fortsatt ut med gammafunksjonen.
+#[test]
+fn factorial_of_a_negative_decimal_is_still_a_number() {
+    let value = setika_cas::simplify(&parse("(-0.5)!").unwrap()).unwrap();
+    assert!(
+        (setika_expr::eval_f64(&value, &setika_expr::EmptyEnv).unwrap() - 1.772_453_850_9).abs()
+            < 1e-9
+    );
+}
+
+/// S56 F2: en rot fra søket er avrundet til tolv sifre og falt ut av `x <= 2π`, eller ble med i
+/// `x < π/2`. Endepunktet hører med bare når intervallet er lukket der.
+#[test]
+fn a_searched_root_at_the_end_follows_the_interval() {
+    let roots = |input: &str| -> Vec<f64> {
+        let shown = answer(input);
+        let inner = shown.trim_matches(['{', '}']);
+        inner
+            .split(", ")
+            .map(|r| r.strip_prefix("x = ").and_then(|v| v.parse().ok()))
+            .collect::<Option<_>>()
+            .unwrap_or_else(|| panic!("{input}: {shown}"))
+    };
+    // Røttene er heltallsganger av π/2.
+    for (interval, want) in [
+        ("0 <= x <= 2pi", 0..=4),
+        ("0 < x < 2pi", 1..=3),
+        ("0 <= x < 2pi", 0..=3),
+        ("0 < x <= 2pi", 1..=4),
+        ("0 <= x <= pi", 0..=2),
+        ("0 <= x <= 3pi", 0..=6),
+        ("-pi <= x < pi", -2..=1),
+        ("pi/2 < x < 3pi/2", 2..=2),
+        ("pi/2 <= x <= 3pi/2", 1..=3),
+        // En desimal grense like ved roten er ikke roten.
+        ("0 <= x <= 6.28", 0..=3),
+        ("0 < x < 6.2832", 1..=4),
+    ] {
+        // En dobbel rot finnes med færre sifre; to intervaller holder for den.
+        let double = matches!(interval, "0 <= x <= 2pi" | "0 < x < 2pi");
+        let equations = ["sin(x) + sin(3x) = 0", "(sin(x) + sin(3x))^2 = 0"];
+        for equation in &equations[..if double { 2 } else { 1 }] {
+            let input = format!("Løs({equation}, {interval})");
+            let found = roots(&input);
+            let want: Vec<f64> =
+                want.clone().map(|k| f64::from(k) * std::f64::consts::FRAC_PI_2).collect();
+            assert!(
+                found.len() == want.len()
+                    && found.iter().zip(&want).all(|(a, b)| (a - b).abs() < 1e-7),
+                "{input}: {found:?}"
+            );
+        }
+    }
+    // Ligger alle røttene i de åpne endene, er det ingen igjen.
+    table(&[("Løs(sin(x) + sin(3x) = 0, 0 < x < pi/2)", "cas.noSolutionInInterval")]);
+}

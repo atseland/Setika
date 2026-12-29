@@ -3,6 +3,7 @@
 use super::*;
 use crate::PointKind;
 use setika_expr::RelOp;
+use setika_expr::domain::Bound;
 
 type Wrong<'a> = &'a (dyn Fn() -> CasError + Sync);
 
@@ -310,7 +311,12 @@ fn is_nothing_found(e: &CasError) -> bool {
 fn numeric_failure(exact: CasError, searched: CasError) -> CasError {
     let holds_on_stretch = matches!(&searched, CasError::Unsupported(m)
         if &*m.code == "cas.holdsOnInterval");
-    if (is_nothing_found(&searched) || holds_on_stretch) && matches!(exact, CasError::CannotSolve) {
+    // «Svært mange løsninger, oppgi et intervall» gjelder ikke når intervallet er oppgitt og tomt.
+    let empty_interval = matches!((&exact, &searched), (CasError::Unsupported(e), CasError::Unsupported(s))
+        if &*e.code == "cas.veryManySolutions" && &*s.code == "cas.noSolutionInInterval");
+    if (is_nothing_found(&searched) || holds_on_stretch) && matches!(exact, CasError::CannotSolve)
+        || empty_interval
+    {
         searched
     } else {
         exact
@@ -509,11 +515,13 @@ fn numeric_fallback(first: &Expr, rest: &[Expr]) -> Result<Expr> {
         };
         let Some(condition) = all else { return Err(wrong()) };
         let bounds = setika_expr::domain::bounds(&condition, &var).map_err(|_| wrong())?;
-        let low = bounds.lower.map_or(Ok(crate::solve::SEARCHED.0), |b| real(&b.value))?;
-        let high = bounds.upper.map_or(Ok(crate::solve::SEARCHED.1), |b| real(&b.value))?;
+        let end = |b: Option<&Bound>, open: f64| b.map_or(Ok(open), |b| real(&b.value));
+        let low = end(bounds.lower.as_ref(), crate::solve::SEARCHED.0)?;
+        let high = end(bounds.upper.as_ref(), crate::solve::SEARCHED.1)?;
         let found = crate::numeric_solve_between(first, &var, low, high)?;
         // Grensene i søket er lukkede; ulikhetene (`0 < x`) avgjør hvilke treff som blir stående.
-        let kept = within(found, &var, &condition);
+        let ends: Vec<Bound> = bounds.lower.into_iter().chain(bounds.upper).collect();
+        let kept = within(found, &var, &condition, &ends, first);
         if kept.is_empty() {
             return Err(crate::solve::nothing_found(low, high));
         }
@@ -559,19 +567,62 @@ pub(super) fn numeric_used() -> bool {
     NUMERIC_USED.with(std::cell::Cell::get)
 }
 
-/// Treffene som oppfyller `condition`; en betingelse som ikke kan avgjøres, holder treffet igjen.
-fn within(found: Vec<Solution>, var: &str, condition: &Expr) -> Vec<Solution> {
+/// Treffene i det lukkede intervallet mellom `ends` som oppfyller `condition`; en betingelse som
+/// ikke kan avgjøres, holder treffet igjen. Et avrundet treff ved en ende avgjøres av [`at_end`].
+fn within(
+    found: Vec<Solution>,
+    var: &str,
+    condition: &Expr,
+    ends: &[Bound],
+    equation: &Expr,
+) -> Vec<Solution> {
+    let satisfied = |x: &Expr, exact: bool| {
+        if !exact && let Some(kept) = real(x).ok().and_then(|v| at_end(v, ends, var, equation)) {
+            return kept;
+        }
+        crate::substitute(condition, var, x).ok().and_then(|c| crate::decide(&c)) != Some(false)
+    };
     found
         .into_iter()
         .filter(|s| match s {
-            Solution::Values { values, .. } => values.iter().all(|(name, x)| {
-                name != var
-                    || crate::substitute(condition, var, x).ok().and_then(|c| crate::decide(&c))
-                        != Some(false)
-            }),
+            Solution::Values { values, exact, .. } => {
+                values.iter().all(|(name, x)| name != var || satisfied(x, *exact))
+            }
             _ => true,
         })
         .collect()
+}
+
+/// Skal det avrundede treffet `v` ved en ende av søkeområdet beholdes? `None` når det ikke ligger
+/// ved en ende. Et treff har tolv sifre, så roten `2π` ble `6.28318530718 > 2π` og falt ut av
+/// `x <= 2π`, og `π/2` ble `1.57079632679 < π/2` og ble med i `x < π/2`. Derfor spørres enden selv:
+/// - Er den en løsning, er treffet enden, og hører med når intervallet er lukket der.
+/// - Er den bevist ikke en løsning, er treffet en rot innenfor: søket gikk bare i intervallet.
+/// - Kan det ikke avgjøres, teller et treff som er enden i alle sifre, som enden.
+fn at_end(v: f64, ends: &[Bound], var: &str, equation: &Expr) -> Option<bool> {
+    // En dobbel rot finnes bare med halvparten av sifrene.
+    const NEAR: f64 = 1e-7;
+    // Halve siste siffer av tolv, med margin for søket selv.
+    const ROUNDED: f64 = 1e-11;
+    ends.iter().find_map(|end| {
+        let e = real(&end.value).ok()?;
+        let distance = (v - e).abs() / e.abs().max(1.0);
+        if distance > NEAR {
+            return None;
+        }
+        let zero = match equation {
+            Expr::Equation { .. } => equation.clone(),
+            other => Expr::equation(other.clone(), Expr::int(0)),
+        };
+        let solves =
+            crate::substitute(&zero, var, &end.value).ok().and_then(|at| crate::decide(&at));
+        match solves {
+            Some(true) => Some(end.closed),
+            _ if distance > ROUNDED => None,
+            Some(false) => Some(true),
+            None => Some(end.closed),
+        }
+    })
 }
 
 fn derivative(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {

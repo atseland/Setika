@@ -167,6 +167,7 @@
   "error.cas.asymptotePeriodic": "De uendelig mange mulige asymptotene her kunne ikke avgjøres hver for seg. Gi et avgrenset definisjonsområde, for eksempel f(x) := …, 0 <= x <= 10.",
   "error.cas.asymptoteParameters": "«Asymptote» finner ikke asymptoter når funksjonen har ukjente tall, som «{name}». Gi tallet en verdi, eller finn den vannrette asymptoten med Grense(f(x); ∞).",
   "error.cas.asymptoteDomain": "Definisjonsområdet må skrives som grenser, for eksempel 0 <= x <= 5.",
+  "error.cas.asymptoteUndecided": "Klarte ikke å avgjøre om funksjonen har en loddrett asymptote ved {name} ≈ {at}. Undersøk punktet i grafen.",
   "error.cas.standardFormDigits": "Tallet har uendelig mange siffer. Oppgi antall siffer, for eksempel Standardform(1/3; 3).",
   "error.cas.standardFormDigitsRange": "Antall siffer må være et helt tall fra 1 til {max}.",
   "error.cas.stepSumInterval": "Starten må være mindre enn slutten.",
