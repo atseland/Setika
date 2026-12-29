@@ -326,7 +326,7 @@ pub(super) fn export(c: &Construction) -> Result<(Vec<u8>, Option<ErrorDto>), Xl
                 .set_categories(("Ark", first, col, end, col))
                 .set_values(("Ark", first, y, end, y));
             if !data.value_labels.is_empty() {
-                value_labels(series, &data, &sources, chart);
+                value_labels(series, j, &data, &sources, chart);
             }
         }
         insert(ws, &data, &mut graph, &mut places)?;
@@ -340,10 +340,11 @@ pub(super) fn export(c: &Construction) -> Result<(Vec<u8>, Option<ErrorDto>), Xl
 }
 
 /// «Vis verdier» på et vanlig diagram. Tallene følger cellene (kildeformatet), og i sektor regner
-/// Excel prosenten selv, så etikettene stemmer også etter at dataene er endret der. Radene som
-/// ikke er med i diagrammet på skjermen, får ingen etikett.
+/// Excel prosenten selv, så etikettene stemmer også etter at dataene er endret der. Tomme celler og
+/// rader som ikke er med i diagrammet på skjermen, får ingen etikett. `j` er serien.
 fn value_labels(
     series: &mut ChartSeries,
+    j: usize,
     d: &ChartView,
     sources: &[CellRef],
     chart: &setika_geo::SheetChart,
@@ -366,7 +367,8 @@ fn value_labels(
     let first = sources[0].row();
     let labels = (first..=chart.last.row())
         .map(|row| {
-            if sources.iter().any(|s| s.row() == row) {
+            let shown = sources.iter().position(|s| s.row() == row);
+            if shown.is_some_and(|i| d.values[i][j].is_some()) {
                 label.clone()
             } else {
                 let mut hidden = ChartDataLabel::new();
@@ -448,7 +450,7 @@ fn histogram(
 ) -> Result<(), XlsxError> {
     let mut labels = Vec::new();
     let mut values = Vec::new();
-    for (i, row) in d.values.iter().enumerate() {
+    for (i, height) in d.numbers().enumerate() {
         let CellValue::Interval(_, a, b) = s.value(sources[i]) else {
             return Err(XlsxError::ParameterError("interval".into()));
         };
@@ -460,7 +462,7 @@ fn histogram(
             ws.insert_image_with_offset(d.row.into(), d.col, &image, offset, offset)?;
             return Ok(());
         }
-        for (k, (x, y)) in [(*a, 0.), (*a, row[0]), ((a + b) / 2., row[0]), (*b, row[0]), (*b, 0.)]
+        for (k, (x, y)) in [(*a, 0.), (*a, height), ((a + b) / 2., height), (*b, height), (*b, 0.)]
             .into_iter()
             .enumerate()
         {
@@ -472,7 +474,7 @@ fn histogram(
                 helper.write_number(r, col + 2, 0.)?;
                 label.set_value(d.labels[i].as_str()).set_position(ChartDataLabelPosition::Below);
                 if let Some(text) = d.value_labels.get(i) {
-                    helper.write_number(r, col + 3, row[0])?;
+                    helper.write_number(r, col + 3, height)?;
                     value.set_value(text[0].as_str()).set_position(ChartDataLabelPosition::Above);
                 } else {
                     value.set_hidden();
@@ -516,7 +518,7 @@ fn histogram(
         .set_major_tick_type(ChartAxisTickType::None)
         .set_minor_tick_type(ChartAxisTickType::None);
     // Én akseinndeling under null gir plass til intervallene også ved store tettheter.
-    let high = d.values.iter().map(|row| row[0]).fold(0., f64::max);
+    let high = d.numbers().fold(0., f64::max);
     let step = if high > 0. {
         let unit = 10f64.powf(high.log10().floor() - 1.);
         (high / unit / 5.).ceil() * unit
@@ -678,7 +680,7 @@ mod tests {
             ..ChartArgs::default()
         })
         .unwrap();
-        assert_eq!(s.sheet_view(0, 2, 0, 2).charts[0].values, vec![vec![2.], vec![1.]]);
+        assert_eq!(s.sheet_view(0, 2, 0, 2).charts[0].values, vec![vec![Some(2.)], vec![Some(1.)]]);
         let bytes = export(s.construction()).unwrap().0;
         let mut zip = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
         let mut xml = String::new();
@@ -738,7 +740,7 @@ mod tests {
             column.contains("<c:showVal val=\"1\"/>") && column.contains("Antall (stk)"),
             "{column}"
         );
-        // Raden uten verdi er ikke med på skjermen og har ingen etikett her.
+        // Hullet i raden uten verdi har ingen etikett.
         assert!(column.contains("<c:delete val=\"1\"/>"), "{column}");
         let pie = xml(4);
         assert!(pie.contains("<c:showPercent val=\"1\"/>") && pie.contains("0.000%"), "{pie}");
@@ -898,8 +900,8 @@ mod tests {
         }
         s.sheet_set("B2", "").unwrap();
         let data = charts::views(s.construction());
-        assert_eq!(data[0].labels, ["a", "c"]);
-        assert_eq!(data[0].values, [vec![1.], vec![3.]]);
+        assert_eq!(data[0].labels, ["a", "b", "c"]);
+        assert_eq!(data[0].values, [vec![Some(1.)], vec![None], vec![Some(3.)]]);
         let mut zip =
             zip::ZipArchive::new(Cursor::new(export(s.construction()).unwrap().0)).unwrap();
         let mut xml = String::new();

@@ -310,6 +310,8 @@ Agentens valg (forslag, ikke avklart med brukeren):
   luften til høyre, og søylene er da smalere. I linjediagram står tallet over punktet og flyttes
   høyere ved kollisjon. Tall med hvit bunn. Får et tall ikke plass med lesbar skrift, eller ville
   det gått opp i navnet på y-aksen, utelates det, og diagrammet sier «Ikke plass til alle tallene».
+- En tom celle er et hull i serien, som i Excel: ingen søyle, og linjen brytes. Det gjelder skjermen, PDF-en,
+  Excel-filen og grafikken. Bare helt tomme rader er ikke med, og rader uten tall i sektor og histogram.
 - Valgene settes når diagrammet lages (et diagram kan ikke redigeres; fjern det og lag nytt).
   De lagres med diagrammet (filformat 3.10).
 

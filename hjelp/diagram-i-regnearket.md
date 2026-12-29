@@ -20,6 +20,8 @@ Første kolonne er navnene på den vannrette aksen. Kolonnene etter den har tall
 
 Er den andre cellen i første rad tekst, er første rad overskrifter. Da blir overskriftene navnene på seriene og forslaget til aksenavn. Er den et tall, er første rad data. Skal tall være overskrifter, skriv dem som tekst med apostrof foran: `'1`.
 
+En tom celle er et hull: søylen mangler, og linjen brytes der. Skriv `0` når verdien er null.
+
 ## Sett inn diagrammet
 
 1. Marker cellene, med overskriftene, for eksempel A1:C4.
