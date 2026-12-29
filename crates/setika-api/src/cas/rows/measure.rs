@@ -151,8 +151,12 @@ pub(super) fn measured_from(
     definitions: &Definitions,
     used: &RefCell<Vec<String>>,
 ) -> Expr {
+    let items = setika_geo::item_variables(expr);
     rewrite(expr, &|e| {
         let Expr::Call { name, args } = e else { return None };
+        if args.iter().any(|a| matches!(a, Expr::Symbol(s) if items.contains(s))) {
+            return None;
+        }
         // `x([1, 2])`: koordinaten til en vektor skrevet rett inn (KR12, G4). En funksjon eleven
         // har kalt `x`, går foran.
         if !definitions.contains_key(name)
@@ -234,6 +238,8 @@ pub(super) fn exact_points_inserted(
     definitions: &Definitions,
     used: &RefCell<Vec<String>>,
 ) -> Expr {
+    // `Filtrer(l; x(Z) > 0, Z)`: `Z` er leddet, ikke punktet med samme navn.
+    let items = setika_geo::item_variables(expr);
     let point = |name: &str| {
         let id = c.find(name).filter(|id| c.get(*id).is_some_and(|o| o.kind == ObjectKind::Point));
         let [piece] = definitions.get(name).filter(|d| d.params.is_none())?.pieces.as_slice()
@@ -260,7 +266,9 @@ pub(super) fn exact_points_inserted(
             .iter()
             .map(|a| {
                 match a {
-                    Expr::Symbol(s) => point(s).inspect(|_| inserted.push(s.clone())),
+                    Expr::Symbol(s) if !items.contains(s) => {
+                        point(s).inspect(|_| inserted.push(s.clone()))
+                    }
                     _ => None,
                 }
                 .unwrap_or_else(|| a.clone())
@@ -1485,14 +1493,6 @@ fn round_measure(name: &str, arg: &Expr, c: &Construction) -> Option<Expr> {
         .then_some(candidate)
 }
 
-/// `Forklaringsgrad(f)` med `f` en regresjon i figuren (`f := RegLin(l)`): forklaringsgraden mot
-/// dataene modellen ble laget av, regnet som `Forklaringsgrad(RegLin(l))`. Uten dette sto raden
-/// uten svar, som en figurrad (E50). Navnene på regresjonene legges i `used`.
-pub(super) fn regression_asked(expr: &Expr, c: &Construction, used: &RefCell<Vec<String>>) -> Expr {
-    rewrite(expr, &|e| {
-        let Expr::Call { name, args } = e else { return None };
-        let [Expr::Symbol(s)] = args.as_slice() else { return None };
-        commands::find(commands::Owner::Regression, name)
 /// `Forklaringsgrad($1)` der rad 1 definerer regresjonen `f`: spørsmålet gjelder `f`. `$1` alene
 /// ville satt inn formelen, som ikke har dataene med seg.
 pub(super) fn regression_row_named(expr: Expr, name_of: impl Fn(usize) -> Option<String>) -> Expr {
@@ -1508,6 +1508,14 @@ pub(super) fn regression_row_named(expr: Expr, name_of: impl Fn(usize) -> Option
     })
 }
 
+/// `Forklaringsgrad(f)` med `f` en regresjon i figuren (`f := RegLin(l)`): forklaringsgraden mot
+/// dataene modellen ble laget av, regnet som `Forklaringsgrad(RegLin(l))`. Uten dette sto raden
+/// uten svar, som en figurrad (E50). Navnene på regresjonene legges i `used`.
+pub(super) fn regression_asked(expr: &Expr, c: &Construction, used: &RefCell<Vec<String>>) -> Expr {
+    rewrite(expr, &|e| {
+        let Expr::Call { name, args } = e else { return None };
+        let [Expr::Symbol(s)] = args.as_slice() else { return None };
+        commands::find(commands::Owner::Regression, name)
             .filter(|row| row.op == Op::Regression(commands::RegressionOp::RSquared))?;
         let id = c.find(s)?;
         c.regression_r_squared(id)?;

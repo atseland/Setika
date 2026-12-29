@@ -1,5 +1,7 @@
 //! Rekursive følger: `a(n) := 2a(n-1) + 3a(n-2)` med startverdier. Leddene regnes eksakt, ett for
-//! ett fra start, og huskes mens uttrykket regnes ut. Det er aldri rekursive kall.
+//! ett fra start, og huskes mens uttrykket regnes ut. Det er aldri rekursive kall. Vokser tallene
+//! seg for lange (`a(n) = a(n-1)^2 + 1/3` dobler sifrene), regnes resten med desimaltall med bevist
+//! feilgrense, så sifrene som vises, er riktige også når følgen er kaotisk.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
@@ -12,6 +14,12 @@ use setika_expr::sequence::int_literal;
 pub const MAX_INDEX: i64 = 1_000;
 /// Flere sifre enn dette i et ledd gir ikke et svar (`a(n) = (a(n-1) - 1)^2` dobler sifrene).
 const MAX_DIGITS: usize = 100_000;
+/// Er en brøk lengre enn dette, regnes følgen videre med desimaltall.
+const MAX_EXACT_DIGITS: usize = 2_000;
+/// Det samme for et tall med flere noder enn dette (`cos(cos(cos(…)))`).
+const MAX_EXACT_NODES: usize = 100;
+/// Navnet på et ledd som er et desimaltall med feilgrense, i formelen for neste ledd.
+const ENCLOSED: &str = "\u{0}term";
 /// Står i stedet for et ledd under første indeks, så en `Hvis` kan velge bort grenen.
 const MISSING: &str = "\u{0}missing";
 
@@ -26,9 +34,12 @@ pub struct Sequence {
 }
 
 /// Leddene regnet ut så langt, fra første indeks.
+#[derive(Default)]
 pub(super) struct Table {
     first: i64,
     values: Vec<Expr>,
+    /// Leddene som er regnet med desimaltall, med feilgrensen.
+    enclosed: BTreeMap<i64, cas::Enclosed>,
 }
 
 /// Hvor formelen starter, og hva den trenger.
@@ -183,7 +194,7 @@ impl Evaluator<'_> {
             .sequences
             .remove(name)
             .filter(|t| t.first == plan.first)
-            .unwrap_or(Table { first: plan.first, values: Vec::new() });
+            .unwrap_or(Table { first: plan.first, ..Table::default() });
         let filled = self.fill(name, sequence, &plan, &mut table, index, depth);
         let value = filled.map(|()| table.values[(index - plan.first) as usize].clone());
         self.sequences.insert(name.to_owned(), table);
@@ -212,8 +223,29 @@ impl Evaluator<'_> {
                 // sammen.
                 self.expansions = 0;
                 let walked = self.walk(&value, &Names::new(), &Names::new(), depth + 1)?;
-                let value = exact(&walked)?;
-                check_size(name, &value)?;
+                let known = |name: &str| {
+                    let index = name.strip_prefix(ENCLOSED)?.parse().ok()?;
+                    table.enclosed.get(&index).cloned()
+                };
+                let decimal = walked.free_symbols().iter().any(|s| s.starts_with(ENCLOSED));
+                let value = if decimal { walked } else { exact(&walked)? };
+                let enclosed = match decimal || too_long(&value) {
+                    true => cas::Enclosed::new(&value, &known).map(|e| (e.number(), e)),
+                    false => None,
+                };
+                let value = match enclosed {
+                    Some((Ok(number), enclosed)) => {
+                        table.enclosed.insert(at, enclosed);
+                        number
+                    }
+                    Some((Err(e), _)) if decimal => return Err(e.message()),
+                    None if decimal => return Err(too_large()),
+                    // For lite til å ha sikre siffer (`1/1000!`): det eksakte tallet står.
+                    _ => {
+                        check_size(name, &value)?;
+                        value
+                    }
+                };
                 table.values.push(value);
             }
             Ok(())
@@ -241,6 +273,9 @@ impl Evaluator<'_> {
                     return Some(Expr::int(0));
                 }
             };
+            if table.enclosed.contains_key(&j) {
+                return Some(Expr::symbol(format!("{ENCLOSED}{j}")));
+            }
             match known(j) {
                 Some(value) => Some(value.clone()),
                 // Under første indeks kan en `Hvis` ha valgt grenen bort.
@@ -260,6 +295,18 @@ impl Evaluator<'_> {
             return Err(error);
         }
         Ok(out)
+    }
+}
+
+/// Er leddet et tall som er for langt til å regne videre med eksakt? Heltall er korte nok til
+/// [`MAX_DIGITS`].
+fn too_long(value: &Expr) -> bool {
+    match value {
+        Expr::Number(Number::Integer(_)) => false,
+        _ => {
+            value.free_symbols().is_empty()
+                && (digits(value) > MAX_EXACT_DIGITS || size(value) > MAX_EXACT_NODES)
+        }
     }
 }
 

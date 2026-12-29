@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 
 use setika_cas as cas;
 use setika_expr::commands::{self, Op as Command, Owner, PathOp, SeriesOp};
-use setika_expr::{EmptyEnv, Expr, eval_f64};
+use setika_expr::{BinaryOp, EmptyEnv, Expr, UnaryOp, eval_f64};
 use setika_num as num;
 
 use crate::construction::State;
@@ -52,17 +52,38 @@ fn is_sequence(name: &str, args: &[Expr]) -> bool {
     })
 }
 
+/// Regnestykket `expr` når det regnes ledd for ledd (`2L`, `L^2`, `sqrt(L)`, `L*P`): ett av
+/// leddene er en liste.
+fn list_operands<'a>(expr: &'a Expr, is_list: &dyn Fn(&Expr) -> bool) -> Option<Vec<&'a Expr>> {
+    use BinaryOp::{Add, Div, Mul, Pow, Sub};
+    let operands: Vec<&Expr> = match expr {
+        Expr::Binary { op: Add | Sub | Mul | Div | Pow, lhs, rhs } => vec![lhs, rhs],
+        Expr::Unary { op: UnaryOp::Neg, expr } => vec![expr],
+        Expr::Call { name, args }
+            if args.len() == 1
+                && setika_expr::is_builtin_function(name)
+                && commands::find(Owner::List, name).is_none() =>
+        {
+            vec![&args[0]]
+        }
+        _ => return None,
+    };
+    operands.iter().any(|e| is_list(e)).then_some(operands)
+}
+
 /// Er uttrykket en liste, ut fra oppbygningen og hva navnene står for?
 pub(crate) fn is_list(expr: &Expr, lookup: &dyn Lookup) -> bool {
     match expr {
         Expr::List(_) => true,
         Expr::Symbol(name) => lookup.is_list(name),
-        Expr::Call { name, args } => {
-            is_sequence(name, args)
+        Expr::Call { name, args }
+            if is_sequence(name, args)
                 || claims(name, args, lookup)
-                    .is_some_and(|op| !op.summarizes() && op != Op::Element)
+                    .is_some_and(|op| !op.summarizes() && op != Op::Element) =>
+        {
+            true
         }
-        _ => false,
+        other => list_operands(other, &|e| is_list(e, lookup)).is_some(),
     }
 }
 
@@ -70,11 +91,14 @@ pub(crate) fn is_list(expr: &Expr, lookup: &dyn Lookup) -> bool {
 pub(crate) fn looks_like_list(expr: &Expr) -> bool {
     match expr {
         Expr::List(_) => true,
-        Expr::Call { name, args } => {
-            is_sequence(name, args)
-                || taking(name, args.len()).is_some_and(|op| !op.summarizes() && op != Op::Element)
+        Expr::Call { name, args }
+            if is_sequence(name, args)
+                || taking(name, args.len())
+                    .is_some_and(|op| !op.summarizes() && op != Op::Element) =>
+        {
+            true
         }
-        _ => false,
+        other => list_operands(other, &looks_like_list).is_some(),
     }
 }
 
@@ -228,9 +252,12 @@ pub(crate) enum Datum {
 
 /// Hvor leddene kommer fra: konstruksjonen, eller uttrykk der alt er satt inn.
 pub(crate) trait Source {
+    fn is_list(&self, expr: &Expr) -> bool;
     /// Uttrykket listen med dette navnet har.
     fn list(&self, name: &str) -> Result<Expr, Message>;
     fn datum(&self, item: &Expr) -> Datum;
+    /// Er dette navnet en ukjent uten verdi?
+    fn unknown(&self, name: &str) -> bool;
     /// Punktene til et sted (`Punkter(sted)`) som uttrykk; `None` når uttrykket ikke er et sted.
     fn locus_points(&self, _expr: &Expr) -> Option<Result<Vec<Expr>, Message>> {
         None
@@ -245,6 +272,10 @@ fn constant(e: &Expr) -> Option<f64> {
 }
 
 impl Source for Literal {
+    fn is_list(&self, expr: &Expr) -> bool {
+        looks_like_list(expr)
+    }
+
     fn list(&self, name: &str) -> Result<Expr, Message> {
         Err(msg!("list.notAList", name = name))
     }
@@ -259,6 +290,10 @@ impl Source for Literal {
             Expr::Equation { rhs, .. } => constant(rhs).map_or(Datum::Other, Datum::Number),
             other => constant(other).map_or(Datum::Other, Datum::Number),
         }
+    }
+
+    fn unknown(&self, _name: &str) -> bool {
+        true
     }
 
     /// `Polylinje(liste)` med navnene innsatt: punktene er leddene i listen.
@@ -282,6 +317,10 @@ impl Source for Literal {
 pub(crate) struct Objects<'a>(pub &'a State);
 
 impl Source for Objects<'_> {
+    fn is_list(&self, expr: &Expr) -> bool {
+        is_list(expr, &StateLookup(self.0))
+    }
+
     fn list(&self, name: &str) -> Result<Expr, Message> {
         let object = self.0.by_name(name).map_err(|e| e.message())?;
         match (object.kind, object.effective_expr()) {
@@ -297,6 +336,10 @@ impl Source for Objects<'_> {
             GeoValue::Point(p) => Datum::Point(p.x, p.y),
             _ => Datum::Other,
         }
+    }
+
+    fn unknown(&self, name: &str) -> bool {
+        self.0.by_name(name).is_err()
     }
 
     fn locus_points(&self, expr: &Expr) -> Option<Result<Vec<Expr>, Message>> {
@@ -364,6 +407,17 @@ fn items_at(source: &dyn Source, expr: &Expr, depth: u32) -> Result<Vec<Expr>, M
         Expr::List(v) => v.clone(),
         Expr::Symbol(name) => of(&source.list(name)?)?,
         Expr::Call { name, args } if is_sequence(name, args) => sequence(source, args)?,
+        // Regning med lister, ledd for ledd.
+        other if list_operands(other, &|e| source.is_list(e)).is_some() => {
+            let written = other.try_map_children(|e| match source.is_list(e) {
+                true => of(e).map(Expr::List),
+                false => Ok(e.clone()),
+            })?;
+            match cas::lower_vectors(&written).map_err(|e| e.message())? {
+                Expr::List(v) => v,
+                _ => return Err(msg!("list.required")),
+            }
+        }
         Expr::Call { name, args } => {
             let op = taking(name, args.len())
                 .filter(|op| !op.summarizes())
@@ -539,21 +593,35 @@ fn same(a: f64, b: f64) -> bool {
     setika_num::same_value(a, b)
 }
 
-/// Hvert ledd én gang, i den rekkefølgen de først står.
+/// Verdien av `item` med et tall for hver bokstav. Er den ulik for to ledd, er leddene ulike, så
+/// motoren slipper å forenkle forskjellen for alle par.
+fn sample(item: &Expr) -> Option<f64> {
+    let values: Vec<(String, Expr)> = item
+        .free_symbols()
+        .into_iter()
+        .zip(3..)
+        .map(|(name, k)| (name, Expr::binary(BinaryOp::Div, Expr::int(k * k + 1), Expr::int(7))))
+        .collect();
+    constant(&symbolic::substitute(item, &values)).filter(|v| v.is_finite())
+}
+
+/// Hvert ledd én gang, i den rekkefølgen de først står. Ledd med bokstaver er like når de er det
+/// for alle verdier (`x + x` og `2x`).
 fn unique(source: &dyn Source, list: Vec<Expr>) -> Vec<Expr> {
-    let mut kept: Vec<(Datum, Expr)> = Vec::new();
+    let mut kept: Vec<(Datum, Option<f64>, Expr)> = Vec::new();
     for item in list {
         let datum = source.datum(&item);
-        let seen = kept.iter().any(|(d, e)| match (*d, datum) {
+        let sampled = matches!(datum, Datum::Other).then(|| sample(&item)).flatten();
+        let seen = kept.iter().any(|(d, s, e)| match (*d, datum) {
             (Datum::Number(a), Datum::Number(b)) => same(a, b),
             (Datum::Point(a, b), Datum::Point(c, d)) => same(a, c) && same(b, d),
-            _ => *e == item,
+            _ => s.zip(sampled).is_none_or(|(a, b)| same(a, b)) && cas::same_value(e, &item),
         });
         if !seen {
-            kept.push((datum, item));
+            kept.push((datum, sampled, item));
         }
     }
-    kept.into_iter().map(|(_, e)| e).collect()
+    kept.into_iter().map(|(_, _, e)| e).collect()
 }
 
 /// Typetallene: tallene som forekommer flest ganger, i stigende rekkefølge. Har flere like
@@ -574,6 +642,8 @@ fn filter_variable(
     defined: &dyn Fn(&str) -> bool,
 ) -> Result<String, Message> {
     match given {
+        // `Filtrer(l; x > 3, k)`: vilkåret sier ingenting om `k`.
+        Some(Expr::Symbol(s)) if !condition.mentions(s) => return Err(msg!("list.filterForm")),
         Some(Expr::Symbol(s)) => return Ok(s.clone()),
         Some(_) => {
             return Err(msg!("list.filterVariable"));
@@ -614,11 +684,80 @@ fn applied(condition: &Expr, var: &str, item: &Expr, datum: Datum) -> Result<Exp
         (Expr::Symbol(s), None) if s == var => Some(value.clone().unwrap_or_else(|| item.clone())),
         _ => None,
     });
-    // En likhet regnes bare ut som vilkår i `If`.
-    Ok(match test {
+    Ok(test)
+}
+
+/// En likhet regnes bare ut som vilkår i `If`.
+fn as_condition(test: Expr) -> Expr {
+    match test {
         e @ Expr::Equation { .. } => Expr::call("If", vec![e, Expr::int(1), Expr::int(0)]),
-        e => e,
-    })
+        other => other,
+    }
+}
+
+/// Om vilkåret stemmer for et ledd.
+enum Holds {
+    Yes,
+    No,
+    /// En side av vilkåret har ingen verdi (`1/x > 0` for 0).
+    Undefined,
+    /// En ukjent avgjør det (`a > 2`).
+    Undecided,
+}
+
+fn holds(source: &dyn Source, test: &Expr) -> Holds {
+    let known = |yes| if yes { Holds::Yes } else { Holds::No };
+    let sides = match test {
+        Expr::Binary { op: op @ (BinaryOp::And | BinaryOp::Or), lhs, rhs } => {
+            // Den ene siden avgjør når den er usann i `og` og sann i `eller`.
+            let settles = |h: &Holds| match op {
+                BinaryOp::And => matches!(h, Holds::No),
+                _ => matches!(h, Holds::Yes),
+            };
+            let (a, b) = (holds(source, lhs), holds(source, rhs));
+            return match (a, b) {
+                (a, _) if settles(&a) => a,
+                (_, b) if settles(&b) => b,
+                (Holds::Undefined, _) | (_, Holds::Undefined) => Holds::Undefined,
+                (Holds::Undecided, _) | (_, Holds::Undecided) => Holds::Undecided,
+                (a, _) => a,
+            };
+        }
+        Expr::Unary { op: UnaryOp::Not, expr } => {
+            return match holds(source, expr) {
+                Holds::Yes => Holds::No,
+                Holds::No => Holds::Yes,
+                other => other,
+            };
+        }
+        Expr::Equation { lhs, rhs } | Expr::Relation { lhs, rhs, .. } => vec![&**lhs, &**rhs],
+        other => vec![other],
+    };
+    if let Expr::Equation { lhs, rhs } = test
+        && cas::same_value(lhs, rhs)
+    {
+        return Holds::Yes;
+    }
+    for side in sides {
+        let infinite = |e: &Expr| matches!(e, Expr::Constant(setika_expr::Constant::Infinity));
+        if infinite(side)
+            || matches!(side, Expr::Unary { op: UnaryOp::Neg, expr } if infinite(expr))
+        {
+            continue;
+        }
+        match source.datum(side) {
+            Datum::Number(v) if v.is_finite() => {}
+            Datum::Point(..) => {}
+            Datum::Other if side.free_symbols().iter().any(|s| source.unknown(s)) => {
+                return Holds::Undecided;
+            }
+            _ => return Holds::Undefined,
+        }
+    }
+    match source.datum(&as_condition(test.clone())) {
+        Datum::Number(v) if !v.is_nan() => known(v != 0.0),
+        _ => Holds::Undecided,
+    }
 }
 
 fn filter(
@@ -633,8 +772,14 @@ fn filter(
     let mut out = Vec::new();
     for item in list {
         let test = applied(condition, &var, &item, source.datum(&item))?;
-        if matches!(source.datum(&test), Datum::Number(v) if v != 0.0 && !v.is_nan()) {
-            out.push(item);
+        match holds(source, &test) {
+            Holds::Yes => out.push(item),
+            Holds::No => {}
+            // Leddet blir ikke borte uten beskjed.
+            Holds::Undefined => return Err(symbolic::undefined_at(&var, &item)),
+            Holds::Undecided => {
+                return Err(msg!("list.filterUndecided", item = setika_expr::display_text(&item)));
+            }
         }
     }
     Ok(out)
@@ -705,6 +850,25 @@ pub(crate) fn apply(op: Op, name: &str, args: &[Expr]) -> Result<Expr, Message> 
         return element(&Literal, args, 0);
     }
     Ok(Expr::List(items(&Literal, &Expr::call(name, args.to_vec()))?))
+}
+
+/// `Filtrer(l; x(P) > 0, P)` skrevet med koordinatene som `x` og `y`, som i `Filtrer(l; x > 0)`.
+/// Da kan ikke `x(P)` leses som koordinaten til et punkt i figuren med samme navn.
+pub(crate) fn with_coordinates(args: &[Expr]) -> Vec<Expr> {
+    let [list, condition, Expr::Symbol(var)] = args else { return args.to_vec() };
+    let written = symbolic::rewrite(condition, &|e| match e {
+        Expr::Call { name, args }
+            if matches!(name.as_str(), "x" | "y")
+                && matches!(args.as_slice(), [Expr::Symbol(s)] if s == var) =>
+        {
+            Some(Expr::symbol(name.clone()))
+        }
+        _ => None,
+    });
+    let alone = written != *condition && !written.mentions(var);
+    let mut out = vec![list.clone(), written];
+    out.extend((!alone).then(|| Expr::symbol(var.clone())));
+    out
 }
 
 /// Variabelen i `Filtrer`, for den symbolske motoren som må vite hva som ikke skal settes inn.
@@ -787,7 +951,18 @@ pub(crate) fn check_list(
         }
         other => match claimed(state, other) {
             Some((op, args)) if !op.summarizes() => check_call(state, op, args, parents),
-            _ => Err(invalid(msg!("geo.listRequired"))),
+            _ => {
+                let lookup = StateLookup(state);
+                let operands = list_operands(other, &|e| is_list(e, &lookup))
+                    .ok_or_else(|| invalid(msg!("geo.listRequired")))?;
+                for operand in operands {
+                    match is_list(operand, &lookup) {
+                        true => check_list(state, operand, parents)?,
+                        false => expression::walk(state, operand, &[], parents)?,
+                    }
+                }
+                Ok(())
+            }
         },
     }
 }
@@ -825,7 +1000,7 @@ fn check_call(
             let probe = symbolic::rewrite(&probe, &|e| {
                 matches!(e, Expr::Symbol(s) if *s == var).then(|| Expr::int(1))
             });
-            expression::walk(state, &probe, &[], parents)?;
+            expression::walk(state, &as_condition(probe), &[], parents)?;
         }
         _ => {
             check_list(state, &args[0], parents)?;
@@ -1029,17 +1204,33 @@ fn names_a_shape_or_measure(name: &str) -> bool {
     })
 }
 
+/// Navnene som står for leddene i `Filtrer` og `Zip` et sted i uttrykket.
+pub fn item_variables(expr: &Expr) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    if let Expr::Call { name, args } = expr {
+        match (taking(name, args.len()), args.get(2)) {
+            (Some(Op::Zip), _) => out.extend(zip_names(args).unwrap_or_default()),
+            (Some(Op::Filter), Some(Expr::Symbol(var))) => {
+                out.insert(var.clone());
+            }
+            _ => {}
+        }
+    }
+    out.extend(expr.children().into_iter().flat_map(item_variables));
+    out
+}
+
 /// Navn i uttrykket som aldri skal bli glidere: variabelen i `Filtrer` og navn som står der en
 /// liste skal stå.
 pub(crate) fn never_sliders(expr: &Expr, out: &mut BTreeSet<String>) {
+    out.extend(item_variables(expr));
+    in_list_place(expr, out);
+}
+
+fn in_list_place(expr: &Expr, out: &mut BTreeSet<String>) {
     if let Expr::Call { name, args } = expr
         && let Some(op) = taking(name, args.len())
     {
-        if op == Op::Zip
-            && let Ok(names) = zip_names(args)
-        {
-            out.extend(names);
-        }
         let lists = match op {
             Op::Join | Op::Points => args.len(),
             op if op.summarizes() => 0,
@@ -1049,13 +1240,8 @@ pub(crate) fn never_sliders(expr: &Expr, out: &mut BTreeSet<String>) {
             Expr::Symbol(s) => Some(s.clone()),
             _ => None,
         }));
-        if op == Op::Filter
-            && let Some(Expr::Symbol(var)) = args.get(2)
-        {
-            out.insert(var.clone());
-        }
     }
     for child in expr.children() {
-        never_sliders(child, out);
+        in_list_place(child, out);
     }
 }

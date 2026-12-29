@@ -18,13 +18,47 @@ pub(super) struct Evaluator<'a> {
     pub(super) graph: Option<GraphQuery>,
 }
 
+/// Definisjonene med parameterne til en funksjon bundet til tallene den kalles med.
+struct Known<'a> {
+    outer: &'a dyn Lookup,
+    values: &'a [(String, Expr)],
+}
+
+impl Lookup for Known<'_> {
+    fn binding(&self, name: &str) -> Option<Binding> {
+        match self.values.iter().find(|(n, _)| n == name) {
+            Some((_, value)) => Some(Binding::Value(value.clone())),
+            None => self.outer.binding(name),
+        }
+    }
+
+    fn hook(&self, name: &str, args: &[Expr]) -> Option<Expr> {
+        self.outer.hook(name, args)
+    }
+
+    fn defines(&self, name: &str) -> bool {
+        self.values.iter().any(|(n, _)| n == name) || self.outer.defines(name)
+    }
+
+    fn is_list(&self, name: &str) -> bool {
+        self.values.iter().all(|(n, _)| n != name) && self.outer.is_list(name)
+    }
+
+    fn is_matrix(&self, name: &str) -> bool {
+        self.values.iter().all(|(n, _)| n != name) && self.outer.is_matrix(name)
+    }
+
+    fn definition(&self, name: &str) -> Option<Expr> {
+        self.outer.definition(name)
+    }
+}
+
 /// Et spørsmål om punkter på en graf: svaret står her når kommandoen er regnet ut.
 pub(super) struct GraphQuery {
     pub(super) at: cas::Where,
     pub(super) answer: Option<cas::GraphPoints>,
 }
 
-/// Kommandoene som skal holde seg innenfor definisjonsmengdene til funksjonene i første argument.
 /// Kommandoer som regner i et punkt eller på et intervall og selv sjekker definisjonsmengden til
 /// en funksjon (#150).
 fn checks_domain(name: &str) -> bool {
@@ -36,6 +70,7 @@ fn checks_domain(name: &str) -> bool {
     )
 }
 
+/// Kommandoene som skal holde seg innenfor definisjonsmengdene til funksjonene i første argument.
 fn respects_domain(name: &str) -> bool {
     matches!(
         cas::command_op(name),
@@ -51,6 +86,48 @@ fn respects_domain(name: &str) -> bool {
                 | CasOp::Tangent
         )
     )
+}
+
+/// Kommandoene som regner på verdien av et svar med vilkår (`Når`). `Løs`, `Bytt` og
+/// omskrivingene tar vilkårene selv.
+fn takes_value(kind: Family) -> bool {
+    matches!(
+        kind,
+        Family::Derivative
+            | Family::Integral
+            | Family::Analysis
+            | Family::Limit
+            | Family::Tangent
+            | Family::StepSum
+    )
+}
+
+/// Verdien og vilkårene i et argument med vilkår: et uttrykk, eller en funksjon med ett uttrykk.
+fn split_item(item: &Expr) -> (Expr, Vec<Expr>) {
+    match item {
+        Expr::Assign { name, params, pieces } => {
+            let [piece] = pieces.as_slice() else { return (item.clone(), Vec::new()) };
+            let (value, conditions) = cas::split_conditions(&piece.value);
+            let pieces = vec![Piece::new(value, piece.condition.clone())];
+            (Expr::Assign { name: name.clone(), params: params.clone(), pieces }, conditions)
+        }
+        other => cas::split_conditions(other),
+    }
+}
+
+/// `|x| < 1`, vilkåret for at en rekke konvergerer, skrevet med grenser: `-1 < x` og `x < 1`.
+fn as_bounds(condition: Expr) -> Vec<Expr> {
+    if let Expr::Relation { op: op @ (setika_expr::RelOp::Lt | setika_expr::RelOp::Le), lhs, rhs } =
+        &condition
+        && let Expr::Call { name, args } = &**lhs
+        && let ("abs", [inner @ Expr::Symbol(_)]) = (name.as_str(), args.as_slice())
+    {
+        return vec![
+            Expr::relation(*op, Expr::negate((**rhs).clone()), inner.clone()),
+            Expr::relation(*op, inner.clone(), (**rhs).clone()),
+        ];
+    }
+    vec![condition]
 }
 
 /// Ulikhetene i `parts` som én betingelse.
@@ -72,7 +149,7 @@ fn contains_complex_part(expr: &Expr) -> bool {
 
 /// «Ikke definert for x = −1»: verdien ligger utenfor definisjonsmengden, eller uttrykket er ikke
 /// definert der (D345).
-pub(super) fn undefined_at(variable: &str, value: &Expr) -> Message {
+pub(crate) fn undefined_at(variable: &str, value: &Expr) -> Message {
     msg!("cas.undefinedAt", variable = variable, value = setika_expr::display_text(value))
 }
 
@@ -200,8 +277,10 @@ impl Evaluator<'_> {
         }
         let param = params.remove(0);
         let body = self.walk(&body, &Names::from([param.clone()]), keep, depth + 1)?;
+        // `S'` der `S` er en rekke som bare gjelder på en mengde: den deriverte gjelder der.
+        let (body, conditions) = cas::split_conditions(&body);
         let result = cas::derivative(&body, &param, order).map_err(|e| e.message())?;
-        Ok(Some((param, result)))
+        Ok(Some((param, cas::with_conditions(result, conditions))))
     }
 
     /// `f'(a)` hører til samme definisjonsmengde som `f`: ligger `a` utenfor, er det en feil, og
@@ -363,7 +442,11 @@ impl Evaluator<'_> {
             }
             _ => {}
         }
-        if let Some(value) = self.lookup.hook(name, args) {
+        // `x(Z)` i `Filtrer(l; x(Z) > 0, Z)`: `Z` er leddet, ikke et objekt med samme navn.
+        let own = |a: &Expr| matches!(a, Expr::Symbol(s) if keep.contains(s));
+        if !args.iter().any(own)
+            && let Some(value) = self.lookup.hook(name, args)
+        {
             return Ok(value);
         }
         let before = self.restrictions.len();
@@ -473,16 +556,27 @@ impl Evaluator<'_> {
                     let body = self.walk(&piece.value, &inner, keep, depth + 1)?;
                     let values: Vec<(String, Expr)> = params.into_iter().zip(walked).collect();
                     let out = substitute(&body, &values);
-                    // `f(-1)` der uttrykket ikke er definert (`(x + 1)/(x^2 - 1)`): feilen sier
-                    // hvor (D345).
-                    if let ([(param, argument)], true) =
-                        (values.as_slice(), argument_is_number(&values))
-                        && cas::simplify(&out).is_err_and(|e| e.message().code == "cas.undefined")
+                    if argument_is_number(&values)
+                        && let Err(error) = cas::simplify(&out).map_err(|e| e.message())
+                        && matches!(error.code.as_ref(), "cas.undefined" | "cas.formulaNotValid")
                     {
-                        return Err(undefined_at(param, argument));
+                        return self.with_numbers(&piece.value, &values, keep, depth).map_err(
+                            |e| {
+                                match values.as_slice() {
+                                    // `f(-1)` der uttrykket ikke er definert (`(x + 1)/(x^2 - 1)`):
+                                    // feilen sier hvor (D345).
+                                    [(param, argument)] if e.code == "cas.undefined" => {
+                                        undefined_at(param, argument)
+                                    }
+                                    _ => e,
+                                }
+                            },
+                        );
                     }
                     // Et ledd `a(n)` i funksjonen kan først regnes ut når `n` har fått en verdi.
-                    if self.has_sequence_call(&out) || contains_complex_part(&out) {
+                    // Det samme gjelder en `Sum` eller et `Produkt` med `n` i grensen.
+                    let counted = || argument_is_number(&values) && has_standing_series(&out);
+                    if self.has_sequence_call(&out) || contains_complex_part(&out) || counted() {
                         return self.walk(&out, bound, keep, depth + 1);
                     }
                     return Ok(out);
@@ -521,6 +615,32 @@ impl Evaluator<'_> {
         Ok(Expr::call(name, walked))
     }
 
+    /// Formelen `body` regnet ut med tallene i `values` satt inn fra starten. Det trengs når den
+    /// lukkede formen ikke gjelder for dem: `S(x) = Rekke(x^k; k, 0, ∞)` divergerer i 3, og
+    /// `Sum(x^k; k, 0, n)` er `n + 1` i 1, der formelen for `x ≠ 1` er 0/0.
+    fn with_numbers(
+        &mut self,
+        body: &Expr,
+        values: &[(String, Expr)],
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Expr, Message> {
+        let known = Known { outer: self.lookup, values };
+        let mut inner = Evaluator {
+            lookup: &known,
+            expansions: self.expansions,
+            sequences: Tables::default(),
+            restrictions: Vec::new(),
+            ode_names: self.ode_names.clone(),
+            graph: None,
+        };
+        let keep = keep.iter().filter(|k| values.iter().all(|(v, _)| v != *k)).cloned().collect();
+        let out = inner.walk(body, &Names::new(), &keep, depth + 1)?;
+        self.expansions = inner.expansions;
+        // En kommando med samme variabel (`Deriver(x^2)`) svarer med variabelen i.
+        cas::simplify(&substitute(&out, values)).map_err(|e| e.message())
+    }
+
     fn command(
         &mut self,
         kind: Family,
@@ -535,6 +655,16 @@ impl Evaluator<'_> {
             && let Some(inverse) = self.inverse_function(name, args, bound, keep, depth)?
         {
             return Ok(inverse);
+        }
+        // `Fakultet(n)` er en skrivemåte for `n!`, ikke en kommando med et svar for seg, så kravet
+        // `n ≥ 0` følger med til kommandoen rundt.
+        if cas::command_op(name) == Some(CasOp::Factorial)
+            && let [n] = args
+        {
+            let n = self.walk(n, bound, keep, depth)?;
+            if !n.free_symbols().is_empty() && !matches!(n, Expr::List(_)) {
+                return Ok(Expr::unary(UnaryOp::Factorial, n));
+            }
         }
         // Den deriverte beholder betingelsene sine i det som løses (KR12, G3).
         let run = || self.run_command(kind, name, args, bound, keep, depth);
@@ -669,6 +799,138 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Uttrykket med funksjonene gitt ved navn skrevet i `var`: `f/2` blir `f(k)/2`. En kommando
+    /// inni har sin egen variabel og røres ikke.
+    fn applied_to(&self, e: &Expr, var: &str, skip: &dyn Fn(&str) -> bool) -> Expr {
+        let function = |s: &str| {
+            matches!(self.lookup.binding(s),
+                Some(Binding::Function { params, .. }) if params.len() == 1)
+                || derived_function(s, self.lookup).is_some()
+        };
+        match e {
+            Expr::Symbol(s) if s != var && !skip(s) && function(s) => {
+                Expr::call(s.clone(), vec![Expr::symbol(var)])
+            }
+            Expr::Call { name, .. } if cas::command_op(name).is_some() => e.clone(),
+            Expr::Call { name, args } => Expr::call(
+                name.clone(),
+                args.iter().map(|a| self.applied_to(a, var, skip)).collect(),
+            ),
+            other => other.map_children(|c| self.applied_to(c, var, skip)),
+        }
+    }
+
+    /// Leddet i en rekke, en følge eller `Zip` som et uttrykk i løpevariablene `vars`: `f` er
+    /// `f(k)`, som i `Integral(f; 1, 3)`, og det en kommando med samme variabel svarer
+    /// (`Deriver(k^2)` er `2k`), regnes ut før tallene settes inn.
+    fn running_term(
+        &mut self,
+        term: &Expr,
+        vars: &[String],
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Expr, Message> {
+        let skip = |s: &str| vars.iter().any(|v| v == s) || bound.contains(s) || keep.contains(s);
+        let mut named = Vec::new();
+        self.named_functions(term, &skip, &mut named);
+        let mut term = term.clone();
+        if !named.is_empty() {
+            let var = match vars {
+                [one] => one,
+                // `Zip(f + g; x, {1, 2}, t, {3, 4})`: variabelen er parameteren til funksjonene.
+                many => many
+                    .iter()
+                    .find(|v| named.iter().all(|(_, param)| param == *v))
+                    .ok_or_else(|| msg!("cas.ambiguousVariable"))?,
+            };
+            // `Sum(f; a, 1, 3)` med `f(x) = a*x^2`: `a` er en parameter i `f`.
+            if self.letters_in(named.into_iter().map(|(name, _)| name)).contains(var) {
+                return Err(msg!("cas.ambiguousVariable"));
+            }
+            term = self.applied_to(&term, var, &skip);
+        }
+        let mut inner = keep.clone();
+        inner.extend(vars.iter().cloned());
+        self.own_commands(&term, vars, bound, &inner, depth)
+    }
+
+    /// Navnene på funksjonene av én variabel som står uten argument i `e`, med parameteren.
+    fn named_functions(
+        &self,
+        e: &Expr,
+        skip: &dyn Fn(&str) -> bool,
+        out: &mut Vec<(String, String)>,
+    ) {
+        match e {
+            Expr::Symbol(s) if !skip(s) => {
+                let params = match self.lookup.binding(s) {
+                    Some(Binding::Function { params, .. }) => Some(params),
+                    _ => derived_function(s, self.lookup).map(|(params, ..)| params),
+                };
+                if let Some([param]) = params.as_deref() {
+                    out.push((s.clone(), param.clone()));
+                }
+            }
+            Expr::Call { name, .. } if cas::command_op(name).is_some() => {}
+            other => {
+                other.children().into_iter().for_each(|c| self.named_functions(c, skip, out));
+            }
+        }
+    }
+
+    /// Bokstavene som står fritt i funksjonene `names` (`s` i `g(t) := t + s`): de er parametere,
+    /// og den felles variabelen kan ikke være en av dem (kontroll S23 F6).
+    fn letters_in(&self, names: impl Iterator<Item = String>) -> BTreeSet<String> {
+        let mut taken = BTreeSet::new();
+        for name in names {
+            let base = primed(&name).map_or(name.as_str(), |(base, _)| base);
+            if let Some(Binding::Function { params: own, pieces }) = self.lookup.binding(base) {
+                for piece in &pieces {
+                    let mut free = piece.value.free_symbols();
+                    free.extend(piece.condition.iter().flat_map(Expr::free_symbols));
+                    taken.extend(free.into_iter().filter(|s| !own.contains(s)));
+                }
+            }
+        }
+        taken
+    }
+
+    /// `e` der kommandoene og rekkene som selv binder en av `vars`, er regnet ut.
+    fn own_commands(
+        &mut self,
+        e: &Expr,
+        vars: &[String],
+        bound: &Names,
+        inner: &Names,
+        depth: u32,
+    ) -> Result<Expr, Message> {
+        if let Expr::Call { name, args } = e
+            && self.lookup.binding(name).is_none()
+        {
+            let binds = match reading(name, args, self.lookup) {
+                Some(Reading::Command(kind)) if kind != Family::Tangent => {
+                    let mut own = command_variables(kind, &command_view(kind, args), self.lookup);
+                    // `Deriver(f)` svarer i variabelen til `f`.
+                    if own.is_empty()
+                        && let Some(Expr::Symbol(f)) = args.first()
+                        && let Some(Binding::Function { params, .. }) = self.lookup.binding(f)
+                    {
+                        own.extend(params);
+                    }
+                    vars.iter().any(|v| own.contains(v))
+                }
+                Some(Reading::Series(kind)) => series_body(&series_flat(kind, args))
+                    .is_some_and(|(own, _)| vars.contains(&own)),
+                _ => false,
+            };
+            if binds {
+                return self.walk(e, bound, inner, depth);
+            }
+        }
+        e.try_map_children(|c| self.own_commands(c, vars, bound, inner, depth))
+    }
+
     /// `Integral(f - g; 0, 1)` med `f(x) := x` og `g(t) := t`: funksjonene gitt ved navn har
     /// ulike parametre, men integreres i samme variabel, så `f` blir `f(x)` og `g` blir `g(x)`
     /// (review F3). Variabelen er den eleven har oppgitt, ellers den en av funksjonene kalles med
@@ -717,23 +979,6 @@ impl Evaluator<'_> {
                 other => other.children().into_iter().for_each(|c| bare(this, c, skip, out)),
             }
         }
-        fn rewrite(this: &Evaluator<'_>, e: &Expr, var: &str, skip: &dyn Fn(&str) -> bool) -> Expr {
-            match e {
-                Expr::Symbol(s)
-                    if !skip(s)
-                        && matches!(this.lookup.binding(s),
-                            Some(Binding::Function { params, .. }) if params.len() == 1) =>
-                {
-                    Expr::call(s.clone(), vec![Expr::symbol(var)])
-                }
-                Expr::Call { name, .. } if cas::command_op(name).is_some() => e.clone(),
-                Expr::Call { name, args } => Expr::call(
-                    name.clone(),
-                    args.iter().map(|a| rewrite(this, a, var, skip)).collect(),
-                ),
-                other => other.map_children(|c| rewrite(this, c, var, skip)),
-            }
-        }
         // `Løs(f = g)` med én likning løses i én felles variabel som de andre (#151); et
         // likningssett løses for alle ukjente.
         let one_equation =
@@ -776,21 +1021,8 @@ impl Evaluator<'_> {
                 _ => None,
             },
         };
-        // Bokstavene som står fritt i funksjonene (`s` i `g(t) := t + s`): de er parametere, og
-        // den felles variabelen kan ikke være en av dem (kontroll S23 F6).
-        let mut taken = BTreeSet::new();
-        for name in expr.free_symbols().into_iter().chain(called_names(expr)) {
-            if skip(&name) {
-                continue;
-            }
-            if let Some(Binding::Function { params: own, pieces }) = self.lookup.binding(&name) {
-                for piece in &pieces {
-                    let mut free = piece.value.free_symbols();
-                    free.extend(piece.condition.iter().flat_map(Expr::free_symbols));
-                    taken.extend(free.into_iter().filter(|s| !own.contains(s)));
-                }
-            }
-        }
+        let names = expr.free_symbols().into_iter().chain(called_names(expr));
+        let taken = self.letters_in(names.filter(|name| !skip(name)));
         let free_choice = |p: &&String| self.lookup.binding(p).is_none() && !taken.contains(*p);
         let var = match explicit {
             Some(v) => v,
@@ -812,7 +1044,7 @@ impl Evaluator<'_> {
         if taken.contains(&var) {
             return Err(msg!("cas.ambiguousVariable"));
         }
-        Ok(Some(rewrite(self, expr, &var, &skip)))
+        Ok(Some(self.applied_to(expr, &var, &skip)))
     }
 
     fn run_command(
@@ -833,6 +1065,9 @@ impl Evaluator<'_> {
         inner.extend(command_variables(kind, view, self.lookup));
         let mut ready = Vec::with_capacity(args.len());
         let mut integrand_domain = Vec::new();
+        // Vilkårene et svar med vilkår (`Rekke(x^k; k, 0, ∞)`) har med inn, og som følger svaret ut.
+        let mut carried = Vec::new();
+        let mut value_domain = Vec::new();
         let mut substituted = Vec::new();
         // Første argument med funksjonene skrevet i den felles variabelen (`f(x) = g(x)`).
         let mut common_first = None;
@@ -973,6 +1208,39 @@ impl Evaluator<'_> {
             }
             // Funksjonene som står i argumentet har sine definisjonsmengder med inn i kommandoen.
             let mut found = std::mem::replace(&mut self.restrictions, outer);
+            // Kommandoen regner på verdien av et svar med vilkår. Vilkår på variabelen er
+            // mengden verdien gjelder på, og leses som definisjonsmengden til en funksjon; de
+            // andre følger med svaret, og det gjør alle når svaret er et uttrykk i variabelen.
+            if takes_value(kind) && !matches!(item, Expr::Equation { .. } | Expr::List(_)) {
+                let (value, conditions) = split_item(&item);
+                // Punktet og grensene er tall; funksjonen er første argument, eller den i `Tangent`.
+                let function = index == 0 || matches!(item, Expr::Assign { .. });
+                if !conditions.is_empty() {
+                    item = value;
+                    let var = match &item {
+                        Expr::Assign { params: Some(params), .. } => params.first().cloned(),
+                        other => match args.get(1) {
+                            Some(Expr::Symbol(v)) => Some(v.clone()),
+                            _ => cas::default_variable(&other.free_symbols()).ok(),
+                        },
+                    };
+                    let (on_variable, others): (Vec<_>, Vec<_>) =
+                        conditions.into_iter().partition(|c| {
+                            function && var.as_ref().is_some_and(|v| c.free_symbols().contains(v))
+                        });
+                    carried.extend(others);
+                    if kind == Family::Derivative {
+                        carried.extend(on_variable);
+                    } else if kind == Family::Integral && !checks_domain(name) {
+                        value_domain = on_variable;
+                    } else if index == 0 && (respects_domain(name) || checks_domain(name)) {
+                        found.extend(on_variable);
+                    } else {
+                        let bounds = on_variable.into_iter().flat_map(as_bounds).collect();
+                        item = self.restricted(name, item, bounds);
+                    }
+                }
+            }
             // `Deriver(f)` og `Faktoriser(f)` med `f` på en mengde: svaret er definert der `f`
             // er, så mengden følger med ut som for `f(x)` (#150).
             if index == 0
@@ -1060,9 +1328,11 @@ impl Evaluator<'_> {
         // Med en grense som ikke er et tall, gir integralet mengden videre (`A(t) := Integral(f; 0,
         // t)` får `0 <= t <= 1`, #152); uten grenser følger mengden til funksjonen svaret.
         if matches!(cas::command_op(name), Some(CasOp::Integral)) {
-            match piecewise::integral_within(&ready, &integrand_domain)? {
+            let whole: Vec<Expr> = integrand_domain.iter().chain(&value_domain).cloned().collect();
+            match piecewise::integral_within(&ready, &whole)? {
                 Some(inherited) => self.restrictions.extend(inherited),
                 None => {
+                    carried.extend(value_domain);
                     self.restrictions.extend(integrand_domain);
                     if let Some(Expr::Assign { params: Some(params), pieces, .. }) = ready.first()
                         && let ([_], [piece]) = (params.as_slice(), pieces.as_slice())
@@ -1208,12 +1478,13 @@ impl Evaluator<'_> {
             None => cas::eval_command(name, &ready, cas::Mode::Exact),
         }
         .map_err(|e| e.message())?;
-        Ok(match result {
+        let result = match result {
             Expr::Assign { params: Some(_), mut pieces, .. } if pieces.len() == 1 => {
                 pieces.remove(0).value
             }
             other => other,
-        })
+        };
+        Ok(cas::with_conditions(result, carried))
     }
 
     /// Funksjonen eller likningen `item` med ulikhetene `found` fra funksjonene som er satt inn i
@@ -1392,9 +1663,9 @@ impl Evaluator<'_> {
             };
         }
         let walked = if op == lists::Op::Zip {
-            lists::zip_names(args)?;
+            let names = lists::zip_names(args)?;
             // Sett inn leddene før kommandoer som Derivert regnes ut.
-            let mut out = vec![args[0].clone()];
+            let mut out = vec![self.running_term(&args[0], &names, bound, keep, depth)?];
             for pair in args[1..].as_chunks::<2>().0 {
                 out.push(pair[0].clone());
                 out.push(self.walk(&pair[1], bound, keep, depth)?);
@@ -1406,6 +1677,7 @@ impl Evaluator<'_> {
             return self.walk(&expanded, bound, keep, depth + 1);
         } else if op == lists::Op::Filter {
             // Variabelen i vilkåret settes inn ledd for ledd, ikke fra definisjonene.
+            let args = &lists::with_coordinates(args);
             let mut inner = keep.clone();
             inner.extend(lists::bound_in_filter(args, self.lookup));
             let mut out = vec![
@@ -1429,6 +1701,11 @@ impl Evaluator<'_> {
         } else {
             self.walk_all(args, bound, keep, depth)?
         };
+        // Regning med lister (`2L`, `L^2`) er selv en liste.
+        let walked = walked
+            .iter()
+            .map(|a| cas::lower_vectors(a).map_err(|e| e.message()))
+            .collect::<Result<Vec<_>, _>>()?;
         lists::apply(op, name, &walked)
     }
 
@@ -1494,12 +1771,31 @@ impl Evaluator<'_> {
                     let inner = Names::from([var.clone()]);
                     (var, self.walk(&piece.value, &inner, keep, depth + 1)?)
                 }
+                // `g = RegLin(L)`: navnet står for uttrykket, som om det sto skrevet.
+                Some(Binding::Value(_)) => self.model_body(&function, keep, depth)?,
                 _ => return Err(msg!("fn.notOneVariable", name = f)),
             },
             other => self.model_body(other, keep, depth)?,
         };
         let value = fit::r_squared(&data, &body, &var)?;
         number(value)
+    }
+
+    /// En modell skrevet som uttrykk, og variabelen den er en funksjon av: den ene bokstaven som
+    /// står igjen, ellers `x`.
+    fn model_body(
+        &mut self,
+        model: &Expr,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<(String, Expr), Message> {
+        let body = self.walk(model, &Names::from(["x".to_owned()]), keep, depth)?;
+        let free = body.free_symbols();
+        let var = match free.first() {
+            Some(only) if free.len() == 1 => only.clone(),
+            _ => "x".to_owned(),
+        };
+        Ok((var, body))
     }
 
     fn series(
@@ -1516,6 +1812,7 @@ impl Evaluator<'_> {
         let Some((var, body)) = series_body(args) else {
             return Err(msg!("fn.secondVariable", name = name));
         };
+        let body = self.running_term(&body, std::slice::from_ref(&var), bound, keep, depth)?;
         let mut inner = keep.clone();
         inner.insert(var.clone());
         let limits = args[2..]
@@ -1528,20 +1825,25 @@ impl Evaluator<'_> {
         let countable = numbers
             .as_ref()
             .is_some_and(|n| (n[1] - n[0]) / n.get(2).copied().unwrap_or(1.0) < MAX_TERMS);
-        if kind == Series::Sum && args.len() == 4 && !countable {
+        let closed_form = match kind {
+            Series::Sum => Some(cas::sum as fn(&Expr, &Expr, &Expr, &Expr) -> cas::Result<Expr>),
+            Series::Product => Some(cas::product as _),
+            Series::Sequence => None,
+        };
+        if let Some(closed_form) = closed_form.filter(|_| args.len() == 4 && !countable) {
             let term = self.walk(&body, bound, &inner, depth)?;
-            if let Ok(closed) = cas::sum(&term, &Expr::symbol(var.clone()), &limits[0], &limits[1])
-            {
-                return Ok(closed);
+            // En divergent rekke skal gi feilmelding, ikke bli stående uregnet.
+            let infinite = limits.iter().any(|l| match l {
+                Expr::Unary { op: UnaryOp::Neg, expr } => {
+                    **expr == Expr::Constant(Constant::Infinity)
+                }
+                other => *other == Expr::Constant(Constant::Infinity),
+            });
+            match closed_form(&term, &Expr::symbol(var.clone()), &limits[0], &limits[1]) {
+                Ok(closed) => return Ok(closed),
+                Err(e) if infinite => return Err(e.message()),
+                Err(_) => {}
             }
-        }
-        // En divergent rekke skal gi feilmelding, ikke bli
-        // stående uregnet.
-        let infinite = limits.iter().any(|l| matches!(l, Expr::Constant(Constant::Infinity)));
-        if kind == Series::Sum && args.len() == 4 && infinite {
-            let term = self.walk(&body, bound, &inner, depth)?;
-            return cas::sum(&term, &Expr::symbol(var), &limits[0], &limits[1])
-                .map_err(|e| e.message());
         }
         let Some(numbers) = numbers else {
             // Ukjente grenser: la uttrykket stå.
@@ -1581,6 +1883,11 @@ impl Evaluator<'_> {
             let at = number(from + step * k as f64)?;
             let term = substitute(&body, &[(var.clone(), at)]);
             let mut term = self.walk(&term, bound, keep, depth)?;
+            // Fordelingene i en lang sum er tall her: motoren kjenner dem ikke, og summen av
+            // hundrevis av kall som står, er for stor å regne videre med.
+            if count > cas::EXACT_TERMS {
+                term = with_distributions(&term);
+            }
             // Brukerens valg 2026-12-07: leddene i en sum med desimaltall regnes som desimaltall.
             // Eksakt blir summen av mange ledd med `e^(-0.4k)` en brøk uten ende.
             if term.free_symbols().is_empty() && cas::has_decimal(&term) {
@@ -1628,6 +1935,23 @@ impl Evaluator<'_> {
     }
 }
 
+/// Står det en rekke eller et produkt som ikke er regnet ut, i uttrykket?
+fn has_standing_series(e: &Expr) -> bool {
+    matches!(e, Expr::Call { name, args } if series(name, args).is_some())
+        || e.children().into_iter().any(has_standing_series)
+}
+
+/// Uttrykket der fordelingene med tall som argumenter er regnet ut.
+fn with_distributions(e: &Expr) -> Expr {
+    if let Expr::Call { name, args } = e
+        && let Some(value) = crate::distributions::value(name, args)
+        && let Some(value) = setika_expr::Number::decimal(value)
+    {
+        return Expr::Number(value);
+    }
+    e.map_children(with_distributions)
+}
+
 /// `Integral(f; t, a, b)` med en variabel som andre argument.
 fn is_integral_of_variable(e: &Expr) -> bool {
     matches!(e, Expr::Call { name, args }
@@ -1641,22 +1965,3 @@ fn is_local_maximum(name: &str) -> bool {
     use setika_expr::commands::{self, CasOp, Op, Owner};
     commands::find_any_case(Owner::Cas, name).is_some_and(|c| c.op == Op::Cas(CasOp::LocalMaximum))
 }
-                // `g = RegLin(L)`: navnet står for uttrykket, som om det sto skrevet.
-                Some(Binding::Value(_)) => self.model_body(&function, keep, depth)?,
-    /// En modell skrevet som uttrykk, og variabelen den er en funksjon av: den ene bokstaven som
-    /// står igjen, ellers `x`.
-    fn model_body(
-        &mut self,
-        model: &Expr,
-        keep: &Names,
-        depth: u32,
-    ) -> Result<(String, Expr), Message> {
-        let body = self.walk(model, &Names::from(["x".to_owned()]), keep, depth)?;
-        let free = body.free_symbols();
-        let var = match free.first() {
-            Some(only) if free.len() == 1 => only.clone(),
-            _ => "x".to_owned(),
-        };
-        Ok((var, body))
-    }
-

@@ -95,6 +95,7 @@ pub use graph::{GraphEnd, GraphFeatures, GraphFrame, Turning};
 pub(crate) use inline::InlineDef;
 pub use input::{MAX_SUGGESTED, Sliders, Suggestion};
 pub use inputs::SampleKey;
+pub use lists::item_variables;
 pub use look::{Dash, LabelContent, Labeling, Look, PointStyle};
 pub use macros::{CustomTool, CustomToolSession, ToolInput, ToolStep, ToolStyle};
 pub use modes::TextPlacement;

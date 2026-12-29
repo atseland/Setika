@@ -40,6 +40,7 @@ mod scan;
 mod sequence;
 mod state;
 
+pub(crate) use evaluator::undefined_at;
 pub(crate) use families::calls_engine;
 pub use families::contains;
 pub(crate) use families::is_solution;
