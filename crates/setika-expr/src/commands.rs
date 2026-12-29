@@ -1665,14 +1665,21 @@ pub fn argument_text(e: &crate::Expr) -> String {
 /// Hvor mange likninger `Løs(…)` ser i `args` (se [`solve_form`]): to eller flere er et likningssett.
 pub fn solve_equation_count(args: &[crate::Expr]) -> usize {
     use crate::Expr;
+    /// Likningene i ett ledd, også når de er slått sammen med `og`.
+    fn within(e: &Expr) -> usize {
+        match e {
+            Expr::Equation { .. } => 1,
+            Expr::Binary { op: crate::BinaryOp::And, lhs, rhs } => within(lhs) + within(rhs),
+            _ => 0,
+        }
+    }
     let (main, _) = Expr::call_groups("", args);
-    let count =
-        |items: &[Expr]| items.iter().filter(|i| matches!(i, Expr::Equation { .. })).count();
+    let count = |items: &[Expr]| items.iter().map(within).sum::<usize>();
     match main.split_first() {
         Some((Expr::List(items), rest)) if !items.iter().all(|i| matches!(i, Expr::Symbol(_))) => {
             count(items) + count(rest)
         }
-        Some((_, rest)) => 1 + count(rest),
+        Some((first, rest)) => within(first).max(1) + count(rest),
         None => 0,
     }
 }

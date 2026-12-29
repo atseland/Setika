@@ -1220,6 +1220,13 @@ impl Evaluator<'_> {
         // Mengdene til funksjonene i hvert argument til `Tangent`, der funksjonen kan stå først
         // eller sist.
         let mut tangent_domains = Vec::new();
+        let solves = matches!(cas::command_op(name), Some(CasOp::Solve | CasOp::ComplexSolve));
+        let system = solves && commands::solve_equation_count(args) > 1;
+        // Kravet en følge har på leddnummeret, tas ut av oppgaven og siler løsningene. Har eleven selv
+        // skrevet `floor(x) >= x`, ville svaret (`x > 2`) mistet en ulikhet i oppgaven.
+        if solves && args.iter().any(whole::written) {
+            return Err(msg!("cas.inequalitySteps"));
+        }
         for (index, a) in args.iter().enumerate() {
             if let Some(items) = a.as_options() {
                 let walked = items
@@ -1415,6 +1422,15 @@ impl Evaluator<'_> {
             }
             if kind == Family::Tangent {
                 tangent_domains.push(found);
+            } else if solves
+                && (index > 0 || system)
+                && !matches!(item, Expr::Assign { params: Some(_), .. })
+            {
+                // Hver likning i et sett holder seg i mengdene til sine egne funksjoner, og det
+                // gjør en ulikhet ved siden av likningen også.
+                if !found.is_empty() {
+                    item = Expr::List(std::iter::once(item).chain(found).collect());
+                }
             } else if index == 0 && respects_domain(name) {
                 item = self.restricted(name, item, found)?;
             } else if index == 0 && checks_domain(name) {
@@ -1495,7 +1511,8 @@ impl Evaluator<'_> {
         }
         // `Løs(f = b)` med `f(t) := t^2` løses for `t`, variabelen til funksjonen (E65). Bare for
         // én likning: et likningssett løses for alle ukjente.
-        if matches!(cas::command_op(name), Some(CasOp::Solve | CasOp::ComplexSolve))
+        if solves
+            && !system
             && let [written] = args
             && !matches!(written, Expr::List(_))
             && let Some(var) =

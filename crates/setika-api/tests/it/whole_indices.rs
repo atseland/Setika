@@ -62,11 +62,26 @@ fn solve_gives_only_whole_indices() {
     assert_eq!(last(&[ODD, "Løs(10 < a(n) < 11)"]), "{}");
 }
 
+/// I `a(2n)` er det `2n` som må være helt, så intervallet har andre løsninger enn hele `n`.
+#[test]
+fn an_interval_of_solutions_tells_what_must_be_whole() {
+    assert_eq!(last(&[ODD, "Løs(3 < a(2n) < 5)"]), "{}");
+    assert_eq!(last(&[ODD, "Løs(8 < a(5 - 2n) < 9)"]), "{}");
+    assert_eq!(last(&[ODD, "Løs(3 < a(2n) < 9)"]), "{1/2 < n < 2} når 2*n ∈ ℤ");
+    assert_eq!(last(&[ODD, "Løs(3 < a(n + 1) < 7)"]), "0 < n < 2");
+    assert_eq!(last(&[ODD, "Løs(a(2n) = 7)"]), "n = 3/2");
+}
+
 #[test]
 fn solve_with_a_negative_base() {
     let g = "g(n) := Følge(2*(-3)^(n - 1))";
     assert_eq!(last(&[g, "Løs(g(n) = -54)"]), "n = 4");
     assert_eq!(last(&[g, "Løs(g(n) = 54)"]), NOT_WHOLE);
+    assert_eq!(last(&[g, "Løs(g(2n) = -54)"]), "n = 2");
+    // Her er eksponenten bare hel for hvert tredje ledd, men `(-8)^(1/3)` er også et tall.
+    let root = "h(n) := Følge((-8)^(n/3))";
+    assert_eq!(last(&[root, "Løs(h(n) = -2)"]), "n = 1");
+    assert_eq!(last(&[root, "Løs(h(n) = 4)"]), "n = 2");
 }
 
 #[test]
@@ -75,9 +90,36 @@ fn systems_choose_the_index_among_the_unknowns() {
     assert_eq!(last(&[ODD, "Løs(a(n) = y, y = 5)"]), "n = 2, y = 5");
     assert_eq!(last(&[ODD, "Løs(a(n) = y, y = 4)"]), NOT_WHOLE);
     assert_eq!(last(&[ODD, b, "Løs(a(n) = y, b(m) = y, n + m = 11)"]), NOT_WHOLE);
+    // Rekkefølgen og måten likningene er slått sammen på, har ikke noe å si.
+    for text in [
+        "Løs(a(n) = 4, y = n + 1)",
+        "Løs(y = n + 1, a(n) = 4)",
+        "Løs(y = n + 1, a(n) = 4; n, y)",
+        "Løs(a(n) = 4 og y = n + 1)",
+        "NLøs(y = n + 1, a(n) = 4)",
+        "Løs(a(n) = 7, a(m) = 8)",
+    ] {
+        assert_eq!(last(&[ODD, text]), NOT_WHOLE, "{text}");
+    }
+    assert_eq!(last(&[ODD, "Løs(y = n + 1, a(n) = 5)"]), "n = 2, y = 3");
+    assert_eq!(last(&[ODD, "Løs(a(n) = 7, a(m) = 9)"]), "m = 4, n = 3");
     // Antallet ledd i en sum følger samme regel, også uten oppgitte ukjente.
     let sum = "S(n) := Sum(2k; k, 1, n)";
     assert_eq!(last(&[sum, "Løs(S(n) = y, y = 110)"]), "n = 10, y = 110");
+}
+
+/// Skriver eleven selv `floor(x) >= x`, er det en ulikhet i oppgaven og ikke kravet fra en følge.
+#[test]
+fn a_rounding_inequality_the_student_wrote_is_not_dropped() {
+    for text in [
+        "Løs(floor(x) >= x; x)",
+        "Løs(floor(x) >= x, x > 2; x)",
+        "Løs(x > 2 og floor(x) >= x)",
+        "Løs(x = 3, floor(k) >= k; x)",
+        "NLøs(floor(x) >= x; x)",
+    ] {
+        assert_eq!(last(&[text]), "ERR cas.inequalitySteps", "{text}");
+    }
 }
 
 #[test]

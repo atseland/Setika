@@ -646,11 +646,11 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
         if let Some(written) = written {
             counts::counted(written, &mut counted);
         }
-        indexed = counts::split(args, &mut counted);
         // Bare et krav om hele tall (`Løs(floor(n) >= n)`): det er ingen likning igjen å løse.
-        if indexed.is_empty() {
+        let Some(problem) = counts::without_requirements(&args[0], &mut counted) else {
             return unsupported(msg!("cas.cannotSolve"));
-        }
+        };
+        indexed = [vec![problem], counts::split(&args[1..], &mut counted)].concat();
         indexed.as_slice()
     } else {
         args

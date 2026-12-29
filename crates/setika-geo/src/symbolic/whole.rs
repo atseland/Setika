@@ -51,6 +51,14 @@ pub(super) fn indexed<'a>(
     })
 }
 
+/// Står kravet i oppgaven slik den er skrevet, alene eller blant andre ulikheter?
+pub(super) fn written(problem: &Expr) -> bool {
+    match problem {
+        Expr::List(items) => items.iter().any(written),
+        other => needs_whole(other),
+    }
+}
+
 /// Feilen når kommandoen `name` trenger en funksjon på tallinja og får en følge.
 pub(super) fn needs_function(name: &str) -> Message {
     msg!("sequence.needsFunction", command = name)

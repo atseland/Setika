@@ -42,7 +42,8 @@ pub(super) fn split(args: &[Expr], out: &mut Vec<Count>) -> Vec<Expr> {
     args.iter().filter_map(|a| without_requirements(a, out)).collect()
 }
 
-fn without_requirements(e: &Expr, out: &mut Vec<Count>) -> Option<Expr> {
+/// `e` uten kravene om hele tall (se [`split`]). `None` når `e` bare er slike krav.
+pub(super) fn without_requirements(e: &Expr, out: &mut Vec<Count>) -> Option<Expr> {
     let mut take = |value: Expr| {
         if !out.iter().any(|c| c.least.is_none() && c.bound == value) {
             out.push(Count { bound: value, least: None });
@@ -207,10 +208,13 @@ pub(super) fn bounded(first: &Expr, counts: &[Count]) -> Expr {
 /// `c·b^(f(n)) = d` med et negativt tall `b` og antallet `n` bare i eksponenten, skrevet som
 /// `f(n) = m` når `b^m = d/c` for et helt tall `m`. Et negativt grunntall er bare definert for
 /// hele eksponenter (`2·(−3)^(n−1) = −54` gir `n − 1 = 3`), og løseren tar ikke slike potenser.
-/// Feil når ingen hel `m` passer, og `None` når likningen har en annen form eller det ikke kan
-/// avgjøres.
+/// Feil når ingen hel `m` passer, og `None` når likningen har en annen form, eksponenten kan være
+/// en brøk (`(−8)^(n/3)`) eller det ikke kan avgjøres.
 pub(super) fn negative_base(equation: &Expr, var: &str, counts: &[Count]) -> Result<Option<Expr>> {
     let Some((base, exponent, q)) = power_of_negative(equation, var) else { return Ok(None) };
+    if !counts.iter().any(|c| whole_with(&exponent, var, &c.bound)) {
+        return Ok(None);
+    }
     let value = |e: &Expr| eval_f64(e, &EmptyEnv).unwrap_or(f64::NAN);
     let m = (value(&q).abs().ln() / value(&base).abs().ln()).round();
     if !m.is_finite() || m.abs() > 1000.0 {
@@ -224,6 +228,20 @@ pub(super) fn negative_base(equation: &Expr, var: &str, counts: &[Count]) -> Res
         Some(false) => Err(none_whole(counts)),
         None => Ok(None),
     }
+}
+
+/// Er `exponent` et helt tall hver gang `bound` er det: `exponent = p·bound + q` med hele `p` og `q`?
+fn whole_with(exponent: &Expr, var: &str, bound: &Expr) -> bool {
+    let slope = |e: &Expr| {
+        let slope = crate::derivative(e, var, 1).and_then(|d| crate::simplify(&d)).ok()?;
+        slope.free_symbols().is_empty().then_some(slope)
+    };
+    let (Some(own), Some(of_bound)) = (slope(exponent), slope(bound)) else { return false };
+    let p = Expr::binary(BinaryOp::Div, own, of_bound);
+    let scaled = Expr::binary(BinaryOp::Mul, p.clone(), bound.clone());
+    let q = crate::simplify(&Expr::binary(BinaryOp::Sub, exponent.clone(), scaled));
+    is_whole(&p) == Some(true)
+        && q.is_ok_and(|q| q.free_symbols().is_empty() && is_whole(&q) == Some(true))
 }
 
 /// `b`, `f(n)` og `d/c` i `c·b^(f(n)) = d` med et negativt tall `b` og `n` bare i eksponenten.
@@ -339,11 +357,26 @@ fn sides(item: &Expr, var: &str) -> Option<(Side, Side)> {
     }
 }
 
-/// Har et begrenset intervall ingen hele tall (`9.51 < n < 10`)? Avgjort eksakt; `false` når
-/// intervallet er ubegrenset eller det ikke kan avgjøres.
-fn without_whole(item: &Expr, var: &str) -> bool {
+/// Mangler et begrenset intervall i `var` verdier der `bound` er et helt tall (`9.51 < n < 10`, og
+/// `1/2 < n < 1` for `2n`)? Avgjort eksakt; `false` når intervallet er ubegrenset, `bound` ikke er
+/// lineær eller det ikke kan avgjøres.
+fn without_whole(item: &Expr, var: &str, bound: &Expr) -> bool {
     let Some((Some((lo, lo_closed)), Some((hi, hi_closed)))) = sides(item, var) else {
         return false;
+    };
+    // En lineær grense er monoton, så den tar intervallet til et nytt intervall.
+    let slope = crate::derivative(bound, var, 1).and_then(|d| crate::simplify(&d));
+    let Some(slope) = slope.ok().filter(|s| s.free_symbols().is_empty()) else { return false };
+    let rising = match eval_f64(&slope, &EmptyEnv) {
+        Ok(s) if s > 0.0 => true,
+        Ok(s) if s < 0.0 => false,
+        _ => return false,
+    };
+    let at = |end: &Expr| crate::substitute(bound, var, end).ok();
+    let (Some(lo), Some(hi)) = (at(&lo), at(&hi)) else { return false };
+    let ((lo, lo_closed), (hi, hi_closed)) = match rising {
+        true => ((lo, lo_closed), (hi, hi_closed)),
+        false => ((hi, hi_closed), (lo, lo_closed)),
     };
     let Ok(start) = eval_f64(&lo, &EmptyEnv) else { return false };
     if !start.is_finite() || start.abs() > 1e15 {
@@ -383,8 +416,8 @@ fn count_values<'a>(parts: &'a [Expr], vars: &[String]) -> Vec<(&'a str, &'a Exp
         .collect()
 }
 
-/// Løsningene der antallet er gyldig (se [`valid`]). Intervaller uten hele tall tas bort; de
-/// andre står som de er.
+/// Løsningene der antallet er gyldig (se [`valid`]). Intervaller uten et gyldig antall tas bort; de
+/// andre står som de er, med vilkåret når det gjelder et uttrykk (`2n`).
 pub(super) fn whole(result: Expr, vars: &[String], counts: &[Count]) -> Result<Expr> {
     let Expr::List(items) = result else { return Ok(result) };
     let mut kept = Vec::new();
@@ -413,17 +446,24 @@ pub(super) fn whole(result: Expr, vars: &[String], counts: &[Count]) -> Result<E
             {
                 return Err(with_letters(counts));
             }
-            // Med grensen `2n` kan et intervall uten hele n ha hele 2n; det står som det er.
             _ if let [var] = vars
-                && counts.iter().all(|c| matches!(&c.bound, Expr::Symbol(s) if s == var))
-                && without_whole(&item, var) => {}
+                && counts.iter().any(|c| without_whole(&item, var, &c.bound)) => {}
             _ => kept.push(item),
         }
     }
     if kept.is_empty() && dropped {
         return Err(none_whole(counts));
     }
-    Ok(Expr::List(kept))
+    // Løsningene i et intervall er tallene der `2n` er helt, ikke bare de hele: det må stå.
+    let interval =
+        |e: &Expr| matches!(e, Expr::Relation { .. } | Expr::Binary { op: BinaryOp::And, .. });
+    let told = counts
+        .iter()
+        .filter(|c| c.least.is_none() && !matches!(c.bound, Expr::Symbol(_)))
+        .filter(|_| kept.iter().any(interval))
+        .map(|c| whole_number(c.bound.clone()))
+        .collect();
+    Ok(crate::with_conditions(Expr::List(kept), told))
 }
 
 /// `NLøs`: tilnærmede løsninger der antallet er gyldig. `NLøs` tar ikke imot grensen som

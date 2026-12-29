@@ -325,3 +325,24 @@ fn a_constant_function_keeps_its_domain_in_an_equation() {
     assert_eq!(answer(&put(&mut s, "Løs(f(x) = a; x)")), "{x > 0 når a = 2}");
     assert_eq!(answer(&put(&mut s, "Løs({f(x) = y, y = 4})")), "{}");
 }
+
+/// Hver likning i et sett holder seg i mengdene til sine egne funksjoner, uansett hvor den står.
+#[test]
+fn equations_in_a_system_stay_inside_the_domain() {
+    const SQUARE: &str = "f(x) := x^2, x > 0";
+    const LINE: &str = "g(x) := x + 1, 0 <= x <= 5";
+    all(&[
+        (&[SQUARE, "Løs(f(x) = 4, y = x + 1)"], "x = 2, y = 3"),
+        (&[SQUARE, "Løs(y = x + 1, f(x) = 4)"], "x = 2, y = 3"),
+        (&[SQUARE, "Løs(y = x + 1, f(x) = 4; x, y)"], "x = 2, y = 3"),
+        (&[SQUARE, "Løs({y = x + 1, f(x) = 4})"], "x = 2, y = 3"),
+        (&[SQUARE, "Løs(f(x) = 4 og y = x + 1)"], "x = 2, y = 3"),
+        (&[SQUARE, "Løs(f(x) = 4, f(y) = 9)"], "x = 2, y = 3"),
+        (&[LINE, "Løs(x + y = 20, g(x) = y)"], "{}"),
+        (&[LINE, "Løs(g(x) = y, x + y = 20)"], "{}"),
+        (&[LINE, "Løs(x + y = 7, g(x) = y)"], "x = 3, y = 4"),
+        // Mengden til funksjonen i en ulikhet ved siden av likningen gjelder også.
+        (&[LINE, "Løs(x^2 = 4, g(x) > 0)"], "x = 2"),
+        (&[SQUARE, LINE, "Løs(f(x) > 1, g(x) < 5)"], "1 < x < 4"),
+    ]);
+}

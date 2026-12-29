@@ -47,6 +47,7 @@ pub(crate) fn unknown(expr: &Expr, vars: &[String]) -> Result<String> {
 /// De ukjente løseren velger når ingen er oppgitt: flere likninger løses for flere bokstaver, én
 /// for en. Tom når valget ikke er entydig.
 pub(crate) fn chosen_unknowns(expr: &Expr) -> Vec<String> {
+    let expr = &as_equations(expr);
     let mut leaves = Vec::new();
     inequality::conjuncts(expr, &mut leaves);
     let equations: Vec<Expr> =
