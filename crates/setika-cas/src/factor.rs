@@ -328,9 +328,20 @@ pub(crate) fn over_checked(node: &Node, domain: crate::Domain) -> Result<(Expr, 
         return Ok((Expr::int(0), true));
     }
     let mut proven = !gens.whole_powers;
-    let (nu, nf) = decompose(&rat.n, true, &mut proven)?;
+    let (nu, mut nf) = decompose(&rat.n, true, &mut proven)?;
     let (du, df) = decompose(&rat.d, true, &mut proven)?;
-    let coeff = nu / du;
+    let mut coeff = nu / du;
+    // Et minustegn foran flere ukjente går inn i en faktor der minst halvparten av leddene er
+    // negative: `x² − a²` er `(x − a)(x + a)`, ikke `−(a − x)(x + a)`.
+    if coeff.is_negative()
+        && let Some((f, _)) = nf.iter_mut().find(|(f, m)| {
+            let negative = f.0.values().filter(|c| c.is_negative()).count();
+            m % 2 == 1 && f.vars().len() > 1 && 2 * negative >= f.0.len()
+        })
+    {
+        *f = f.neg();
+        coeff = -coeff;
+    }
     let mut top = factor_list(&nf, &gens, domain)?;
     let mut bottom = factor_list(&df, &gens, domain)?;
     let negative = coeff.is_negative();

@@ -63,6 +63,36 @@ fn an_undecided_condition_gives_a_message_that_says_why() {
     }
 }
 
+/// En funksjon skrevet med `Hvis` er den samme som med delt forskrift: punktene i figuren, svarene
+/// og den deriverte er like, også med flere vilkår og `Hvis` i `ellers`.
+#[test]
+fn a_function_with_if_is_a_piecewise_function() {
+    for (with_if, pieces) in [
+        ("Hvis(x < 1, x^2 - 1, 3 - x)", "x^2 - 1, x < 1; 3 - x, x >= 1"),
+        ("Hvis(x < 2, x^2 - 1, x < 4, 3, 7 - x)", "x^2 - 1, x < 2; 3, 2 <= x < 4; 7 - x, x >= 4"),
+        ("Hvis(x < 0, -x, Hvis(x < 2, x, 4 - x))", "-x, x < 0; x, 0 <= x < 2; 4 - x, x >= 2"),
+        ("Hvis(x > 3, 1, x > 1, 2, 3)", "1, x > 3; 2, 1 < x <= 3; 3, x <= 1"),
+    ] {
+        for ask in [
+            "Nullpunkt(f)",
+            "Ekstremalpunkt(f)",
+            "Bunnpunkt(f)",
+            "Vendepunkt(f)",
+            "Deriver(f)",
+            "f(2)",
+            "Løs(f(x) = 1)",
+        ] {
+            let answer = |definition: &str| {
+                let mut s = crate::common::session_on(setika_api::SurfaceKind::Plane);
+                crate::common::put(&mut s, &format!("f(x) := {definition}"));
+                let r = crate::common::put(&mut s, ask);
+                (r.result.iter().map(|l| l.value.text.clone()).collect::<Vec<_>>(), r.status)
+            };
+            assert_eq!(answer(with_if), answer(pieces), "{with_if}: {ask}");
+        }
+    }
+}
+
 #[test]
 fn without_a_branch_that_applies_there_is_no_value() {
     let mut host = Host::new(None);

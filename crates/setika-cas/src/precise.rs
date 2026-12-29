@@ -53,6 +53,10 @@ fn root(b: &BigRational, q: u32) -> Option<BigRational> {
     Some(BigRational::new(scaled.nth_root(q), BigInt::one() << shift))
 }
 
+fn is_whole(exponent: &Node) -> bool {
+    exponent.as_num().is_some_and(BigRational::is_integer)
+}
+
 /// Verdien til et uttrykk av tall, `π`, `e`, summer, produkter og potenser med brøkeksponent.
 /// Relativ feil er omtrent `2^-390`.
 pub(crate) fn evaluate(node: &Node) -> Option<BigRational> {
@@ -61,11 +65,18 @@ pub(crate) fn evaluate(node: &Node) -> Option<BigRational> {
         Node::Const(Cn::Pi) => constant(PI),
         Node::Const(Cn::E) => constant(E),
         Node::Add(t) => {
-            let mut sum = BigRational::zero();
+            let (mut sum, mut size) = (BigRational::zero(), BigRational::zero());
             for x in t {
-                sum = trim(sum + evaluate(x)?)?;
+                let term = evaluate(x)?;
+                size = size.max(term.abs());
+                sum = trim(sum + term)?;
             }
-            Some(sum)
+            // `√2 + √3 − √(5 + 2√6)` er 0; det som står igjen, er avrundingen i røttene. Med store
+            // tall kan en så liten verdi være ekte, og da står den.
+            let small = |r: &BigRational| r.numer().bits().max(r.denom().bits()) <= 64;
+            let exact = !node.any(&|x| matches!(x, Node::Pow(_, e) if !is_whole(e)))
+                || node.any(&|x| matches!(x, Node::Num(r) if !small(r)));
+            Some(settled(sum, &size, exact))
         }
         Node::Mul(f) => {
             let mut product = BigRational::one();

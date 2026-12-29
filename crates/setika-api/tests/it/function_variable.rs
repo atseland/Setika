@@ -21,11 +21,27 @@ fn other_commands_use_the_variable_of_the_function() {
     let roots = "{t = -sqrt(b) når b ≥ 0, t = sqrt(b) når b ≥ 0}";
     assert_eq!(run_rows(&[f, "Løs(f = b)"]), roots);
     assert_eq!(run_rows(&[f, "Løs(f(t) = b)"]), roots);
-    assert_eq!(run_rows(&[f, "Nullpunkt(f - b)"]), "t = -sqrt(b) ∨ t = sqrt(b)");
+    assert_eq!(run_rows(&[f, "Nullpunkt(f - b)"]), roots);
     assert_eq!(run_rows(&[f, "Deriver(f + b)"]), "2*t");
     assert_eq!(run_rows(&[f, "Integral(f + b)"]), "t^3/3 + b*t");
     // En variabel eleven har skrevet, gjelder fortsatt.
     assert_eq!(run_rows(&[f, "Løs(f(t) = b; b)"]), "b = t^2");
+}
+
+/// Nullpunktene til en funksjon med ukjente tall har vilkårene `Løs` gir, og de som ligger utenfor
+/// definisjonsmengden, er ikke med.
+#[test]
+fn zeros_with_unknown_numbers_have_the_conditions_of_the_equation() {
+    for body in ["a*x^2 - 4", "a*x + b", "x^2 - a", "e^x - a", "a*x", "sqrt(x) - a", "a/x - 1"] {
+        let solved = run_rows(&[&format!("Løs({body} = 0; x)")]);
+        assert!(solved.contains("når"), "{body}: {solved}");
+        assert_eq!(run_rows(&[&format!("Nullpunkt({body}; x)")]), solved, "{body}");
+        assert_eq!(run_rows(&[&format!("f(x) := {body}"), "Nullpunkt(f)"]), solved, "{body}");
+    }
+    let bounded = "f(x) := x^2 - a, x > 0";
+    assert_eq!(run_rows(&[bounded, "Nullpunkt(f)"]), "{x = sqrt(a) når a > 0}");
+    let bounded = "f(x) := x^2 - a, 0 < x < 5";
+    assert_eq!(run_rows(&[bounded, "Nullpunkt(f)"]), "ERR cas.boundUndecided");
 }
 
 /// Et likningssett løses for alle ukjente; funksjonens variabel gjettes bare for én likning.

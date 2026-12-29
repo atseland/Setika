@@ -310,6 +310,10 @@ fn exact_standard_form_keeps_every_digit_and_its_sign() {
     let r = row(&mut s, "Standardform(-1234)", CasMode::Exact);
     assert_eq!(answer(&r), "-1.234*10^3");
     assert_eq!(r.result[0].sign, ResultSign::Equals);
+    // Også med flere sifre enn visningen av desimaltall har.
+    let r = row(&mut s, "Standardform(123456)", CasMode::Exact);
+    assert_eq!(answer(&r), "1.23456*10^5");
+    assert_eq!(r.result[0].sign, ResultSign::Equals);
     // Det numeriske svaret på samme tall rundes, og har `≈`.
     let r = row(&mut s, "2^35", CasMode::Numeric);
     assert_eq!(answer(&r), "3.44*10^10");

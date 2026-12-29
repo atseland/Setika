@@ -342,3 +342,15 @@ fn stationary_points_that_lie_close_are_all_found() {
         assert_eq!(count(text, Some((-1.0, 5.0))), expected, "{text} med grenser");
     }
 }
+
+/// `(x + 1)^(5/3)` og `x + 1` er samme størrelse i en sum: leddene går opp i hverandre, og
+/// vendepunktet i en loddrett tangent finnes.
+#[test]
+fn root_powers_of_a_sum_cancel() {
+    assert_eq!(shown("Forenkle((x+1)^(3/2) - x*sqrt(x+1) - sqrt(x+1))"), "0");
+    assert_eq!(shown("Deriver(1 - 1/(x+1)^(2/3))"), "2/(3*(x + 1)^(5/3))");
+    assert_eq!(shown("Vendepunkt(x - 3*cbrt(x+1))"), "{(-1, -1)}");
+    assert_eq!(shown("Deriver((x^2+3)/sqrt(x^2-1))"), "(x^3 - 5*x)/(x^2 - 1)^(3/2)");
+    // Det korteste står: potensen skrives ikke ut når den ikke går opp i noe.
+    assert_eq!(shown("Deriver((x+1)^(5/2))"), "5*(x + 1)^(3/2)/2");
+}

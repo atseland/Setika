@@ -247,6 +247,15 @@ fn node(e: Expr, source: &Expr) -> Result<Expr> {
             Some(list) => Some(list),
             None => binary(*op, lhs, rhs, source)?,
         },
+        // `gcd` og `lcm` av en liste er av tallene i den, som `min` og `max`: ledd for ledd ville de
+        // gitt lista tilbake.
+        Expr::Call { name, args }
+            if matches!(name.as_str(), "gcd" | "lcm")
+                && matches!(args.as_slice(), [Expr::List(items)] if !items.is_empty()) =>
+        {
+            let [Expr::List(items)] = args.as_slice() else { return Ok(e) };
+            Some(Expr::call(name.clone(), items.clone()))
+        }
         // En innebygd funksjon av en liste regnes ledd for ledd, som regning med lister:
         // `ln({1, 2})` er `{ln(1), ln(2)}` (E63 (6)).
         Expr::Call { name, args }

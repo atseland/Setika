@@ -331,6 +331,9 @@ pub(crate) fn func(name: &str, mut args: Vec<Node>) -> Node {
                         _ => num(r.signum()),
                     };
                 }
+                if let Some(v) = step_of_constant(name, a) {
+                    return n(v);
+                }
             }
             _ => {}
         }
@@ -352,6 +355,25 @@ pub(crate) fn func(name: &str, mut args: Vec<Node>) -> Node {
         return num(a - &m * (a / &m).floor());
     }
     Node::Func(name.to_owned(), args)
+}
+
+/// `floor(π) = 3`: et tall uten ferdig brøk som ligger klart unna stedet der funksjonen hopper.
+/// `None` når verdien ikke er sikker, eller er for nær et hopp til at flyttall kan avgjøre det.
+fn step_of_constant(name: &str, a: &Node) -> Option<i64> {
+    if a.has_symbols() {
+        return None;
+    }
+    let crate::numeric::Value::Good(v) = crate::numeric::reliable(a) else { return None };
+    let clear = |distance: f64| distance.abs() > 1e-6;
+    let whole = v.abs() < 1e6 && clear(v - v.round());
+    let step = match name {
+        "floor" if whole => v.floor(),
+        "ceil" if whole => v.ceil(),
+        "round" if v.abs() < 1e6 && clear(v - v.floor() - 0.5) => v.round(),
+        "sign" if clear(v) => v.signum(),
+        _ => return None,
+    };
+    Some(step as i64)
 }
 
 /// `sin`, `cos` og `tan` av en annen arcus-funksjon av en brøk, som

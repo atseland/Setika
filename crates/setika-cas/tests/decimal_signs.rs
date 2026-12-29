@@ -35,3 +35,12 @@ fn a_minus_in_front_of_a_factor_joins_the_number() {
     assert_eq!(shown("0.5 - a*b"), "0.5 - a*b");
     assert_eq!(derivative_in_decimals("Deriver(0.5x + x*cos(x))"), "-x*sin(x) + cos(x) + 0.5");
 }
+
+/// `1 + i` er en sum også etter utregningen. Den ble slått sammen på nytt uten stopp, så motoren
+/// falt ned på `x + 1 + i` og på `CFaktoriser(x^2 + x + 1)`.
+#[test]
+fn a_complex_constant_beside_an_unknown_is_left_as_it_is() {
+    let shown = |text: &str| to_text(&decimalize(&parse(text).unwrap(), 4).unwrap());
+    assert_eq!(shown("x + 1 + i"), "x + 1 + i");
+    assert_eq!(shown("x + sqrt(2) + pi"), "x + 4.556");
+}

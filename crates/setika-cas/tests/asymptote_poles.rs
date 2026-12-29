@@ -110,3 +110,21 @@ fn an_undecided_point_is_an_error() {
         assert_eq!(answer(input), want, "{input}");
     }
 }
+
+/// En asymptote som avhenger av et ukjent tall, falt ut av svaret uten beskjed (`x = a`), eller sto
+/// som `y = {Når(-∞, a > 0), …}`.
+#[test]
+fn an_asymptote_with_an_unknown_number_is_never_left_out() {
+    for f in [
+        "1/(x - a)",
+        "(a x + 1)/(x - b)",
+        "1/(x^2 - a)",
+        "1/(a x - 1)",
+        "1/(x^2 + a^2)",
+        "a x + 1/x",
+        "ln(x - a)",
+    ] {
+        assert_eq!(answer(&format!("Asymptote({f})")), "cas.asymptoteParameters", "{f}");
+    }
+    assert_eq!(answer("Asymptote(a + 1/(x^2 + 1))"), "{y = a}");
+}

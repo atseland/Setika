@@ -135,8 +135,8 @@ fn small_answers_use_powers_of_ten() {
         (&[("-0.5*10^-8", e)][..], "equals -5*10^-9"),
         (&[("a := 2.5*10^-9", e), ("3a", e)][..], "equals 7.5*10^-9"),
         (&[("a := 2.5*10^-9", e), ("3a", e), ("$2*10^9", e)][..], "equals 7.5"),
-        // Under det minste normale flyttallet er sifrene borte (fasit 2.822350730·10^-324).
-        (&[("exp(-745)", n)][..], "ERR cas.decimalOutOfRange"),
+        // Under det minste normale flyttallet regnes verdien med høy presisjon.
+        (&[("exp(-745)", n)][..], "approx 2.82235073*10^-324"),
         // Grensen og tall som ikke er små, er uendret.
         (&[("0.0000001", e)][..], "equals 0.0000001"),
         (&[("0.25*0.5", e)][..], "equals 0.125"),

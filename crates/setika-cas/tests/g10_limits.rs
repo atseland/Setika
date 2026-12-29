@@ -259,3 +259,26 @@ fn denominators_touching_zero_give_no_limit() {
         assert_eq!(shown(input), expected, "{input}");
     }
 }
+
+/// #228: når telleren har et nullpunkt av høy orden, slukker leddene hverandre ut i flyttall, og
+/// restene ble lest som at grensen er 0. L'Hôpital går så langt det trengs, og en grense lik 0 som
+/// bare er avrundingsrester, er en feil.
+#[test]
+fn limits_where_the_terms_cancel_are_exact_or_an_error() {
+    for (input, expected) in [
+        ("Grense((sin(x) - x + x^3/6)/x^5; x, 0)", ("1/120", true)),
+        ("Grense((e^x - 1 - x - x^2/2 - x^3/6 - x^4/24)/x^5; x, 0)", ("1/120", true)),
+        ("Grense((sin(x) - x + x^3/6 - x^5/120)/x^7; x, 0)", ("-1/5040", true)),
+        ("Grense((sin(x) - x)/x^5; x, 0)", ("-∞", true)),
+        ("Grense((cos(x) - 1)/x^3; x, 0, +)", ("-∞", true)),
+        ("Grense((cos(x) - 1)/x^3; x, 0, -)", ("∞", true)),
+        ("Grense((sin(x) - x)/x^3; x, 0, +)", ("-1/6", true)),
+        ("Grense((abs(x) - sin(abs(x)))/x^3; x, 0, -)", ("-1/6", true)),
+        ("Grense(x^x; x, 0)", ("1", true)),
+        ("Grense(x*(sqrt(x^2 + 1) - x); x, ∞)", ("1/2", true)),
+    ] {
+        assert_eq!(exactly(input), (expected.0.to_owned(), expected.1), "{input}");
+    }
+    let lost = shown("Grense((sin(tan(x)) - tan(sin(x)))/x^7; x, 0)");
+    assert!(lost.starts_with("cas."), "riktig er -1/30: {lost}");
+}

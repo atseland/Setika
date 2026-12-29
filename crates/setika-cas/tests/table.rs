@@ -465,6 +465,57 @@ fn nested_commands_and_aliases() {
     ]);
 }
 
+/// Verdien av tall flyttallene ikke rommer, står på standardform, og en sum som bare er
+/// avrundingen i røttene, er 0. Tallene er regnet med mpmath.
+#[test]
+fn numbers_beyond_floating_point() {
+    check(&[
+        ("Numerisk(0.5^2000)", "8.709809816*10^-603"),
+        ("Numerisk(2^2000)", "1.148130695*10^602"),
+        ("Numerisk(200!; 4)", "7.887*10^374"),
+        ("Numerisk(1.01^100000; 4)", "1.372*10^432"),
+        ("Numerisk(-(1/3)^1000; 4)", "-7.564*10^-478"),
+        ("Numerisk(sqrt(2) + sqrt(3) - sqrt(5 + 2*sqrt(6)))", "0"),
+        ("Forenkle(1/(sqrt(2) + sqrt(3) - sqrt(5 + 2*sqrt(6))))", "FEIL: Ikke definert."),
+    ]);
+}
+
+/// `floor` og de andre funksjonene med hopp har en eksakt verdi for `π` og røtter, men ikke tett
+/// ved et hopp, der flyttall ikke kan avgjøre siden.
+#[test]
+fn step_functions_of_constants() {
+    check(&[
+        ("Forenkle(floor(π))", "3"),
+        ("Forenkle(ceil(sqrt(2)))", "2"),
+        ("Forenkle(round(e))", "3"),
+        ("Forenkle(sign(3 - π))", "-1"),
+        ("Forenkle(floor(-sqrt(2)))", "-2"),
+        ("Forenkle(floor(sqrt(1000000000001)))", "floor(sqrt(1000000000001))"),
+        ("Forenkle(floor(x + π))", "floor(x + π)"),
+    ]);
+}
+
+/// `gcd` og `lcm` av en liste er av tallene i den, `lg` av to potenser av samme tall går opp, og et
+/// minustegn går inn i en faktor med flere ukjente. En eksponent uten endelig desimalform står.
+#[test]
+fn lists_logs_signs_and_exponents() {
+    check(&[
+        ("Forenkle(gcd({12, 18, 24}))", "6"),
+        ("Forenkle(lcm({4, 6, 10}))", "60"),
+        ("Bytt(x*lg(8)/lg(2); x = 1)", "3"),
+        ("Bytt(x*lg(4)/lg(8); x = 1)", "2/3"),
+        ("Bytt(x*lg(1/8)/lg(2); x = 1)", "-3"),
+        ("Bytt(x*lg(6)/lg(2); x = 1)", "lg(6)/lg(2)"),
+        ("Faktoriser(x^2 - a^2)", "(x - a)*(a + x)"),
+        ("Faktoriser(a^2 - x^2)", "(a - x)*(a + x)"),
+        ("Faktoriser(x^3 - a^3)", "(x - a)*(a^2 + a*x + x^2)"),
+        ("Faktoriser(b*x - a*x)", "x*(b - a)"),
+        ("Faktoriser(-(x + a)^2)", "-(a + x)^2"),
+        ("Numerisk(x^(4/3))", "x^(4/3)"),
+        ("Numerisk(e^(x/3))", "e^(x/3)"),
+    ]);
+}
+
 #[test]
 fn numeric_mode() {
     let cases = [

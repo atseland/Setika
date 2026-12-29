@@ -152,7 +152,13 @@ fn outside(expr: &Expr) -> Option<&Expr> {
     let finite =
         expr.children().into_iter().all(|c| eval_f64(c, &EmptyEnv).is_ok_and(f64::is_finite));
     let nan = |e: &Expr| eval_f64(e, &EmptyEnv).is_ok_and(f64::is_nan);
-    (finite && nan(expr) && nan(&exact_arguments(expr))).then_some(expr)
+    // Heltallsfunksjonene har ingen verdi med flyttall over 2^53, men motoren regner dem eksakt
+    // (`gcd(10^18, 6)`).
+    let counted = || {
+        matches!(expr, Expr::Call { name, .. } if setika_expr::combinatorics::is_whole(name))
+            && setika_cas::simplify(expr).is_ok_and(|e| rational(&e))
+    };
+    (finite && nan(expr) && nan(&exact_arguments(expr)) && !counted()).then_some(expr)
 }
 
 /// Uttrykket med argumentene regnet eksakt, så en avrundingsrest ikke gir et brudd: `-sin(π)` er

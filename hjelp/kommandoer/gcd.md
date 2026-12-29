@@ -4,7 +4,7 @@ kommando: gcd
 
 ## Svaret
 
-Gir største felles divisor av hele tall: `gcd(84, 36)` gir $12$. Flere enn to tall går også.
+Gir største felles divisor av hele tall: `gcd(84, 36)` gir $12$. Flere enn to tall går også, og en liste av tall.
 
 ## Begrensninger
 

@@ -294,8 +294,8 @@ fn a_seam_is_an_inflection_or_terrace_point_in_the_row_and_the_graph() {
         (
             "f(x) := x^2, x < 0; -x^2, 0 <= x < 2; (x - 4)^2 - 8, x >= 2",
             "Vendepunkt(f)",
-            // Motoren søkte etter vendepunktene, så punktene står med ≈ og svarlinja blir (D380).
-            "{(0, 0), (2, -4)} | A ≈ (0, 0) | B ≈ (2, -4)",
+            // Ingen av bitene har vendepunkter inni, og det er vist, så skjøtene er hele svaret.
+            "A = (0, 0) | B = (2, -4)",
         ),
         ("f(x) := x^2, x < 1; 2x - 1, x >= 1", "Vendepunkt(f)", "{}"),
         ("f(x) := x^2, x < 0; 1 - x^2, x >= 0", "Vendepunkt(f)", "{}"),

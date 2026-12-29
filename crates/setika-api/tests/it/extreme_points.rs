@@ -322,8 +322,7 @@ fn max_of_a_missing_function_inside_an_expression_gives_unknown_name() {
 
 /// #165: `Maks` og `Min` av en funksjon skrevet med `Hvis` og flere vilkår der hver bit har to
 /// ender, som den samme forskriften med semikolon. En ende som ikke er med, gir ingen verdi der
-/// (`fn.notAttained`). Overlapper vilkårene, gjelder det første som er sant, og svaret er feilen
-/// som før.
+/// (`fn.notAttained`). Overlapper vilkårene, gjelder det første som er sant.
 #[test]
 fn max_and_min_of_if_with_two_sided_pieces() {
     let m = "m(x) := Hvis(0 <= x <= 1, x, 1 < x <= 2, 2 - x)";
@@ -331,7 +330,8 @@ fn max_and_min_of_if_with_two_sided_pieces() {
         ([m, "Maks(m)"], "1"),
         ([m, "Min(m)"], "0"),
         ([m, "Maks(m(x))"], "1"),
-        ([m, "Nullpunkt(m)"], "x = 0 ∨ x = 2"),
+        // Som med semikolon: et navngitt punkt per nullpunkt (det første er `A`).
+        ([m, "Nullpunkt(m)"], "A = (0, 0)"),
         ([m, "m(1.5)"], "0.5"),
         (["m(x) := Hvis(0 <= x < 1, x, 1 < x <= 2, 2 - x)", "Maks(m)"], "ERR fn.notAttained"),
         (["m(x) := Hvis(0 <= x < 1, x, 1 < x <= 2, 2 - x)", "Min(m)"], "0"),
@@ -340,7 +340,7 @@ fn max_and_min_of_if_with_two_sided_pieces() {
         (["m(x) := Hvis(0 <= x <= 1, x)", "Min(m)"], "0"),
         (["m(x) := Hvis(0 <= x <= 1, x, 2 - x)", "Maks(m)"], "ERR fn.maxUnbounded"),
         (["m(x) := Hvis(0 <= x <= 1, x, 2 - x)", "m(-1)"], "3"),
-        (["m(x) := Hvis(0 <= x <= 1, x, 0.5 < x <= 2, 2 - x)", "Maks(m)"], "ERR fn.extremeUnknown"),
+        (["m(x) := Hvis(0 <= x <= 1, x, 0.5 < x <= 2, 2 - x)", "Maks(m)"], "1"),
     ] {
         assert_eq!(run_rows(&rows), expected, "{rows:?}");
     }
@@ -682,12 +682,13 @@ fn kinks_and_seams_are_decided_exactly() {
     // Knekken er bare kjent tilnærmet. Stigningen der er 0, 10^-6 eller umulig å avgjøre.
     for (f, expected) in [
         ("(x^3-x-1)*abs(x^3-x-1), 1 <= x <= 2", "A ≈ (1.324717957, 0)"),
-        ("(x^3-x-1)*abs(x^3-x-1)+x/1000000, 1 <= x <= 2", "{}"),
+        // Den deriverte er aldri 0, men det er ikke vist: en feil, ikke «ingen punkter» (D18).
+        ("(x^3-x-1)*abs(x^3-x-1)+x/1000000, 1 <= x <= 2", "ERR cas.noPointsFound"),
         ("(x^3-x-1)*abs((x^3-x-1)*(x-3)), 1 <= x <= 2", "ERR cas.terraceUndecided"),
         ("(e^x+x)*abs(e^x+x), -2 <= x <= 2", "A ≈ (-0.5671432904, 0)"),
-        ("(e^x+x)*abs(e^x+x)+x/1000000, -2 <= x <= 2", "{}"),
+        ("(e^x+x)*abs(e^x+x)+x/1000000, -2 <= x <= 2", "ERR cas.noPointsFound"),
         ("sin(x)*abs(sin(x)), 1 <= x <= 4", "A = (π, 0)"),
-        ("sin(x)*abs(sin(x))+x/1000000, 1 <= x <= 4", "{}"),
+        ("sin(x)*abs(sin(x))+x/1000000, 1 <= x <= 4", "ERR cas.noPointsFound"),
         ("(x-2)*abs(x-2)", "A = (2, 0)"),
         ("x^2*abs(x)", "{}"),
     ] {
