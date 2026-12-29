@@ -45,7 +45,10 @@ test("Stopp starter Python på nytt, og neste kjøring virker", async () => {
   assert.match(await app.output().innerText(), /merke None/);
 });
 
-test("en evig løkke med print() lar siden svare, og Stopp virker", async () => {
+// Låser siden seg, svarer den aldri; tidsgrensen gjør det til en feil.
+test("en evig løkke med print() lar siden svare, og Stopp virker", {
+  timeout: 60_000,
+}, async () => {
   await app.setCode('i = 0\nwhile True:\n    i += 1\n    print("x", i)');
   await app.run();
   await app.output().getByText("Eldre utskrift er fjernet.").waitFor();
