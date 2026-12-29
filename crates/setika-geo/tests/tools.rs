@@ -107,6 +107,59 @@ fn intersect_tool() {
     assert_point(&c, both[1], 4.0, -3.0);
 }
 
+fn write(c: &mut Construction, text: &str) -> Vec<ObjectId> {
+    let expr = c.parse(text).unwrap_or_else(|e| panic!("{text}: {e}"));
+    c.input(expr).unwrap_or_else(|e| panic!("{text}: {e}"))
+}
+
+/// To klikk på en graf og en annen kurve gir det samme som `A = Skjæring(f, k)` for hånd, også
+/// punkter utenfor utsnittet. Ett klikk i krysset gir det ene punktet.
+#[test]
+fn intersect_tool_finds_every_crossing_of_a_graph() {
+    for (curve, other, count) in [
+        ("x^2 - 4", "k(x) = x + 2", 2),
+        ("x^2 - 4", "k: y = x + 2", 2),
+        ("x^2 - 4", "k = Stråle((-3, -1), (0, 2))", 2),
+        ("x^2 - 4", "k = Linjestykke((-3, -1), (0, 2))", 1),
+        ("x^2 - 4", "k = Sirkel((0, 0), 4)", 3),
+        ("x^2 - 4", "k: x^2/9 + y^2/16 = 1", 3),
+        ("x^3 - x", "k(x) = 0", 3),
+        // (0, 0) og (20, 400), i utsnittet −10 til 10.
+        ("x^2", "k(x) = 20x", 2),
+    ] {
+        for swap in [false, true] {
+            let mut c = Construction::new();
+            write(&mut c, &format!("f(x) = {curve}"));
+            write(&mut c, other);
+            let before = c.len();
+            let find =
+                |c: &Construction, name: &str| c.objects().find(|o| o.name == name).expect(name).id;
+            let (f, k) = (find(&c, "f"), find(&c, "k"));
+            let (first, second) = if swap { (k, f) } else { (f, k) };
+            let mut s = ToolSession::new(Tool::Intersect);
+            s.set_view(-10.0, 10.0);
+            assert_eq!(s.click(&mut c, Click::on(first, 0.0, 0.0)).unwrap(), ToolOutcome::Pending);
+            let made = created(s.click(&mut c, Click::on(second, 0.0, 0.0)));
+            assert_eq!(made.len(), count, "{curve} og {other}");
+            assert_eq!(kinds(&c, &made), vec![ObjectKind::Point; count]);
+            let places = |c: &Construction, ids: &[ObjectId]| -> Vec<String> {
+                ids.iter().map(|id| format!("{:?}", c.get(*id).unwrap().value)).collect()
+            };
+            let tool = places(&c, &made);
+            assert!(c.undo());
+            assert_eq!(c.len(), before);
+            let hand = write(&mut c, "P = Skjæring(f, k)");
+            assert_eq!(tool, places(&c, &hand), "{curve} og {other}");
+        }
+    }
+    let mut c = Construction::new();
+    write(&mut c, "f(x) = x^2 - 4");
+    write(&mut c, "g(x) = x + 2");
+    let one = run(&mut c, Tool::Intersect, &[(3.0, 5.0)]);
+    assert_eq!(one.len(), 1);
+    assert_point(&c, one[0], 3.0, 5.0);
+}
+
 #[test]
 fn polygon_closes_on_first_point() {
     let mut c = Construction::new();

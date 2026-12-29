@@ -253,28 +253,15 @@ impl Construction {
             _ => None,
         };
         let intent = self.classify(expr)?;
-        // Like grafer sies fra om før det søkes: et numerisk søk kan finne «skjæringer» i
-        // avrundingsstøyen (L3-C-3). Prøvepunktene alene avgjør ikke (`x` og `x + 10^-15·x` er
-        // like i alle), så hele grafen må være bevist lik, med samme definisjonsmengde
-        // (runde 1 og 2, [`graph::coincide`]).
-        if let Intent::Graph(GraphKind::Intersections, ids) = &intent
-            && let [a, b] = ids.as_slice()
-            && self.same_graph(*a, *b)
-            && graph::coincide(&self.state, *a, *b)
-        {
-            return Err(GeoError::InvalidDefinition(msg!("geo.sameGraphs")));
-        }
         let created = match intent {
             // Handlingene er utført før.
             Intent::Value | Intent::Action => return Ok(None),
             Intent::Graph(kind, ids) if name.is_none() => self.graph_command(kind, &ids)?,
             // Et skrevet navn skal brukes, også når punktet finnes fra før.
             Intent::Graph(kind, ids) => {
-                let (from, to) = WHOLE_LINE;
-                let mut found = graph::definitions(&self.state, kind, &ids, from, to);
-                found.truncate(MAX_SUGGESTED);
+                let found = self.graph_solutions(kind, &ids)?;
                 if found.is_empty() {
-                    return Err(self.nothing_in_range(kind, &ids).unwrap_or_else(no_points));
+                    return Err(no_points());
                 }
                 self.input_definitions(name, found)?
             }
@@ -290,11 +277,47 @@ impl Construction {
         Ok(Some(created))
     }
 
+    /// Alle løsningene av en grafkommando uten nummer og intervall (`A := Skjæring(f, g)`), også når
+    /// den skrives om eller lages med verktøyet. Tom når det er vist at ingen finnes; kunne grafen
+    /// bare søkes numerisk, er det en feil.
+    pub(crate) fn graph_solutions(
+        &self,
+        kind: GraphKind,
+        ids: &[ObjectId],
+    ) -> Result<Vec<Definition>, GeoError> {
+        self.reject_same_graphs(kind, ids)?;
+        let (from, to) = WHOLE_LINE;
+        let mut found = graph::definitions(&self.state, kind, ids, from, to);
+        found.truncate(MAX_SUGGESTED);
+        if found.is_empty()
+            && let Some(e) = self.nothing_in_range(kind, ids)
+        {
+            return Err(e);
+        }
+        Ok(found)
+    }
+
+    /// Like grafer sies fra om før det søkes: et numerisk søk kan finne «skjæringer» i
+    /// avrundingsstøyen (L3-C-3). Prøvepunktene alene avgjør ikke (`x` og `x + 10^-15·x` er like i
+    /// alle), så hele grafen må være bevist lik, med samme definisjonsmengde (runde 1 og 2,
+    /// [`graph::coincide`]).
+    fn reject_same_graphs(&self, kind: GraphKind, ids: &[ObjectId]) -> Result<(), GeoError> {
+        match (kind, ids) {
+            (GraphKind::Intersections, &[a, b])
+                if self.same_graph(a, b) && graph::coincide(&self.state, a, b) =>
+            {
+                Err(GeoError::InvalidDefinition(msg!("geo.sameGraphs")))
+            }
+            _ => Ok(()),
+        }
+    }
+
     fn graph_command(
         &mut self,
         kind: GraphKind,
         ids: &[ObjectId],
     ) -> Result<Vec<ObjectId>, GeoError> {
+        self.reject_same_graphs(kind, ids)?;
         let (from, to) = WHOLE_LINE;
         let created = match self.graph_search(kind, ids) {
             Some((a, b, search)) => self.graph_points(a, b, search, from, to)?,

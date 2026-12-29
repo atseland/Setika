@@ -370,7 +370,7 @@ mod tests {
         // følger avhengighetene.
         let c = input(&mut s, "C = (1, 1)");
         let newer = s.construction().parse("Midtpunkt(A, C)").unwrap();
-        s.surface.construction.edit_input(setika_geo::ObjectId(m), newer).unwrap();
+        s.surface.construction.edit_input(ObjectId(m), newer).unwrap();
         let found = s.protocol();
         let order: Vec<u64> = found.steps.iter().map(|x| x.id).collect();
         assert_eq!(order, [a, b, g, c, m]);

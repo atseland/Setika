@@ -15,7 +15,7 @@ pub(crate) const DEFAULT_VIEW: (f64, f64) = (-50.0, 50.0);
 
 /// Det verktøyene i planet bestemmer ut over [`Rules`]; klikkgangen deles.
 pub trait PlaneRules: Rules<Pick = Pick, At = Point2> {
-    /// `x`-intervallet skjæringer med grafer søkes i, normalt det synlige utsnittet.
+    /// `x`-intervallet et klikk i krysset mellom to grafer søker i, normalt det synlige utsnittet.
     fn view(&self) -> (f64, f64);
 
     fn set_view(&mut self, view: (f64, f64));
@@ -136,7 +136,7 @@ impl Rules for Builtin {
         clicks: &Clicks<Pick>,
         at: Point2,
     ) -> Result<Vec<ObjectId>, GeoError> {
-        build::build(c, self.tool, &clicks.picks, clicks.value.as_ref(), at, self.view)
+        build::build(c, self.tool, &clicks.picks, clicks.value.as_ref(), at)
     }
 }
 

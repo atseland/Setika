@@ -29,7 +29,9 @@ A = (1, 2)
 Lager skjæringspunktene mellom to objekter.
 
 1. Velg **Skjæringspunkt**.
-2. Klikk i krysset mellom to kurver. Eller klikk på den ene kurven og så på den andre. For linjer og sirkler lages da alle skjæringspunktene. For grafer og kjeglesnitt lages punktene et numerisk søk finner i utsnittet, og det kan finnes flere utenfor.
+2. Klikk på den ene kurven og så på den andre. Da lages alle skjæringspunktene, også de utenfor utsnittet. Eller klikk i krysset mellom to kurver, så lages bare det punktet.
+
+Kan skjæringspunktene mellom to grafer bare finnes ved et numerisk søk, leter Setika i utsnittet, og raden sier at det kan finnes flere.
 
 Raden i CAS bruker kommandoen Skjæring:
 

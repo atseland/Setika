@@ -2,6 +2,7 @@
 //! (`rename_rows`) og å ta imot nye objekter som rader (`adopt`).
 
 use super::figure_answer::written;
+use super::give_rows::typed_intersection;
 use super::groups::side_of;
 use super::references::{PLACEHOLDER, placeholders, rewrite};
 use super::row::Row;
@@ -492,13 +493,19 @@ fn eval_number(expr: &Expr) -> Option<f64> {
     setika_expr::eval_f64(expr, &setika_expr::EmptyEnv).ok()
 }
 
-/// Det `input` lager når det skrives inn, utenom objektet selv: typen og verdien til hvert av de
-/// andre objektene. Prøves og rulles tilbake; ingenting endres.
-fn made_by_text(c: &mut Construction, input: &str) -> Vec<(ObjectKind, String)> {
+/// Det raden `input` til objektet `id` lager når den skrives inn, utenom objektet selv: typen og
+/// verdien til hvert av de andre objektene. Prøves og rulles tilbake; ingenting endres.
+fn made_by_text(c: &mut Construction, id: ObjectId, input: &str) -> Vec<(ObjectKind, String)> {
     // Konstruksjonen leser navn som `t'` som navn, ikke som en derivert.
     let Ok(expr) = c.parse(input) else { return Vec::new() };
-    // Uten navnet, som det objektet har fra før.
-    let value = expr.assigned_value().cloned().unwrap_or(expr);
+    // Navnet har objektet fra før. Med et ledig navn lager teksten alle løsningene på nytt; uten
+    // navn lager `Skjæring(f, g)` bare dem som mangler (E157).
+    let value = match (expr, c.get(id).map(|o| o.kind)) {
+        (Expr::Assign { params: None, pieces, .. }, Some(kind)) => {
+            Expr::Assign { name: c.free_name(kind, &BTreeSet::new()), params: None, pieces }
+        }
+        (expr, _) => expr.assigned_value().cloned().unwrap_or(expr),
+    };
     let mut made = Vec::new();
     let before: BTreeSet<ObjectId> = c.objects().map(|o| o.id).collect();
     let _ = c.transaction(|c| {
@@ -566,22 +573,33 @@ fn inline_parts(
     c.edit_input(main, inlined)
 }
 
-/// Verktøyet ga flere løsninger av samme kall (`Skjæring(c, f, 1)` og `Skjæring(c, f, 2)`): raden
-/// skrives uten indeksen (`E := Skjæring(c, f)`), så den lager og eier begge (M3). `None` når
-/// `main` er alene om kallet.
-fn all_solutions_row(c: &Construction, main: ObjectId, created: &[ObjectId]) -> Option<String> {
-    let name = c.get(main)?.name.clone();
+/// Verktøyet ga alle løsningene av et kall (`Skjæring(c, f, 1)` og `Skjæring(c, f, 2)`): raden
+/// skrives uten indeksen (`E := Skjæring(c, f)`), så den lager og eier alle (M3). Også når et søk
+/// på hele grafen fant bare én. `None` når `main` er én av flere løsninger teksten ville gitt.
+fn all_solutions_row(c: &mut Construction, main: ObjectId, created: &[ObjectId]) -> Option<String> {
+    let object = c.get(main)?;
+    let (name, kind) = (object.name.clone(), object.kind);
     let expr = c.definition_expr(main).ok()?;
     let Expr::Call { name: command, args } = value_of(&expr, &name)? else { return None };
     let (Expr::Number(_), rest) = args.split_last()? else { return None };
-    let sibling = created.iter().filter(|id| **id != main).any(|id| {
-        let Some(object) = c.get(*id) else { return false };
-        let Ok(other) = c.definition_expr(*id) else { return false };
+    let solutions = 1 + created.iter().filter(|id| **id != main).filter(|id| {
+        let Some(object) = c.get(**id) else { return false };
+        let Ok(other) = c.definition_expr(**id) else { return false };
         matches!(value_of(&other, &object.name),
             Some(Expr::Call { name: n, args: a })
                 if n == command && matches!(a.split_last(), Some((Expr::Number(_), r)) if r == rest))
-    });
-    sibling.then(|| row_input(&name, None, &Expr::call(command.clone(), rest.to_vec())))
+    }).count();
+    // Skjæringen med en graf lagres som `GrafSkjæring`; eleven skriver `Skjæring`. Står fra og til
+    // etter nummeret, er punktet det ene eleven klikket på.
+    let typed = typed_intersection(command).filter(|_| rest.len() == 2);
+    if solutions == 1 && typed.is_none() {
+        return None;
+    }
+    let call = Expr::call(typed.unwrap_or(command), rest.to_vec());
+    let text = row_input(&name, None, &call);
+    let made = made_by_text(c, main, &text).into_iter().filter(|(k, _)| *k == kind).count();
+    // Faller to løsninger sammen (en tangent), lager teksten bare den ene.
+    (made < solutions).then_some(text)
 }
 
 pub(crate) fn adopt(
@@ -640,7 +658,7 @@ pub(crate) fn adopt(
     // Raden skal lage det samme som teksten: det verktøyet laget i tillegg, står bare når teksten
     // også lager det (sidene i en mangekant, hjørnene til en regulær mangekant og et bilde).
     // Med `keep_all` (et eget verktøy) står resten også, og får egne rader etterpå.
-    let mut also = made_by_text(c, &input);
+    let mut also = made_by_text(c, main, &input);
     let mut kept = Vec::new();
     for &id in created {
         let Some(object) = c.get(id) else { continue };

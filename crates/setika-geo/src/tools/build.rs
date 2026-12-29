@@ -5,7 +5,8 @@ use setika_expr::commands::{self, CasOp, MeasureOp, Op, TextOp, VectorOp};
 use setika_expr::msg;
 
 use super::Tool;
-use super::resolve::{Choice, Pick, intersections_between};
+use super::resolve::{Choice, Pick, curve_crossings};
+use crate::command::Kind as GraphKind;
 use crate::compute::{bind_point, project_on, total};
 use crate::construction::literal;
 use crate::picks::Picks;
@@ -13,15 +14,13 @@ use crate::{
     Construction, Definition, GeoError, ObjectId, ObjectKind, Point2, ShapeDef, SliderSpec,
 };
 
-/// Opprett det `tool` lager av valgene. `at` er der det siste klikket var, `view` `x`-intervallet
-/// grafer søkes i.
+/// Opprett det `tool` lager av valgene. `at` er der det siste klikket var.
 pub(super) fn build(
     c: &mut Construction,
     tool: Tool,
     picks: &Picks<Pick>,
     value: Option<&Expr>,
     at: Point2,
-    view: (f64, f64),
 ) -> Result<Vec<ObjectId>, GeoError> {
     use Definition as D;
     use Tool as T;
@@ -47,7 +46,7 @@ pub(super) fn build(
             Vec::new()
         }
         (T::PointOnObject, [carrier]) => vec![point_on(c, *carrier, at)?],
-        (T::Intersect, [a, b]) => intersection_points(c, [*a, *b], &kinds, view)?,
+        (T::Intersect, [a, b]) => intersection_points(c, [*a, *b], &kinds)?,
         (T::Midpoint, [object]) => vec![D::Center { object: *object }],
         (T::Midpoint, [a, b]) => vec![D::Midpoint { a: *a, b: *b }],
         (T::Line, [a, b]) => vec![D::LineThrough { a: *a, b: *b }],
@@ -263,23 +262,23 @@ fn slider(c: &mut Construction, value: Option<&Expr>, at: Point2) -> Result<Obje
     c.add_slider(None, initial, spec)
 }
 
-/// Skjæringspunktene mellom to objekter. Rette kurver og sirkler gir alle punktene som kan finnes;
-/// med kjeglesnitt og grafer lages bare de som finnes.
+/// Skjæringspunktene mellom to objekter, som `A := Skjæring(a, b)` for hånd. Rette kurver og
+/// sirkler gir alle punktene som kan finnes; med kjeglesnitt og grafer lages bare de som finnes,
+/// også utenfor utsnittet.
 fn intersection_points(
     c: &Construction,
     [a, b]: [ObjectId; 2],
     kinds: &[ObjectKind],
-    view: (f64, f64),
 ) -> Result<Vec<Definition>, GeoError> {
-    if kinds.iter().all(|k| k.is_intersectable()) && !kinds.contains(&ObjectKind::Conic) {
+    let found: Vec<Definition> = if !kinds.iter().all(|k| k.is_intersectable()) {
+        c.graph_solutions(GraphKind::Intersections, &[a, b])?
+    } else if kinds.contains(&ObjectKind::Conic) {
+        curve_crossings(c, a, b).into_iter().map(|(definition, _)| definition).collect()
+    } else {
         let (first, second) = (c.get(a), c.get(b));
         let count = first.zip(second).map_or(0, |(f, s)| total(&f.value, f.kind, &s.value, s.kind));
         return Ok((0..count).map(|index| Definition::Intersection { a, b, index }).collect());
-    }
-    let found: Vec<Definition> = intersections_between(c, a, b, view)
-        .into_iter()
-        .map(|(definition, _)| definition)
-        .collect();
+    };
     if found.is_empty() {
         return Err(GeoError::InvalidDefinition(msg!("geo.noIntersectionPoints")));
     }

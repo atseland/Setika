@@ -2,8 +2,6 @@
 
 use super::shape::{is_curve, polygon_sides};
 use super::{Intent, Sliders, no_points, several_solutions, undefined_unless_created};
-use crate::graph;
-use crate::search::WHOLE_LINE;
 use crate::style::PALETTE;
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind};
 use setika_expr::Expr;
@@ -46,14 +44,7 @@ impl Construction {
             let found = match c.classify(&expr)? {
                 Intent::Value => None,
                 Intent::Commands(definitions) => Some(definitions),
-                Intent::Graph(kind, ids) => {
-                    let (from, to) = WHOLE_LINE;
-                    let found = graph::definitions(&c.state, kind, &ids, from, to);
-                    if found.is_empty() {
-                        return Err(c.nothing_in_range(kind, &ids).unwrap_or_else(no_points));
-                    }
-                    Some(found)
-                }
+                Intent::Graph(kind, ids) => Some(c.graph_solutions(kind, &ids)?),
                 Intent::Split(parts) => return Err(several_solutions(&expr, parts.len())),
                 Intent::Action => {
                     return Err(GeoError::InvalidDefinition(msg!("geo.actionDefinition")));
@@ -110,15 +101,7 @@ impl Construction {
             let ids = if woken.is_empty() { ids } else { &woken };
             let found = match c.classify(&expr)? {
                 Intent::Commands(found) => found,
-                Intent::Graph(kind, graph_ids) => {
-                    let (from, to) = WHOLE_LINE;
-                    let found = graph::definitions(&c.state, kind, &graph_ids, from, to);
-                    // Som i `edit_input`: et søk som bare så utsnittet, beviser ikke «ingen».
-                    if found.is_empty() {
-                        return Err(c.nothing_in_range(kind, &graph_ids).unwrap_or_else(no_points));
-                    }
-                    found
-                }
+                Intent::Graph(kind, graph_ids) => c.graph_solutions(kind, &graph_ids)?,
                 Intent::Split(parts) => return c.edit_solutions(ids, parts),
                 _ => return c.edit_input(first, expr),
             };
