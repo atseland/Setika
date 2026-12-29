@@ -6,7 +6,7 @@
 
 use num_integer::Integer;
 use num_traits::Signed;
-use setika_expr::{BinaryOp, Expr, RelOp, msg};
+use setika_expr::{BinaryOp, Expr, RelOp, UnaryOp, msg};
 
 use crate::condition::Assumptions;
 use crate::convert;
@@ -243,6 +243,8 @@ pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
                 out.extend(found.into_iter().filter(|c| c.argument().depends_on(var)));
             }
         }
+        // `n!` skrives med eget tegn, men er samme funksjon som `factorial(n)`.
+        Expr::Unary { op: UnaryOp::Factorial, expr: u } => add(out, u, Constraint::NonNegative),
         _ => {}
     }
     for c in expr.children() {
@@ -502,7 +504,10 @@ pub(crate) fn function_conditions(name: &str, args: &[Node]) -> Option<Vec<Const
             out.push(Constraint::Positive(u.clone()));
             out.push(Constraint::NonZero(node::sub(b.clone(), node::n(1))));
         }
-        ("sqrt", [u]) => out.push(Constraint::NonNegative(u.clone())),
+        // Fakultet av en ukjent er definert for `u ≥ 0`. Gammafunksjonen, som gir verdiene mellom de
+        // hele tallene, har en gren mellom hvert par av negative hele tall, og `n! = 120` fikk et
+        // svar på hver av dem. Et tall satt rett inn (`(-0.5)!`) regnes fortsatt ut.
+        ("sqrt" | "factorial", [u]) => out.push(Constraint::NonNegative(u.clone())),
         ("nroot", [u, k]) => {
             // `nroot(u, k)` er `u^(1/k)`; den nullte roten finnes ikke.
             if k.as_num().is_none() || k.is_zero() {

@@ -3,7 +3,9 @@
 //! Loddrette asymptoter leses av kandidatene funksjonen er skrevet med: nullpunktene til
 //! nevnere, til grunntall med negativ eksponent og til argumentet i `ln` og `log`. Hver kandidat
 //! kontrolleres med de ensidige grensene (grensemotoren), så en forkortet faktor (`(x² − 1)/(x − 1)`
-//! i `x = 1`) ikke gir en asymptote. Vannrette og skrå asymptoter leses av grensene mot ±∞;
+//! i `x = 1`) ikke gir en asymptote. En kandidat som bare er funnet numerisk (`x³ − x − 1`), er
+//! avrundet og settes i nullpunktet først ([`calculus::settled_at`]); kan den ikke avgjøres, sier
+//! svaret det i stedet for å utelate den. Vannrette og skrå asymptoter leses av grensene mot ±∞;
 //! skrå er `y = m·x + b` med `m = lim f/x` og `b = lim (f − m·x)`.
 //!
 //! En oppgitt definisjonsmengde gjelder: bare siden av en kandidat som ligger i mengden
@@ -14,6 +16,7 @@ use setika_expr::{BinaryOp, Constant, EmptyEnv, Expr, UnaryOp, eval_f64, msg};
 
 use crate::analysis::domain::given_domain;
 use crate::error::{CasError, Result, invalid, unsupported};
+use crate::{budget, calculus, convert};
 
 /// Funksjoner som er uendelig mange ganger uendelig store: asymptotene deres er en familie
 /// (se [`periodic_families`]).
@@ -49,19 +52,35 @@ fn find(f: &Expr, var: &str) -> Result<Expr> {
     let (families, used) =
         if periodic { periodic_families(body, var)? } else { (Vec::new(), Vec::new()) };
     let mut vertical = Vec::new();
-    for candidate in candidates(body, var, range, &used)? {
+    for Candidate { at: candidate, exact } in candidates(body, var, range, &used)? {
         let at = number(&candidate)?;
         let inside = low.is_none_or(|l| at >= l) && high.is_none_or(|h| at <= h);
         let right = inside && high.is_none_or(|h| at < h);
         let left = inside && low.is_none_or(|l| at > l);
         let sides = [(right, true), (left, false)];
-        let mut infinite = false;
+        let (mut infinite, mut undecided) = (false, false);
         for (wanted, above) in sides {
-            if wanted && side_is_infinite(body, var, &candidate, above)? {
-                infinite = true;
+            if !wanted {
+                continue;
+            }
+            if exact {
+                infinite |= side_is_infinite(body, var, &candidate, above)?;
+            } else {
+                match side_is_infinite_nearby(body, var, &candidate, above)? {
+                    Some(found) => infinite |= found,
+                    None => undecided = true,
+                }
             }
         }
+        // Uendelig fra én side er nok. Ellers må begge sidene være avgjort.
+        if undecided && !infinite {
+            return cannot_decide(body, var, at);
+        }
         if infinite && !vertical.iter().any(|(v, _): &(f64, Expr)| (v - at).abs() <= 1e-12) {
+            // Bare en kandidat som blir med i svaret, gjør det tilnærmet.
+            if !exact {
+                budget::mark_approximated();
+            }
             vertical.push((at, candidate));
         }
     }
@@ -129,6 +148,12 @@ fn periodic_part(part: &Expr, var: &str) -> bool {
     mentions_call(part, var, &["sin", "cos"])
 }
 
+/// En mulig loddrett asymptote. `exact` er usant for et nullpunkt funnet numerisk.
+struct Candidate {
+    at: Expr,
+    exact: bool,
+}
+
 /// Stedene funksjonen kan ha en loddrett asymptote: nullpunktene til nevnere, til grunntall med
 /// negativ eksponent og til argumentet i logaritmer, uten de som er like.
 fn candidates(
@@ -136,11 +161,23 @@ fn candidates(
     var: &str,
     range: Option<(f64, f64)>,
     used: &[Expr],
-) -> Result<Vec<Expr>> {
+) -> Result<Vec<Candidate>> {
     let mut parts = Vec::new();
     singular_parts(body, var, &mut parts);
     parts.retain(|p| !used.contains(p));
-    let mut found: Vec<Expr> = Vec::new();
+    let mut found: Vec<Candidate> = Vec::new();
+    // Den samme roten fra to deler står én gang, eksakt om en av dem ga den eksakt.
+    let mut add = |at: Expr, exact: bool| {
+        let Ok(v) = number(&at) else { return };
+        match found.iter_mut().find(|f| {
+            let near = if exact && f.exact { 1e-12 } else { 1e-11 * v.abs().max(1.0) };
+            number(&f.at).is_ok_and(|w| (v - w).abs() <= near)
+        }) {
+            Some(same) if exact && !same.exact => *same = Candidate { at, exact },
+            Some(_) => {}
+            None => found.push(Candidate { at, exact }),
+        }
+    };
     for part in parts {
         // En avgrenset mengde søkes numerisk, også der delen har eksakte nullpunkter: `x = 2` ble
         // `x ≈ 2`, og `sqrt(2)` som flyttall ga ingen pol i det hele tatt (#184). Har delen en
@@ -148,29 +185,19 @@ fn candidates(
         if range.is_some()
             && let Some(exact) = exact_roots(&part, var)
         {
-            for rhs in exact {
-                let v = number(&rhs)?;
-                if !found.iter().any(|f| number(f).is_ok_and(|w| (v - w).abs() <= 1e-12)) {
-                    found.push(rhs);
-                }
-            }
+            exact.into_iter().for_each(|at| add(at, true));
             continue;
         }
-        let equations = match crate::roots(&part, var, range) {
+        let before = budget::peek_approximated();
+        let roots = match crate::roots_found(&part, var, range) {
             Ok(found) => found,
             // Ingen nullpunkter i det oppgitte intervallet: ingen kandidater fra denne delen.
             Err(CasError::Unsupported(m)) if m.code == "cas.noSolutionInInterval" => continue,
             Err(e) => return Err(e),
         };
-        for equation in equations {
-            let Expr::Equation { rhs, .. } = equation else { continue };
-            let new = match number(&rhs) {
-                Ok(v) => !found.iter().any(|f| number(f).is_ok_and(|w| (v - w).abs() <= 1e-12)),
-                Err(_) => false,
-            };
-            if new {
-                found.push(*rhs);
-            }
+        budget::set_approximated(before);
+        for root in roots {
+            add(root.to_expr()?, root.exact);
         }
     }
     Ok(found)
@@ -179,12 +206,11 @@ fn candidates(
 /// Nullpunktene til `part` på hele tallinja som tall, når motoren fant dem eksakt og lista er
 /// komplett (ikke søkt, ikke tilnærmet, ingen familie). Ellers `None`, og merkene er som før.
 fn exact_roots(part: &Expr, var: &str) -> Option<Vec<Expr>> {
-    let (approx, caveat) = (crate::budget::peek_approximated(), crate::budget::peek_caveat());
+    let (approx, caveat) = (budget::peek_approximated(), budget::peek_caveat());
     let roots = crate::roots(part, var, None);
-    let clean =
-        crate::budget::peek_approximated() == approx && !crate::budget::peek_caveat().searched;
-    crate::budget::set_approximated(approx);
-    crate::budget::set_caveat(caveat);
+    let clean = budget::peek_approximated() == approx && !budget::peek_caveat().searched;
+    budget::set_approximated(approx);
+    budget::set_caveat(caveat);
     let roots = roots.ok().filter(|_| clean)?;
     roots
         .into_iter()
@@ -214,9 +240,9 @@ fn periodic_families(body: &Expr, var: &str) -> Result<(Vec<Expr>, Vec<Expr>)> {
         for above in [true, false] {
             // Bare svaret ja/nei brukes, så et numerisk kontrollert grensetall gjør ikke
             // familien tilnærmet.
-            let before = crate::budget::peek_approximated();
+            let before = budget::peek_approximated();
             let limit = crate::limit_side(body, var, at, Some(above));
-            crate::budget::set_approximated(before);
+            budget::set_approximated(before);
             match limit {
                 Ok(value) if is_infinite(&value) => return Ok(true),
                 Ok(_) | Err(CasError::Undefined) => {}
@@ -339,9 +365,9 @@ fn split_periodic(e: &Expr, var: &str, period: &Expr, top: bool, points: &mut Ve
         singular_parts(e, var, &mut parts);
         for part in parts {
             // Hver rot kontrolleres som eksakt under, så et numerisk søk underveis merker ikke svaret.
-            let before = crate::budget::peek_approximated();
+            let before = budget::peek_approximated();
             let found = crate::roots_found(&part, var, None);
-            crate::budget::set_approximated(before);
+            budget::set_approximated(before);
             let Ok(found) = found else { return false };
             for root in found {
                 let Ok(value) = root.to_expr() else { return false };
@@ -504,14 +530,46 @@ fn singular_parts(e: &Expr, var: &str, out: &mut Vec<Expr>) {
 /// og en grense som ikke finnes (svingninger), er ikke en asymptote.
 fn side_is_infinite(body: &Expr, var: &str, point: &Expr, above: bool) -> Result<bool> {
     // Bare ja/nei brukes: et numerisk kontrollert grensetall gjør ikke asymptoten tilnærmet.
-    let before = crate::budget::peek_approximated();
+    let before = budget::peek_approximated();
     let limit = crate::limit_side(body, var, point, Some(above));
-    crate::budget::set_approximated(before);
+    budget::set_approximated(before);
     match limit {
         Ok(value) => Ok(is_infinite(&value)),
+        // «Ikke definert» fra grensemotoren sier ikke at asymptoten mangler.
+        Err(CasError::Undefined) => cannot_decide(body, var, number(point)?),
         Err(e) if outside_domain(&e) => Ok(false),
         Err(e) => Err(e),
     }
+}
+
+/// Som [`side_is_infinite`] når `point` er et nullpunkt funnet numerisk. `None` når det ikke kan
+/// avgjøres, også der grensen ikke finnes: det numeriske søket skiller ikke de to.
+fn side_is_infinite_nearby(
+    body: &Expr,
+    var: &str,
+    point: &Expr,
+    above: bool,
+) -> Result<Option<bool>> {
+    let at = convert::from_expr(point)?;
+    let before = budget::peek_approximated();
+    let limit = calculus::settled_at(&convert::from_expr(body)?, var, &at)
+        .and_then(|f| f.map(|f| calculus::limit_from(&f, var, &at, above)).transpose());
+    budget::set_approximated(before);
+    match limit {
+        Ok(Some((value, _))) => Ok(Some(calculus::is_infinite(&value))),
+        Err(CasError::Unsupported(m)) if m.code == "cas.limitNoDomain" => Ok(Some(false)),
+        Err(CasError::TooLarge) => Err(CasError::TooLarge),
+        Ok(None) | Err(_) => Ok(None),
+    }
+}
+
+/// Feilen når en kandidat ikke kan avgjøres: en asymptote utelates aldri uten beskjed.
+fn cannot_decide<T>(body: &Expr, var: &str, at: f64) -> Result<T> {
+    if let Some(unknown) = body.free_symbols().iter().find(|s| *s != var) {
+        return unsupported(msg!("cas.asymptoteParameters", name = unknown));
+    }
+    let at = setika_expr::format::round_significant(at, 4);
+    unsupported(msg!("cas.asymptoteUndecided", name = var, at = at))
 }
 
 /// Grensemotoren sier at funksjonen ikke finnes der (`ln(x)` mot −∞), eller at grensen ikke finnes.
@@ -527,10 +585,10 @@ fn outside_domain(error: &CasError) -> bool {
 fn line_towards(body: &Expr, var: &str, point: &Expr) -> Result<Option<Expr>> {
     // Et numerisk forsøk på en grense som ikke finnes (`tan(x) + x` mot ∞) gjør ikke resten av
     // svaret tilnærmet; bare en linje som brukes, tar med seg merket.
-    let before = crate::budget::peek_approximated();
+    let before = budget::peek_approximated();
     let line = line_found(body, var, point);
     if !matches!(line, Ok(Some(_))) {
-        crate::budget::set_approximated(before);
+        budget::set_approximated(before);
     }
     line
 }
