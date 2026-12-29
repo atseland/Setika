@@ -2,13 +2,18 @@
 //! én gang for hele tallinja; familien kan så settes inn for de heltallene som gir punkter i
 //! et utsnitt, uten å løse likningen på nytt.
 
-use super::{PointKind, kinks, sides};
+use num_integer::Integer;
+use num_rational::BigRational;
+use num_traits::{One, ToPrimitive};
+use setika_expr::msg;
+
+use super::{PointKind, found, kinks, sides};
 use crate::calculus;
 use crate::constraint::Constraint;
 use crate::convert;
 use crate::error::Result;
 use crate::node::{self, Node};
-use crate::numeric::Fun;
+use crate::numeric::{self, Fun};
 use crate::simplify::simplify;
 use crate::solve::{self, Domain, KLimits, Root, Test};
 
@@ -45,12 +50,14 @@ pub(crate) fn linear_in(x: &Node, param: &str) -> Option<(f64, f64)> {
     (straight && step.abs() > 1e-12).then_some((at[0], step))
 }
 
-fn family(x: &Node, param: &str, f: &Node, var: &str, kind: Option<PointKind>) -> Option<Family> {
-    let (origin, step) = linear_in(x, param)?;
+/// Familien av punkter for den periodiske roten `root`, uten grensene på `k` ([`limited`]).
+fn family(root: &Root, f: &Node, var: &str, kind: Option<PointKind>) -> Option<Family> {
+    let param = root.param.as_ref()?;
+    let (origin, step) = linear_in(&root.value, param)?;
     Some(Family {
-        param: param.to_owned(),
-        x: x.clone(),
-        value: f.subs(var, x),
+        param: param.clone(),
+        x: root.value.clone(),
+        value: f.subs(var, &root.value),
         kind,
         origin,
         step,
@@ -58,28 +65,29 @@ fn family(x: &Node, param: &str, f: &Node, var: &str, kind: Option<PointKind>) -
     })
 }
 
-/// Grensene definisjonsmengden `domain` setter på familien. Medlemmene prøves rundt stedet der
-/// familien krysser en kant av definisjonsmengden.
-fn limit(
-    mut family: Family,
+/// [`family`] med grensene definisjonsmengden `domain` og vilkårene på `root` setter på `k`.
+/// Medlemmene prøves rundt stedet der familien krysser en kant av definisjonsmengden.
+fn limited(
+    root: &Root,
     f: &Node,
     var: &str,
+    kind: Option<PointKind>,
     (domain, strict): (&[Constraint], bool),
 ) -> Option<Family> {
-    if domain.is_empty() {
+    let mut family = family(root, f, var, kind)?;
+    if domain.is_empty() && root.conditions.is_empty() {
         return Some(family);
     }
     let center = solve::boundaries(domain, var)
         .first()
         .map_or(0, |b| ((b - family.origin) / family.step).round() as i64);
-    let mut root = Root::exact(family.x.clone());
-    root.param = Some(family.param.clone());
     let test = Test { conditions: domain, guards: &[], f, var };
-    match solve::family_limits(&root, &test, center) {
+    match solve::family_limits(root, &test, center) {
         Some(limits) => family.limits = limits,
         // Definisjonsmengden gjentar seg (`tan`) eller kan ikke leses som grenser: medlemmer
-        // utenfor er ikke definert, og punktene sjekkes ett for ett når de settes inn.
-        None if strict => return None,
+        // utenfor er ikke definert, og punktene sjekkes ett for ett når de settes inn. Vilkårene på
+        // roten selv kan ikke sjekkes slik.
+        None if strict || !root.conditions.is_empty() => return None,
         None => {}
     }
     Some(family)
@@ -101,15 +109,11 @@ pub(crate) fn zeros(
     }
     let mut found = Found { fixed: Vec::new(), families: Vec::new() };
     for root in roots.list {
-        match root.param.clone() {
-            Some(param) => {
-                let made = family(&root.value, &param, f, var, None)
-                    .and_then(|fam| limit(fam, f, var, (domain, strict)));
-                match made {
-                    Some(family) => found.families.push(family),
-                    None => return Ok(None),
-                }
-            }
+        match root.param {
+            Some(_) => match limited(&root, f, var, None, (domain, strict)) {
+                Some(family) => found.families.push(family),
+                None => return Ok(None),
+            },
             None if domain.iter().all(|c| c.holds(var, &root)) => found.fixed.push(root),
             None => {}
         }
@@ -146,12 +150,12 @@ pub(crate) fn extrema(
     if roots.all || roots.list.is_empty() || roots.list.iter().any(|r| r.param.is_none()) {
         return Ok(None);
     }
-    let mut out = Vec::new();
+    let mut out: Vec<(Root, PointKind)> = Vec::new();
     for root in &roots.list {
         let Some(param) = root.param.clone() else { return Ok(None) };
         let member = |k: i64| root.value.subs(&param, &node::n(k));
         let xs: Vec<Node> = (-1..=6).map(member).collect();
-        let values: Vec<f64> = xs.iter().filter_map(crate::numeric::value).collect();
+        let values: Vec<f64> = xs.iter().filter_map(numeric::value).collect();
         if values.len() != xs.len() {
             return Ok(None);
         }
@@ -166,25 +170,100 @@ pub(crate) fn extrema(
         if kinds.len() < 4 || (0..kinds.len() - 2).any(|i| kinds[i] != kinds[i + 2]) {
             return Ok(None);
         }
-        let split = |r: i64, kind: PointKind| -> Option<Family> {
+        let every_other = |r: i64| -> Root {
             // `x(2j + r)` i parameteren `j`.
-            let value = node::add(vec![node::mul(vec![node::n(2), node::sym(&param)]), node::n(r)]);
-            family(&root.value.subs(&param, &value), &param, &f, var, Some(kind))
+            let index = node::add(vec![node::mul(vec![node::n(2), node::sym(&param)]), node::n(r)]);
+            let mut half = root.clone();
+            half.value = root.value.subs(&param, &index);
+            for c in &mut half.conditions {
+                *c = c.subs(&param, &index);
+            }
+            half
         };
         if kinds[0] == kinds[1] {
-            out.extend(family(&root.value, &param, &f, var, Some(kinds[0])));
+            out.push((root.clone(), kinds[0]));
         } else {
-            out.extend(split(0, kinds[0]));
-            out.extend(split(1, kinds[1]));
+            out.push((every_other(0), kinds[0]));
+            out.push((every_other(1), kinds[1]));
         }
     }
-    out.retain(|family| matches!(family.kind, Some(PointKind::Maximum | PointKind::Minimum)));
-    let mut limited = Vec::new();
-    for family in out {
-        match limit(family, &f, var, (domain, strict)) {
-            Some(family) => limited.push(family),
-            None => return Ok(None),
+    out.retain(|(_, kind)| matches!(kind, PointKind::Maximum | PointKind::Minimum));
+    Ok(out
+        .iter()
+        .map(|(root, kind)| limited(root, &f, var, Some(*kind), (domain, strict)))
+        .collect())
+}
+
+/// Samler vinkelfartene til `f`: stigningen til hver vinkel i `sin`, `cos` og `tan`. `false` når
+/// `var` også står utenfor en slik vinkel, eller vinkelen ikke er lineær.
+fn angular_speeds(f: &Node, var: &str, out: &mut Vec<Node>) -> bool {
+    match f {
+        f if !f.depends_on(var) => true,
+        Node::Func(name, args) if matches!(name.as_str(), "sin" | "cos" | "tan") => {
+            let speed = calculus::differentiate(&args[0], var).and_then(|d| simplify(&d));
+            match speed {
+                Ok(speed) if !speed.has_symbols() => out.push(speed),
+                _ => return false,
+            }
+            true
         }
+        Node::Func(_, args) | Node::Mul(args) | Node::Add(args) => {
+            args.iter().all(|a| angular_speeds(a, var, out))
+        }
+        Node::Pow(base, exponent) => {
+            angular_speeds(base, var, out) && angular_speeds(exponent, var, out)
+        }
+        _ => false,
     }
-    Ok(Some(limited))
+}
+
+/// En felles periode for `parts`, når `var` bare står i vinkler med rasjonale forhold mellom
+/// vinkelfartene (`sin 2x + cos 3x`, ikke `sin x + sin √2x`).
+fn period<'a>(mut parts: impl Iterator<Item = &'a Node>, var: &str) -> Option<f64> {
+    let mut speeds = Vec::new();
+    if !parts.all(|f| angular_speeds(f, var, &mut speeds)) {
+        return None;
+    }
+    let base = speeds.first()?;
+    let mut common = BigRational::one();
+    for speed in &speeds[1..] {
+        let ratio = node::mul(vec![speed.clone(), node::pow(base.clone(), node::n(-1))]);
+        let Node::Num(q) = simplify(&ratio).ok()? else { return None };
+        common = BigRational::new(
+            (common.numer() * q.denom()).gcd(&(q.numer() * common.denom())),
+            common.denom() * q.denom(),
+        );
+    }
+    let speed = numeric::value(base)?.abs() * common.to_f64()?;
+    let period = std::f64::consts::TAU / speed;
+    (period.is_finite() && period > 0.0).then_some(period)
+}
+
+/// Uendelig mange nullpunkter i den deriverte av orden `order` er ikke uendelig mange punkter:
+/// `sin x` har ingen terrassepunkter, og `tan x` har ingen ekstremalpunkter. Gjentar den deriverte
+/// og definisjonsmengden seg, avgjør `search` i én periode om det finnes noen. `answer` er svaret
+/// for hele tallinja, og står når det ikke er en slik feil.
+pub(crate) fn any_in_a_period<T>(
+    answer: Result<Vec<T>>,
+    f: &Node,
+    var: &str,
+    order: u32,
+    domain: &[Constraint],
+    search: impl Fn((f64, f64)) -> Result<Vec<T>>,
+) -> Result<Vec<T>> {
+    if !found::is_open_ended(&answer) {
+        return answer;
+    }
+    let derivative = simplify(f).and_then(|f| calculus::derivative(&f, var, order));
+    let period = derivative.ok().and_then(|d| {
+        period(std::iter::once(&d).chain(domain.iter().map(Constraint::argument)), var)
+    });
+    let Some(period) = period else { return answer };
+    // Punktene ligger gjerne på enkle brøkdeler av perioden, så endene legges utenom dem.
+    let from = -0.123_456_7 * period;
+    match search((from, from + period)) {
+        Ok(points) if points.is_empty() => Ok(points),
+        Ok(_) => crate::error::unsupported(msg!("cas.infinitelyManyPoints")),
+        Err(_) => answer,
+    }
 }

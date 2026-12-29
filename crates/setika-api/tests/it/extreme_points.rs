@@ -390,8 +390,9 @@ fn zeros_over_the_whole_line_are_the_general_solution() {
     );
     assert_eq!(run_rows(&["Toppunkt(sin(x))"]), "(π/2 + k·2π, 1) (k ∈ ℤ)");
     assert_eq!(run_rows(&["Bunnpunkt(sin(x))"]), "(3*π/2 + k·2π, -1) (k ∈ ℤ)");
-    // Terrassepunkter har ingen generell form.
-    assert_eq!(run_rows(&["Terrassepunkt(sin(x))"]), "ERR cas.infinitelyManyPoints");
+    // Terrassepunkter har ingen generell form, men en periode uten noen avgjør at det ikke er noen.
+    assert_eq!(run_rows(&["Terrassepunkt(sin(x))"]), "{}");
+    assert_eq!(run_rows(&["Terrassepunkt(sin(x)^3)"]), "ERR cas.infinitelyManyPoints");
 }
 
 #[test]
@@ -685,7 +686,7 @@ fn kinks_and_seams_are_decided_exactly() {
         ("(x^3-x-1)*abs((x^3-x-1)*(x-3)), 1 <= x <= 2", "ERR cas.terraceUndecided"),
         ("(e^x+x)*abs(e^x+x), -2 <= x <= 2", "A ≈ (-0.5671432904, 0)"),
         ("(e^x+x)*abs(e^x+x)+x/1000000, -2 <= x <= 2", "{}"),
-        ("sin(x)*abs(sin(x)), 1 <= x <= 4", "A ≈ (3.141592654, 0)"),
+        ("sin(x)*abs(sin(x)), 1 <= x <= 4", "A = (π, 0)"),
         ("sin(x)*abs(sin(x))+x/1000000, 1 <= x <= 4", "{}"),
         ("(x-2)*abs(x-2)", "A = (2, 0)"),
         ("x^2*abs(x)", "{}"),

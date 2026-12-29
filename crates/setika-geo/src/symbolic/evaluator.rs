@@ -367,8 +367,18 @@ impl Evaluator<'_> {
             return Ok(value);
         }
         let before = self.restrictions.len();
-        let walked =
-            args.iter().map(|a| self.walk(a, bound, keep, depth)).collect::<Result<Vec<_>, _>>()?;
+        // `Skjæring(f, g)`: figuren bruker selve grafene og holder seg i definisjonsmengdene deres,
+        // så svaret trenger dem ikke.
+        let in_figure = self.lookup.binding(name).is_none()
+            && commands::named(name).any(|r| r.owner() == Owner::Construction);
+        let mut walked = Vec::with_capacity(args.len());
+        for arg in args {
+            let known = self.restrictions.len();
+            walked.push(self.walk(arg, bound, keep, depth)?);
+            if in_figure && matches!(arg, Expr::Symbol(_)) {
+                self.restrictions.truncate(known);
+            }
+        }
         // `max(f(x), x)` med `f` på et intervall: leddene sammenlignes uten mengden, så det er en
         // feil, som for `Maks` (review F1).
         if matches!(name, "max" | "min")

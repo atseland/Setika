@@ -104,7 +104,10 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
     let Some(kind) = command_kind(name) else { return Found::default() };
     let lookup = symbolic::lookup(c);
     let cx = Ctx { c, lookup: &lookup };
-    let Some(query) = query(&cx, kind, args) else { return Found::default() };
+    let Some(mut query) = query(&cx, kind, args) else { return Found::default() };
+    if matches!(kind, Kind::Intersection) {
+        query.domains = args.iter().take(2).filter_map(|a| domain_of(&cx, a)).collect();
+    }
     let decimal = query.equations.iter().any(setika_cas::has_decimal);
     let Solved { branches, searched, periodic, unread } =
         lookup_cached(cache(), &query, c.degrees(), LOOKUP_LIMIT, Instant::now());
@@ -311,9 +314,12 @@ struct Branch {
 /// Likningene i `x` og `y` som skal løses. Ekstremalpunktene har `f'(x) = 0` som andre likning
 /// (vendepunktene `f''(x) = 0`, så tallet er ordenen); den deriveres først i oppslaget, så
 /// derivasjonen også har tidsgrensen og bufferen.
+#[derive(Default)]
 struct Query {
     equations: Vec<Expr>,
     derive: Option<(Expr, u32)>,
+    /// Definisjonsmengdene til grafene i en skjæring, som ulikheter i `x`.
+    domains: Vec<Expr>,
 }
 
 /// Det vi trenger fra konstruksjonen for å lese likninger.
@@ -379,7 +385,7 @@ fn query(cx: &Ctx, kind: Kind, args: &[Expr]) -> Option<Query> {
     match kind {
         Kind::Intersection => Some(Query {
             equations: vec![curve(cx, args.first()?)?, curve(cx, args.get(1)?)?],
-            derive: None,
+            ..Query::default()
         }),
         Kind::Roots | Kind::Extremum | Kind::Inflection | Kind::YIntercept => {
             // Funksjonen som `y = f(x)`; rotene har `y = 0`, ekstremalpunktene `f'(x) = 0` og
@@ -397,20 +403,22 @@ fn query(cx: &Ctx, kind: Kind, args: &[Expr]) -> Option<Query> {
                         function.clone(),
                         Expr::equation(Expr::symbol("y"), Expr::int(0)),
                     ],
-                    derive: None,
+                    ..Query::default()
                 },
                 Kind::YIntercept => Query {
                     equations: vec![
                         function.clone(),
                         Expr::equation(Expr::symbol("x"), Expr::int(0)),
                     ],
-                    derive: None,
+                    ..Query::default()
                 },
-                Kind::Inflection => {
-                    Query { derive: Some(((**body).clone(), 2)), equations: vec![function.clone()] }
-                }
                 _ => {
-                    Query { derive: Some(((**body).clone(), 1)), equations: vec![function.clone()] }
+                    let order = if matches!(kind, Kind::Inflection) { 2 } else { 1 };
+                    Query {
+                        derive: Some(((**body).clone(), order)),
+                        equations: vec![function.clone()],
+                        ..Query::default()
+                    }
                 }
             })
         }
@@ -431,6 +439,19 @@ fn curve(cx: &Ctx, arg: &Expr) -> Option<Expr> {
         }
         (None, _) => written_curve(cx, arg),
     }
+}
+
+/// Definisjonsmengden til funksjonen `arg` står for, som ulikheter i `x`.
+fn domain_of(cx: &Ctx, arg: &Expr) -> Option<Expr> {
+    let Expr::Symbol(name) = arg else { return None };
+    let Expr::Assign { params: Some(params), pieces, .. } =
+        cx.c.definition_expr(cx.c.find(name)?).ok()?
+    else {
+        return None;
+    };
+    let ([param], [piece]) = (params.as_slice(), pieces.as_slice()) else { return None };
+    let domain = read(cx, piece.condition.as_ref()?)?;
+    setika_cas::substitute(&domain, param, &Expr::symbol("x")).ok()
 }
 
 /// Uttrykket slik motoren skal regne det: det som er skrevet i gradmodus leses i grader (motoren
@@ -635,7 +656,7 @@ fn lookup_cached(
     limit: Duration,
     now: Instant,
 ) -> Solved {
-    let key = format!("{degrees}{:?}{:?}", query.equations, query.derive);
+    let key = format!("{degrees}{:?}{:?}{:?}", query.equations, query.derive, query.domains);
     match cache.0.lock().unwrap_or_else(PoisonError::into_inner).get(&key) {
         Some(Entry::Done(branches)) => return branches.clone(),
         Some(Entry::Expired(at)) if now.saturating_duration_since(*at) < RETRY_AFTER => {
@@ -698,13 +719,44 @@ fn run(query: &Query, limit: Duration) -> Result<Solved, Expired> {
             Err(_) => true,
         };
     }
+    // Med en definisjonsmengde med to ender er det endelig mange av dem, og de finnes eksakt.
+    let inside = if periodic { inside_domains(query, limit) } else { None };
+    if let Some(list) = &inside {
+        (searched, periodic) = (list.is_empty(), false);
+    }
     setika_cas::set_caveat(outer);
     solved.map(|Answered { branches, answered, unread }| Solved {
-        branches,
-        unread,
+        unread: unread && inside.is_none(),
         searched: searched || (!answered && graphs_meet(query).is_none()),
         periodic,
+        branches: inside.unwrap_or(branches),
     })
+}
+
+/// Skjæringspunktene mellom to grafer som møtes i en periodisk familie, når definisjonsmengdene
+/// avgrenser den: `sin(x) = cos(x)` med `0 ≤ x ≤ 2π` har to. `None` når lista ikke er endelig og
+/// eksakt.
+fn inside_domains(query: &Query, limit: Duration) -> Option<Vec<Branch>> {
+    let single = graphs_meet(query).filter(|_| !query.domains.is_empty())?;
+    let Expr::Equation { lhs: height, .. } = &single else { return None };
+    let question = Expr::List([vec![single.clone()], query.domains.clone()].concat());
+    setika_cas::set_caveat(setika_cas::Caveat::default());
+    let found =
+        setika_cas::with_time_limit(limit, || setika_cas::solve(&question, &["x".to_owned()]))
+            .ok()?;
+    if setika_cas::caveat().searched {
+        return None;
+    }
+    found
+        .into_iter()
+        .map(|solution| {
+            let Solution::Values { mut values, exact, conditions } = solution else { return None };
+            let (_, x) = values.first()?.clone();
+            let y = setika_cas::substitute(height, "x", &x).ok()?;
+            values.push(("y".to_owned(), y));
+            branch(&Solution::Values { values, exact, conditions })
+        })
+        .collect()
 }
 
 /// `f(x) = g(x)` når spørsmålet er skjæringen mellom grafene `y = f(x)` og `y = g(x)` (også
@@ -883,6 +935,7 @@ mod tests {
         let system = Query {
             equations: vec![Expr::equation(Expr::symbol("y"), body.clone())],
             derive: Some((body, 1)),
+            ..Query::default()
         };
         let found = lookup_cached(&cache, &system, false, Duration::from_secs(5), Instant::now());
         assert_eq!(found.branches.iter().filter(|b| b.exact).count(), 2);
@@ -890,6 +943,6 @@ mod tests {
 
     fn parse_system(text: &str) -> Query {
         let Expr::List(equations) = setika_expr::parse(text).unwrap() else { panic!("{text}") };
-        Query { equations, derive: None }
+        Query { equations, ..Query::default() }
     }
 }

@@ -46,7 +46,7 @@ pub(crate) use assuming::{as_equations, is_inequality, unknown};
 use candidates::*;
 pub(crate) use candidates::{
     KLimits, Test, add_edge_roots, add_factor_roots, boundaries, equation, equation_between,
-    family_limits, has_unreal_constant, in_hole, is_unreal, satisfies,
+    family_limits, has_unreal_constant, in_hole, is_unreal, satisfies, stays_beside,
 };
 use cases::{Level, cases};
 use forms::*;
@@ -258,6 +258,57 @@ impl Root {
     pub(crate) fn member(&self, k: i64) -> Root {
         let Some(p) = &self.param else { return self.clone() };
         Root { value: self.value.subs(p, &node::n(k)), param: None, ..self.clone() }
+    }
+
+    /// Finnes medlem nr. `k`? Vilkårene på heltallsparameteren må holde, og verdien må være et reelt
+    /// tall (`ln(πk)` finnes bare for `k ≥ 1`).
+    pub(crate) fn exists(&self, k: i64) -> bool {
+        let Some(p) = &self.param else { return true };
+        let value = self.value.subs(p, &node::n(k));
+        let index = Root::exact(node::n(k));
+        value != Node::Undefined
+            && !is_unreal(&value)
+            && self
+                .conditions
+                .iter()
+                .filter(|c| c.argument().depends_on(p))
+                .all(|c| c.holds(p, &index))
+    }
+
+    /// Avstanden mellom to medlemmer. `None` uten parameter, og når avstanden ikke er fast.
+    pub(crate) fn step(&self) -> Option<Node> {
+        let p = self.param.as_ref()?;
+        let step = calculus::differentiate(&self.value, p).and_then(|d| simplify(&d)).ok()?;
+        (!step.depends_on(p)).then_some(step)
+    }
+
+    /// Er alle verdiene til `other` medlemmer av denne familien, også med de vilkårene hver har?
+    fn contains(&self, other: &Root) -> bool {
+        let (Some(param), Some(step)) = (&self.param, self.step()) else { return false };
+        let (own, shared): (Vec<_>, Vec<_>) =
+            self.conditions.iter().partition(|c| c.argument().depends_on(param));
+        if !(self.exact && other.exact && shared.iter().all(|c| other.conditions.contains(c))) {
+            return false;
+        }
+        let whole = |distance: Node| {
+            let steps = simplify(&node::div(distance, step.clone())).ok()?;
+            steps.as_num().filter(|r| r.is_integer())?.numer().to_i64()
+        };
+        let Some(first) = whole(node::sub(other.sample(), self.sample())) else { return false };
+        match &other.param {
+            None => self.exists(first),
+            Some(_) => own.is_empty() && other.step().and_then(whole).is_some(),
+        }
+    }
+
+    /// Skriv en familie med negativ avstand (`-π/6 - 2πk`) som `-π/6 + 2πk`: samme tall når `k` løper
+    /// over alle heltallene. Må gjøres før `k` får grenser.
+    fn ascend(&mut self) -> Result<()> {
+        let falls = self.step().and_then(|s| numeric::value(&s)).is_some_and(|s| s < 0.0);
+        if let Some(p) = self.param.as_ref().filter(|_| falls) {
+            self.value = simplify::expand(&self.value.subs(p, &node::neg(node::sym(p))))?;
+        }
+        Ok(())
     }
 
     /// Roten merket for kontroll i den opprinnelige likningen.

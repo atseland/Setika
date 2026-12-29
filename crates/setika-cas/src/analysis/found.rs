@@ -15,7 +15,11 @@ use crate::solve;
 pub(crate) fn is_open_ended<T>(found: &Result<T>) -> bool {
     match found {
         Err(CasError::CannotSolve) => true,
-        Err(CasError::Unsupported(m)) => m.code == msg!("cas.infinitelyManyPoints").code,
+        Err(CasError::Unsupported(m)) => {
+            [msg!("cas.infinitelyManyPoints"), msg!("cas.veryManySolutions")]
+                .iter()
+                .any(|open| m.code == open.code)
+        }
         _ => false,
     }
 }

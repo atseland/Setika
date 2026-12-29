@@ -35,12 +35,13 @@ pub(super) fn run(command: Command, args: &[Expr], mode: Mode, wrong: Wrong) -> 
         Command::Derivative => derivative(first, rest, wrong),
         Command::Integral => integral(first, rest, wrong),
         Command::Substitute => substitute(first, rest, wrong),
-        Command::Roots => crate::solve::with_cubic_form(|| points(command, first, rest, wrong)),
+        Command::Roots => crate::solve::with_cubic_form(|| points(command, first, rest, wrong))
+            .map_err(needs_domain),
         Command::Extremum
         | Command::LocalMaximum
         | Command::LocalMinimum
         | Command::StationaryInflection
-        | Command::Inflection => points(command, first, rest, wrong),
+        | Command::Inflection => points(command, first, rest, wrong).map_err(needs_domain),
         Command::Tangent => tangent(first, rest, wrong),
         Command::Limit => limit(first, rest, wrong),
         Command::Numeric => decimals(first, rest, mode, wrong),
@@ -776,6 +777,16 @@ fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
 /// Et helt tall fra 1: nummeret på et punkt (`Ekstremalpunkt(f, 1)`).
 fn positive_whole(e: &Expr) -> bool {
     eval_f64(e, &EmptyEnv).is_ok_and(|v| v >= 1.0 && v.fract() == 0.0 && v.is_finite())
+}
+
+/// En punktkommando tar definisjonsmengden på funksjonen, ikke et intervall som `Løs`.
+fn needs_domain(e: CasError) -> CasError {
+    match e {
+        CasError::Unsupported(m) if m.code == msg!("cas.veryManySolutions").code => {
+            CasError::Unsupported(msg!("cas.veryManyPoints"))
+        }
+        other => other,
+    }
 }
 
 /// Nullpunkter, topp-, bunn-, terrasse- og vendepunkter.

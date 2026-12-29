@@ -295,8 +295,8 @@ Orkestratorens valg:
     eller `(3, 3)`), gir fra seg navnet: et tall går, og ellers er navnet motorens og viker (D363).
     En rad som teksten alene gjør til en feil (`m(x) := x = 3`), definerer ikke navnet (#48).
     D379: det samme gjelder en definisjon utregningen avviser
-    (`M = (A + C)/2` gir `cas.notPoint`, en `Skjæring` med `fn.domainNotCarried`): raden under kan
-    definere navnet, og punktet både vises og tegnes. Utregningen setter merket `Row::refused`, og
+    (`M = (A + C)/2` gir `cas.notPoint`, `D := f(t)` med en definisjonsmengde på `f` gir
+    `fn.domainNotCarried`): raden under kan definere navnet, og punktet både vises og tegnes. Utregningen setter merket `Row::refused`, og
     teksten, grafikken og radene under leser det (`locals.rs::fails_as_written`). Feilene som
     avviser, står i `memo.rs::REFUSING` (feilene om punkter og definisjonsmengden), og et mål med
     et navn for alle løsningene avvises også uten navn (`Vinkel(T, A, B)`, `memo.rs::SOLUTIONS`), så

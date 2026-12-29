@@ -10,7 +10,6 @@ use std::cmp::Ordering;
 
 use setika_expr::{BinaryOp, BindVar, EmptyEnv, Expr, RelOp, eval_f64};
 
-use crate::calculus;
 use crate::constraint::{self, Constraint};
 use crate::convert;
 use crate::decimal;
@@ -94,30 +93,15 @@ fn found(node: Node, exact: bool) -> Result<Found> {
     Ok(Found { node, value, exact })
 }
 
-/// Medlemmene av en rot (eller en periodisk familie) i det lukkede intervallet.
-fn members(root: &Root, range: &Range) -> Result<Vec<Found>> {
-    let Some(parameter) = &root.param else {
-        if root.value == Node::Undefined || solve::is_unreal(&root.value) {
-            return Ok(Vec::new());
-        }
-        return Ok(match range.closure(&root.value)? {
-            Some(_) => vec![found(root.value.clone(), root.exact)?],
-            None => Vec::new(),
-        });
+/// Heltallene `k` som kan gi et medlem av familien i `range`: alle som gjør det, og noen få til.
+fn indices(root: &Root, parameter: &str, range: &Range) -> Result<Vec<i64>> {
+    let (Some(a), Some(b)) = (numeric::value(&range.low), numeric::value(&range.high)) else {
+        return Err(CasError::CannotSolve);
     };
-    let offset = simplify(&root.value.subs(parameter, &node::n(0)))?;
-    let period = simplify(&calculus::differentiate(&root.value, parameter)?)?;
-    let line =
-        node::add(vec![offset.clone(), node::mul(vec![period.clone(), node::sym(parameter)])]);
-    if period.has_symbols() || !simplify::is_zero(&node::sub(root.value.clone(), line)) {
-        return unsupported(msg!("cas.familyNotCountable"));
-    }
-    let (Some(o), Some(p), Some(a), Some(b)) = (
-        numeric::value(&offset),
-        numeric::value(&period),
-        numeric::value(&range.low),
-        numeric::value(&range.high),
-    ) else {
+    let Some(period) = root.step().filter(|step| !step.has_symbols()) else {
+        return uneven_indices(root, parameter, (a, b));
+    };
+    let (Some(o), Some(p)) = (numeric::value(&root.sample()), numeric::value(&period)) else {
         return Err(CasError::CannotSolve);
     };
     if p == 0.0 || !p.is_finite() {
@@ -129,14 +113,47 @@ fn members(root: &Root, range: &Range) -> Result<Vec<Found>> {
     if !span.is_finite() || span > MAX_POINTS as f64 || first.abs().max(last.abs()) > 1e12 {
         return unsupported(msg!("cas.manySolutionsInInterval"));
     }
+    Ok((first as i64..=last as i64).collect())
+}
+
+/// [`indices`] for en familie uten fast avstand (`√(π/6 + 2πk)`, `ln(πk)`): alle `|k| ≤ MAX_POINTS`
+/// prøves. Kan det finnes medlemmer lenger ute (`1/(πk)` mot 0), meldes det.
+fn uneven_indices(root: &Root, parameter: &str, (a, b): (f64, f64)) -> Result<Vec<i64>> {
+    let slack = 1e-6 * (1.0 + a.abs().max(b.abs()));
+    let (a, b) = (a - slack, b + slack);
+    let far = MAX_POINTS as f64;
+    let fun = numeric::Fun::new(&root.value, parameter).ok().filter(|x| {
+        [far, -far].into_iter().all(|from| {
+            let edge = if x.at(from) > b { b } else { a };
+            !root.exists(from as i64) || solve::stays_beside(x, from, edge)
+        })
+    });
+    let Some(x) = fun else { return unsupported(msg!("cas.familyNotCountable")) };
+    let inside = |k: &i64| (a..=b).contains(&x.at(*k as f64));
+    if inside(&MAX_POINTS) || inside(&-MAX_POINTS) {
+        return unsupported(msg!("cas.manySolutionsInInterval"));
+    }
+    Ok((-MAX_POINTS..=MAX_POINTS).filter(inside).collect())
+}
+
+/// Medlemmene av en rot (eller en periodisk familie) i det lukkede intervallet.
+fn members(root: &Root, range: &Range) -> Result<Vec<Found>> {
+    let Some(parameter) = &root.param else {
+        if root.value == Node::Undefined || solve::is_unreal(&root.value) {
+            return Ok(Vec::new());
+        }
+        return Ok(match range.closure(&root.value)? {
+            Some(_) => vec![found(root.value.clone(), root.exact)?],
+            None => Vec::new(),
+        });
+    };
     let mut out = Vec::new();
-    for k in first as i64..=last as i64 {
+    for k in indices(root, parameter, range)? {
         if crate::budget::charge(100) {
             return Err(CasError::TooLarge);
         }
         // Grensene på parameteren (`k ≠ 0` fra en nevner) holder noen medlemmer utenfor.
-        let member = Root::exact(node::n(k));
-        if !root.conditions.iter().all(|c| c.holds(parameter, &member)) {
+        if !root.exists(k) {
             continue;
         }
         let v = simplify(&root.value.subs(parameter, &node::n(k)))?;
@@ -374,6 +391,48 @@ fn add_point(points: &mut Vec<Point>, f: Found, equal: Option<usize>) -> Result<
     Ok(())
 }
 
+/// Løsningene et numerisk søk finner i intervallet, for en likning uten eksakt svar
+/// (`e^(-x/10)·sin(x) = 1/5`). Fortegnet mellom dem prøves etterpå ([`between`]).
+fn searched(equation: &Expr, var: &str, range: &Range) -> Result<Vec<Found>> {
+    let (Some(a), Some(b)) = (numeric::value(&range.low), numeric::value(&range.high)) else {
+        return Err(CasError::CannotSolve);
+    };
+    crate::budget::mark_searched();
+    let list = match solve::numeric_roots(equation, var, Some((a, b))) {
+        Ok(list) => list,
+        Err(CasError::Unsupported(m)) if &*m.code == "cas.noSolutionInInterval" => Vec::new(),
+        Err(e) => return Err(e),
+    };
+    let difference = convert::difference(equation)?;
+    let mut out = Vec::new();
+    for s in list {
+        let Solution::Values { values, exact, .. } = s else { continue };
+        for (_, value) in values {
+            let root = found(convert::from_expr(&value)?, exact)?;
+            // En rot i enden av intervallet er enden selv når den er en løsning.
+            let end = [(&range.low, a), (&range.high, b)].into_iter().find(|(end, at)| {
+                (root.value - at).abs() <= 1e-9 * (1.0 + at.abs())
+                    && simplify(&difference.subs(var, end)).is_ok_and(|d| d.is_zero())
+            });
+            out.push(match end {
+                Some((end, _)) => found(end.clone(), true)?,
+                None => root,
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// En ende av et svar, tilnærmet når den er funnet ved søk.
+fn end_expr(f: &Found) -> Result<Expr> {
+    let e = convert::to_expr(&f.node)?;
+    if f.exact {
+        return Ok(e);
+    }
+    crate::budget::mark_approximated();
+    decimal::approximate(&e, 12)
+}
+
 fn inequality_on(expr: &Expr, var: &str, range: &Range) -> Result<Vec<Solution>> {
     if has_jumps(expr) {
         return unsupported(msg!("cas.stepInequality"));
@@ -388,12 +447,14 @@ fn inequality_on(expr: &Expr, var: &str, range: &Range) -> Result<Vec<Solution>>
     add_point(&mut points, found(range.high.clone(), true)?, None)?;
     for (i, r) in relations.iter_mut().enumerate() {
         let equation = Expr::equation(r.lhs.clone(), r.rhs.clone());
-        match zeros_in(&equation, var, range)? {
+        let zeros = match zeros_in(&equation, var, range) {
+            Ok(Some((_, true))) => Some(searched(&equation, var, range)?),
+            Err(e) if retry_between(&e) => Some(searched(&equation, var, range)?),
+            exact => exact?.map(|(list, _)| list),
+        };
+        match zeros {
             None => r.identical = true,
-            Some((list, approximate)) => {
-                if approximate {
-                    return unsupported(msg!("cas.needExactRoots"));
-                }
+            Some(list) => {
                 for f in list {
                     add_point(&mut points, f, Some(i))?;
                 }
@@ -471,8 +532,8 @@ fn inequality_on(expr: &Expr, var: &str, range: &Range) -> Result<Vec<Solution>>
         let low = &points[start / 2].at;
         let high = &points[end.div_ceil(2)].at;
         let interval = Expr::Interval {
-            start: Box::new(convert::to_expr(&low.node)?),
-            end: Box::new(convert::to_expr(&high.node)?),
+            start: Box::new(end_expr(low)?),
+            end: Box::new(end_expr(high)?),
             start_closed: start % 2 == 0,
             end_closed: end % 2 == 0,
         };

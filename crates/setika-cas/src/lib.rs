@@ -564,15 +564,16 @@ pub fn stationary_points(
         } else if let Some(given) = given_ends(expr, var) {
             range = range.or(given.range());
         }
-        let found = analysis::stationary(
-            &function_node(expr)?,
-            var,
-            range,
-            found_ends,
-            &domain_of(expr, var)?,
-            wanted,
-        )?;
-        Ok(found.into_iter().map(|c| (c.kind, c.point)).collect())
+        let domain = domain_of(expr, var)?;
+        let mut found = analysis::stationary(&node, var, range, found_ends, &domain, wanted);
+        if range.is_none() && ends.is_none() {
+            // Uten den oppgitte mengden: er det ingen punkter på hele tallinja, er det ingen i den.
+            let written = domain_of(body(expr)?, var)?;
+            found = analysis::periodic::any_in_a_period(found, &node, var, 1, &written, |period| {
+                analysis::stationary(&node, var, Some(period), [None, None], &written, wanted)
+            });
+        }
+        Ok(found?.into_iter().map(|c| (c.kind, c.point)).collect())
     })
 }
 
@@ -590,7 +591,15 @@ pub fn inflection_points(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> R
             );
         }
         let range = range.or_else(|| given_ends(expr, var).and_then(|e| e.range()));
-        analysis::inflections(&function_node(expr)?, var, range, &domain_of(expr, var)?)
+        let domain = domain_of(expr, var)?;
+        let found = analysis::inflections(&node, var, range, &domain);
+        if range.is_some() {
+            return found;
+        }
+        let written = domain_of(body(expr)?, var)?;
+        analysis::periodic::any_in_a_period(found, &node, var, 2, &written, |period| {
+            analysis::inflections(&node, var, Some(period), &written)
+        })
     })
 }
 

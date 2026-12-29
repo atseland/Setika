@@ -51,9 +51,14 @@ pub(crate) fn singularity(
         }
         // |f| vokser minst som 1/|x − s| når singulariteten ikke er integrerbar.
         let side = |direction: f64| {
-            let near = (fun.at(s + direction * 1e-6) * 1e-6).abs();
-            let nearer = (fun.at(s + direction * 1e-9) * 1e-9).abs();
+            let scaled = |h: f64| (fun.at(s + direction * h) * h).abs();
             let inside = s + direction * 1e-6 >= a && s + direction * 1e-6 <= b;
+            // Tett nok på forsvinner nevneren i avrundingen (`1 + cos(x)` ved π). Da måles det
+            // lenger ute, med det samme forholdet mellom avstandene.
+            let (near, nearer) = match scaled(1e-9) {
+                v if v.is_finite() => (scaled(1e-6), v),
+                _ => (scaled(1e-3), scaled(1e-6)),
+            };
             inside && nearer.is_finite() && nearer > 1e-12 && nearer > 0.5 * near
         };
         side(1.0) || side(-1.0)

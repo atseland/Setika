@@ -979,7 +979,12 @@ så lagring, angring og navnebytte følger med.
   k-verdiene inn i vinduet (`interval::solve`) og svaret er eksakt. I CAS-visningen gir
   `Nullpunkt(sin(x))` den generelle løsningen på samme form som `Løs`, og `Ekstremalpunkt`,
   `Toppunkt` og `Bunnpunkt` gir `Toppunkt = (π/2 + k·2π, 1) ∨ Bunnpunkt = (3π/2 + k·2π, -1)
-  (k ∈ ℤ)`; `Terrassepunkt` har ingen generell form (`cas.infinitelyManyPoints`).
+  (k ∈ ℤ)`. `Vendepunkt` og `Terrassepunkt` har ingen generell form. Kan ikke et punktsøk svare på
+  hele tallinja, og den deriverte har en periode, avgjør søket i én periode
+  (`analysis/periodic.rs::any_in_a_period`): `{}` når den ikke har noen, ellers
+  `cas.infinitelyManyPoints`. Uten periode sier `cas.veryManyPoints` hvor definisjonsmengden legges.
+  En periodisk ulikhet løses i `[0, periode)`, og bitene på hver side av skillet slås sammen
+  (`inequality/window.rs::joined_across`).
   Svaret har ett tilnærmet-flagg (`GraphPoints::approximate`, `ObjectDto::approximate`).
   Sirkel og kjeglesnitt er geometri og søkes numerisk i geo med samme `roots_in_checked`.
 - `Toppunkt(f)`, `Bunnpunkt(f)` og `Terrassepunkt(f)` (CAS, `setika-cas/src/analysis.rs`) klassifiserer

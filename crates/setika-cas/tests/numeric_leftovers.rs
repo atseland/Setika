@@ -60,7 +60,8 @@ fn cusps_away_from_the_origin_are_minima() {
 #[test]
 fn a_numeric_cusp_has_the_exact_value_in_the_cusp() {
     exact(&[
-        ("Ekstremalpunkt(abs(cos(x))^(1/6), 1, 2)", "{Bunnpunkt = (1.57079632679, 0)}"),
+        // Et eksakt nullpunkt i intervallet er eksakt også som spiss.
+        ("Ekstremalpunkt(abs(cos(x))^(1/6), 1, 2)", "{Bunnpunkt = (π/2, 0)}"),
         // `x = 0` i enden er et toppunkt: der snur argumentet, som er negativt.
         ("Ekstremalpunkt(abs(e^x - x - 2)^(1/6), 0, 3)", "{Bunnpunkt = (1.14619322062, 0)}"),
     ]);

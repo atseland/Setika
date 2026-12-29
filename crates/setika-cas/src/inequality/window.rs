@@ -10,7 +10,7 @@ use crate::convert;
 use crate::decimal;
 use crate::error::{CasError, Result, unsupported};
 use crate::node::{self, Node};
-use crate::numeric::{self};
+use crate::numeric::{self, Fun};
 use crate::sign;
 use crate::simplify::{self, simplify};
 use crate::solve::{self, Domain, Solution};
@@ -18,7 +18,8 @@ use crate::solve::{self, Domain, Solution};
 pub(super) fn periodic_inequality(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>>> {
     // Alle forekomster av den ukjente må ligge i en trigonometrisk funksjon
     // med samme vinkelfart. Ellers kan ikke ett vindu gjentas.
-    fn scan(e: &Expr, var: &str, speed: &mut Option<Node>) -> Option<()> {
+    // `half`: bare `tan` og `cot`, som gjentar seg to ganger på en runde.
+    fn scan(e: &Expr, var: &str, speed: &mut Option<Node>, half: &mut bool) -> Option<()> {
         if !e.free_symbols().contains(var) {
             return Some(());
         }
@@ -26,6 +27,7 @@ pub(super) fn periodic_inequality(expr: &Expr, var: &str) -> Result<Option<Vec<S
             && matches!(name.as_str(), "sin" | "cos" | "tan" | "cot")
             && let [arg] = args.as_slice()
         {
+            *half &= matches!(name.as_str(), "tan" | "cot");
             let f = convert::from_expr(arg).ok()?;
             let row = crate::linear::linear_row(&f, &[var.to_owned()]).ok()??;
             let mut a = row[0].clone();
@@ -47,16 +49,17 @@ pub(super) fn periodic_inequality(expr: &Expr, var: &str) -> Result<Option<Vec<S
             return None;
         }
         for child in e.children() {
-            scan(child, var, speed)?;
+            scan(child, var, speed, half)?;
         }
         Some(())
     }
-    let mut speed = None;
-    if scan(expr, var, &mut speed).is_none() {
+    let (mut speed, mut half) = (None, true);
+    if scan(expr, var, &mut speed, &mut half).is_none() {
         return Ok(None);
     }
     let Some(a) = speed else { return Ok(None) };
-    let period = node::div(node::mul(vec![node::n(2), node::pi()]), a);
+    let turn = if half { node::pi() } else { node::mul(vec![node::n(2), node::pi()]) };
+    let period = simplify(&node::div(turn, a))?;
     let mut out = crate::interval::solve(
         expr,
         var,
@@ -64,6 +67,9 @@ pub(super) fn periodic_inequality(expr: &Expr, var: &str) -> Result<Option<Vec<S
         &convert::to_expr(&period)?,
         (true, false),
     )?;
+    if joined_across(&mut out, &period)? {
+        return Ok(Some(vec![Solution::All { vars: vec![var.to_owned()] }]));
+    }
     let known = expr.free_symbols();
     let Some(&k) = crate::angle::PERIODIC_NAMES.iter().find(|n| !known.contains(**n)) else {
         return Ok(None);
@@ -92,6 +98,46 @@ pub(super) fn periodic_inequality(expr: &Expr, var: &str) -> Result<Option<Vec<S
         }
     }
     Ok(Some(out))
+}
+
+/// Vinduet `[0, periode)` deler en sammenhengende bit som går over skillet: `cos(x) > 0` ga
+/// `[0, π/2)` og `(3π/2, 2π)`. Den siste biten fortsetter i den første fra neste periode. Sant når
+/// hele perioden er løsning, altså alle tall.
+fn joined_across(pieces: &mut Vec<Solution>, period: &Node) -> Result<bool> {
+    let at = |e: &Expr| convert::from_expr(e).and_then(|n| simplify(&n));
+    let Some(Solution::Interval { interval: Expr::Interval { end, .. }, conditions, .. }) =
+        pieces.last()
+    else {
+        return Ok(false);
+    };
+    if !conditions.is_empty() || at(end)? != *period {
+        return Ok(false);
+    }
+    let (rest, closed) = match pieces.first() {
+        Some(Solution::Interval {
+            interval: Expr::Interval { start, end, start_closed: true, end_closed },
+            conditions,
+            ..
+        }) if conditions.is_empty() && at(start)?.is_zero() => (at(end)?, *end_closed),
+        Some(Solution::Values { values, conditions, .. }) if conditions.is_empty() => {
+            match values.as_slice() {
+                [(_, zero)] if at(zero)?.is_zero() => (node::n(0), true),
+                _ => return Ok(false),
+            }
+        }
+        _ => return Ok(false),
+    };
+    if pieces.len() == 1 {
+        return Ok(true);
+    }
+    let through = convert::to_expr(&simplify(&node::add(vec![rest, period.clone()]))?)?;
+    pieces.remove(0);
+    if let Some(Solution::Interval { interval: Expr::Interval { end, end_closed, .. }, .. }) =
+        pieces.last_mut()
+    {
+        (**end, *end_closed) = (through, closed);
+    }
+    Ok(false)
 }
 
 /// Feil som betyr at ulikheten ikke lar seg løse på hele tallinja (uendelig mange delepunkter),
@@ -320,9 +366,49 @@ fn fit(op: RelOp, s: Sig) -> Option<Fit> {
     })
 }
 
+/// Grensene `test` (alle verdier på den ene siden av `edge`) og familien selv setter på `k`.
+/// `Some(None)` når ingen medlemmer oppfyller dem, `None` når det ikke kan avgjøres.
+fn side_limits(
+    root: &solve::Root,
+    param: &str,
+    test: &solve::Test<'_>,
+    edge: f64,
+) -> Option<Option<solve::KLimits>> {
+    const FAR: i64 = 50;
+    // Medlemmene prøves rundt stedet der grensen skjærer familien.
+    let line = crate::analysis::periodic::linear_in(&root.value, param);
+    let center = line.map_or(0, |(origin, step)| ((edge - origin) / step).round() as i64);
+    if line.is_none() {
+        let x = Fun::new(&root.value, param).ok()?;
+        let settled = |k: i64| !root.exists(k) || solve::stays_beside(&x, k as f64, edge);
+        if !settled(FAR) || !settled(-FAR) {
+            return None;
+        }
+    }
+    if let Some(limits) = solve::family_limits(root, test, center) {
+        return Some(Some(limits));
+    }
+    // Familien er en halvlinje i `k`, og verdiene krysser `edge` høyst én gang: finnes ingen rundt
+    // stedet det skjer og ingen langt ute, finnes ingen.
+    let reach = center.abs().max(FAR) + 2 * FAR;
+    let passes = |k: i64| root.exists(k) && test.verdict(&root.member(k)) == Some(true);
+    let none =
+        (center - FAR..=center + FAR).chain(-FAR..=FAR).chain([-reach, reach]).all(|k| !passes(k));
+    none.then_some(None)
+}
+
+/// Så mange medlemmer av en familie skrives ut hver for seg når både `k` nedover og oppover stopper.
+const MAX_LISTED: i64 = 10;
+
 /// Periodiske løsninger med en grense bare på én side (`sin(x) = 0, x ≥ 0`): hver familie får
 /// en grense på heltallsparameteren (`k ≥ 0`), og løsninger uten parameter må oppfylle grensene.
-fn one_sided(roots: &[solve::Root], bounds: &[Bound], var: &str) -> Result<Vec<Solution>> {
+/// `edge` er den strengeste av grensene.
+fn one_sided(
+    roots: &[solve::Root],
+    bounds: &[Bound],
+    edge: f64,
+    var: &str,
+) -> Result<Vec<Solution>> {
     let x = node::sym(var);
     let constraints: Vec<Constraint> = bounds
         .iter()
@@ -341,40 +427,39 @@ fn one_sided(roots: &[solve::Root], bounds: &[Bound], var: &str) -> Result<Vec<S
         .collect();
     let zero = node::n(0);
     let test = solve::Test { conditions: &constraints, guards: &[], f: &zero, var };
+    let shown = |value: &Node, exact: bool, conditions: Vec<Expr>| -> Result<Solution> {
+        let value = convert::to_expr(value)?;
+        let value = if exact { value } else { decimal::approximate(&value, 12)? };
+        Ok(Solution::Values { values: vec![(var.to_owned(), value)], exact, conditions })
+    };
     let mut out = Vec::new();
     for r in roots {
-        let conditions = match &r.param {
-            None if constraints.iter().all(|c| c.holds(var, r)) => Vec::new(),
-            None => continue,
-            Some(param) => {
-                // Prøv medlemmene rundt stedet der den første grensen skjærer familien.
-                let center = bounds
-                    .first()
-                    .and_then(|b| {
-                        let (origin, step) = crate::analysis::periodic::linear_in(&r.value, param)?;
-                        Some(((b.value - origin) / step).round() as i64)
-                    })
-                    .unwrap_or(0);
-                let Some(limits) = solve::family_limits(r, &test, center) else {
-                    return unsupported(msg!("cas.boundUndecided"));
-                };
-                limits
-                    .constraints(&node::sym(param))
-                    .iter()
-                    .map(crate::condition::relation)
-                    .collect::<Result<_>>()?
+        let Some(param) = &r.param else {
+            if constraints.iter().all(|c| c.holds(var, r)) {
+                out.push(shown(&r.value, r.exact, Vec::new())?);
             }
+            continue;
         };
-        let shown = if r.exact {
-            convert::to_expr(&r.value)?
-        } else {
-            decimal::approximate(&convert::to_expr(&r.value)?, 12)?
+        let limits = match side_limits(r, param, &test, edge) {
+            Some(Some(limits)) => limits,
+            Some(None) => continue,
+            None => return unsupported(msg!("cas.boundUndecided")),
         };
-        out.push(Solution::Values {
-            values: vec![(var.to_owned(), shown)],
-            exact: r.exact,
-            conditions,
-        });
+        // Noen få medlemmer skrives ut: `x = π/6`, ikke `x = π/6 + k·2π` med `k ≥ 0` og `k ≤ 0`.
+        if let (Some(low), Some(high)) = (limits.low, limits.high)
+            && high - low < MAX_LISTED
+        {
+            for k in (low..=high).filter(|k| !limits.except.contains(k)) {
+                out.push(shown(&simplify(&r.member(k).value)?, r.exact, Vec::new())?);
+            }
+            continue;
+        }
+        let conditions = limits
+            .constraints(&node::sym(param))
+            .iter()
+            .map(crate::condition::relation)
+            .collect::<Result<_>>()?;
+        out.push(shown(&r.value, r.exact, conditions)?);
     }
     Ok(out)
 }
@@ -445,8 +530,12 @@ pub(super) fn equation_with_bounds(
         return Ok(None);
     }
     if roots.list.iter().any(|r| r.param.is_some()) {
-        let (Some(low), Some(high)) = window(&bounds) else {
-            return one_sided(&roots.list, &bounds, var).map(Some);
+        let (low, high) = match window(&bounds) {
+            (Some(low), Some(high)) => (low, high),
+            (Some((edge, ..)), None) | (None, Some((edge, ..))) => {
+                return one_sided(&roots.list, &bounds, edge, var).map(Some);
+            }
+            (None, None) => return Ok(None),
         };
         if empty_window(&low, &high)? {
             return Ok(Some(Vec::new()));

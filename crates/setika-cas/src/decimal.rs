@@ -4,6 +4,7 @@
 use setika_expr::msg;
 use setika_expr::{BinaryOp, EmptyEnv, Expr, Number, eval_f64};
 
+use crate::angle;
 use crate::convert;
 use crate::error::{CasError, Result, unsupported};
 use crate::node::{Cn, Node};
@@ -104,6 +105,9 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
             _ => unsupported(msg!("cas.decimalOutOfRange")),
         };
     }
+    if let Some(sum) = joined_constants(expr, digits, |_| true) {
+        return approximate(&sum, digits);
+    }
     let go = |e: &Expr| approximate(e, digits);
     Ok(match expr {
         // Heltallseksponenter beholdes eksakte: x^2, ikke x^2.0.
@@ -137,6 +141,46 @@ pub(crate) fn large_standard_form(expr: &Expr, digits: u8) -> bool {
             if k.parse::<i64>().is_ok_and(|k| k >= i64::from(digits)))
 }
 
+/// En sum med ukjente der de konstante leddene er regnet sammen til ett desimaltall, på plassen til
+/// det første av dem: `-asin(0.3) + π + 2πk` blir `2.837 + 2πk`. `None` når det er færre enn to
+/// konstante ledd, når ingen av dem er `computed`, eller når desimaltallet ikke er sikkert.
+fn joined_constants(expr: &Expr, digits: u8, computed: impl Fn(&Expr) -> bool) -> Option<Expr> {
+    if !matches!(expr, Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, .. }) {
+        return None;
+    }
+    let sum = |terms: &mut dyn Iterator<Item = &(bool, Expr)>| {
+        terms.fold(None, |sum: Option<Expr>, (negative, term)| {
+            Some(match (sum, negative) {
+                (None, false) => term.clone(),
+                (None, true) => Expr::negate(term.clone()),
+                (Some(s), false) => Expr::binary(BinaryOp::Add, s, term.clone()),
+                (Some(s), true) => Expr::binary(BinaryOp::Sub, s, term.clone()),
+            })
+        })
+    };
+    let mut terms = angle::signed_terms(expr);
+    let constant = |t: &(bool, Expr)| t.1.free_symbols().is_empty();
+    if terms.iter().filter(|t| constant(t)).count() < 2
+        || !terms.iter().any(|t| constant(t) && computed(&t.1))
+        || terms.iter().all(constant)
+    {
+        return None;
+    }
+    let first = terms.iter().position(constant)?;
+    let value = approximate(&sum(&mut terms.iter().filter(|t| constant(t)))?, digits).ok()?;
+    let value = match without_minus(&value) {
+        Some(positive) => (true, positive),
+        None => (false, value),
+    };
+    let mut index = 0;
+    terms.retain(|t| {
+        index += 1;
+        index - 1 <= first || !constant(t)
+    });
+    terms[first] = value;
+    sum(&mut terms.iter())
+}
+
 /// Har uttrykket et desimaltall skrevet som desimaltall?
 pub fn has_decimal(expr: &Expr) -> bool {
     matches!(expr, Expr::Number(Number::Decimal { .. }))
@@ -157,6 +201,12 @@ fn decimalized(expr: &Expr, digits: u8, alone: bool) -> Result<Expr> {
     let go = |e: &Expr| decimalized(e, digits, false);
     let each = |e: &Expr| decimalized(e, digits, alone);
     let constant = expr.free_symbols().is_empty();
+    // `π` og `e` alene i en sum med ukjente står som de er (`a + π`); er et annet ledd regnet ut,
+    // regnes de sammen med det.
+    let kept = |e: &Expr| matches!(e, Expr::Constant(_)) || is_literal_number(e);
+    if let Some(sum) = joined_constants(expr, digits, |e| !kept(e)) {
+        return decimalized(&sum, digits, alone);
+    }
     Ok(match expr {
         Expr::Number(Number::Rational { .. }) => approximate(expr, digits)?,
         Expr::Number(_) | Expr::Symbol(_) | Expr::Text(_) => expr.clone(),
@@ -226,7 +276,13 @@ fn fold_numbers(product: Expr, digits: u8) -> Result<Expr> {
     let mut all = Vec::new();
     let mut minus = false;
     factors(&product, &mut all, &mut minus);
-    let (mut numbers, rest): (Vec<Expr>, Vec<Expr>) = all.into_iter().partition(is_literal_number);
+    // Et tall på standardform er to faktorer. Er det flere tall i produktet, regnes tierpotensen med:
+    // perioden `2π/0.368982736451` ble `1.7*10^-11*10^12`.
+    let powers = all.iter().filter(|e| is_power_of_ten(e)).count();
+    let plain = all.iter().filter(|e| is_literal_number(e)).count();
+    let whole = powers > 0 && powers + plain > 2 || powers > 1;
+    let (mut numbers, rest): (Vec<Expr>, Vec<Expr>) =
+        all.into_iter().partition(|e| is_literal_number(e) || whole && is_power_of_ten(e));
     // Uten et tall å flytte minus inn i står produktet som det er: `-k*x`, ikke `-1*k*x`.
     if numbers.is_empty() || rest.is_empty() {
         return Ok(product);
@@ -253,6 +309,13 @@ fn is_literal_number(expr: &Expr) -> bool {
         Expr::Unary { op: setika_expr::UnaryOp::Neg, expr } => is_literal_number(expr),
         _ => false,
     }
+}
+
+fn is_power_of_ten(expr: &Expr) -> bool {
+    let Expr::Binary { op: BinaryOp::Pow, lhs, rhs } = expr else { return false };
+    matches!(&**lhs, Expr::Number(Number::Integer(ten)) if ten == "10")
+        && is_literal_number(rhs)
+        && keeps_exponent(rhs)
 }
 
 /// Heltall og røtter (`1/n`) som eksponent skrives ikke som desimaltall. Andre brøker er

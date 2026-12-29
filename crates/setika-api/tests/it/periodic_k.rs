@@ -1,7 +1,9 @@
 //! Periodiske løsninger med grenser på `k`, og trigonometriske likninger og ulikheter på intervall.
 //! Svarene slik brukeren ser dem i en CAS-rad.
 
-use crate::common::run_rows;
+use setika_api::{CasMode, CasResult};
+
+use crate::common::{run_rows, ten_digits};
 
 #[test]
 fn trigonometric_equations_on_an_interval_are_exact() {
@@ -76,4 +78,90 @@ fn zeros_and_extrema_of_a_periodic_function_have_a_general_form() {
         run_rows(&["f(x) := sin(x), x >= 0", "Toppunkt(f)"]),
         "(π/2 + k·2π, 1) (k ∈ ℤ, k ≥ 0)"
     );
+}
+
+/// Linjene og merknaden til den siste raden, eller feilkoden.
+fn answer(rows: &[&str], degrees: bool) -> (Vec<String>, Option<String>) {
+    let mut s = ten_digits();
+    let mut settings = s.settings();
+    if degrees {
+        settings.angle_unit = setika_doc::AngleUnit::Degrees;
+    }
+    s.set_settings(settings);
+    let mut last = None;
+    for (i, text) in rows.iter().enumerate() {
+        let CasResult::Ok { row } = s.cas_eval(i + 1, text, CasMode::Exact) else {
+            panic!("{text}: kunne ikke leses")
+        };
+        last = Some(row);
+    }
+    let row = last.unwrap();
+    if let Some(e) = row.error {
+        return (vec![format!("ERR {}", e.code)], None);
+    }
+    (row.result.iter().map(|l| l.value.text.clone()).collect(), row.note.map(|n| n.code))
+}
+
+/// #234: punktene søkes i definisjonsmengden, og er eksakte når motoren kjenner dem.
+#[test]
+fn points_in_a_domain_are_exact() {
+    for (f, call, expected) in [
+        (
+            "f(x) := sin(x) + cos(3x), 0 <= x <= 2π",
+            "Nullpunkt(f)",
+            "A = (π/4, 0), B = (3*π/8, 0), C = (7*π/8, 0), D = (5*π/4, 0), E = (11*π/8, 0), F = (15*π/8, 0)",
+        ),
+        ("f(x) := sin(x)/x, -5 <= x <= 5", "Nullpunkt(f)", "A = (-π, 0), B = (π, 0)"),
+        // Spissene.
+        (
+            "f(x) := abs(sin(x)), 0 <= x <= 2π",
+            "Ekstremalpunkt(f)",
+            "A = (π/2, 1), B = (π, 0), C = (3*π/2, 1)",
+        ),
+        (
+            "f(x) := sqrt(1 + cos(x)), 0 <= x <= 10",
+            "Ekstremalpunkt(f)",
+            "A = (π, 0), B = (2*π, sqrt(2)), C = (3*π, 0)",
+        ),
+    ] {
+        let (lines, note) = answer(&[f, call], false);
+        let points: Vec<&String> = lines.iter().filter(|l| !l.starts_with('{')).collect();
+        let points = points.iter().map(|p| p.as_str()).collect::<Vec<_>>().join(", ");
+        assert_eq!((points.as_str(), note), (expected, None), "{f}, {call}");
+    }
+    // Ingen felles periode og ingen definisjonsmengde: raden sier hvor den legges.
+    assert_eq!(run_rows(&["f(x) := x*sin(x)", "Ekstremalpunkt(f)"]), "ERR cas.veryManyPoints");
+}
+
+/// `Skjæring` med en definisjonsmengde på en av grafene: raden viste kallet med mengden bak, punktene
+/// med ≈ og «uendelig mange», og et navn foran ble avvist.
+#[test]
+fn intersections_in_a_domain_are_exact_and_can_be_named() {
+    let f = "f(x) := sin(x), 0 <= x <= 2π";
+    let lines = |rows: &[&str]| answer(rows, false);
+    let two = ["A = (π/4, sqrt(2)/2)", "B = (5*π/4, -sqrt(2)/2)"].map(str::to_owned).to_vec();
+    assert_eq!(lines(&[f, "g(x) := cos(x)", "Skjæring(f, g)"]), (two, None));
+    let named = ["S = (π/4, sqrt(2)/2)", "A = (5*π/4, -sqrt(2)/2)"].map(str::to_owned).to_vec();
+    assert_eq!(lines(&[f, "g(x) := cos(x)", "S = Skjæring(f, g)"]), (named, None));
+    // Begge mengdene gjelder.
+    let one = vec!["A = (π/4, sqrt(2)/2)".to_owned()];
+    assert_eq!(lines(&[f, "g(x) := cos(x), 0 <= x <= 2", "Skjæring(f, g)"]), (one, None));
+    assert_eq!(run_rows(&[f, "g(x) := 3", "Skjæring(f, g)"]), "ERR row.noCrossing");
+    // En mengde uten ende har fortsatt uendelig mange punkter.
+    let (_, note) = lines(&["f(x) := sin(x), x >= 0", "g(x) := 1/2", "Skjæring(f, g)"]);
+    assert_eq!(note.as_deref(), Some("cas.periodicPoints"));
+    let degrees = ["f(x) := sin(x), 0 <= x <= 360", "g(x) := 1/2", "Skjæring(f, g)"];
+    let two = ["A = (30, 1/2)", "B = (150, 1/2)"].map(str::to_owned).to_vec();
+    assert_eq!(answer(&degrees, true), (two, None));
+}
+
+/// Perioden til en modell med mange desimaler er ett tall. Den sto som `1.7*10^-11*10^12`, og de
+/// konstante leddene sto hver for seg.
+#[test]
+fn a_model_with_many_decimals_has_one_number_for_the_period() {
+    assert_eq!(
+        run_rows(&["Løs(sin(0.368982736451x + 0.03) = 0.2)"]),
+        "x = 0.4644063363 + k·17.02839913 ∨ x = 7.887183993 + k·17.02839913 (k ∈ ℤ)"
+    );
+    assert_eq!(run_rows(&["2.5*10^(-7)*x/4"]), "6.25*10^-8*x");
 }

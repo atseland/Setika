@@ -270,7 +270,7 @@ fn a_searched_root_at_the_end_follows_the_interval() {
     ] {
         // En dobbel rot finnes med færre sifre; to intervaller holder for den.
         let double = matches!(interval, "0 <= x <= 2pi" | "0 < x < 2pi");
-        let equations = ["sin(x) + sin(3x) = 0", "(sin(x) + sin(3x))^2 = 0"];
+        let equations = ["sin(6x) + 4sin(2x) = 0", "(sin(6x) + 4sin(2x))^2 = 0"];
         for equation in &equations[..if double { 2 } else { 1 }] {
             let input = format!("Løs({equation}, {interval})");
             let found = roots(&input);
@@ -284,5 +284,5 @@ fn a_searched_root_at_the_end_follows_the_interval() {
         }
     }
     // Ligger alle røttene i de åpne endene, er det ingen igjen.
-    table(&[("Løs(sin(x) + sin(3x) = 0, 0 < x < pi/2)", "cas.noSolutionInInterval")]);
+    table(&[("Løs(sin(6x) + 4sin(2x) = 0, 0 < x < pi/2)", "cas.noSolutionInInterval")]);
 }

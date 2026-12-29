@@ -80,7 +80,20 @@ fn changes_sign(g: &Node, var: &str, at: f64, others: &[f64]) -> Result<bool> {
 }
 
 fn point(f: &Node, var: &str, root: &Root) -> Result<Option<Expr>> {
+    if !root.exact && vanishes(f, var, root)? {
+        return point_with(root, &node::n(0));
+    }
     point_with(root, &f.subs(var, &root.value))
+}
+
+/// Er verdien i en tilnærmet rot bare avrundingen av 0 (`sin(x) + sin(3x)` i 1.5707963)? Den er da
+/// forsvinnende liten mot verdiene et lite stykke unna.
+fn vanishes(f: &Node, var: &str, root: &Root) -> Result<bool> {
+    let Some(at) = numeric::value(&root.value) else { return Ok(false) };
+    let fun = Fun::new(f, var)?;
+    let h = 1e-3 * at.abs().max(1.0);
+    let beside = fun.at(at - h).abs().max(fun.at(at + h).abs());
+    Ok(fun.at(at).abs() <= 1e-9 * beside)
 }
 
 /// Punktet `(x, y)` for roten `root`; `y` er verdien der.
@@ -125,7 +138,10 @@ fn kinks(f: &Node, d: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec
         let zeros = match zeros_of(&g, var, None, &[]) {
             Ok(list) => list,
             Err(e) => match range {
-                Some(_) => zeros_of(&g, var, range, &[])?,
+                Some((a, b)) => match exact_zeros(&g, var, (a, b), &[]) {
+                    Some((list, true)) if list.iter().all(|r| r.exact) => list,
+                    _ => zeros_of(&g, var, range, &[])?,
+                },
                 None => return Err(e),
             },
         };
@@ -306,7 +322,8 @@ pub(crate) fn exact_zeros(
         if (to - from).is_nan() || to - from >= 2000.0 {
             return None;
         }
-        out.extend((from.ceil() as i64..=to.floor() as i64).map(|k| root.member(k)));
+        let members = from.ceil() as i64..=to.floor() as i64;
+        out.extend(members.filter(|k| root.exists(*k)).map(|k| root.member(k)));
     }
     Some((distinct(out), true))
 }
@@ -336,9 +353,9 @@ fn distinct(roots: Vec<Root>) -> Vec<Root> {
 }
 
 /// De eksakte nullpunktene i `range` når de svarer til de numeriske `roots` ett for ett (eller
-/// flere ligger tettere enn søket skiller); ellers beholdes de numeriske. Det numeriske søket i intervallet er fasiten for hvor mange det er. Et
-/// eksakt punkt i en ende av intervallet kan det numeriske søket ha gått glipp av (`sin(2π)` er
-/// ikke null i flyttall).
+/// flere ligger tettere enn søket skiller); ellers beholdes de numeriske. Et eksakt punkt søket
+/// ikke så, regnes med når det ligger i en ende av intervallet (`sin(2π)` er ikke null i flyttall),
+/// eller når innsetting viser at `d` er null der (`√(sin x)` i `2π`, på kanten av der den finnes).
 fn exact_in_range(
     roots: &mut Vec<Root>,
     d: &Node,
@@ -347,7 +364,7 @@ fn exact_in_range(
     sharp: &[f64],
     periodic_only: bool,
 ) -> Result<()> {
-    if roots.is_empty() || roots.iter().all(|r| r.exact) {
+    if roots.iter().all(|r| r.exact) && !(roots.is_empty() && has_wave(d, var)) {
         return Ok(());
     }
     // Uendelig mange og ukjente løsninger er ikke en feil her: da gjelder det numeriske svaret.
@@ -371,7 +388,7 @@ fn exact_in_range(
     let mut numeric_left = found.iter().peekable();
     let mut matched = 0;
     let mut last = None;
-    for (v, _) in &exact {
+    for (v, r) in &exact {
         match numeric_left.peek() {
             Some(w) if close(*v, **w) => {
                 last = numeric_left.next().copied();
@@ -380,6 +397,7 @@ fn exact_in_range(
             // Søket ser ett nullpunkt der to eksakte ligger tettere enn presisjonen i det (#209).
             _ if last.is_some_and(|w| close(*v, w)) => {}
             _ if edge(*v) => {}
+            _ if !beside(sharp, *v) && is_zero_at(d, var, r) => {}
             _ => return Ok(()),
         }
     }
@@ -387,6 +405,24 @@ fn exact_in_range(
         *roots = exact.into_iter().map(|(_, r)| r).collect();
     }
     Ok(())
+}
+
+/// Står `var` i en `sin`, `cos` eller `tan`?
+fn has_wave(d: &Node, var: &str) -> bool {
+    match d {
+        Node::Func(name, args) => {
+            matches!(name.as_str(), "sin" | "cos" | "tan") && args[0].depends_on(var)
+                || args.iter().any(|a| has_wave(a, var))
+        }
+        Node::Add(args) | Node::Mul(args) => args.iter().any(|a| has_wave(a, var)),
+        Node::Pow(base, exponent) => has_wave(base, var) || has_wave(exponent, var),
+        _ => false,
+    }
+}
+
+/// Er `d` nøyaktig null i den eksakte roten?
+fn is_zero_at(d: &Node, var: &str, root: &Root) -> bool {
+    simplify(&d.subs(var, &root.value)).is_ok_and(|v| v.is_zero())
 }
 
 /// Nullpunktene i `range`, med eksakte verdier der de finnes ([`exact_in_range`]). Byttes alle ut,
@@ -399,7 +435,19 @@ fn zeros_in_range(
     periodic_only: bool,
 ) -> Result<Vec<Root>> {
     let before = crate::budget::peek_caveat();
-    let mut roots = zeros_of(d, var, Some(range), sharp)?;
+    let mut roots = match zeros_of(d, var, Some(range), sharp) {
+        // Søket skiller ikke nullpunkter som bare berører aksen (`√(1 + cos x)`).
+        Err(e) => match exact_zeros(d, var, range, sharp) {
+            Some((list, true)) if list.iter().all(|r| r.exact) => {
+                let inside = |r: &Root| {
+                    numeric::value(&r.value).is_some_and(|v| v >= range.0 && v <= range.1)
+                };
+                return Ok(list.into_iter().filter(inside).collect());
+            }
+            _ => return Err(e),
+        },
+        found => found?,
+    };
     let searched = crate::budget::peek_caveat();
     crate::budget::set_caveat(before);
     exact_in_range(&mut roots, d, var, range, sharp, periodic_only)?;

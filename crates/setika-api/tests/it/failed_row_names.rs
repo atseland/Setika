@@ -207,14 +207,14 @@ fn a_refused_row_owns_its_name_again_when_a_row_above_changes() {
     assert!(!with_object(&s).contains(&3) && with_object(&s).contains(&4));
 }
 
-/// Funnet i S41: en avvist `D = Skjæring(f, g)` etterlater ikke et navn som svarer, og punktet er
-/// ikke i figuren.
+/// Funnet i S41: en avvist `D := f(t)` etterlater ikke et navn som svarer, og er ikke i figuren.
+/// En `Skjæring` av de samme grafene avvises ikke: punktet ligger i definisjonsmengden.
 #[test]
-fn a_refused_intersection_leaves_no_point() {
+fn a_refused_definition_leaves_no_object() {
     let mut s = ten_digits();
     write(&mut s, 1, "f(x) := e^x, 0 <= x <= 2");
     write(&mut s, 2, "g(x) := 3 - x");
-    let row = match s.cas_eval(3, "D = Skjæring(f, g)", CasMode::Exact) {
+    let row = match s.cas_eval(3, "D := f(t)", CasMode::Exact) {
         CasResult::Ok { row } => row,
         other => panic!("{other:?}"),
     };
@@ -223,6 +223,8 @@ fn a_refused_intersection_leaves_no_point() {
     assert_eq!(shown(&s)[2..], ["ERR fn.domainNotCarried", "D"]);
     assert_eq!(point(&s, "D"), None);
     assert_eq!(with_object(&s), [1, 2]);
+    write(&mut s, 3, "D = Skjæring(f, g)");
+    assert!(point(&s, "D").is_some_and(|p| p.0), "{:?}", shown(&s));
 }
 
 /// Mange avviste rader i én handling: hver av dem slipper navnet, også når de er flere enn et tak

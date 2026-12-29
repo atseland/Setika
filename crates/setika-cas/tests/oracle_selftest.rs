@@ -99,8 +99,12 @@ fn periodic_endpoints_must_be_present_exactly_when_allowed() {
     let sine = p("sin(x) <= 0");
     let mut answer = setika_cas::solve(&sine, &["x".into()]).unwrap();
     oracle::inequality(&sine, "x", &answer).unwrap();
-    answer.retain(|s| !matches!(s, Solution::Values { .. }));
-    assert!(oracle::inequality(&sine, "x", &answer).is_err(), "mangler 0");
+    for part in &mut answer {
+        if let Solution::Interval { interval: Expr::Interval { end_closed, .. }, .. } = part {
+            *end_closed = false;
+        }
+    }
+    assert!(oracle::inequality(&sine, "x", &answer).is_err(), "mangler 2π");
     let cot = p("0*cot(x) >= -2");
     let mut answer = setika_cas::solve(&cot, &["x".into()]).unwrap();
     oracle::inequality(&cot, "x", &answer).unwrap();

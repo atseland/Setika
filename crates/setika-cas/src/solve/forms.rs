@@ -83,12 +83,9 @@ pub(super) fn solve_factor(p: &Node, var: &str, domain: Domain, depth: u32) -> R
         let mut list = Vec::new();
         for u in polynomial(&coeffs, Domain::Real)? {
             let mut r = invert(&g, &u.value, var, domain, depth + 1)?;
-            for root in &mut r.list {
-                if !u.exact && root.exact {
-                    *root = match numeric::value(&root.sample()).and_then(Root::approximate) {
-                        Some(a) => a,
-                        None => continue,
-                    };
+            if !u.exact {
+                for root in r.list.iter_mut().filter(|root| root.exact) {
+                    *root = rounded(root)?;
                 }
             }
             if r.all {
@@ -113,10 +110,29 @@ pub(super) fn solve_factor(p: &Node, var: &str, domain: Domain, depth: u32) -> R
     if let Some(r) = pythagorean(&poly, &gens, &active, var, domain, depth)? {
         return Ok(r);
     }
+    if let Some(r) = equal_waves(&poly, &gens, &active, var, domain, depth)? {
+        return Ok(r);
+    }
     if let Some(r) = exponentials(&poly, &gens, &active, var, domain, depth)? {
         return Ok(r);
     }
     Err(CasError::CannotSolve)
+}
+
+/// Roten av `g(x) = u` når `u` bare er et tilnærmet tall. En periodisk familie beholder
+/// heltallsparameteren og den eksakte perioden: `sin(x)³ + sin(x) = 1` har uendelig mange løsninger
+/// (#227). Er ikke familien lineær i parameteren, er likningen uløst her.
+fn rounded(root: &Root) -> Result<Root> {
+    let number = |v: &Node| numeric::value(v).and_then(Root::approximate).map(|r| r.value);
+    let origin = number(&root.sample()).ok_or(CasError::CannotSolve)?;
+    let value = match &root.param {
+        None => origin,
+        Some(param) => {
+            let step = root.step().ok_or(CasError::CannotSolve)?;
+            node::add(vec![origin, node::mul(vec![step, node::sym(param)])])
+        }
+    };
+    Ok(Root { value, exact: false, ..root.clone() })
 }
 
 pub(super) fn marked(mut r: Roots) -> Roots {
@@ -323,6 +339,77 @@ pub(super) fn sine_cosine(
     let phase = node::func1("atan", simplify(&node::div(b, a))?);
     let sine = Node::Func("sin".into(), vec![node::add(vec![u, phase])]);
     Ok(Some(invert(&sine, &target, var, domain, depth + 1)?))
+}
+
+/// To like store ledd med ulik vinkel, `sin u = ± sin w`, også med `cos` og `tan`. Differansen er et
+/// produkt (`sin u − sin w = 2·cos((u + w)/2)·sin((u − w)/2)`), så hver faktor er en grunnlikning.
+/// Med en parameter i vinkelen (`cos x = cos ax`) kan en faktor være null for alle `x`, og det ville
+/// ikke svaret sagt.
+pub(super) fn equal_waves(
+    poly: &MPoly,
+    gens: &Gens,
+    active: &[usize],
+    var: &str,
+    domain: Domain,
+    depth: u32,
+) -> Result<Option<Roots>> {
+    let [i, j] = active else { return Ok(None) };
+    let wave = |v: usize| match &gens.list[v] {
+        Node::Func(name, args) if args.len() == 1 => Some((name.as_str(), args[0].clone())),
+        _ => None,
+    };
+    let (Some((first, u)), Some((second, w))) = (wave(*i), wave(*j)) else { return Ok(None) };
+    if [&u, &w].iter().any(|v| v.symbols().iter().any(|s| s != var)) {
+        return Ok(None);
+    }
+    let split = poly.coeffs(*i);
+    let [rest, a] = split.as_slice() else { return Ok(None) };
+    let rest = rest.coeffs(*j);
+    let ([constant, b], 0) = (rest.as_slice(), a.degree(*j)) else { return Ok(None) };
+    let (a, b) = (a.to_node(gens), b.to_node(gens));
+    if !constant.is_zero() || a.depends_on(var) || b.depends_on(var) {
+        return Ok(None);
+    }
+    // Likningen er `F(u) = G(w)` når `opposite`, ellers `F(u) = −G(w)`.
+    let opposite = simplify::is_zero(&node::add(vec![a.clone(), b.clone()]));
+    if !opposite && !simplify::is_zero(&node::sub(a, b)) {
+        return Ok(None);
+    }
+    let signed = |angle: Node| if opposite { angle } else { node::neg(angle) };
+    let right_angle = || node::mul(vec![node::ratio(1, 2), node::pi()]);
+    let half = |angle: Node| node::mul(vec![node::ratio(1, 2), angle]);
+    let factors = match (first, second) {
+        ("tan", "tan") => vec![("sin", node::sub(u, signed(w)))],
+        ("cos", "cos") => {
+            let w = if opposite { w } else { node::add(vec![w, node::pi()]) };
+            vec![
+                ("sin", half(node::add(vec![u.clone(), w.clone()]))),
+                ("sin", half(node::sub(u, w))),
+            ]
+        }
+        ("sin" | "cos", "sin" | "cos") => {
+            // `cos v = sin(π/2 − v)`; da er begge sider sinus.
+            let sine = |name: &str, v: Node| match name {
+                "cos" => node::sub(right_angle(), v),
+                _ => v,
+            };
+            let (u, w) = (sine(first, u), signed(sine(second, w)));
+            vec![
+                ("cos", half(node::add(vec![u.clone(), w.clone()]))),
+                ("sin", half(node::sub(u, w))),
+            ]
+        }
+        _ => return Ok(None),
+    };
+    let mut list = Vec::new();
+    for (name, angle) in factors {
+        let r = zeros(&node::func1(name, simplify(&angle)?), var, domain, depth + 1)?;
+        if r.all {
+            return Ok(Some(r));
+        }
+        list.extend(r.list);
+    }
+    Ok(Some(Roots::of(list)))
 }
 
 /// Når `sin u` bare forekommer i partallspotenser, kan `sin² u` byttes med `1 − cos² u`
