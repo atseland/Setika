@@ -31,10 +31,13 @@ describe("affected-rules", () => {
       "crates/setika-api/src/flow.rs",
       "crates/setika-api/src/render/grid.rs",
       "crates/setika-api/src/render/svg.rs",
+      "crates/setika-api/src/render/raster.rs",
+      "crates/setika-api/src/render/region.rs",
       "ui/src/backend/api.ts",
     ])
       assert.ok(testsFor(path).length > 0, path);
     assert.ok(testsFor("crates/setika-api/src/render/svg.rs").includes("besvarelse"));
+    assert.ok(testsFor("crates/setika-api/src/props.rs").includes("layout-ux"));
   });
 
   it("en endret testfil gir seg selv", () => {
