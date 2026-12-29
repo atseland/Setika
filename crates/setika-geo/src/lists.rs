@@ -165,10 +165,9 @@ fn operand(args: &[Expr], is_list: impl Fn(&Expr) -> bool) -> Expr {
 }
 
 /// Oppsummeringene som tar en frekvenstabell, `Kommando(verdier, frekvenser)` (E62 (1)): alle som
-/// virker på én liste med tall. `Antall` teller ledd av alle slag, og `Antall({1, 2}, {3, 4})` er
-/// fortsatt antall argumenter, 2.
+/// virker på én liste. `Antall` er summen av frekvensene (D401).
 fn takes_frequencies(op: Op) -> bool {
-    (op.summarizes() && op != Op::Count) || op == Op::Mode
+    op.summarizes() || op == Op::Mode
 }
 
 /// Verdiene og frekvensene når kallet er en frekvenstabell.
@@ -1162,9 +1161,10 @@ pub(crate) fn check_number_call(
             Some(table) => table.map(Clone::clone).to_vec(),
             None => vec![operand(args, |a| is_list(a, &lookup))],
         };
-        for list in &lists {
+        for (i, list) in lists.iter().enumerate() {
             check_list(state, list, parents)?;
-            if op != Op::Count && !all_numbers(state, list) {
+            // `Antall` teller ledd av alle slag, men frekvensene er tall.
+            if (op != Op::Count || i == 1) && !all_numbers(state, list) {
                 return Err(GeoError::InvalidExpression(msg!("list.numbersOnly")));
             }
         }
