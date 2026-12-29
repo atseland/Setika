@@ -168,6 +168,11 @@ fn joined_constants(expr: &Expr, digits: u8, computed: impl Fn(&Expr) -> bool) -
     }
     let first = terms.iter().position(constant)?;
     let value = approximate(&sum(&mut terms.iter().filter(|t| constant(t)))?, digits).ok()?;
+    // `1 + i` er ikke ett tall: ble leddene stående, er summen like lang, og kalleren kom tilbake
+    // hit uten stopp (`x + 1 + i`).
+    if matches!(value, Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, .. }) {
+        return None;
+    }
     let value = match without_minus(&value) {
         Some(positive) => (true, positive),
         None => (false, value),
