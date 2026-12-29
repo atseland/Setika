@@ -51,9 +51,63 @@ fn a_system_keeps_only_the_solutions_that_fit_the_conditions() {
 }
 
 #[test]
-fn conditions_on_a_system_with_free_unknowns_cannot_be_decided() {
-    assert_eq!(run("Løs({x + y = 5, x > 0}; x, y)").0, "cas.boundUndecided");
-    assert_eq!(run("Løs({x*y = 6, x + y = a, x > 0}; x, y)").0, "cas.boundUndecided");
+fn a_condition_that_depends_on_a_letter_stands_on_the_solution() {
+    let cases = [
+        ("Løs({x + y = 5, x > 0}; x, y)", "{Når(x = 5 - y, y < 5)}"),
+        (
+            "Løs({x + y = a, x - y = 1, x > 0}; x, y)",
+            "{Når({x = a/2 + 1/2, y = a/2 - 1/2}, a > -1)}",
+        ),
+        ("Løs({x^2 = a, x > 0, a > 4}; x)", "{Når(x = sqrt(a), a > 4)}"),
+        ("Løs({x^2 = a, x > 0}; a)", "{Når(a = x^2, x > 0)}"),
+        ("Løs({a*x = 1, a > 0, x > 2}; x)", "{Når(x = 1/a, 0 < a < 1/2)}"),
+        ("Løs({x*a = 0, a > 0}; x)", "{Når(x = 0, a > 0)}"),
+        // Vilkår som aldri er oppfylt, gir ingen løsning.
+        ("Løs({x^2 = a, x > 0, a < 0}; x)", "{}"),
+        ("Løs({x + y = a, x - y = 1, a > 1, y < 0}; x, y)", "{}"),
+    ];
+    for (input, want) in cases {
+        assert_eq!(shown(input), want, "{input}");
+    }
+}
+
+/// Vilkår etter likningen og i lista er samme oppgave, for én likning og for et system.
+#[test]
+fn conditions_mean_the_same_in_the_list_and_after_the_equation() {
+    let cases = [
+        ("{x + y = 5, x*y = 6}", "y > 2", "; x, y", "{{x = 2, y = 3}}"),
+        ("{x + y = 5, x*y = 6}", "0 < x < y", "; x, y", "{{x = 2, y = 3}}"),
+        ("{x + y = 5, x*y = 6}", "y > 2", "", "{{x = 2, y = 3}}"),
+        ("{x^2 = 4}", "x > 0", "; x", "{x = 2}"),
+        ("{x^2 = a}", "0 <= x <= 5", "; x", "{Når(x = sqrt(a), 0 <= a <= 25)}"),
+        ("{x^2 = 4 ∨ x = 5}", "x > 0", "; x", "{x = 2, x = 5}"),
+    ];
+    for (equations, condition, unknowns, want) in cases {
+        assert_eq!(shown(&format!("Løs({equations}, {condition}{unknowns})")), want);
+        let list = equations.trim_end_matches('}');
+        assert_eq!(shown(&format!("Løs({list}, {condition}}}{unknowns})")), want);
+    }
+}
+
+/// `x^n = 16` er løst for positivt grunntall: `{}` ville vært galt for partalls-`n`.
+#[test]
+fn a_negative_unknown_in_a_power_with_a_letter_is_not_answered_with_nothing() {
+    for input in
+        ["Løs({x^n = 16, x < 0}; x)", "Løs(x^n = 16, x < -1; x)", "Løs({x^n = a, x < 0}; x)"]
+    {
+        assert_eq!(run(input).0, "cas.positiveBase", "{input}");
+    }
+    assert_eq!(shown("Løs(x^n = 16, x > 1; x)"), "{Når(x = 16^(1/n), n > 0)}");
+}
+
+/// Systemløseren er reell: et ikke-lineært system har løsninger over ℂ den ikke finner.
+#[test]
+fn a_complex_system_is_linear_or_refused() {
+    for input in ["KLøs({x + y = 2, x*y = 2}; x, y)", "KLøs({x^2 = -4, y = x}; x, y)"] {
+        assert_eq!(run(input).0, "cas.complexSystem", "{input}");
+    }
+    assert_eq!(shown("KLøs({x + y = 2, x - y = 4}; x, y)"), "{{x = 3, y = -1}}");
+    assert_eq!(shown("KLøs({x + y = 5, x + y = 6}; x, y)"), "{}");
 }
 
 #[test]

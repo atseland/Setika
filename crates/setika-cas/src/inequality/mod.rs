@@ -12,6 +12,7 @@ use crate::error::{CasError, Result};
 use crate::solve::{Domain, Solution};
 use pieces::same;
 use sign_chart::{end_expr, set};
+pub(crate) use window::conjuncts;
 use window::{equation_with_bounds, inequality_with_bounds, opens_window, periodic_inequality};
 
 /// Løs en ulikhet, eller flere kombinert med «og»/«eller».
@@ -41,7 +42,7 @@ pub(crate) fn solve_inequality_assuming(
 /// parameterverdiene satt inn, og betingelsene følger med.
 fn identity_in_window(expr: &Expr, var: &str) -> Result<Vec<Solution>> {
     let mut leaves = Vec::new();
-    window::conjuncts(expr, &mut leaves);
+    conjuncts(expr, &mut leaves);
     let mut equations = leaves.iter().filter(|e| matches!(e, Expr::Equation { .. }));
     let (Some(equation), None) = (equations.next(), equations.next()) else {
         return Ok(Vec::new());
@@ -109,7 +110,7 @@ fn equation_cases(equation: &Expr, var: &str, assumptions: &Assumptions) -> Resu
 }
 
 /// `e` med verdiene satt inn for navnene, uten forenkling (`x^2/x` beholder kravet `x ≠ 0`).
-fn put(e: &Expr, fixed: &[(String, Expr)]) -> Expr {
+pub(crate) fn put(e: &Expr, fixed: &[(String, Expr)]) -> Expr {
     match e {
         Expr::Symbol(s) => {
             fixed.iter().find(|(p, _)| p == s).map_or_else(|| e.clone(), |(_, v)| v.clone())

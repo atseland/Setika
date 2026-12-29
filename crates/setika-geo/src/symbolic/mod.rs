@@ -254,7 +254,9 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
                     };
                 }
                 result = line_function(params.as_deref(), result);
-                let found = std::mem::take(&mut evaluator.restrictions);
+                let mut found = std::mem::take(&mut evaluator.restrictions);
+                let (result, domain) = conditions_as_domain(result, params.as_deref());
+                found.extend(domain);
                 let pieces = spread(result, piece, params.as_deref())?;
                 out.extend(carried(pieces, &found, params.as_deref(), evaluator.lookup)?);
             }
@@ -290,6 +292,19 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
                 }
             }
         }
+    }
+}
+
+/// `F(x) := Integral(1/t^2; t, 1, x)` har svaret `(x - 1)/x` når `x > 0`: vilkår som gir et
+/// intervall for variabelen, er definisjonsmengden til funksjonen. Andre vilkår (`x ≠ 0`, eller om
+/// en annen bokstav) blir stående på svaret.
+fn conditions_as_domain(result: Expr, params: Option<&[String]>) -> (Expr, Vec<Expr>) {
+    let Some([param]) = params else { return (result, Vec::new()) };
+    let (value, conditions) = cas::split_conditions(&result);
+    let bounds: Vec<Expr> = conditions.into_iter().flat_map(evaluator::as_bounds).collect();
+    match piecewise::carried_domain(&bounds, param) {
+        Ok(Some(_)) => (value, bounds),
+        _ => (result, Vec::new()),
     }
 }
 

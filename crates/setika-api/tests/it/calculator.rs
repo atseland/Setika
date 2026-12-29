@@ -100,18 +100,19 @@ fn a_number_with_a_condition_is_calculated_with() {
     assert_eq!(answer(&s, "2 ans", &earlier).exact.text, "-2/(a - 1) når |a| < 1");
 }
 
-/// Et vilkår kan stå ved svaret selv og ledd i en liste. Andre steder ville den interne formen
-/// vist seg, så utregningen avslås.
+/// Et vilkår kan stå ved svaret selv, ledd i en liste og en definisjon. Andre steder ville den
+/// interne formen vist seg, så utregningen avslås.
 #[test]
 fn a_condition_never_shows_in_its_internal_form() {
     let s = Session::new();
     for input in ["Løs(a x = 1; x)", "Løs(sin(x) = 1/2)", "Sum(a^k; k, 0, inf)"] {
         let first = answer(&s, input, &[]);
         let earlier = [first.reuse];
-        for again in ["(ans, 1)", "f(x) = ans"] {
-            let (code, message) = refused(&s, again, &earlier);
-            assert_eq!(code, "calc.conditionalAnswer", "{input} {again}: {message}");
-        }
+        let (code, message) = refused(&s, "(ans, 1)", &earlier);
+        assert_eq!(code, "calc.conditionalAnswer", "{input}: {message}");
+        let defined = answer(&s, "f(x) = ans", &earlier).exact;
+        assert!(defined.text.ends_with(&first.exact.text), "{input}: {}", defined.text);
+        assert!(!defined.latex.contains("Når"), "{input}: {}", defined.latex);
         let listed = answer(&s, "{ans}", &earlier);
         assert_eq!(listed.exact.text, format!("{{{}}}", first.exact.text), "{input}");
     }

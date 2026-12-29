@@ -184,7 +184,7 @@ pub(super) fn inequality_with_bounds(expr: &Expr, var: &str) -> Result<Option<Ve
 // En likning med grenser på den ukjente: `{cos(x) = 1/2, x > 0, x < 2π}`.
 
 /// Leddene i en konjunksjon (liste eller «og»).
-pub(super) fn conjuncts<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
+pub(crate) fn conjuncts<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
     match e {
         Expr::List(items) => items.iter().for_each(|i| conjuncts(i, out)),
         Expr::Binary { op: BinaryOp::And, lhs, rhs } => {
@@ -580,7 +580,7 @@ fn within_bounds(
                 crate::constraint::given(&limit, &mut conditions)?;
             }
         }
-        for conditions in cases(&conditions)? {
+        for conditions in solve::condition_cases(&conditions)? {
             found.push(Solution::Values {
                 values: vec![(var.to_owned(), c.value.clone())],
                 exact: c.exact,
@@ -591,8 +591,8 @@ fn within_bounds(
     Ok(found)
 }
 
-/// Er roten bare med der differansen til grensen er null, og en annen rot, som oppfyller grensene
-/// og gjelder under de samme vilkårene, har motsatt differanse? Da er de to like akkurat der.
+/// Er roten bare med der differansen til grensen er null, og en annen rot, som gjelder under de
+/// samme vilkårene, har motsatt differanse? Da er de to like akkurat der, og den andre tar det med.
 fn covered(candidates: &[Candidate], i: usize) -> bool {
     let c = &candidates[i];
     let edge = |f: &Option<Fit>| *f == Some(Fit::Edge);
@@ -603,31 +603,9 @@ fn covered(candidates: &[Candidate], i: usize) -> bool {
                     j != i
                         && other.fixed == c.fixed
                         && other.conditions.iter().all(|o| c.conditions.contains(o))
-                        && other.fits.iter().all(|(g, _)| *g == Some(Fit::Yes))
+                        && other.fits.iter().all(|(g, _)| !matches!(g, Some(Fit::No | Fit::Edge)))
                         && simplify(&node::add(vec![d.clone(), other.fits[k].1.clone()]))
                             .is_ok_and(|s| s.is_zero())
                 })
         })
-}
-
-/// Vilkårene for ett svar, eller for hvert av intervallene de gir for den ene parameteren
-/// (`1 ≤ a² ≤ 4` er `-2 ≤ a ≤ -1` og `1 ≤ a ≤ 2`). Tomt når de aldri er oppfylt.
-fn cases(conditions: &[Constraint]) -> Result<Vec<Vec<Expr>>> {
-    let Some(whole) = solve::finish_conditions(conditions)? else { return Ok(Vec::new()) };
-    let mut reduced = Vec::new();
-    for condition in &whole {
-        crate::constraint::given(condition, &mut reduced)?;
-    }
-    // `a > -1 og a ≠ 0` sier mer enn to intervaller.
-    let punctured = reduced.iter().any(|c| matches!(c, Constraint::NonZero(_)));
-    Ok(match crate::condition::solved(&reduced).filter(|_| !punctured) {
-        Some((_, pieces)) if pieces.iter().all(|p| p.conditions().is_empty()) => pieces
-            .iter()
-            .map(|p| match p {
-                Solution::All { .. } => Vec::new(),
-                other => vec![other.to_expr()],
-            })
-            .collect(),
-        _ => vec![whole],
-    })
 }

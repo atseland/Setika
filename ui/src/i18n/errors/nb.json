@@ -244,6 +244,7 @@
   "error.cas.parameterDependent": "Svaret avhenger av verdien til en parameter (for eksempel fortegnet). Sett inn tall for parameterne.",
   "error.cas.assumptionInfinite": "Antakelsen kan ikke brukes på en uendelig løsningsmengde. Løs ulikheten sammen med likningen: Løs(likning, x > 0).",
   "error.cas.complexAssumptions": "KLøs støtter ikke antakelser.",
+  "error.cas.complexSystem": "KLøs løser bare systemer der likningene er lineære. Løs gir de reelle løsningene av andre systemer.",
   "error.cas.assumptionExponent": "Antakelsen kan ikke brukes når den ukjente står i en potens med bokstaver i eksponenten.",
   "error.cas.emptySystem": "Likningssystemet er tomt.",
   "error.cas.tooManyCases": "Likningssettet har for mange tilfeller til å vises (over {limit}). Velg verdier for noen av parametrene.",

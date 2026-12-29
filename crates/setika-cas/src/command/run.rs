@@ -81,26 +81,11 @@ pub(super) fn run(command: Command, args: &[Expr], mode: Mode, wrong: Wrong) -> 
     }
 }
 
-/// Er `e` bare ulikheter mellom `var` og tall (alene, i liste eller bundet med «og»)? `Some(true)`
-/// når minst én grense er forskjellig fra null.
-fn bounds_on(e: &Expr, var: &str) -> Option<bool> {
-    match e {
-        Expr::List(items) => items.iter().try_fold(false, |acc, i| Some(acc | bounds_on(i, var)?)),
-        Expr::Binary { op: BinaryOp::And, lhs, rhs } => {
-            Some(bounds_on(lhs, var)? | bounds_on(rhs, var)?)
-        }
-        Expr::Relation { op, lhs, rhs } if *op != RelOp::Ne => {
-            let other = match (&**lhs, &**rhs) {
-                (Expr::Symbol(s), o) | (o, Expr::Symbol(s)) if s == var => o,
-                _ => return None,
-            };
-            if !other.free_symbols().is_empty() {
-                return None;
-            }
-            Some(!crate::convert::from_expr(other).is_ok_and(|n| n.is_zero()))
-        }
-        _ => None,
-    }
+/// Hvor mange likninger står i `e`, skrevet som liste eller bundet med «og»?
+fn equation_count(e: &Expr) -> usize {
+    let mut leaves = Vec::new();
+    crate::inequality::conjuncts(e, &mut leaves);
+    leaves.iter().filter(|e| matches!(e, Expr::Equation { .. } | Expr::Assign { .. })).count()
 }
 
 /// Kommandoen tar bare ett argument.
@@ -345,73 +330,51 @@ fn solve_exact_in(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -
         }
         return Ok(solutions(matrix::solve(first, &vars)?));
     }
-    // Grenser på den ukjente (`0 < x < π`) er en del av oppgaven, ikke en antakelse om fortegn.
-    let inferred = match vars.as_slice() {
+    // Vilkår på den ukjente (`0 < x < π`, og mengden til en funksjon i likningen) er en del av
+    // oppgaven. Vilkår på de andre bokstavene er antakelser. I et system hører alle til oppgaven.
+    let system = vars.len() > 1 || equation_count(first) > 1;
+    let unknown = match vars.as_slice() {
         [] => crate::solve::default_variable(&first.free_symbols()).ok(),
         [v] => Some(v.clone()),
         _ => None,
     };
-    // `Løs(f(x) = y, y > 0; x)` med `f` på en mengde: mengdens grenser står i systemet sammen med
-    // likningen, og antakelsene om de andre bokstavene brukes når grensene sjekkes mot røttene (F3).
-    if let (Expr::List(items), [var]) = (first, vars.as_slice())
-        && items.len() >= 2
-        && matches!(items[0], Expr::Equation { .. })
-        && items[1..].iter().all(|i| bounds_on(i, var).is_some())
-        && !extra.is_empty()
-        && extra.iter().all(|e| is_assumption(e) && bounds_on(e, var).is_none())
-    {
-        let mut assumptions = Assumptions::new();
-        for e in extra {
-            assumptions.add_expr(e)?;
-        }
-        assumptions.check(&first.free_symbols())?;
-        let domain = if command == Command::Solve { Domain::Real } else { Domain::Complex };
-        let mut list = crate::solve_assuming(first, &vars, domain, &assumptions)?;
-        angle::mark_periodic(&mut list, first, &vars);
-        return Ok(solutions(list));
+    if !extra.iter().all(is_assumption) {
+        return Err(wrong());
     }
-    let bounded =
-        inferred.filter(|v| !extra.is_empty() && extra.iter().all(|e| bounds_on(e, v).is_some()));
-    let bounded = bounded.as_ref();
-    let with_bounds = |v: &String| -> Result<Expr> {
-        let mut items = vec![implicit_products(first, v)];
-        items.extend(extra.iter().cloned());
-        let domain = if command == Command::Solve { Domain::Real } else { Domain::Complex };
-        let all = Assumptions::new();
-        let question = Expr::List(items);
-        let mut list = crate::solve_assuming(&question, &vars, domain, &all)?;
-        angle::mark_periodic(&mut list, &question, &vars);
-        Ok(solutions(list))
-    };
-    if let Some(v) = bounded
-        && extra.iter().any(|e| bounds_on(e, v) == Some(true))
-    {
-        return with_bounds(v);
-    }
-    let mut assumptions = Assumptions::new();
+    let mut given = Vec::new();
     for e in extra {
-        if !is_assumption(e) {
-            return Err(wrong());
+        match e {
+            Expr::List(items) => {
+                items.iter().for_each(|i| leaves(i, BinaryOp::And, &mut given));
+            }
+            e => leaves(e, BinaryOp::And, &mut given),
         }
+    }
+    let (bounds, assumed): (Vec<&Expr>, Vec<&Expr>) = given
+        .into_iter()
+        .partition(|e| system || unknown.as_ref().is_some_and(|v| e.free_symbols().contains(v)));
+    let mut assumptions = Assumptions::new();
+    for e in assumed {
         assumptions.add_expr(e)?;
     }
-    let domain = if command == Command::Solve { Domain::Real } else { Domain::Complex };
-    let equation = match vars.as_slice() {
-        [v] => implicit_products(first, v),
+    let question = match &unknown {
+        Some(v) if vars.len() == 1 || !(system || bounds.is_empty()) => implicit_products(first, v),
         _ => first.clone(),
     };
-    let mut list = match crate::solve_assuming(&equation, &vars, domain, &assumptions) {
-        Ok(list) => list,
-        // `x >= 0` på en periodisk løsning er en grense på `k`, ikke en antakelse om fortegn.
-        Err(CasError::Unsupported(m)) if m.code == msg!("cas.assumptionInfinite").code => {
-            return match bounded {
-                Some(v) => with_bounds(v),
-                None => Err(CasError::Unsupported(m)),
-            };
-        }
-        Err(e) => return Err(e),
+    let question = if bounds.is_empty() {
+        question
+    } else {
+        assumptions.check(&first.free_symbols())?;
+        let mut items = match question {
+            Expr::List(items) => items,
+            other => vec![other],
+        };
+        items.extend(bounds.into_iter().cloned());
+        Expr::List(items)
     };
-    angle::mark_periodic(&mut list, &equation, &vars);
+    let domain = if command == Command::Solve { Domain::Real } else { Domain::Complex };
+    let mut list = crate::solve_assuming(&question, &vars, domain, &assumptions)?;
+    angle::mark_periodic(&mut list, &question, &vars);
     Ok(solutions(list))
 }
 
@@ -436,8 +399,8 @@ fn lift(e: &Expr, found: &mut Vec<Expr>) -> Expr {
     e.map_children(|c| lift(c, found))
 }
 
-/// Argumentene til `Løs` med ulikhetene i definisjonsmengden `domain` lagt til etter variabelen.
-/// `None` når brukeren selv ga et intervall, eller mengden ikke bare er grenser på variabelen.
+/// Argumentene til `Løs` med ulikhetene i definisjonsmengden `domain` lagt til etter variabelen,
+/// foran vilkårene brukeren selv ga. `None` når det løses for en annen bokstav.
 fn restricted_solve(wrapper: &Expr, rest: &[Expr], domain: &Expr) -> Option<Vec<Expr>> {
     let Expr::Assign { params: Some(params), pieces, .. } = wrapper else { return None };
     let [Piece { value, .. }] = pieces.as_slice() else { return None };
@@ -446,14 +409,14 @@ fn restricted_solve(wrapper: &Expr, rest: &[Expr], domain: &Expr) -> Option<Vec<
         _ => (vec![params.first()?.clone()], rest),
     };
     let [var] = var.as_slice() else { return None };
-    if !extra.is_empty() || value.free_symbols().is_empty() {
+    if value.free_symbols().is_empty() {
         return None;
     }
     let mut leaves = Vec::new();
     super::leaves(domain, BinaryOp::And, &mut leaves);
-    leaves.iter().all(|l| bounds_on(l, var).is_some()).then(|| {
+    leaves.iter().all(|l| l.free_symbols().contains(var)).then(|| {
         let mut out = vec![Expr::symbol(var.clone())];
-        out.extend(leaves.into_iter().cloned());
+        out.extend(leaves.into_iter().chain(extra).cloned());
         out
     })
 }
@@ -516,6 +479,9 @@ fn numeric_fallback(first: &Expr, rest: &[Expr]) -> Result<Expr> {
         };
         let Some(condition) = all else { return Err(wrong()) };
         let bounds = setika_expr::domain::bounds(&condition, &var).map_err(|_| wrong())?;
+        if has_jumps(first) && (bounds.lower.is_none() || bounds.upper.is_none()) {
+            return Err(wrong());
+        }
         let end = |b: Option<&Bound>, open: f64| b.map_or(Ok(open), |b| real(&b.value));
         let low = end(bounds.lower.as_ref(), crate::solve::SEARCHED.0)?;
         let high = end(bounds.upper.as_ref(), crate::solve::SEARCHED.1)?;

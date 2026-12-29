@@ -397,30 +397,60 @@ pub(crate) fn relation_holds(relation: &Expr, values: &[(String, Expr)]) -> Resu
     })
 }
 
-/// Et likningssystem med ulikheter som vilkår (`{x + y = 5, x*y = 6, x > 0}`): systemet løses for
-/// seg, og bare løsningene som oppfyller alle ulikhetene beholdes. Har en løsning frie variabler
-/// eller parametre, kan ikke vilkårene avgjøres, og det sies fra.
-pub(crate) fn system_within(items: &[Expr], vars: &[String]) -> Result<Vec<Solution>> {
-    let (relations, equations): (Vec<Expr>, Vec<Expr>) =
-        items.iter().cloned().partition(|i| matches!(i, Expr::Relation { .. }));
-    if equations.is_empty() {
-        return unsupported(msg!("cas.inequalitySystem"));
+/// Er alle likningene lineære i de ukjente?
+pub(super) fn is_linear_system(equations: &[Expr], vars: &[String]) -> Result<bool> {
+    let vars = if vars.is_empty() { system_variables(equations) } else { vars.to_vec() };
+    for e in equations {
+        if linear::linear_row(&numerator(&convert::difference(e)?)?, &vars)?.is_none() {
+            return Ok(false);
+        }
     }
+    Ok(true)
+}
+
+/// Løsningene som oppfyller ulikhetene `relations` (`{x + y = 5, x*y = 6, x > 0}`). Er en løsning tall, avgjøres ulikheten; ellers
+/// blir den et vilkår på bokstavene som er igjen (`a = x^2 når x > 0`).
+pub(super) fn keep_within(solutions: Vec<Solution>, relations: &[Expr]) -> Result<Vec<Solution>> {
     let mut out = Vec::new();
-    for solution in system(&equations, vars)? {
-        let Solution::Values { values, conditions, .. } = &solution else {
+    'solutions: for solution in solutions {
+        let Solution::Values { values, exact, conditions } = solution else {
             return unsupported(msg!("cas.boundUndecided"));
         };
-        let wanted = relations.iter().flat_map(Expr::free_symbols).collect::<BTreeSet<_>>();
-        if !conditions.is_empty() || wanted.iter().any(|v| !values.iter().any(|(n, _)| n == v)) {
-            return unsupported(msg!("cas.boundUndecided"));
+        let (fixed, own): (Vec<Expr>, Vec<Expr>) =
+            conditions.into_iter().partition(|c| matches!(c, Expr::Equation { .. }));
+        // Verdiene løsningen gir, og dem den gjelder for (`{} når a = 0`).
+        let known: Vec<(String, Expr)> = values
+            .iter()
+            .cloned()
+            .chain(fixed.iter().filter_map(|c| match c {
+                Expr::Equation { lhs, rhs } => match &**lhs {
+                    Expr::Symbol(s) => Some((s.clone(), (**rhs).clone())),
+                    _ => None,
+                },
+                _ => None,
+            }))
+            .collect();
+        let mut constraints = Vec::new();
+        for c in &own {
+            constraint::given(c, &mut constraints)?;
         }
-        let mut keep = true;
-        for r in &relations {
-            keep &= relation_holds(r, values)?;
+        let mut open = false;
+        for relation in relations {
+            let set = crate::inequality::put(relation, &known);
+            if !set.free_symbols().is_empty() {
+                open = true;
+                constraint::given(&set, &mut constraints)?;
+            } else if !relation_holds(relation, &known)? {
+                continue 'solutions;
+            }
         }
-        if keep {
-            out.push(solution);
+        let cases = if open { condition_cases(&constraints)? } else { vec![own] };
+        for conditions in cases {
+            out.push(Solution::Values {
+                values: values.clone(),
+                exact,
+                conditions: fixed.iter().cloned().chain(conditions).collect(),
+            });
         }
     }
     Ok(out)

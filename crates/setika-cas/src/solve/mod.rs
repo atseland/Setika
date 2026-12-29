@@ -49,7 +49,7 @@ pub(crate) use candidates::{
     Test, add_edge_roots, add_factor_roots, boundaries, equation, equation_between,
     has_unreal_constant, in_hole, is_unreal, satisfies,
 };
-pub(crate) use cases::finish_conditions;
+pub(crate) use cases::condition_cases;
 use cases::{Level, cases};
 pub(crate) use families::{KLimits, family_limits, stays_beside};
 use families::{SAMPLED, unchanged_beyond};
@@ -66,7 +66,7 @@ use polynomials::*;
 pub(crate) use polynomials::{compare_values, same_root, same_value, with_cubic_form};
 pub(crate) use stretch::zero_stretch;
 use systems::*;
-pub(crate) use systems::{relation_holds, system, system_within};
+pub(crate) use systems::{relation_holds, system};
 
 const MAX_DEPTH: u32 = 12;
 

@@ -39,8 +39,8 @@ const S: &str = "S(x) = Rekke(x^k; k, 0, ∞)";
 fn a_series_has_no_value_where_its_formula_fails() {
     check(&[
         (&[S, "S(1/3)"], "3/2"),
-        (&[S, "S(4)"], "cas.formulaNotValid"),
-        (&[S, "2*S(-1) + 1"], "cas.formulaNotValid"),
+        (&[S, "S(4)"], "cas.undefinedAt"),
+        (&[S, "2*S(-1) + 1"], "cas.undefinedAt"),
         (&["Rekke(x^k; k, 0, ∞)", "Bytt($1; x = 5)"], "cas.formulaNotValid"),
         // Et endelig antall ledd har en sum for alle kvotienter.
         (&["f(k) = GeometriskSum(1, k, 5)", "f(1)"], "5"),
@@ -55,7 +55,7 @@ fn commands_compute_on_an_answer_with_a_condition() {
     check(&[
         (&["Integral(Rekke(x^k; k, 0, ∞); 0, 1/2)"], "ln(2)"),
         (&[S, "S'(1/2)"], "4"),
-        (&[S, "S'(4)"], "cas.formulaNotValid"),
+        (&[S, "S'(4)"], "cas.undefinedAt"),
         (&[S, "Løs(S'(x) = 4)"], "x = 1/2"),
         (&[S, "Integral(S; 0, 3)"], "cas.integralOutsideDomain"),
         (&[S, "Grense(S; 1/2)"], "2"),

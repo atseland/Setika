@@ -116,11 +116,11 @@ fn split_item(item: &Expr) -> (Expr, Vec<Expr>) {
 }
 
 /// `|x| < 1`, vilkåret for at en rekke konvergerer, skrevet med grenser: `-1 < x` og `x < 1`.
-fn as_bounds(condition: Expr) -> Vec<Expr> {
+pub(super) fn as_bounds(condition: Expr) -> Vec<Expr> {
     if let Expr::Relation { op: op @ (setika_expr::RelOp::Lt | setika_expr::RelOp::Le), lhs, rhs } =
         &condition
         && let Expr::Call { name, args } = &**lhs
-        && let ("abs", [inner @ Expr::Symbol(_)]) = (name.as_str(), args.as_slice())
+        && let ("abs", [inner]) = (name.as_str(), args.as_slice())
     {
         return vec![
             Expr::relation(*op, Expr::negate((**rhs).clone()), inner.clone()),
@@ -1542,9 +1542,7 @@ impl Evaluator<'_> {
                     },
                     // `f(x) = y` med `f` på en mengde: mengdens ulikheter hører til systemet, så
                     // en gren utenfor mengden ikke kommer med (N1).
-                    _ if matches!(other, Expr::Equation { .. } | Expr::Relation { .. })
-                        && matches!(cas::command_op(name), Some(CasOp::Solve)) =>
-                    {
+                    _ if matches!(cas::command_op(name), Some(CasOp::Solve)) => {
                         Expr::List(std::iter::once(other).chain(found).collect())
                     }
                     _ => other,

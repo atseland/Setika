@@ -46,6 +46,48 @@ fn the_area_function_inherits_the_bounds_of_f() {
     ]);
 }
 
+/// `Løs` og `NLøs` leter bare i mengden til funksjonene i likningen, også når eleven selv gir
+/// vilkår, når argumentet ikke er bare variabelen, og i et system.
+#[test]
+fn solving_stays_in_the_domain_of_the_function() {
+    let half = "f(x) := x^2, x > 0";
+    let window = "g(x) := x^2, 0 <= x <= 5";
+    all(&[
+        (&[half, "Løs(f(x) = 4, x < 3)"], "x = 2"),
+        (&[half, "Løs(f(x) = 4, x > 3)"], "{}"),
+        (&[half, "Løs(f(x) > 4)"], "x > 2"),
+        (&[half, "Løs(f(x) > 4, x < 3)"], "2 < x < 3"),
+        (&[half, "Løs(f(x - 1) = 4)"], "x = 3"),
+        (&[half, "Løs(f(2x) = 4)"], "x = 1"),
+        (&[half, "NLøs(f(x) = 0.25, x < 3)"], "x = 0.5"),
+        (&[half, "Løs({f(x) = y, y = 4}; x, y)"], "x = 2, y = 4"),
+        (&[half, "Løs({f(x) = y, x + y = 6})"], "x = 2, y = 4"),
+        (&[half, "Løs({f(a) = 4, a + b = 3}; a, b)"], "a = 2, b = 1"),
+        (&[half, "Løs(f(x) = a; a)"], "{a = x^2 når x > 0}"),
+        (&[window, "Løs(g(x) = a; x)"], "{x = sqrt(a) når 0 <= a <= 25}"),
+        (&[window, "Løs(g(x) = a, a > 0; x)"], "{x = sqrt(a) når 0 <= a <= 25}"),
+        (&[window, "Løs(g(x) = 9, x < 2)"], "{}"),
+    ]);
+}
+
+/// Vilkåret på et svar i en definisjon er definisjonsmengden når det er et intervall for
+/// parameteren; ellers står det på svaret.
+#[test]
+fn a_condition_on_a_defined_answer_is_the_domain() {
+    let series = "P(q) := Sum(q^k; k, 0, ∞)";
+    let area = "F(x) := Integral(1/t^2; t, 1, x)";
+    all(&[
+        (&[series], "P(q) = -1/(q - 1), -1 < q < 1"),
+        (&[series, "P(1/2)"], "2"),
+        (&[series, "P(2)"], "ERR cas.undefinedAt"),
+        (&[series, "Løs(P(q) = 1/3)"], "{}"),
+        (&[area], "F(x) = (x - 1)/x, x > 0"),
+        (&[area, "F(-1)"], "ERR cas.undefinedAt"),
+        (&[area, "Løs(F(x) = 2)"], "{}"),
+        (&["K(a) := Integral(1/x; x, b, a)"], "K(a) = ln(abs(a)) - ln(abs(b)) når b*a > 0"),
+    ]);
+}
+
 #[test]
 fn the_area_function_is_drawn_on_the_domain_and_follows_an_edit_of_f() {
     let mut s = with(Plane, F);

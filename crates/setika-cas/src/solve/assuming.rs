@@ -54,24 +54,14 @@ pub fn solve_assuming(
 ) -> Result<Vec<Solution>> {
     budget::run(&[expr], || {
         let expr = as_equations(expr);
+        if let Some(found) = within(&expr, vars, domain, assumptions)? {
+            return Ok(found);
+        }
         let one_equation = match &expr {
             Expr::List(items) => items.len() == 1,
             Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. } => false,
             e => !is_inequality(e),
         };
-        // En likning med grenser på den ukjente (`f(x) = y` med `f` på en mengde): antakelsene om
-        // parametrene hjelper når grensene sjekkes mot røttene.
-        let bounded_equation = matches!(&expr, Expr::List(items)
-            if items.len() >= 2
-                && matches!(items[0], Expr::Equation { .. })
-                && items[1..].iter().all(|i| matches!(i, Expr::Relation { .. })));
-        if !assumptions.is_empty() && bounded_equation {
-            return inequality::solve_inequality_assuming(
-                &expr,
-                &unknown(&expr, vars)?,
-                assumptions,
-            );
-        }
         if !assumptions.is_empty() && !one_equation {
             return unsupported(msg!("cas.assumptionOneEquation"));
         }
@@ -79,24 +69,16 @@ pub fn solve_assuming(
             Expr::List(items) if items.len() == 1 => {
                 solve_assuming(&items[0], vars, domain, assumptions)
             }
-            // Likninger i flere ukjente med ulikheter som vilkår: løs systemet, behold det som holder.
-            Expr::List(items)
-                if vars.len() > 1
-                    && items.iter().any(is_inequality)
-                    && items.iter().any(|i| matches!(i, Expr::Equation { .. })) =>
-            {
-                solve::system_within(items, vars)
-            }
             Expr::List(items) if items.iter().any(is_inequality) => {
                 inequality::solve_inequality(&expr, &unknown(&expr, vars)?)
             }
-            Expr::List(items) => solve::system(items, vars),
+            Expr::List(items) => system(items, vars, domain),
             e if is_inequality(e) => inequality::solve_inequality(e, &unknown(e, vars)?),
             Expr::Binary { op: BinaryOp::And, .. } => {
                 let mut parts = Vec::new();
                 command::leaves(&expr, BinaryOp::And, &mut parts);
                 let parts: Vec<Expr> = parts.into_iter().cloned().collect();
-                solve::system(&parts, vars)
+                system(&parts, vars, domain)
             }
             Expr::Binary { op: BinaryOp::Or, .. } => {
                 let mut parts = Vec::new();
@@ -112,7 +94,7 @@ pub fn solve_assuming(
                 }
                 Ok(out)
             }
-            _ if vars.len() > 1 => solve::system(std::slice::from_ref(&expr), vars),
+            _ if vars.len() > 1 => system(std::slice::from_ref(&expr), vars, domain),
             _ => {
                 let var = unknown(&expr, vars)?;
                 match solve::linear_cases(&expr, &var, domain, assumptions)? {
@@ -122,4 +104,58 @@ pub fn solve_assuming(
             }
         }
     })
+}
+
+/// Likninger med ulikheter ved siden av (`{x^2 = a, x > 0, a > 4}`, og `f(x) = y` med `f` på en
+/// mengde). `None` når `expr` ikke er det. Én likning løses med grensene på den ukjente, og et
+/// system for seg; ulikhetene som er igjen, avgjøres med løsningen satt inn eller blir vilkår.
+/// En grense på den ukjente gjør den reell, også i `KLøs`.
+fn within(
+    expr: &Expr,
+    vars: &[String],
+    domain: Domain,
+    assumptions: &Assumptions,
+) -> Result<Option<Vec<Solution>>> {
+    let mut leaves = Vec::new();
+    inequality::conjuncts(expr, &mut leaves);
+    let (relations, equations): (Vec<Expr>, Vec<Expr>) =
+        leaves.into_iter().cloned().partition(|e| matches!(e, Expr::Relation { .. }));
+    if relations.is_empty()
+        || equations.is_empty()
+        || !equations.iter().all(|e| matches!(e, Expr::Equation { .. }))
+    {
+        return Ok(None);
+    }
+    if equations.len() > 1 || vars.len() > 1 {
+        if !assumptions.is_empty() {
+            return unsupported(msg!("cas.assumptionOneEquation"));
+        }
+        let found = system(&equations, vars, domain)?;
+        return solve::keep_within(found, &relations).map(Some);
+    }
+    let var = unknown(expr, vars)?;
+    let (bounds, others): (Vec<Expr>, Vec<Expr>) =
+        relations.into_iter().partition(|r| r.free_symbols().contains(&var));
+    let equation = equations.into_iter().next().unwrap_or_else(|| unreachable!());
+    let found = if bounds.is_empty() {
+        solve_assuming(&equation, std::slice::from_ref(&var), domain, assumptions)?
+    } else {
+        let whole = Expr::List(std::iter::once(equation.clone()).chain(bounds).collect());
+        let found = inequality::solve_inequality_assuming(&whole, &var, assumptions)?;
+        // Bare den positive roten er kjent: en negativ kan ligge innenfor grensene.
+        if found.is_empty() && solve::symbolic_power(&equation, &var) {
+            return unsupported(msg!("cas.positiveBase"));
+        }
+        found
+    };
+    if others.is_empty() { Ok(Some(found)) } else { solve::keep_within(found, &others).map(Some) }
+}
+
+/// Et likningssystem. Løseren finner bare reelle løsninger, så over ℂ godtas bare lineære
+/// systemer: de har de samme løsningene. Et `{}` ville ellers vært galt for `{x + y = 2, x*y = 2}`.
+fn system(equations: &[Expr], vars: &[String], domain: Domain) -> Result<Vec<Solution>> {
+    if domain == Domain::Complex && !solve::is_linear_system(equations, vars)? {
+        return unsupported(msg!("cas.complexSystem"));
+    }
+    solve::system(equations, vars)
 }

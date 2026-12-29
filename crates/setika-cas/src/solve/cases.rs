@@ -132,6 +132,28 @@ pub(crate) fn finish_conditions(raw: &[Constraint]) -> Result<Option<Vec<Expr>>>
     }
 }
 
+/// Vilkårene for ett svar, eller for hvert av intervallene de gir for den ene parameteren
+/// (`1 ≤ a² ≤ 4` er `-2 ≤ a ≤ -1` og `1 ≤ a ≤ 2`). Tomt når de aldri er oppfylt.
+pub(crate) fn condition_cases(conditions: &[Constraint]) -> Result<Vec<Vec<Expr>>> {
+    let Some(whole) = finish_conditions(conditions)? else { return Ok(Vec::new()) };
+    let mut reduced = Vec::new();
+    for condition in &whole {
+        constraint::given(condition, &mut reduced)?;
+    }
+    // `a > -1 og a ≠ 0` sier mer enn to intervaller.
+    let punctured = reduced.iter().any(|c| matches!(c, Constraint::NonZero(_)));
+    Ok(match condition::solved(&reduced).filter(|_| !punctured) {
+        Some((_, pieces)) if pieces.iter().all(|p| p.conditions().is_empty()) => pieces
+            .iter()
+            .map(|p| match p {
+                Solution::All { .. } => Vec::new(),
+                other => vec![other.to_expr()],
+            })
+            .collect(),
+        _ => vec![whole],
+    })
+}
+
 /// Løs `level` generelt og legg til tilfellene for unntaksverdiene. Tilfeller uten løsning står
 /// som tomme `Values` (`{} når a = −1`); kalleren samler dem etter de andre.
 pub(super) fn cases(vars: &[String], level: &Level, out: &mut Vec<Solution>) -> Result<()> {

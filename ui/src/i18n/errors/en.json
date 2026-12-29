@@ -244,6 +244,7 @@
   "error.cas.parameterDependent": "The answer depends on the value of a parameter (for example its sign). Insert numbers for the parameters.",
   "error.cas.assumptionInfinite": "The assumption cannot be used on an infinite solution set. Solve the inequality together with the equation: Solve(equation, x > 0).",
   "error.cas.complexAssumptions": "CSolve does not support assumptions.",
+  "error.cas.complexSystem": "CSolve only solves systems of linear equations. Solve gives the real solutions of other systems.",
   "error.cas.assumptionExponent": "The assumption cannot be used when the unknown is in a power with letters in the exponent.",
   "error.cas.emptySystem": "The system of equations is empty.",
   "error.cas.tooManyCases": "The system has too many cases to show (more than {limit}). Choose values for some of the parameters.",

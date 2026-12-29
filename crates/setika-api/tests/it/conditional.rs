@@ -38,3 +38,15 @@ fn rows_show_conditions_and_new_commands() {
     let message = row(&mut s, 3 + cases.len(), "NLøs(e^x = 2x, 0 <= x <= 5; x)").unwrap_err();
     assert!(message.starts_with("Fant ingen løsning i intervallet [0, 5]"), "{message}");
 }
+
+/// Et integral med en bokstav som grense gjelder bare fram til polen, også når det brukes videre.
+#[test]
+fn an_integral_with_a_letter_as_a_limit_stops_at_the_pole() {
+    let mut s = Session::new();
+    assert_eq!(row(&mut s, 1, "Løs(Integral(1/x; 1, a) = 2)").unwrap().0, "a = e^2");
+    assert_eq!(row(&mut s, 2, "Løs(Integral(1/x^2; 1, a) = 2; a)").unwrap().0, "{}");
+    let shown = row(&mut s, 3, "F(x) := Integral(1/t^2; t, 1, x)").unwrap().0;
+    assert_eq!(shown, "F(x) = (x - 1)/x, x > 0");
+    assert_eq!(row(&mut s, 4, "F(2)").unwrap().0, "1/2");
+    row(&mut s, 5, "F(-1)").unwrap_err();
+}

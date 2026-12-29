@@ -279,12 +279,7 @@ pub(crate) fn tidy(list: Vec<Constraint>) -> Vec<Constraint> {
         Constraint::Positive(_) => true,
     });
     // `b^a > 0` følger av `b > 0`: betingelser på enkeltsymboler brukes til å bevise de andre.
-    let mut facts = Assumptions::new();
-    for c in &out {
-        if let Constraint::Positive(Node::Sym(s)) = c {
-            facts.assume(s.clone(), Sign::Positive);
-        }
-    }
+    let facts = positive_symbols(&out);
     let mut unique: Vec<Constraint> = Vec::new();
     for c in out {
         let implied = match &c {
@@ -306,11 +301,31 @@ pub(crate) fn tidy(list: Vec<Constraint>) -> Vec<Constraint> {
     unique
 }
 
+/// Symbolene betingelsene sier er positive, som antakelser.
+fn positive_symbols(list: &[Constraint]) -> Assumptions {
+    let mut facts = Assumptions::new();
+    for c in list {
+        if let Constraint::Positive(Node::Sym(s)) = c {
+            facts.assume(s.clone(), Sign::Positive);
+        }
+    }
+    facts
+}
+
 /// Som [`tidy`], og betingelser på ett symbol alene skrives som intervallet de gir: `y ≥ -1` og
 /// `y² + 2y + 1 ≥ 0` er `y ≥ -1`, og `y/(1000 - y) > 0` er `0 < y < 1000`. Er mengden ikke ett
 /// intervall med eksakte ender, står betingelsene som de er. `None` når ingen tall oppfyller dem.
 pub(crate) fn settle(list: Vec<Constraint>) -> Option<Vec<Constraint>> {
     let list = tidy(list);
+    let facts = positive_symbols(&list);
+    // `-a^(1/n) > 0` er aldri oppfylt når `a > 0`.
+    if list.iter().any(|c| match c {
+        Constraint::Positive(g) => nonpos(g, &facts),
+        Constraint::NonNegative(g) => negative(g, &facts),
+        Constraint::NonZero(_) => false,
+    }) {
+        return None;
+    }
     match interval(&list) {
         Some(settled) => settled,
         None => Some(list),
@@ -821,9 +836,18 @@ fn display(e: &Expr, latex: bool) -> String {
                 format!("{{{}}}", items.join(", "))
             }
         }),
-        Expr::Assign { name, params: None, pieces } => {
-            let value = &pieces[0].value;
-            let head = plain(&Expr::symbol(name.clone()), latex);
+        Expr::Assign { name, params, pieces }
+            if params.is_none() || (pieces.len() == 1 && !name.is_empty()) =>
+        {
+            // Har svaret vilkår om andre bokstaver, står definisjonsmengden sammen med dem.
+            let domain = pieces[0].condition.clone();
+            let value =
+                &crate::with_conditions(pieces[0].value.clone(), domain.into_iter().collect());
+            let named = match params {
+                Some(p) => Expr::call(name.clone(), p.iter().cloned().map(Expr::symbol).collect()),
+                None => Expr::symbol(name.clone()),
+            };
+            let head = plain(&named, latex);
             // En likning med vilkår (`l: x = 1 når a ≠ 0`, R3) får kolon som en likning uten.
             let equation = parts(value).is_some_and(|(base, _)| {
                 matches!(base, Expr::Equation { .. } | Expr::Relation { .. })
