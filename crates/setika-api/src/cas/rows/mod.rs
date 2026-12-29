@@ -9,6 +9,7 @@ pub(crate) mod compute;
 mod corners;
 mod curve_points;
 mod domain;
+mod exact_input;
 mod field;
 mod figure_answer;
 mod figure_exact;

@@ -59,6 +59,13 @@ const FIGURES: &[Case] = &[
         &[(1, "c := Sirkel((0, 0), r)")],
         &["Omkrets(c)", "Radius(c)"],
     ),
+    // En målt vinkel går eksakt inn i dreiningen også etter at punktene er skrevet om.
+    case(
+        Plane,
+        &["P := (0, 0)", "Q := (3, 0)", "S := (0, 4)", "α := Vinkel(P, Q, S)", "Roter(P, Q, α)"],
+        &[(3, "S := (0, k)")],
+        &["Roter(P, Q, 2*α)", "Skaler(Q, P, Avstand(P, S))"],
+    ),
 ];
 
 /// Funksjoner, løsninger av ett kall, objekter med navn fra appen, og en rad som venter lenge.

@@ -615,19 +615,7 @@ pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Op
         ObjectKind::Angle => {
             let radians = object.value.as_number()?;
             if let Some(exact) = exact_angle(c, object, &cas) {
-                let value = match c.degrees() {
-                    true => {
-                        let factor = Expr::binary(
-                            BinaryOp::Div,
-                            Expr::int(180),
-                            Expr::Constant(Constant::Pi),
-                        );
-                        let turned = Expr::binary(BinaryOp::Mul, exact, factor);
-                        setika_cas::simplify(&turned).unwrap_or(turned)
-                    }
-                    false => exact,
-                };
-                return Some((value, false));
+                return Some((angle_in_unit(c, exact), false));
             }
             let value = match c.degrees() {
                 true => setika_expr::Number::decimal(radians.to_degrees())?,
@@ -642,6 +630,29 @@ pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Op
             .or_else(|| Some((measured_line(c, object)?, true))),
         _ => None,
     }
+}
+
+/// Vinkelen `radians` i vinkelmålet appen står i: et antall grader, eller radianer.
+pub(super) fn angle_in_unit(c: &Construction, radians: Expr) -> Expr {
+    if !c.degrees() {
+        return radians;
+    }
+    let factor = Expr::binary(BinaryOp::Div, Expr::int(180), Expr::Constant(Constant::Pi));
+    let turned = Expr::binary(BinaryOp::Mul, radians, factor);
+    setika_cas::simplify(&turned).unwrap_or(turned)
+}
+
+/// Målet `call` regnet ut av motoren, når svaret er et eksakt tall uten desimaler. Målingen er en
+/// del av svarlinja, ikke av radens utregning: merkene står som før.
+pub(super) fn exactly(call: &Expr, cas: &SymbolicCas) -> Option<Expr> {
+    let (approx, caveat) = (setika_cas::approximation(), setika_cas::caveat());
+    setika_cas::clear_approximation();
+    let answer = cas.evaluate(CasMode::Exact, call, &Definitions::new());
+    let exact = !setika_cas::was_approximated() && !setika_cas::caveat().searched;
+    setika_cas::set_approximation(approx);
+    setika_cas::set_caveat(caveat);
+    let number = |e: &Expr| e.free_symbols().is_empty() && !setika_cas::has_decimal(e);
+    answer.ok().filter(|e| exact && number(e))
 }
 
 /// Grensen figuren bruker for null når den viser en linje ([`crate::object::near_zero`]).
@@ -724,19 +735,8 @@ pub(crate) fn exact_length(
         };
         let exact_end = |id| exact_form(c, id).is_some_and(|e| !setika_cas::has_decimal(&e));
         (ends.into_iter().all(exact_end) && !super::measure::found_numerically(c, object.id))
-            .then(|| {
-                // Målingen er en del av svarlinja, ikke av radens utregning: merkene står som før.
-                let (approx, caveat) = (setika_cas::approximation(), setika_cas::caveat());
-                setika_cas::clear_approximation();
-                let length = measured_length(c, object);
-                let answer = cas.evaluate(CasMode::Exact, &length, &Definitions::new());
-                let exact = !setika_cas::was_approximated() && !setika_cas::caveat().searched;
-                setika_cas::set_approximation(approx);
-                setika_cas::set_caveat(caveat);
-                answer.ok().filter(|_| exact)
-            })
+            .then(|| exactly(&measured_length(c, object), cas))
             .flatten()
-            .filter(|e| !setika_cas::has_decimal(e))
     })
 }
 
@@ -783,17 +783,7 @@ pub(crate) fn exact_angle(
         return None;
     }
     let call = Expr::call(commands::norwegian(Op::Measure(MeasureOp::Angle)), forms);
-    // Målingen er en del av svarlinja, ikke av radens utregning: merkene står som før.
-    let (approx, caveat) = (setika_cas::approximation(), setika_cas::caveat());
-    setika_cas::clear_approximation();
-    let answer = cas.evaluate(CasMode::Exact, &call, &Definitions::new());
-    let exact = !setika_cas::was_approximated() && !setika_cas::caveat().searched;
-    setika_cas::set_approximation(approx);
-    setika_cas::set_caveat(caveat);
-    let answer = answer.ok().filter(|e| exact && e.free_symbols().is_empty())?;
-    if setika_cas::has_decimal(&answer) {
-        return None;
-    }
+    let answer = exactly(&call, cas)?;
     // Et kall motoren ikke regnet ut, gir ikke noe tall her.
     let radians = object.value.as_number()?;
     let value = setika_expr::eval_f64(&answer, &setika_expr::EmptyEnv).ok()?;

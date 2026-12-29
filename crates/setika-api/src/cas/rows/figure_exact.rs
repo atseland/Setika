@@ -8,6 +8,7 @@
 //! svaret gjelder bare når det stemmer med objektet i figuren, så en formel som ikke passer gir
 //! `None` (og desimaltall med ≈), aldri et galt `=`. Eier ikke visningen av svaret.
 
+use super::exact_input::exact_input;
 use super::measure::{
     circle_parts, exact_form, in_written_form, only_whole_numbers, only_written_numbers,
     plane_point, space_form,
@@ -596,7 +597,7 @@ pub(super) fn vector_of(c: &Construction, id: ObjectId) -> Option<(Expr, Expr)> 
             Some((bin(Sub, bx, ax), bin(Sub, by, ay)))
         }
         Built::Expression(e) => {
-            let e = setika_geo::symbolic::expand(e, &setika_geo::symbolic::lookup(c)).ok()?;
+            let e = exact_input(c, e)?;
             let items = match &e {
                 Expr::Tuple(items) => items.clone(),
                 other => other.vector_items()?.to_vec(),
@@ -637,10 +638,9 @@ fn vector_arg(c: &Construction, arg: Arg) -> Option<(Expr, Expr)> {
     }
 }
 
-/// Et tall skrevet med tall, med gliderne satt inn.
+/// Et tall skrevet med tall, med gliderne og de eksakte målene satt inn.
 fn written_number(c: &Construction, e: &Expr) -> Option<Expr> {
-    let e = setika_geo::symbolic::expand(e, &setika_geo::symbolic::lookup(c)).ok()?;
-    (e.free_symbols().is_empty() && only_written_numbers(&e)).then_some(e)
+    exact_input(c, e).filter(only_written_numbers)
 }
 
 /// `a·x + b·y = k` for linjen gjennom to punkter.
@@ -809,10 +809,7 @@ fn rotated(
 /// `cos` og `sin` av vinkelen `angle`, forenklet av motoren. Som i figuren er et tall uten ° grader
 /// når vinkler regnes i grader, ellers radianer.
 fn turn(c: &Construction, angle: &Expr, cas: &engine::SymbolicCas) -> Option<(Expr, Expr)> {
-    let angle = setika_geo::symbolic::expand(angle, &setika_geo::symbolic::lookup(c)).ok()?;
-    if !angle.free_symbols().is_empty() {
-        return None;
-    }
+    let angle = exact_input(c, angle)?;
     let degree = |e: &Expr| matches!(e, Expr::Unary { op: setika_expr::UnaryOp::Degree, .. });
     let theta = if c.degrees() && !degree(&angle) {
         Expr::unary(setika_expr::UnaryOp::Degree, angle)
@@ -1181,8 +1178,7 @@ fn equation_focal(c: &Construction, id: ObjectId) -> Option<Focal> {
 
 /// Den store halvaksen skrevet i kallet, med verdien til en glider.
 fn half_axis(c: &Construction, a: &Expr) -> Option<Expr> {
-    let a = setika_geo::symbolic::expand(a, &setika_geo::symbolic::lookup(c)).ok()?;
-    only_written_numbers(&a).then_some(a)
+    exact_input(c, a).filter(only_written_numbers)
 }
 
 /// Halvaksen fra et punkt på kurven: halve summen (ellipse) eller differansen (hyperbel) av

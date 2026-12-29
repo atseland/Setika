@@ -395,6 +395,65 @@ fn a_rotation_reads_the_angle_in_the_angle_unit() {
     assert_eq!(shown(&s, 4), ["→ C = (2*sqrt(3) - 1/2, 2 + sqrt(3)/2)"]);
 }
 
+/// En vinkel eller lengde målt i figuren går eksakt inn i `Roter`, `Skaler` og `PunktIAvstand`, eller
+/// svaret står med ≈: aldri figurens flyttall som brøk (`cos(463647609001/500000000000)`, G15).
+#[test]
+fn a_measured_number_in_a_transformation_is_exact_or_approximate() {
+    let figure = ["P = (0, 0)", "Q = (3, 0)", "S = (0, 4)", "T = (1, 1)", "f(x) = x^3 - x - 1"];
+    let cases: &[(&str, &str, &str)] = &[
+        ("α = Vinkel(P, Q, S)", "Roter(P, Q, α)", "= (6/5, -12/5)"),
+        ("α = Vinkel(P, Q, S)", "Roter(P, Q, -α)", "= (6/5, 12/5)"),
+        ("α = Vinkel(P, Q, S)", "PunktIAvstand(P, 2, α)", "= (6/5, 8/5)"),
+        ("α = Vinkel(Q, P, S)", "Roter(Q, P, α)", "= (0, 3)"),
+        ("α = Vinkel(Q, P, S)", "Roter(Q, P, α/3)", "= (3*sqrt(3)/2, 3/2)"),
+        ("α = Vinkel((1, 0), P, (1, 1))", "Roter(Q, P, α)", "= (3*sqrt(2)/2, 3*sqrt(2)/2)"),
+        ("α = Vinkel(Linje(P, Q), Linje(P, S))", "Roter(Q, P, α)", "= (0, 3)"),
+        ("k = 2", "Roter(P, Q, Vinkel(P, Q, S))", "= (6/5, -12/5)"),
+        ("s = Linjestykke(P, S)", "Skaler(Q, P, s)", "= (12, 0)"),
+        ("s = Linjestykke(P, T)", "Skaler(Q, P, s)", "= (3*sqrt(2), 0)"),
+        ("d = Avstand(P, T)", "Skaler(Q, P, d)", "= (3*sqrt(2), 0)"),
+        ("k = 2", "PunktIAvstand(P, Avstand(P, S), 0)", "= (4, 0)"),
+        ("d = Avstand(P, (0, 2.5))", "Skaler(T, P, d)", "= (2.5, 2.5)"),
+        ("k = 2", "Skaler(T, P, Avstand(P, (0, 2.5)))", "= (2.5, 2.5)"),
+        // Et punkt funnet numerisk har ingen eksakt avstand eller vinkel.
+        ("N = Nullpunkt(f)", "Skaler(Q, P, Avstand(P, N))", "≈ (3.974, 0)"),
+        ("N = Nullpunkt(f)", "Roter(Q, P, Vinkel(P, S, N))", "≈ (2.848, 0.943)"),
+    ];
+    for (before, row, want) in cases {
+        let mut rows = figure.to_vec();
+        rows.push(before);
+        let shown = with(&rows, row);
+        assert!(shown.len() == 1 && shown[0].ends_with(want), "{before}, {row}: {shown:?}");
+    }
+}
+
+/// I grader er en målt vinkel et antall grader, og dreiningen er den samme.
+#[test]
+fn a_measured_angle_turns_the_same_in_degrees() {
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.angle_unit = setika_doc::AngleUnit::Degrees;
+    s.set_settings(settings);
+    let rows = [
+        "P = (0, 0)",
+        "Q = (3, 0)",
+        "S = (0, 4)",
+        "α = Vinkel(P, Q, S)",
+        "β = Vinkel(Q, P, S)",
+        "Roter(P, Q, α)",
+        "Roter(P, Q, Vinkel(P, Q, S))",
+        "Roter(Q, P, β - 60)",
+        "PunktIAvstand(P, 2, α)",
+    ];
+    for (i, text) in rows.iter().enumerate() {
+        put_at(&mut s, i + 1, text);
+    }
+    assert_eq!(shown(&s, 6), ["→ P' = (6/5, -12/5)"]);
+    assert_eq!(shown(&s, 7), ["→ A = (6/5, -12/5)"]);
+    assert_eq!(shown(&s, 8), ["→ Q' = (3*sqrt(3)/2, 3/2)"]);
+    assert_eq!(shown(&s, 9), ["→ B = (6/5, 8/5)"]);
+}
+
 #[test]
 fn a_constructed_point_used_further_keeps_exact_answers() {
     let abc = ["A = (0, 0)", "B = (4, 0)", "C = (0, 3)"];

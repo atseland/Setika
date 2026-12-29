@@ -642,7 +642,7 @@ fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> 
         Built::PointAtDistance { from, length, angle } if *angle == 0.0 => {
             let Expr::Tuple(start) = exact_form(c, *from)? else { return None };
             let [x, y] = start.as_slice() else { return None };
-            let length = symbolic::expand(length, &symbolic::lookup(c)).ok()?;
+            let length = super::exact_input::exact_input(c, length)?;
             let x = Expr::binary(setika_expr::BinaryOp::Add, x.clone(), length);
             Some(Expr::Tuple(vec![x, y.clone()]))
         }
