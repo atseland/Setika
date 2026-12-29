@@ -10,7 +10,7 @@ fn last(rows: &[&str]) -> String {
     for (i, line) in rows.iter().enumerate() {
         answer = match s.cas_eval(i + 1, line, CasMode::Exact) {
             CasResult::Ok { row } => match (row.output, row.error) {
-                (_, Some(error)) => error.code.to_string(),
+                (_, Some(error)) => error.code,
                 (Some(output), None) => {
                     let rounded = row.result.first().is_some_and(|l| l.sign == ResultSign::Approx);
                     format!("{}{}", if rounded { "≈ " } else { "" }, output.text)

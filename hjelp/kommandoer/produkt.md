@@ -9,7 +9,7 @@ Gir produktet som et tall. Med en grense fra og til ganges uttrykket sammen for 
 ## Begrensninger
 
 - Grensene må være hele tall. Er øvre grense mindre enn nedre, er produktet 1.
-- Med en bokstav som øvre grense er svaret en formel når motoren finner en, som n! for `Produkt(k; k, 1, n)`. Ellers står produktet uregnet tilbake.
+- Med en bokstav som øvre grense er svaret en formel når motoren finner en, som $n!$ for `Produkt(k; k, 1, n)`. Ellers står produktet uregnet tilbake.
 - Uendelige produkter kan ikke regnes ut og gir en melding.
 - Med mange ledd regnes produktet med desimaltall når det eksakte svaret blir for langt, og svaret står med ≈.
 - I **Regneark** virker Produkt ikke i dag: cellen viser `#NAVN?`. Gang cellene sammen med `*`.

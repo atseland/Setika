@@ -203,7 +203,7 @@ impl Precision {
         Some(Ball { err: BigInt::zero(), ..self.number(&BigRational::from_float(v)?) })
     }
 
-    fn to_float(&self, x: &Ball) -> Option<f64> {
+    fn to_float(self, x: &Ball) -> Option<f64> {
         BigRational::new(x.mid.clone(), BigInt::one() << self.0).to_f64().filter(|v| v.is_finite())
     }
 
@@ -386,7 +386,7 @@ impl Precision {
                 self.power(&self.root(&base, q)?, x.numer().abs().to_u64()?)
             }
             Node::Func(name, args) => {
-                let args = args.iter().map(|a| of(a)).collect::<Option<Vec<_>>>()?;
+                let args = args.iter().map(of).collect::<Option<Vec<_>>>()?;
                 match args.as_slice() {
                     [x] => self.function(name, x),
                     [base, x] if name == "log" => self.logarithm(base, x),
