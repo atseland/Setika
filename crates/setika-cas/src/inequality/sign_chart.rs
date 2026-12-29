@@ -100,6 +100,19 @@ fn collect(
     Ok(())
 }
 
+/// Hva et prøvepunkt sier om en ulikhet.
+enum Probe {
+    Undefined,
+    /// Sidene er beviselig like.
+    Equal,
+    Holds(bool),
+    /// Flyttallene skiller ikke sidene, og fortegnet lar seg ikke bevise.
+    Unknown,
+}
+
+/// Hvor mange ganger et prøvepunkt som ikke avgjør noe, trekkes nærmere (en åttedel hver gang).
+const PULLS: i32 = 8;
+
 /// Sannhetsverdien i det åpne intervallet `(a, b)` uten delepunkter, etterprøvd i flere punkter.
 /// Uenighet betyr at et delepunkt mangler eller at avrunding avgjør, og da gir vi opp. Der sidene
 /// er like i flyttall, avgjør `exact` (fortegnet til den eksakte differansen i punktet).
@@ -130,36 +143,55 @@ fn between(
     if samples.is_empty() {
         return Err(CasError::CannotSolve);
     }
-    let mut verdict = None;
-    let mut equal = false;
-    let mut undefined = 0;
-    for x in &samples {
-        let (p, q) = (l.at(*x), r.at(*x));
+    let probe = |x: f64| {
         // Forenklingen kan ha utvidet definisjonsmengden (`e^(ln u)` blir `u`).
-        let outside = domain.iter().any(|(g, c)| !c.admits(g.at(*x)));
-        if outside || p.is_nan() || q.is_nan() {
-            undefined += 1;
-            continue;
+        if domain.iter().any(|(g, c)| !c.admits(g.at(x))) {
+            return Probe::Undefined;
+        }
+        let (p, q) = (l.at(x), r.at(x));
+        if (p - q).is_nan() {
+            let lost = l.overflows(x) || r.overflows(x);
+            return if lost { Probe::Unknown } else { Probe::Undefined };
         }
         // Like sider kan skille seg i siste siffer (`|x − 3| − |x + 1|` er 4 for x < −1), og
         // ulike sider kan bli like (`x + 2000000000001 > x + 2000000000000`): nær likhet avgjøres
-        // eksakt, og kan den ikke det, gir vi opp.
-        let t = if (p - q).abs() <= 1e-12 * p.abs().max(q.abs()) {
-            match exact(*x) {
-                Some(0) => {
-                    equal = true;
-                    continue;
-                }
-                Some(s) => compare(op, f64::from(s), 0.0),
-                None => return Err(CasError::CannotSolve),
-            }
-        } else {
-            compare(op, p, q)
-        };
-        if verdict.is_some_and(|v| v != t) {
-            return Err(CasError::CannotSolve);
+        // eksakt.
+        if (p - q).abs() <= 1e-12 * p.abs().max(q.abs()).min(f64::MAX) {
+            return match exact(x) {
+                Some(0) => Probe::Equal,
+                Some(s) => Probe::Holds(compare(op, f64::from(s), 0.0)),
+                None => Probe::Unknown,
+            };
         }
-        verdict = Some(t);
+        Probe::Holds(compare(op, p, q))
+    };
+    // Langt ute blir `e^(1000x)` uendelig og `e^(-x^2)` null i flyttall. Fortegnet er det samme i
+    // hele intervallet, så da prøves det nærmere.
+    let near = match (a, b) {
+        (Some(a), Some(b)) => {
+            if a.abs() <= b.abs() {
+                a
+            } else {
+                b
+            }
+        }
+        (a, b) => a.or(b).unwrap_or(0.0),
+    };
+    let mut verdict = None;
+    let mut equal = false;
+    let mut undefined = 0;
+    for x in samples {
+        let seen = (0..=PULLS)
+            .map(|k| near + (x - near) * 0.125f64.powi(k))
+            .filter(inside)
+            .map(&probe)
+            .find(|p| !matches!(p, Probe::Unknown));
+        match seen {
+            Some(Probe::Undefined) => undefined += 1,
+            Some(Probe::Equal) => equal = true,
+            Some(Probe::Holds(t)) if verdict.is_none_or(|v| v == t) => verdict = Some(t),
+            _ => return Err(CasError::CannotSolve),
+        }
     }
     match verdict {
         Some(true) if undefined > 0 => Err(CasError::CannotSolve),

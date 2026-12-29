@@ -80,7 +80,7 @@ pub(super) fn pow_integer(base: Node, x: BigRational) -> Node {
         // (b^c)^k = b^(ck) gjelder alltid for heltall k.
         Node::Pow(b, c) => pow(*b, mul(vec![*c, num(x)])),
         Node::Mul(f) => mul(f.into_iter().map(|f| pow(f, num(x.clone()))).collect()),
-        Node::Func(name, args) if name == "abs" && x.numer().is_even() => {
+        Node::Func(name, args) if name == "abs" && drops_sign(&x) => {
             pow(args.into_iter().next().unwrap_or(Node::Undefined), num(x))
         }
         other => {
@@ -115,6 +115,12 @@ pub(super) fn numeric_root(b: &BigRational, x: &BigRational) -> Option<Node> {
     Some(if coeff.is_one() { root } else { Node::Mul(vec![num(coeff), root]) })
 }
 
+/// Er `|u|^x = u^x` for alle reelle `u`? Det gjelder når telleren er partall og roten odde
+/// (`x^2`, `x^(2/3)`).
+fn drops_sign(x: &BigRational) -> bool {
+    x.numer().is_even() && x.denom().is_odd()
+}
+
 pub(super) fn pow_fraction(base: Node, x: BigRational) -> Node {
     let odd_root = x.denom().is_odd();
     match base {
@@ -140,7 +146,7 @@ pub(super) fn pow_fraction(base: Node, x: BigRational) -> Node {
                 let product = &cr * &x;
                 if cr.is_integer() && cr.numer().is_even() {
                     // (u^2k)^x = |u|^(2kx)
-                    if product.is_integer() && product.numer().is_even() {
+                    if drops_sign(&product) {
                         return pow(*b, num(product));
                     }
                     return pow(func1("abs", *b), num(product));
@@ -153,6 +159,9 @@ pub(super) fn pow_fraction(base: Node, x: BigRational) -> Node {
                 }
             }
             raw_pow(Node::Pow(b, c), num(x))
+        }
+        Node::Func(name, mut args) if name == "abs" && args.len() == 1 && drops_sign(&x) => {
+            pow(args.remove(0), num(x))
         }
         Node::Mul(f) => {
             // Faktorer som aldri er negative kan tas ut av roten.

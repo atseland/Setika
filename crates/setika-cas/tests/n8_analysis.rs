@@ -74,6 +74,7 @@ fn close_values_are_never_in_the_wrong_order() {
         ["cos(1/10^50)", "1"],
         ["sin(1/10^20)", "1/10^20"],
         ["0", "e^(-1000)"],
+        ["1", "1+e^(-3000)"],
         ["e^(pi*sqrt(163))", "640320^3+744"],
     ] {
         let text = |e: &str| to_text(&setika_cas::simplify(&parse(e).unwrap()).unwrap());
@@ -82,7 +83,8 @@ fn close_values_are_never_in_the_wrong_order() {
             assert_eq!(reduced(ListOp::Max, &items), text(more), "{items:?}");
         }
     }
-    assert_eq!(reduced(ListOp::Max, &["1", "1+e^(-3000)"]), "list.orderUndecided");
+    let undecided = ["1", "1+e^(-3000)-e^(-3001)"];
+    assert_eq!(reduced(ListOp::Max, &undecided), "list.orderUndecided");
 }
 
 #[test]

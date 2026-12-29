@@ -7,6 +7,7 @@
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
+use num_integer::Integer;
 use num_rational::BigRational;
 use num_traits::{One, Signed, Zero};
 
@@ -220,7 +221,8 @@ fn lead(f: &Node, x: &str, depth: u32) -> Option<Lead> {
         Node::Pow(b, e) if !e.depends_on(x) => {
             let r = e.as_num()?;
             let l = go(b)?;
-            if l.sign < 0 && !r.is_integer() {
+            // En partallsrot av noe negativt finnes ikke; oddetallsrøttene (`x^(2/3)`) gjør det.
+            if l.sign < 0 && r.denom().is_even() {
                 return None;
             }
             Lead::new(l.order.raised(r)?, node::pow(l.coefficient, (**e).clone()))

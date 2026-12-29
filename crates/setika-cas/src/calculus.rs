@@ -1,5 +1,6 @@
 //! Derivasjon og grenseverdier.
 
+use num_integer::Integer;
 use num_traits::{One, Signed, Zero};
 use setika_expr::msg;
 
@@ -438,8 +439,10 @@ fn at_infinity(f: &Node, x: &str, positive: bool) -> Option<Node> {
                     return None;
                 } else if k.is_negative() {
                     node::n(0)
-                } else if s > 0 {
+                } else if s > 0 || (k.numer().is_even() && k.denom().is_odd()) {
                     node::inf()
+                } else if k.denom().is_odd() {
+                    minus_infinity()
                 } else {
                     return None;
                 }

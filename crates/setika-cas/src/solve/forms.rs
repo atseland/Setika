@@ -51,7 +51,11 @@ pub(crate) fn zeros(f: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
     let mut outside = Vec::new();
     for p in factors {
         if p.depends_on(var) {
-            let r = solve_factor(&p, var, domain, depth)?;
+            let r = match solve_factor(&p, var, domain, depth) {
+                // `x² + e^x` har ingen metode, men er aldri null.
+                Err(CasError::CannotSolve) if domain == Domain::Real && one_sign(&p) => continue,
+                solved => solved?,
+            };
             if r.all {
                 return Ok(r);
             }
@@ -64,6 +68,12 @@ pub(crate) fn zeros(f: &Node, var: &str, domain: Domain, depth: u32) -> Result<R
         root.conditions.extend(outside.iter().cloned());
     }
     Ok(Roots::of(list))
+}
+
+/// Viser formen at `p` alltid er positiv eller alltid negativ?
+fn one_sign(p: &Node) -> bool {
+    let none = Assumptions::new();
+    sign::positive(p, &none) || sign::negative(p, &none)
 }
 
 pub(super) fn solve_factor(p: &Node, var: &str, domain: Domain, depth: u32) -> Result<Roots> {
@@ -96,6 +106,9 @@ pub(super) fn solve_factor(p: &Node, var: &str, domain: Domain, depth: u32) -> R
         return Ok(Roots::of(list));
     }
     if let Some(r) = radical(&poly, &gens, &active, var, domain, depth)? {
+        return Ok(r);
+    }
+    if let Some(r) = one_root(&poly, &gens, &active, var, domain, depth)? {
         return Ok(r);
     }
     if let Some(r) = absolute(p, &gens, &active, var, domain, depth)? {
@@ -207,6 +220,51 @@ pub(super) fn radical(
         return Ok(Some(roots));
     }
     Ok(None)
+}
+
+/// `x^(2/3) = x` er et polynom i `t = x^(1/3)`, også når `w` er lineær i `x` (`(x − 1)^(2/3) = x`).
+fn one_root(
+    poly: &MPoly,
+    gens: &Gens,
+    active: &[usize],
+    var: &str,
+    domain: Domain,
+    depth: u32,
+) -> Result<Option<Roots>> {
+    let &[a, b] = active else { return Ok(None) };
+    let x = node::sym(var);
+    let v = match (gens.list[a] == x, gens.list[b] == x) {
+        (true, false) => b,
+        (false, true) => a,
+        _ => return Ok(None),
+    };
+    let Node::Pow(w, power) = &gens.list[v] else { return Ok(None) };
+    let slope = calculus::derivative(w, var, 1)?;
+    let index = power.as_num().filter(|r| r.numer().is_one());
+    let (Some(index), Domain::Real, false) = (index, domain, slope.has_symbols()) else {
+        return Ok(None);
+    };
+    let t = node::sym(ROOT);
+    let start = w.subs(var, &node::n(0));
+    let inverse = |t: &Node| {
+        let q = node::num(index.recip());
+        node::div(node::sub(node::pow(t.clone(), q), start.clone()), slope.clone())
+    };
+    let terms = poly.coeffs(v).into_iter().zip(0..).map(|(c, k)| {
+        let c = c.to_node(gens).subs(var, &inverse(&t));
+        node::mul(vec![c, node::pow(t.clone(), node::n(k))])
+    });
+    let mut roots =
+        zeros(&simplify::expand(&node::add(terms.collect()))?, ROOT, domain, depth + 1)?;
+    roots.list.retain(|r| !is_unreal(&r.value));
+    for root in &mut roots.list {
+        // En partallsrot er aldri negativ.
+        if index.denom().is_even() {
+            root.conditions.push(Constraint::NonNegative(root.value.clone()));
+        }
+        root.value = simplify(&inverse(&root.value))?;
+    }
+    Ok(Some(roots))
 }
 
 pub(super) fn absolute(

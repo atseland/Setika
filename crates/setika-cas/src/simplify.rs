@@ -483,6 +483,11 @@ pub(crate) fn sign_proven(node: &Node) -> Option<i8> {
     if node.has_symbols() || node.any(&|x| matches!(x, Node::Const(Cn::I))) {
         return None;
     }
+    // `-3·e^(-4000)` er 0 i flyttall, men formen viser fortegnet.
+    let (coeff, rest) = node::split_coeff(node);
+    if crate::sign::is_positive(&rest) {
+        return sign(&node::num(coeff));
+    }
     match crate::numeric::reliable(node) {
         crate::numeric::Value::Good(v) if v != 0.0 => Some(if v > 0.0 { 1 } else { -1 }),
         _ if is_zero(node) => Some(0),

@@ -141,7 +141,7 @@ pub(crate) fn extrema(
 ) -> Result<Option<Vec<Family>>> {
     let f = simplify(f)?;
     let d = calculus::derivative(&f, var, 1)?;
-    if d.is_zero() || !kinks(&f, &d, var, None).is_ok_and(|k| k.is_empty()) {
+    if d.is_zero() || !kinks(&f, &d, var, None).is_ok_and(|(k, _)| k.is_empty()) {
         return Ok(None);
     }
     let Ok(roots) = solve::equation(&convert::to_expr(&d)?, var, Domain::Real) else {

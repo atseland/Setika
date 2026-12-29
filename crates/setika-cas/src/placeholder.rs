@@ -16,6 +16,9 @@ pub(crate) const LOW_POWER: &str = "\u{6}a";
 /// Heltallsparameteren i en periodisk løsning før den får navn.
 pub(crate) const PARAMETER: &str = "\u{4}n";
 
+/// Roten `x^(1/q)` i en likning som er et polynom i den.
+pub(crate) const ROOT: &str = "\u{2}v";
+
 /// Verdi nummer `i` i en samtidig innsetting.
 pub(crate) fn simultaneous(i: usize) -> String {
     format!("\u{1}s{i}")

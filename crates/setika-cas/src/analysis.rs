@@ -55,17 +55,28 @@ fn zeros_of(f: &Node, var: &str, range: Option<(f64, f64)>, kinks: &[f64]) -> Re
 }
 
 /// Fortegnet til `g` like ved `at` på en side (`-1.0` eller `1.0`): `Some(true)` for positiv.
-/// `None` når `g` er null, ikke-endelig eller bytter fortegn på stykket. `others` er de øvrige
-/// nullpunktene, som avgjør hvor tett ved det prøves.
+/// `None` når `g` er null, ikke-endelig eller bytter fortegn på stykket. `others` er de andre
+/// stedene `g` kan skifte fortegn eller slutte å finnes (nullpunkter, poler og endene av
+/// definisjonsmengden), som avgjør hvor tett ved det prøves.
 fn side_sign(g: &Fun, at: f64, side: f64, others: &[f64]) -> Option<bool> {
-    let itself = 1e-12 * at.abs().max(1.0);
-    let gap =
-        others.iter().map(|o| (o - at).abs()).filter(|d| *d > itself).fold(f64::INFINITY, f64::min);
-    let h = (gap / 3.0).min(1e-3 * at.abs().max(1.0));
+    let widest = step(at, 1e-3, others);
     // Flere avstander: der `g` er null på et helt intervall, gir avrunding tilfeldige fortegn.
-    let values = [1.0, 0.77, 0.53, 0.31].map(|k| g.at(at + side * k * h));
+    let signs = |h: f64| [1.0, 0.77, 0.53, 0.31].map(|k| g.at(at + side * k * h));
+    // `e^(-(100000x)^2)` er 0 i flyttall allerede i 0.001. Da prøves det nærmere.
+    let values = [1.0, 1e-3, 1e-6]
+        .map(|k| signs(k * widest))
+        .into_iter()
+        .find(|v| !v.iter().all(|v| *v == 0.0 || !v.is_finite()))?;
     let positive = values[0] > 0.0;
     values.iter().all(|v| v.is_finite() && *v != 0.0 && (*v > 0.0) == positive).then_some(positive)
+}
+
+/// Avstanden fra `at` det prøves i: `relative`, men godt innenfor det nærmeste av `others`. Uten
+/// det havner prøven på feil side av polen i `x - 0.0001·ln(x)` og utenfor `√x - 100x`.
+fn step(at: f64, relative: f64, others: &[f64]) -> f64 {
+    let size = at.abs().max(1.0);
+    let gaps = others.iter().map(|o| (o - at).abs()).filter(|d| *d > 1e-12 * size);
+    (gaps.fold(f64::INFINITY, f64::min) / 3.0).min(relative * size)
 }
 
 /// Fortegnet til `g` på hver side av `at`.
@@ -136,14 +147,21 @@ struct Kink {
 }
 
 /// Punkter der `f` er sammenhengende, men den deriverte `d` ikke finnes (knekk, spiss, loddrett
-/// tangent). Der kan `d` skifte fortegn uten å ha et nullpunkt.
-fn kinks(f: &Node, d: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Kink>> {
+/// tangent). Der kan `d` skifte fortegn uten å ha et nullpunkt. Det andre svaret er alle stedene
+/// `d` slutter å finnes, også polene.
+fn kinks(
+    f: &Node,
+    d: &Node,
+    var: &str,
+    range: Option<(f64, f64)>,
+) -> Result<(Vec<Kink>, Vec<f64>)> {
     let mut conditions = Vec::new();
     constraint::as_written(&convert::to_expr(d)?, var, &mut conditions);
     let mut suspects: Vec<Node> = conditions.iter().map(|c| c.argument().clone()).collect();
     absolute_arguments(f, &mut suspects);
     let fun = Fun::new(f, var)?;
     let mut out: Vec<Kink> = Vec::new();
+    let mut stops = Vec::new();
     for g in suspects.into_iter().filter(|g| g.depends_on(var)) {
         let g = vanishing_argument(g);
         // Eksakte nullpunkter hvis de finnes; ellers numerisk i intervallet.
@@ -159,6 +177,7 @@ fn kinks(f: &Node, d: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec
         };
         for r in zeros {
             let Some(at) = numeric::value(&r.value) else { continue };
+            stops.push(at);
             if range.is_some_and(|(a, b)| at < a || at > b) {
                 continue;
             }
@@ -168,7 +187,18 @@ fn kinks(f: &Node, d: &Node, var: &str, range: Option<(f64, f64)>) -> Result<Vec
             }
         }
     }
-    Ok(out)
+    Ok((out, stops))
+}
+
+/// Endene av definisjonsmengden `domain` som lar seg regne ut.
+fn edges(domain: &[Constraint], var: &str) -> Vec<f64> {
+    let own = domain.iter().map(Constraint::argument).filter(|g| g.depends_on(var));
+    crate::budget::unmarked(|| {
+        own.filter_map(|g| zeros_of(g, var, None, &[]).ok())
+            .flatten()
+            .filter_map(|r| numeric::value(&r.value))
+            .collect()
+    })
 }
 
 /// `abs(u)` og `u^(2/3)` er null akkurat der `u` er det.
@@ -504,7 +534,8 @@ fn scan(
     if d.is_zero() {
         return Ok(None);
     }
-    let corners = kinks(&f, &d, var, range)?;
+    let (corners, mut stops) = kinks(&f, &d, var, range)?;
+    stops.extend(edges(domain, var));
     // Tett ved et knekkpunkt er `d` skrevet ut ren støy (`e^(2x) − 2e^x` ved `ln 2`), og der er
     // det uansett ingen andre punkter å finne.
     let sharp: Vec<f64> = corners.iter().filter_map(|k| numeric::value(&k.root.value)).collect();
@@ -535,6 +566,9 @@ fn scan(
     let ends = range.filter(|_| inside).map(|(a, b)| [a, b]);
     values.extend(ends.into_iter().flatten());
     let near = |a: f64, b: f64| (a - b).abs() <= 1e-9 * b.abs().max(1.0);
+    // Et punkt som selv ligger på kanten, skal ikke måles mot den.
+    stops.retain(|s| !values.iter().any(|v| near(*v, *s)));
+    values.extend(&stops);
     let mut found = Vec::new();
     for (i, r) in roots.iter().enumerate() {
         let Some(at) = numeric::value(&r.value) else { continue };
@@ -542,7 +576,7 @@ fn scan(
             continue;
         }
         // Punktet må ligge inne i definisjonsmengden slik uttrykket ble skrevet.
-        if !interior(domain, var, r, at)? {
+        if !interior(domain, var, r, at, &stops)? {
             continue;
         }
         let (left, right) = sides(&d, var, at, &values)?;
@@ -750,7 +784,8 @@ pub(crate) fn stationary(
         [(lower, 1.0), (upper, -1.0)].into_iter().filter_map(|(root, inward)| Some((root?, inward)))
     {
         let Some(at) = numeric::value(&root.value) else { continue };
-        if !domain.iter().all(|c| c.holds(var, &root)) || !just_inside(domain, var, at, inward)? {
+        let h = step(at, 1e-6, &scan.values);
+        if !domain.iter().all(|c| c.holds(var, &root)) || !admitted(domain, var, at + inward * h)? {
             continue;
         }
         let y = scan.f.subs(var, &root.value);
@@ -768,9 +803,8 @@ pub(crate) fn stationary(
     Ok(out)
 }
 
-/// Er funksjonen definert like innenfor endepunktet `at`, i retning `inward`?
-fn just_inside(domain: &[Constraint], var: &str, at: f64, inward: f64) -> Result<bool> {
-    let x = at + inward * 1e-6 * at.abs().max(1.0);
+/// Er funksjonen definert i flyttallet `x`?
+fn admitted(domain: &[Constraint], var: &str, x: f64) -> Result<bool> {
     for c in domain {
         if !c.admits(Fun::new(c.argument(), var)?.at(x)) {
             return Ok(false);
@@ -779,20 +813,12 @@ fn just_inside(domain: &[Constraint], var: &str, at: f64, inward: f64) -> Result
     Ok(true)
 }
 
-/// Er funksjonen definert i `at` og på begge sider av punktet?
-fn interior(domain: &[Constraint], var: &str, root: &Root, at: f64) -> Result<bool> {
-    if !domain.iter().all(|c| c.holds(var, root)) {
-        return Ok(false);
-    }
-    let h = 1e-6 * at.abs().max(1.0);
-    for c in domain {
-        let fun = Fun::new(c.argument(), var)?;
-        let ok = [at - h, at + h].into_iter().all(|x| c.admits(fun.at(x)));
-        if !ok {
-            return Ok(false);
-        }
-    }
-    Ok(true)
+/// Er funksjonen definert i `at` og på begge sider av punktet? `stops` er kantene den kan slutte i.
+fn interior(domain: &[Constraint], var: &str, root: &Root, at: f64, stops: &[f64]) -> Result<bool> {
+    let h = step(at, 1e-6, stops);
+    Ok(domain.iter().all(|c| c.holds(var, root))
+        && admitted(domain, var, at - h)?
+        && admitted(domain, var, at + h)?)
 }
 
 pub(crate) fn roots(

@@ -455,13 +455,16 @@ fn an_undecided_order_is_an_error() {
     for call in ["Variasjonsbredde", "Min", "Sorter"] {
         let CasResult::Ok { row } = s.cas_eval(
             s.cas_rows().len() + 1,
-            &format!("{call}({{1+e^(-3000), 1}})"),
+            &format!("{call}({{1+e^(-3000)-e^(-3001), 1}})"),
             CasMode::Exact,
         ) else {
             panic!("{call}")
         };
         assert_eq!(row.error.map(|e| e.code).as_deref(), Some("list.orderUndecided"), "{call}");
     }
+    // Fortegnet til `e^(-3000)` er vist av formen, selv om flyttallet er 0.
+    let tiny = lines(&put(&mut s, "Variasjonsbredde({1+e^(-3000), 1})"));
+    assert_eq!(tiny[0], "1/e^3000");
     let range = &lines(&put(&mut s, "Variasjonsbredde({sqrt(10^200+1), 10^100})"))[0];
     assert!(range.starts_with("sqrt("), "{range}");
     // Like verdier som er skrevet ulikt, er ikke en feil.

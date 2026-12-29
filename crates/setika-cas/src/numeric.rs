@@ -355,6 +355,15 @@ impl Fun {
         }
         eval_f64(&self.expr, &Point { fun: self, x }).unwrap_or(f64::NAN)
     }
+
+    /// Er en del av uttrykket for stor for flyttall i `x` (`e^(1000x)` i 71)?
+    pub(crate) fn overflows(&self, x: f64) -> bool {
+        fn infinite(e: &Expr, at: &Point) -> bool {
+            eval_f64(e, at).is_ok_and(f64::is_infinite)
+                || e.children().into_iter().any(|c| infinite(c, at))
+        }
+        infinite(&self.expr, &Point { fun: self, x })
+    }
 }
 
 // Selve søkene og integrasjonen ligger i `setika-num`. Her kobles de til budsjettet og

@@ -57,12 +57,13 @@ fn an_empty_search_for_points_is_an_error() {
         }
     };
     let mut s = Session::new();
-    crate::common::put(&mut s, "f(x) := x^3 + e^x, -1 <= x <= 1");
+    crate::common::put(&mut s, "f(x) := x^3 + x + cos(x)/2, -1 <= x <= 1");
     for (line, answer) in [
         ("Ekstremalpunkt(f)", "ERR cas.noPointsFound"),
-        ("Ekstremalpunkt(x^3 + e^x)", "ERR cas.noPointsFound"),
+        ("Ekstremalpunkt(x^3 + x + cos(x)/2)", "ERR cas.noPointsFound"),
         ("Toppunkt(e^x + x^2)", "ERR cas.noPointsFound"),
-        // Vist: `1/cos(x)^2` og `e^x + 2` er aldri 0.
+        // Vist: `1/cos(x)^2`, `e^x + 2` og `3x^2 + e^x` er aldri 0.
+        ("Ekstremalpunkt(x^3 + e^x)", "{}"),
         ("Ekstremalpunkt(tan(x))", "{}"),
         ("Vendepunkt(e^x + x^2)", "{}"),
         // Knekken er et punkt også når likningen ikke lar seg løse.

@@ -22,7 +22,7 @@ use crate::linear;
 use crate::mpoly::{self, Gens, MPoly};
 use crate::node::{self, Cn, Node};
 use crate::numeric::{self, Fun};
-use crate::placeholder::PARAMETER;
+use crate::placeholder::{PARAMETER, ROOT};
 use crate::precise;
 use crate::sign;
 use crate::simplify::{self, sign, simplify};

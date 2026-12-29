@@ -381,21 +381,78 @@ pub(crate) fn exact_log(base: &BigRational, x: &BigRational) -> Option<BigRation
     ratio
 }
 
+/// Den største `k` som gjør `n > 0` til en `k`-te potens. 0 for `n = 1`, som er det for alle `k`.
+///
+/// Røttene prøves uten å faktorisere: et sammensatt tall med seksti sifre tar sekunder å dele opp.
+fn power_of(n: &BigInt) -> i64 {
+    const SMALL: [u32; 10] = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29];
+    if n.is_one() {
+        return 0;
+    }
+    // En primfaktor må gå opp et antall ganger som `k` deler. Går ingen av de små opp, er grunntallet over 29.
+    let mut small = 0i64;
+    for p in SMALL {
+        let (mut rest, mut count) = (n.clone(), 0i64);
+        while rest.is_multiple_of(&BigInt::from(p)) {
+            rest /= p;
+            count += 1;
+        }
+        small = small.gcd(&count);
+        if small == 1 {
+            return 1;
+        }
+    }
+    let highest = if small > 0 { small } else { i64::try_from(n.bits() / 4).unwrap_or(1) };
+    let (mut base, mut k, mut q) = (n.clone(), 1i64, 2u32);
+    while k * i64::from(q) <= highest {
+        match exact_root(&base, q) {
+            Some(root) => (base, k) = (root, k * i64::from(q)),
+            None => q += if q == 2 { 1 } else { 2 },
+        }
+    }
+    k
+}
+
 /// Skriv `r > 0` som `grunn^k` med størst mulig `k`.
 pub(crate) fn perfect_power(r: &BigRational) -> Option<(BigRational, i64)> {
     if !r.is_positive() || r.is_one() {
         return None;
     }
-    let map = prime_exponents(r);
-    let g = map.values().fold(0i64, |g, k| g.gcd(k));
-    if g.abs() < 2 {
+    let k = power_of(r.numer()).gcd(&power_of(r.denom()));
+    if k < 2 {
         return None;
     }
-    let mut base = BigRational::one();
-    for (p, k) in &map {
-        base *= pow_int(&BigRational::from_integer(p.clone()), k / g)?;
+    let root = |n: &BigInt| exact_root(n, u32::try_from(k).ok()?);
+    Some((BigRational::new(root(r.numer())?, root(r.denom())?), k))
+}
+
+#[test]
+fn a_perfect_power_is_found_without_factoring() {
+    let int = |s: &str| BigRational::from_integer(s.parse().unwrap());
+    for (n, power) in [
+        ("4", Some(("2", 2))),
+        ("64", Some(("2", 6))),
+        ("36", Some(("6", 2))),
+        ("72", None),
+        ("2", None),
+        ("97", None),
+        ("961", Some(("31", 2))),
+        ("28629151", Some(("31", 5))),
+        // `31^2·37^3` er ingen potens, selv om hver faktor er det.
+        ("48677533", None),
+        // Et sammensatt tall uten små faktorer, og kvadratet av det.
+        ("1000000000000000000000000000060000000000000000000000000000171", None),
+        (
+            "1000000000000000000000000000114000000000000000000000000003249",
+            Some(("1000000000000000000000000000057", 2)),
+        ),
+    ] {
+        assert_eq!(perfect_power(&int(n)), power.map(|(b, k)| (int(b), k)), "{n}");
     }
-    Some((base, g))
+    let quarter = BigRational::new(1.into(), 4.into());
+    assert_eq!(perfect_power(&quarter), Some((BigRational::new(1.into(), 2.into()), 2)));
+    assert_eq!(perfect_power(&BigRational::new(4.into(), 27.into())), None);
+    assert_eq!(perfect_power(&BigRational::new(16.into(), 81.into())).unwrap().1, 4);
 }
 
 pub(crate) fn to_i64(r: &BigRational) -> Option<i64> {

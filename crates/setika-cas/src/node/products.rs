@@ -10,6 +10,17 @@ pub(super) fn is_radical_number(base: &Node, exp: &Node) -> Option<(BigInt, BigI
     Some((b.numer().clone(), x.numer().clone(), x.denom().to_u32()?))
 }
 
+/// `4^(1/3)` er `2^(2/3)`: da samles den med de andre røttene av 2, og `√2·4^(1/3)·32^(1/6)` er 4.
+fn as_smallest_base(base: Node, exp: Node) -> (Node, Node) {
+    if is_radical_number(&base, &exp).is_none() {
+        return (base, exp);
+    }
+    match base.as_num().and_then(arith::perfect_power) {
+        Some((root, k)) => (num(root), mul(vec![n(k), exp])),
+        None => (base, exp),
+    }
+}
+
 /// Legg faktorene i et delprodukt til resultatet, med tallene samlet i koeffisienten.
 pub(super) fn absorb(factors: Vec<Node>, coeff: &mut BigRational, out: &mut Vec<Node>) {
     for f in factors {
@@ -67,7 +78,10 @@ pub(super) fn mul_depth(factors: Vec<Node>, depth: u8) -> Node {
             Node::Undefined => return Node::Undefined,
             Node::Num(r) => coeff *= r,
             Node::Const(Cn::Inf) => infinite = true,
-            Node::Pow(b, x) => bases.entry(*b).or_default().push(*x),
+            Node::Pow(b, x) => {
+                let (b, x) = as_smallest_base(*b, *x);
+                bases.entry(b).or_default().push(x);
+            }
             other => bases.entry(other).or_default().push(n(1)),
         }
     }
