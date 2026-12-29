@@ -107,9 +107,13 @@ export const rules = [
   // Rutenettet, aksene og tallmerkingen, og tegnelisten som SVG (besvarelsen, PDF og eksport).
   [/^crates\/setika-api\/src\/render\/grid\.rs$/, "settings strekk-akser graph-search"],
   [
-    /^crates\/setika-api\/src\/render\/svg\.rs$/,
+    /^crates\/setika-api\/src\/render\/(svg|raster)\.rs$/,
     "settings besvarelse besvarelse-pdf cas-row-sliders layout-ux",
   ],
+  // Navn, definisjon og stil i Egenskaper.
+  [/^crates\/setika-api\/src\/props\.rs$/, "layout-ux geometry-dynamics space conics settings"],
+  // Skraverte områder (ulikheter, integraler).
+  [/^crates\/setika-api\/src\/render\/region\.rs$/, "graph-search conics"],
   // Kallene til motoren som grensesnittet deler (rader, objekter, dokumentet og visningene).
   [/^ui\/src\/backend\/api\.ts$/, "cas cas-rows cas-tools document-state graph-search ytelse"],
   // «Vis alt», rammen om objekter og zoom i grafikkvinduet.

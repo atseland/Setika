@@ -431,7 +431,7 @@ describe("Layout og navigasjon", () => {
     const name = rename.getByRole("textbox", { name: "Navn" });
     await name.fill("g");
     await name.press("Enter");
-    await rename.getByRole("alert").getByText("allerede i bruk").waitFor();
+    await rename.getByRole("alert").getByText("g er alt definert i rad 2.").waitFor();
     await name.fill("p");
     await name.press("Enter");
     await rename.waitFor({ state: "detached" });
