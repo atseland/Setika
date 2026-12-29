@@ -467,9 +467,14 @@ Orkestratorens valg:
   `cas.rowDeleted`. Det overlever lagring, angre og nye slettinger uten eget felt i filen. Enter på
   raden uten endring holder den slettet; skriver eleven raden om, er `$1` det eleven skrev nå.
   Låst av `deleted_rows.rs`.
-- **Kule og plan svarer med likningen (R3, orkestratorens valg 2026-12-09):** som en sirkel i
-  planet (`space::equation`). Agentens forslag: bare plan og kule; linjer og sirkler i rommet har
-  ingen likning på én linje og svarer uten likning. `≈` når tallene i likningen er avrundet.
+- **Figurer i rommet svarer med og uten navn (D399):** en kule og et plan svarer med likningen
+  (`space::equation`), en linje med `l = (1, 0, 0) + t·[-1, 2, 0]`, en sirkel med sentrum og
+  radius, en mangekant med arealet og et legeme med volumet. Raden med navn (`T := Pyramide(…)`)
+  viser det samme som raden uten, med elevens navn foran. `≈` når tallene er avrundet. Et
+  skjæringspunkt (`P := Skjæring(l, p)`) er et punkt radene under regner med. Agentens forslag:
+  linjen, sirkelen, mangekanten og legemet kan ikke stå i et regnestykke (`T + 1` gir
+  `fn.unusable`), som mangekanten i planet (D376); eleven skriver `Volum(T)`. Låst av
+  `tests/it/space_answers.rs`.
 - **«Fra figuren» (B1, agentens funn):** merket står for punkter et verktøy lager uten
   egen rad («Punkter»): `Avstand(A, B)` etter sirkelverktøyet. Testen bruker det tilfellet.
   At merket sjelden ses (E40 (2)), følger av at hvert objekt har en rad: et navn en rad viser, er

@@ -62,8 +62,10 @@ pub(super) fn builds_figure(
         Some(error) if figure_error(&error.code, full, c) => {}
         _ if action => {}
         // Motoren ga bare kallet tilbake (`Skjæring(x^2, a*x)`, `GrafSkjæring(f, g, 9, -5, 5)`): det er
-        // ikke et svar. En linje skrevet som `P + t·v` står som skrevet ([`parameter_line_answer`]).
+        // ikke et svar. En linje skrevet som `P + t·v` står som skrevet ([`parameter_line_answer`]), og
+        // en vektor med en ukjent (`[1, t]`) er svaret sitt, som punktet `(1, t)`.
         None if left_as_written(outcome.result.as_ref(), full)
+            && full.assigned_value().unwrap_or(full).vector_items().is_none()
             && !written_as_parameter_line(saved, outcome)
             && match saved.object(c) {
                 Some(object) => !object.value.is_defined(),
@@ -257,6 +259,43 @@ fn shows_floats(xs: &[f64], text: &str) -> bool {
     items.len() == xs.len() && items.iter().zip(xs).all(|(e, x)| number(e) == Some(*x))
 }
 
+/// Er tallene `value` viser, punktet eller vektoren `o`, så raden kan stå uten `≈`? En vektor også når
+/// motoren har vist at tallene er vektoren mellom punkter skrevet med hele tall og brøker.
+fn shows_the_floats(c: &Construction, o: &setika_geo::GeoObject, value: &ValueDto) -> bool {
+    o.kind == ObjectKind::Vector && shows_exact_vector(c, o, value)
+        || coordinates(o).is_some_and(|xs| shows_floats(&xs, &value.text))
+            && !known_to_differ(c, o.id, &value.text)
+}
+
+/// Koordinatene til punktet eller vektoren `object` som uttrykk, og om de er tilnærmet: de eksakte når
+/// de finnes uten desimaltall, ellers tallene i figuren, tilnærmet når raden viser dem med `≈`.
+fn coordinate_value(
+    c: &Construction,
+    object: &setika_geo::GeoObject,
+    cas: &SymbolicCas,
+) -> Option<(Expr, bool)> {
+    let exact = super::measure::plane_exact_value(c, object, cas)
+        .filter(|e| e.free_symbols().is_empty() && !setika_cas::has_decimal(e));
+    if let Some(exact) = exact {
+        return Some((exact, false));
+    }
+    // Avrundingsrester (`-3.67·10^-16` ved siden av `-9.425`) er null, som i punktet figuren viser.
+    let numbers = match *coordinates(object)? {
+        [x, y] => format::tidy_coordinates([x, y]).to_vec(),
+        [x, y, z] => format::tidy_coordinates([x, y, z]).to_vec(),
+        _ => return None,
+    };
+    let items = numbers.into_iter().map(written).collect::<Option<Vec<_>>>()?;
+    let shown = crate::object::rounded_line_value(object)
+        .or_else(|| crate::object::decimal_value(object))
+        .is_some_and(|value| shows_the_floats(c, object, &value));
+    let value = match object.kind {
+        ObjectKind::Vector | ObjectKind::Vector3 => Expr::vector(items),
+        _ => Expr::Tuple(items),
+    };
+    Some((value, !shown))
+}
+
 /// Er den eksakte formen til punktet et annet tallpar enn `text`? Flyttallet kan være tallet som
 /// vises, uten at svaret er det: midtpunktet mellom `(2.0, 0)` og `(0.0000000000000001, 0)` er ikke
 /// `(1, 0)` (D374, #183).
@@ -297,7 +336,8 @@ pub(super) fn defines_by_cases(full: &Expr, outcome: &Outcome) -> bool {
 
 /// Svaret til en figurrad. Raden står som den er skrevet og har ikke noe svar, bortsett fra en
 /// sirkel, et plan og en kule, som svarer med likningen sin, og et punkt eller en vektor, som
-/// svarer med verdien i figuren. Et mål uten eget objekt (`Avstand(Midtpunkt(A, B), O)`) svarer
+/// svarer med verdien i figuren. Linjen, sirkelen, mangekanten og legemet i rommet får linjen sin
+/// av `cas/names.rs` (D399). Et mål uten eget objekt (`Avstand(Midtpunkt(A, B), O)`) svarer
 /// med tallet konstruksjonen regner ut (E64 (3)). Et objekt figuren ikke kunne lage, viser motorens
 /// feil. `decimal`: raden viser desimaltall (regnet numerisk, eller dokumentet har desimalsvar).
 #[expect(clippy::too_many_arguments, reason = "raden, figuren, motoren og svarformen")]
@@ -380,8 +420,10 @@ pub(super) fn figure_outcome(
             outcome.approximate |= ran.approximate || approximate;
         }
     } else if let Some(o) = object.filter(|o| {
-        matches!(o.kind, ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Vector)
-            && o.value.is_defined()
+        matches!(
+            o.kind,
+            ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Vector | ObjectKind::Vector3
+        ) && o.value.is_defined()
     }) && let Some(value) = crate::object::decimal_value(o)
     {
         // Et punkt uten eksakt form er regnet ut med flyttall: `≈` når siffer faller bort når
@@ -391,13 +433,9 @@ pub(super) fn figure_outcome(
         // Punktet står med svarrundingen, som andre desimalsvar (D5, #87); de ti sifrene er for
         // Egenskaper.
         let value = crate::object::rounded_line_value(o).unwrap_or(value);
-        let sign = if o.kind == ObjectKind::Vector && shows_exact_vector(c, o, &value)
-            || coordinates(o).is_some_and(|xs| shows_floats(&xs, &value.text))
-                && !known_to_differ(c, o.id, &value.text)
-        {
-            ResultSign::Gives
-        } else {
-            ResultSign::Approx
+        let sign = match shows_the_floats(c, o, &value) {
+            true => ResultSign::Gives,
+            false => ResultSign::Approx,
         };
 
         outcome.lines = vec![result::line(sign, value.clone())];
@@ -584,9 +622,9 @@ fn figure_number(c: &Construction, e: &Expr) -> Option<f64> {
 /// Det navnet på figuren `object` står for i regningen (#176, D376 og D377):
 /// det raden som lager figuren, viser, og om det er tilnærmet. Et linjestykke og en bue er
 /// lengden sin, eksakt når den kan avgjøres (D53), ellers figurens flyttall med full presisjon og
-/// merket tilnærmet, så radene som bruker navnet, arver ≈. En sirkel og en linje er likningen.
-/// `None` for figurene uten ett tall eller én likning (mangekant, stråle): de kan ikke brukes i
-/// regning.
+/// merket tilnærmet, så radene som bruker navnet, arver ≈. En sirkel og en linje er likningen, og
+/// et punkt eller en vektor i rommet er koordinatene. `None` for figurene uten ett tall eller én
+/// likning (mangekant, stråle, legeme): de kan ikke brukes i regning.
 pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Option<(Expr, bool)> {
     if !object.value.is_defined() {
         return None;
@@ -628,6 +666,7 @@ pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Op
         ObjectKind::Line => super::measure::exact_line(c, object, &cas)
             .map(|e| (e, false))
             .or_else(|| Some((measured_line(c, object)?, true))),
+        ObjectKind::Point3 | ObjectKind::Vector3 => coordinate_value(c, object, &cas),
         _ => None,
     }
 }

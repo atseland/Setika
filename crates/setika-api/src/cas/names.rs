@@ -305,7 +305,8 @@ fn name_lines(dto: &mut CasRowDto, row: &NamedRow) {
     // Raden som gir navnet selv, viser ikke navnet på nytt. Unntaket er linjestykket og buen
     // (#104, #8): `s = Linjestykke(A, B)` svarer med lengden, som raden uten navn, og navnet er
     // lengden i regning (#176). Likeså vinkelen når raden ellers ikke viser noe
-    // (`v = Vinkel(B, A, (1, 0))`); motoren svarer selv på `α := Vinkel(A, B, C)`.
+    // (`v = Vinkel(B, A, (1, 0))`); motoren svarer selv på `α := Vinkel(A, B, C)`. En linje, sirkel,
+    // mangekant eller et legeme i rommet med navn svarer også som uten navn (D399).
     let unanswered = dto.result.is_empty();
     let named: Vec<&GeoObject> = shown
         .iter()
@@ -313,7 +314,7 @@ fn name_lines(dto: &mut CasRowDto, row: &NamedRow) {
         .filter(|o| {
             Some(o.name.as_str()) != dto.defines.as_deref()
                 || matches!(o.kind, ObjectKind::Segment | ObjectKind::Segment3 | ObjectKind::Arc)
-                || (o.kind == ObjectKind::Angle && unanswered)
+                || ((o.kind == ObjectKind::Angle || o.kind.is_space()) && unanswered)
         })
         .collect();
     // E61 (7)/(8): en navngitt parameterlinje (`l := P + t*v`) vises som den automatisk
@@ -533,12 +534,12 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
         let lines = lines_of(main);
         dto.result.extend(lines);
     }
-    if named.is_empty() {
-        return;
-    }
     // Har raden flere punkter (`F = Brennpunkt(d)`, `P = Skjæring(k, l)` i rommet), står navnet
-    // også foran det første, så hver linje sier hvilket punkt den er (#206).
-    if matches!(main.kind, ObjectKind::Point | ObjectKind::Point3)
+    // også foran det første, så hver linje sier hvilket punkt den er (#206). Ett skjæringspunkt i
+    // rommet står også med navnet, som i planet (D399).
+    let crossing = main.kind == ObjectKind::Point3 && points::made_by_command(c, main);
+    if (!named.is_empty() || crossing)
+        && matches!(main.kind, ObjectKind::Point | ObjectKind::Point3)
         && dto.defines.as_deref() == Some(main.name.as_str())
         && named.iter().all(|o| o.id != main.id)
     {
@@ -549,6 +550,9 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
             }
         }
         dto.output = dto.result.first().map(|l| l.value.clone());
+    }
+    if named.is_empty() {
+        return;
     }
     let mut others = named;
     // Navnet raden definerer: hovedobjektet når raden viser det, også når punkter som fantes fra

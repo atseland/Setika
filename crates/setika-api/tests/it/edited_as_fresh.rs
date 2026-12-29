@@ -155,6 +155,43 @@ const FUNCTIONS_AND_NAMES: &[Case] = &[
 ];
 
 const IN_SPACE: &[Case] = &[
+    // Figurer med navn (D399): linjen, skjæringspunktet, skjæringslinjen, sirkelen og legemet.
+    case(
+        Space,
+        &[
+            "A := (1, 0, 0)",
+            "l := Linje(A, (0, 2, 0))",
+            "P := Skjæring(l, x = 0)",
+            "abs(P)",
+            "T := Pyramide((0, 0, 0), A, (0, 1, 0), (0, 0, 1))",
+            "m := Mangekant((0, 0, 0), A, (0, 1, 0))",
+        ],
+        &[
+            (1, "A := (3, 0, 1)"),
+            (1, "A := (0, 0, 0)"),
+            (1, "A := (1, k, 0)"),
+            (1, "A := (1/3, 0, 0)"),
+        ],
+        &["P", "Vektor(P, (0, 0, 0))", "Volum(T)", "Areal(m)"],
+    ),
+    case(
+        Space,
+        &[
+            "a := 1",
+            "k := Kule((0, 0, 0), 2)",
+            "c := Skjæring(k, z = a)",
+            "m := Skjæring(x + y + z = a, x - y = 0)",
+            "S := Sylinder((0, 0, 0), (0, 0, a), 1)",
+        ],
+        &[(1, "a := 5"), (1, "a := sqrt(2)"), (3, "c := Skjæring(k, x = 0)"), (1, "a := 0")],
+        &["Radius(c)", "Avstand((0, 0, 0), m)", "Volum(S)"],
+    ),
+    case(
+        Space,
+        &["u := [1, t, 2]", "u", "abs(u)"],
+        &[(1, "u := [1, 2, 2]"), (1, "u := Vektor((0, 0, 0), (1, 1, 1))")],
+        &["2u"],
+    ),
     // Grunnflaten krysser seg selv, og får så et areal igjen.
     case(
         Space,

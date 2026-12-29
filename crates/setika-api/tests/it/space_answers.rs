@@ -97,3 +97,76 @@ fn rounded_and_unknown_corners_still_have_an_area() {
     assert_eq!(last(&["Areal(Mangekant((0,0,0),(1,0,1/3),(1,1,2/3),(0,1,1/3)))"]), "= sqrt(11)/3");
     assert_eq!(last(&["Areal(Mangekant((0,0,0),(1,0,0),(1,1,k),(0,1,k)))"]), "= sqrt(4*k^2 + 4)/2");
 }
+
+/// D399: linjen, sirkelen, mangekanten og legemet svarer det samme med navn som uten, bare med
+/// elevens navn foran.
+#[test]
+fn a_named_figure_in_space_answers_as_without_the_name() {
+    let above = ["K := Kule((0,0,0),2)", "g := Linje((1,0,0),(0,2,0))"];
+    for (command, own) in [
+        ("Linje((1,0,0),(0,2,0))", "l"),
+        ("Skjæring(x+y+z=1,x-y=0)", "l"),
+        ("Skjæring(K,z=1)", "c"),
+        ("Skjæring(K,x+y+z=1)", "c"),
+        ("Mangekant((0,0,0),(1,0,0),(0,1,0))", "mangekant1"),
+        ("Pyramide((0,0,0),(1,0,0),(0,1,0),(0,0,1))", "figur1"),
+        ("Prisme((0,0,0),(1,0,0),(0,1,0),(0,0,1))", "figur1"),
+        ("Kube((0,0,0),(1,0,0))", "figur1"),
+        ("Sylinder((0,0,0),(0,0,2),1)", "figur1"),
+        ("Kjegle((0,0,0),(0,0,2),1)", "figur1"),
+        ("Skjæring(g,x=0)", "A"),
+    ] {
+        let bare = last(&[above[0], above[1], command]);
+        let named = last(&[above[0], above[1], &format!("N := {command}")]);
+        assert!(!bare.is_empty(), "{command}");
+        assert_eq!(named, bare.replace(&format!(" {own} "), " N "), "{command}");
+    }
+    // Målene står på flere linjer, alle med navnet.
+    assert_eq!(last(&["S := Sylinder((0,0,0),(0,0,2),1)"]), "→ S = 2*π | → S ≈ 6.283");
+    assert_eq!(last(&["m := Mangekant((0,0,0),(1,0,0),(0,1,0))"]), "→ m = 1/2 | → m = 0.5");
+    assert_eq!(
+        last(&[above[0], above[1], "S := Skjæring(K,g)"]),
+        "→ S = (8/5, -6/5, 0) | → A = (0, 2, 0)"
+    );
+    // Kulen og planet har likningen sin, og en rad uten skjæring har ikke noe svar.
+    assert_eq!(last(&["k := Kule((0,0,0),2)"]), "→ x^2 + y^2 + z^2 = 4");
+    assert_eq!(last(&["k := Skjæring(Kule((0,0,0),2),z=5)"]), "");
+    assert_eq!(note(&["k := Skjæring(Kule((0,0,0),2),z=5)"]).as_deref(), Some("row.noCrossing"));
+}
+
+/// R5: et skjæringspunkt med navn er et punkt radene under regner med, eksakt når det kan være det.
+#[test]
+fn a_named_crossing_in_space_is_used_below() {
+    let below = |rows: &[&str], text: &str| {
+        let mut all = vec!["l := Linje((0,0,1),(1,1,2))", "Q := (0,0,0)"];
+        all.extend(rows);
+        all.push(text);
+        last(&all)
+    };
+    let point = ["P := Skjæring(l,x=1)"];
+    assert_eq!(below(&[], point[0]), "→ P = (1, 1, 2)");
+    assert_eq!(below(&point, "P"), "= (1, 1, 2)");
+    assert_eq!(below(&point, "abs(P)"), "= sqrt(6)");
+    assert_eq!(below(&point, "Vektor(P,Q)"), "→ u = [-1, -1, -2]");
+
+    // Uten eksakt form er verdien den i figuren, med ≈ også i radene under.
+    let rounded = ["P := Skjæring(l,x=0.123456789)"];
+    assert_eq!(below(&rounded, "P"), "≈ (0.123, 0.123, 1.123)");
+    assert_eq!(below(&rounded, "abs(P)"), "≈ 1.137");
+}
+
+/// `u := [1, t]` er en vektor med en ukjent, som punktet `(1, t)`.
+#[test]
+fn a_vector_with_an_unknown_answers_as_the_point_does() {
+    assert_eq!(last(&["u := [1,t,2]"]), "→ u = [1, t, 2]");
+    assert_eq!(last(&["u := [1,t,2]", "u"]), "= [1, t, 2]");
+    assert_eq!(last(&["A := (1,t,2)"]), "→ A = (1, t, 2)");
+    let plane = |rows: &[&str]| {
+        let mut s = session_on(SurfaceKind::Plane);
+        rows.iter().map(|text| told(&put(&mut s, text))).last().unwrap_or_default()
+    };
+    assert_eq!(plane(&["u := [1,t]"]), "→ u = [1, t]");
+    assert_eq!(plane(&["A := (1,t)"]), "→ A = (1, t)");
+    assert_eq!(plane(&["[1,t]"]), "= [1, t]");
+    assert_eq!(plane(&["u := [1,t]", "abs(u)"]), "= sqrt(t^2 + 1)");
+}
