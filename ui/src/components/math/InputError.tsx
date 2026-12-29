@@ -39,6 +39,8 @@ export default function InputError(props: {
       (code === "parse.product" ||
         code === "parse.spacedProduct" ||
         code === "parse.notAFunction" ||
+        code === "parse.functionPower" ||
+        code === "parse.inverseNotation" ||
         code === "parse.pointPairName") &&
       typeof params?.suggestion === "string"
     ) {

@@ -4,7 +4,7 @@ type: begrep
 title: Gangetegn, og når du må skrive *
 summary: Hvor Setika leser ganging uten tegn, og hvor du må skrive * mellom faktorene.
 commands: Utvid
-errors: parse.notAFunction, parse.spacedProduct, parse.product
+errors: parse.notAFunction, parse.spacedProduct, parse.product, parse.functionPower
 ---
 
 Ganging uten tegn er lov der det bare kan bety én ting. Der Setika ellers måtte gjette, må du skrive `*`.
@@ -34,6 +34,17 @@ Utvid(p*(1 - p))
 ```
 
 Det gjelder også `x` og andre enkeltbokstaver: skriv `3x*(x - 2)`, ikke `3x(x - 2)`. En funksjon du har definert, som `f(x) := x^2`, kan du kalle med `f(3)`.
+
+En potens av funksjonsverdien står etter parentesen, og den inverse funksjonen er `Invers(f)`:
+
+```cas
+f(x) := 2x + 1
+→ f(x) = 2*x + 1
+f^2(3)
+Feil: En potens av f(…) står etter parentesen. Mente du f(3)^2?
+f(3)^2
+= 49
+```
 
 ## To bokstaver
 

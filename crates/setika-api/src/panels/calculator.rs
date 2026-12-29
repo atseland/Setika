@@ -146,8 +146,19 @@ impl Session {
                 };
             }
         };
-        let mut definitions = Definitions::new();
         let used = expr.free_symbols();
+        // `f^2(3)` med en funksjon `f` i dokumentet leses her som et tall ganget med 3.
+        if used.iter().any(|name| self.construction().name_taken(name))
+            && let Err(e) = parse_with(text, &self.construction().parse_context())
+            && matches!(
+                &*e.message.code,
+                "parse.functionPower" | "parse.inverseNotation" | "parse.inverseCall"
+            )
+            && let Some(name) = e.message.text_param("name")
+        {
+            return failure(msg!("calc.documentName", name = name.to_owned()), text);
+        }
+        let mut definitions = Definitions::new();
         // Det første brukte svaret som har et vilkår.
         let mut limited = None;
         let mut previous = Vec::new();

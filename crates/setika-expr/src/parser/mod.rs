@@ -355,6 +355,118 @@ fn check_calls(src: &str, tokens: &[Token]) -> Result<(), ParseError> {
     Ok(())
 }
 
+/// `f^2(3)` og `f^(-1)(5)` der `f` er en funksjon: potensen står på navnet, og parentesen ble lest som
+/// en faktor (`f(x)^2*3`). Motoren gjetter ikke om eleven mener kvadratet, den inverse eller et produkt
+/// (samme regel som [`check_calls`], D357). `sin^2(x)` er en innebygd skrivemåte og går en annen vei.
+fn check_function_powers(
+    src: &str,
+    tokens: &[Token],
+    ctx: &ParseContext,
+) -> Result<(), ParseError> {
+    for (i, token) in tokens.iter().enumerate() {
+        let Tok::Name { name, .. } = &token.tok else { continue };
+        // `g := Deriver(f)` holder et uttrykk, og `g(3)` er et kall.
+        let base = name.trim_end_matches('\'');
+        if !ctx.is_function(base) && !ctx.is_holding(base) {
+            continue;
+        }
+        let Some(open) = power_end(tokens, i + 1).filter(|end| *end > i + 1) else { continue };
+        if tokens.get(open).is_none_or(|t| t.tok != Tok::LParen) {
+            continue;
+        }
+        // Uten `)` sier parseren fra om parentesen.
+        let Some(after) = group_end(tokens, open) else { continue };
+        let text = |from: usize, to: usize| &src[tokens[from].span.start..tokens[to - 1].span.end];
+        let (written, arguments) = (text(i, i + 1), text(open, after));
+        let span = Span::new(token.span.start, tokens[after - 1].span.end);
+        let message = if is_minus_one(&tokens[i + 1..open]) {
+            let inverse = crate::commands::norwegian(crate::commands::Op::Cas(
+                crate::commands::CasOp::Inverse,
+            ));
+            // Kommandoen tar navnet på en funksjon, og den deriverte som uttrykk.
+            let of_x = if written == base { "" } else { "(x)" };
+            let inverse = format!("{inverse}({written}{of_x})");
+            // `Invers(f)` er uttrykket i `x`. En annen verdi må settes inn i et navn.
+            if arguments == "(x)" {
+                msg!("parse.inverseNotation", name = written, suggestion = inverse)
+            } else {
+                let helper = if written == "g" { "h" } else { "g" };
+                let call = format!("{helper}{arguments}");
+                let definition = format!("{helper}(x) := {inverse}");
+                msg!("parse.inverseCall", name = written, definition = definition, call = call)
+            }
+        } else {
+            // `{2}` er mattefeltets gruppe, ikke en liste.
+            let power = text(i + 1, open).replace('{', "(").replace('}', ")");
+            let mut suggestion = format!("{written}{arguments}{power}");
+            if tokens.get(after).is_some_and(|t| matches!(t.tok, Tok::Caret | Tok::Super { .. })) {
+                suggestion = format!("({suggestion})");
+            }
+            msg!("parse.functionPower", name = written, suggestion = suggestion)
+        };
+        return Err(ParseError::new(message, span));
+    }
+    Ok(())
+}
+
+/// Plassen etter gruppen som åpnes i `tokens[open]`. `None` når den ikke lukkes.
+fn group_end(tokens: &[Token], open: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for (i, token) in tokens.iter().enumerate().skip(open) {
+        match token.tok {
+            Tok::LParen | Tok::LBrack | Tok::LBrace => depth += 1,
+            Tok::RParen | Tok::RBrack | Tok::RBrace => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    return Some(i + 1);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Plassen etter potensene som starter i `tokens[at]` (`^2`, `²`, `^(-1)`, `^a^2`). `at` når det ikke
+/// står noen potens der, og `None` når eksponenten er noe annet enn én operand.
+fn power_end(tokens: &[Token], mut at: usize) -> Option<usize> {
+    loop {
+        match tokens.get(at).map(|t| &t.tok) {
+            Some(Tok::Super { .. }) => at += 1,
+            Some(Tok::Caret) => {
+                at += 1;
+                while tokens.get(at).is_some_and(|t| t.tok == Tok::Minus) {
+                    at += 1;
+                }
+                let calls = tokens.get(at + 1).is_some_and(|t| t.tok == Tok::LParen);
+                at = match &tokens.get(at)?.tok {
+                    Tok::LParen | Tok::LBrace => group_end(tokens, at)?,
+                    Tok::Name {
+                        kind: lexer::NameKind::Value | lexer::NameKind::Unknown, ..
+                    }
+                    | Tok::Num(_)
+                    | Tok::Const(_) => at + 1,
+                    // `f^sqrt(2)(3)`: parentesen rett etter navnet hører til eksponenten.
+                    Tok::Name { .. } | Tok::Sqrt | Tok::Cbrt if calls => group_end(tokens, at + 1)?,
+                    _ => return None,
+                };
+            }
+            _ => return Some(at),
+        }
+    }
+}
+
+/// `^(-1)`, `^-1`, `^{-1}` eller `⁻¹`, og ingenting mer.
+fn is_minus_one(power: &[Token]) -> bool {
+    if let [Token { tok: Tok::Super { digits, negative: true }, .. }] = power {
+        return digits == "1";
+    }
+    let inner = power.iter().map(|t| &t.tok).filter(|t| {
+        !matches!(t, Tok::Caret | Tok::LParen | Tok::RParen | Tok::LBrace | Tok::RBrace)
+    });
+    matches!(inner.collect::<Vec<_>>()[..], [Tok::Minus, Tok::Num(n)] if n.to_f64() == 1.0)
+}
+
 /// `Minimum(k(x); x)`: et kommandonavn som ikke finnes, med semikolon i kallet. Meldingen om
 /// semikolon ville foreslått et kall som bare gir «Ukjent kommando», så den meldingen kommer først.
 fn check_unknown_with_options(tokens: &[Token], ctx: &ParseContext) -> Result<(), ParseError> {
@@ -492,6 +604,7 @@ fn parse_within(
     let tokens = lex(src, ctx)?;
     if limits.typed {
         check_unknown_with_options(&tokens, ctx)?;
+        check_function_powers(src, &tokens, ctx)?;
         if !formula {
             check_one_argument(&tokens)?;
             check_point_pair_name(src, &tokens)?;

@@ -188,6 +188,9 @@ fn the_calculator_does_not_read_names_from_the_figure() {
     // ellers krever `f(2)` `*` (G4).
     assert_eq!(reply(&mut with, "f(2)"), "feil: calc.documentName");
     assert_eq!(reply(&mut with, "f(2) + 1"), "feil: calc.documentName");
+    assert_eq!(reply(&mut with, "f^2(3)"), "feil: calc.documentName");
+    assert_eq!(reply(&mut with, "f^(-1)(5)"), "feil: calc.documentName");
+    assert_eq!(reply(&mut with, "a^2(b + 1)"), reply(&mut without, "a^2(b + 1)"));
     assert_eq!(reply(&mut without, "f(2)"), "feil: parse.notAFunction");
     assert_eq!(reply(&mut with, "g(2)"), "feil: parse.notAFunction");
 }
