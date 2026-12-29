@@ -337,7 +337,10 @@ fn interval(list: &[Constraint]) -> Option<Option<Vec<Constraint>>> {
     let (name, found) = solved(list)?;
     let interval = match found.as_slice() {
         [] => return Some(None),
-        [crate::Solution::Interval { interval, .. }] => interval,
+        // En periodisk mengde har `k ∈ ℤ` som vilkår og er ikke ett intervall.
+        [crate::Solution::Interval { interval, conditions, .. }] if conditions.is_empty() => {
+            interval
+        }
         _ => return None,
     };
     let Expr::Interval { start, end, start_closed, end_closed } = interval else { return None };

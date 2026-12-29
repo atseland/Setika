@@ -626,6 +626,17 @@ pub(super) fn where_holds(conditions: &[Expr], var: &str) -> Option<Vec<Option<E
     Some(places.iter().map(|b| b.to_expr(var)).collect())
 }
 
+/// Biten der også kravene `own` holder: ett stykke for hvert intervall, og ingen når de aldri gjør
+/// det.
+fn narrowed(piece: Piece, own: Vec<Expr>, var: &str) -> Result<Vec<Piece>, Message> {
+    if own.is_empty() {
+        return Ok(vec![piece]);
+    }
+    let conditions: Vec<Expr> = piece.condition.into_iter().chain(own).collect();
+    let places = where_holds(&conditions, var).ok_or_else(|| msg!("fn.domainNotCarried"))?;
+    Ok(places.into_iter().map(|place| Piece::new(piece.value.clone(), place)).collect())
+}
+
 /// Den nedre enden av `domain` som tall, til å ordne biter etter. `None` når den ikke er et tall.
 fn lower_end(domain: Option<&Expr>, var: &str) -> Option<f64> {
     match domain.and_then(|d| domain::bounds(d, var).ok()).and_then(|b| b.lower) {
@@ -976,8 +987,12 @@ fn side_level(f: &Expr, var: &str, c: &Expr, y: &Expr, above: bool, owner: bool)
 }
 
 /// Bitene med endene som støter mot en annen bit gjort åpne: knekkpunktet er ikke med i den
-/// deriverte.
-fn open_breakpoints(pieces: &[Piece], var: &str, name: &str) -> Result<Vec<Piece>, Message> {
+/// deriverte. En bit som bare er et punkt, blir borte; tallet foran hver bit er plassen den hadde.
+fn open_breakpoints(
+    pieces: &[Piece],
+    var: &str,
+    name: &str,
+) -> Result<Vec<(usize, Piece)>, Message> {
     let all: Vec<Bounds> =
         pieces.iter().map(|p| read(p, var, name)).collect::<Result<_, Message>>()?;
     // Glatte skjøter (blant annet i en skjøtt antiderivert) beholder punktet.
@@ -1014,7 +1029,7 @@ fn open_breakpoints(pieces: &[Piece], var: &str, name: &str) -> Result<Vec<Piece
         }
         // Et enkelt punkt (`3, x = 2`) har ingen derivert.
         if intersect(&bounds, &bounds) != Some(None) {
-            out.push(Piece::new(piece.value.clone(), bounds.to_expr(var)));
+            out.push((i, Piece::new(piece.value.clone(), bounds.to_expr(var))));
         }
     }
     Ok(out)
@@ -1183,12 +1198,17 @@ impl Evaluator<'_> {
         let mut walked = Vec::with_capacity(pieces.len());
         for piece in &pieces {
             let Some(condition) = &piece.condition else { return Err(unsupported(base)) };
-            let body = self.walk(&piece.value, &inner, keep, depth + 1)?;
-            let condition = self.walk(condition, &inner, keep, depth + 1)?;
-            walked.push(Piece::new(body, Some(condition)));
+            let (piece, own) = self.isolated(|e| {
+                let body = e.walk(&piece.value, &inner, keep, depth + 1)?;
+                Ok(Piece::new(body, Some(e.walk(condition, &inner, keep, depth + 1)?)))
+            })?;
+            walked.extend(narrowed(piece, own, param)?);
+        }
+        if walked.is_empty() {
+            return Err(msg!("fn.domainNotCarried"));
         }
         for _ in 0..order {
-            walked = open_breakpoints(&walked, param, base)?;
+            walked = open_breakpoints(&walked, param, base)?.into_iter().map(|(_, p)| p).collect();
             for p in &mut walked {
                 p.value = cas::derivative(&p.value, param, 1).map_err(|e| e.message())?;
             }
@@ -1221,15 +1241,38 @@ impl Evaluator<'_> {
         let Some(split) = split_if(&var, &ready) else { return Ok(None) };
         let mut pieces = Vec::with_capacity(split.len());
         for Piece { value, condition } in split {
-            match self.lift(&value, bound, keep, depth)? {
-                Some(lifted) if lifted.var != var => return Ok(None),
-                Some(lifted) => pieces.extend(lifted.pieces.into_iter().filter_map(|p| {
-                    Some(Piece::new(p.value, both(condition.clone(), p.condition, &var)?))
-                })),
-                None => pieces.push(Piece::new(self.walk(&value, bound, keep, depth)?, condition)),
+            // En funksjon på en mengde i én gren (`Hvis(x < 0, f(x), x)`) avgrenser bare den.
+            let (lifted, own) = self.isolated(|e| match e.lift(&value, bound, keep, depth)? {
+                Some(lifted) => Ok(lifted),
+                None => Ok(Lifted {
+                    var: var.clone(),
+                    pieces: vec![Piece::new(e.walk(&value, bound, keep, depth)?, None)],
+                }),
+            })?;
+            if lifted.var != var {
+                return Ok(None);
+            }
+            for p in lifted.pieces {
+                let Some(within) = both(condition.clone(), p.condition, &var) else { continue };
+                pieces.extend(narrowed(Piece::new(p.value, within), own.clone(), &var)?);
             }
         }
+        if pieces.is_empty() {
+            return Err(msg!("fn.domainNotCarried"));
+        }
         Ok(Some(Site { name: "If".to_owned(), var, pieces }))
+    }
+
+    /// Det `work` gir, og kravene fra funksjonene på en mengde som ble kalt underveis: de gjelder
+    /// bare der `work` gjør det.
+    fn isolated<T>(
+        &mut self,
+        work: impl FnOnce(&mut Self) -> Result<T, Message>,
+    ) -> Result<(T, Vec<Expr>), Message> {
+        let outer = std::mem::take(&mut self.restrictions);
+        let result = work(self);
+        let own = std::mem::replace(&mut self.restrictions, outer);
+        Ok((result?, own))
     }
 
     /// `Hvis`-kallet med definisjonene satt inn i vilkårene, også i et `Hvis` som `ellers`. Bokstavene
@@ -1272,11 +1315,14 @@ impl Evaluator<'_> {
     ) -> Result<Option<Vec<Piece>>, Message> {
         let own = format!("{PLACEHOLDER}x");
         let values = [(own.clone(), argument.clone())];
+        // `f((x² - 1)/(x - 1))` har ingen verdi i 1, heller ikke der forskriften er et tall.
+        let Some(defined) = cas::written_domain(argument, var) else { return Ok(None) };
         let mut keyed = Vec::new();
         for piece in self.function_pieces(name, &own, keep, depth)? {
             let value = substitute(&piece.value, &values);
             let condition = piece.condition.map(|c| substitute(&c, &values));
-            let Some(places) = where_holds(condition.as_slice(), var) else { return Ok(None) };
+            let conditions: Vec<Expr> = condition.into_iter().chain(defined.clone()).collect();
+            let Some(places) = where_holds(&conditions, var) else { return Ok(None) };
             for place in places {
                 let Some(low) = lower_end(place.as_ref(), var) else { return Ok(None) };
                 keyed.push((low, Piece::new(value.clone(), place)));
@@ -1714,24 +1760,25 @@ impl Split<'_> {
     }
 
     fn derivative(&self) -> Result<Expr, Message> {
+        // Hver bit med den deriverte sin; `opened` følger skjøtene, og er formelen deriveres i trinn.
         let mut opened = self.pieces.to_vec();
         let order = self.rest.last().and_then(number).unwrap_or(1.);
         // Kommandoen validerer ordenen før vi går gjennom skjøtene.
-        let values = (0..opened.len())
+        let mut values = (0..opened.len())
             .map(|i| self.run(&self.with_piece(i)))
             .collect::<Result<Vec<_>, _>>()?;
         for step in 0..order as u32 {
-            opened = open_breakpoints(&opened, self.var, self.name)?;
+            let (places, left): (Vec<usize>, Vec<Piece>) =
+                open_breakpoints(&opened, self.var, self.name)?.into_iter().unzip();
+            values = places.into_iter().map(|i| values[i].clone()).collect();
+            opened = left;
             if step + 1 < order as u32 {
                 for p in &mut opened {
                     p.value = cas::derivative(&p.value, self.var, 1).map_err(|e| e.message())?;
                 }
             }
         }
-        let mut out = Vec::with_capacity(opened.len());
-        for (value, piece) in values.into_iter().zip(opened) {
-            out.push(Piece::new(value, piece.condition));
-        }
+        let out = values.into_iter().zip(opened).map(|(v, p)| Piece::new(v, p.condition)).collect();
         let mut derived = self.assembled(out);
         // `f'(x) := …`: den deriverte får navnet sitt når funksjonen er gitt ved navn.
         if let Expr::Assign { name, .. } = &mut derived

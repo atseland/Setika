@@ -137,9 +137,17 @@ fn a_letter_as_a_limit_stays_on_its_side_of_the_poles() {
         ("Integral(x/sqrt(x^2 - 1); x, 2, a)", "Når(sqrt(a^2 - 1) - sqrt(3), a >= 1)"),
         ("Integral(1/x; x, a, b)", "Når(ln(abs(b)) - ln(abs(a)), a*b > 0)"),
         ("Integral(1/(x + k); x, 0, 1)", "Når(ln(abs(k + 1)) - ln(abs(k)), k*(k + 1) > 0)"),
+        // Flere poler gir ett vilkår hver.
+        (
+            "Integral(1/(x - a) + 1/(x - b); x, 0, 1)",
+            "Når(ln(abs(a*b - a - b + 1)) - ln(abs(a*b)), a*(1 - a) < 0, b*(1 - b) < 0)",
+        ),
+        // En grense nær polen er ikke polen.
+        ("Integral(1/x; x, 1/10^9, b)", "ln(b) + 9*ln(10)"),
     ]);
     refused("Integral(1/x; x, -a, a)", "cas.divergentIntegral");
-    refused("Integral(1/(x^2 - 1); x, a, b)", "cas.integralManyPoles");
+    // Uendelig mange poler gir ikke ett vilkår hver.
+    refused("Integral(tan(x); x, a, b)", "cas.integralManyPoles");
 }
 
 #[test]

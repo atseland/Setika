@@ -1712,7 +1712,7 @@ impl Evaluator<'_> {
                     (false, _) => return Err(msg!("list.summaryFunction", name = name)),
                 }
                 let own = std::slice::from_ref(&var);
-                let pieces = carried(pieces, &found, Some(own), self.lookup)?;
+                let pieces = somewhere(carried(pieces, &found, Some(own), self.lookup)?)?;
                 return piecewise::global_value(&pieces, &var, op == lists::Op::Max, name);
             }
         }

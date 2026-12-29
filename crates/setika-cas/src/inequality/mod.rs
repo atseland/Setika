@@ -31,7 +31,7 @@ pub(crate) fn solve_inequality_assuming(
     var: &str,
     assumptions: &Assumptions,
 ) -> Result<Vec<Solution>> {
-    let identity = identity_in_window(expr, var)?;
+    let identity = identity_in_window(expr, var, assumptions)?;
     let mut found = solved(expr, var, assumptions)?;
     for piece in identity {
         if !found.contains(&piece) {
@@ -44,7 +44,7 @@ pub(crate) fn solve_inequality_assuming(
 /// E90 med grenser: `Løs(x^2/x = a x, -5 <= x <= 5; x)`. Tilfellene der likningen gjelder for
 /// alle verdier av den ukjente (`a = 1`), med grensene: likningen og grensene løses på nytt med
 /// parameterverdiene satt inn, og betingelsene følger med.
-fn identity_in_window(expr: &Expr, var: &str) -> Result<Vec<Solution>> {
+fn identity_in_window(expr: &Expr, var: &str, assumptions: &Assumptions) -> Result<Vec<Solution>> {
     let mut leaves = Vec::new();
     conjuncts(expr, &mut leaves);
     let mut equations = leaves.iter().filter(|e| matches!(e, Expr::Equation { .. }));
@@ -54,7 +54,7 @@ fn identity_in_window(expr: &Expr, var: &str) -> Result<Vec<Solution>> {
     if leaves.len() < 2 || equation.free_symbols().iter().all(|s| s == var) {
         return Ok(Vec::new());
     }
-    let Ok(cases) = equation_cases(equation, var, &Assumptions::new()) else {
+    let Ok(cases) = equation_cases(equation, var, assumptions) else {
         return Ok(Vec::new());
     };
     let mut out = Vec::new();

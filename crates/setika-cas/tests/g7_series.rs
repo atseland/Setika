@@ -61,3 +61,13 @@ fn a_geometric_series_is_known_in_all_its_forms() {
         assert_eq!(shown(input), expected, "{input}");
     }
 }
+
+/// Et ledd som ikke er definert, gjør hele produktet udefinert, og en ukjent under en brøkstrek i
+/// leddene gir vilkåret sitt til summen.
+#[test]
+fn terms_without_a_value_are_not_cancelled_away() {
+    assert_eq!(shown("Produkt((k^2 - 1)/(k - 1); k, 1, n)"), "cas.undefined");
+    assert_eq!(shown("Produkt((k^2 - 1)/(k - 1); k, 2, n)"), "(n + 1)!/2");
+    assert_eq!(shown("Sum(a^k/a^k; k, 1, n)"), "Når(n, a != 0)");
+    assert_eq!(shown("Sum(a^k; k, 1, 3)"), "a^3 + a^2 + a");
+}

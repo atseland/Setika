@@ -437,6 +437,10 @@ pub(super) fn keep_within(solutions: Vec<Solution>, relations: &[Expr]) -> Resul
             let set = crate::inequality::put(relation, &known);
             if !set.free_symbols().is_empty() {
                 open = true;
+                // `ln(a)^2 >= 0` holder overalt der `ln(a)` finnes, altså bare for `a > 0`.
+                for s in set.free_symbols() {
+                    constraint::as_written(&set, &s, &mut constraints);
+                }
                 constraint::given(&set, &mut constraints)?;
             } else if !relation_holds(relation, &known)? {
                 continue 'solutions;

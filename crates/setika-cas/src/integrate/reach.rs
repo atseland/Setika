@@ -82,10 +82,12 @@ fn without_abs(n: &Node, conditions: &[Constraint]) -> Node {
     }
 }
 
-/// Et sted integranden ikke er definert, og verdien når den er et tall.
+/// Et sted integranden ikke er definert, og verdien når den er et tall. Et sted i en periodisk
+/// familie står for flere enn dem som er med i lista.
 struct Cut {
     at: Node,
     value: Option<f64>,
+    periodic: bool,
 }
 
 fn conditions(
@@ -118,7 +120,7 @@ fn conditions(
     {
         return around(&sampled, given, x, (start, exact), &cuts, other);
     }
-    // Uten en kjent grense: med én pol må begge ligge på samme side av den.
+    // Uten en kjent grense: begge må ligge på samme side av hver pol.
     let poles: Vec<&Cut> = cuts
         .iter()
         .filter(|c| {
@@ -127,15 +129,16 @@ fn conditions(
             })
         })
         .collect();
-    match poles.as_slice() {
-        [] => Ok(Vec::new()),
-        [pole] => Ok(vec![Constraint::Positive(simplify(&node::mul(vec![
-            offset(a, &pole.at),
-            offset(b, &pole.at),
-        ]))?)]),
-        _ if letters.is_empty() => unsupported(msg!("cas.integralManyPoles")),
-        _ => Ok(Vec::new()),
+    if poles.iter().any(|p| p.periodic) {
+        return unsupported(msg!("cas.integralManyPoles"));
     }
+    poles
+        .into_iter()
+        .map(|p| {
+            let sides = node::mul(vec![offset(a, &p.at), offset(b, &p.at)]);
+            Ok(Constraint::Positive(simplify(&sides)?))
+        })
+        .collect()
 }
 
 /// `end − pole`, eller fortegnet når grensen er uendelig.
@@ -169,7 +172,8 @@ fn cuts(f: &Node, given: &[Constraint], x: &str, near: f64) -> Option<Vec<Cut>> 
             for member in members(root, near)? {
                 let at = simplify(&member.value).ok()?;
                 if !out.iter().any(|c| c.at == at) {
-                    out.push(Cut { value: numeric::value(&at), at });
+                    let periodic = root.param.is_some();
+                    out.push(Cut { value: numeric::value(&at), at, periodic });
                 }
             }
         }
@@ -211,6 +215,9 @@ fn around(
         let root = Root::exact(node::num(middle));
         plain.iter().all(|c| c.holds(x, &root))
     };
+    // Bare et sted integranden ikke er definert kan være en pol: `1/x` vokser like fort som en pol
+    // sett fra `x = 10^-9`.
+    let undefined_at_start = sorted.iter().any(|(v, _)| (*v - start).abs() <= 1e-12);
     let mut limits = Vec::new();
     let mut open = 0;
     for above in [true, false] {
@@ -240,7 +247,7 @@ fn around(
                 break;
             }
             // Polen i startpunktet (`∫₀ᵃ 1/x dx`) gjelder begge veier.
-            if from.1.is_none() && start.is_finite() && diverges_beside(f, start, ahead_of) {
+            if from.1.is_none() && undefined_at_start && diverges_beside(f, start, ahead_of) {
                 limits.push(bound(end, exact, above, true)?);
                 break;
             }

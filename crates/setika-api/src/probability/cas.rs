@@ -88,23 +88,24 @@ pub(crate) fn cas_value(
             None => exact,
         }));
     }
-    let value = match tail_value(target, c)
-        .map_or_else(|| exact_decimal(target).map_or_else(|| eval(target, c), Ok), Ok)
-    {
-        Ok(v) if v.is_finite() => v,
-        // Udefinert, uendelig eller avvist: med bare tall som argumenter er det parametrene som er galt.
-        _ => {
-            return match target {
-                Expr::Call { name: command, args }
-                    if distribution_command(command).is_some() && is_constant(target) =>
-                {
-                    Some(Err(parameter_error(command, args, c)))
-                }
-                _ => None,
-            };
-        }
-    };
-    let number = match has_near_one(target, c) {
+    let tail = tail_value(target, c);
+    let value =
+        match tail.map_or_else(|| exact_decimal(target).map_or_else(|| eval(target, c), Ok), Ok) {
+            Ok(v) if v.is_finite() => v,
+            // Udefinert, uendelig eller avvist: med bare tall som argumenter er det parametrene som er galt.
+            _ => {
+                return match target {
+                    Expr::Call { name: command, args }
+                        if distribution_command(command).is_some() && is_constant(target) =>
+                    {
+                        Some(Err(parameter_error(command, args, c)))
+                    }
+                    _ => None,
+                };
+            }
+        };
+    // Halen er regnet direkte og er ikke nær 1, selv om leddene i differansen er det.
+    let number = match tail.is_none() && has_near_one(target, c) {
         true => match computed_in_answer(target, c)? {
             Ok(number) => number,
             Err(message) => return Some(Err(message)),
@@ -121,11 +122,20 @@ pub(crate) fn cas_value(
 /// eller fra en kumulativ i samme fordeling (`Binomisk(…, 6, sann) - Binomisk(…, 2, sann)`), med
 /// halen regnet direkte, så en liten sannsynlighet ikke blir 0 når to nesten like tall trekkes fra
 /// hverandre. Det er slik panelet regner, og kommandoen panelet viser, gir da samme tall (R1).
-/// `None` når summen ikke har noe slikt par; da gjelder vanlig utregning.
+/// `None` når summen ikke har noe slikt par, eller har et ledd nær 1 i tillegg ([`near_one`]); da
+/// gjelder vanlig utregning.
 fn tail_value(e: &Expr, c: &Construction) -> Option<f64> {
-    let mut paired = false;
-    let value = stable(e, c, &mut paired)?;
-    paired.then_some(value)
+    let mut seen = Seen::default();
+    let value = stable(e, c, &mut seen)?;
+    (seen.paired && !seen.near_one).then_some(value)
+}
+
+/// Det [`stable`] har gått forbi: et par den regnet halen av, og et ledd utenfor parene som er
+/// nær 1.
+#[derive(Default)]
+struct Seen {
+    paired: bool,
+    near_one: bool,
 }
 
 /// Et kumulativt fordelingskall med argumentene regnet ut.
@@ -143,7 +153,7 @@ fn cumulative(e: &Expr, c: &Construction) -> Option<(DistributionCommand, Vec<f6
 }
 
 #[expect(clippy::float_cmp, reason = "leddet 1 står skrevet som tallet 1")]
-fn stable(e: &Expr, c: &Construction, paired: &mut bool) -> Option<f64> {
+fn stable(e: &Expr, c: &Construction, seen: &mut Seen) -> Option<f64> {
     match e {
         Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, .. } => {
             let mut terms = Vec::new();
@@ -174,7 +184,7 @@ fn stable(e: &Expr, c: &Construction, paired: &mut bool) -> Option<f64> {
                 {
                     sum += command.upper(args)? - command.upper(high)?;
                     (used[i], used[j]) = (true, true);
-                    *paired = true;
+                    seen.paired = true;
                     continue;
                 }
                 // 1 − F(a) = P(X > a).
@@ -186,21 +196,24 @@ fn stable(e: &Expr, c: &Construction, paired: &mut bool) -> Option<f64> {
                 if let Some(j) = one {
                     sum += command.upper(args)?;
                     (used[i], used[j]) = (true, true);
-                    *paired = true;
+                    seen.paired = true;
                 }
             }
             for (i, (sign, term)) in terms.iter().enumerate() {
                 if !used[i] {
-                    sum += sign * stable(term, c, paired)?;
+                    sum += sign * stable(term, c, seen)?;
                 }
             }
             Some(sum)
         }
         Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => {
-            Some(stable(lhs, c, paired)? * stable(rhs, c, paired)?)
+            Some(stable(lhs, c, seen)? * stable(rhs, c, seen)?)
         }
-        Expr::Unary { op: UnaryOp::Neg, expr } => Some(-stable(expr, c, paired)?),
-        _ => eval(e, c).ok(),
+        Expr::Unary { op: UnaryOp::Neg, expr } => Some(-stable(expr, c, seen)?),
+        _ => {
+            seen.near_one |= near_one(e, c).is_some();
+            eval(e, c).ok()
+        }
     }
 }
 

@@ -1357,10 +1357,8 @@ pub(super) fn pass(
                     _ => outcome,
                 };
                 let outcome = match &full {
-                    Some(full)
-                        if is_figure && outcome.error.is_none() && outcome.note.is_none() =>
-                    {
-                        match crossing_note(c, full, &owns) {
+                    Some(full) if outcome.error.is_none() && outcome.note.is_none() => {
+                        match crossing_note(c, full, &owns, is_figure) {
                             Some(note) => Outcome { note: Some(note), ..outcome },
                             None => outcome,
                         }

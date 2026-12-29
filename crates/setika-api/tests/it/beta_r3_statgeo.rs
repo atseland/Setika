@@ -60,6 +60,9 @@ fn distributions_in_the_answer_keep_full_precision() {
         "approx 9.094947018*10^-13"
     );
     assert_eq!(last(radians, &["1-Binomisk(20,0.25,19,true)"]), "approx 9.094947018*10^-13");
+    // Under presisjonen til flyttall ved 1: `P(X > 16) = 0.1^17`, ikke 0.
+    assert_eq!(last(radians, &["1-Binomisk(17,0.1,16,sann)"]), "equals 1*10^-17");
+    assert_eq!(last(radians, &["1-Binomisk(17,0.1,15,sann)"]), "equals 1.54*10^-15");
     let sum = rows(
         radians,
         &["Sum(Binomisk(20,0.25,k,usann);k,0,4)", "Binomisk(20,0.25,4,sann)", "$1==$2"],

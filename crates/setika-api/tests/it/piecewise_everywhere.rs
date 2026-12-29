@@ -336,3 +336,81 @@ fn if_without_a_name_is_piecewise() {
         ],
     );
 }
+
+/// Skjøten i en derivert hører til biten verdien kommer fra, også når indre skjøter faller bort:
+/// `f(x²)` med skjøt i 0 er deriverbar overalt unntatt i 0.
+#[test]
+fn a_joint_that_disappears_keeps_the_values_beside_it() {
+    let rows = ["f(x) := Hvis(x <= 0, 5, x)", "g(x) := f(x^2)", "h(x) := Derivert(g)"];
+    let with = |more: &'static str| {
+        let mut all = rows.to_vec();
+        all.push(more);
+        last(&mut ten_digits(), &all)
+    };
+    assert_eq!(with("h(2)"), "4");
+    assert_eq!(with("g'(2)"), "4");
+    assert_eq!(with("h(x)"), "h(x) = 2*x, x != 0");
+}
+
+/// Mengden til en funksjon i én gren av `Hvis` gjelder bare den grenen.
+#[test]
+fn a_domain_in_one_branch_does_not_restrict_the_others() {
+    let f = "f(x) := x, x < 0";
+    check(
+        ten_digits,
+        &[
+            (&[f, "Løs(Hvis(x < 0, f(x), x) = 2)"], "x = 2"),
+            (&[f, "g(x) := Hvis(x > -1, f(x), x)"], "g(x) := x, -1 < x < 0; x, x <= -1"),
+            // En gren uten noe sted å gjelde faller bort, i raden og i en definisjon.
+            (&[f, "Hvis(x > 1, f(x), x)"], "g(x) = x, x <= 1"),
+            (&[f, "g(x) := Hvis(x > 1, f(x), x)"], "g(x) = x, x <= 1"),
+            // Uten andre grener er det ingen funksjon igjen.
+            (&[f, "g(x) := f(x), x > 1"], "ERR fn.domainNotCarried"),
+        ],
+    );
+}
+
+/// Der vilkåret eller argumentet ikke er definert, har funksjonen ingen verdi.
+#[test]
+fn an_undefined_condition_or_argument_gives_no_value() {
+    let f = "f(x) := Hvis(1/x > 0, 1, 2)";
+    let h = ["f(x) := Hvis(x < 0, 1, 2)", "g(x) := f((x^2 - 1)/(x - 1))"];
+    check(
+        ten_digits,
+        &[
+            (&[f, "f(0)"], "ERR cas.undefinedAt"),
+            (&[f, "Løs(f = 2)"], "x < 0"),
+            (&[h[0], h[1], "g(1)"], "ERR cas.undefinedAt"),
+            (&[h[0], h[1], "Løs(g(x) = 2)"], "-1 <= x < 1 ∨ x > 1"),
+        ],
+    );
+}
+
+/// Et vilkår i `Filtrer` uten verdi i et element er en feil også når sidene er skrevet likt.
+#[test]
+fn an_element_where_the_condition_is_undefined_is_not_kept() {
+    check(
+        ten_digits,
+        &[
+            (&["Filtrer({0, 1}; 1/x = 1/x)"], "ERR cas.undefinedAt"),
+            (&["Filtrer({-1, 1}; ln(x) = ln(x))"], "ERR cas.undefinedAt"),
+            (&["Filtrer({1, 2}; 1/x = 1/x)"], "{1, 2}"),
+        ],
+    );
+}
+
+/// Grafer som faller sammen på en strekning, har flere felles punkter enn dem raden viser.
+#[test]
+fn a_crossing_says_when_the_graphs_also_coincide() {
+    let note = |rows: &[&str]| {
+        let mut s = ten_digits();
+        let row = rows.iter().map(|text| put(&mut s, text)).last().expect("en rad");
+        assert_eq!(code(&row), None, "{rows:?}");
+        row.note.map(|n| n.code)
+    };
+    let f = "f(x) := Hvis(x < 0, x, 2x)";
+    assert_eq!(note(&[f, "Skjæring(f, x)"]).as_deref(), Some("row.overlap"));
+    assert_eq!(note(&[f, "g(x) := x", "Skjæring(f, g)"]).as_deref(), Some("row.overlap"));
+    assert_eq!(note(&["Skjæring(x^2, x)"]), None);
+    assert_eq!(note(&[f, "Skjæring(f, x + 1)"]), None);
+}

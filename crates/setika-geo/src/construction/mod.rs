@@ -231,6 +231,20 @@ impl Construction {
         found.into_iter().map(|(_, id)| id).collect()
     }
 
+    /// Er `id` et skjæringspunkt mellom to grafer som også faller sammen på en strekning (`x` og
+    /// `x, x < 0; 2x - 1, x >= 0`)? Punktet er da ikke det eneste de har felles.
+    pub fn rests_on_overlapping(&self, id: ObjectId) -> bool {
+        let overlapping = |state: &State, definition: &crate::Definition| match definition {
+            crate::Definition::GraphIntersection { a, b, .. } => graph::overlap(state, *a, *b),
+            _ => false,
+        };
+        self.get(id).is_some_and(|object| match &object.definition {
+            crate::Definition::Inline(def) => crate::inline::plain(&self.state, def)
+                .is_some_and(|(scratch, plain)| overlapping(&scratch, &plain)),
+            definition => overlapping(&self.state, definition),
+        })
+    }
+
     /// Står objektet `id` på to objekter som faller sammen (like linjer, sirkler eller plan, en linje
     /// i et plan), enten de har navn eller er skrevet rett inn? Da har en skjæring av dem ingen verdi
     /// fordi de har felles punkter overalt, ikke fordi de ikke møtes (E160).

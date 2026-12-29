@@ -260,7 +260,15 @@ pub(super) fn results<'c>(c: &'c Construction, owns: &[u64]) -> Vec<&'c setika_g
 /// parallelle linjer, kula og planet), er merknaden «Objektene skjærer ikke hverandre» (E34 (4);
 /// forslag fra sporet `cas`, 2026-12-16). Faller de sammen (like linjer, like plan, en linje i et
 /// plan), har de felles punkter overalt, og merknaden sier det (E160).
-pub(super) fn crossing_note(c: &Construction, full: &Expr, owns: &[u64]) -> Option<Message> {
+///
+/// Finnes punktene, men grafene faller også sammen på en strekning, sier raden det, også når motoren
+/// svarte (`is_figure` er usann): punktene er da ikke alt grafene har felles.
+pub(super) fn crossing_note(
+    c: &Construction,
+    full: &Expr,
+    owns: &[u64],
+    is_figure: bool,
+) -> Option<Message> {
     let value = match full {
         Expr::Assign { params: None, .. } => full.assigned_value().unwrap_or(full),
         other => other,
@@ -277,6 +285,9 @@ pub(super) fn crossing_note(c: &Construction, full: &Expr, owns: &[u64]) -> Opti
         ) && !o.value.is_defined()
     });
     if !empty {
+        return objects.iter().any(|o| c.rests_on_overlapping(o.id)).then(|| msg!("row.overlap"));
+    }
+    if !is_figure {
         return None;
     }
     let coinciding = objects.iter().all(|o| c.rests_on_coinciding(o.id))

@@ -300,7 +300,7 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
                 let pieces = spread(result, piece, params.as_deref())?;
                 out.extend(carried(pieces, &found, params.as_deref(), evaluator.lookup)?);
             }
-            Ok(Expr::Assign { name: name.clone(), params: params.clone(), pieces: out })
+            Ok(Expr::Assign { name: name.clone(), params: params.clone(), pieces: somewhere(out)? })
         }
         other => {
             let result = finish(&mut evaluator, other, &Names::new())?;
@@ -316,18 +316,19 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
             // `f(x) + x` med `f` på en mengde: svaret står med mengden, som en funksjon uten navn.
             match result {
                 Expr::Assign { name, params: Some(params), pieces } => {
-                    let pieces = carried(pieces, &found, Some(&params), evaluator.lookup)?;
+                    let pieces =
+                        somewhere(carried(pieces, &found, Some(&params), evaluator.lookup)?)?;
                     Ok(Expr::Assign { name, params: Some(params), pieces })
                 }
                 result => {
                     // Også et konstant svar (`Deriver(u)` med `u(x) := 2x`) gjelder bare på mengden.
                     let params = vec![single_variable(&found)?];
-                    let pieces = carried(
+                    let pieces = somewhere(carried(
                         vec![Piece::plain(result)],
                         &found,
                         Some(&params),
                         evaluator.lookup,
-                    )?;
+                    )?)?;
                     Ok(Expr::Assign { name: String::new(), params: Some(params), pieces })
                 }
             }
@@ -362,7 +363,8 @@ fn single_variable(found: &[Expr]) -> Result<String, Message> {
 /// betingelsen i hver bit: `g(x) := f(x - 1)` med `f` på `0 <= x <= 1` får `1 <= x <= 2` (#150).
 /// `h(x) := f(x^2)` med `f` på `1 <= x <= 4` får én bit for hvert av de to intervallene. Mengden
 /// kastes aldri stille; kan den ikke skrives som intervaller i parameteren, er det
-/// `fn.domainNotCarried`.
+/// `fn.domainNotCarried`. En bit som ikke gjelder noe sted (`g(x) := Hvis(x > 1, f(x), x)` med `f`
+/// på `x < 0`), faller bort; se [`somewhere`].
 fn carried(
     pieces: Vec<Piece>,
     found: &[Expr],
@@ -400,11 +402,18 @@ fn carried(
         }
         let conditions: Vec<Expr> = extra.into_iter().cloned().chain(p.condition).collect();
         let places = piecewise::where_holds(&conditions, param)
-            .filter(|places| !places.is_empty())
             .ok_or_else(|| msg!("fn.domainNotCarried"))?;
         out.extend(places.into_iter().map(|place| Piece::new(p.value.clone(), place)));
     }
     Ok(out)
+}
+
+/// Bitene fra [`carried`] når minst én av dem gjelder et sted.
+fn somewhere(pieces: Vec<Piece>) -> Result<Vec<Piece>, Message> {
+    match pieces.is_empty() {
+        true => Err(msg!("fn.domainNotCarried")),
+        false => Ok(pieces),
+    }
 }
 
 /// Verdien i en funksjonsdefinisjon. En linjelikning `y = 4x - 13` som en kommando gir (`Tangent`,
@@ -696,6 +705,24 @@ fn split_if(param: &str, value: &Expr) -> Option<Vec<Piece>> {
     let mut left = vec![Bounds::default()];
     let mut out = Vec::new();
     for [condition, value] in pairs {
+        // Der vilkåret ikke er definert (`1/x > 0` i 0), har `Hvis` ingen verdi, heller ikke `ellers`.
+        let required = setika_cas::written_domain(condition, param)?;
+        if !required.is_empty() {
+            let defined: Vec<Bounds> = piecewise::where_holds(&required, param)?
+                .iter()
+                .map(|place| match place {
+                    Some(place) => direct(place),
+                    None => Some(Bounds::default()),
+                })
+                .collect::<Option<_>>()?;
+            let mut kept = Vec::new();
+            for free in &left {
+                for place in &defined {
+                    kept.extend(Some(meet(free, place)?).filter(nonempty));
+                }
+            }
+            left = kept;
+        }
         for b in read(condition)? {
             let mut rest = Vec::new();
             for free in left {

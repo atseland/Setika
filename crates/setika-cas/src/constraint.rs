@@ -259,6 +259,17 @@ pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
     }
 }
 
+/// Kravene `expr` stiller til `var` slik det er skrevet, som ulikheter: `1/x > 0` krever `x ≠ 0`,
+/// og `(x² - 1)/(x - 1)` krever `x ≠ 1`. Et krav som alltid holder, er ikke med. `None` når et krav
+/// ikke lar seg skrive.
+pub fn written_domain(expr: &Expr, var: &str) -> Option<Vec<Expr>> {
+    let mut found = Vec::new();
+    as_written(expr, var, &mut found);
+    let none = Assumptions::new();
+    let open = crate::condition::tidy(found).into_iter().filter(|c| !c.proven(&none));
+    open.map(|c| crate::condition::relation(&c).ok()).collect()
+}
+
 /// Området der svarene fra kommandoer inni `expr` har en reell verdi, som [`as_written`] hopper
 /// over: `Integral(1/x; 1, a)` er `ln(a)`, som bare finnes for `a > 0`. Randen er med
 /// (`a·ln(a) - a` har verdien 0 i `a = 0`), og en nevner gir ingen betingelse.

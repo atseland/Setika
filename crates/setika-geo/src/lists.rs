@@ -733,8 +733,11 @@ fn holds(source: &dyn Source, test: &Expr) -> Holds {
         Expr::Equation { lhs, rhs } | Expr::Relation { lhs, rhs, .. } => vec![&**lhs, &**rhs],
         other => vec![other],
     };
+    // `1/x = 1/x` er ikke sant for 0: sidene er like, men har ingen verdi.
+    let undefined = |e: &&Expr| eval_f64(e, &EmptyEnv).is_ok_and(|v| !v.is_finite());
     if let Expr::Equation { lhs, rhs } = test
         && cas::same_value(lhs, rhs)
+        && !sides.iter().any(undefined)
     {
         return Holds::Yes;
     }

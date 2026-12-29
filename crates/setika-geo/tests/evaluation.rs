@@ -98,6 +98,20 @@ fn a_sum_of_powers_matches_the_floating_point_sum() {
     }
 }
 
+/// Et vilkår uten verdi i et element (`1/x = 1/x` i 0) er en feil, ikke sant.
+#[test]
+fn filtering_on_a_condition_without_a_value_is_an_error() {
+    for condition in ["1/x == 1/x", "ln(x) == ln(x)", "1/x > 0"] {
+        let mut c = Construction::new();
+        let expr = c.parse(&format!("a = Filtrer({{0, 1}}; {condition})")).unwrap();
+        let undefined = match c.input(expr) {
+            Ok(ids) => c.value(ids[0]).is_none_or(|v| !v.is_defined()),
+            Err(_) => true,
+        };
+        assert!(undefined, "{condition}");
+    }
+}
+
 /// KJ-9: likhet som vilkår i `Filtrer`.
 #[test]
 fn filtering_a_list_on_equality() {

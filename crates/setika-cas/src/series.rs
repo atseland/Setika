@@ -166,6 +166,10 @@ fn run(kind: Kind, term: &Expr, index: &Expr, from: &Expr, to: &Expr) -> Result<
 /// `∏ c·(k + s)^m` fra `k = from` til `k = to`: `c^antall·((to + s)!/(from + s − 1)!)^m`.
 /// `None` når leddet har andre faktorer, eller når en faktor kan bli null.
 fn symbolic_product(body: &Expr, var: &str, from: i64, to: &Node) -> Result<Option<Node>> {
+    // `(k² - 1)/(k - 1)` er ikke `k + 1` når `k` starter i 1.
+    if denominator_vanishes(body, var, from) {
+        return Err(CasError::Undefined);
+    }
     let body = simplify(&convert::from_expr(body)?)?;
     let count = node::add(vec![to.clone(), node::n(1 - from)]);
     let factors = if let Node::Mul(f) = body { f } else { vec![body] };
@@ -713,6 +717,19 @@ fn closed(body: &Expr, var: &str, a: &Node, b: &Node, lower: Option<i64>) -> Res
     } else {
         convert::to_expr(&value)?
     };
+    // `aᵏ/aᵏ` er 1 bare når `a ≠ 0`.
+    for c in constraints.iter().filter(|c| geometric_denominator(c)) {
+        let Some((q, k)) = geometric_factor(c.argument(), var) else { continue };
+        let written = convert::to_expr(&node::mul(vec![q, k]))?;
+        // `|1/x| < 1` sier alt at `x ≠ 0`.
+        let answer =
+            Expr::List(std::iter::once(&shown).chain(&conditions).cloned().collect::<Vec<_>>());
+        conditions.extend(constraint::lost_conditions(
+            &Expr::binary(setika_expr::BinaryOp::Div, Expr::int(1), written),
+            &answer,
+            None,
+        ));
+    }
     if conditions.is_empty() {
         return Ok(Some(shown));
     }

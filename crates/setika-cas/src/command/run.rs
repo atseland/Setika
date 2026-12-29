@@ -176,12 +176,10 @@ fn solve_rows(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Re
     // `Løs(f(x) = 16)` med `f` definert på en mengde: likningen kommer med mengdens ulikheter,
     // som om de var skrevet etter variabelen.
     let (first, restriction) = match first {
-        Expr::Assign { name, params: Some(_), pieces } if name.is_empty() => {
-            match pieces.as_slice() {
-                [Piece { value, condition: Some(domain) }] => (value, Some((first, domain))),
-                _ => (first, None),
-            }
-        }
+        Expr::Assign { params: Some(_), pieces, .. } => match pieces.as_slice() {
+            [Piece { value, condition: Some(domain) }] => (value, Some((first, domain))),
+            _ => (first, None),
+        },
         other => (other, None),
     };
     let extended =
@@ -372,10 +370,29 @@ fn solve_exact_in(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -
         items.extend(bounds.into_iter().cloned());
         Expr::List(items)
     };
+    let question = match question {
+        Expr::List(items) if items.iter().any(is_condition) => {
+            Expr::List(items.into_iter().map(equals_zero).collect())
+        }
+        other => other,
+    };
     let domain = if command == Command::Solve { Domain::Real } else { Domain::Complex };
     let mut list = crate::solve_assuming(&question, &vars, domain, &assumptions)?;
     angle::mark_periodic(&mut list, &question, &vars);
     Ok(solutions(list))
+}
+
+/// Et uttrykk uten likhetstegn i `Løs` er likningen `uttrykk = 0`, også ved siden av et vilkår:
+/// `Løs(x^2 - 4, x > 0)`.
+fn equals_zero(e: Expr) -> Expr {
+    match e {
+        Expr::Equation { .. }
+        | Expr::Relation { .. }
+        | Expr::Assign { .. }
+        | Expr::List(_)
+        | Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. } => e,
+        e => Expr::equation(e, Expr::int(0)),
+    }
 }
 
 /// `e` uten `Når(verdi, ulikheter…)`-merker (verdien blir stående), og ulikhetene fra dem.
