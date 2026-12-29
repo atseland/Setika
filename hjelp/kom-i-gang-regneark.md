@@ -31,6 +31,8 @@ En formel begynner med `=`. Den kan regne med andre celler.
 
 **Svar:** B2, B3 og B4 viser 100, 56.25 og 250. `A1` i formelen flytter seg en rad for hver rad, mens `$D$1` står fast. Uten `$` hadde B2 regnet med den tomme cellen D2 og vist 0.
 
+Klipper du ut celler i stedet for å kopiere dem, flytter du dem: formler, diagrammer og CAS-rader som viser til cellene, viser til den nye plassen når du har limt inn.
+
 ## Summen
 
 1. Skriv `=Sum(A1:A4)` i A5 og `=Sum(B1:B4)` i B5.

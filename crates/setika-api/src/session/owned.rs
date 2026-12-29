@@ -5,7 +5,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use setika_expr::Expr;
-use setika_geo::ObjectId;
+use setika_geo::spreadsheet::Relocation;
+use setika_geo::{Construction, GeoError, ObjectId};
 
 use super::Session;
 use crate::storage::document;
@@ -76,6 +77,23 @@ impl Session {
         let out = act(self);
         self.end_rows(before);
         out
+    }
+
+    /// Gjør `act`, som flytter celler i regnearket, som ett angresteg der CAS-radene som viser til
+    /// cellene, følger med ([`crate::cas::rows::relocate_rows`]). `act` gir flyttingen, eller
+    /// `None` når det som viser til cellene, skal stå.
+    pub(crate) fn with_moved_cells(
+        &mut self,
+        act: impl FnOnce(&mut Construction) -> Result<Option<Relocation>, GeoError>,
+    ) -> Result<(), GeoError> {
+        self.with_rows(|s| {
+            let Some(to) = act(&mut s.surface.construction)? else { return Ok(()) };
+            let rows = document::rows(&s.surface.construction);
+            s.change_rows(rows, |c, rows| {
+                crate::cas::rows::relocate_rows(c, rows, to);
+                Ok(())
+            })
+        })
     }
 
     /// [`Self::with_rows`] for en handling som skriver en CAS-rad ([`Self::begin_row_write`]).

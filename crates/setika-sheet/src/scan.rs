@@ -9,7 +9,7 @@ use setika_expr::lexical::{is_greek, is_prime, is_word_letter};
 use setika_expr::{ParseContext, is_builtin_function};
 
 use crate::functions;
-use crate::refs::{CellRange, CellRef, MAX_ROWS, RefSpec, column_index};
+use crate::refs::{CellRange, CellRef, MAX_COLS, MAX_ROWS, RefSpec, column_index};
 use crate::sheet::parse_number;
 
 /// Navnet områder får i uttrykket: `A1:B5` blir `CellRange(A1, B5)`.
@@ -356,42 +356,88 @@ fn separated(before: &[Piece], mut after: Vec<Piece>) -> Vec<Piece> {
     after
 }
 
-/// Innsetting eller sletting av rader eller kolonner.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Shift {
+/// Hvor celler og referanser havner når arket stokkes om: rader eller kolonner settes inn eller
+/// slettes, eller en blokk klippes ut og limes inn. Formler, objekter, diagrammer og CAS-rader
+/// spør alle her, så de er enige om hvor en celle er.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Relocation {
+    Shift(Shift),
+    Move(Move),
+}
+
+/// Innsetting eller sletting av `count` rader (`rows`) eller kolonner fra den 0-baserte indeksen
+/// `at`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Shift {
     pub rows: bool,
     pub delete: bool,
     pub at: u16,
     pub count: u16,
 }
 
-impl CellRange {
-    /// Følg samme innsetting eller sletting som et område i en formel.
-    pub fn shifted(self, rows: bool, delete: bool, at: u16, count: u16) -> Option<Self> {
+/// Flytting av `source` et antall kolonner og rader, som å klippe ut og lime inn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Move {
+    pub source: CellRange,
+    pub columns: i32,
+    pub rows: i32,
+}
+
+/// Cellen `c` sin plass langs radene (`rows`) eller kolonnene.
+fn along(rows: bool, c: CellRef) -> i32 {
+    i32::from(if rows { c.row() } else { c.col() })
+}
+
+/// `c` med plassen `i` langs radene (`rows`) eller kolonnene.
+fn placed(rows: bool, c: CellRef, i: i32) -> Option<CellRef> {
+    let i = u16::try_from(i).ok()?;
+    if rows { CellRef::new(c.col(), i) } else { CellRef::new(i, c.row()) }
+}
+
+impl Relocation {
+    /// Ny plass for en celle. `None` når den slettes, skyves ut av arket eller får en annen celle
+    /// limt oppå seg.
+    pub fn cell(self, c: CellRef) -> Option<CellRef> {
+        match self {
+            Relocation::Shift(shift) => shift.cell(c),
+            Relocation::Move(block) => block.cell(c),
+        }
+    }
+
+    /// Ny plass for et område, som for et område i en formel.
+    pub fn range(self, range: CellRange) -> Option<CellRange> {
         let spec = |cell| RefSpec { cell, abs_col: false, abs_row: false, open: false };
-        let shift = Shift { rows, delete, at, count };
-        let (a, b) = shift.range(spec(self.start()), spec(self.end()))?;
-        Some(Self::new(a.cell, b.cell))
+        let (a, b) = self.specs(spec(range.start()), spec(range.end()))?;
+        Some(CellRange::new(a.cell, b.cell))
+    }
+
+    fn specs(self, a: RefSpec, b: RefSpec) -> Option<(RefSpec, RefSpec)> {
+        match self {
+            Relocation::Shift(shift) => shift.range(a, b),
+            Relocation::Move(block) => block.range(a, b),
+        }
+    }
+
+    pub(crate) fn pieces(self, pieces: &[Piece]) -> Vec<Piece> {
+        let moved = pieces
+            .iter()
+            .map(|p| match p {
+                Piece::Ref(r) => self
+                    .cell(r.cell)
+                    .map_or(Piece::BadRef, |cell| Piece::Ref(RefSpec { cell, ..*r })),
+                Piece::Range(a, b) => {
+                    self.specs(*a, *b).map_or(Piece::BadRef, |(a, b)| Piece::Range(a, b))
+                }
+                other => other.clone(),
+            })
+            .collect();
+        separated(pieces, moved)
     }
 }
 
 impl Shift {
-    fn index(self, c: CellRef) -> u16 {
-        if self.rows { c.row() } else { c.col() }
-    }
-
-    fn with_index(self, c: CellRef, i: u32) -> Option<CellRef> {
-        let i = u16::try_from(i).ok()?;
-        if self.rows { CellRef::new(c.col(), i) } else { CellRef::new(i, c.row()) }
-    }
-
-    fn limit(self) -> u32 {
-        u32::from(if self.rows { MAX_ROWS } else { crate::MAX_COLS })
-    }
-
-    /// Ny plass for en celle; `None` hvis den slettes eller skyves ut av arket.
-    pub fn cell(self, c: CellRef) -> Option<CellRef> {
-        let (i, at, n) = (u32::from(self.index(c)), u32::from(self.at), u32::from(self.count));
+    fn cell(self, c: CellRef) -> Option<CellRef> {
+        let (i, at, n) = (along(self.rows, c), i32::from(self.at), i32::from(self.count));
         let new = if i < at {
             i
         } else if !self.delete {
@@ -401,63 +447,150 @@ impl Shift {
         } else {
             i - n
         };
-        self.with_index(c, new)
-    }
-
-    fn spec(self, r: RefSpec) -> Option<RefSpec> {
-        self.cell(r.cell).map(|cell| RefSpec { cell, ..r })
+        placed(self.rows, c, new)
     }
 
     /// Et område krymper når en del av det slettes, og forsvinner bare når alt slettes.
     fn range(self, a: RefSpec, b: RefSpec) -> Option<(RefSpec, RefSpec)> {
-        let swapped = self.index(a.cell) > self.index(b.cell);
-        let (lo, hi) = if swapped { (b, a) } else { (a, b) };
-        let (l, h) = (u32::from(self.index(lo.cell)), u32::from(self.index(hi.cell)));
-        let (at, n) = (u32::from(self.at), u32::from(self.count));
-        // En åpen ende (`C` i `C2:C` og `C:C`) blir i første eller siste rad når rader settes inn
-        // eller slettes. Et område skrevet som `C1:C9999` flytter seg som andre områder (E24).
-        let (lo_open, hi_open) = (self.rows && lo.open, self.rows && hi.open);
-        if lo_open && hi_open {
-            return Some((a, b));
-        }
-        let (l, h) = if self.delete {
-            if l >= at && h < at + n {
-                return None;
-            }
-            let l = if l < at || lo_open { l } else { l.saturating_sub(n).max(at) };
-            let h = if h < at || hi_open {
-                h
-            } else if h < at + n {
-                at - 1
+        let (at, n) = (i32::from(self.at), i32::from(self.count));
+        let last = i32::from(if self.rows { MAX_ROWS } else { MAX_COLS }) - 1;
+        with_ends(self.rows, a, b, |l, h| {
+            if self.delete {
+                if l >= at && h < at + n {
+                    return None;
+                }
+                let l = if l < at { l } else { (l - n).max(at) };
+                let h = if h < at {
+                    h
+                } else if h < at + n {
+                    at - 1
+                } else {
+                    h - n
+                };
+                Some((l, h))
             } else {
-                h - n
-            };
-            (l, h)
-        } else {
-            let l = if l >= at && !lo_open { l + n } else { l };
-            let h = if h >= at && !hi_open { (h + n).min(self.limit() - 1) } else { h };
-            if l >= self.limit() {
-                return None;
+                let l = if l >= at { l + n } else { l };
+                let h = if h >= at { (h + n).min(last) } else { h };
+                (l <= last).then_some((l, h))
             }
-            (l, h)
-        };
-        let lo = RefSpec { cell: self.with_index(lo.cell, l)?, ..lo };
-        let hi = RefSpec { cell: self.with_index(hi.cell, h)?, ..hi };
-        Some(if swapped { (hi, lo) } else { (lo, hi) })
+        })
+    }
+}
+
+/// Bruk `change` på endene av et område langs radene (`rows`) eller kolonnene, laveste først. En
+/// åpen ende (`C` i `C2:C` og `C:C`) blir i første eller siste rad når rader flyttes. Et område
+/// skrevet som `C1:C9999` flytter seg som andre områder (E24).
+fn with_ends(
+    rows: bool,
+    a: RefSpec,
+    b: RefSpec,
+    change: impl FnOnce(i32, i32) -> Option<(i32, i32)>,
+) -> Option<(RefSpec, RefSpec)> {
+    let swapped = along(rows, a.cell) > along(rows, b.cell);
+    let (lo, hi) = if swapped { (b, a) } else { (a, b) };
+    let (lo_open, hi_open) = (rows && lo.open, rows && hi.open);
+    if lo_open && hi_open {
+        return Some((a, b));
+    }
+    let (old_l, old_h) = (along(rows, lo.cell), along(rows, hi.cell));
+    let (l, h) = change(old_l, old_h)?;
+    let (l, h) = (if lo_open { old_l } else { l }, if hi_open { old_h } else { h });
+    let lo = RefSpec { cell: placed(rows, lo.cell, l)?, ..lo };
+    let hi = RefSpec { cell: placed(rows, hi.cell, h)?, ..hi };
+    Some(if swapped { (hi, lo) } else { (lo, hi) })
+}
+
+impl Move {
+    /// Ligger cellen der blokken limes inn?
+    fn covers(self, c: CellRef) -> bool {
+        c.offset(-self.columns, -self.rows).is_some_and(|from| self.source.contains(from))
     }
 
-    pub fn pieces(self, pieces: &[Piece]) -> Vec<Piece> {
-        let moved = pieces
-            .iter()
-            .map(|p| match p {
-                Piece::Ref(r) => self.spec(*r).map_or(Piece::BadRef, Piece::Ref),
-                Piece::Range(a, b) => {
-                    self.range(*a, *b).map_or(Piece::BadRef, |(a, b)| Piece::Range(a, b))
-                }
-                other => other.clone(),
-            })
-            .collect();
-        separated(pieces, moved)
+    fn cell(self, c: CellRef) -> Option<CellRef> {
+        if self.source.contains(c) {
+            c.offset(self.columns, self.rows)
+        } else {
+            (!self.covers(c)).then_some(c)
+        }
+    }
+
+    /// Som i Excel (reglene slik Apache POI beskriver dem i `FormulaShifter.rowMoveAreaPtg`): et
+    /// område som ligger helt i blokken, følger med. Flyttes hele den ene enden langs området,
+    /// flytter enden seg. Ellers står området, men det mister en ende som blokken legges over og
+    /// går forbi, og er en feil når blokken dekker alt.
+    fn range(self, a: RefSpec, b: RefSpec) -> Option<(RefSpec, RefSpec)> {
+        let area = CellRange::new(a.cell, b.cell);
+        if self.source.contains(area.start()) && self.source.contains(area.end()) {
+            let moved = |r: RefSpec| {
+                let rows = if r.open { 0 } else { self.rows };
+                r.cell.offset(self.columns, rows).map(|cell| RefSpec { cell, ..r })
+            };
+            return moved(a).zip(moved(b));
+        }
+        let target = CellRange::new(
+            self.source.start().offset(self.columns, self.rows)?,
+            self.source.end().offset(self.columns, self.rows)?,
+        );
+        // Endene av en blokk langs radene eller kolonnene, når den tar hele området på tvers.
+        let ends = |block: CellRange, rows: bool| {
+            (along(!rows, block.start()) <= along(!rows, area.start())
+                && along(!rows, area.end()) <= along(!rows, block.end()))
+            .then(|| (along(rows, block.start()), along(rows, block.end())))
+        };
+        // En blokk flyttes langs området bare når den flyttes rett ned, opp eller til siden.
+        for (rows, step, across) in
+            [(true, self.rows, self.columns), (false, self.columns, self.rows)]
+        {
+            let Some(from) = ends(self.source, rows).filter(|_| across == 0) else { continue };
+            let (l, h) = (along(rows, area.start()), along(rows, area.end()));
+            if let Some(new) = moved_end(l, h, from, step) {
+                return with_ends(rows, a, b, |_, _| Some(new));
+            }
+        }
+        [true, false].into_iter().try_fold((a, b), |(a, b), rows| match ends(target, rows) {
+            Some(to) => with_ends(rows, a, b, |l, h| covered(l, h, to)),
+            None => Some((a, b)),
+        })
+    }
+}
+
+/// Endene av området `l..=h` når nøyaktig én av dem ligger i blokken `first..=last`, som flyttes
+/// `step` langs området. `None` når blokken har begge endene eller ingen av dem.
+fn moved_end(l: i32, h: i32, (first, last): (i32, i32), step: i32) -> Option<(i32, i32)> {
+    let (to_first, to_last) = (first + step, last + step);
+    let (has_low, has_high) = (first <= l && l <= last, first <= h && h <= last);
+    if has_low == has_high {
+        return None;
+    }
+    Some(if has_low {
+        if step > 0 && to_first > h {
+            (l, h) // Flyttet forbi hele området: Excel lar det stå.
+        } else if step < 0 || to_last < h {
+            (l + step, h)
+        } else {
+            // Blokken legges over den andre enden. Området begynner etter hullet den etterlot.
+            (if to_first > last + 1 { last + 1 } else { l + step }, h.max(to_last))
+        }
+    } else if step < 0 && to_last < l {
+        (l, h)
+    } else if step > 0 || to_first > l {
+        (l, h + step)
+    } else {
+        (l.min(to_first), if to_last < first - 1 { first - 1 } else { h + step })
+    })
+}
+
+/// Det som er igjen av området `l..=h` når en blokk legges over `first..=last`: en ende blokken
+/// går forbi, faller bort, og `None` når alt er dekket.
+fn covered(l: i32, h: i32, (first, last): (i32, i32)) -> Option<(i32, i32)> {
+    if first <= l && h <= last {
+        None
+    } else if first < l && l <= last {
+        Some((last + 1, h))
+    } else if first <= h && h < last {
+        Some((l, first - 1))
+    } else {
+        Some((l, h))
     }
 }
 

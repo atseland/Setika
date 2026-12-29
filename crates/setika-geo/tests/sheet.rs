@@ -1,7 +1,7 @@
 //! Regnearket som del av konstruksjonen.
 
 use setika_geo::spreadsheet::{CellRef, Value};
-use setika_geo::{Construction, GeoError, GeoValue, Point2};
+use setika_geo::{Construction, GeoError, GeoValue, Point2, SheetChart};
 
 fn at(cell: &str) -> CellRef {
     cell.parse().expect("gyldig celle")
@@ -29,6 +29,21 @@ fn point(c: &Construction, name: &str) -> Option<Point2> {
 
 fn cell(c: &Construction, name: &str) -> Value {
     c.sheet().value(at(name)).clone()
+}
+
+fn chart(first: &str, last: &str, anchor: &str) -> SheetChart {
+    SheetChart {
+        first: at(first),
+        last: at(last),
+        anchor: at(anchor),
+        kind: "grouped".into(),
+        title: String::new(),
+        x: String::new(),
+        y: String::new(),
+        show_values: false,
+        frequency: false,
+        value_note: String::new(),
+    }
 }
 
 #[test]
@@ -140,6 +155,60 @@ fn inserted_rows_move_references() {
     assert_eq!(number(&c, "b"), None);
 }
 
+/// A1: klipp og lim flytter cellene. Objekter, vilkår og diagrammer som viser til dem, følger med,
+/// i ett angresteg. Er kilden skrevet på nytt eller i et annet ark, er det ingen flytting.
+#[test]
+fn moved_cells_take_objects_and_charts_along() {
+    let mut c = Construction::new();
+    set(&mut c, "A1", "3").unwrap();
+    set(&mut c, "B1", "4").unwrap();
+    input(&mut c, "P = (A1, B1)").unwrap();
+    let p = c.find("P").unwrap();
+    let shown_when = c.parse("A1 > 2").unwrap();
+    c.set_condition(p, Some(shown_when)).unwrap();
+    let mut extras = c.sheet_extras().clone();
+    extras.charts.push(chart("A1", "B1", "D1"));
+    c.set_sheet_extras(extras).unwrap();
+    let cut = |c: &mut Construction| {
+        let clip = c.sheet().clip("A1:B1".parse().unwrap());
+        c.edit_sheet(|sheet, env| {
+            sheet.clear("A1:B1".parse().unwrap(), env);
+            Ok(())
+        })
+        .unwrap();
+        clip
+    };
+    let charted = |c: &Construction| {
+        let chart = &c.sheet_extras().charts[0];
+        (chart.first, chart.last, chart.anchor)
+    };
+
+    let clip = cut(&mut c);
+    assert!(c.move_cells(&clip, at("C5"), true).unwrap().is_some());
+    assert_eq!(point(&c, "P"), Some(Point2::new(3.0, 4.0)));
+    assert_eq!(charted(&c), (at("C5"), at("D5"), at("D1")));
+    set(&mut c, "C5", "1").unwrap();
+    assert_eq!(point(&c, "P"), Some(Point2::new(1.0, 4.0)));
+    assert!(!c.is_shown(p), "vilkåret leser C5");
+    // Angre skrivingen, innlimingen og klippingen.
+    for _ in 0..3 {
+        assert!(c.undo());
+    }
+    assert_eq!(point(&c, "P"), Some(Point2::new(3.0, 4.0)));
+    assert_eq!(charted(&c), (at("A1"), at("B1"), at("D1")));
+
+    for (rewritten, cut_here) in [(true, true), (false, false)] {
+        let mut c = c.clone();
+        let clip = cut(&mut c);
+        if rewritten {
+            set(&mut c, "A1", "8").unwrap();
+        }
+        assert!(c.move_cells(&clip, at("C5"), cut_here).unwrap().is_none());
+        assert_eq!(c.sheet().input(at("C5")), "3");
+        assert_eq!(charted(&c), (at("A1"), at("B1"), at("D1")));
+    }
+}
+
 #[test]
 fn an_object_cannot_take_over_a_referenced_cell_name() {
     let mut c = Construction::new();
@@ -194,18 +263,7 @@ fn formulas_in_a_document_without_objects_know_the_commands() {
 fn review_chart_range_tracks_deletions() {
     let mut c = Construction::new();
     let mut extras = c.sheet_extras().clone();
-    extras.charts.push(setika_geo::SheetChart {
-        first: at("C3"),
-        last: at("E5"),
-        anchor: at("F3"),
-        kind: "grouped".into(),
-        title: String::new(),
-        x: String::new(),
-        y: String::new(),
-        show_values: false,
-        frequency: false,
-        value_note: String::new(),
-    });
+    extras.charts.push(chart("C3", "E5", "F3"));
     c.set_sheet_extras(extras).unwrap();
     c.shift_sheet(true, true, 0, 3).unwrap();
     c.shift_sheet(false, true, 4, 2).unwrap();

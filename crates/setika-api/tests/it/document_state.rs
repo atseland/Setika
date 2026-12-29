@@ -5,7 +5,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::common::{input, row_of, rpc};
+use crate::common::{input, inputs as row_inputs, row_of, rpc};
 use serde_json::{Value, json};
 use setika_api::{CasMode, Host, InputResult, ObjectDto, Session};
 
@@ -98,6 +98,70 @@ fn a_cut_is_pasted_with_its_formulas_unchanged() {
     paste(&mut host, "C5", &text);
     assert_eq!(inputs(&host, "C5"), "=A1*10");
     assert!(host.session.sheet_cell("C5").unwrap().bold);
+}
+
+fn cut(host: &mut Host, range: &str) -> String {
+    let text = copy(host, range, true);
+    host.session.sheet_clear(range).unwrap();
+    text
+}
+
+/// A1 og A8: raden i CAS sier den adressen den regner med, etter klipp og lim, etter at rader og
+/// kolonner er satt inn eller slettet, etter angre og i den lagrede fila.
+#[test]
+fn cas_rows_say_where_the_cells_are() {
+    let mut host = Host::new(None);
+    host.session.sheet_paste("A1", "4\t1\n6\t2\n5\t3").unwrap();
+    let written = ["liste1 := {A1,A2, A3}", "P := (A1, B1)", "2*A1 + $1", "B9 := 3", "B9 + A2"];
+    for text in written {
+        eval(&mut host.session, text);
+    }
+    let point = |host: &Host| {
+        let id = host.session.construction().find("P").expect("punktet");
+        host.session
+            .construction()
+            .value(id)
+            .and_then(setika_geo::GeoValue::as_point)
+            .map(|p| (p.x, p.y))
+    };
+
+    let text = cut(&mut host, "A1:B3");
+    paste(&mut host, "D5", &text);
+    let moved = ["liste1 := {D5,D6, D7}", "P := (D5, E5)", "2*D5 + $1", "B9 := 3", "B9 + D6"];
+    assert_eq!(row_inputs(&host.session), moved);
+    assert_eq!(point(&host), Some((4.0, 1.0)));
+    let mut loaded = Session::new();
+    loaded.load_document(&host.session.to_document().unwrap()).unwrap();
+    assert_eq!(row_inputs(&loaded), moved);
+
+    // Innlimingen og radene er ett angresteg.
+    assert!(host.session.undo());
+    assert_eq!(row_inputs(&host.session), written);
+    assert!(host.session.redo());
+    assert_eq!(row_inputs(&host.session), moved);
+
+    host.session.sheet_structure(false, false, 0, 1).unwrap();
+    assert_eq!(row_inputs(&host.session)[1], "P := (E5, F5)");
+    host.session.sheet_structure(true, true, 0, 2).unwrap();
+    assert_eq!(row_inputs(&host.session)[..2], ["liste1 := {E3,E4, E5}", "P := (E3, F3)"]);
+    // Navnet B9 er en rad, ikke cellen.
+    assert_eq!(row_inputs(&host.session)[3..], ["B9 := 3", "B9 + E4"]);
+    host.session.sheet_set("E3", "7").unwrap();
+    assert_eq!(point(&host), Some((7.0, 1.0)));
+}
+
+/// Et utklipp fra et annet dokument er ikke en flytting: det som står i dette, beholder adressene.
+#[test]
+fn a_cut_from_another_document_moves_nothing_here() {
+    let mut host = Host::new(None);
+    set(&mut host, "A1", "1");
+    set(&mut host, "B1", "=A1+A9");
+    let text = cut(&mut host, "A1:B1");
+    host.new_document().unwrap();
+    set(&mut host, "C1", "=A1*2");
+    paste(&mut host, "A3", &text);
+    assert_eq!(inputs(&host, "A3:B3"), "1\t=A3+A9");
+    assert_eq!(inputs(&host, "C1"), "=A1*2");
 }
 
 #[test]

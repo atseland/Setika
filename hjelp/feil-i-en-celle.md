@@ -11,7 +11,7 @@ Når **Regneark** ikke kan regne ut en formel, står en kode i cellen i stedet f
 | Kode i cellen | Årsak |
 |---|---|
 | `#SIRKEL` | Formelen viser til seg selv, direkte eller gjennom andre celler, som `=A1+1` i A1. |
-| `#REF` | Formelen peker på en celle som ikke finnes. |
+| `#REF` | Cellen formelen pekte på, finnes ikke lenger: den er slettet, eller en utklipt celle er limt inn oppå den. |
 | `#DIV/0` | Formelen deler på null, eller på en tom celle. |
 | `#NAVN?` | Funksjonsnavnet er ukjent i regnearket, eller skrevet feil. |
 | `#VERDI` | En verdi passer ikke, som tekst der det skal stå et tall, et vilkår som ikke kan leses i AntallHvis, eller områder med ulik størrelse i SummerProdukt. |

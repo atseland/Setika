@@ -332,7 +332,9 @@ Orkestratorens valg:
     fått en annen definisjon fordi en rad over er endret, følger raden sin, ikke omvendt. Unntaket
     er et automatisk navn som viker (D363): radene som viste til det, får det nye navnet. Bare
     endringer utenfor CAS (Python, regnearket, Egenskaper, vektorformen) skriver raden som viser
-    objektet, på nytt (`follow_definitions`). (#44; orkestratorens regel 2026-12-22.)
+    objektet, på nytt (`follow_definitions`). (#44; orkestratorens regel 2026-12-22.) Flyttes celler
+    i regnearket (rader og kolonner settes inn eller slettes, klipp og lim), får radene som viser
+    til dem, de nye adressene i samme angresteg (`relocate_rows`).
   - R-b: en rad ser bare oppover. Et navn som bare er definert lenger ned, er et fritt symbol
     (`Løs(f(1) = 3, f(2) = 9; a, b)` med frie a og b virker), og grafen følger samme regel som
     svaret (`Locals` i `cas/rows/locals.rs`, som både `compute` og `graphics_source` spør).

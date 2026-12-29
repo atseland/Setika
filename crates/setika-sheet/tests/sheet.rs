@@ -486,6 +486,84 @@ fn delete_rows_and_columns() {
     assert!(s.used_range().is_none());
 }
 
+/// Klipp ut `source` og lim inn i `to`, som grensesnittet gjør: cellene tømmes ved klippingen.
+fn cut_and_paste(s: &mut Sheet, source: &str, to: &str) {
+    let clip = s.clip(range(source));
+    s.clear(range(source), &EmptyEnv);
+    let moved = clip.moved_to(at(to)).unwrap();
+    s.paste_moved(&clip, moved, true, &EmptyEnv).unwrap();
+}
+
+/// A1: referanser til celler i blokken følger med, i blokken og i resten av arket, også med `$`.
+/// Referanser ut av blokken står.
+#[test]
+fn moved_cells_keep_their_references() {
+    let mut s = sheet(&[
+        ("A1", "5"),
+        ("B1", "3"),
+        ("C1", "=A1*B1"),
+        ("C2", "=Sum(A1:B1)+$A$1+G$9"),
+        ("E1", "=C1+$C$1"),
+        ("E2", "=Sum(C1:C2)"),
+        ("G9", "100"),
+    ]);
+    cut_and_paste(&mut s, "A1:C2", "B4");
+    assert_eq!(s.input(at("D4")), "=B4*C4");
+    assert_eq!(s.input(at("D5")), "=Sum(B4:C4)+$B$4+G$9");
+    assert_eq!(s.input(at("E1")), "=D4+$D$4");
+    assert_eq!(s.input(at("E2")), "=Sum(D4:D5)");
+    assert_eq!(
+        (num(&s, "D4"), num(&s, "D5"), num(&s, "E1"), num(&s, "E2")),
+        (15., 113., 30., 128.)
+    );
+
+    // Ny plass som overlapper den gamle.
+    let mut s = sheet(&[("A1", "1"), ("A2", "=A1+1"), ("A3", "=A2+1"), ("C1", "=A3")]);
+    cut_and_paste(&mut s, "A1:A3", "A2");
+    assert_eq!(
+        (s.input(at("A3")), s.input(at("A4")), s.input(at("C1"))),
+        ("=A2+1", "=A3+1", "=A4")
+    );
+    assert_eq!(num(&s, "C1"), 3.0);
+
+    // En celle noen viser til, blir borte når noe limes oppå den.
+    let mut s = sheet(&[("A1", "1"), ("B1", "5"), ("C1", "=B1*2"), ("C2", "=A1")]);
+    cut_and_paste(&mut s, "A1", "B1");
+    assert_eq!((s.input(at("C1")), s.input(at("C2"))), ("=#REF*2", "=B1"));
+}
+
+/// A1: et område der bare noe av det flyttes. Enden følger med langs området, som i Excel.
+#[test]
+fn a_range_follows_when_one_end_is_moved() {
+    for (source, to, want) in [
+        ("A5", "A9", "=Sum(A2:A9)"),
+        ("A5", "A4", "=Sum(A2:A4)"),
+        ("A2", "A1", "=Sum(A1:A5)"),
+        ("A2", "A3", "=Sum(A3:A5)"),
+        ("A2:A3", "A4", "=Sum(A4:A5)"),
+        // Forbi hele området, til siden, fra midten og for smalt på tvers: området står.
+        ("A2", "A9", "=Sum(A2:A5)"),
+        ("A5", "B5", "=Sum(A2:A5)"),
+        ("A3", "A9", "=Sum(A2:A5)"),
+        // Oppå en ende eller hele området.
+        ("D1:D2", "A5", "=Sum(A2:A4)"),
+        ("D1:D2", "A1", "=Sum(A3:A5)"),
+        ("D1:D4", "A2", "=Sum(#REF)"),
+    ] {
+        let mut s =
+            sheet(&[("A2", "1"), ("A3", "2"), ("A4", "3"), ("A5", "4"), ("F1", "=Sum(A2:A5)")]);
+        cut_and_paste(&mut s, source, to);
+        assert_eq!(s.input(at("F1")), want, "{source} til {to}");
+    }
+    let mut s = sheet(&[("A1", "1"), ("B1", "2"), ("C1", "3"), ("F1", "=Sum(A1:C1)")]);
+    cut_and_paste(&mut s, "C1", "D1");
+    assert_eq!(s.input(at("F1")), "=Sum(A1:D1)");
+    // En hel kolonne følger kolonnen, men mister ikke de åpne endene.
+    let mut s = sheet(&[("A1", "1"), ("F1", "=Sum(A:A)"), ("F2", "=Sum(A2:A)")]);
+    cut_and_paste(&mut s, "A1:A2", "A4");
+    assert_eq!((s.input(at("F1")), s.input(at("F2"))), ("=Sum(A:A)", "=Sum(A5:A)"));
+}
+
 struct App {
     a: f64,
 }

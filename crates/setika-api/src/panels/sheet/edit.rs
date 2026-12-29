@@ -179,6 +179,7 @@ impl Session {
         })
     }
 
+    /// Sett inn eller slett rader (`rows`) eller kolonner. Alt som viser til cellene, følger med.
     pub fn sheet_structure(
         &mut self,
         rows: bool,
@@ -186,7 +187,8 @@ impl Session {
         at: u16,
         count: u16,
     ) -> Result<(), ErrorDto> {
-        self.construction_mut().shift_sheet(rows, delete, at, count).map_err(|e| failed(&e))?;
+        self.with_moved_cells(|c| c.shift_sheet(rows, delete, at, count).map(Some))
+            .map_err(|e| failed(&e))?;
         // Adressene i det som er kopiert gjelder ikke lenger.
         self.clipboard.clear();
         Ok(())
