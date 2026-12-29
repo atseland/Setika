@@ -222,6 +222,19 @@ const IN_SPACE: &[Case] = &[
         &[(1, "a := 5"), (1, "a := sqrt(2)"), (3, "c := Skjæring(k, x = 0)"), (1, "a := 0")],
         &["Radius(c)", "Avstand((0, 0, 0), m)", "Volum(S)"],
     ),
+    // Linjen er eksakt eller avrundet etter punktene den går gjennom.
+    case(
+        Space,
+        &["A := (1/3, 0, 0)", "l := Linje(A, (0, 1/7, 1))", "Linje(A, l)", "Skjæring(l, z = 1)"],
+        &[
+            (1, "A := (0.1, 0, 0)"),
+            (1, "A := (sqrt(2), 0, 0)"),
+            (1, "A := (0, 1/7, 1)"),
+            (1, "A := (k, 0, 0)"),
+            (2, "l := Skjæring(x + y + z = 1, x - y = 0)"),
+        ],
+        &["Avstand((0, 0, 0), l)", "Linje(A, (1, 1, 1))"],
+    ),
     case(
         Space,
         &["u := [1, t, 2]", "u", "abs(u)"],

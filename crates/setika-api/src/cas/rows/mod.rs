@@ -10,6 +10,7 @@ mod corners;
 mod curve_points;
 mod domain;
 mod exact_input;
+mod exact_space_line;
 mod field;
 mod figure_answer;
 mod figure_exact;
@@ -40,6 +41,7 @@ pub(crate) use alone::{Alone, Question, alone};
 pub(crate) use curve_points::{
     curve_point, follow_ranges, is_curve_function, place_slider, slider_ranges,
 };
+pub(crate) use exact_space_line::exact_space_line;
 pub(crate) use field::{RowNumber, field_number, row_number, write_last_argument};
 pub(crate) use figure_answer::{
     exact_angle, exact_length, measured_angle, name_is_approximate, name_value,

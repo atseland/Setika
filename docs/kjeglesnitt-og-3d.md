@@ -101,7 +101,9 @@ feil om argumentene som i planet (`space/command.rs` `centre_name`).
 og mellom to kuler 0 når flatene møtes, ellers avstanden mellom flatene (også når den ene ligger
 inni den andre). Er kulen skrevet inn (`Kule(…)` eller kulelikning) med hele tall og brøker, er
 svaret eksakt (`cas/rows/measure.rs`). `Skjæring(linje, kule)` med skrevne hele tall og brøker gir
-eksakte punkter. Radien i sirkelen der et plan skjærer en kule, vises med desimaler.
+eksakte punkter. En linje og en sirkel i rommet vises med det eksakte punktet, retningen og radien når
+alt de er laget av, har en eksakt form (`cas/rows/exact_space_line.rs`, `space_circle_exact`), ellers
+med svarrundingen og ≈.
 
 ### Mangekanter og grunnflater
 

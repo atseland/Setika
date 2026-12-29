@@ -252,7 +252,7 @@ fn the_equation_of_a_sphere_is_a_sphere() {
 #[test]
 fn the_line_between_two_planes_keeps_whole_numbers() {
     space(&[
-        ("Skjæring(x + y + z = 1, z = 0)", "→ l = (0.5, 0.5, 0) + t·[1, -1, 0]"),
+        ("Skjæring(x + y + z = 1, z = 0)", "→ l = (1/2, 1/2, 0) + t·[1, -1, 0]"),
         ("p: 2x + y = 0 ;; q: x + z = 0 ;; Skjæring(p, q)", "→ l = (0, 0, 0) + t·[1, -2, -1]"),
     ]);
 }
@@ -363,13 +363,14 @@ fn written_measures_stay_exact() {
     )]);
 }
 
-/// En linje i rommet med avrundede tall står med ≈ (D374).
+/// En linje i rommet er eksakt når punktene er det, og står ellers med avrundede tall og ≈ (D374).
 #[test]
-fn a_line_in_space_with_rounded_numbers_is_approximate() {
+fn a_line_in_space_is_exact_or_approximate() {
     space(&[
-        ("Linje((0, 0, 0), (1, 1/3, 1))", "≈ l = (0, 0, 0) + t·[1, 0.3333333333, 1]"),
+        ("Linje((0, 0, 0), (1, 1/3, 1))", "→ l = (0, 0, 0) + t·[1, 1/3, 1]"),
         ("Linje((0, 0, 0), (1, 1, 1))", "→ l = (0, 0, 0) + t·[1, 1, 1]"),
-        ("l := (1/3, 0, 0) + k*[1, 0, 0]", "≈ l = (0.3333333333, 0, 0) + k·[1, 0, 0]"),
+        ("Linje((0.1, 0, 0), (1/3, 1, 0))", "≈ l = (0.1, 0, 0) + t·[0.2333333333, 1, 0]"),
+        ("l := (1/3, 0, 0) + k*[1, 0, 0]", "→ l = (1/3, 0, 0) + k·[1, 0, 0]"),
         ("l := (1, 0, 0) + k*[1, 2, 0]", "→ l = (1, 0, 0) + k·[1, 2, 0]"),
     ]);
 }

@@ -170,3 +170,50 @@ fn a_vector_with_an_unknown_answers_as_the_point_does() {
     assert_eq!(plane(&["[1,t]"]), "= [1, t]");
     assert_eq!(plane(&["u := [1,t]", "abs(u)"]), "= sqrt(t^2 + 1)");
 }
+
+/// N13: en linje i rommet står med den eksakte formen til punktene og retningen, som punktene
+/// selv, og ellers med svarrundingen og ≈.
+#[test]
+fn a_line_in_space_shows_the_exact_point_and_direction() {
+    let above = ["A := (1/3, 0, 0)", "B := (0, 1/7, 1)", "v := [1, 1/3, 0]"];
+    for (command, line) in [
+        ("Linje(A, B)", "→ l = (1/3, 0, 0) + t·[-1/3, 1/7, 1]"),
+        ("Linje(A, v)", "→ l = (1/3, 0, 0) + t·[1, 1/3, 0]"),
+        ("Linje((sqrt(2), 0, 0), B)", "→ l = (sqrt(2), 0, 0) + t·[-sqrt(2), 1/7, 1]"),
+        ("A + t*[1, 1/3, 0]", "→ l = (1/3, 0, 0) + t·[1, 1/3, 0]"),
+        ("Skjæring(x + y + z = 1, x - y = 0)", "→ l = (1/3, 1/3, 1/3) + t·[1, 1, -2]"),
+        // Figuren forkorter retningen [3, 3, -6]: linjen er den samme.
+        ("Skjæring(3x + 3y + 3z = 3, x - y = 0)", "→ l = (1/3, 1/3, 1/3) + t·[1, 1, -2]"),
+        ("Normal(A, x + y/3 = 1)", "→ l = (1/3, 0, 0) + t·[1, 1/3, 0]"),
+        ("Linje(A, (0.5, 1, 1))", "≈ l = (0.333, 0, 0) + t·[0.167, 1, 1]"),
+        ("Linje((0.5, 0, 0), (0, 1, 1))", "→ l = (0.5, 0, 0) + t·[-0.5, 1, 1]"),
+    ] {
+        let rows = |text: &str| last(&[above[0], above[1], above[2], text]);
+        assert_eq!(rows(command), line, "{command}");
+        assert_eq!(rows(&format!("l := {command}")), line, "{command} med navn");
+    }
+    // Linjen gjennom et punkt som bare er funnet numerisk, og sirkelen uten eksakt form.
+    let numeric =
+        ["Q := Skjæring(Linje((0,0,0),(1,1,1)), Kule((0.1,0,0),1), 2)", "Linje(Q, (0,0,1))"];
+    assert!(last(&numeric).starts_with("≈ l = (0."), "{}", last(&numeric));
+    assert_eq!(
+        last(&["Skjæring(Kule((0,0,0),2), x + y + z = 1.1)"]),
+        "≈ c = M = (0.367, 0.367, 0.367), r = 1.896"
+    );
+}
+
+/// Knappen i raden og numerisk modus gir linjen med desimaltall.
+#[test]
+fn a_line_in_space_has_a_decimal_form() {
+    let mut s = space(&[]);
+    let row = put(&mut s, "l := Linje((1/3, 0, 0), (0, 0, 1))");
+    assert!(row.alternate);
+    assert!(!put(&mut space(&[]), "l := Linje((1, 0, 0), (0, 0, 1))").alternate);
+    let decimal = "≈ l = (0.333, 0, 0) + t·[-0.333, 0, 1]";
+    s.cas_eval(2, "m := Linje((1/3, 0, 0), (0, 0, 1))", setika_api::CasMode::Numeric);
+    assert_eq!(told(&s.cas_rows()[1]), decimal.replace("l =", "m ="));
+    let mut settings = s.settings();
+    settings.answer_form = setika_doc::AnswerForm::Decimal;
+    s.set_settings(settings);
+    assert_eq!(told(&s.cas_rows()[0]), decimal);
+}

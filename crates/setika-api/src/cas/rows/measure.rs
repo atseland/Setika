@@ -937,29 +937,9 @@ pub(crate) fn space_circle_exact(
         (None, Some(s)) => (s, a),
         _ => return None,
     };
-    let equation = match &plane {
-        Expr::Call { name, args }
-            if commands::named(name).any(|r| r.op == Op::Space(SpaceOp::Plane)) =>
-        {
-            match args.as_slice() {
-                [e @ Expr::Equation { .. }] => e.clone(),
-                _ => return None,
-            }
-        }
-        e @ Expr::Equation { .. } => e.clone(),
-        _ => return None,
-    };
-    let Expr::Equation { lhs, rhs } = &equation else { return None };
+    let (f, normal) = plane_function(&plane)?;
     let Expr::Tuple(m) = &center else { return None };
     let bin = |op, x: Expr, y: Expr| Expr::binary(op, x, y);
-    let f = bin(Sub, (**lhs).clone(), (**rhs).clone());
-    let normal: Vec<Expr> = ["x", "y", "z"]
-        .iter()
-        .map(|v| setika_cas::derivative(&f, v, 1).ok())
-        .collect::<Option<_>>()?;
-    if normal.iter().any(|n| !n.free_symbols().is_empty()) {
-        return None;
-    }
     let at_center = rewrite(&f, &|node| match node {
         Expr::Symbol(s) => ["x", "y", "z"].iter().position(|v| v == s).map(|i| m[i].clone()),
         _ => None,
@@ -1154,7 +1134,7 @@ pub(super) fn space_form(c: &Construction, arg: &Expr, depth: u8) -> Option<Expr
 }
 
 /// `Vektor(P, Q)` mellom to skrevne punkter som vektoren med koordinatene sine.
-fn vector_between(form: Expr) -> Expr {
+pub(super) fn vector_between(form: Expr) -> Expr {
     use setika_expr::commands::{Op, VectorOp};
     match &form {
         Expr::Call { name, args }
@@ -1240,6 +1220,29 @@ pub(super) fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Opti
 fn written_sphere(arg: &Expr) -> bool {
     matches!(arg, Expr::Call { name, .. }
         if commands::named(name).any(|r| r.op == Op::Space(SpaceOp::Sphere)))
+}
+
+/// Planet skrevet som likning eller `Plan(likning)`: venstre side minus høyre, og normalen. `None`
+/// når det ikke er et plan.
+pub(super) fn plane_function(plane: &Expr) -> Option<(Expr, Vec<Expr>)> {
+    let equation = match plane {
+        Expr::Call { name, args }
+            if commands::named(name).any(|r| r.op == Op::Space(SpaceOp::Plane)) =>
+        {
+            match args.as_slice() {
+                [e] => e,
+                _ => return None,
+            }
+        }
+        e => e,
+    };
+    let Expr::Equation { lhs, rhs } = equation else { return None };
+    let f = Expr::binary(setika_expr::BinaryOp::Sub, (**lhs).clone(), (**rhs).clone());
+    let normal = ["x", "y", "z"]
+        .iter()
+        .map(|v| setika_cas::derivative(&f, v, 1).ok().filter(|n| n.free_symbols().is_empty()))
+        .collect::<Option<_>>()?;
+    Some((f, normal))
 }
 
 /// Sentrum og radius til en kule i rommet, skrevet som `Kule(M, r)` eller som likning i `x`, `y`
