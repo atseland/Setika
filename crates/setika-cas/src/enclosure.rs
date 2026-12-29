@@ -153,7 +153,7 @@ fn complexity(node: &Node) -> Option<(u64, u64)> {
         Node::Add(parts) | Node::Mul(parts) => {
             parts.iter().try_fold((0u64, 1u64), |(bits, degree), part| {
                 let (b, d) = complexity(part)?;
-                Some((bits.saturating_add(b + 1), degree.saturating_mul(d)))
+                Some((bits.saturating_add(b).saturating_add(1), degree.saturating_mul(d)))
             })
         }
         Node::Pow(base, exponent) => {
@@ -509,5 +509,16 @@ mod tests {
             }
         }
         assert!(running.number().is_err());
+    }
+
+    /// Biter og grad kan bli større enn 64 biter (potensene i en logistisk regresjon med ti
+    /// siffer). Da stopper de på det største tallet, som er mer enn noen grense tåler.
+    #[test]
+    fn a_huge_complexity_saturates() {
+        let power = Node::Pow(
+            Box::new(node("2/7")),
+            Box::new(Node::Num(BigRational::from_integer(u64::MAX.into()))),
+        );
+        assert_eq!(complexity(&Node::Add(vec![power, node("1")])), Some((u64::MAX, 1)));
     }
 }

@@ -324,17 +324,23 @@ fn interval(
     let discrete = matches!(model, Model::Discrete(_));
     let step = bound_step(model);
     let defaults = default_bounds(model);
-    let read = |field: &str, text: &str, solved: Option<f64>, default: f64| {
+    let read = |key: BoundKey, field: &str, solved: Option<f64>, default: f64| {
         if let Some(value) = solved {
             return Ok(value);
         }
+        let text = settings.bound(key);
         if text.trim().is_empty() {
             return Ok(default);
         }
-        field_number(c, text).ok_or_else(|| unread(c, field, text, msg!("prob.number")))
+        match field_number(c, text) {
+            Some(value) => Ok(value),
+            // Feltet vises ikke, så det kan ikke sperre svaret.
+            None if !settings.mode.bounds().contains(&key) => Ok(default),
+            None => Err(unread(c, field, text, msg!("prob.number"))),
+        }
     };
-    let a = read("a", &settings.a, solved.and_then(|s| s.0), defaults.0)?;
-    let b = read("b", &settings.b, solved.and_then(|s| s.1), defaults.1)?;
+    let a = read(BoundKey::A, "a", solved.and_then(|s| s.0), defaults.0)?;
+    let b = read(BoundKey::B, "b", solved.and_then(|s| s.1), defaults.1)?;
     let mode = settings.mode;
     if mode == Mode::Between && a > b {
         return Err(field_error("b", msg!("prob.bounds")));
