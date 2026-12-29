@@ -48,6 +48,7 @@ import { pendingOperation, setPendingOperation } from "./toolbox/workTools";
 import { app, setTool, surfaceReady, tool } from "./state/layout";
 import { documentState, redo, undo } from "./state";
 import { applyTheme } from "./state/theme";
+import { warnUser } from "./state/toast";
 import { cancel } from "./toolbox/tools";
 import { inApp, onHost } from "./backend/transport";
 import { ariaBool } from "./shared/aria";
@@ -212,6 +213,7 @@ export default function App() {
     // Dobbeltklikk på en fil mens appen kjører. Fila appen ble startet med, åpnes når
     // `startPreferences` er ferdig og `RecoveryDialog` har sluppet den.
     const unlaunch = onHost("open-file", openLaunched);
+    const unbackup = onHost("backup-failed", () => warnUser(() => t("backup.writeFailed")));
     // startPreferences laster dokumentet én gang etter at språk og utsnitt er klare.
     void showAppNotices();
     preloadGuide();
@@ -221,6 +223,7 @@ export default function App() {
       .finally(() => releaseLaunched("preferences"));
     return () => {
       unexam();
+      unbackup();
       unlaunch();
       unmenu();
       unreload();

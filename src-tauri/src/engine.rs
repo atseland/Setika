@@ -44,7 +44,14 @@ pub(crate) struct Observed {
     pub(crate) title: String,
     /// Språket brukeren har valgt, til menyen og filvelgerne.
     pub(crate) language: Language,
+    /// Er det endringer som ikke er lagret i fila?
+    pub(crate) dirty: bool,
+    /// Gikk sikkerhetskopien bra? `None`: meldingen var noe annet.
+    pub(crate) backup: Option<bool>,
 }
+
+/// Kommandoen som oppdaterer sikkerhetskopien.
+pub(crate) const AUTOSAVE: &str = "autosave";
 
 /// Vent til alt som står i køen nå, er utført.
 pub(crate) fn drain<R>(jobs: &Sender<Message<R>>) {
@@ -91,10 +98,11 @@ pub(crate) fn run<R: Answer>(
     mut execute: impl FnMut(&mut Host, &str, Value) -> Result<Value, ErrorDto>,
     mut after: impl FnMut(Observed),
 ) {
-    let mut observe = || {
+    let mut observe = |backup: Option<bool>| {
         let seen = rpc::guarded(host, |h| {
             let language = h.app_settings().language.unwrap_or_default();
-            Ok::<_, ErrorDto>(Observed { exam: h.exam_active(), title: h.title(), language })
+            let (exam, title, dirty) = (h.exam_active(), h.title(), h.dirty());
+            Ok::<_, ErrorDto>(Observed { exam, title, language, dirty, backup })
         });
         if let Ok(seen) = seen {
             // En feil i vindushåndteringen skal heller ikke stoppe motoren.
@@ -117,7 +125,7 @@ pub(crate) fn run<R: Answer>(
                 }) {
                     eprintln!("En oppgave i motorkøen feilet: {e}");
                 }
-                observe();
+                observe(None);
                 continue;
             }
             Some(Message::Command(first)) => {
@@ -138,7 +146,7 @@ pub(crate) fn run<R: Answer>(
         };
         let Job { command, args, mut replies } = job;
         let result = rpc::guarded(host, |h| execute(h, &command, args));
-        observe();
+        observe((command == AUTOSAVE).then_some(result.is_ok()));
         // Kommandoer skallet selv har lagt i køen, venter ingen på.
         if replies.is_empty()
             && let Err(e) = &result

@@ -922,6 +922,9 @@ så lagring, angring og navnebytte følger med.
 - **Hovedtråden venter aldri på motoren.** Den leser eksamensflagget fra `AppState`, prøver låsen
   uten å vente (`rpc::try_lock`), og legger resten i motorens kø (`src-tauri/src/engine.rs`):
   kommandoer, eksamenshendelser (med tidspunktet de skjedde) og automatisk sikkerhetskopi.
+- **Feiler sikkerhetskopien** mens dokumentet har ulagrede endringer, sender skallet `backup-failed`,
+  og grensesnittet viser et varsel (`src-tauri/src/backup.rs`). Det kommer én gang, og igjen først når
+  en kopi er tatt. Start og slutt på en eksamen laster grensesnittet på nytt, så da varsles det igjen.
 - **Avbryt en treg utregning.** `cas_eval` tar en `request`-id. Tauri-kommandoen
   `cancel_calculation(request)` går utenom motorkøen og setter avbruddsflagget i
   `setika-cas/src/budget.rs`, så motoren kan stoppe midt i en utregning. Grensesnittet bruker

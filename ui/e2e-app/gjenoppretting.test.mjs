@@ -3,7 +3,15 @@
 // bruker neste prosess mappa den forrige laget (`SETIKA_E2E_REUSE_DATA`, selftest.rs), og den
 // forrige stoppes brått, så kopien og låsen blir liggende som etter et krasj.
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, afterEach, describe, it } from "node:test";
@@ -158,6 +166,55 @@ describe("gjenoppretting med flere kopier i den ekte appen", () => {
     );
     await app.stop();
     app = undefined;
+  });
+
+  it("sier fra én gang når sikkerhetskopien feiler, og igjen først når den har virket", {
+    timeout: 120_000,
+    // Windows har ikke skrivesperre på mapper.
+    skip: process.platform === "win32",
+  }, async () => {
+    base = mkdtempSync(path.join(tmpdir(), "setika-app-e2e-"));
+    bases.push(base);
+    await start(false);
+    const made = readdirSync(base).filter((n) => n.startsWith("setika-selftest-"));
+    assert.equal(made.length, 1, "én datamappe");
+    data = path.join(base, made[0]);
+    const warnings = () =>
+      b.execute(() => [...document.querySelectorAll(".toast.error-toast")].map((e) => e.innerText));
+    const warned = async () => (await warnings()).join().includes("ikke lagret sikkerhetskopien");
+    const dismiss = async () => {
+      await b.$(".toast.error-toast .ikonknapp").click();
+      await until("varselet er lukket", async () => (await warnings()).length === 0);
+    };
+
+    try {
+      chmodSync(data, 0o500);
+      await casSet(b, 1, "a = 3");
+      await b.keys("Enter");
+      await until("raden er regnet", dirty);
+      await autosave().catch(() => undefined);
+      await until("varselet", warned);
+      assert.deepEqual(copies(), []);
+      assert.equal((await warnings()).length, 1);
+      await dismiss();
+      await autosave().catch(() => undefined);
+      await b.pause(500);
+      assert.equal(await warned(), false, "det samme varselet kom igjen");
+
+      // Kopien virker igjen, og feiler så på nytt.
+      chmodSync(data, 0o700);
+      await autosave();
+      assert.equal(copies().length, 1);
+      chmodSync(data, 0o500);
+      await casSet(b, 1, "b = 4");
+      await b.keys("Enter");
+      await until("raden er regnet", async () => (await casValue(b, 1)) === "b = 4");
+      await autosave().catch(() => undefined);
+      await until("varselet igjen", warned);
+    } finally {
+      // Ellers kan mappa ikke ryddes.
+      chmodSync(data, 0o700);
+    }
   });
 
   it("tilbyr neste kopi etter «Forkast», og rydder dem bort", { timeout: 180_000 }, async () => {

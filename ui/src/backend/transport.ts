@@ -381,7 +381,7 @@ export const onHostFailure = (handler: (reason: unknown) => void) => void (hostF
 
 /** Hendelser fra skallet. I nettleseren kommer de som DOM-hendelsen `setika:<navn>`. */
 export function onHost<T>(
-  event: "close-requested" | "menu" | "open-file",
+  event: "close-requested" | "menu" | "open-file" | "backup-failed",
   handler: (payload: T) => void,
 ) {
   if (!inApp) {

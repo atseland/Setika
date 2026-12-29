@@ -123,6 +123,7 @@
   "engine.rescue.yes": "Yes, the file was saved",
   "engine.rescue.no": "No, download again",
   "web.keep.unavailable": "The browser does not let Setika keep your document while you work. If something happens to the page, it is gone. Save it as a file regularly.",
+  "backup.writeFailed": "Setika cannot save the backup copy of the document (the disk may be full or blocked). If something happens to the app, anything you have not saved is gone. Save the document as a file now.",
   "web.keep.writeFailed": "Setika cannot keep the document in the browser (storage is full or blocked). If something happens to the page, it is gone. Save it as a file now.",
   "web.keep.restoreFailed": "Setika had no room to restore the copy. It is still in the browser. Download it instead.",
   "web.keep.removed": "{n} copies from tabs that crashed were older than one day and have been deleted from the browser.",

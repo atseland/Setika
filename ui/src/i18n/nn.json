@@ -123,6 +123,7 @@
   "engine.rescue.yes": "Ja, fila er lagra",
   "engine.rescue.no": "Nei, last ned på nytt",
   "web.keep.unavailable": "Nettlesaren let ikkje Setika ta vare på dokumentet medan du arbeider. Skjer det noko med sida, er det borte. Lagre det som fil jamleg.",
+  "backup.writeFailed": "Setika får ikkje lagra tryggingskopien av dokumentet (disken kan vere full eller stengd). Skjer det noko med appen, er det du ikkje har lagra, borte. Lagre dokumentet som fil no.",
   "web.keep.writeFailed": "Setika får ikkje ta vare på dokumentet i nettlesaren (lageret er fullt eller stengt). Skjer det noko med sida, er det borte. Lagre det som fil no.",
   "web.keep.restoreFailed": "Setika fekk ikkje plass til å gjenopprette kopien. Han ligg urørt i nettlesaren. Last han ned i staden.",
   "web.keep.removed": "{n} kopiar frå faner som krasja, var eldre enn éin dag og vart sletta frå nettlesaren.",
