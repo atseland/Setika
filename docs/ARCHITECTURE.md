@@ -810,7 +810,8 @@ så lagring, angring og navnebytte følger med.
   `Session` (`setika-api/src/render/trace.rs`) utenfor angreloggen. Det fylles av kallene som flytter noe,
   ikke av tegningen, og lagres bare med «behold i fila».
 - **Konstruksjonsforklaringen** (`protocol.rs`) følger `topological_order`. Hvilket steg grafikkfeltet
-  viser, er visningstilstand; ny inntasting eller et verktøyklikk viser alt igjen.
+  viser, er visningstilstand; ny inntasting eller et verktøyklikk viser alt igjen. Verdien i hvert steg
+  er svaret fra CAS-raden som viser objektet (`names::lines_in_rows`), ikke tallene i Egenskaper.
 - **Dynamisk farge** (`Look::color_rule`) er uttrykk som regnes ut ved tegning, som synlighetsvilkåret
   ikke en avhengighet. `Farge`, `Vis`, `Skjul` og `SettVerdi` endrer objekter og lager ingen nye.
 - **Tekster med verdier** (`setika_geo::text`): `%navn` og `%Funksjon(…)` i teksten gjør objektene

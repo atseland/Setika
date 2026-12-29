@@ -24,7 +24,7 @@ use setika_doc::AnswerForm;
 use setika_expr::{Expr, to_latex, to_text};
 use setika_geo::{Construction, GeoObject, ObjectId, ObjectKind};
 
-use crate::cas::engine::SymbolicCas;
+use crate::cas::engine::{Definitions, SymbolicCas};
 use crate::cas::parts;
 use crate::cas::point_answer::{PointAnswer, Told};
 use crate::cas::points::{self, Found};
@@ -913,6 +913,69 @@ fn is_equation(text: &str) -> bool {
         .is_ok_and(|e| matches!(e, Expr::Equation { .. } | Expr::Relation { .. }))
 }
 
+/// Svaret for `o` slik CAS-radene viser det, uten navnet foran. Viser ingen rad verdien (sidene i en
+/// mangekant), regnes linjen som i en rad. `name` er navnet eleven ser.
+pub(crate) fn lines_in_rows(
+    c: &Construction,
+    cas: &SymbolicCas,
+    rows: &[Arc<CasRowDto>],
+    o: &GeoObject,
+    name: &str,
+) -> Vec<ResultLine> {
+    let named = |lines: &[ResultLine]| -> Vec<ResultLine> {
+        lines.iter().filter_map(|line| without_name(c, o, name, line)).collect()
+    };
+    let id = o.id.0;
+    for row in rows.iter().filter(|r| r.object == Some(id) || r.owns.contains(&id)) {
+        let lines = named(&row.result);
+        if !lines.is_empty() {
+            return lines;
+        }
+        // Raden kan svare uten navnet: `M := Midtpunkt(A, B)` gir `(5/2, 4)`.
+        if row.object == Some(id)
+            && let Some(first) = row.result.first().filter(|l| answers_value(c, o, &l.value.text))
+        {
+            return vec![first.clone()];
+        }
+    }
+    let own = object_line(c, cas, o, false);
+    let lines = named(&own);
+    if lines.is_empty() { own } else { lines }
+}
+
+/// Linjen `navn = verdi`, `navn ≈ verdi`, `navn: likning` eller `f(x) = …` uten navnet.
+fn without_name(
+    c: &Construction,
+    o: &GeoObject,
+    name: &str,
+    line: &ResultLine,
+) -> Option<ResultLine> {
+    let head = match o.kind {
+        ObjectKind::Function => Expr::call(
+            name.to_owned(),
+            function_params(c, o).into_iter().map(Expr::symbol).collect(),
+        ),
+        _ => Expr::symbol(name.to_owned()),
+    };
+    let text = line.value.text.strip_prefix(&to_text(&head))?;
+    let latex = line.value.latex.strip_prefix(&to_latex(&head))?;
+    let (sign, text, latex) = [
+        (ResultSign::Equals, " = ", " = "),
+        (ResultSign::Approx, " ≈ ", r" \approx "),
+        (ResultSign::Gives, " := ", " = "),
+        (ResultSign::Gives, ": ", r"\colon\ "),
+        (ResultSign::Gives, ": ", ": "),
+    ]
+    .into_iter()
+    .find_map(|(sign, t, l)| Some((sign, text.strip_prefix(t)?, latex.strip_prefix(l)?)))?;
+    let mut bare = line.clone();
+    result::set_value(&mut bare, ValueDto { text: text.to_owned(), latex: latex.to_owned() });
+    if bare.sign != ResultSign::Approx {
+        bare.sign = sign;
+    }
+    Some(bare)
+}
+
 /// Linjene for et objekt som står ved siden av svaret: navnet foran verdien, og desimalverdien
 /// under når den eksakte formen ikke er den samme.
 fn object_lines(
@@ -984,7 +1047,7 @@ fn object_line(
         // desimalsvar (D5); de ti sifrene i rommet er for Egenskaper (#8).
         // Har motoren den eksakte lengden, er avrundingen den eksakte lengden avrundet, ikke
         // figurens tall: et linjestykke mellom dårlig betingede punkter kan avvike (K2).
-        let exact = rows::exact_length(c, o, cas);
+        let exact = rows::exact_length(c, o, cas).or_else(|| exact_area(c, o, measured, cas));
         let measured = exact
             .as_ref()
             .and_then(|e| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok())
@@ -1080,6 +1143,13 @@ fn angle_line(c: &Construction, cas: &SymbolicCas, o: &GeoObject) -> Option<Resu
     };
     let sign = if proved { ResultSign::Gives } else { ResultSign::Approx };
     Some(result::line(sign, prefixed(c, o, &value)))
+}
+
+/// Arealet av en mangekant slik `Areal(p)` gir det, når det er eksakt.
+fn exact_area(c: &Construction, o: &GeoObject, figure: f64, cas: &SymbolicCas) -> Option<Expr> {
+    matches!(o.kind, ObjectKind::Polygon | ObjectKind::Polygon3).then_some(())?;
+    let call = Expr::call("Areal", vec![Expr::symbol(o.name.clone())]);
+    rows::exact_measure(c, &call, figure, cas, &Definitions::new())
 }
 
 /// Tallet figuren måler for objektet, med flyttall: lengden av et linjestykke eller en bue,

@@ -42,6 +42,7 @@ pub(crate) use field::{RowNumber, field_number, row_number, write_last_argument}
 pub(crate) use figure_answer::{
     exact_angle, exact_length, measured_angle, name_is_approximate, name_value,
 };
+pub(crate) use figure_exact::exact_measure;
 pub(crate) use give_rows::{
     follow_definitions, give_rows, give_rows_above, give_rows_replacing, shown_definitions,
 };
