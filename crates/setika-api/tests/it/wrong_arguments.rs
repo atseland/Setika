@@ -129,6 +129,75 @@ fn an_undefined_name_where_the_figure_takes_a_fixed_number_is_unknown() {
     }
 }
 
+/// Et objekt som ikke er definert, er et ukjent navn i alle figurene, også i rommet og når figuren
+/// står inne i et mål eller et uttrykk. En plass der et tall kan stå, tilbyr fortsatt en glider
+/// (D364), og navnene et kall gir verdi selv, er ikke ukjente.
+#[test]
+fn an_undefined_point_is_an_unknown_name_in_every_figure() {
+    use SurfaceKind::{Plane, Space};
+    let last = |kind: SurfaceKind, input: &str| {
+        let rows: &[&str] = match kind {
+            Plane => &["A := (0, 0)", "C := (4, 0)", "D := (0, 3)"],
+            Space => &["A := (0, 0, 0)", "C := (4, 0, 0)", "D := (0, 3, 0)"],
+        };
+        let mut session = ten_digits_on(kind);
+        for (i, text) in rows.iter().enumerate() {
+            session.cas_eval(i + 1, text, CasMode::Exact);
+        }
+        let CasResult::Ok { row } = session.cas_eval(4, input, CasMode::Exact) else {
+            panic!("{input}")
+        };
+        serde_json::to_value(&row).unwrap()
+    };
+    for (kind, input) in [
+        (Plane, "Mangekant(A, B, C)"),
+        (Plane, "Areal(Mangekant(A, B, C))"),
+        (Plane, "2*Areal(Mangekant(A, C, B)) + 1"),
+        (Plane, "s := Lengde(Linjestykke(A, B))"),
+        (Plane, "Avstand(A, Linje(B, C))"),
+        (Plane, "Skjæring(Linje(A, B), Linje(C, D))"),
+        (Plane, "g(x) := x*Areal(Mangekant(A, B, C))"),
+        (Space, "Plan(A, B, (1, 1, 1))"),
+        (Space, "p := Plan(B, A, C)"),
+        (Space, "Pyramide(A, B, C, D)"),
+        (Space, "P := Prisme(A, B, C, 2)"),
+        (Space, "Prisme(Mangekant(A, B, C), 2)"),
+        (Space, "Kule(B, 2)"),
+        (Space, "K := Kule(B, r)"),
+        (Space, "Sylinder(A, B, 2)"),
+        (Space, "Kjegle(B, A, 2)"),
+        (Space, "Kube(A, B, C)"),
+        (Space, "Avstand(A, Plan(B, C, D))"),
+        (Space, "Volum(Pyramide(A, B, C, D))"),
+        (Space, "Skjæring(Plan(A, B, C), Linje(A, C))"),
+    ] {
+        let row = last(kind, input);
+        assert_eq!(row["error"]["code"], "unknownName", "{input}: {row}");
+        assert_eq!(row["error"]["params"]["name"], "B", "{input}: {row}");
+    }
+    for (kind, input, name) in [
+        (Space, "Kule(A, r)", "r"),
+        (Space, "Pyramide(A, C, D, h)", "h"),
+        (Space, "Kube(A, a)", "a"),
+        (Plane, "Sirkel(A, r)", "r"),
+    ] {
+        let row = last(kind, input);
+        assert!(row["error"].is_null(), "{input}: {row}");
+        assert_eq!(row["undefinedNames"], serde_json::json!([name]), "{input}: {row}");
+    }
+    for (kind, input) in [
+        (Plane, "Følge(Avstand(D, Linje(A, (k, 1))), k, 1, 3)"),
+        (Plane, "Følge(Areal(RegulærMangekant(A, C, k)), k, 3, 5)"),
+        (Plane, "h(P) := Avstand(P, Linje(A, C))"),
+        (Plane, "Løs(Areal(Mangekant(A, C, (0, h))) = 6; h)"),
+        (Space, "h(P) := Avstand(P, Plan(A, C, D))"),
+        (Space, "Avstand((0, 0, 1), Plan(A, C, D))"),
+    ] {
+        let row = last(kind, input);
+        assert_ne!(row["error"]["code"], "unknownName", "{input}: {row}");
+    }
+}
+
 /// #8 (f): et punkt som ikke er definert, er et ukjent navn; en radius som ikke er definert, kan
 /// bli en glider (D364).
 #[test]

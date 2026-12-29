@@ -69,7 +69,15 @@ pub(super) fn unknown_function(
         Expr::Assign { params, .. } => (expr.assigned_value()?, params.as_deref().unwrap_or(&[])),
         other => (other, &[][..]),
     };
-    let Expr::Call { name, args } = call else { return nested_unknown(call, params, &unknown) };
+    // `Areal(Mangekant(A, B, C))`: objektene i en figur inne i raden, som når figuren står alene.
+    let figure = |name: &str, args: &[Expr], bound: &[String]| {
+        unknown_object(name, args, c)
+            .iter()
+            .filter(|(n, fixed)| !fixed && !bound.contains(n))
+            .find_map(|(n, _)| unknown(n))
+    };
+    let nested = || nested_unknown(call, params, &unknown, &figure);
+    let Expr::Call { name, args } = call else { return nested() };
     if !takes_function(name, args.len()) {
         // `SettVerdi(a, 3)` med `a := 1` i CAS: `a` blir en glider først når raden vises (E138 (b)).
         let action = commands::named(name).any(|r| r.owner() == commands::Owner::Action);
@@ -92,13 +100,13 @@ pub(super) fn unknown_function(
                 true => not_a_number(n),
                 false => unknown(n).or_else(|| hidden(n)),
             })
-            .or_else(|| nested_unknown(call, params, &unknown));
+            .or_else(nested);
     }
     // Funksjonens egne variabler (`g(f) := Maks(f)`, `g(x) := Maks(x)`) er ikke ukjente.
     if matches!(args.first(), Some(Expr::Symbol(a)) if params.contains(a)) {
-        return nested_unknown(call, params, &unknown);
+        return nested();
     }
-    unknown_argument(args, &unknown).or_else(|| nested_unknown(call, params, &unknown))
+    unknown_argument(args, &unknown).or_else(nested)
 }
 
 /// Tar kommandoen en funksjon som første argument? Også `Deriver(a)`, `Integral(a)` og `Grense(a)`:
@@ -129,28 +137,56 @@ fn unknown_argument(
 }
 
 /// Den samme regelen for et kall inne i et uttrykk: `Maks(f) + 1`, `2 Maks(f)` og
-/// `g(x) := Maks(f) + x` gir «Ukjent navn» som `Maks(f)` alene (#165). Funksjonens egne variabler
-/// (`g(f) := Maks(f)`) er ikke ukjente.
+/// `g(x) := Maks(f) + x` gir «Ukjent navn» som `Maks(f)` alene (#165), og figurene (`figure`) det
+/// samme. Funksjonens egne variabler (`g(f) := Maks(f)`) er ikke ukjente (`bound`).
 fn nested_unknown(
     expr: &Expr,
-    params: &[String],
+    bound: &[String],
     unknown: &impl Fn(&String) -> Option<Message>,
+    figure: &impl Fn(&str, &[Expr], &[String]) -> Option<Message>,
 ) -> Option<Message> {
+    let mut bound = bound.to_vec();
+    bound.extend(own_variables(expr));
     expr.children().into_iter().find_map(|child| {
-        if let Expr::Call { name, args } = child
-            && takes_function(name, args.len())
-            && !matches!(args.first(), Some(Expr::Symbol(a)) if params.contains(a))
-            && let Some(message) = unknown_argument(args, unknown)
-        {
-            return Some(message);
+        if let Expr::Call { name, args } = child {
+            let message = if !takes_function(name, args.len()) {
+                figure(name, args, &bound)
+            } else if !matches!(args.first(), Some(Expr::Symbol(a)) if bound.contains(a)) {
+                unknown_argument(args, unknown)
+            } else {
+                None
+            };
+            if message.is_some() {
+                return message;
+            }
         }
-        nested_unknown(child, params, unknown)
+        nested_unknown(child, &bound, unknown, figure)
     })
+}
+
+/// Navnene et kall gir verdi selv: `k` i `Følge(Avstand(A, Linje(B, k)), k, 1, 3)`, `r` i
+/// `Løs(…; r)` og `B` i `Bytt(…; B = (1, 2))`. I en figur og et mål er et nakent navn et objekt.
+fn own_variables(expr: &Expr) -> Vec<String> {
+    use commands::Owner;
+    let Expr::Call { name, args } = expr else { return Vec::new() };
+    let objects = commands::named(name).any(|r| {
+        matches!(r.owner(), Owner::Construction | Owner::Space | Owner::Measure | Owner::Vector)
+    });
+    let variable = |arg: &Expr| match arg {
+        Expr::Symbol(n) => Some(n.clone()),
+        Expr::Equation { lhs, .. } => match lhs.as_ref() {
+            Expr::Symbol(n) => Some(n.clone()),
+            _ => None,
+        },
+        _ => None,
+    };
+    if objects { Vec::new() } else { args.iter().filter_map(variable).collect() }
 }
 
 /// `Linje(A, B)`, `SkjæringYAkse(ln)`: konstruksjonskommandoene tar objekter, så et nakent navn på
 /// en plass der alle variantene av kommandoen tar et objekt, må være definert. Uten navnet sto
-/// raden som et ekko med = (E138 (f), E141). Det samme gjelder navnene i en plass der figuren bare
+/// raden som et ekko med = (E138 (f), E141), eller med «Forventet et uttrykk, ikke et punkt» i
+/// rommet ([`space_command`]). Det samme gjelder navnene i en plass der figuren bare
 /// tar et fast tall (antallet i `RegulærMangekant(A, B, n + 1)`, nummeret i
 /// `GrafSkjæring(f, g, k)`): en glider kan ikke styre den, så navnet gir «Ukjent navn», ikke et
 /// ekko eller en tom figurrad (#48). En plass der en variant tar et uttrykk (radien i
@@ -168,6 +204,18 @@ fn unknown_object(name: &str, args: &[Expr], c: &Construction) -> Vec<(String, b
             _ => None,
         })
         .collect();
+    if variants.is_empty()
+        && let Some(space) = space_command(name, args.len())
+    {
+        let numbers = number_places(space, args, c);
+        let objects = args.iter().enumerate().filter(|(i, _)| !numbers.contains(i));
+        return objects
+            .filter_map(|(_, arg)| match arg {
+                Expr::Symbol(name) => Some((name.clone(), false)),
+                _ => None,
+            })
+            .collect();
+    }
     let only_constructions = !variants.is_empty()
         && commands::named(name).all(|r| !matches!(r.op, commands::Op::Cas(_)));
     // En handling virker på objekter: `Vis(A, B)` og `Skjul(A)` på alle plassene, `Farge(A, …)`
@@ -225,6 +273,16 @@ fn unknown_object(name: &str, args: &[Expr], c: &Construction) -> Vec<(String, b
         }
     }
     names
+}
+
+/// Romkommandoen med navnet som tar så mange objekter og tall (`Plan`, `Kule`, `Pyramide`).
+/// `Vektor` og `Punkt` tar uttrykk, og navnene i dem er vanlige ukjente.
+fn space_command(name: &str, len: usize) -> Option<commands::Op> {
+    use commands::{Op, SpaceOp as S};
+    commands::named(name)
+        .filter(|r| r.arity.accepts(len))
+        .map(|r| r.op)
+        .find(|op| matches!(op, Op::Space(space) if !matches!(space, S::Vector | S::Point)))
 }
 
 /// D364: et udefinert tall i en konstruksjon tilbyr «Lag glider», som en funksjon (D31). Navnene
