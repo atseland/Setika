@@ -2,7 +2,7 @@
 
 use num_bigint::BigInt;
 use num_rational::BigRational;
-use num_traits::{One, Signed, Zero};
+use num_traits::{One, Signed, ToPrimitive, Zero};
 use setika_expr::msg;
 use setika_expr::{Constant, Expr, RelOp, UnaryOp, parse};
 
@@ -168,6 +168,9 @@ fn infinite_geometric(first: &Node, ratio: &Node) -> Result<Expr> {
     }
 }
 
+/// Flest ledd en geometrisk sum med ukjent kvotient skrives ut med, som i `Sum`.
+const WRITTEN_TERMS: i64 = 100;
+
 fn sequence(helper: Helper, args: &[Expr]) -> Result<Expr> {
     let [first, step, n] = args else { return invalid(msg!("cas.argumentCount")) };
     let (first, step) = (number(first)?, number(step)?);
@@ -198,6 +201,15 @@ fn sequence(helper: Helper, args: &[Expr]) -> Result<Expr> {
             let one = node::sub(step.clone(), node::n(1));
             if simplify::is_zero(&one) {
                 return exact(&node::mul(vec![first, n]));
+            }
+            // Med et kjent antall ledd er summen et polynom i kvotienten, og gjelder for alle
+            // verdier: formelen under gjelder ikke når kvotienten er 1.
+            if step.has_symbols()
+                && let Some(terms) = n.as_num().and_then(|r| r.numer().to_i64())
+                && terms <= WRITTEN_TERMS
+            {
+                let term = |i| node::mul(vec![first.clone(), node::pow(step.clone(), node::n(i))]);
+                return exact(&node::add((0..terms).map(term).collect()));
             }
             let top = node::mul(vec![first, node::sub(node::pow(step.clone(), n), node::n(1))]);
             let value = exact(&node::div(top, one.clone()))?;

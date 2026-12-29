@@ -2,7 +2,7 @@
 //! `Når`, definisjoner), med reglene for betingelser som er blitt tallutsagn.
 
 use setika_expr::msg;
-use setika_expr::{BinaryOp, EmptyEnv, Expr, Piece, eval_f64};
+use setika_expr::{BinaryOp, EmptyEnv, Expr, Piece, RelOp, eval_f64};
 
 use crate::angle;
 use crate::condition::{self, ALL};
@@ -38,27 +38,27 @@ pub(crate) fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result
             let mut outside = None;
             let mut empty = false;
             for e in v {
-                let mapped = match excluded(e, f) {
-                    true => None,
-                    false => match go(e)? {
+                let broken = broken(e, f);
+                let mapped = match broken.is_empty() {
+                    false => None,
+                    true => match go(e)? {
                         Expr::List(items) if is_when(e) && items.is_empty() => {
                             empty = true;
                             None
                         }
-                        mapped => (!never(&mapped)).then_some(mapped),
+                        mapped => Some(mapped),
                     },
                 };
                 match mapped {
                     Some(mapped) => out.push(mapped),
-                    None if outside.is_none() => outside = false_unequal(e, f),
-                    None => {}
+                    None => {
+                        let unequal = |c: &Expr| matches!(c, Expr::Relation { op: RelOp::Ne, .. });
+                        outside = outside.or_else(|| broken.into_iter().find(unequal));
+                    }
                 }
             }
             if let (true, false, Some(condition)) = (out.is_empty(), empty, outside) {
-                return error::invalid(msg!(
-                    "cas.formulaNotValid",
-                    condition = condition::condition_text(&condition, false)
-                ));
+                return outside_formula(&condition);
             }
             Expr::List(out)
         }
@@ -79,7 +79,11 @@ pub(crate) fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result
         },
         Expr::Text(_) => expr.clone(),
         Expr::Call { name, .. } if name == ALL => expr.clone(),
+        // Et svar med et usant tallvilkår (`1/(1 - x) når |x| < 1` med x = 3) er ikke et svar.
         Expr::Call { name, args } if name == condition::WHEN => {
+            if let Some(condition) = broken(expr, f).first() {
+                return outside_formula(condition);
+            }
             let mut out = Vec::with_capacity(args.len());
             for (i, a) in args.iter().enumerate() {
                 match a {
@@ -162,50 +166,68 @@ fn written_line(name: &str, args: &[Expr]) -> bool {
         && args.iter().any(|a| !a.free_symbols().is_empty())
 }
 
-/// `Når(verdi, betingelser)` der en betingelse er et tallutsagn som ikke stemmer, som
-/// `x = 2i når −16 ≥ 0` etter `Bytt(…; k = 0)` (L2-C-6). Avgjort eksakt: flyttall ville slettet
-/// grenen i `a ≠ 10^12` med `a = 10^12 + 1`.
-fn never(e: &Expr) -> bool {
-    let Expr::Call { name, args } = e else { return false };
-    name == condition::WHEN && args.iter().skip(1).any(|c| decide(c) == Some(false))
-}
-
-/// `Når(verdi, betingelser)` der en av betingelsene blir et usant tallutsagn med `f`. Verdien
-/// regnes ikke ut. Lar en betingelse seg ikke regne ut, avgjør resten som før.
-fn excluded(e: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> bool {
-    let Expr::Call { args, .. } = e else { return false };
-    is_when(e) && args.iter().skip(1).any(|c| {
-        !matches!(c, Expr::Call { name, .. } if name == angle::DEGREES || name == angle::INTEGER)
-            && map_parts(c, f).is_ok_and(|c| decide(&c) == Some(false))
-    })
-}
-
-/// Det første `≠`-vilkåret i grenen `Når(verdi, betingelser)` som blir usant med `f`, slik det
-/// står skrevet (`k ≠ 0`).
-fn false_unequal(e: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Option<Expr> {
+/// Betingelsene i grenen `Når(verdi, betingelser)` som er usanne tallutsagn med `f`, slik de står
+/// skrevet (`k ≠ 0`). Verdien regnes ikke ut. Lar en betingelse seg ikke regne ut, avgjør resten.
+fn broken(e: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Vec<Expr> {
     fn parts<'a>(c: &'a Expr, out: &mut Vec<&'a Expr>) {
         match c {
             Expr::Binary { op: BinaryOp::And, lhs, rhs } => {
                 parts(lhs, out);
                 parts(rhs, out);
             }
+            Expr::Call { name, .. } if name == angle::DEGREES || name == angle::INTEGER => {}
             other => out.push(other),
         }
     }
-    let Expr::Call { args, .. } = e else { return None };
+    let Expr::Call { args, .. } = e else { return Vec::new() };
     if !is_when(e) {
-        return None;
+        return Vec::new();
     }
     let mut all = Vec::new();
     for c in args.iter().skip(1) {
         parts(c, &mut all);
     }
     all.into_iter()
-        .find(|c| {
-            matches!(c, Expr::Relation { op: setika_expr::RelOp::Ne, .. })
-                && map_parts(c, f).is_ok_and(|c| decide(&c) == Some(false))
-        })
+        .filter(|c| map_parts(c, f).is_ok_and(|c| decide(&c) == Some(false)))
         .cloned()
+        .collect()
+}
+
+/// Verdien ligger utenfor det svaret gjelder for.
+fn outside_formula(condition: &Expr) -> Result<Expr> {
+    error::invalid(msg!(
+        "cas.formulaNotValid",
+        condition = condition::condition_text(condition, false)
+    ))
+}
+
+/// `expr` uten vilkårene i `Når(verdi, vilkår …)`, ytterst eller i et regneuttrykk, og vilkårene
+/// for seg. Slik regner en kommando på verdien av et svar med vilkår (`Rekke(x^k; k, 0, ∞)`), og
+/// [`with_conditions`] setter dem på svaret. Merkene for grader og heltallsparametre er ikke
+/// vilkår, og et uttrykk med dem står urørt.
+pub fn split_conditions(expr: &Expr) -> (Expr, Vec<Expr>) {
+    let mut conditions = Vec::new();
+    let marker = |c: &Expr| matches!(c, Expr::Call { name, .. } if name == angle::DEGREES || name == angle::INTEGER);
+    match without_when(expr, &mut conditions) {
+        Ok(value) if !conditions.iter().any(marker) => (value, conditions),
+        _ => (expr.clone(), Vec::new()),
+    }
+}
+
+/// `value` med vilkårene det gjelder for.
+pub fn with_conditions(value: Expr, conditions: Vec<Expr>) -> Expr {
+    if conditions.is_empty() {
+        return value;
+    }
+    let (value, mut all) = split_conditions(&value);
+    all.extend(conditions);
+    let mut args = vec![value];
+    for c in all {
+        if !args[1..].contains(&c) {
+            args.push(c);
+        }
+    }
+    Expr::call(condition::WHEN, args)
 }
 
 fn is_when(e: &Expr) -> bool {
