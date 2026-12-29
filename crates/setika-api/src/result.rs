@@ -235,17 +235,18 @@ pub(crate) fn approximation(read: &Expr, degrees: bool) -> Option<ValueDto> {
         value => {
             let radians = if degrees { angles::radian_form(value) } else { value.clone() };
             if let Some(v) = eval_f64(&radians, &EmptyEnv).ok().filter(|v| v.is_finite()) {
-                // Motoren vet når flyttallene har mistet sifre (`(1 + 10^-12)^(10^12)`, L2-G-2):
-                // da gir den en bedre verdi eller ingen, og et galt tall vises ikke.
+                // Motoren vet når flyttallene har mistet sifre (`(1 + 10^-12)^(10^12)`, L2-G-2),
+                // når verdien er for liten eller stor for dem (`0.5^2000`), og når perioden er borte
+                // (`sin(10^30)`): da gir den en bedre verdi eller ingen, og et galt tall vises ikke.
                 return match &engine::decimal_of(degrees, value) {
-                    Err(setika_cas::CasError::Unsupported(m))
-                        if m.code == setika_expr::msg!("cas.unreliableDecimal").code =>
-                    {
-                        None
-                    }
+                    Err(setika_cas::CasError::Unsupported(_)) => None,
                     Ok(Expr::Number(n)) => Some(Value::Number(n.to_f64()).dto()),
                     Ok(Expr::Unary { op: UnaryOp::Neg, expr }) if let Expr::Number(n) = &**expr => {
                         Some(Value::Number(-n.to_f64()).dto())
+                    }
+                    // `8.71*10^-603` er 0 som flyttall.
+                    Ok(decimal) if v == 0.0 || v.abs() < f64::MIN_POSITIVE => {
+                        Some(shown(&rounded_expr(decimal)))
                     }
                     _ => Some(Value::Number(v).dto()),
                 };

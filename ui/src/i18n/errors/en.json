@@ -300,6 +300,7 @@
   "error.cas.matrixColumnsMismatch": "The dimensions do not match: the matrix and the right-hand side need the same number of columns ({a} and {b}).",
   "error.cas.ode.unknownForm": "In the equation the unknown is written “{y}” or “{y}({x})”. If you mean a product, write “{y}*(…)”.",
   "error.cas.noSolutionInInterval": "No solution found in the interval [{a}, {b}] (numerical search – this does not prove that there are none).",
+  "error.cas.noPointsFound": "No such points were found, but it has not been shown that there are none. Check with the graph.",
   "error.cas.noSolutionTryInterval": "No solution found in the interval [{a}, {b}] (numerical search – this does not prove that there are none). Try an interval: Solve(equation, a <= x <= b).",
   "error.cas.taylorUnsupported": "Taylor polynomials are not supported for “{name}”.",
   "error.cas.taylorOrder": "Taylor polynomials can have order at most {max}.",

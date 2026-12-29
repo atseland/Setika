@@ -578,8 +578,6 @@ const MUST_REFUSE: &[&str] = &[
     "Integral(e^(ln(x)); -1, 0)",
     "Tangent(-1, ln(x))",
     "Numerisk(1 - cos(10^(-9)))",
-    "Numerisk(10^400)",
-    "Numerisk(1/10^400)",
     // Matriser, rekker, Taylor og intervaller.
     "Invers([[1, 2], [2, 4]])",
     "Invers([[1, 2, 3], [4, 5, 6]])",

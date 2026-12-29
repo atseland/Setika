@@ -541,9 +541,9 @@ fn unfold(expr: &Expr, lookup: &dyn Lookup, variables: usize, bound: &Names, dep
 /// `f(x) := Hvis(vilkår, a, b)` som den delte forskriften `a, vilkår; b, motsatt vilkår`, og
 /// `Hvis(vilkår, a)` som `a, vilkår` (E42). Da går den samme veien gjennom kommandoene som en
 /// forskrift skrevet med semikolon. Bare når forskriften er ett `Hvis`-kall og hvert vilkår er
-/// ulikheter om parameteren alene; ellers står den som den er. Flere vilkår
-/// (`Hvis(0 <= x <= 1, x, 1 < x <= 2, 2 - x)`, #165) blir biter bare uten `ellers` og når
-/// mengdene ikke overlapper, som med semikolon; der gjelder ellers det første vilkåret som er sant.
+/// ulikheter om parameteren alene; ellers står den som den er. Med flere vilkår
+/// (`Hvis(x < 2, a, x < 4, b, c)`) gjelder det første som er sant, så hver bit får det vilkåret
+/// sitt har igjen etter dem foran (`2 <= x < 4`), og `ellers` får resten. Da må grensene være tall.
 pub fn if_pieces(params: &[String], pieces: &[Piece]) -> Vec<Piece> {
     match (params, pieces) {
         ([param], [Piece { value, condition: None }]) => {
@@ -554,7 +554,7 @@ pub fn if_pieces(params: &[String], pieces: &[Piece]) -> Vec<Piece> {
 }
 
 fn split_if(param: &str, value: &Expr) -> Option<Vec<Piece>> {
-    use setika_expr::domain::{self, Bound, Bounds};
+    use setika_expr::domain::{self, Bounds};
     let Expr::Call { name, args } = value else { return None };
     if name != "If" || args.len() < 2 {
         return None;
@@ -566,31 +566,95 @@ fn split_if(param: &str, value: &Expr) -> Option<Vec<Piece>> {
         }
         domain::bounds(c, param).ok()
     };
-    // En bit med et tomt intervall (`2 <= x <= 1`, `1 < x <= 1`) er ikke en del av funksjonen,
-    // men endepunktene ville bli tatt med som verdier. Ett punkt (`1 <= x <= 1`) er ikke tomt.
-    let nonempty = |b: &Bounds| b.overlaps(b, &EmptyEnv) == Some(true);
-    if let [condition, then, otherwise] = args.as_slice() {
-        let b = read(condition).filter(nonempty)?;
+    if let [condition, then, otherwise] = args.as_slice()
+        && !is_if(otherwise)
+    {
         // Det motsatte vilkåret: én ulikhet, eller to biter utenfor et intervall.
-        let flipped = |b: &Bound| Bound { value: b.value.clone(), closed: !b.closed };
-        let below = b.lower.as_ref().map(|l| Bounds { lower: None, upper: Some(flipped(l)) });
-        let above = b.upper.as_ref().map(|u| Bounds { lower: Some(flipped(u)), upper: None });
+        let b = read(condition).filter(nonempty)?;
         let mut out = vec![Piece::new(then.clone(), Some(condition.clone()))];
-        for rest in below.into_iter().chain(above) {
+        for rest in outside(&b) {
             out.push(Piece::new(otherwise.clone(), Some(rest.to_expr(param)?)));
         }
         return Some(out);
     }
-    let pairs = args.as_chunks::<2>();
-    let ([], pairs) = (pairs.1, pairs.0) else { return None };
-    let bounds: Vec<Bounds> =
-        pairs.iter().map(|[c, _]| read(c).filter(nonempty)).collect::<Option<_>>()?;
-    for (j, later) in bounds.iter().enumerate() {
-        if bounds[..j].iter().any(|earlier| earlier.overlaps(later, &EmptyEnv) != Some(false)) {
-            return None;
+    // Et `Hvis` som `ellers` er flere vilkår til i samme rekke.
+    let (mut pairs, mut otherwise) = (Vec::new(), None);
+    let mut args = args.as_slice();
+    loop {
+        let (chunks, last) = args.as_chunks::<2>();
+        pairs.extend(chunks);
+        match last {
+            [Expr::Call { args: inner, .. }] if is_if(&last[0]) => args = inner,
+            [value] => {
+                otherwise = Some(value);
+                break;
+            }
+            _ => break,
         }
     }
-    Some(pairs.iter().map(|[c, v]| Piece::new(v.clone(), Some(c.clone()))).collect())
+    let mut left = vec![Bounds::default()];
+    let mut out = Vec::new();
+    for [condition, value] in pairs {
+        let b = read(condition).filter(nonempty)?;
+        let mut rest = Vec::new();
+        for free in left {
+            let own = meet(&free, &b)?;
+            if nonempty(&own) {
+                let written = if own == b { condition.clone() } else { own.to_expr(param)? };
+                out.push(Piece::new(value.clone(), Some(written)));
+            }
+            for side in outside(&b) {
+                rest.extend(Some(meet(&free, &side)?).filter(nonempty));
+            }
+        }
+        left = rest;
+    }
+    if let Some(value) = otherwise {
+        for free in left {
+            out.push(Piece::new(value.clone(), Some(free.to_expr(param)?)));
+        }
+    }
+    Some(out)
+}
+
+fn is_if(e: &Expr) -> bool {
+    matches!(e, Expr::Call { name, args } if name == "If" && args.len() >= 2)
+}
+
+/// En bit med et tomt intervall (`2 <= x <= 1`, `1 < x <= 1`) er ikke en del av funksjonen, men
+/// endepunktene ville bli tatt med som verdier. Ett punkt (`1 <= x <= 1`) er ikke tomt. Usant også
+/// når en grense ikke er et tall.
+fn nonempty(b: &setika_expr::domain::Bounds) -> bool {
+    b.overlaps(b, &EmptyEnv) == Some(true)
+}
+
+/// Det som ligger under og over intervallet.
+fn outside(b: &setika_expr::domain::Bounds) -> impl Iterator<Item = setika_expr::domain::Bounds> {
+    use setika_expr::domain::{Bound, Bounds};
+    let flipped = |b: &Bound| Some(Bound { value: b.value.clone(), closed: !b.closed });
+    let below = b.lower.as_ref().map(|l| Bounds { lower: None, upper: flipped(l) });
+    let above = b.upper.as_ref().map(|u| Bounds { lower: flipped(u), upper: None });
+    below.into_iter().chain(above)
+}
+
+/// Snittet av to intervaller, også når det er tomt. `None` når en grense ikke er et tall.
+fn meet(
+    a: &setika_expr::domain::Bounds,
+    b: &setika_expr::domain::Bounds,
+) -> Option<setika_expr::domain::Bounds> {
+    use setika_expr::domain::{Bound, Bounds};
+    let tightest = |a: &Option<Bound>, b: &Option<Bound>, sign: f64| {
+        let (Some(p), Some(q)) = (a, b) else { return Some(a.clone().or_else(|| b.clone())) };
+        let value = |b: &Bound| eval_f64(&b.value, &EmptyEnv).ok().filter(|v| !v.is_nan());
+        let order = (sign * value(p)?).total_cmp(&(sign * value(q)?));
+        // Like grenser: den åpne er strengest.
+        let first = order.is_gt() || order.is_eq() && !p.closed;
+        Some(Some(if first { p } else { q }.clone()))
+    };
+    Some(Bounds {
+        lower: tightest(&a.lower, &b.lower, 1.0)?,
+        upper: tightest(&a.upper, &b.upper, -1.0)?,
+    })
 }
 
 #[cfg(test)]

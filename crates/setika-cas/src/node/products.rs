@@ -25,6 +25,37 @@ pub(crate) fn mul(factors: Vec<Node>) -> Node {
     mul_depth(factors, 0)
 }
 
+/// `lg(8)/lg(2)` er 3: `lg` av to potenser av samme tall går opp i hverandre når eksponentene er
+/// motsatte. `ln` skrives alltid som `k·ln(q)` og trenger det ikke; `lg(8)` alene står.
+fn cancel_lg(bases: &mut BTreeMap<Node, Vec<Node>>, coeff: &mut BigRational) {
+    let power = |n: &Node| -> Option<(BigRational, i64)> {
+        let Node::Func(name, args) = n else { return None };
+        let [Node::Num(p)] = args.as_slice() else { return None };
+        if name != "lg" || !p.is_positive() || p.is_one() {
+            return None;
+        }
+        let (q, k) = arith::perfect_power(p).unwrap_or_else(|| (p.clone(), 1));
+        Some(if q < BigRational::one() { (q.recip(), -k) } else { (q, k) })
+    };
+    let whole = |x: &[Node]| match x {
+        [only] => only.as_num().filter(|r| r.is_integer())?.to_integer().to_i32(),
+        _ => None,
+    };
+    let mut logs: Vec<(Node, BigRational, i64, i32)> = Vec::new();
+    for (node, x) in bases.iter() {
+        if let (Some((q, k)), Some(e)) = (power(node), whole(x)) {
+            logs.push((node.clone(), q, k, e));
+        }
+    }
+    while let Some((node, q, k, e)) = logs.pop() {
+        let Some(at) = logs.iter().position(|(_, p, _, f)| *p == q && *f == -e) else { continue };
+        let (other, _, j, _) = logs.swap_remove(at);
+        *coeff *= BigRational::new(k.into(), j.into()).pow(e);
+        bases.remove(&node);
+        bases.remove(&other);
+    }
+}
+
 pub(super) fn mul_depth(factors: Vec<Node>, depth: u8) -> Node {
     let mut coeff = BigRational::one();
     let mut bases: BTreeMap<Node, Vec<Node>> = BTreeMap::new();
@@ -63,6 +94,7 @@ pub(super) fn mul_depth(factors: Vec<Node>, depth: u8) -> Node {
         // Fortegnet er ukjent: behold produktet slik det er.
         bases.entry(Node::Const(Cn::Inf)).or_default().push(n(1));
     }
+    cancel_lg(&mut bases, &mut coeff);
     let mut out: Vec<Node> = Vec::new();
     // Tallrøtter med samme rotindeks slås sammen: √2·√3 = √6.
     let mut radicals: BTreeMap<u32, Vec<(BigInt, BigInt)>> = BTreeMap::new();

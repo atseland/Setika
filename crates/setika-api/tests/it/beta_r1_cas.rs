@@ -54,6 +54,16 @@ fn the_decimal_line_keeps_its_digits() {
     );
     let numeric = lines(&[("(1 + 10^-15)^(10^15)", CasMode::Numeric)], false);
     assert_eq!(numeric, ["approx 2.718281828"]);
+    // Perioden er borte i flyttall, og `0.5^2000` er ikke 0.
+    assert_eq!(exact(&["sin(10^30)"]), ["equals sin(1*10^30)"]);
+    assert_eq!(exact(&["(1/2)^2000"]).last().unwrap(), "approx 8.709809816*10^-603");
+    // Hele tall over 2^53 er utenfor flyttallene, ikke utenfor definisjonsmengden.
+    assert_eq!(exact(&["gcd(10^18, 6)"]), ["equals 2"]);
+    // Tallene i en matrise rundes som i en liste.
+    assert_eq!(
+        exact(&["Invers([[0.5, 1.5], [2, 3]])"]),
+        ["approx [[-2, 1], [1.333333333, -0.3333333333]]"]
+    );
     let numeric = lines(&[("(sin(π + 10^-16) - sin(π))/10^-16", CasMode::Numeric)], false);
     assert_eq!(numeric, ["ERR cas.unreliableDecimal"]);
 }

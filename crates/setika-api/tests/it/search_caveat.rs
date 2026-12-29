@@ -41,9 +41,35 @@ fn exact_points_in_a_domain_have_no_search_note() {
     assert_eq!(note(&mut s, "Nullpunkt(q)"), Some("cas.searchedPoints".to_string()));
     note(&mut s, "g(x) := sin(x) + x^2/50, -10 <= x <= 10");
     assert_eq!(note(&mut s, "Ekstremalpunkt(g)"), Some("cas.searchedPoints".to_string()));
-    // Fant søket ingen punkter, er ingenting bekreftet eksakt, og merknaden står.
+    // Også «ingen punkter» kan være vist: `cos(x) + 2` er aldri 0.
     note(&mut s, "m(x) := sin(x) + 2x, 0 <= x <= 10");
-    assert_eq!(note(&mut s, "Ekstremalpunkt(m)"), Some("cas.searchedPoints".to_string()));
+    assert_eq!(note(&mut s, "Ekstremalpunkt(m)"), None);
+}
+
+/// D18: et søk uten treff er en feil, ikke `{}`. Uten et vist svar står det ikke at punktet mangler.
+#[test]
+fn an_empty_search_for_points_is_an_error() {
+    let shown = |s: &mut Session, line: &str| {
+        let row = crate::common::put(s, line);
+        match crate::common::code(&row) {
+            Some(code) => format!("ERR {code}"),
+            None => crate::common::answer(&row),
+        }
+    };
+    let mut s = Session::new();
+    crate::common::put(&mut s, "f(x) := x^3 + e^x, -1 <= x <= 1");
+    for (line, answer) in [
+        ("Ekstremalpunkt(f)", "ERR cas.noPointsFound"),
+        ("Ekstremalpunkt(x^3 + e^x)", "ERR cas.noPointsFound"),
+        ("Toppunkt(e^x + x^2)", "ERR cas.noPointsFound"),
+        // Vist: `1/cos(x)^2` og `e^x + 2` er aldri 0.
+        ("Ekstremalpunkt(tan(x))", "{}"),
+        ("Vendepunkt(e^x + x^2)", "{}"),
+        // Knekken er et punkt også når likningen ikke lar seg løse.
+        ("Bunnpunkt(0.3e^(x^4 - 2x^2) + 3abs(0.5x))", "{(0, 0.3)}"),
+    ] {
+        assert_eq!(shown(&mut s, line), answer, "{line}");
+    }
 }
 
 /// U1: `Skjæring` lager punktene i grafikken. Løser ikke motoren systemet uten søket, er lista

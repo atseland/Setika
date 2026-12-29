@@ -812,10 +812,25 @@ fn numeric_limit_from(f: &Node, x: &str, a: &Node, side: Option<f64>) -> Result<
     if value.is_infinite() {
         return Ok(if value > 0.0 { node::inf() } else { node::neg(node::inf()) });
     }
+    if value == 0.0 && sides.iter().any(|s| lost_in_rounding(f, x, at, *s)) {
+        return unsupported(msg!("cas.unreliableDecimal"));
+    }
     let rounded = decimal::round_significant(value, 6) + 0.0;
     let rational = num_rational::BigRational::from_float(rounded).ok_or(CasError::NoLimit)?;
     crate::budget::mark_approximated();
     Ok(node::num(rational))
+}
+
+/// Er verdiene nær punktet bare avrundingsrester, fordi leddene slukker hverandre ut? Da er en
+/// grense lik 0 et tegn på at sifrene er borte, ikke på at funksjonen går mot 0 (#228).
+fn lost_in_rounding(f: &Node, x: &str, at: f64, side: f64) -> bool {
+    [4, 6, 8].into_iter().any(|k| {
+        let scale = 10f64.powi(k);
+        let t = if at.is_infinite() { at.signum() * scale } else { at + side / scale };
+        num_rational::BigRational::from_float(t).is_some_and(|t| {
+            matches!(numeric::reliable(&f.subs(x, &node::num(t))), numeric::Value::Cancelled(_))
+        })
+    })
 }
 
 /// Kan funksjonsverdien i punktet brukes som svar?
@@ -992,8 +1007,17 @@ pub(crate) fn limit_from(f: &Node, x: &str, a: &Node, above: bool) -> Result<(No
     {
         return Ok((simplify(&v)?, true));
     }
-    if !jumps && let Some(Some(v)) = pole_side(&f, x, a, above) {
-        return Ok((v, true));
+    if !jumps {
+        let reduced = match zero_to_zero(&f, x, a) {
+            true => None,
+            false => match lhopital(&f, x, a)? {
+                Quotient::Value(v) => return Ok((v, true)),
+                Quotient::Pole(g) => Some(g),
+            },
+        };
+        if let Some(Some(v)) = pole_side(reduced.as_ref().unwrap_or(&f), x, a, above) {
+            return Ok((v, true));
+        }
     }
     if let Some(v) = through_logarithm(&f, x, a, Some(above))? {
         return Ok((v, true));
@@ -1114,8 +1138,16 @@ fn settle(n: &Node, x: &str, a: &Node, scale: f64, zeros: &mut Vec<f64>) -> Opti
 }
 
 /// `sqrt(P) + R` skrevet med konjugatsetningen som `(P − R²)/(sqrt(P) − R)`, når ett ledd er en
-/// kvadratrot som avhenger av `x` (`sqrt(x² + x) − x`, L2-C-9).
+/// kvadratrot som avhenger av `x` (`sqrt(x² + x) − x`, L2-C-9), også som faktor
+/// (`x·(sqrt(x² + 1) − x)`).
 fn conjugate(f: &Node, x: &str) -> Option<Node> {
+    if let Node::Mul(factors) = f {
+        let (at, sum) =
+            factors.iter().enumerate().find_map(|(i, g)| Some((i, conjugate(g, x)?)))?;
+        let mut factors = factors.clone();
+        factors[at] = sum;
+        return Some(node::mul(factors));
+    }
     let Node::Add(terms) = f else { return None };
     let is_root = |n: &Node| {
         matches!(n, Node::Pow(_, e) if e.as_num().is_some_and(|r| *r == num_rational::BigRational::new(1.into(), 2.into())))
@@ -1210,6 +1242,9 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
     // Funksjoner med sprang kan ikke bare settes inn i.
     let jumps = numeric::has_steps(&f) || f.any(&|n| matches!(n, Node::Func(m, _) if m == "acot"));
     if jumps || zero_to_zero(&f, x, a) {
+        if !jumps && let Some(v) = through_logarithm(&f, x, a, None)? {
+            return Ok((v, true));
+        }
         return numeric_limit(&f, x, a).map(|v| (v, false));
     }
     let direct = f.subs(x, a);
@@ -1219,27 +1254,10 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
     {
         return Ok((direct, true));
     }
-    // L'Hôpital på brøker av formen 0/0.
-    let (rat, gens) = mpoly::rational_form(&f, false)?;
-    let mut top = rat.n.to_node(&gens);
-    let mut bottom = rat.d.to_node(&gens);
-    for _ in 0..5 {
-        let p = simplify(&top.subs(x, a));
-        let q = simplify(&bottom.subs(x, a));
-        let (Ok(p), Ok(q)) = (p, q) else { break };
-        if !simplify::is_zero(&q) {
-            let value = simplify(&node::div(p, q))?;
-            if is_real(&value) {
-                return Ok((value, true));
-            }
-            break;
-        }
-        if !simplify::is_zero(&p) {
-            break;
-        }
-        top = simplify(&differentiate(&top, x)?)?;
-        bottom = simplify(&differentiate(&bottom, x)?)?;
-    }
+    let quotient = match lhopital(&f, x, a)? {
+        Quotient::Value(v) => return Ok((v, true)),
+        Quotient::Pole(g) => g,
+    };
     if at.is_none() {
         return Err(CasError::NoLimit);
     }
@@ -1248,7 +1266,9 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
     {
         return Ok((simplify(&v)?, true));
     }
-    if let (Some(below), Some(over)) = (pole_side(&f, x, a, false), pole_side(&f, x, a, true)) {
+    if let (Some(below), Some(over)) =
+        (pole_side(&quotient, x, a, false), pole_side(&quotient, x, a, true))
+    {
         match (below, over) {
             (Some(l), Some(r)) if l == r => return Ok((l, true)),
             (Some(_), Some(_)) => return Err(CasError::NoLimit),
@@ -1269,6 +1289,44 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
         return Ok((below, true));
     }
     numeric_limit(&f, x, a).map(|v| (v, false))
+}
+
+enum Quotient {
+    Value(Node),
+    /// Uttrykket uten 0/0: telleren er ikke null i punktet, men nevneren kan være det.
+    Pole(Node),
+}
+
+/// L'Hôpital på brøker av formen 0/0: teller og nevner deriveres til en av dem ikke er null i `a`.
+/// Hver gang fjerner én orden av nullpunktet, så `(sin(x) − x + x³/6)/x⁵` trenger fem.
+fn lhopital(f: &Node, x: &str, a: &Node) -> Result<Quotient> {
+    const ORDERS: usize = 12;
+    // Deriverte av sammensatte funksjoner vokser for hver gang; da er rekken for lang til dette.
+    const LARGEST: usize = 1500;
+    let (rat, gens) = mpoly::rational_form(f, false)?;
+    let mut top = rat.n.to_node(&gens);
+    let mut bottom = rat.d.to_node(&gens);
+    for _ in 0..=ORDERS {
+        let p = simplify(&top.subs(x, a));
+        let q = simplify(&bottom.subs(x, a));
+        let (Ok(p), Ok(q)) = (p, q) else { break };
+        if !simplify::is_zero(&q) {
+            let value = simplify(&node::div(p, q))?;
+            if is_real(&value) {
+                return Ok(Quotient::Value(value));
+            }
+            break;
+        }
+        if !simplify::is_zero(&p) {
+            return Ok(Quotient::Pole(node::div(top, bottom)));
+        }
+        if top.size() + bottom.size() > LARGEST {
+            break;
+        }
+        top = simplify(&differentiate(&top, x)?)?;
+        bottom = simplify(&differentiate(&bottom, x)?)?;
+    }
+    Ok(Quotient::Pole(f.clone()))
 }
 
 /// Den tosidige grensen fra de to ensidige uten absoluttverdiene ([`without_abs`]), når begge er

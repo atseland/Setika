@@ -21,6 +21,11 @@ fn bounded(n: &BigInt, k: &BigInt) -> Option<u64> {
     k.to_u64().filter(|k| *k <= MAX_FACTORS && n.bits().saturating_mul(*k) <= MAX_BITS)
 }
 
+/// Er `name` en av funksjonene [`integer`] regner?
+pub fn is_whole(name: &str) -> bool {
+    matches!(name, "factorial" | "nCr" | "binom" | "nPr" | "gcd" | "lcm")
+}
+
 /// Verdien av funksjonen `name` i hele tall. `None` utenfor definisjonsmengden, for ukjente navn
 /// og når svaret ville blitt urimelig stort.
 pub fn integer(name: &str, args: &[BigInt]) -> Option<BigInt> {

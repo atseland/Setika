@@ -23,19 +23,25 @@ use crate::{budget, calculus, convert};
 const PERIODIC_POLES: [&str; 4] = ["tan", "cot", "sec", "csc"];
 
 pub(crate) fn asymptotes(f: &Expr, var: &str) -> Result<Expr> {
-    match find(f, var) {
-        // Et ukjent tall (`a` i `(2x + a)/(x - 3)`) kan ikke prøves som kandidat for en loddrett
-        // asymptote og gir en utregningsfeil; da peker meldingen på `Grense(f(x); ∞)`, som klarer
-        // parametre. Funksjoner der utregningen lykkes (`a + 1/(x^2 + 1)`) svarer som før.
-        Err(CasError::Eval(_)) => {
-            let body = crate::function::body(f)?;
-            match body.free_symbols().iter().find(|s| *s != var) {
-                Some(unknown) => unsupported(msg!("cas.asymptoteParameters", name = unknown)),
-                None => find(f, var),
-            }
-        }
-        other => other,
+    let found = find(f, var);
+    // Et ukjent tall (`a` i `(2x + a)/(x - 3)`) kan ikke prøves som kandidat for en loddrett
+    // asymptote, og nevneren `x^2 + a^2` har ikke nullpunkter som kan regnes ut; da peker meldingen
+    // på `Grense(f(x); ∞)`, som klarer parametre. Funksjoner der utregningen lykkes
+    // (`a + 1/(x^2 + 1)`) svarer som før.
+    let stopped = matches!(found, Err(CasError::Eval(_) | CasError::CannotSolve));
+    match unknown(crate::function::body(f)?, var) {
+        Some(name) if stopped => with_parameters(&name),
+        _ => found,
     }
+}
+
+/// Et ukjent tall i funksjonen, utenom den variable.
+fn unknown(body: &Expr, var: &str) -> Option<String> {
+    body.free_symbols().into_iter().find(|s| s != var)
+}
+
+fn with_parameters<T>(name: &str) -> Result<T> {
+    unsupported(msg!("cas.asymptoteParameters", name = name))
 }
 
 fn find(f: &Expr, var: &str) -> Result<Expr> {
@@ -166,9 +172,14 @@ fn candidates(
     singular_parts(body, var, &mut parts);
     parts.retain(|p| !used.contains(p));
     let mut found: Vec<Candidate> = Vec::new();
-    // Den samme roten fra to deler står én gang, eksakt om en av dem ga den eksakt.
-    let mut add = |at: Expr, exact: bool| {
-        let Ok(v) = number(&at) else { return };
+    // Den samme roten fra to deler står én gang, eksakt om en av dem ga den eksakt. En rot med et
+    // ukjent tall (`x = a` for `1/(x - a)`) kan ikke prøves, og skal ikke utelates uten beskjed.
+    let mut add = |at: Expr, exact: bool| -> Result<()> {
+        let v = match (number(&at), at.free_symbols().first()) {
+            (Ok(v), _) => v,
+            (Err(_), Some(name)) => return with_parameters(name),
+            (Err(_), None) => return Ok(()),
+        };
         match found.iter_mut().find(|f| {
             let near = if exact && f.exact { 1e-12 } else { 1e-11 * v.abs().max(1.0) };
             number(&f.at).is_ok_and(|w| (v - w).abs() <= near)
@@ -177,6 +188,7 @@ fn candidates(
             Some(_) => {}
             None => found.push(Candidate { at, exact }),
         }
+        Ok(())
     };
     for part in parts {
         // En avgrenset mengde søkes numerisk, også der delen har eksakte nullpunkter: `x = 2` ble
@@ -185,7 +197,7 @@ fn candidates(
         if range.is_some()
             && let Some(exact) = exact_roots(&part, var)
         {
-            exact.into_iter().for_each(|at| add(at, true));
+            exact.into_iter().try_for_each(|at| add(at, true))?;
             continue;
         }
         let before = budget::peek_approximated();
@@ -197,7 +209,7 @@ fn candidates(
         };
         budget::set_approximated(before);
         for root in roots {
-            add(root.to_expr()?, root.exact);
+            add(root.to_expr()?, root.exact)?;
         }
     }
     Ok(found)
@@ -565,8 +577,8 @@ fn side_is_infinite_nearby(
 
 /// Feilen når en kandidat ikke kan avgjøres: en asymptote utelates aldri uten beskjed.
 fn cannot_decide<T>(body: &Expr, var: &str, at: f64) -> Result<T> {
-    if let Some(unknown) = body.free_symbols().iter().find(|s| *s != var) {
-        return unsupported(msg!("cas.asymptoteParameters", name = unknown));
+    if let Some(name) = unknown(body, var) {
+        return with_parameters(&name);
     }
     let at = setika_expr::format::round_significant(at, 4);
     unsupported(msg!("cas.asymptoteUndecided", name = var, at = at))
@@ -595,6 +607,11 @@ fn line_towards(body: &Expr, var: &str, point: &Expr) -> Result<Option<Expr>> {
 
 fn line_found(body: &Expr, var: &str, point: &Expr) -> Result<Option<Expr>> {
     let limit = |e: &Expr| match crate::limit_side(e, var, point, None) {
+        // Grensen kommer an på det ukjente tallet (`a·x + 1/x`): ett svar per tilfelle er ikke en
+        // linje.
+        Ok(Expr::List(cases)) => {
+            with_parameters(&cases.iter().find_map(|c| unknown(c, var)).unwrap_or_default())
+        }
         Ok(v) => Ok(Some(v)),
         Err(e) if outside_domain(&e) => Ok(None),
         Err(e) => Err(e),
