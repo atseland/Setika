@@ -12,8 +12,9 @@ use setika_expr::commands::ListOp;
 use setika_expr::{BinaryOp, Expr, msg};
 
 use crate::convert;
-use crate::enclosure;
-use crate::error::{Result, invalid, unsupported};
+use crate::enclosure::{self, Enclosed};
+use crate::error::{CasError, Result, invalid, unsupported};
+use crate::long_sum::{EXACT_TERMS, longest_chain};
 use crate::node;
 use crate::simplify::{sign_proven, simplify};
 
@@ -118,8 +119,8 @@ pub fn reduce(op: ListOp, items: &[Expr], values: &[f64]) -> Result<Expr> {
             (k, None) => sorted[k].clone(),
             (k, Some(l)) => over(add(vec![sorted[k].clone(), sorted[l].clone()]), 2),
         };
-    let variance = |divisor: usize| -> Result<Expr> {
-        let middle = crate::simplify(&mean())?;
+    // Variansen der `middle` er gjennomsnittet.
+    let variance = |middle: &Expr| -> Expr {
         let squares = items
             .iter()
             .map(|x| {
@@ -127,9 +128,41 @@ pub fn reduce(op: ListOp, items: &[Expr], values: &[f64]) -> Result<Expr> {
                 Expr::binary(BinaryOp::Pow, d, Expr::int(2))
             })
             .collect();
-        Ok(over(add(squares), divisor))
+        let sample = matches!(op, ListOp::VarianceSample | ListOp::DeviationSample);
+        over(add(squares), if sample { n - 1 } else { n })
     };
     let root = |e: Expr| Expr::call("sqrt", vec![e]);
+    if matches!(
+        op,
+        ListOp::Variance | ListOp::VarianceSample | ListOp::Deviation | ListOp::DeviationSample
+    ) {
+        let whole = |v: Expr| match op {
+            ListOp::Deviation | ListOp::DeviationSample => root(v),
+            _ => v,
+        };
+        let exact = crate::simplify(&mean()).and_then(|middle| {
+            // Kvadratene får et ledd for hvert par av leddene i gjennomsnittet.
+            if longest_chain(&middle).pow(2) > 2 * EXACT_TERMS {
+                return Err(CasError::TooLarge);
+            }
+            let spread = variance(&middle);
+            let direct = crate::simplify(&whole(spread.clone()));
+            if n > FEW {
+                return direct;
+            }
+            // `√2` og `√3` har avviket `(√3 - √2)/2`, som bare finnes før kvadratene er ganget ut;
+            // ellers er den utgangne variansen kortest under rottegnet.
+            let steps = crate::simplify(&whole(crate::simplify(&spread)?))?;
+            Ok(direct.ok().filter(|d| nodes(d) <= nodes(&steps)).unwrap_or(steps))
+        });
+        let exact =
+            exact.and_then(|e| if nodes(&e) > LONGEST { Err(CasError::TooLarge) } else { Ok(e) });
+        return short_or_decimal(exact, || {
+            let middle = Enclosed::single(&mean(), &|_| None)?;
+            let spread = whole(variance(&Expr::symbol(MEAN)));
+            Enclosed::single(&spread, &|_| Some(middle.clone()))
+        });
+    }
     let exact = match op {
         ListOp::Sum => add(items.to_vec()),
         ListOp::Product => balanced(BinaryOp::Mul, items.to_vec()).unwrap_or(Expr::int(1)),
@@ -151,11 +184,33 @@ pub fn reduce(op: ListOp, items: &[Expr], values: &[f64]) -> Result<Expr> {
                 median_of(&sorted, from, count)
             }
         }
-        ListOp::Variance => variance(n)?,
-        ListOp::VarianceSample => variance(n - 1)?,
-        ListOp::Deviation => root(variance(n)?),
-        ListOp::DeviationSample => root(variance(n - 1)?),
         _ => return invalid(msg!("list.notSummary")),
     };
-    crate::simplify(&exact)
+    short_or_decimal(crate::simplify(&exact), || Enclosed::single(&exact, &|_| None))
+}
+
+/// Flest tall variansen ganges ut for: med flere ledd enn dette blir svaret uansett desimaltall.
+const FEW: usize = 13;
+/// Flest deler et eksakt avvik kan ha.
+const LONGEST: usize = 1_000;
+
+fn nodes(e: &Expr) -> usize {
+    1 + e.children().into_iter().map(nodes).sum::<usize>()
+}
+
+/// Gjennomsnittet i uttrykket for variansen.
+const MEAN: &str = "\u{1}snitt";
+
+/// Et eksakt svar med flere ledd eller faktorer enn noen kan lese, eller som er for stort til å
+/// regnes ut, blir et desimaltall, som i en lang sum ([`crate::LongSum`]). Lar `value` seg ikke regne
+/// ut (en ukjent i leddene), står det eksakte svaret eller feilen.
+fn short_or_decimal(exact: Result<Expr>, value: impl Fn() -> Option<Enclosed>) -> Result<Expr> {
+    let long = match &exact {
+        Ok(e) => longest_chain(e) > EXACT_TERMS,
+        Err(e) => matches!(e, CasError::TooLarge),
+    };
+    match long.then(value).flatten().map(|v| v.number()) {
+        Some(Ok(number)) => Ok(number),
+        _ => exact,
+    }
 }
