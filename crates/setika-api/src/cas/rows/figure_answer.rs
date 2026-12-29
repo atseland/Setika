@@ -87,8 +87,11 @@ pub(super) fn in_degrees(saved: &Row, mut outcome: Outcome, c: &Construction) ->
     // `90°` (D374).
     // Vinkelen mellom tre punkter står i grader som i figuren også når motoren har den eksakt;
     // vinkelen mellom vektorer står eksakt (E138 (e)).
-    let between_points =
-        object.is_some_and(|o| matches!(o.definition, setika_geo::Definition::Angle { .. }));
+    let between_points = object.is_some_and(|o| match &o.definition {
+        Built::Angle { .. } => true,
+        Built::Inline(def) => def.tool() == "Angle",
+        _ => false,
+    });
     let lost = std::cell::Cell::new(false);
     let degrees = |e: &Expr| -> Option<Expr> {
         let e = match standard {
@@ -127,7 +130,11 @@ pub(super) fn in_degrees(saved: &Row, mut outcome: Outcome, c: &Construction) ->
                 setika_expr::Number::decimal(rounded).map(Expr::Number)
             })),
         };
-        Some(Expr::Unary { op: UnaryOp::Degree, expr: Box::new(e) })
+        // `atan(2)` er alt en vinkel; bare tall får gradtegn.
+        Some(match angles::has_inverse(&e) {
+            true => e,
+            false => Expr::Unary { op: UnaryOp::Degree, expr: Box::new(e) },
+        })
     };
     let mut rounded = false;
     // Svaret er `α = 90` eller bare `90`.

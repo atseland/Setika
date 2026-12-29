@@ -66,7 +66,7 @@ fn dimension(e: &Expr, named: &dyn Fn(&str) -> Option<bool>) -> Option<Dim> {
             dimension(&args[0])
         }
         // En vinkelfunksjon: det ytterste kallet gir vinkelen, uansett hva som står inni.
-        Expr::Call { .. } if angles::angle_valued(e) => Some(Angle),
+        Expr::Call { .. } if angles::angle_valued(e) || angles::is_angle_call(e) => Some(Angle),
         // En sum av vinkel og tall er ingen av delene.
         Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, lhs, rhs } => {
             match (dimension(lhs)?, dimension(rhs)?) {
@@ -154,6 +154,8 @@ mod tests {
             ("-30°", true),
             ("Numerisk(asin(1/3))", true),
             ("Vinkel([1, 2], [3, 1])", true),
+            ("Vinkel(l, m)", true),
+            ("2*Vinkel(Zref_1, Zref_2)", true),
             ("sin(30°)", false),
             ("sin(30)", false),
             ("asin(1/2)/30°", false),

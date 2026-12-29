@@ -226,7 +226,7 @@ fn a_named_angle_is_its_value_in_the_angle_unit() {
     use setika_api::ResultSign::{Approx, Equals, Gives};
     // Navnet er den eksakte vinkelen fra punktene, med tallet under (K1).
     for (unit, shown, value, plus_one, right) in [
-        (AngleUnit::Degrees, "v ≈ 53.13°", "53.13", ("atan(4/3) + 1", "54.13"), "90"),
+        (AngleUnit::Degrees, "v ≈ 53.13°", "53.13°", ("atan(4/3) + 1", "54.13"), "90°"),
         (AngleUnit::Standard, "v ≈ 53.13°", "0.927", ("1 + atan(4/3)", "1.927"), "π/2"),
         (AngleUnit::Radians, "v ≈ 0.927 rad", "0.927", ("1 + atan(4/3)", "1.927"), "π/2"),
     ] {

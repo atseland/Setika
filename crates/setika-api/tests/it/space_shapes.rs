@@ -334,7 +334,7 @@ fn degrees_apply_to_named_objects_and_mixed_arguments() {
         put(&mut s, text);
     }
     assert_eq!(run(&mut s, "Vinkel(l, m)"), "α = 45°");
-    assert_eq!(run(&mut s, "2*Vinkel(l, m)"), "90");
+    assert_eq!(run(&mut s, "2*Vinkel(l, m)"), "90°");
     assert_eq!(run(&mut s, "Vinkel(r(3), w)"), "acos(sqrt(30)/6)");
 }
 
