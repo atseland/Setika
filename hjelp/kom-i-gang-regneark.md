@@ -16,6 +16,8 @@ Målet er en liten prisliste: fire priser uten merverdiavgift, prisene med 25 % 
 
 Fyller du en rad, går `Tab` til neste celle mot høyre. `Enter` går så til neste rad, i kolonnen du startet i. Vil du til en bestemt celle, klikker du i feltet øverst til venstre, skriver for eksempel `B3` og trykker `Enter`.
 
+Du kan også lime inn tall fra et annet program. `1 234` leses som 1234. Tall med komma eller «kr», som `1 234,50` og `500 kr`, blir tekst og regnes ikke med; da sier en melding hvor mange det gjelder, og **Gjør om til tall med punktum** gjør dem om.
+
 ## En formel
 
 En formel begynner med `=`. Den kan regne med andre celler.

@@ -15,7 +15,7 @@
 //! # Celleinnhold
 //!
 //! * tomt: ingen verdi
-//! * tall, med desimalpunktum (`3,5` er tekst)
+//! * tall, med desimalpunktum (`3,5` er tekst). Mellomrom mellom tusener (`1 234`) faller bort
 //! * `=formel`
 //! * `'tekst` (apostrofen tvinger tekst), ellers er alt annet tekst
 //!
@@ -61,6 +61,7 @@ mod error;
 mod format;
 mod formula;
 mod functions;
+mod number;
 mod patch;
 mod refs;
 mod scan;
@@ -68,14 +69,13 @@ mod sheet;
 mod statistics;
 mod storage;
 
-pub use csv::{CsvOptions, comma_numbers};
+pub use csv::{CsvOptions, csv_numbers_as_text};
 pub use edit::Clip;
 pub use error::{CellError, SheetError};
 pub use format::{Align, CellFormat};
 pub use functions::function_names;
+pub use number::{WrittenNumber, numbers_as_text, parse_number, parse_percent, pasted};
 pub use patch::SheetPatch;
 pub use refs::{CellRange, CellRef, MAX_COLS, MAX_ROWS, column_index, column_name};
 pub use scan::{Move, Relocation, Shift};
-pub use sheet::{
-    GraphNode, Segment, Sheet, Value, comma_number, parse_number, parse_percent, strongly_connected,
-};
+pub use sheet::{GraphNode, Segment, Sheet, Value, strongly_connected};

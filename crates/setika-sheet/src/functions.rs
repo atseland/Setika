@@ -10,9 +10,10 @@ use setika_expr::{BinaryOp, BindVar, Env, EvalError, Expr, RelOp, UnaryOp, eval_
 use crate::aggregate::{Aggregates, Collected, Gathered, Ordered, Spread, Totals};
 use crate::error::CellError;
 use crate::formula::range_of;
+use crate::number::parse_percent;
 use crate::refs::{CellRange, CellRef};
 use crate::scan::RANGE;
-use crate::sheet::{Sheet, Value, parse_percent};
+use crate::sheet::{Sheet, Value};
 use crate::statistics::{Comparison, approx};
 use setika_num::exact::{self, Exact};
 

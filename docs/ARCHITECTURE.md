@@ -1029,7 +1029,9 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   leses (`Sum(2,5, 4)` gir 11), beholdes svaret, og `decimal_suggestion` på raden bærer teksten
   med punktum. Den brukes først når eleven klikker forslaget (`components/math/DecimalSuggestion.tsx`, E31). Tallfelt i
   grensesnittet er tekstfelt som leses av motoren (`number_fields`, `components/math/DecimalInput.tsx`).
-  Regnearket lagrer tall med komma som tekst og melder fra (`sheet_use_points` gjør dem om).
+  Regnearket leser mellomrom som tusenskille. Tall med komma, punktum mellom tusener eller `kr` lagres
+  som tekst, og en melding teller dem (`WrittenNumber`; `sheet_use_points` gjør dem om). Et tall med
+  desimalkomma skrevet rett inn avvises.
 - **Én formateringsmodul**, `setika_expr::format`: avrunding, tierpotens (utenfor
   `10^-7 ≤ |v| < 10^15`, skrevet `2.5·10^-12`, aldri med `e`; bare utklippstavlen i regnearket
   bruker `e`, så tallet kan limes inn i andre program), `?` og `∞`. E-notasjon i inndata (`2e-3`)

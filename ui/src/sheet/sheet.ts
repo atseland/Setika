@@ -106,7 +106,7 @@ export interface StatsRequest {
 }
 export const [statsRequest, setStatsRequest] = createSignal<StatsRequest>();
 export const [sheetProblem, setSheetProblem] = createWording();
-/** Området der tall med desimalkomma nettopp ble satt inn som tekst. */
+/** Området der tall nettopp ble satt inn som tekst (`1 234,50`). */
 export const [commaRange, setCommaRange] = createSignal<string>();
 /** Meldingen er at en CSV ble lest som to kolonner, som kan være riktig, så den er ingen feil. */
 export const [splitColumns, setSplitColumns] = createSignal(false);
@@ -118,7 +118,7 @@ export function edit(send: () => Promise<SheetReply>, written?: string): Promise
   return changes(async () => {
     const reply = await change(send());
     if (!reply) return;
-    setCommaRange(reply.error?.code === "decimalCommaCells" ? written : undefined);
+    setCommaRange(reply.error?.code === "sheet.numbersAsText" ? written : undefined);
     setSplitColumns(false);
     const { error } = reply;
     setSheetProblem(error ? () => errorText(error) : undefined);

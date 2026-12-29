@@ -9,8 +9,8 @@ use setika_expr::lexical::{is_greek, is_prime, is_word_letter};
 use setika_expr::{ParseContext, is_builtin_function};
 
 use crate::functions;
+use crate::number::parse_number;
 use crate::refs::{CellRange, CellRef, MAX_COLS, MAX_ROWS, RefSpec, column_index};
-use crate::sheet::parse_number;
 
 /// Navnet områder får i uttrykket: `A1:B5` blir `CellRange(A1, B5)`.
 pub(crate) const RANGE: &str = "CellRange";

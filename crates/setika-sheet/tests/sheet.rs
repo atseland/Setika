@@ -1,7 +1,9 @@
 use std::time::{Duration, Instant};
 
 use setika_expr::{EmptyEnv, Env, EvalError, Expr, ParseContext};
-use setika_sheet::{Align, CellError, CellRange, CellRef, CsvOptions, Sheet, SheetError, Value};
+use setika_sheet::{
+    Align, CellError, CellRange, CellRef, CsvOptions, Sheet, SheetError, Value, WrittenNumber,
+};
 
 fn at(s: &str) -> CellRef {
     s.parse().unwrap()
@@ -670,7 +672,7 @@ fn csv_keeps_a_decimal_comma_as_text() {
     // Et komma gjør ikke feltet til et tall, verken nå eller når dokumentet åpnes igjen.
     assert_eq!(s.input(at("A5")), "'2,5");
     assert_eq!(s.value(at("A5")), &Value::Text("2,5".into()));
-    assert_eq!(s.input(at("B5")), "'1234,5");
+    assert_eq!(s.input(at("B5")), "'1 234,5");
 
     let semicolon = CsvOptions { delimiter: ';', ..CsvOptions::default() };
     let out = s.export_csv(semicolon);
@@ -779,9 +781,72 @@ fn percent_in_criteria_and_comma_numbers() {
     assert_eq!(eval("=AntallHvis(A1:A3; \">50%\")", &data), Value::Number(2.0));
     assert_eq!(eval("=AntallHvis(A1:A3; \"40%\")", &data), Value::Number(1.0));
     assert_eq!(eval("=AntallHvis(A1:A3; \"<=0.4\")", &data), Value::Number(1.0));
-    assert_eq!(setika_sheet::comma_number("25,5%").as_deref(), Some("25.5%"));
-    assert_eq!(setika_sheet::comma_number(" 2,5 ").as_deref(), Some("2.5"));
-    assert_eq!(setika_sheet::comma_number("25%"), None);
+}
+
+/// A2: et tall med mellomrom mellom tusenene er et tall, også med tankestrek som minus. Andre
+/// skrivemåter av et tall blir tekst som kan rettes, og resten er tekst.
+#[test]
+fn numbers_as_other_programs_write_them() {
+    use WrittenNumber::{DecimalComma, Decorated, Plain};
+    let read = |text: &str| WrittenNumber::read(text);
+    for space in [' ', '\u{a0}', '\u{202f}', '\u{2009}'] {
+        for (text, want) in [("1_234", "1234"), ("12_345_678.5", "12345678.5"), ("–1_234", "-1234")]
+        {
+            let text = text.replace('_', &space.to_string());
+            assert_eq!(read(&text), Some(Plain(want.into())), "{text:?}");
+            assert_eq!(
+                num(&sheet(&[("A1", &text)]), "A1"),
+                want.parse::<f64>().unwrap(),
+                "{text:?}"
+            );
+        }
+        assert_eq!(read(&format!("1{space}234,50")), Some(DecimalComma("1234.50".into())));
+        assert_eq!(read(&format!("5{space}000{space}kr")), Some(Decorated("5000".into())));
+    }
+    for text in ["–5", "−5", "-5"] {
+        assert_eq!(num(&sheet(&[("A1", text)]), "A1"), -5.0, "{text}");
+    }
+    assert_eq!(num(&sheet(&[("A1", "1 250 %")]), "A1"), 12.5);
+    for (text, want) in [
+        (" 2,5 ", "2.5"),
+        ("25,5%", "25.5%"),
+        ("1.234,50", "1234.50"),
+        ("1.234.567,5", "1234567.5"),
+        ("–1 234,50 kr", "-1234.50"),
+    ] {
+        assert_eq!(read(text), Some(DecimalComma(want.into())), "{text}");
+    }
+    for (text, want) in [
+        ("1,234.50", "1234.50"),
+        ("1.234.567", "1234567"),
+        ("kr 5 000", "5000"),
+        ("500 kr.", "500"),
+        ("250,-", "250"),
+    ] {
+        assert_eq!(read(text), Some(Decorated(want.into())), "{text}");
+    }
+    for text in [
+        "",
+        "–",
+        "kr",
+        "1 23",
+        "12 34",
+        "1234 567",
+        "1 2345",
+        "0–10",
+        "1.23,5",
+        "1,2,3",
+        "24.12.2026",
+        "12 stk",
+        "2020 2021",
+        "12:30",
+        "=1 234",
+        "[1, 2>",
+    ] {
+        assert_eq!(read(text), None, "{text}");
+        let s = sheet(&[("A1", text)]);
+        assert_eq!(s.value(at("A1")).number(), None, "{text}");
+    }
 }
 
 #[test]
