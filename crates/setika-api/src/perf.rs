@@ -3,13 +3,13 @@
 use std::collections::HashMap;
 
 use setika_expr::Expr;
-use setika_geo::{Construction, DeferPolicy, ObjectId, SampleKey};
+use setika_geo::{Construction, DeferPolicy, ObjectId, Outline, SampleKey};
 
 use crate::render::draw;
 use crate::render::region;
 use crate::{Session, Viewport};
 
-type Lines = Vec<Vec<(f64, f64)>>;
+type Lines = Vec<Outline>;
 type Rings = Vec<Vec<[f64; 2]>>;
 
 struct Cached<T> {
@@ -48,8 +48,8 @@ pub(crate) struct ViewCache<'a> {
 }
 
 impl ViewCache<'_> {
-    pub fn curves(&mut self, c: &Construction, id: ObjectId, vp: &Viewport) -> &Lines {
-        let compute = || c.curves(id, &draw::numeric(vp));
+    pub fn outlines(&mut self, c: &Construction, id: ObjectId, vp: &Viewport) -> &Lines {
+        let compute = || c.outlines(id, &draw::numeric(vp));
         // `sample_key` mangler bare for objekter som ikke finnes; de har ingen kurver.
         match c.sample_key(id) {
             Some(key) => lookup(&mut self.cache.lines, id.0, vp, key, compute),

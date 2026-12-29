@@ -11,7 +11,7 @@ use crate::search;
 use crate::{Definition, GeoValue, ObjectId};
 use setika_cas::Wanted;
 use setika_expr::pieces::{self, Span};
-use setika_expr::{BinaryOp, Expr, Piece, RelOp, UnaryOp, eval_f64};
+use setika_expr::{BinaryOp, Expr, Piece, UnaryOp, eval_f64};
 use setika_num::roots_in_checked;
 
 /// Nullpunktene til `f` i `[from, to]` med det numeriske søket, for kurver motoren ikke eier
@@ -1158,15 +1158,4 @@ fn vertical_intersection(f: &dyn Fn(f64) -> f64, l: Linear, from: f64, to: f64) 
     let x = l.origin.x;
     let p = Point2::new(x, f(x));
     Some(p).filter(|p| x >= from && x <= to && on_line(p)).into_iter().collect()
-}
-
-/// Sammenligningene i en ulikhet, skrevet som `venstre − høyre` mot null.
-pub(super) fn borders(expr: &Expr, out: &mut Vec<(Expr, RelOp)>) {
-    if let Expr::Relation { op, lhs, rhs } = expr {
-        out.push((Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone()), *op));
-    } else {
-        for child in expr.children() {
-            borders(child, out);
-        }
-    }
 }

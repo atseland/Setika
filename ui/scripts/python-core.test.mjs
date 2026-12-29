@@ -101,6 +101,33 @@ test("feilkortet kjenner igjen reelle Python-feil på bokmål", async () => {
   assert.equal(explain(run('raise LookupError("ukjent")').error), null);
 });
 
+test("norske ord i vilkår og «else if» får sin egen forklaring", async () => {
+  const { explain } = await import("../src/components/python/pythonErrors.ts");
+  const nb = JSON.parse(await readFile(new URL("../src/i18n/nb.json", import.meta.url), "utf8"));
+  const title = (source) => {
+    const reason = explain(run(source).error);
+    return reason && nb[reason.title].replace(/\{(\w+)\}/g, (_, name) => reason.params[name]);
+  };
+  const after = (line) => `x = 2\nif x > 7:\n    x = 1\n${line}\n    x = 3`;
+  for (const [source, expected] of [
+    ["x = 2\nif x > 0 og x < 3:\n    x = 1", "«og» heter «and» i Python"],
+    ["x = 2\nif (x > 1 og x < 3):\n    x = 1", "«og» heter «and» i Python"],
+    ["x = 2\ny = x > 1 eller x < 3", "«eller» heter «or» i Python"],
+    ["x = 2\nwhile ikke x > 3:\n    x = 5", "«ikke» heter «not» i Python"],
+    ["x = 2\nif ikke(x > 3):\n    x = 1", "«ikke» heter «not» i Python"],
+    ["x = 2\nif x er 2:\n    x = 1", "Bruk == for å sammenligne"],
+    [after("else if x > 5:"), "«else if» heter «elif» i Python"],
+    [after("else if x > 5"), "«else if» heter «elif» i Python"],
+    // Ordet er et navn, står i en tekst eller en kommentar, eller hermetegnene mangler.
+    ["og = 2\nif og > 1\n    og = 3", "Det mangler et kolon"],
+    ['x = 2\nif x != "hei og hopp"  # x og y\n    x = 1', "Det mangler et kolon"],
+    ["print(Hei og hopp)", "Det mangler kanskje et komma"],
+    ["x = 2\nif x = 2 og x > 1:\n    x = 1", "Bruk == for å sammenligne"],
+    [after("else"), "Det mangler et kolon"],
+  ])
+    assert.equal(title(source), expected, source);
+});
+
 test("skilpaddens posisjon, retning og avstand", async () => {
   py.FS.writeFile(
     "/skolepy/turtle.py",

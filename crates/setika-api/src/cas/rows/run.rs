@@ -257,6 +257,9 @@ pub(super) struct Outcome {
     pub(super) note: Option<Message>,
     /// Navnene som ble slått opp i dokumentets definisjoner (og målt mot objekter) for svaret.
     pub(super) used: Vec<String>,
+    /// Det eksakte svaret bak `lines`, når de har desimaltall bare fordi eleven skrev det: motoren
+    /// har ikke regnet noe av det tilnærmet.
+    pub(super) exact: Option<Expr>,
     /// En figurrad viser desimaltall fordi raden er satt til det (dokumentets svarform eller
     /// byttet), og den eksakte formen finnes: svaret er ikke «bare desimaltall» (#94).
     pub(super) exact_behind: bool,
@@ -276,6 +279,7 @@ impl Outcome {
             approximate: false,
             note: None,
             used: Vec::new(),
+            exact: None,
             exact_behind: false,
         }
     }
@@ -299,6 +303,7 @@ impl Outcome {
             approximate: false,
             note: None,
             used: Vec::new(),
+            exact: None,
             exact_behind: false,
         }
     }
@@ -463,6 +468,7 @@ fn run_rounded(
         approximate: false,
         note: None,
         used: Vec::new(),
+        exact: None,
         exact_behind: false,
     };
     // Radene regnes i radianer; i gradmodus skrives svaret tilbake i grader.
@@ -508,9 +514,7 @@ fn run_rounded(
     if wrong_list_arity(&expr, definitions) {
         return Outcome::failed(msg!("list.required"));
     }
-    if let Some(message) =
-        summary_on_interval(&expr, definitions).or_else(|| series_options(&expr, definitions))
-    {
+    if let Some(message) = summary_on_interval(&expr, definitions) {
         return Outcome::failed(message);
     }
     let predicate = is_predicate(&expr);
@@ -908,6 +912,14 @@ fn run_rounded(
             };
             let mut outcome = Outcome { note, used, ..ok(&read, value, passed) };
             outcome.approximate = approximate || rounded || rounded_by_command;
+            let computed = approximate || rounded_by_command || distributions.get();
+            outcome.exact = exact_answer.clone().filter(|e| {
+                let rounded_name = |n: &String| {
+                    let pieces = definitions.get(n).map(|d| d.pieces.as_slice());
+                    pieces.unwrap_or_default().iter().any(|p| setika_cas::has_decimal(&p.value))
+                };
+                !computed && !setika_cas::has_decimal(e) && !outcome.used.iter().any(rounded_name)
+            });
             if let Some(note) = crate::solve_note::caveat(solve, caveat, approximate) {
                 outcome.note = Some(note);
             }
@@ -947,9 +959,19 @@ fn run_rounded(
     }
 }
 
+/// Linjene til et svar som bygger på et tilnærmet tall: `≈` foran, og hele tall som er avrundet, på
+/// standardform.
+pub(super) fn approximated(lines: &mut [ResultLine]) {
+    for line in lines {
+        line.sign = ResultSign::Approx;
+        let value = format::rounded_whole_in_powers(&line.value, engine::DIGITS);
+        result::set_value(line, value);
+    }
+}
+
 /// Løsningene av en ulikhet (`{x <= -2, x >= 2}`, `{-2 < x ∧ x < 2}`) som ett utsagn med ∨ mellom
 /// intervallene; `None` for alt annet.
-fn interval_union(read: &Expr) -> Option<Expr> {
+pub(super) fn interval_union(read: &Expr) -> Option<Expr> {
     let Expr::List(items) = read else { return None };
     let relation = |e: &Expr| matches!(e, Expr::Relation { .. });
     let interval = |e: &Expr| match e {
@@ -1075,7 +1097,7 @@ pub(super) fn define_sequence(
 
 /// Er raden en sammenligning mellom tall (ingen ukjente) som kan avgjøres? En likning med ukjente,
 /// `x = 2`, forblir en likning; kommandoer som `Løs(…)` berøres ikke.
-fn decided(mode: CasMode, question: &Expr, result: &Expr) -> Option<bool> {
+pub(super) fn decided(mode: CasMode, question: &Expr, result: &Expr) -> Option<bool> {
     let logic = matches!(
         question,
         Expr::Relation { .. }
@@ -1115,27 +1137,6 @@ fn summary_on_interval(expr: &Expr, definitions: &Definitions) -> Option<Message
         ] if extreme => Some(msg!("list.summaryInterval", name = name.clone())),
         _ => None,
     }
-}
-
-/// `Sum({1, 2, 3}; {1, 1, 2})` og `Sum(1; 2)`: etter semikolonet står løpevariabelen først
-/// (`Sum(k^2; k, 1, 10)`), ikke et tall eller en liste. Ellers sto raden uregnet, eller med `;`
-/// i svaret (E151).
-fn series_options(expr: &Expr, definitions: &Definitions) -> Option<Message> {
-    use commands::{CasOp, ListOp};
-    let Expr::Call { name, args } = expr else { return None };
-    let series = !definitions.contains_key(name.as_str())
-        && commands::named(name).any(|r| {
-            matches!(
-                r.op,
-                Op::Cas(CasOp::Sum | CasOp::Product)
-                    | Op::List(ListOp::Sum | ListOp::Product)
-                    | Op::Series(commands::SeriesOp::Sum | commands::SeriesOp::Product)
-            )
-        });
-    let options = args.last()?.as_options()?;
-    // Et tall eller en liste der løpevariabelen skal stå (`i` kan være den imaginære enheten).
-    let literal = matches!(options.first(), Some(Expr::Number(_) | Expr::List(_) | Expr::Tuple(_)));
-    (series && literal).then(|| msg!("list.seriesOptions", name = name.clone()))
 }
 
 /// `ErParallell((1, 2), (2, 4))`: et punkt skrevet rett inn har ingen retning, og raden sto uten
@@ -1261,7 +1262,7 @@ fn predicate_truth(result: &Expr) -> Option<bool> {
 }
 
 /// Raden med svaret «sann» eller «usann». Teksten er nøytral; grensesnittet bruker `boolean`.
-fn truth_outcome(truth: bool, outcome: Outcome) -> Outcome {
+pub(super) fn truth_outcome(truth: bool, outcome: Outcome) -> Outcome {
     let text = if truth { "true" } else { "false" };
     let value = ValueDto { text: text.to_owned(), latex: format!(r"\text{{{text}}}") };
     Outcome {

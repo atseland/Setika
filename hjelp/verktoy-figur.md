@@ -28,7 +28,7 @@ RegulærMangekant(A, B, 4)
 ## Sirkler
 
 - **Sirkel med sentrum og punkt**: Klikk sentrum og et punkt på sirkelen. Kommando: [Sirkel](kommando:Sirkel).
-- **Sirkel med radius**: Klikk sentrum og oppgi radien. Kommando: [Sirkel](kommando:Sirkel).
+- **Sirkel med radius**: Klikk sentrum og oppgi radien, for eksempel `3` eller `a` når du har raden `a := 3` i **CAS**. Kommando: [Sirkel](kommando:Sirkel).
 - **Sirkel gjennom tre punkter**: Klikk tre punkter. Kommando: [Sirkel](kommando:Sirkel).
 - **Passer**: Klikk et linjestykke eller to punkter for radien, deretter sentrum. Kommando: [Passer](kommando:Passer).
 

@@ -163,7 +163,12 @@ impl Construction {
 
     /// Polylinjene som tegner en funksjon, likning, ulikhet eller parameterkurve i utsnittet.
     pub fn curves(&self, id: ObjectId, view: &Viewport) -> Vec<Vec<(f64, f64)>> {
-        graph::curves(&self.state, id, view)
+        self.outlines(id, view).into_iter().map(|line| line.points).collect()
+    }
+
+    /// Som [`Self::curves`], med hvilke linjer som er en åpen rand av en ulikhet.
+    pub fn outlines(&self, id: ObjectId, view: &Viewport) -> Vec<graph::Outline> {
+        graph::outlines(&self.state, id, view)
     }
 
     /// Kan likningen `id` ha løsninger [`Self::curves`] og rommet ikke tegner, fordi forskjellen

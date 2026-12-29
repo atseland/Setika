@@ -1,6 +1,6 @@
 //! Området en ulikhet beskriver, som fylte ringer: marsjerende ruter over sannhetsverdien.
 
-use setika_expr::{BindVar, Env, Expr, RelOp, eval_f64};
+use setika_expr::{BindVar, Env, Expr, eval_f64};
 
 use crate::Viewport;
 
@@ -8,14 +8,6 @@ use crate::Viewport;
 const CELL_PX: f64 = 4.0;
 const MAX_CELLS: usize = 320;
 const BISECTIONS: u32 = 20;
-
-/// Har ulikheten en streng sammenligning (`<`, `>`, `≠`)? Da hører randen ikke med.
-pub(crate) fn is_strict(expr: &Expr) -> bool {
-    match expr {
-        Expr::Relation { op, .. } => matches!(op, RelOp::Lt | RelOp::Gt | RelOp::Ne),
-        other => other.children().into_iter().any(is_strict),
-    }
-}
 
 type Point = [f64; 2];
 
@@ -156,12 +148,5 @@ mod tests {
         ] {
             assert!((filled(text) - expected).abs() < tolerance, "{text}: {}", filled(text));
         }
-    }
-
-    #[test]
-    fn strictness() {
-        assert!(is_strict(&parse("y < x").unwrap()));
-        assert!(!is_strict(&parse("x^2 + y^2 <= 4").unwrap()));
-        assert!(is_strict(&parse("x <= 1 and y > 0").unwrap()));
     }
 }

@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::MAX_ANSWERS;
-use crate::{CalcDto, CalcResult, ErrorDto, Host, Session};
+use crate::{CalcDto, CalcResult, CalcReuse, ErrorDto, Host, Session};
 
 /// En utregning: det brukeren skrev og svaret.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -40,7 +40,7 @@ pub(crate) struct History {
 
 impl History {
     fn run(&mut self, session: &Session, text: &str) -> CalcRun {
-        let answers: Vec<String> = self.entries.iter().map(|e| e.answer.reuse.clone()).collect();
+        let answers: Vec<CalcReuse> = self.entries.iter().map(|e| e.answer.reuse.clone()).collect();
         match session.calculate(text, &answers) {
             CalcResult::Ok { answer } => {
                 self.entries.push(CalcEntry { source: text.to_owned(), answer: (*answer).clone() });

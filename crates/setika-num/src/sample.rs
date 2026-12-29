@@ -27,6 +27,13 @@ const MAX_DEPTH: u32 = 10;
 /// irrasjonal, så en periodisk kurve treffer ikke nullpunktene i prøvene også.
 const PROBE: f64 = 0.236_067_977_499_789_7;
 const BISECTIONS: u32 = 52;
+/// Avrundingsfeil (piksler) som er så liten at den ikke synes.
+const HIDDEN_NOISE_PX: f64 = 0.05;
+/// Avstanden til prøvene som skiller avrundingsfeil fra kurven, som andel av avstanden til kanten.
+const NOISE_PROBES: [f64; 4] = [-0.0625, -0.031_25, 0.031_25, 0.0625];
+/// En kurve som er glatt mot kanten (potens, rot, logaritme), endrer seg i prøvene med høyst 0,2 av
+/// endringen på halve veien til kanten.
+const NOISE_SHARE: f64 = 0.25;
 
 #[derive(Debug, Clone, Copy)]
 struct Rect {
@@ -67,6 +74,11 @@ impl Screen {
 
     fn jump(&self, a: Point, b: Point) -> f64 {
         dist(self.px(a), self.px(b))
+    }
+
+    /// Avstanden også utenfor det klippede området, der `jump` er null.
+    fn distance(&self, a: Point, b: Point) -> f64 {
+        dist((a.0 * self.kx, a.1 * self.ky), (b.0 * self.kx, b.1 * self.ky))
     }
 }
 
@@ -227,26 +239,60 @@ impl Tracer<'_> {
         false
     }
 
-    /// Siste endelige punkt på vei fra `good` mot `bad`.
+    /// Siste endelige punkt på vei fra `good` mot `bad`, uten avrundingsfeil som synes.
+    ///
+    /// Ved et hull (`(x² - 5x + 6)/(x - 3)` i 3) gir de siste flyttallene bare avrundingsfeil delt på
+    /// nesten null, så der brukes det siste punktet før feilen synes. Mot en asymptote (`ln x`, `1/x`)
+    /// og mot kanten av `sqrt x` brukes det siste flyttallet.
     #[expect(
         clippy::float_cmp,
         reason = "halveringen stopper når midtpunktet er et av endepunktene: ingen flere flyttall mellom"
     )]
-    fn domain_edge(&self, mut good: f64, mut point: Point, mut bad: f64) -> Point {
+    fn domain_edge(&self, good: f64, point: Point, mut bad: f64) -> Point {
+        let mut edge = (good, point);
+        let mut path = Vec::with_capacity(BISECTIONS as usize);
         for _ in 0..BISECTIONS {
-            let tm = f64::midpoint(good, bad);
-            if tm == good || tm == bad {
+            let tm = f64::midpoint(edge.0, bad);
+            if tm == edge.0 || tm == bad {
                 break;
             }
             let m = (self.curve)(tm);
             if is_finite(m) {
-                (good, point) = (tm, m);
+                path.push(edge);
+                edge = (tm, m);
             } else {
                 bad = tm;
             }
         }
-        point
+        path.push(edge);
+        let noise = path.iter().position(|&(t, p)| self.is_noise(t, p, bad));
+        path[noise.unwrap_or(path.len()).max(1) - 1].1
     }
+
+    /// Er verdien `p` i `t` synlig avrundingsfeil? Da varierer kurven like mye tett rundt `t` som på
+    /// halve veien til kanten. De siste flyttallene før kanten ligger for grovt til å se det.
+    fn is_noise(&self, t: f64, p: Point, edge: f64) -> bool {
+        let gap = edge - t;
+        let grain = t.next_up() - t;
+        if gap.abs() < 8.0 * grain {
+            return false;
+        }
+        let change = |share: f64| {
+            let offset = (share * gap).abs().max(grain).copysign(share * gap);
+            self.screen.distance(p, (self.curve)(t + offset))
+        };
+        let near = NOISE_PROBES.into_iter().map(change).fold(0.0, f64::max);
+        near > HIDDEN_NOISE_PX && near > NOISE_SHARE * change(0.5)
+    }
+}
+
+/// Et prøvepunkt på et rundt flyttall, flyttet høyst en milliarddel av en piksel. Et punkt som skal
+/// treffe 0 eller 3, treffer da helt. Avrundet til 2,9999999999999996 ligger det så nær et hull at
+/// verdien bare er avrundingsfeil.
+fn round_position(t: f64, span: f64) -> f64 {
+    let grid = 2f64.powi(span.log2().floor() as i32 - 40);
+    let steps = (t / grid).round();
+    if grid.is_normal() && steps.abs() < 2f64.powi(52) { steps * grid } else { t }
 }
 
 fn trace(
@@ -263,7 +309,11 @@ fn trace(
         tracer.push(a);
     }
     for i in 1..=samples {
-        let tb = if i == samples { t1 } else { t0 + (t1 - t0) * (i as f64 / samples as f64) };
+        let tb = if i == samples {
+            t1
+        } else {
+            round_position(t0 + (t1 - t0) * (i as f64 / samples as f64), t1 - t0)
+        };
         let b = curve(tb);
         // Ubrukt kvote går videre til neste intervall, så ett vanskelig område ikke tar alt.
         let share = (remaining / (samples - i + 1)).max(48);
@@ -532,6 +582,45 @@ mod tests {
         assert_eq!(lines.len(), 1);
         assert!(lines[0][0].1 <= -14.9);
         assert_clipped(&lines);
+    }
+
+    #[test]
+    fn a_hole_has_no_vertical_line_in_any_width() {
+        // Uttrykket, det samme uten hull, og hullet.
+        let holes = [
+            ("(x^2-5x+6)/(x-3)", "x-2", 3.0),
+            ("(x^2-1)/(x^2-3x+2)", "(x+1)/(x-2)", 1.0),
+            ("((2+x)^3-8)/x", "x^2+6x+12", 0.0),
+            ("(sqrt(x+4)-2)/x", "1/(sqrt(x+4)+2)", 0.0),
+            ("(1-cos(x))/x^2", "0.5", 0.0),
+            ("(x^2-0.01)/(x-0.1)", "x+0.1", 0.1),
+            ("(x^2-2.25)/(x+1.5)", "x-1.5", -1.5),
+        ];
+        let views = [(-10.0, 10.0), (0.0, 6.0), (-7.3, 9.1), (-5.0, 5.0)];
+        for (text, without, hole) in holes {
+            let (expr, limit) = (parse(text).unwrap(), parse(without).unwrap());
+            for (i, width) in (320..1820).step_by(31).enumerate() {
+                let (xmin, xmax) = views[i % views.len()];
+                let px = f64::from(width);
+                let lines = sample_function(&expr, "x", &EmptyEnv, xmin, xmax, px, (-3.0, 13.0));
+                for &(x, y) in lines.iter().flatten().filter(|p| (p.0 - hole).abs() < 1e-3) {
+                    let off = (y - eval_at(&limit, "x", &EmptyEnv, x)).abs() * 0.75 * px / 16.0;
+                    assert!(off < 0.5, "{text}, {width} px: {off} px feil i ({x}, {y})");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_weak_asymptote_is_no_hole() {
+        for text in ["0.00001/x", "0.00001/x^2"] {
+            for width in (320..1820).step_by(31) {
+                let expr = parse(text).unwrap();
+                let lines =
+                    sample_function(&expr, "x", &EmptyEnv, -10.0, 10.0, width.into(), (-5.0, 5.0));
+                assert!(highest(&lines) >= 15.0, "{text}, {width} px");
+            }
+        }
     }
 
     #[test]

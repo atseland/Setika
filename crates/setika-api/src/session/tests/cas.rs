@@ -267,7 +267,7 @@ fn rows_and_symbolic_objects_survive_saving() {
 }
 
 fn calc(s: &Session, text: &str, answers: &[&str]) -> CalcDto {
-    let answers: Vec<String> = answers.iter().map(|a| (*a).to_owned()).collect();
+    let answers: Vec<_> = answers.iter().map(|a| (*a).into()).collect();
     match s.calculate(text, &answers) {
         CalcResult::Ok { answer } => *answer,
         error => panic!("{text}: {error:?}"),

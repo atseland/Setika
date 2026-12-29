@@ -236,6 +236,7 @@ fn inequalities_texts_and_sliders_are_drawn_and_exported() {
     let mut s = session();
     let region = ok(&mut s, "y < 2x + 1").id;
     let disc = ok(&mut s, "x^2 + y^2 <= 4").id;
+    let both = ok(&mut s, "y <= x + 2 og y > x^2 - 3").id;
     let f = ok(&mut s, "f(x) = x^2").id;
     ok(&mut s, "Tekst(\"<Hei> & hå\", (1, 2))");
     ok(&mut s, "LaTeX(\"\\\\frac{1}{2}\", (-1, 2))");
@@ -255,6 +256,14 @@ fn inequalities_texts_and_sliders_are_drawn_and_exported() {
         })
     };
     assert!(dashed(region) && !dashed(disc));
+    // Bare den strenge delen av en sammensatt ulikhet er stiplet.
+    let solid = |id| {
+        list.items.iter().any(|i| {
+            matches!(i, DrawItem::Polyline { object, style, .. }
+                if *object == Some(id) && style.dash.is_none())
+        })
+    };
+    assert!(solid(both) && dashed(both) && !solid(region));
     for id in [region, disc] {
         assert!(list.items.iter().any(|i| matches!(i, DrawItem::Region { object, rings, .. }
             if *object == Some(id) && !rings.is_empty())));

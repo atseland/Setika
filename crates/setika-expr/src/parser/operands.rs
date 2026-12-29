@@ -265,6 +265,13 @@ impl Parser {
                     commands::Layout::Grouped if args.len() != 1 && sum_or_product(&name) => {
                         fail(msg!("parse.optionsMain", name = &name, count = 1_i64))
                     }
+                    // `Sum(k; k, 1)` og `Sum(1; 2)`: uten løpevariabel og begge grensene ble valgene
+                    // summert som et ledd, og svaret sto med `;` (E151, D-4).
+                    commands::Layout::Grouped
+                        if sum_or_product(&name) && !series_options(&options) =>
+                    {
+                        fail(msg!("list.seriesOptions", name = &name))
+                    }
                     commands::Layout::Grouped => {
                         args.push(Expr::options(options));
                         Ok(Expr::Call { name, args })
@@ -302,7 +309,11 @@ impl Parser {
                 } else {
                     let all: Vec<Expr> =
                         args.iter().chain(&options).chain(&extra).cloned().collect();
-                    commands::fits(&name, &all).then(|| {
+                    // `Sum(k; k, 1, 10; 2)` har ett valg for mye uansett hvordan det deles.
+                    let count = options.len() + extra.len();
+                    let fits =
+                        commands::fits(&name, &all) && (!sum_or_product(&name) || count == 3);
+                    fits.then(|| {
                         if layout == commands::Layout::Grouped {
                             let rest = options.into_iter().chain(extra).collect();
                             args.push(Expr::options(rest));
@@ -399,6 +410,13 @@ impl Parser {
             }
         }
     }
+}
+
+/// Valgene i en sum eller et produkt: løpevariabelen og to grenser (`k, 1, 10`). Et tall eller en liste
+/// er ingen løpevariabel; `i` kan være den imaginære enheten, og kommandoen avgjør resten.
+fn series_options(options: &[Expr]) -> bool {
+    matches!(options, [first, _, _]
+        if !matches!(first, Expr::Number(_) | Expr::List(_) | Expr::Tuple(_)))
 }
 
 /// Er en kommando med navnet en sum eller et produkt (`Sum`, `Produkt`)? Regnearkets `sum` deler

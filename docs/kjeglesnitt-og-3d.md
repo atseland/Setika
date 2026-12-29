@@ -42,7 +42,8 @@ delene, og en likning uten noe å ta bort går den vanlige veien.
   deles bare det eleven har skrevet som et produkt, og hver del tegnes bare der resten har en verdi:
   `sqrt(x)*(y - 1)^2 = 0` har ingen punkter for x < 0.
 - **Ulikheter** får bare den randen som skiller noe: `(x - y)^2 >= 0` gjelder overalt og får ingen
-  strek, `(x - y)^2 > 0` får en stiplet.
+  strek, `(x - y)^2 > 0` får en stiplet. I en sammensatt ulikhet er bare randen til de strenge delene
+  stiplet: `y <= 2x + 1 og y > x^2 - 3` har en heltrukket linje og en stiplet parabel.
 - **Det som ikke kan deles**, som `cos(x - y) = 1`, får merknaden `cas.undrawnSolutions`. Den kommer når
   et søk nær origo finner et nullpunkt uten fortegnsskift. Søket er uavhengig av utsnittet, så en vanlig
   kurve utenfor det får ingen merknad. Det er numerisk: en løsning langt fra origo, eller et enkeltpunkt

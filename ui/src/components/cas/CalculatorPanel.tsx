@@ -4,6 +4,7 @@
 // innebygde funksjoner og tidligere svar) og ser ikke objektene i figuren. Bare vinkelenheten
 // følger dokumentet. Historikken regnes ikke ut på nytt når figuren endres.
 import { shownApproximate } from "../../cas/approximate";
+import { booleanValue, rowLines } from "../../cas/lists";
 import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { api, type CalcAnswer, type CalcEntry } from "../../backend/api";
@@ -75,9 +76,11 @@ const worded = (answer: CalcAnswer) =>
 /**
  * Linjene i formen kalkulatoren viser svar i. Et eksakt svar som ikke er skrevet som desimaltall
  * får desimalverdien under, også når motoren ikke har lagt den ved selv: «≈» når siffer er falt
- * bort (1/3), «=» når den er nøyaktig det samme (1/2 = 0.5). Tegnet bestemmer motoren.
+ * bort (1/3), «=» når den er nøyaktig det samme (1/2 = 0.5). Tegnet bestemmer motoren. En
+ * avgjort sammenligning står som sann eller usann, som i CAS-raden.
  */
 function lines(answer: CalcAnswer) {
+  if (booleanValue(answer)) return rowLines(answer);
   const { result, decimalResult } = worded(answer);
   if (decimal()) return decimalResult;
   const shown = new Set(result.map((line) => line.value.text));

@@ -14,8 +14,8 @@ mod terms;
 
 pub(crate) use answer::{Answer, Notes, SharedSearches, Unshared};
 pub(crate) use carry::{carries, point_at, project, span};
-pub use curves::GraphEnd;
-pub(crate) use curves::{curves, distance, ends, graph_point, nearest_x};
+pub use curves::{GraphEnd, Outline};
+pub(crate) use curves::{distance, ends, graph_point, nearest_x, outlines};
 pub(crate) use factors::{SPACE, difference_of, leaves_solutions_undrawn, parts};
 pub use features::{GraphFeatures, Turning};
 pub(crate) use features::{

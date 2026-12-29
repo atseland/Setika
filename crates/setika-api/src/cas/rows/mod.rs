@@ -3,10 +3,12 @@
 //! øverst i filen sier hvilket.
 
 pub(crate) mod above;
+mod alone;
 mod carried;
 pub(crate) mod compute;
 mod curve_points;
 mod domain;
+mod field;
 mod figure_answer;
 mod figure_exact;
 mod figure_notes;
@@ -32,12 +34,15 @@ mod surface;
 mod sync;
 
 pub(crate) use above::{Above, graphics_source_seen, locals_for};
+pub(crate) use alone::{Alone, Question, alone};
 pub(crate) use curve_points::{
     curve_point, follow_ranges, is_curve_function, place_slider, slider_ranges,
 };
+pub(crate) use field::{RowNumber, field_number, row_number, write_last_argument};
 pub(crate) use figure_answer::{
     exact_angle, exact_length, measured_angle, name_is_approximate, name_value,
 };
+pub(crate) use figure_exact::exact_measure;
 pub(crate) use give_rows::{
     follow_definitions, give_rows, give_rows_above, give_rows_replacing, shown_definitions,
 };

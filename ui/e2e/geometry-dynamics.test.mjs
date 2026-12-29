@@ -152,7 +152,7 @@ describe("Dynamisk geometri", () => {
     const markdown = await utf8("forklaring.md", () =>
       panel.getByRole("button", { name: "Lagre Markdown …" }).click(),
     );
-    assert.match(markdown, /\| 3 \| M \| M = Midtpunkt\(A, B\) \| ≈ \(0, 0\) \|/);
+    assert.match(markdown, /\| 3 \| M \| M = Midtpunkt\(A, B\) \| \(0, 0\) \|/);
     // Utskriften dekker appen: resten er ute av rekkefølgen, og fokus gis tilbake etterpå.
     const covered = () => t.page.evaluate(() => document.querySelectorAll(".app > [inert]").length);
     const printButton = panel.getByRole("button", { name: "Skriv ut forklaringen" });

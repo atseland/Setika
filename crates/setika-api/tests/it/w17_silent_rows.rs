@@ -2,8 +2,8 @@
 //! en funksjonskommando med et navn som ikke finnes, navnet og teksten på et histogram, og et
 //! celleområde i en CAS-rad.
 
-use crate::common::cas_row_value;
-use serde_json::to_value;
+use crate::common::{cas_row_value, rpc};
+use serde_json::{json, to_value};
 use setika_api::{CasMode, CasResult, Host, Session};
 
 fn code(host: &mut Host, line: usize, text: &str) -> String {
@@ -441,35 +441,38 @@ fn rows_without_answer_or_message_get_one() {
         (1, "ErParallell((1, 2), (2, 4))", "geo.arguments"),
         (2, "Tekst(\"hei\", 3)", "geo.invalidDefinition"),
         (3, "Min(x^2, -1 <= x <= 2)", "list.summaryInterval"),
-        (4, "Sum({1, 2, 3}; {1, 1, 2})", "list.seriesOptions"),
-        (5, "Sum(1; 2)", "list.seriesOptions"),
     ] {
         assert_eq!(code(&mut host, line, text), error, "{text}");
     }
-    let r = cas_row_value(&mut host, 6, "Sum(k^2; k, 1, 10)");
+    // Feil antall valg stoppes før raden blir til (D-4).
+    for text in ["Sum({1, 2, 3}; {1, 1, 2})", "Sum(1; 2)", "f(x) := 2 + Sum(x^k; k, 1)"] {
+        let r = rpc(&mut host, "cas_eval", json!({ "row": 4, "text": text, "mode": "exact" }));
+        assert_eq!(r["code"], "list.seriesOptions", "{text}: {r}");
+    }
+    let r = cas_row_value(&mut host, 4, "Sum(k^2; k, 1, 10)");
     assert_eq!(r["output"]["text"], "385", "{r}");
-    cas_row_value(&mut host, 7, "w := Vektor((0, 1))");
+    cas_row_value(&mut host, 5, "w := Vektor((0, 1))");
     for (line, text, truth) in [
-        (8, "ErParallell(Vektor((1, 0)), Vektor((2, 0)))", true),
-        (9, "ErVinkelrett([1, 0], [0, 3])", true),
-        (10, "ErParallell(w, Vektor((1, 0)))", false),
-        (11, "ErParallell(w, [0, 2])", true),
+        (6, "ErParallell(Vektor((1, 0)), Vektor((2, 0)))", true),
+        (7, "ErVinkelrett([1, 0], [0, 3])", true),
+        (8, "ErParallell(w, Vektor((1, 0)))", false),
+        (9, "ErParallell(w, [0, 2])", true),
     ] {
         let r = cas_row_value(&mut host, line, text);
         assert_eq!(r["boolean"].as_bool(), Some(truth), "{text}: {r}");
     }
     // Et ledd som ikke forenkles til 0, er ikke bevist ulik 0 (`ln(2) + ln(3) - ln(6)` er 0).
     for (line, text) in [
-        (12, "ErParallell([ln(2) + ln(3), 1], [ln(6), 1])"),
-        (13, "ErVinkelrett([ln(2) + ln(3), 1], [1, -ln(6)])"),
+        (10, "ErParallell([ln(2) + ln(3), 1], [ln(6), 1])"),
+        (11, "ErVinkelrett([ln(2) + ln(3), 1], [1, -ln(6)])"),
     ] {
         assert_eq!(code(&mut host, line, text), "geo.predicateUndecided", "{text}");
     }
-    let r = cas_row_value(&mut host, 14, "ErParallell([1, 2], [2, 5])");
+    let r = cas_row_value(&mut host, 12, "ErParallell([1, 2], [2, 5])");
     assert_eq!(r["boolean"].as_bool(), Some(false), "{r}");
     // Avrundingen vokser med tallene: en grense i absolutt verdi gir her «usann».
     let text = "ErParallell([ln(2) + ln(5), ln(10)], [100000000000, 100000000000])";
-    assert_eq!(code(&mut host, 15, text), "geo.predicateUndecided", "{text}");
+    assert_eq!(code(&mut host, 13, text), "geo.predicateUndecided", "{text}");
 }
 
 /// #73 fra CAS: to boksplott-rader står over hverandre. Rettes tallene i den første raden, står

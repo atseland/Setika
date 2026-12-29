@@ -18,7 +18,42 @@ const said = (title: Key, hint: Key | null, params: Record<string, string> = {})
   params,
 });
 
-function syntax(detail: string) {
+const LOGIC: Record<string, string> = { og: "and", eller: "or", ikke: "not", ikkje: "not" };
+/** Pythons egne ord: etter et av dem er `og` et vanlig navn, ikke et ord mellom to verdier. */
+const KEYWORD =
+  /^(?:and|as|assert|async|await|case|class|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|match|nonlocal|not|or|raise|return|type|while|with|yield)$/;
+const STRING = /"""[^]*?"""|'''[^]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g;
+
+/** Norske ord der Python har et eget: `x > 0 og x < 3`, `ikke x`, `x er 2`, og `else if` for `elif`.
+ *  Et slikt ord ved siden av en verdi er alltid en syntaksfeil, så `og` som navn på en variabel
+ *  gir ingen forklaring. Python selv foreslår `or` for både `og` og `er`. */
+export function wordMistake(line: string) {
+  const code = line.replace(STRING, '""').replace(/#.*/, "");
+  const elseIf = /^\s*(else\s*if)\b/.exec(code);
+  if (elseIf)
+    return said("python.err.word", "python.err.elif.hint", { word: elseIf[1], python: "elif" });
+  // Bare i et vilkår: i `print(Hei og hopp)` er det hermetegnene som mangler, ikke `and`.
+  if (!/^\s*(if|elif|while)\b|[<>]|[=!]=|\b(True|False)\b/.test(code)) return null;
+  const tokens = code.match(/[\p{L}_][\p{L}\p{N}_]*|\d[\w.]*|""|\S/gu) ?? [];
+  const value = (token: string | undefined) =>
+    token !== undefined && /^[\p{L}\p{N}_"]/u.test(token) && !KEYWORD.test(token);
+  for (const [i, word] of tokens.entries()) {
+    const before = value(tokens[i - 1]) || /^[)\]}]$/.test(tokens[i - 1] ?? "");
+    if (word === "er" && before) return said("python.err.compare", "python.err.compare.hint");
+    if (Object.hasOwn(LOGIC, word) && (before || (LOGIC[word] === "not" && value(tokens[i + 1]))))
+      return logic(word);
+  }
+  return null;
+}
+
+const logic = (word: string) =>
+  said("python.err.word", "python.err.logic.hint", { word, python: LOGIC[word] });
+
+function syntax(detail: string, line: string) {
+  if (/^(invalid syntax|expected ':')/.test(detail) && !/Maybe you meant/.test(detail)) {
+    const word = wordMistake(line);
+    if (word) return word;
+  }
   if (/expected ':'/.test(detail)) return said("python.err.colon", "python.err.colon.hint");
   if (/was never closed/.test(detail))
     return said("python.err.unclosed", "python.err.unclosed.hint");
@@ -48,9 +83,11 @@ function match(error: PyError) {
   switch (kind) {
     case "NameError":
     case "UnboundLocalError":
+      // `ikke(x > 3)` er et kall for Python, så feilen er at navnet mangler.
+      if (name === "ikke" || name === "ikkje") return logic(name);
       return name ? said("python.err.name", "python.err.name.hint", { name }) : null;
     case "SyntaxError":
-      return syntax(detail);
+      return syntax(detail, error.text ?? "");
     case "IndentationError":
       return indentation(detail);
     case "TabError":
@@ -113,6 +150,9 @@ function match(error: PyError) {
 export function explain(error: PyError): Explanation | null {
   const found = match(error);
   if (!found) return null;
-  const suggestion = /Did you mean: '(.+?)'\?/.exec(error.message)?.[1] ?? null;
+  const suggestion =
+    found.title === "python.err.word"
+      ? null
+      : (/Did you mean: '(.+?)'\?/.exec(error.message)?.[1] ?? null);
   return { ...found, suggestion };
 }

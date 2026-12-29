@@ -23,6 +23,8 @@ I **2D** har vinduet disse gruppene i tillegg til dem i verktøylinja:
 - **Geometrisk sted**: klikk punktet som skal tegne stedet, deretter punktet på et objekt som flyttes.
 - **Sirkelbue**: klikk sentrum, startpunktet og retningen buen ender i.
 
+Når et verktøy spør om en lengde, en radius, en vinkel, et antall eller en faktor, kan du skrive et tall fra **CAS**. Har du raden `a := 2` og skriver `a` som radius, blir raden `c := Sirkel(A, a)`. Endrer du raden til `a := 5`, følger sirkelen med.
+
 Hvert verktøy legger til en rad i **CAS**:
 
 ```cas

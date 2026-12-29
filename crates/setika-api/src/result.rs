@@ -219,7 +219,10 @@ pub(crate) fn approximation(read: &Expr, degrees: bool) -> Option<ValueDto> {
     }
     match read {
         // Løsninger med gradtegn står med ∨ mellom, som det eksakte svaret.
-        Expr::List(items) if items.iter().all(|i| setika_cas::degree_marked(i).is_some()) => {
+        Expr::List(items)
+            if !items.is_empty()
+                && items.iter().all(|i| setika_cas::degree_marked(i).is_some()) =>
+        {
             Some(joined_solutions(each(items)?.into_iter().map(|v| vec![v]).collect()))
         }
         Expr::List(items) => Some(joined(each(items)?, ["{", "}"], [r"\{", r"\}"])),

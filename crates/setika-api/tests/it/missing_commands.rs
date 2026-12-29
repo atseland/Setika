@@ -164,8 +164,19 @@ fn summaries_of_a_frequency_table() {
         (&["Produkt({2, 3}, {3, 1})"], "24"),
         (&["Min({1, 2, 3}, {0, 3, 1})"], "2"),
         (&["Maks({1, 2, 3}, {2, 3, 0})"], "2"),
-        // `Antall` teller ledd av alle slag: to lister er to ledd.
-        (&["Antall({1, 2}, {3, 4})"], "2"),
+        // `Antall` er summen av frekvensene, også når verdiene ikke er tall (D401).
+        (&["Antall({5, 6, 7}, {4, 5, 6})"], "15"),
+        (&["l := {5, 6, 7}", "n := {4, 5, 6}", "1 + Antall(l, 2n)"], "31"),
+        (&["A := (1, 2)", "B := (3, 4)", "Antall({A, B}, {2, 3})"], "5"),
+        (&["Antall({5, 6}, {0, 0})"], "0"),
+        (&["Antall({5, 6}, {1, 2, 3})"], "ERR list.equalLength"),
+        (&["Antall({5, 6}, {1, -2})"], "ERR list.frequencies"),
+        (&["Antall({5, 6}, {1, 2.5})"], "ERR list.frequencies"),
+        (&["Antall({5, 6}, {a, 1})"], "ERR list.frequencies"),
+        // Én liste, og ledd skilt med komma, telles som før.
+        (&["Antall({3, 8, 12})"], "3"),
+        (&["Antall(3, 8, 12)"], "3"),
+        (&["Antall((1, 2), (3, 4))"], "2"),
     ]);
 }
 
