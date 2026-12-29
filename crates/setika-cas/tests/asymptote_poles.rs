@@ -102,6 +102,9 @@ fn an_undecided_point_is_an_error() {
     for (input, want) in [
         ("Asymptote(sin(1/(x^3 - x - 1)))", "cas.asymptoteUndecided"),
         ("Asymptote((x - 1.32471795724)/(x^3 - x - 1))", "cas.asymptoteUndecided"),
+        // Telleren er null like ved roten, ikke i den: et hull ville vært galt.
+        ("Asymptote((x - 1.324717957)/(x^3 - x - 1))", "cas.asymptoteUndecided"),
+        ("Asymptote((x - 1.3247179572)/(x^3 - x - 1))", "cas.asymptoteUndecided"),
         ("Asymptote((2x + a)/(x^3 - x - 1))", "cas.asymptoteParameters"),
     ] {
         assert_eq!(answer(input), want, "{input}");

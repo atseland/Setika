@@ -1013,24 +1013,20 @@ pub(crate) fn limit_from(f: &Node, x: &str, a: &Node, above: bool) -> Result<(No
 /// en endelig verdi i det som er en pol. Hver innerste del med et enkelt nullpunkt i `a` innenfor
 /// nøyaktigheten til roten blir `u(x) − u(a)`. Kurven flyttes da mindre enn roten er avrundet, og de
 /// eksakte grensereglene kan brukes. Felles faktorer er forkortet først, så et hull er borte.
-/// `None` når en del kan ha et nullpunkt av høyere orden der, eller ikke kan regnes ut, og når noe
-/// er null i selve det avrundede tallet mens noe annet er null i roten (`(x − 1.32471795724)` over
-/// `x³ − x − 1`): de to punktene er ikke det samme.
+/// `None` når en del kan ha et nullpunkt av høyere orden der, eller ikke kan regnes ut, og når to
+/// deler er null i hvert sitt punkt (`(x − 1.3247179572)` over `x³ − x − 1`).
 pub(crate) fn settled_at(f: &Node, x: &str, a: &Node) -> Result<Option<Node>> {
     let scale = numeric::value(a).ok_or(CasError::NoLimit)?.abs().max(1.0);
-    let mut seen = Zeros::default();
-    let settled = settle(&simplify(f)?, x, a, scale, &mut seen);
-    Ok(settled.filter(|_| !(seen.in_point && seen.beside)))
+    let mut zeros = Vec::new();
+    let settled = settle(&simplify(f)?, x, a, scale, &mut zeros);
+    // Samme rot regnet ut av to deler er lik i flere sifre enn de tolv `a` har. Null er et
+    // nullpunkt i selve det avrundede tallet.
+    let same = |d: &f64| (d - zeros[0]).abs() <= 1e-13 * scale && (*d == 0.0) == (zeros[0] == 0.0);
+    Ok(settled.filter(|_| zeros.iter().all(same)))
 }
 
-/// Hvor delene er null: i det avrundede tallet selv, eller i en rot like ved.
-#[derive(Default)]
-struct Zeros {
-    in_point: bool,
-    beside: bool,
-}
-
-fn settle(n: &Node, x: &str, a: &Node, scale: f64, seen: &mut Zeros) -> Option<Node> {
+/// `zeros` samler avstanden fra `a` til nullpunktet i hver del.
+fn settle(n: &Node, x: &str, a: &Node, scale: f64, zeros: &mut Vec<f64>) -> Option<Node> {
     if !n.depends_on(x) || matches!(n, Node::Sym(_)) {
         return Some(n.clone());
     }
@@ -1046,13 +1042,13 @@ fn settle(n: &Node, x: &str, a: &Node, scale: f64, seen: &mut Zeros) -> Option<N
             _ => (node::n(1), ""),
         };
         if !bottom.is_empty() {
-            let bottom = settle(&func1(bottom, u.clone()), x, a, scale, seen)?;
-            return Some(node::div(settle(&top, x, a, scale, seen)?, bottom));
+            let bottom = settle(&func1(bottom, u.clone()), x, a, scale, zeros)?;
+            return Some(node::div(settle(&top, x, a, scale, zeros)?, bottom));
         }
     }
     let mut known = true;
     let inner = n.map(&mut |c| {
-        settle(c, x, a, scale, seen).unwrap_or_else(|| {
+        settle(c, x, a, scale, zeros).unwrap_or_else(|| {
             known = false;
             c.clone()
         })
@@ -1075,7 +1071,9 @@ fn settle(n: &Node, x: &str, a: &Node, scale: f64, seen: &mut Zeros) -> Option<N
         Err(_) => return None,
     };
     if there.is_zero() || there.any(&|c| *c == Node::Const(Cn::Inf)) {
-        seen.in_point |= there.is_zero() && inner == *n;
+        if there.is_zero() && inner == *n {
+            zeros.push(0.0);
+        }
         return Some(inner);
     }
     let Some(value) = numeric::value(&there) else {
@@ -1102,7 +1100,7 @@ fn settle(n: &Node, x: &str, a: &Node, scale: f64, seen: &mut Zeros) -> Option<N
     let first = simplify(&differentiate(&inner, x).ok()?).ok()?;
     let slope = value_at_point(&first)?;
     if value.abs() <= 1e-9 * scale * slope.abs() {
-        seen.beside = true;
+        zeros.push(value / slope);
         return Some(node::sub(inner, there));
     }
     let bend = value_at_point(&simplify(&differentiate(&first, x).ok()?).ok()?)?;
