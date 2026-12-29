@@ -169,6 +169,14 @@ fn a_vector_with_an_unknown_answers_as_the_point_does() {
     assert_eq!(plane(&["A := (1,t)"]), "→ A = (1, t)");
     assert_eq!(plane(&["[1,t]"]), "= [1, t]");
     assert_eq!(plane(&["u := [1,t]", "abs(u)"]), "= sqrt(t^2 + 1)");
+    // En ukjent bokstav gir ingen feil: eleven løser likningen den står i, eller lager en glider.
+    assert_eq!(plane(&["u := [1,a]"]), "→ u = [1, a]");
+    assert_eq!(plane(&["[1,a]"]), "= [1, a]");
+    assert_eq!(plane(&["u := [1,a]", "Løs(u*[1,2] = 0)"]), "→ a = -1/2");
+    assert_eq!(last(&["u := [1,0,a]", "u*[1,2,3] = 0"]), "→ 3*a + 1 = 0");
+    assert_eq!(last(&["u := [1,0,a]", "Løs(u*[1,2,3] = 0)"]), "→ a = -1/3");
+    let mut s = session_on(SurfaceKind::Space);
+    assert_eq!(put(&mut s, "u := [1,0,a]").undefined_names, ["a"]);
 }
 
 /// N13: en linje i rommet står med den eksakte formen til punktene og retningen, som punktene
