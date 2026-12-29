@@ -44,7 +44,9 @@ Lettlest velges under Visning → Figurer fra Python, eller i Innstillinger → 
 - større tekst
 - bare forklaringsboksen, ingen navn ved enden av kurvene (brukerens valg 2026-12-17, M3 i `beslutninger.md`)
 
-Under figuren står alltid merknaden (`.tilpasset`):
+Lettlest tegner bare en figur der den kan tegne alt: kurver, punkter, søyler, kakebiter og tekst i aksene. Har figuren noe annet (hjelpelinjer med `axhline`, piler, feilstreker, fylte områder, trappelinjer, åpne ringer), vises originalen uten merknaden, så ingenting faller bort (D166; `_all_redrawable` i `skolepy_mpl.py`).
+
+Under en figur Lettlest har tegnet, står merknaden (`.tilpasset`):
 
 > **Tilpasset av Setika.** Figuren ser annerledes ut enn det koden din tegner. Vi har lagt til tykkere linjer, merker, andre farger og større tekst for å gjøre den lettere å lese. Tallene og kurvene er de samme.
 > [Slik gjør du det selv i koden] [Slå av under Visning]

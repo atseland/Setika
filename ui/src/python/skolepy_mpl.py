@@ -9,11 +9,16 @@ import sys
 
 from matplotlib._pylab_helpers import Gcf
 from matplotlib.backend_bases import FigureManagerBase as FigureManager  # noqa: F401
+from matplotlib.axes import Axes
 from matplotlib.backends.backend_agg import FigureCanvasAgg as FigureCanvas  # noqa: F401
 from matplotlib.collections import PathCollection
-from matplotlib.container import BarContainer
+from matplotlib.colors import to_rgba
+from matplotlib.container import BarContainer, ErrorbarContainer, StemContainer
+from matplotlib.legend import Legend
+from matplotlib.lines import Line2D
+from matplotlib.markers import MarkerStyle
 from matplotlib.patches import Rectangle, Wedge
-from matplotlib.text import Annotation
+from matplotlib.text import Annotation, Text
 
 import js
 from pyodide.ffi import to_js
@@ -33,11 +38,33 @@ def _number(value):
     return float(f"{value:.3g}")
 
 
+_NOTHING = (None, "None", "none", " ", "")
+
+
+def _lines(ax):
+    """Linjene i aksen med hva eleven ser: «line» har strek, «points» har bare merker (`'o'`,
+    `linestyle=''`, `errorbar(fmt='o')`, `stem`), og «guide» er en hjelpelinje. Linjer uten data, uten
+    både strek og merker, og endene på feilstreker er ikke med."""
+    caps = {id(cap) for c in ax.containers if isinstance(c, ErrorbarContainer) for cap in c[1]}
+    baselines = {id(c.baseline) for c in ax.containers if isinstance(c, StemContainer)}
+    found = []
+    for line in ax.get_lines():
+        if len(line.get_xdata()) == 0 or id(line) in caps:
+            continue
+        # axhline og axvline går på tvers av hele aksen og følger ikke dataene.
+        if line.get_transform() != ax.transData or id(line) in baselines:
+            found.append(("guide", line))
+        elif line.get_linestyle() not in _NOTHING and line.get_linewidth() > 0:
+            found.append(("line", line))
+        elif line.get_marker() not in _NOTHING and line.get_markersize() > 0:
+            found.append(("points", line))
+    return found
+
+
 def _axes(ax):
-    lines = [line for line in ax.get_lines() if len(line.get_xdata()) > 0]
-    # axhline/axvline er linjer på tvers av hele aksen; de telles som hjelpelinjer, ikke kurver.
-    guides = [line for line in lines if line.get_transform() != ax.transData]
-    curves = [line for line in lines if line not in guides]
+    lines = _lines(ax)
+    curves = [line for kind, line in lines if kind == "line"]
+    dots = [line for kind, line in lines if kind == "points"]
     scatters = [c for c in ax.collections if isinstance(c, PathCollection)]
     bars = [c for c in ax.containers if isinstance(c, BarContainer)]
     in_bars = {id(patch) for container in bars for patch in container}
@@ -55,11 +82,11 @@ def _axes(ax):
         "xscale": ax.get_xscale() if ax.name == "rectilinear" else ax.name,
         "yscale": ax.get_yscale() if ax.name == "rectilinear" else ax.name,
         "curves": len(curves),
-        "guides": len(guides),
-        "points": sum(len(c.get_offsets()) for c in scatters),
+        "guides": sum(kind == "guide" for kind, _ in lines),
+        "points": sum(len(c.get_offsets()) for c in scatters) + sum(len(d.get_xdata()) for d in dots),
         "bars": sum(len(c) for c in bars) + len(loose),
         "wedges": len(wedges),
-        "labels": [label for label in map(_label, curves + scatters + bars) if label][:6],
+        "labels": [label for label in map(_label, curves + dots + scatters + bars) if label][:6],
         "legend": ax.get_legend() is not None,
     }
 
@@ -86,12 +113,11 @@ def _points(xs, ys, keep_breaks):
 
 
 def _series(axes):
-    """Linjene (plot) og punktsettene (scatter) i figuren, til «Send til grafikk»."""
+    """Linjene og punktsettene i figuren, til «Send til grafikk»."""
     found = []
     for ax in axes:
-        items = [("line", line, line.get_xdata(), line.get_ydata()) for line in ax.get_lines()
-                 # axhline og axvline følger ikke dataene; de er ikke en serie.
-                 if line.get_transform() == ax.transData]
+        items = [(kind, line, line.get_xdata(), line.get_ydata()) for kind, line in _lines(ax)
+                 if kind != "guide"]
         items += [("points", c, *zip(*c.get_offsets())) for c in ax.collections
                   if isinstance(c, PathCollection) and len(c.get_offsets()) > 0]
         for kind, artist, xs, ys in items:
@@ -162,16 +188,67 @@ def _scatter_style(collection):
     # Kanten i samme farge som fyllet (edgecolors="face") gjør punktet linjebredden større; «none» gir ingen kant.
     widths = collection.get_linewidths()
     edge = float(widths[0]) if len(widths) and len(collection.get_edgecolors()) else 0.0
-    return {"alpha": float(alpha), "edge": edge, "uniform": collection.get_array() is None and len(colors) <= 1 and len(sizes) <= 1}
+    # Uten fyll (facecolors="none") er punktene åpne ringer, som ikke skal bli fylte.
+    return {"alpha": float(alpha), "edge": edge, "uniform": collection.get_array() is None and len(colors) == 1 and len(sizes) <= 1}
 
 
-def _marker(collection):
-    """Formen på punktene i et scatter, normalisert (diameter 1) som banen matplotlib bruker."""
-    path = collection.get_paths()[0]
+def _dots(line, points):
+    """En linje uten strek som punktsett: samme form og størrelse på merkene som i matplotlib."""
+    style = MarkerStyle(line.get_marker(), line.get_fillstyle())
+    face = to_rgba(line.get_markerfacecolor(), line.get_alpha())
+    size = float(line.get_markersize())
+    return {
+        "name": _label(line),
+        "points": [[round(x, 6), round(y, 6), size**2] for x, y in points],
+        "marker": _marker(style.get_path().transformed(style.get_transform())),
+        "alpha": float(face[3]),
+        "edge": float(line.get_markeredgewidth()),
+        # Åpne ringer og merker med egen kantfarge mister betydningen med én farge; da vises originalen.
+        "uniform": face == to_rgba(line.get_markeredgecolor(), line.get_alpha()),
+    }
+
+
+def _marker(path):
+    """Formen på et merke, normalisert (diameter 1) som banen matplotlib bruker."""
     return {
         "vertices": [[round(float(x), 4), round(float(y), 4)] for x, y in path.vertices],
         "codes": [int(c) for c in path.codes] if path.codes is not None else None,
     }
+
+
+def _redrawable(ax, artist):
+    """Er dette noe «Lettlest» kan tegne slik det står i figuren?"""
+    if isinstance(artist, Text) and not artist.get_text():
+        return True
+    if not artist.get_visible():
+        return False
+    if isinstance(artist, Line2D):
+        if artist.get_transform() != ax.transData or artist.get_drawstyle() != "default":
+            return False
+        # Enkeltpiksler, og merker på bare noen av punktene, har ingen motpart.
+        return ("points", artist) not in _lines(ax) or (artist.get_markevery() is None and artist.get_marker() != ",")
+    if isinstance(artist, PathCollection):
+        return artist.get_offset_transform() == ax.transData
+    if isinstance(artist, Rectangle):
+        return artist.get_data_transform() == ax.transData and artist.get_angle() == 0
+    if isinstance(artist, Wedge):
+        return artist.get_data_transform() == ax.transData
+    if isinstance(artist, Text) and not isinstance(artist, Annotation):
+        return artist in ax.texts and artist.get_transform() == ax.transData
+    return False
+
+
+def _all_redrawable(figure, axes):
+    """Kan «Lettlest» tegne alt i figuren? Ellers vises originalen, så ingenting faller bort (D166)."""
+    for child in figure.get_children():
+        empty = isinstance(child, Text) and not child.get_text()
+        if not (child is figure.patch or empty or isinstance(child, (Axes, Legend))):
+            return False
+    for ax in axes:
+        own = [ax.patch, ax.title, ax.xaxis, ax.yaxis, ax.get_legend(), *ax.spines.values()]
+        if not ax.axison or not all(child in own or _redrawable(ax, child) for child in ax.get_children()):
+            return False
+    return True
 
 
 def _axes_layout(ax, renderer, width, height):
@@ -202,16 +279,16 @@ def _axes_layout(ax, renderer, width, height):
                 "theta2": float(patch.theta2),
             })
     lines = []
-    for line in ax.get_lines():
-        if line.get_transform() != ax.transData:
-            continue  # axhline og axvline følger ikke dataene.
+    scatters = []
+    for kind, line in _lines(ax):
         try:
-            points = _points(line.get_xdata(), line.get_ydata(), True)
+            points = _points(line.get_xdata(), line.get_ydata(), kind == "line")
         except (TypeError, ValueError):
             raise ValueError("tekstakse") from None
-        if points:
+        if points and kind == "line":
             lines.append({"name": _label(line), "points": points})
-    scatters = []
+        elif points:
+            scatters.append(_dots(line, points))
     for c in ax.collections:
         if not isinstance(c, PathCollection) or len(c.get_offsets()) == 0:
             continue
@@ -222,7 +299,7 @@ def _axes_layout(ax, renderer, width, height):
             if math.isfinite(x) and math.isfinite(y):
                 points.append([round(x, 6), round(y, 6), float(sizes[i % len(sizes)]) if len(sizes) else 36.0])
         if points:
-            scatters.append({"name": _label(c), "points": points, "marker": _marker(c), **_scatter_style(c)})
+            scatters.append({"name": _label(c), "points": points, "marker": _marker(c.get_paths()[0]), **_scatter_style(c)})
     texts = []
     for text in ax.texts:
         if isinstance(text, Annotation) or not text.get_text():
@@ -261,14 +338,14 @@ def _axes_layout(ax, renderer, width, height):
 
 def layout(figure):
     """Det grensesnittet trenger for å tegne figuren på nytt som «Lettlest»: aksenes plassering, tall og
-    seriene slik matplotlib har dem. «null» for figurer med flere uavhengige akser og for polare akser;
-    de vises som originalen. Én akse og to y-akser (twinx) støttes."""
+    seriene slik matplotlib har dem. «null» for figurer med flere uavhengige akser, for polare akser og når
+    noe i figuren ikke kan tegnes på nytt; de vises som originalen. Én akse og to y-akser (twinx) støttes."""
     axes = [ax for ax in figure.get_axes() if ax.get_visible()]
     if not axes or any(ax.name != "rectilinear" for ax in axes):
         return "null"
     first = axes[0]
     twin = len(axes) == 2 and first.get_shared_x_axes().joined(first, axes[1])
-    if len(axes) != 1 and not twin:
+    if (len(axes) != 1 and not twin) or not _all_redrawable(figure, axes):
         return "null"
     figure.canvas.draw()
     renderer = figure.canvas.get_renderer()
