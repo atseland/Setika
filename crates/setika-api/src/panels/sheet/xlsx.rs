@@ -68,6 +68,13 @@ fn translate(input: &str) -> Option<String> {
                     "VARP" => "var.p",
                     _ => lookup,
                 };
+                // Arket har π som en konstant, ikke en funksjon uten argumenter.
+                if lookup.eq_ignore_ascii_case("pi") {
+                    let inside = rest.trim_start().strip_prefix('(')?;
+                    rest = inside.trim_start().strip_prefix(')')?;
+                    out.push_str("pi");
+                    continue;
+                }
                 let name = match find_any_case(Owner::Sheet, lookup).map(|cmd| cmd.op) {
                     Some(Op::Sheet(op)) => match op {
                         SheetOp::If => "IF",
@@ -90,6 +97,9 @@ fn translate(input: &str) -> Option<String> {
                     },
                     _ if word.eq_ignore_ascii_case("abs") => "ABS",
                     _ if word.eq_ignore_ascii_case("sqrt") => "SQRT",
+                    _ if word.eq_ignore_ascii_case("exp") => "exp",
+                    _ if word.eq_ignore_ascii_case("ln") => "ln",
+                    _ if word.eq_ignore_ascii_case("log10") => "lg",
                     _ => return None,
                 };
                 out.push_str(name);
@@ -98,7 +108,7 @@ fn translate(input: &str) -> Option<String> {
             }
             continue;
         }
-        if !quoted && matches!(c, '!' | '[' | ']' | '|' | '@' | '#' | '\'' | '&' | '%') {
+        if !quoted && matches!(c, '!' | '[' | ']' | '|' | '@' | '#' | '\'' | '&') {
             return None;
         }
         out.push(c);
@@ -911,6 +921,28 @@ mod tests {
         let values = book.worksheet_range("Ark").unwrap();
         assert_eq!(values.get_value((1, 1)), Some(&calamine::Data::Float(4.0)));
         assert_eq!(values.get_value((3, 1)), Some(&calamine::Data::String("=A1/0".into())));
+    }
+
+    /// Formlene eksporten skriver med Excels navn (`PI()`, `EXP`, `LN`, `LOG10`, `%`), er fortsatt
+    /// formler når filen settes inn igjen.
+    #[test]
+    fn exported_functions_are_formulas_when_read_back() {
+        let mut s = Session::new();
+        s.sheet_paste("A1", "3\n7").unwrap();
+        let cells = ["=2pi*A1", "=e^(A1/2)", "=ln(A2)+lg(A2)", "=25%*A2", "=exp(1)-e", "=pi"];
+        for (row, input) in cells.iter().enumerate() {
+            s.sheet_set(&format!("B{}", row + 1), input).unwrap();
+        }
+        let (bytes, warning) = export(s.construction()).unwrap();
+        assert!(warning.is_none(), "{warning:?}");
+        let mut other = Session::new();
+        assert!(import(&mut other, bytes, "A1").unwrap().is_none());
+        for (row, input) in cells.iter().enumerate() {
+            let cell = format!("B{}", row + 1);
+            let (sent, read) = (s.sheet_cell(&cell).unwrap(), other.sheet_cell(&cell).unwrap());
+            assert!(read.input.starts_with('='), "{input}: {}", read.input);
+            assert_eq!(read.text, sent.text, "{input}: {}", read.input);
+        }
     }
 
     /// Bare det første arket settes inn, så eleven får vite at det er flere. Et skjult ark er ikke
