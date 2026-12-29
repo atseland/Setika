@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import { Worker } from "node:worker_threads";
 import { flush } from "solid-js";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
-import { createConsole, MAX_CHARS } from "../src/python/consoleModel";
+import { createAnnouncer } from "../src/python/announcer";
+import { createConsole } from "../src/python/consoleModel";
+import { createMessageWriter } from "../src/python/messageWriter";
 import { createOutboxReader, createOutboxWriter, OUTBOX_BYTES } from "../src/python/outbox";
-import { createTail, tailOf } from "../src/python/tail";
+import { PythonRunner } from "../src/python/runner";
+import { createTail, MAX_CHARS, tailOf } from "../src/python/tail";
 
 describe("ringbufferen", () => {
   function pair() {
@@ -92,6 +95,101 @@ describe("ringbufferen", () => {
     const lines = text.trimEnd().split("\n");
     assert.equal(lines.length, count);
     assert.ok(lines.every((line, i) => line === String(i)));
+  });
+});
+
+describe("utskriften uten delt minne", () => {
+  it("sendes med en gang til vanlig, og samles når programmet skriver uten stopp", () => {
+    let time = 5000;
+    const sent: [string, string][] = [];
+    const writer = createMessageWriter(
+      (stream, text) => sent.push([stream, text]),
+      () => time,
+    );
+    writer.write("stdout", "a");
+    writer.write("stderr", "b");
+    assert.deepEqual(sent.splice(0), [
+      ["stdout", "a"],
+      ["stderr", "b"],
+    ]);
+    // Ti sekunder med 100 000 skrivinger i sekundet.
+    let all = "";
+    for (let i = 0; i < 1_000_000; i++) {
+      time += 0.01;
+      all += `${i}\n`;
+      writer.write("stdout", `${i}\n`);
+    }
+    writer.flush();
+    assert.ok(sent.length < 12_000, `${sent.length} meldinger`);
+    assert.ok(sent.every(([, text]) => text.length <= MAX_CHARS));
+    assert.equal(sent.map(([, text]) => text).join(""), all);
+  });
+});
+
+describe("kjøringene", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("viser ikke utskrift fra en stoppet kjøring i den neste", async () => {
+    const page = { onmessage: (_: { data: unknown }) => {} };
+    let memory!: SharedArrayBuffer;
+    vi.stubGlobal("crossOriginIsolated", true);
+    vi.stubGlobal("document", { hidden: true });
+    vi.stubGlobal(
+      "Worker",
+      class {
+        set onmessage(listen: typeof page.onmessage) {
+          page.onmessage = listen;
+        }
+        postMessage(message: { type: string; shared?: { output: SharedArrayBuffer } }) {
+          if (message.shared) memory = message.shared.output;
+        }
+        terminate() {}
+      },
+    );
+    const shown: string[] = [];
+    const runner = new PythonRunner("/", {
+      state: () => {},
+      output: (_: string, text: string) => shown.push(text),
+    });
+    const started = runner.start();
+    const tell = (data: unknown) => page.onmessage({ data });
+    const writer = createOutboxWriter(memory, () => tell({ type: "written" }));
+    const post = (data: object) => {
+      writer.fence();
+      tell(data);
+    };
+    tell({ type: "ready", python: "3" });
+    await started;
+
+    const first = runner.run("import numpy");
+    await Promise.resolve();
+    post({ type: "loading", id: 1, packages: ["numpy"] });
+    runner.stop();
+    // Workeren rakk å begynne på koden før den fikk vite det.
+    const second = runner.run("print(2)");
+    await Promise.resolve();
+    post({ type: "started", id: 1 });
+    writer.write("stdout", "gammel");
+    post({ type: "started", id: 2 });
+    writer.write("stdout", "ny");
+    assert.deepEqual(shown, ["ny"]);
+    runner.dispose();
+    void first;
+    void second;
+  });
+});
+
+describe("opplesningen", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("leser starten av en lang linje, ikke slutten som om den var hele tallet", () => {
+    const announcer = createAnnouncer(() => "summary");
+    announcer.output(`-1${"0".repeat(399)}\n`);
+    vi.runAllTimers();
+    flush();
+    const said = announcer.politeText();
+    assert.match(said, /-10{398} …$/);
   });
 });
 

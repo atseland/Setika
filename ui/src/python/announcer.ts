@@ -48,13 +48,16 @@ export function createAnnouncer(verbosity: () => Verbosity) {
       cut || (verbosity() === "summary" && (count > MAX_LINES || text.length > MAX_CHARS));
     speak(
       setPolite,
-      summarise
-        ? t("python.say.lines", {
-            count,
-            last: text.slice(text.lastIndexOf("\n") + 1).slice(-MAX_CHARS),
-          })
-        : text,
+      summarise ? t("python.say.lines", { count, last: lastLine(text, cut) }) : text,
     );
+  }
+
+  /** Den siste linjen, fra starten: slutten av et langt tall ser ut som et annet tall. */
+  function lastLine(text: string, cut: boolean) {
+    const from = text.lastIndexOf("\n") + 1;
+    const line = text.slice(from);
+    const start = cut && from === 0 ? "… " : "";
+    return start + (line.length > MAX_CHARS ? `${line.slice(0, MAX_CHARS)} …` : line);
   }
 
   return {

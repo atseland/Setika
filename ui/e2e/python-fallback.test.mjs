@@ -44,3 +44,22 @@ test("Stopp starter Python på nytt, og neste kjøring virker", async () => {
   // Ny Python-tolk: merket fra forrige kjøring er borte.
   assert.match(await app.output().innerText(), /merke None/);
 });
+
+test("en evig løkke med print() lar siden svare, og Stopp virker", async () => {
+  await app.setCode('i = 0\nwhile True:\n    i += 1\n    print("x", i)');
+  await app.run();
+  await app.output().getByText("Eldre utskrift er fjernet.").waitFor();
+  const longest = await app.page.evaluate(async () => {
+    let longest = 0;
+    for (let i = 0; i < 30; i++) {
+      const from = performance.now();
+      await new Promise((done) => setTimeout(done, 50));
+      longest = Math.max(longest, performance.now() - from - 50);
+    }
+    return longest;
+  });
+  assert.ok(longest < 1000, `siden stod stille: ${longest} ms`);
+  await app.page.getByRole("button", { name: "Stopp", exact: true }).click();
+  await app.finished();
+  await app.ready();
+});

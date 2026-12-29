@@ -2,7 +2,7 @@
 // samles og tegnes høyst én gang per bilde, så et program som skriver mye ikke låser grensesnittet.
 import { createSignal } from "solid-js";
 import type { FigureData, FigureDescription, FigureLayout, PyError } from "./runner";
-import { tailOf } from "./tail";
+import { MAX_CHARS, tailOf } from "./tail";
 import type { TurtleScene } from "./turtleScene";
 
 export type Chunk =
@@ -36,9 +36,6 @@ export type Chunk =
   /** Sluttlinjen. */
   | { kind: "end"; status: "done" | "stopped"; seconds: number; line: number | null }
   | { kind: "truncated" };
-
-/** Mest tekst som holdes i resultatfeltet og lagres fra en kjøring. Eldre utskrift fjernes. */
-export const MAX_CHARS = 200_000;
 
 const textOf = (c: Chunk) =>
   c.kind === "stdout" || c.kind === "stderr" || c.kind === "answer" ? c.text : "";

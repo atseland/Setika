@@ -160,6 +160,8 @@ export type FromWorker =
   | { type: "fatal"; message: string }
   /** Kjøringen venter på disse pakkene; tom liste når ventingen er over. */
   | { type: "loading"; id: number; packages: string[] }
+  /** Koden kjører fra nå av; utskriften som følger, er fra kjøringen `id`. */
+  | { type: "started"; id: number }
   /** Det ligger utskrift i `SharedBuffers.output`. */
   | { type: "written" }
   /** Utskrift uten delt minne. */

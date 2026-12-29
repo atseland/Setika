@@ -1,5 +1,8 @@
 // Den siste delen av en lang utskrift.
 
+/** Mest tekst som holdes i resultatfeltet og lagres fra en kjøring. Eldre utskrift fjernes. */
+export const MAX_CHARS = 200_000;
+
 /** De siste `max` tegnene av `text`, fra en hel linje når det finnes et linjeskift der. */
 export function tailOf(text: string, max: number): string {
   if (text.length <= max) return text;

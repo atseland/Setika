@@ -78,6 +78,8 @@ export class PythonRunner {
   private outbox: OutboxReader | null = null;
   private reading: ReturnType<typeof setTimeout> | undefined;
   private lastRead = 0;
+  /** Kjøringen utskriften i `outbox` er fra. */
+  private writing = 0;
   private nextId = 1;
   private pending: { id: number; done: (result: RunResult) => void } | null = null;
   private ready: Promise<void> | null = null;
@@ -152,7 +154,8 @@ export class PythonRunner {
           this.readSoon();
         } else {
           this.read(true);
-          this.receive(message);
+          if (message.type === "started") this.writing = message.id;
+          else this.receive(message);
           // Det som ble skrevet etter meldingen, kan være meldt før den.
           this.readSoon();
         }
@@ -181,8 +184,10 @@ export class PythonRunner {
     clearTimeout(this.reading);
     this.reading = undefined;
     this.lastRead = performance.now();
-    // Uten en kjøring er den fra en som er stoppet.
-    this.outbox?.((stream, text) => this.pending && this.events.output?.(stream, text), past);
+    this.outbox?.((stream, text) => {
+      // En stoppet kjøring kan fortsatt skrive.
+      if (this.writing === this.pending?.id) this.events.output?.(stream, text);
+    }, past);
   }
 
   private readSoon() {
@@ -193,7 +198,7 @@ export class PythonRunner {
     else this.reading = setTimeout(() => this.read(), wait);
   }
 
-  private receive(message: FromWorker) {
+  private receive(message: Exclude<FromWorker, { type: "started" }>) {
     if (!("id" in message) || message.id !== this.pending?.id) return; // Fra en stoppet kjøring.
     switch (message.type) {
       case "output":

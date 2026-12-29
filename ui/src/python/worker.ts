@@ -4,6 +4,7 @@
 // ikke kan vente på meldinger. Uten delt minne (siden er ikke cross-origin-isolert) virker ikke
 // input(), og Stopp må starte workeren på nytt.
 import type { PyodideAPI } from "pyodide";
+import { createMessageWriter } from "./messageWriter";
 import { createOutboxWriter, type OutboxWriter, type Stream } from "./outbox";
 import { PRELOAD } from "./pyodideFiles";
 import {
@@ -61,9 +62,17 @@ const cancelled = new Set<number>();
 
 function post(message: FromWorker, transfer: Transferable[] = []) {
   // Meldingene fra en kjøring kommer i samme rekkefølge som utskriften (`runner.ts`).
-  if ("id" in message) outbox?.fence();
+  if ("id" in message) {
+    if (outbox) outbox.fence();
+    else messages.flush();
+  }
   self.postMessage(message, transfer);
 }
+
+/** Utskriften uten delt minne. */
+const messages = createMessageWriter((stream, text) =>
+  self.postMessage({ type: "output", id: current, stream, text } satisfies FromWorker, []),
+);
 
 function writer(stream: Stream) {
   const decoder = new TextDecoder();
@@ -71,8 +80,7 @@ function writer(stream: Stream) {
     isatty: false,
     write(buffer: Uint8Array) {
       const text = decoder.decode(buffer, { stream: true });
-      if (text && outbox) outbox.write(stream, text);
-      else if (text) post({ type: "output", id: current, stream, text });
+      if (text) (outbox ?? messages).write(stream, text);
       return buffer.length;
     },
   };
@@ -316,6 +324,7 @@ function execute(id: number, code: string, files: UserFile[], modules: UserFile[
   // Eleven stoppet mens koden ventet på pakker; grensesnittet har allerede gått videre.
   if (cancelled.delete(id)) return;
   current = id;
+  post({ type: "started", id });
   // Bare synkron elevkode skal se SIGINT. Pakkeutpakking kan fortsette straks vi gir fra oss tråden.
   if (shared) pyodide.setInterruptBuffer(new Int32Array(shared.interrupt));
   try {
