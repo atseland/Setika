@@ -252,6 +252,26 @@ pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
     }
 }
 
+/// Området der svarene fra kommandoer inni `expr` har en reell verdi, som [`as_written`] hopper
+/// over: `Integral(1/x; 1, a)` er `ln(a)`, som bare finnes for `a > 0`. Randen er med
+/// (`a·ln(a) - a` har verdien 0 i `a = 0`), og en nevner gir ingen betingelse.
+pub(crate) fn computed_range(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
+    if !COMPUTED.with(|c| c.borrow().contains(expr)) {
+        return expr.children().into_iter().for_each(|c| computed_range(c, var, out));
+    }
+    let mut found = Vec::new();
+    if convert::from_expr(expr).and_then(|n| domain(&n, &mut found)).is_ok() {
+        out.extend(found.into_iter().filter(|c| c.argument().depends_on(var)).filter_map(
+            |c| match c {
+                Constraint::Positive(g) | Constraint::NonNegative(g) => {
+                    Some(Constraint::NonNegative(g))
+                }
+                Constraint::NonZero(_) => None,
+            },
+        ));
+    }
+}
+
 // Krav som forsvinner i svaret.
 
 /// Kravene uttrykket `written` stiller slik det er skrevet, som svaret `answer` ikke lenger viser

@@ -50,3 +50,18 @@ fn an_integral_with_a_letter_as_a_limit_stops_at_the_pole() {
     assert_eq!(row(&mut s, 4, "F(2)").unwrap().0, "1/2");
     row(&mut s, 5, "F(-1)").unwrap_err();
 }
+
+/// En ulikhet med et integral i kjenner området svaret gjelder på, som likningen gjør.
+#[test]
+fn an_inequality_with_an_integral_stays_where_the_integral_exists() {
+    let mut s = Session::new();
+    let cases = [
+        ("Løs(Integral(1/x; 1, a) < 2)", "0 < a < e^2"),
+        ("Løs(Integral(1/x; -1, a) < 2)", "-e^2 < a < 0"),
+        ("Løs(Integral(sqrt(x); 0, a) <= 18)", "0 <= a <= 9"),
+        ("Løs(Integral(ln(x); 0, a) <= 0)", "0 <= a <= e"),
+    ];
+    for (i, (input, want)) in cases.iter().enumerate() {
+        assert_eq!(row(&mut s, 1 + i, input).unwrap().0, *want, "{input}");
+    }
+}

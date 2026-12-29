@@ -224,6 +224,7 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
     }
     let mut conditions = Vec::new();
     constraint::as_written(expr, var, &mut conditions);
+    constraint::computed_range(expr, var, &mut conditions);
     if difference.any(&|x| *x == Node::Const(node::Cn::I)) || solve::has_unreal_constant(expr) {
         return unsupported(msg!("cas.inequalityComplex"));
     }
