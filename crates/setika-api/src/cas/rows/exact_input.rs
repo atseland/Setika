@@ -34,6 +34,10 @@ impl<L: Lookup> Lookup for Exact<'_, L> {
         let binding = self.figure.binding(name)?;
         let measured = self.c.find(name).and_then(|id| self.c.get(id)).filter(|o| match o.kind {
             ObjectKind::Segment | ObjectKind::Segment3 | ObjectKind::Arc => true,
+            // Et punkt eller en vektor kan også bare være funnet i figuren (`Roter(u, A, 90°)`).
+            ObjectKind::Point | ObjectKind::Vector | ObjectKind::Point3 | ObjectKind::Vector3 => {
+                true
+            }
             ObjectKind::Angle if measured_angle(o) => true,
             ObjectKind::Number | ObjectKind::Angle => o.effective_expr().is_none(),
             _ => false,

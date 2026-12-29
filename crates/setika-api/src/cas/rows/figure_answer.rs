@@ -284,12 +284,31 @@ fn exact_point(
         .map(|part| super::measure::in_written_form(part, cas.simplify(part)?))
         .collect::<Option<Vec<_>>>()?;
     let numbers = coordinates(object)?;
-    let near = |e: &Expr, x: f64| {
-        setika_expr::eval_f64(e, &setika_expr::EmptyEnv)
-            .is_ok_and(|v| (v - x).abs() <= 1e-9 * (1.0 + x.abs()))
-    };
-    (items.len() == numbers.len() && items.iter().zip(numbers).all(|(e, x)| near(e, x)))
+    (items.len() == numbers.len() && items.iter().zip(numbers).all(|(e, x)| is_near(e, x)))
         .then_some(Expr::Tuple(items))
+}
+
+/// Vektoren fra en rad uten navn (`Enhetsvektor(w)`, `w/7`, `Vektor(A, B)`), regnet av motoren fra
+/// de eksakte navnene i den, som i raden selv.
+fn exact_vector(
+    c: &Construction,
+    object: &setika_geo::GeoObject,
+    cas: &SymbolicCas,
+) -> Option<Expr> {
+    let Built::Expression(written) = &object.definition else { return None };
+    if !matches!(object.kind, ObjectKind::Vector | ObjectKind::Vector3) {
+        return None;
+    }
+    let value = unrounded(&super::exact_input::exact_input(c, written)?, cas)?;
+    let (items, numbers) = (value.vector_items()?, coordinates(object)?);
+    (items.len() == numbers.len() && items.iter().zip(numbers).all(|(e, x)| is_near(e, x)))
+        .then_some(value)
+}
+
+/// Er uttrykket `e` tallet `x` i figuren, med plass til avrundingen i flyttallene?
+fn is_near(e: &Expr, x: f64) -> bool {
+    setika_expr::eval_f64(e, &setika_expr::EmptyEnv)
+        .is_ok_and(|v| (v - x).abs() <= 1e-9 * (1.0 + x.abs()))
 }
 
 /// Koordinatene til punktet eller vektoren `object` som uttrykk, og om de er tilnærmet: de eksakte når
@@ -301,9 +320,12 @@ fn coordinate_value(
     object: &setika_geo::GeoObject,
     cas: &SymbolicCas,
 ) -> Option<(Expr, bool)> {
-    let exact = exact_point(c, object, cas).or_else(|| {
-        super::measure::plane_exact_value(c, object, cas).filter(|e| e.free_symbols().is_empty())
-    });
+    let exact = exact_point(c, object, cas)
+        .or_else(|| {
+            super::measure::plane_exact_value(c, object, cas)
+                .filter(|e| e.free_symbols().is_empty())
+        })
+        .or_else(|| exact_vector(c, object, cas));
     if let Some(exact) = exact {
         return Some((exact, false));
     }
@@ -718,14 +740,18 @@ pub(super) fn angle_in_unit(c: &Construction, radians: Expr) -> Expr {
 /// Målet `call` regnet ut av motoren, når svaret er et eksakt tall uten desimaler. Målingen er en
 /// del av svarlinja, ikke av radens utregning: merkene står som før.
 pub(super) fn exactly(call: &Expr, cas: &SymbolicCas) -> Option<Expr> {
+    unrounded(call, cas).filter(|e| !setika_cas::has_decimal(e))
+}
+
+/// Som [`exactly`], også når tallene er skrevet med desimaler, så lenge motoren ikke har rundet av.
+fn unrounded(call: &Expr, cas: &SymbolicCas) -> Option<Expr> {
     let (approx, caveat) = (setika_cas::approximation(), setika_cas::caveat());
     setika_cas::clear_approximation();
     let answer = cas.evaluate(CasMode::Exact, call, &Definitions::new());
     let exact = !setika_cas::was_approximated() && !setika_cas::caveat().searched;
     setika_cas::set_approximation(approx);
     setika_cas::set_caveat(caveat);
-    let number = |e: &Expr| e.free_symbols().is_empty() && !setika_cas::has_decimal(e);
-    answer.ok().filter(|e| exact && number(e))
+    answer.ok().filter(|e| exact && e.free_symbols().is_empty())
 }
 
 /// Grensen figuren bruker for null når den viser en linje ([`crate::object::near_zero`]).
@@ -839,15 +865,22 @@ pub(crate) fn exact_angle(
     if super::measure::found_numerically(c, object.id) {
         return None;
     }
+    // Et punkt uten egen form (`PunktPå(f, 2)`) står med den eksakte verdien radene under får.
+    let form = |id| {
+        exact_form(c, id).or_else(|| match name_value(c, c.get(id)?)? {
+            (value, false) => Some(value),
+            _ => None,
+        })
+    };
     // Et punkt som objekt, eller skrevet inn i kallet (`Vinkel((1, 0), A, (0, 1))`).
     let point = |e: &Expr| match e {
-        Expr::Symbol(name) => exact_form(c, c.find(name)?),
+        Expr::Symbol(name) => form(c.find(name)?),
         Expr::Tuple(_) if e.free_symbols().is_empty() => Some(e.clone()),
         _ => None,
     };
     let forms: Vec<Expr> = match &object.definition {
         Built::Angle { a, vertex, c: end } => {
-            [*a, *vertex, *end].into_iter().map(|id| exact_form(c, id)).collect::<Option<_>>()?
+            [*a, *vertex, *end].into_iter().map(form).collect::<Option<_>>()?
         }
         Built::Inline(inline) if inline.tool() == "Angle" => match object.definition.expr() {
             Some(Expr::List(args)) if args.len() == 3 => {

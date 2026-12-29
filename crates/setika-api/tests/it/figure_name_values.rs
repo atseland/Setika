@@ -628,6 +628,18 @@ fn a_turned_vector_can_be_used_below() {
     assert_eq!(told(&mut s, "Roter([2, 1], (0, 0), 30°)"), "→ u ≈ [1.232, 1.866]");
 }
 
+/// Vektoren fra en rad uten navn er regnet fra eksakte navn, så radene under får ikke ≈.
+#[test]
+fn a_vector_from_an_unnamed_row_is_exact_below() {
+    for (command, length) in [("Enhetsvektor(w)", "= 1"), ("Projeksjon(w, [0, 1])", "= 4")] {
+        let mut s = rows(&["w = [3, 4]", command]);
+        assert_eq!(told(&mut s, "abs(u)"), length, "{command}");
+    }
+    // Den dreide vektoren er bare funnet i figuren, og det er også det som er regnet fra den.
+    let mut s = rows(&["w = [3, 4]", "Z = Roter(w, (0, 0), 90°)", "2Z"]);
+    assert_eq!(told(&mut s, "abs(u)"), "≈ 10");
+}
+
 /// G4: et punkt på en bue er punktet, ikke kallet med buelengden satt inn for buen.
 #[test]
 fn a_point_on_an_arc_is_a_point() {
@@ -664,6 +676,51 @@ fn a_coordinate_is_decimal_only_when_made_of_decimals() {
         assert_eq!(told(&mut s, &format!("x({name}) + 1")), "= 3/2", "{row}");
         assert_eq!(told(&mut s, &format!("y({name}) + 1")), "= 2.25", "{row}");
     }
+}
+
+/// Målet av noe skrevet med desimaltall er et desimaltall (D45), med og uten navn, også når
+/// koordinaten er et helt tall (`x(u)`) eller målet er regnet av det navnet bygger på.
+#[test]
+fn a_measure_of_decimals_is_decimal() {
+    let mut s = rows(&[
+        "A = (0, 1.5)",
+        "l := Linje((0, 0), (2, 1))",
+        "c := Sirkel((0, 0), 1.5)",
+        "u := [2, 0.5]",
+        "M := Midtpunkt(A, (1, 0))",
+    ]);
+    for (row, answer) in [
+        ("Avstand(A, l)", "≈ 1.341640786"),
+        ("Avstand((0, 1.5), l)", "≈ 1.341640786"),
+        ("2*Avstand(A, l)", "≈ 2.683281573"),
+        ("Areal(c)", "≈ 7.068583471"),
+        ("Radius(c)", "= 1.5"),
+        ("Avstand((4, 0), c)", "= 2.5"),
+        ("x(u)/3", "≈ 0.6666666667"),
+        ("Avstand(M, Linje((0, 0), (1, 1)))", "≈ 0.1767766953"),
+        ("Avstand((0, 2), l)", "= 4*sqrt(5)/5"),
+    ] {
+        assert_eq!(told(&mut s, row), answer, "{row}");
+    }
+    put_at(&mut s, 0, "A = (0, 2)");
+    assert_eq!(told(&mut s, "Avstand(A, l)"), "= 4*sqrt(5)/5");
+}
+
+/// Vinkelen mellom punkter radene under kan regne eksakt med, er eksakt der også; mellom punkter som
+/// bare finnes i figuren, står den med ≈.
+#[test]
+fn an_angle_from_a_point_on_a_graph_is_exact_below() {
+    let mut s = rows(&[
+        "f(x) := x^2",
+        "A := PunktPå(f, 2)",
+        "B := (0, 0)",
+        "u := Vinkel(A, B, (1, 0))",
+        "c := Sirkel((1, 1), 3)",
+        "w := Vinkel(PunktPå(c, 60°), (1, 1), (4, 1))",
+    ]);
+    assert_eq!(told(&mut s, "u"), "= atan(2) | ≈ 1.107148718");
+    assert_eq!(told(&mut s, "u + 1"), "= 1 + atan(2) | ≈ 2.107148718");
+    assert_eq!(told(&mut s, "w"), "≈ 1.047197551");
 }
 
 /// Et punkt laget med en glider er den eksakte verdien for glideren, og følger endringer over.

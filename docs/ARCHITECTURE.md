@@ -1103,15 +1103,16 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   i en definisjon raden bruker, skrives svaret med desimaler (`setika_cas::decimalize`, kalt i
   `setika_api::cas::rows::run`) og får tegnet `≈` når verdien er avrundet. Heltall,
   heltallseksponenter og røtter står som de er; `Deriver(0.5x^2, x)` gir `x`. Definisjonen en rad
-  lager lagres i desimalform, så regelen følger den videre. Et mål av et objekt (`x(M)`) følger
-  tallene det er regnet av: midtpunktet mellom (2, 2) og (-1, 0.5) har x = 1/2 og y = 1.25
-  (agentens forslag; navngitte punkter svarte slik fra før). Rader uten desimaltall regnes og
-  vises eksakt som før. Motoren regner likevel eksakt inni: et desimaltall er et eksakt tall, og
-  flyttall ville gitt falske nullpunkter og feil fortegn i `Ekstremalpunkt` og `Løs`. Bare
-  leddene i `Sum` med desimaltall regnes som flyttall (`geo::symbolic::evaluator::series`). Kan
-  svaret ikke skrives med desimaler, står det eksakte svaret. Eksponentialfunksjoner med store
-  eksponenttall (`e^(-0.368t)`, `e^(-60k)`) er én generator i `mpoly` (`Gens::unit`), ikke et
-  polynom av grad 46 eller 60.
+  lager lagres i desimalform, så regelen følger den videre. Et mål (`Avstand(A, l)`, `Areal(c)`)
+  gjør det samme når noe det er tatt av, er skrevet med desimaltall. En koordinat av et konstruert
+  punkt (`x(M)`) følger tallene den er regnet av: midtpunktet mellom (2, 2) og (-1, 0.5) har
+  x = 1/2 og y = 1.25 (agentens forslag; navngitte punkter svarte slik fra før). Rader uten
+  desimaltall regnes og vises eksakt som før. Motoren regner likevel eksakt inni: et desimaltall
+  er et eksakt tall, og flyttall ville gitt falske nullpunkter og feil fortegn i `Ekstremalpunkt`
+  og `Løs`. Bare leddene i `Sum` med desimaltall regnes som flyttall
+  (`geo::symbolic::evaluator::series`). Kan svaret ikke skrives med desimaler, står det eksakte
+  svaret. Eksponentialfunksjoner med store eksponenttall (`e^(-0.368t)`, `e^(-60k)`) er én
+  generator i `mpoly` (`Gens::unit`), ikke et polynom av grad 46 eller 60.
 - **Regresjon** skjer bare i regresjonsvisningen i CAS (`panels/regression.rs`); statistikkdialogen i
   regnearket sender tallparene dit med «Regresjon …» (`stats_pairs`, D348).
 - **Én vinkelenhet per dokument** (`DocSettings::angle_unit`) for CAS med grafikken, 3D,

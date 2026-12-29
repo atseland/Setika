@@ -113,7 +113,7 @@ fn measured_value(
 ) -> Option<Expr> {
     let Some(exact) = exact_measure(name, args, c) else {
         let call = Expr::call(name, args.to_vec());
-        return symbolic::number(c.eval(&call).ok()?).ok();
+        return Some(kept_decimals(name, args, c, symbolic::number(c.eval(&call).ok()?).ok()?));
     };
     // Koordinatene ble hentet etter at selve CAS-raden ble gjort om til radianer.
     let exact = if c.degrees() { angles::radian_form(&exact) } else { exact };
@@ -413,21 +413,38 @@ pub(crate) fn found_numerically(c: &Construction, id: ObjectId) -> bool {
 /// Bygger objektet på et uttrykk eleven skrev med desimaltall (`p(x) = 0.5x + 1`)? Da er et svar
 /// med ≈ tilnærmet fordi tallene er det (D45), ikke fordi det bare finnes som desimaltall (#63).
 pub(crate) fn built_on_decimals(c: &Construction, id: ObjectId) -> bool {
+    rests_on(c, id, &expression_with_decimals)
+}
+
+/// Er `id`, eller noe det bygger på, slik `test` sier?
+fn rests_on(c: &Construction, id: ObjectId, test: &dyn Fn(&setika_geo::GeoObject) -> bool) -> bool {
     let mut seen = std::collections::HashSet::new();
     let mut todo = vec![id];
     while let Some(next) = todo.pop() {
         let Some(object) = c.get(next).filter(|_| seen.insert(next)) else { continue };
-        // Også en linje skrevet rett inn i kallet: `Skjæring(y = 0.5x + 1, y = 3 - 0.25x)`.
-        let written = match &object.definition {
-            Built::Inline(def) => Some(def.written()),
-            other => other.expr(),
-        };
-        if written.is_some_and(setika_cas::has_decimal) {
+        if test(object) {
             return true;
         }
         todo.extend_from_slice(object.parents());
     }
     false
+}
+
+/// Er objektet definert med et uttrykk med desimaltall?
+fn expression_with_decimals(object: &setika_geo::GeoObject) -> bool {
+    match &object.definition {
+        // Også en linje skrevet rett inn i kallet: `Skjæring(y = 0.5x + 1, y = 3 - 0.25x)`.
+        Built::Inline(def) => setika_cas::has_decimal(def.written()),
+        other => other.expr().is_some_and(setika_cas::has_decimal),
+    }
+}
+
+/// Som [`expression_with_decimals`], også for et fritt punkt, som har koordinatene som tall.
+fn written_with_decimals(object: &setika_geo::GeoObject) -> bool {
+    match &object.definition {
+        Built::FreePoint { x, y } => [x, y].iter().any(|v| v.fract() != 0.0),
+        _ => expression_with_decimals(object),
+    }
 }
 
 /// Hvor mange konstruerte punkter på rad [`exact_form`] går gjennom. Grensen verner stakken; hvert
@@ -1345,6 +1362,29 @@ fn point_to_circle(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> 
 /// `Avstand(A, B)`, `Areal(T)` og `Omkrets(T)` skrevet med [`exact_form`], så motoren regner dem
 /// eksakt. `None` for andre målinger og objekter som ikke er skrevet inn hele veien.
 pub(super) fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
+    Some(kept_decimals(name, args, c, measure_form(name, args, c)?))
+}
+
+/// Målet `form` av `args`. Er noe av det skrevet med desimaltall, er tallene i formen desimaltall
+/// også når de er regnet ferdig (`Avstand(A, l)` med `A = (0, 1.5)`), så svaret får desimaler
+/// (D45). En koordinat av et konstruert punkt følger tallene den er regnet av (`x(M)`).
+fn kept_decimals(name: &str, args: &[Expr], c: &Construction, form: Expr) -> Expr {
+    let coordinate = matches!(name, "x" | "y" | "z");
+    let on_decimals = |id| match coordinate {
+        true => c.get(id).is_some_and(written_with_decimals),
+        false => rests_on(c, id, &written_with_decimals),
+    };
+    let decimals = |a: &Expr| {
+        setika_cas::has_decimal(a)
+            || a.free_symbols().iter().filter_map(|n| c.find(n)).any(on_decimals)
+    };
+    match !setika_cas::has_decimal(&form) && args.iter().any(decimals) {
+        true => from_decimals(&form),
+        false => form,
+    }
+}
+
+fn measure_form(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
     let is = |op: MeasureOp| commands::named(name).any(|row| row.op == Op::Measure(op));
     // `x(D)`: koordinaten i punktets eksakte form, ikke flyttallet i figuren (#52). En koordinat
     // med navn (en glider, en celle som `A1`) står med tallet i figuren som før.
