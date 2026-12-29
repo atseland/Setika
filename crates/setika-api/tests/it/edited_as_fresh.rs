@@ -121,6 +121,21 @@ const FIGURES: &[Case] = &[
         &[(2, "w := [1, 3]"), (1, "B := (1, 2)"), (2, "t := 2"), (1, "X := (1, 2)")],
         &["Skjæring(l, y = 0)"],
     ),
+    // Navnet er tatt av raden over, og blir ledig når den skrives om.
+    case(Plane, &["A := (1, 1)", "A: (2, 2)"], &[(1, "2 + 3")], &["A", "Avstand(A, (0, 0))"]),
+    case(
+        Plane,
+        &["c := (1, 1)", "c = Sirkel((0, 0), 2)"],
+        &[(1, "2 + 3")],
+        &["Areal(c)", "Skjæring(c, y = x)"],
+    ),
+    case(Plane, &["f(x) := x^2", "f = x + 1"], &[(1, "2 + 3")], &["f(2)"]),
+    case(
+        Plane,
+        &["l := (1, 1)", "l: {x = 1 + t, y = 2 + 3t}"],
+        &[(1, "2 + 3"), (1, "l := (0, 0)"), (1, "B := (1, 1)")],
+        &["Skjæring(l, y = 0)"],
+    ),
     // En målt vinkel går eksakt inn i dreiningen også etter at punktene er skrevet om.
     case(
         Plane,
@@ -260,6 +275,12 @@ const IN_SPACE: &[Case] = &[
             (2, "l := Skjæring(x + y + z = 1, x - y = 0)"),
         ],
         &["Avstand((0, 0, 0), l)", "Linje(A, (1, 1, 1))"],
+    ),
+    case(
+        Space,
+        &["m := (1, 1, 1)", "m: (x, y, z) = (1, 2, 3) + t*[1, 3, 1]"],
+        &[(1, "2 + 3")],
+        &["Skjæring(m, z = 5)"],
     ),
     // Parameterframstillinger (D402): navnene i dem, og en parameter som blir definert.
     case(
