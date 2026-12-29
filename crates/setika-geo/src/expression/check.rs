@@ -221,7 +221,11 @@ pub(crate) fn walk(
                     if bound.is_empty() && !matches!(arg, Expr::Symbol(_)) {
                         let written = crate::inline::check_argument(state, arg)?;
                         parents.extend(written.parents);
-                        kinds.push(written.kind);
+                        kinds.push(match written.kind {
+                            ObjectKind::Surface => crate::inline::argument_value(state, arg)
+                                .map_or(written.kind, |(k, v)| crate::space::kind_of(k, &v)),
+                            kind => kind,
+                        });
                         continue;
                     }
                     let Expr::Symbol(s) = arg else {
@@ -239,7 +243,7 @@ pub(crate) fn walk(
                     }
                     let object = state.by_name(s)?;
                     parents.insert(object.id);
-                    kinds.push(object.kind);
+                    kinds.push(crate::space::kind_of(object.kind, &object.value));
                 }
                 if !h.accepts(&kinds) {
                     return Err(GeoError::InvalidExpression(msg!(

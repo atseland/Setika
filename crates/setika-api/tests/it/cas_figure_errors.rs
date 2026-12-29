@@ -17,7 +17,7 @@ fn construction_commands_explain_their_arguments() {
     cas_row_value(&mut host, 1, "A = (0, 0)");
     assert_eq!(error_code(&mut host, 2, "Midtpunkt(A, 3, 4)"), "geo.arguments");
     cas_row_value(&mut host, 3, "a = 3");
-    assert_eq!(error_code(&mut host, 4, "Skjæring(a, y = x)"), "geo.arguments");
+    assert_eq!(error_code(&mut host, 4, "Midtpunkt(a, A)"), "geo.arguments");
     assert_eq!(error_code(&mut host, 5, "Normal(1, 2)"), "geo.normalHint");
 }
 
@@ -26,7 +26,7 @@ fn a_shown_number_is_named_in_the_explanation() {
     let mut host = Host::new(None);
     cas_row_value(&mut host, 1, "a = 3");
     rpc::call(&mut host, "cas_show", json!({ "row": 1, "shown": true })).unwrap();
-    let r = cas_row_value(&mut host, 2, "Skjæring(a, y = x)");
+    let r = cas_row_value(&mut host, 2, "Parallell(y = x, a)");
     assert_eq!(r["error"]["code"], json!("geo.arguments"), "{r}");
     let found = &r["error"]["params"]["found"];
     assert_eq!(found["code"], json!("found.named"), "{r}");

@@ -50,6 +50,10 @@ pub(crate) fn accepts(hook: Hook, kinds: &[ObjectKind]) -> bool {
             let piece = |k: K| is_straight(k) && !whole(k);
             ok(*a) && ok(*b) && (!(piece(*a) || piece(*b)) || whole(*a) || whole(*b))
         }
+        // To retninger, der planet har retningen til normalen sin.
+        (Hook::IsParallel | Hook::IsPerpendicular, [a, b]) => [a, b]
+            .iter()
+            .all(|k| matches!(k, K::Vector | K::Vector3 | K::Plane) || is_straight(**k)),
         (Hook::Area | Hook::Perimeter, [k]) => matches!(k, K::Polygon3 | K::Circle3),
         (Hook::Radius, [k]) => matches!(k, K::Sphere | K::Circle3),
         (Hook::Length, [k]) => matches!(k, K::Segment3 | K::Vector3),
@@ -208,6 +212,31 @@ fn angle(values: &[&GeoValue]) -> Option<f64> {
     }
 }
 
+/// Er de to parallelle (`ErParallell`) eller vinkelrette (`ErVinkelrett`)? Et plan regnes med
+/// normalen: et plan og en linje er parallelle når normalen står vinkelrett på linjen. `None` for
+/// en nullvektor.
+fn directed(hook: Hook, a: &GeoValue, b: &GeoValue) -> Option<bool> {
+    // Retningen, og om den er en normal.
+    let direction = |v: &GeoValue| {
+        Some(match thing(v)? {
+            Thing::Vector(u) => (u, false),
+            Thing::Straight(s) => (s.line.dir, false),
+            Thing::Plane(e) => (e.normal, true),
+            Thing::Point(_) => return None,
+        })
+    };
+    let ((u, first), (v, second)) = (direction(a)?, direction(b)?);
+    let size = u.length() * v.length();
+    if size == 0.0 {
+        return None;
+    }
+    // Samme toleranse som i planet.
+    Some(match (hook == Hook::IsParallel) == (first == second) {
+        true => u.cross(v).length() <= 1e-9 * size,
+        false => u.dot(v).abs() <= 1e-9 * size,
+    })
+}
+
 /// Utfør en måling [`accepts`] har godtatt.
 pub(crate) fn apply(hook: Hook, values: &[&GeoValue]) -> Option<f64> {
     use SpaceValue as S;
@@ -259,7 +288,10 @@ pub(crate) fn apply(hook: Hook, values: &[&GeoValue]) -> Option<f64> {
             _ => None,
         },
         Hook::Slope => None,
+        Hook::IsParallel | Hook::IsPerpendicular => {
+            directed(hook, values.first()?, values.get(1)?).map(|v| f64::from(u8::from(v)))
+        }
         // Vektorregningen gjelder planet.
-        Hook::Dot | Hook::Cross | Hook::IsParallel | Hook::IsPerpendicular => None,
+        Hook::Dot | Hook::Cross => None,
     }
 }

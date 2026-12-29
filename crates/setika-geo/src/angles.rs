@@ -82,6 +82,38 @@ pub fn radian_form(expr: &Expr) -> Expr {
     }
 }
 
+/// Er dette `Vinkel(…)`, uansett hva argumentene er (navn, `$n`, linjer, plan)?
+pub fn is_angle_call(expr: &Expr) -> bool {
+    matches!(expr, Expr::Call { name, args } if vectors::is_angle_command(name, args.len()))
+}
+
+/// Omregningen av `Vinkel(…)` av navn og `$n` som motoren selv regner ut. [`radian_form`] ser
+/// raden før verdiene er satt inn og kjenner bare vinkelen mellom skrevne vektorer; her er `$n` og
+/// målingene i figuren på plass. `value_of` er verdien motoren slår opp for et navn. En vinkel som
+/// alt er regnet om, og et kall motoren ikke regner, står.
+pub fn with_measured_angles(expr: &Expr, value_of: &dyn Fn(&str) -> Option<Expr>) -> Expr {
+    if let Some(inverse) = written_inverse(expr) {
+        let inside = inverse.map_children(|c| with_measured_angles(c, value_of));
+        return Expr::binary(BinaryOp::Mul, inside, Expr::binary(BinaryOp::Div, half_turn(), pi()));
+    }
+    let inside = expr.map_children(|c| with_measured_angles(c, value_of));
+    match &inside {
+        Expr::Call { name, args } if vectors::is_angle_command(name, args.len()) => {
+            // Med verdiene i kallet regnes vinkelen av det samme som svaret viser og avgjøres av.
+            let args: Vec<Expr> = args.iter().map(|a| with_vectors(a, value_of)).collect();
+            match vectors::is_literal_angle(name, &args) {
+                true => Expr::binary(
+                    BinaryOp::Mul,
+                    Expr::call(name.clone(), args),
+                    Expr::binary(BinaryOp::Div, half_turn(), pi()),
+                ),
+                false => inside,
+            }
+        }
+        _ => inside,
+    }
+}
+
 /// `inverse · 180/π`, slik [`radian_form`] skriver det.
 fn written_inverse(expr: &Expr) -> Option<&Expr> {
     let Expr::Binary { op: BinaryOp::Mul, lhs, rhs } = expr else { return None };

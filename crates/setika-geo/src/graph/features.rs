@@ -94,6 +94,12 @@ pub(crate) fn intersection_answer(
     from: f64,
     to: f64,
 ) -> Answer {
+    // En loddrett linje har ingen `y` for hver `x`, så søket følger den andre grafen. Det avgjøres
+    // av verdiene nå, for en linje kan bli loddrett når den dras.
+    let (a, b) = match graph(state, a).is_none() && graph(state, b).is_some() {
+        true => (b, a),
+        false => (a, b),
+    };
     shared(&state.notes, (2, a, Some(b), from.to_bits(), to.to_bits()), || {
         find_intersections(state, a, b, from, to)
     })

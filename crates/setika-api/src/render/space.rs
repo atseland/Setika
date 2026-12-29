@@ -512,7 +512,11 @@ pub(crate) fn value_text(value: &GeoValue, typed: bool) -> Option<ValueDto> {
                 latex: format!(r"{} + t \cdot {}", p.latex, d.latex),
             }
         }
-        SpaceValue::Plane(_) | SpaceValue::Surface | SpaceValue::Curve if typed => return None,
+        SpaceValue::Plane(_) | SpaceValue::Sphere(_) | SpaceValue::Surface | SpaceValue::Curve
+            if typed =>
+        {
+            return None;
+        }
         SpaceValue::Plane(p) => {
             let n = p.normal;
             plain(linear(reduced([n.x, n.y, n.z, p.d])))

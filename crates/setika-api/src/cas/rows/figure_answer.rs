@@ -1,6 +1,7 @@
 //! Svaret til rader figuren eier: kjeglesnitt og sirkler (`conic_answer`, `circle_answer`), gradervisning
 //! og om en rad er en figurrad. Eier ikke den vanlige utregningen (`run`).
 
+use super::figure_notes::left_as_written;
 use super::locals::Locals;
 use super::measure::{exact_form, from_decimals, measured};
 use super::object_rows::value_of;
@@ -34,6 +35,13 @@ pub(super) const FIGURE_ERRORS: [&str; 7] = [
     "fit.input",
 ];
 
+/// Er feilen `code` fra motoren bare at raden er figurens? `Asymptote` av et kjeglesnitt er det, selv
+/// om motoren venter en funksjon.
+pub(super) fn figure_error(code: &str, full: &Expr, c: &Construction) -> bool {
+    FIGURE_ERRORS.contains(&code)
+        || (code == "cas.expectedFunction" && super::sync::of_a_conic(full, c))
+}
+
 /// Motoren kunne ikke regne raden fordi den lager en figur (`Midtpunkt(A, B)`, `Kule(O, 2)`,
 /// `Farge(A, "red")`): et kall til en kommando i registeret som ikke bare er en CAS-kommando, med
 /// riktig antall argumenter og bare kjente navn. Raden blir en figurrad; en skrivefeil i et navn
@@ -48,9 +56,19 @@ pub(super) fn builds_figure(
     // En handling (`SettVerdi(α, 3)` på en glider) virker på figuren, også når motoren kunne
     // regne kallet ut som et ekko med tallene satt inn (E138 (b)).
     let action = super::sync::is_action(full);
+    // Et navn som mangler der kommandoen tar et tall, kan bli en glider (D364).
+    let sliders = super::reading::slider_places(full, &|n| known_name(n, c, locals), c);
     match &outcome.error {
-        Some(error) if FIGURE_ERRORS.contains(&error.code.as_str()) => {}
+        Some(error) if figure_error(&error.code, full, c) => {}
         _ if action => {}
+        // Motoren ga bare kallet tilbake (`Skjæring(x^2, a*x)`, `GrafSkjæring(f, g, 9, -5, 5)`): det er
+        // ikke et svar. En linje skrevet som `P + t·v` står som skrevet ([`parameter_line_answer`]).
+        None if left_as_written(outcome.result.as_ref(), full)
+            && !written_as_parameter_line(saved, outcome)
+            && match saved.object(c) {
+                Some(object) => !object.value.is_defined(),
+                None => !sliders.is_empty(),
+            } => {}
         _ => return false,
     }
     // Raden viser et objekt (`w = u + v` med vektorer): figuren har det motoren ikke kunne regne.
@@ -62,8 +80,6 @@ pub(super) fn builds_figure(
         other => other,
     };
     let Expr::Call { name, args } = value else { return false };
-    // Et navn som mangler der kommandoen tar et tall, kan bli en glider (D364).
-    let sliders = super::reading::slider_places(value, |n| known_name(n, c, locals), c);
     commands::named(name).any(|r| r.owner() != commands::Owner::Cas && r.arity.accepts(args.len()))
         && value.free_symbols().iter().all(|n| {
             UNKNOWNS.contains(&n.as_str()) || known_name(n, c, locals) || sliders.contains(n)
@@ -87,8 +103,11 @@ pub(super) fn in_degrees(saved: &Row, mut outcome: Outcome, c: &Construction) ->
     // `90°` (D374).
     // Vinkelen mellom tre punkter står i grader som i figuren også når motoren har den eksakt;
     // vinkelen mellom vektorer står eksakt (E138 (e)).
-    let between_points =
-        object.is_some_and(|o| matches!(o.definition, setika_geo::Definition::Angle { .. }));
+    let between_points = object.is_some_and(|o| match &o.definition {
+        Built::Angle { .. } => true,
+        Built::Inline(def) => def.tool() == "Angle",
+        _ => false,
+    });
     let lost = std::cell::Cell::new(false);
     let degrees = |e: &Expr| -> Option<Expr> {
         let e = match standard {
@@ -127,7 +146,11 @@ pub(super) fn in_degrees(saved: &Row, mut outcome: Outcome, c: &Construction) ->
                 setika_expr::Number::decimal(rounded).map(Expr::Number)
             })),
         };
-        Some(Expr::Unary { op: UnaryOp::Degree, expr: Box::new(e) })
+        // `atan(2)` er alt en vinkel; bare tall får gradtegn.
+        Some(match angles::has_inverse(&e) {
+            true => e,
+            false => Expr::Unary { op: UnaryOp::Degree, expr: Box::new(e) },
+        })
     };
     let mut rounded = false;
     // Svaret er `α = 90` eller bare `90`.
@@ -488,7 +511,46 @@ pub(super) fn figure_outcome(
     {
         outcome.note = Some(setika_expr::msg!("cas.undefined"));
     }
+    if object.is_none()
+        && outcome.lines.is_empty()
+        && let Some(message) =
+            missing_measure(c, full.assigned_value().unwrap_or(full), definitions)
+    {
+        return Outcome::failed(message);
+    }
     outcome
+}
+
+/// Feilen for et mål som ikke finnes for figuren i kallet (`Areal(Sirkel((0, 0), -2))`,
+/// `Radius` av en ellipse): uten den sto raden tom.
+fn missing_measure(c: &Construction, call: &Expr, definitions: &Definitions) -> Option<Message> {
+    let Expr::Call { name, args } = call else { return None };
+    if !measures_a_number(call) {
+        return None;
+    }
+    let (named, args) = match args.iter().all(|a| matches!(a, Expr::Symbol(_))) {
+        true => (c.clone(), args.clone()),
+        false => super::measure::written_figures_named(name, args, c, definitions)?,
+    };
+    let values = args
+        .iter()
+        .map(|a| match a {
+            Expr::Symbol(s) => named.value(named.find(s)?),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    // Figuren finnes, men kommandoen gjelder andre figurer (`Lengde` av en sirkel, `Radius` av en
+    // ellipse, `Volum` av en flate som ikke er en kule): skrivemåten sier hvilke. En ellipse har en
+    // omkrets, men Setika regner den ikke ut.
+    let is = |op| commands::named(name).any(|r| r.op == Op::Measure(op));
+    let one_kind = is(MeasureOp::Length) || is(MeasureOp::Perimeter) || is(MeasureOp::Radius);
+    let surface = |v: &&setika_geo::GeoValue| {
+        matches!(v, setika_geo::GeoValue::Space(setika_geo::SpaceValue::Surface))
+    };
+    Some(match values.iter().all(|v| v.is_defined()) && one_kind || values.iter().any(surface) {
+        true => commands::usage(name, args.len()),
+        false => setika_expr::msg!("cas.undefined"),
+    })
 }
 
 /// Tallet figuren regner ut for målet `e`: et mål ([`measures_a_number`]), eller en konstruksjon
@@ -1115,6 +1177,11 @@ pub(super) fn parameter_line_answer(
     outcome.decimal = None;
     outcome.output = Some(value);
     outcome
+}
+
+/// Er svaret en linje eleven skrev som `P + t·v`? Den står med det ukjente tallet, som skrevet.
+pub(super) fn written_as_parameter_line(saved: &Row, outcome: &Outcome) -> bool {
+    outcome.result.as_ref().is_some_and(|r| parameter_form(&saved.input, r).is_some())
 }
 
 /// `P + t·v` for svaret `Linje(P, v)` (eller `l = Linje(P, v)`) når raden er skrevet som punkt

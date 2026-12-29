@@ -227,11 +227,12 @@ fn unknown_object(name: &str, args: &[Expr], c: &Construction) -> Vec<(String, b
 /// som mangler i et argument på en plass der en variant av kommandoen tar et tall (radien i
 /// `Sirkel(M, r)` og `Kule(M, r)`, vinkelen i `Roter(A, B, v)`): de kan bli glidere. Regelen følger
 /// plassen, ikke bokstaven (D357), så `B` i `Sirkel(A, B)` er også en radius når `B` mangler. En
-/// plass for et objekt gir fortsatt «Ukjent navn». `known` sier om et navn er definert. Kallet kan
-/// stå under et navn (`c := Sirkel(M, r)`).
+/// plass for et objekt gir fortsatt «Ukjent navn», men er objektet skrevet inn, er navnene i det tall:
+/// `a` i `Skjæring(x^2, a*x)` og `Sirkel((a, 0), 2)`, `r` i `Skjæring(Sirkel(M, r), y = 1)`. `known`
+/// sier om et navn er definert. Kallet kan stå under et navn (`c := Sirkel(M, r)`).
 pub(crate) fn slider_places(
     expr: &Expr,
-    known: impl Fn(&str) -> bool,
+    known: &dyn Fn(&str) -> bool,
     c: &Construction,
 ) -> Vec<String> {
     let call = match expr {
@@ -243,18 +244,61 @@ pub(crate) fn slider_places(
         .filter(|r| r.arity.accepts(args.len()))
         .flat_map(|r| number_places(r.op, args, c))
         .collect();
+    let builds = commands::named(name)
+        .any(|r| matches!(r.op, commands::Op::Construction { .. } | commands::Op::Space(_)));
     let mut names = Vec::new();
     for (i, arg) in args.iter().enumerate() {
-        if !places.contains(&i) {
-            continue;
-        }
-        for n in arg.free_symbols() {
+        let found = match places.contains(&i) {
+            true => arg.free_symbols().into_iter().collect(),
+            false if builds => written_numbers(arg, &known, c),
+            false => continue,
+        };
+        for n in found {
             if !UNKNOWNS.contains(&n.as_str()) && !known(&n) && !names.contains(&n) {
                 names.push(n);
             }
         }
     }
     names
+}
+
+/// Navnene som står for tall i et skrevet objekt (`a*x`, `(a, 0)`, `Sirkel(M, r)`). Et nakent navn er
+/// objektet selv.
+fn written_numbers(arg: &Expr, known: &dyn Fn(&str) -> bool, c: &Construction) -> Vec<String> {
+    match arg {
+        Expr::Symbol(_) => Vec::new(),
+        Expr::Call { name, .. } if !is_builtin_function(name) => slider_places(arg, known, c),
+        _ => arg
+            .children()
+            .into_iter()
+            .flat_map(|e| match e {
+                Expr::Symbol(n) => vec![n.clone()],
+                _ => written_numbers(e, known, c),
+            })
+            .collect(),
+    }
+}
+
+/// Et ukjent tall i en konstruksjon inne i raden (`r` i `Areal(Sirkel(M, r))`): motoren sier bare at
+/// kallet ikke er et punkt eller en likning, så raden sier hvilket navn som mangler.
+pub(super) fn unknown_number(
+    expr: &Expr,
+    known: &dyn Fn(&str) -> bool,
+    c: &Construction,
+) -> Option<Message> {
+    let (value, params) = match expr {
+        Expr::Assign { params, .. } => (expr.assigned_value()?, params.as_deref().unwrap_or(&[])),
+        other => (other, &[][..]),
+    };
+    fn first(e: &Expr, known: &dyn Fn(&str) -> bool, c: &Construction) -> Option<String> {
+        slider_places(e, known, c)
+            .into_iter()
+            .next()
+            .or_else(|| e.children().into_iter().find_map(|e| first(e, known, c)))
+    }
+    // `t` er parameteren i en kurve (`Tangent(r, 1)` der `r(t) := [t^2, 2t]`).
+    let known = |n: &str| n == "t" || known(n) || params.iter().any(|p| p == n);
+    first(value, &known, c).map(|name| msg!("unknownName", name = name))
 }
 
 /// Plassene (fra 0) der kommandoen `op` med `len` argumenter tar et tall. Konstruksjonene i planet

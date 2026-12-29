@@ -326,6 +326,10 @@ pub(crate) fn evaluate(state: &State, kind: ObjectKind, expr: &Expr) -> Option<S
             Shaped::Point(items) => SpaceValue::Point(value::eval_triple(items, &env)?),
             Shaped::Equation => match recognize(state, expr, &env)?.kind {
                 Kind3::Plane(plane) if kind == ObjectKind::Plane => SpaceValue::Plane(plane),
+                Kind3::ImplicitSurface(f) if kind == ObjectKind::Surface => {
+                    polynomial::sphere(&written_out(state, &f), &env)
+                        .map_or(SpaceValue::Surface, SpaceValue::Sphere)
+                }
                 _ if kind == ObjectKind::Surface => SpaceValue::Surface,
                 _ => return None,
             },
@@ -359,7 +363,20 @@ pub(crate) fn evaluate(state: &State, kind: ObjectKind, expr: &Expr) -> Option<S
 
 /// Kjernens gjenkjenning, med de definerte funksjonene satt inn der den ser på oppbygningen.
 fn recognize(state: &State, expr: &Expr, env: &dyn Env) -> Option<Input3> {
-    classify_with(expr, env, &|e| symbolic::written_out(e, &symbolic::StateLookup(state)))
+    classify_with(expr, env, &|e| written_out(state, e))
+}
+
+fn written_out(state: &State, expr: &Expr) -> Expr {
+    symbolic::written_out(expr, &symbolic::StateLookup(state))
+}
+
+/// Slaget kommandoene regner med: en flate gitt ved likningen til en kule er en kule, så lenge
+/// tallene i likningen gir det.
+pub(crate) fn kind_of(kind: ObjectKind, value: &GeoValue) -> ObjectKind {
+    match value {
+        GeoValue::Space(SpaceValue::Sphere(_)) => ObjectKind::Sphere,
+        _ => kind,
+    }
 }
 
 /// Det kjernen skal tesselere for en flate eller kurve gitt ved et uttrykk.

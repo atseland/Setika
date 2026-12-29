@@ -24,6 +24,7 @@ mod points;
 mod transforms;
 
 pub(crate) use curves::{bind_point, intersect, intersection_count, point_on, project_on, total};
+pub(crate) use points::intersection as meeting;
 
 /// Statisk informasjon utledet av en definisjon.
 pub(crate) struct Analysis {

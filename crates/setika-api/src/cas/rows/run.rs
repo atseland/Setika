@@ -534,6 +534,15 @@ fn run_rounded(
     let expr = exact_points_inserted(&expr, c, definitions, &measures);
     let expr = measured_from(&expr, c, definitions, &measures);
     let expr = regression_asked(&expr, c, &measures);
+    // Vinkelenheten avgjøres her, når `$n`, navnene og målingene er satt inn: motoren gir
+    // `Vinkel(…)` i radianer.
+    let expr = match c.degrees() {
+        true => angles::with_measured_angles(&expr, &|name| {
+            let d = definitions.get(name).filter(|d| d.params.is_none() && d.sequence.is_none())?;
+            Some(d.pieces.first()?.value.clone())
+        }),
+        false => expr,
+    };
     let measured_names = || measures.take();
     if let Some(result) = crate::probability::cas_value(mode, &expr, c) {
         let result = match result {

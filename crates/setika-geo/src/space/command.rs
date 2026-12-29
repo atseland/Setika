@@ -139,7 +139,7 @@ enum Ty {
 fn type_of(state: &State, arg: &Expr) -> Ty {
     use ObjectKind as K;
     match arg {
-        Expr::Symbol(name) => match state.by_name(name).map(|o| o.kind) {
+        Expr::Symbol(name) => match state.by_name(name).map(|o| super::kind_of(o.kind, &o.value)) {
             Ok(K::Point | K::Point3) => Ty::Point,
             Ok(K::Vector | K::Vector3) => Ty::Vector,
             Ok(K::Line | K::Segment | K::Ray | K::Line3 | K::Segment3) => Ty::Straight,
@@ -158,6 +158,13 @@ fn type_of(state: &State, arg: &Expr) -> Ty {
         Expr::Tuple(items) if (2..=3).contains(&items.len()) => Ty::Point,
         // En skrevet likning er en form i rommet: `x = 1` er et plan.
         Expr::Equation { .. } => match super::shaped_kind(state, arg) {
+            // Tallene i likningen avgjør om flaten er en kule.
+            Some(ObjectKind::Surface) => {
+                match super::evaluate(state, ObjectKind::Surface, arg).map(GeoValue::Space) {
+                    Some(value) => ty_of_kind(super::kind_of(ObjectKind::Surface, &value)),
+                    None => Ty::Surface,
+                }
+            }
             Some(kind) => ty_of_kind(kind),
             None => Ty::Number,
         },
@@ -600,7 +607,8 @@ fn arguments<'a>(state: &'a State, args: &'a [Expr]) -> Args<'a> {
         .iter()
         .map(|a| match a {
             Expr::Equation { .. } => {
-                super::evaluate(state, ObjectKind::Plane, a).map(GeoValue::Space)
+                let kind = super::shaped_kind(state, a)?;
+                super::evaluate(state, kind, a).map(GeoValue::Space)
             }
             _ => {
                 let (cmd, args, _) = inner(state, a)?;

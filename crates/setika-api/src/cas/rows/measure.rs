@@ -196,37 +196,146 @@ pub(super) fn measured_from(
                     || (distance && written_circle(a))
             });
         if !hook {
-            return None;
-        }
-        // Er alt objektene bygger på skrevet inn, regner motoren målingen eksakt i navnene
-        // objektene er skrevet med; ellers er det tallet i figuren som måles.
-        let value = match exact_measure(name, args, c) {
-            Some(exact) => {
-                // Koordinatene ble hentet etter at selve CAS-raden ble gjort om til radianer.
-                let exact = if c.degrees() { angles::radian_form(&exact) } else { exact };
-                // Figurens parametre tilhører konstruksjonen, også når en CAS-rad skygger for dem.
-                // Behold frie glidere i Løs og la CAS regne røtter eksakt.
-                use symbolic::{Binding, Lookup};
-                let lookup = symbolic::lookup(c);
-                let expanded = rewrite(&exact, &|node| {
-                    let Expr::Symbol(name) = node else { return None };
-                    let local = definitions.get(name)?;
-                    let Binding::Value(value) = lookup.binding(name)? else { return None };
-                    if *local == Definition::plain(None, value.clone()) {
-                        return None;
-                    }
-                    Some(value)
-                });
-                measured_from(&expanded, c, definitions, used)
+            if definitions.contains_key(name) || c.find(name).is_some() {
+                return None;
             }
-            None => symbolic::number(c.eval(e).ok()?).ok()?,
-        };
+            let (named, figures) = written_figures_named(name, args, c, definitions)?;
+            // Hjørner skrevet med tall (`(0, sqrt(2))`) trenger ikke figuren.
+            if let Some(exact) = exact_measure(name, args, c) {
+                return Some(exact);
+            }
+            let args = figures;
+            let value = measured_value(name, &args, &named, definitions, used)?;
+            // Motoren regner målet selv, slik det er skrevet.
+            return (value != *e).then_some(value);
+        }
+        let value = measured_value(name, args, c, definitions, used)?;
         used.borrow_mut().extend(args.iter().filter_map(|a| match a {
             Expr::Symbol(s) => Some(s.clone()),
             _ => None,
         }));
         Some(value)
     })
+}
+
+/// Målet `name(args)` av objekter i `c`. Er alt objektene bygger på skrevet inn, regner motoren
+/// målingen eksakt i navnene objektene er skrevet med; ellers er det tallet i figuren som måles.
+fn measured_value(
+    name: &str,
+    args: &[Expr],
+    c: &Construction,
+    definitions: &Definitions,
+    used: &RefCell<Vec<String>>,
+) -> Option<Expr> {
+    let Some(exact) = exact_measure(name, args, c) else {
+        let call = Expr::call(name, args.to_vec());
+        return symbolic::number(c.eval(&call).ok()?).ok();
+    };
+    // Koordinatene ble hentet etter at selve CAS-raden ble gjort om til radianer.
+    let exact = if c.degrees() { angles::radian_form(&exact) } else { exact };
+    // Figurens parametre tilhører konstruksjonen, også når en CAS-rad skygger for dem.
+    // Behold frie glidere i Løs og la CAS regne røtter eksakt.
+    use symbolic::{Binding, Lookup};
+    let lookup = symbolic::lookup(c);
+    let expanded = rewrite(&exact, &|node| {
+        let Expr::Symbol(name) = node else { return None };
+        let local = definitions.get(name)?;
+        let Binding::Value(value) = lookup.binding(name)? else { return None };
+        if *local == Definition::plain(None, value.clone()) {
+            return None;
+        }
+        Some(value)
+    });
+    // Et mål av skrevne tallpar regner motoren selv.
+    match &expanded {
+        Expr::Call { name: n, args: a } if n == name && !a.iter().any(names_object(c)) => {
+            Some(expanded)
+        }
+        _ => Some(measured_from(&expanded, c, definitions, used)),
+    }
+}
+
+fn names_object(c: &Construction) -> impl Fn(&Expr) -> bool + '_ {
+    |a| matches!(a, Expr::Symbol(s) if c.find(s).is_some())
+}
+
+/// Målet `name(args)` med figurer skrevet rett inn (`Lengde(Linjestykke(A, B))`,
+/// `ErParallell(y = 2x, Linje(A, B))`): figurene får navn i en kopi av konstruksjonen, så de måles
+/// som objekter med navn. Gir kopien og argumentene der. `None` når ingen figur er skrevet inn, når
+/// motoren kan målet selv, og når figuren ikke kan lages.
+pub(super) fn written_figures_named(
+    name: &str,
+    args: &[Expr],
+    c: &Construction,
+    definitions: &Definitions,
+) -> Option<(Construction, Vec<Expr>)> {
+    use commands::Owner;
+    // Et hjørne som må konstrueres: et objekt radene ikke har verdien til, eller et kall som
+    // `Midtpunkt(A, B)`. Arealet av en mangekant med andre hjørner regner motoren selv, eksakt.
+    fn built(p: &Expr, object: &dyn Fn(&str) -> bool) -> bool {
+        match p {
+            Expr::Symbol(s) => object(s),
+            Expr::Call { name, .. }
+                if p.vector_items().is_none()
+                    && commands::named(name).any(|r| r.owner() == Owner::Construction) =>
+            {
+                true
+            }
+            other => other.children().into_iter().any(|e| built(e, object)),
+        }
+    }
+    let is = |op: MeasureOp| commands::named(name).any(|r| r.op == Op::Measure(op));
+    let (perimeter, length) = (is(MeasureOp::Perimeter), is(MeasureOp::Length));
+    let object = |s: &str| c.find(s).is_some() && !definitions.contains_key(s);
+    let figure = |a: &Expr| match a {
+        Expr::Equation { .. } => true,
+        Expr::Call { name, args }
+            if commands::named(name).any(|r| r.op == Op::Space(SpaceOp::Polygon)) =>
+        {
+            perimeter || args.iter().any(|p| built(p, &object))
+        }
+        // Lengden av en vektor mellom punkter regner motoren selv, eksakt.
+        Expr::Call { name, .. } if a.vector_items().is_none() => {
+            let owned = |owner| commands::named(name).any(|r| r.owner() == owner);
+            match owned(Owner::Vector) {
+                true => !length,
+                false => owned(Owner::Construction) || owned(Owner::Space),
+            }
+        }
+        _ => false,
+    };
+    let measures = commands::named(name).any(|r| matches!(r.op, Op::Measure(_)));
+    if !measures
+        || !args.iter().any(figure)
+        || matches!(setika_cas::space_measure(name, args), Ok(Some(_)))
+    {
+        return None;
+    }
+    // `a := 2` finnes bare i radene, ikke i figuren.
+    let from_rows = |a: &Expr| {
+        rewrite(a, &|e| match e {
+            Expr::Symbol(s) if c.find(s).is_none() && !matches!(s.as_str(), "x" | "y" | "z") => {
+                definitions.get(s).and_then(super::run::number_definition).cloned()
+            }
+            _ => None,
+        })
+    };
+    let mut copy = c.clone();
+    let named = args
+        .iter()
+        .map(|a| {
+            if !figure(a) {
+                return Some(a.clone());
+            }
+            let ids = copy.input_with(from_rows(a), setika_geo::Sliders::Reject).ok()?;
+            let object = copy.get(*ids.first()?)?;
+            // En mangekant kommer med sidene sine. Flere punkter er ikke ett objekt å måle.
+            let one =
+                ids.len() == 1 || matches!(object.kind, ObjectKind::Polygon | ObjectKind::Polygon3);
+            one.then(|| Expr::symbol(object.name.clone()))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some((copy, named))
 }
 
 /// Målene med punktene raden over ga eksakt (`E = (π/2, 1)` fra `Ekstremalpunkt`), satt inn for
@@ -351,6 +460,10 @@ pub(super) fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
         }
         Built::Polygon { points } => {
             let corners = points.iter().map(|p| exact_form(c, *p)).collect::<Option<Vec<_>>>()?;
+            Some(Expr::call(commands::norwegian(Op::Space(SpaceOp::Polygon)), corners))
+        }
+        Built::Inline(def) if def.tool() == "Polygon" => {
+            let corners = super::figure_exact::corners(c, id)?;
             Some(Expr::call(commands::norwegian(Op::Space(SpaceOp::Polygon)), corners))
         }
         _ => plane_form(c, object).or_else(|| constructed_point(c, object)),
@@ -1145,6 +1258,29 @@ pub(super) fn space_form(c: &Construction, arg: &Expr, depth: u8) -> Option<Expr
     (!failed.get()).then_some(form)
 }
 
+/// `Vektor(P, Q)` mellom to skrevne punkter som vektoren med koordinatene sine.
+fn vector_between(form: Expr) -> Expr {
+    use setika_expr::commands::{Op, VectorOp};
+    match &form {
+        Expr::Call { name, args }
+            if commands::named(name).any(|r| r.op == Op::Vector(VectorOp::Position)) =>
+        {
+            match args.as_slice() {
+                [Expr::Tuple(p), Expr::Tuple(q)] if p.len() == q.len() => Expr::vector(
+                    p.iter()
+                        .zip(q)
+                        .map(|(p, q)| {
+                            Expr::binary(setika_expr::BinaryOp::Sub, q.clone(), p.clone())
+                        })
+                        .collect(),
+                ),
+                _ => form,
+            }
+        }
+        _ => form,
+    }
+}
+
 /// `Sirkel(M, r)` eller `Sirkel(M, P)` skrevet rett inn.
 fn written_circle(arg: &Expr) -> bool {
     matches!(arg, Expr::Call { name, args } if args.len() == 2 && commands::named(name).any(|r| {
@@ -1154,7 +1290,17 @@ fn written_circle(arg: &Expr) -> bool {
 
 /// Sentrum og radius til en sirkel som uttrykk motoren regner eksakt med. `None` når noe av det
 /// sirkelen bygger på, er konstruert.
-fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Option<(Expr, Expr)> {
+pub(super) fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Option<(Expr, Expr)> {
+    let of_equation = |equation: &Expr| {
+        let eq = std::slice::from_ref(equation);
+        let center = commands::of(commands::Owner::Construction)
+            .find(|r| matches!(r.op, Op::Construction { tag: "Center", .. }))?;
+        let radius = commands::norwegian(Op::Measure(MeasureOp::Radius));
+        Some((
+            setika_cas::space_measure(center.name(), eq).ok().flatten()?,
+            setika_cas::space_measure(radius, eq).ok().flatten()?,
+        ))
+    };
     let from_args = |center: Expr, other: &Expr| {
         let radius = match plane_point(c, other) {
             Some(through) => Expr::call(distance, vec![center.clone(), through]),
@@ -1166,6 +1312,7 @@ fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Option<(Expr, E
         Expr::Call { args, .. } if written_circle(arg) => {
             from_args(plane_point(c, &args[0])?, &args[1])
         }
+        Expr::Equation { .. } => of_equation(arg),
         Expr::Symbol(name) => {
             let object = c.get(c.find(name)?)?;
             if !matches!(object.kind, ObjectKind::Circle | ObjectKind::Conic) {
@@ -1186,16 +1333,7 @@ fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Option<(Expr, E
                     let Some(Expr::List(args)) = object.definition.expr() else { return None };
                     from_args(plane_point(c, args.first()?)?, args.get(1)?)
                 }
-                Built::Expression(equation @ Expr::Equation { .. }) => {
-                    let eq = std::slice::from_ref(equation);
-                    let center = commands::of(commands::Owner::Construction)
-                        .find(|r| matches!(r.op, Op::Construction { tag: "Center", .. }))?;
-                    let radius = commands::norwegian(Op::Measure(MeasureOp::Radius));
-                    Some((
-                        setika_cas::space_measure(center.name(), eq).ok().flatten()?,
-                        setika_cas::space_measure(radius, eq).ok().flatten()?,
-                    ))
-                }
+                Built::Expression(equation @ Expr::Equation { .. }) => of_equation(equation),
                 _ => None,
             }
         }
@@ -1324,10 +1462,22 @@ pub(super) fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Opti
     {
         return Some(exact);
     }
-    if let Some(forms) = args.iter().map(|a| space_form(c, a, 8)).collect::<Option<Vec<_>>>()
-        && let Ok(Some(exact)) = setika_cas::space_measure(name, &forms)
+    if let Some(forms) =
+        args.iter().map(|a| space_form(c, a, 8).map(vector_between)).collect::<Option<Vec<_>>>()
     {
-        return Some(exact);
+        if let Ok(Some(exact)) = setika_cas::space_measure(name, &forms) {
+            return Some(exact);
+        }
+        if let [form] = forms.as_slice()
+            && let Some(exact) = polygon_measure(name, form)
+        {
+            return Some(exact);
+        }
+        // Vinkelen mellom to vektorer regner motoren selv.
+        let vector = |f: &Expr| f.vector_items().is_some_and(|v| v.len() == 3);
+        if is(MeasureOp::Angle) && forms.iter().all(vector) {
+            return Some(Expr::call(name, forms));
+        }
     }
     if let [arg] = args
         && let Some(exact) = round_measure(name, arg, c)
@@ -1337,12 +1487,24 @@ pub(super) fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Opti
     // `Lengde(s)` av et linjestykke mellom to skrevne punkter er avstanden mellom dem (#8 (d)).
     if is(MeasureOp::Length)
         && let [Expr::Symbol(s)] = args
-        && let Some(Built::Segment { a, b }) =
-            c.find(s).and_then(|id| c.get(id)).map(|o| &o.definition)
+        && let Some(segment) = c.find(s).and_then(|id| c.get(id))
+        && matches!(segment.kind, ObjectKind::Segment | ObjectKind::Segment3)
     {
-        let (a, b) = (exact_form(c, *a)?, exact_form(c, *b)?);
-        let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
-        return Some(Expr::call(distance, vec![a, b]));
+        if let Built::Segment { a, b } = &segment.definition
+            && let (Some(a), Some(b)) = (exact_form(c, *a), exact_form(c, *b))
+        {
+            let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
+            return Some(Expr::call(distance, vec![a, b]));
+        }
+        return super::figure_exact::exact_number(c, segment, &engine::SymbolicCas::default());
+    }
+    if is(MeasureOp::Angle)
+        && let [a, b] = args
+        // Uten en hel linje kan den spisse vinkelen være feil hjørne (T4-C-2); figuren sier nei.
+        && c.eval(&Expr::call(name, args.to_vec())).is_ok()
+        && let Some(exact) = super::figure_exact::plane_directions(c, a, b)
+    {
+        return Some(Expr::call(name, exact.to_vec()));
     }
     let forms = args
         .iter()
@@ -1367,11 +1529,6 @@ pub(super) fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Opti
             _ => None,
         })
         .collect::<Option<Vec<_>>>()?;
-    let corners = |polygon: &Expr| match polygon {
-        Expr::Call { args, .. } => Some(args.clone()),
-        _ => None,
-    };
-    let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
     match forms.as_slice() {
         [Expr::Tuple(_), Expr::Tuple(_)] if is(MeasureOp::Distance) => {
             Some(Expr::call(name, forms))
@@ -1384,20 +1541,34 @@ pub(super) fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Opti
         {
             Some(Expr::call(name, forms))
         }
-        [polygon @ Expr::Call { .. }] if is(MeasureOp::Area) => {
-            Some(Expr::call(name, vec![polygon.clone()]))
-        }
-        // Omkretsen er summen av sidene.
-        [polygon @ Expr::Call { .. }] if is(MeasureOp::Perimeter) => {
-            let corners = corners(polygon)?;
-            let sides = (0..corners.len()).map(|i| {
-                let next = corners[(i + 1) % corners.len()].clone();
-                Expr::call(distance, vec![corners[i].clone(), next])
-            });
-            sides.reduce(|sum, side| Expr::binary(setika_expr::BinaryOp::Add, sum, side))
-        }
+        [polygon] => polygon_measure(name, polygon),
         _ => None,
     }
+}
+
+/// Arealet av en mangekant skrevet med hjørnene, som motoren regner selv, og omkretsen som summen
+/// av sidene.
+fn polygon_measure(name: &str, polygon: &Expr) -> Option<Expr> {
+    let is = |op: MeasureOp| commands::named(name).any(|row| row.op == Op::Measure(op));
+    let Expr::Call { name: shape, args: corners } = polygon else { return None };
+    let point = |e: &Expr| matches!(e, Expr::Tuple(_));
+    if !commands::named(shape).any(|r| r.op == Op::Space(SpaceOp::Polygon))
+        || !corners.iter().all(point)
+    {
+        return None;
+    }
+    if is(MeasureOp::Area) {
+        return Some(Expr::call(name, vec![polygon.clone()]));
+    }
+    if !is(MeasureOp::Perimeter) {
+        return None;
+    }
+    let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
+    let sides = corners
+        .iter()
+        .zip(corners.iter().cycle().skip(1))
+        .map(|(p, q)| Expr::call(distance, vec![p.clone(), q.clone()]));
+    sides.reduce(|sum, side| Expr::binary(setika_expr::BinaryOp::Add, sum, side))
 }
 
 /// Volumet av legemet `object` med π, som `Volum(object)` gir det (#8 (d)). `None` for andre
@@ -1423,12 +1594,21 @@ fn round_measure(name: &str, arg: &Expr, c: &Construction) -> Option<Expr> {
             Expr::Symbol(s) => c.find(s),
             _ => None,
         };
-        let circle = id.and_then(|id| c.get(id)).is_some_and(|o| o.kind == ObjectKind::Circle);
-        if !(circle || written_circle(arg)) {
+        let round = id
+            .and_then(|id| c.get(id))
+            .is_some_and(|o| matches!(o.kind, ObjectKind::Circle | ObjectKind::Conic));
+        if !(round || written_circle(arg)) {
             return None;
         }
         let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
-        let (_, r) = circle_parts(c, arg, distance)?;
+        let Some((_, r)) = circle_parts(c, arg, distance) else {
+            // Arealet av en ellipse er π·a·b.
+            let area = is(MeasureOp::Area).then(|| super::figure_exact::ellipse_axes(c, id?));
+            let (a, b) = area??;
+            return Some(times(times(pi(), a), b)).filter(|e| {
+                c.eval(e).is_ok_and(|v| (v - target).abs() <= 1e-9 * (1.0 + target.abs()))
+            });
+        };
         if is(MeasureOp::Radius) {
             r
         } else if is(MeasureOp::Area) {

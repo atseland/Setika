@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use setika_expr::commands::{self, Command, Op, Owner, Param as P};
 use setika_expr::{EmptyEnv, Expr, eval_f64};
 
-use crate::compute::{analyze, intersect, intersection_count, total};
+use crate::compute::{analyze, intersect, intersection_count, meeting, total};
 use crate::conic;
 use crate::construction::{State, literal, literal_value};
 use crate::distributions;
@@ -20,7 +20,7 @@ use crate::inline::{self, InlineDef};
 use crate::search;
 use crate::symbolic;
 use crate::vectors;
-use crate::{Definition, GeoError, ObjectId, ObjectKind};
+use crate::{Definition, Dimension, GeoError, ObjectId, ObjectKind};
 
 /// Ett argument i en definisjon.
 pub(crate) enum Part {
@@ -1204,6 +1204,7 @@ fn nested_definitions(
     args: &[Expr],
     written: &mut BTreeMap<String, Expr>,
 ) -> Result<Vec<Definition>, GeoError> {
+    let args = &*with_written_graphs(scratch, name, args).into_owned();
     if let Some(found) = numbered_search(scratch, name, args, written) {
         return Ok(vec![found]);
     }
@@ -1339,6 +1340,14 @@ fn trim_solutions(state: &State, found: &mut Vec<Definition>) -> Result<(), GeoE
                     return Err(GeoError::InvalidDefinition(msg!("geo.noSolutionsNow")));
                 }
                 found.truncate(count);
+            } else if intersection_count(first.kind, second.kind) == 2 {
+                // En berøring er ett punkt. Punktene er de objektene får: to møtepunkter kan være
+                // like i flyttall (#219).
+                if let (Some(p), Some(q)) = (meeting(state, a, b, 0), meeting(state, a, b, 1))
+                    && p == q
+                {
+                    found.truncate(1);
+                }
             } else if intersection_count(first.kind, second.kind) == 4 {
                 let count =
                     (0..4).filter(|i| intersect(&first.value, &second.value, *i).is_some()).count();
@@ -1381,6 +1390,52 @@ pub(crate) fn graph_command(
     // Et tall eller et punkt møter ingen graf: da er kallet galt, ikke søket uten treff.
     let meets = objects.iter().all(|o| graph::meets_graphs(o));
     (sampled && meets && objects.iter().any(|o| graph::is_graph(o))).then_some((kind, ids))
+}
+
+/// Argumentene til en kommando som tar en graf, der `x` alene og et tall står for grafen sin:
+/// `Skjæring(f, x)` er `Skjæring(f, y = x)`, og `SkjæringYAkse(4)` er `SkjæringYAkse(y = 4)`.
+/// `number` sier om et argument er et tall. `None` når ingenting skrives om.
+pub fn written_graphs(
+    name: &str,
+    args: &[Expr],
+    number: impl Fn(&Expr) -> bool,
+) -> Option<Vec<Expr>> {
+    let graphs = match tag_of(name) {
+        Some("Intersection" | "GraphIntersection") => 2,
+        Some("YIntercept") => 1,
+        _ => return None,
+    };
+    let is_graph = |arg: &Expr| matches!(arg, Expr::Symbol(s) if s == "x") || number(arg);
+    if !args.iter().take(graphs).any(is_graph) {
+        return None;
+    }
+    let written = |(i, arg): (usize, &Expr)| match i < graphs && is_graph(arg) {
+        true => Expr::equation(Expr::symbol("y"), arg.clone()),
+        false => arg.clone(),
+    };
+    Some(args.iter().enumerate().map(written).collect())
+}
+
+/// [`written_graphs`] med tallene i figuren.
+pub(crate) fn with_written_graphs<'a>(
+    state: &State,
+    name: &str,
+    args: &'a [Expr],
+) -> Cow<'a, [Expr]> {
+    // I rommet er `y = x` et plan, ikke en graf.
+    if state.dimension == Dimension::Space {
+        return Cow::Borrowed(args);
+    }
+    let number = |arg: &Expr| match arg {
+        Expr::Symbol(s) => state.by_name(s).is_ok_and(|o| o.kind == ObjectKind::Number),
+        Expr::Tuple(_) | Expr::List(_) | Expr::Text(_) | Expr::Equation { .. } => false,
+        _ => {
+            !crate::lists::uses_x(arg)
+                && !matches!(arg, Expr::Call { name, args } if takes(state, name, args))
+                && eval_f64(arg, &GeoEnv::new(state)).is_ok()
+        }
+    };
+    written_graphs(name, args, number).map_or(Cow::Borrowed(args), Cow::Owned)
 }
 
 /// Er det en skjæringskommando? `GrafSkjæring` er formen skjæringer med grafer vises og lagres

@@ -43,6 +43,7 @@ pub fn perimeter(v: &GeoValue) -> Option<f64> {
         GeoValue::Polygon(p) => Some(geom::perimeter(p)),
         GeoValue::Circle { radius, .. } => Some(TAU * radius),
         GeoValue::Arc(a) => Some(a.perimeter()),
+        GeoValue::Conic(c) => c.radius().map(|r| TAU * r),
         _ => None,
     }
 }

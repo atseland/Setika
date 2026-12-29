@@ -9,7 +9,8 @@
 //! `None` (og desimaltall med ≈), aldri et galt `=`. Eier ikke visningen av svaret.
 
 use super::measure::{
-    exact_form, in_written_form, only_whole_numbers, only_written_numbers, plane_point, space_form,
+    circle_parts, exact_form, in_written_form, only_whole_numbers, only_written_numbers,
+    plane_point, space_form,
 };
 use crate::cas::engine;
 use setika_expr::BinaryOp::{Add, Div, Mul, Pow, Sub};
@@ -17,7 +18,7 @@ use setika_expr::Expr;
 use setika_expr::commands::{self, Op};
 use setika_geo::{
     ConicDef, Construction, Definition as Built, GeoObject, GeoValue, ObjectId, ObjectKind,
-    ShapeDef,
+    ShapeDef, Sliders,
 };
 
 /// Det eksakte punktet eller den eksakte linjen for `object`, når kommandoen er en av dem modulen
@@ -54,26 +55,15 @@ fn candidates(
 ) -> Option<Vec<Expr>> {
     let is_point = matches!(object.value, GeoValue::Point(_));
     let candidates = match &object.definition {
-        Built::Conic(ConicDef::Focus { conic, .. }) => match focal(c, *conic) {
-            Some(focal) => focal.foci(),
-            None => vec![parabola_of(c, *conic)?.focus()],
-        },
-        Built::Conic(ConicDef::Vertex { conic, .. }) => match focal(c, *conic) {
-            Some(focal) => focal.vertices(),
-            None => match parabola_of(c, *conic) {
-                Some(parabola) => vec![parabola.vertex()],
-                None => equation_vertices(c, *conic)?,
-            },
-        },
-        Built::Conic(ConicDef::Axis { conic, .. }) => match focal(c, *conic) {
-            Some(focal) => focal.axes(),
-            None => vec![parabola_of(c, *conic)?.axis()],
-        },
-        Built::Conic(ConicDef::Asymptote { conic, .. }) => focal(c, *conic)?.asymptotes()?,
-        Built::Conic(ConicDef::Directrix { conic, .. }) => match focal(c, *conic) {
-            Some(focal) => focal.directrices(),
-            None => vec![parabola_of(c, *conic)?.directrix()],
-        },
+        Built::Conic(ConicDef::Focus { conic, .. }) => on_conic(c, "ConicFocus", *conic)?,
+        Built::Conic(ConicDef::Vertex { conic, .. }) => on_conic(c, "ConicVertex", *conic)?,
+        Built::Conic(ConicDef::Axis { conic, .. }) => on_conic(c, "ConicAxis", *conic)?,
+        Built::Conic(ConicDef::Asymptote { conic, .. }) => on_conic(c, "ConicAsymptote", *conic)?,
+        Built::Conic(ConicDef::Directrix { conic, .. }) => on_conic(c, "ConicDirectrix", *conic)?,
+        Built::Intersection { a, b, .. } => {
+            let [a, b] = [a, b].map(|id| Some(Expr::symbol(c.get(*id)?.name.clone())));
+            circles_meet(c, &a?, &b?)?
+        }
         Built::Shape(ShapeDef::Centroid { points }) => vec![centroid(&forms(c, points)?)],
         Built::Shape(ShapeDef::CentroidPolygon { polygon }) => {
             vec![polygon_centroid(&corners(c, *polygon)?)?]
@@ -148,18 +138,15 @@ fn candidates(
                 "Centroid" => vec![centroid(&points?)],
                 "Circumcenter" => vec![circumcenter(&points?)?],
                 "Incenter" => vec![incenter(&points?)?],
-                // `Aksepunkt(Ellipse((1, 2), (4, 6), 4))`: kjeglesnittet står i kallet.
-                tool @ ("ConicFocus" | "ConicVertex") => {
-                    let Expr::Call { name, args } = args.first()? else { return None };
-                    let vertex = tool == "ConicVertex";
-                    if is_tool(name, "ParabolaFocus") {
-                        let parabola = written_parabola(c, args)?;
-                        vec![if vertex { parabola.vertex() } else { parabola.focus() }]
-                    } else {
-                        let focal = written_focal(c, name, args)?;
-                        if vertex { focal.vertices() } else { focal.foci() }
-                    }
+                // `Aksepunkt(Ellipse((1, 2), (4, 6), 4))` og `Brennpunkt(x^2/25 + y^2/16 = 1)`:
+                // kjeglesnittet står i kallet, og regnes som det med navn.
+                tool @ ("ConicFocus" | "ConicVertex" | "ConicAxis" | "ConicAsymptote"
+                | "ConicDirectrix") => {
+                    let mut scratch = c.clone();
+                    let made = scratch.input_with(args.first()?.clone(), Sliders::Reject).ok()?;
+                    on_conic(&scratch, tool, *made.first()?)?
                 }
+                "Intersection" => circles_meet(c, args.first()?, args.get(1)?)?,
                 // `Tyngdepunkt(Mangekant(A, B, C))`: mangekanten står i kallet.
                 "CentroidPolygon" => {
                     let corners = match args.first()? {
@@ -180,6 +167,58 @@ fn candidates(
         _ => return None,
     };
     Some(candidates)
+}
+
+/// Formlene for brennpunktene, aksepunktene, aksene, asymptotene eller styrelinjene til kjeglesnittet
+/// `conic`.
+fn on_conic(c: &Construction, tool: &str, conic: ObjectId) -> Option<Vec<Expr>> {
+    if let Some(focal) = focal(c, conic) {
+        return match tool {
+            "ConicFocus" => Some(focal.foci()),
+            "ConicVertex" => Some(focal.vertices()),
+            "ConicAxis" => Some(focal.axes()),
+            "ConicAsymptote" => focal.asymptotes(),
+            _ => Some(focal.directrices()),
+        };
+    }
+    let parabola = parabola_of(c, conic);
+    match tool {
+        "ConicFocus" => Some(vec![parabola?.focus()]),
+        "ConicVertex" => match parabola {
+            Some(parabola) => Some(vec![parabola.vertex()]),
+            None => equation_vertices(c, conic),
+        },
+        "ConicAxis" => Some(vec![parabola?.axis()]),
+        "ConicDirectrix" => Some(vec![parabola?.directrix()]),
+        _ => None,
+    }
+}
+
+/// Punktene der to sirkler møtes: `M + k·v ± h·v⊥`, der `v` går fra sentrum `M` til det andre,
+/// `k = (d² + r² - s²)/(2d²)` og `h² = r²/d² - k²`. `None` når en av dem ikke er skrevet med tall.
+fn circles_meet(c: &Construction, a: &Expr, b: &Expr) -> Option<Vec<Expr>> {
+    let distance = commands::norwegian(Op::Measure(commands::MeasureOp::Distance));
+    let square = |e: Expr| bin(Pow, e, Expr::int(2));
+    let ((m, r), (n, s)) = (circle_parts(c, a, distance)?, circle_parts(c, b, distance)?);
+    let ((mx, my), (nx, ny)) = (coordinates(&m)?, coordinates(&n)?);
+    if ![&m, &n, &r, &s].into_iter().all(|e| e.free_symbols().is_empty()) {
+        return None;
+    }
+    let (vx, vy) = (bin(Sub, nx, mx.clone()), bin(Sub, ny, my.clone()));
+    let d2 = bin(Add, square(vx.clone()), square(vy.clone()));
+    let r2 = square(r);
+    let k = bin(
+        Div,
+        bin(Sub, bin(Add, d2.clone(), r2.clone()), square(s)),
+        bin(Mul, Expr::int(2), d2.clone()),
+    );
+    let h = Expr::call("sqrt", vec![bin(Sub, bin(Div, r2, d2), square(k.clone()))]);
+    let at = |h: Expr| {
+        let x = bin(Sub, bin(Mul, k.clone(), vx.clone()), bin(Mul, h.clone(), vy.clone()));
+        let y = bin(Add, bin(Mul, k.clone(), vy.clone()), bin(Mul, h, vx.clone()));
+        Expr::Tuple(vec![bin(Add, mx.clone(), x), bin(Add, my.clone(), y)])
+    };
+    Some(vec![at(h.clone()), at(Expr::negate(h))])
 }
 
 /// Det eksakte punktet for `PunktIAvstand(A, 3, π/2)` med et punkt i figuren: vinkelen er lagret
@@ -466,7 +505,7 @@ fn distance_squared(p: &Expr, q: &Expr) -> Option<Expr> {
 
 /// Hjørnene i mangekanten `id`, skrevet med tall: punkter i figuren eller tallpar
 /// skrevet i kallet (`q := Mangekant((0, 0), (4, 0), (0, 3))`).
-fn corners(c: &Construction, id: ObjectId) -> Option<Vec<Expr>> {
+pub(super) fn corners(c: &Construction, id: ObjectId) -> Option<Vec<Expr>> {
     let polygon = c.get(id)?;
     let corners = match &polygon.definition {
         Built::Inline(def) if def.tool() == "Polygon" => {
@@ -653,6 +692,60 @@ fn line_of(c: &Construction, id: ObjectId) -> Option<[Expr; 3]> {
             _ => None,
         },
     }
+}
+
+/// Retningene til `a` og `b` i planet, skrevet med tall, slik motoren måler vinkelen mellom dem:
+/// to vektorer, eller to linjer når minst én av dem er en linje, stråle eller et linjestykke.
+pub(super) fn plane_directions(c: &Construction, a: &Expr, b: &Expr) -> Option<[Expr; 2]> {
+    // Retningen, og om den er en vektor.
+    let direction = |e: &Expr| -> Option<(Expr, Expr, bool)> {
+        if let Some(v) = e.vector_items() {
+            let (x, y) = coordinates(&Expr::Tuple(v.to_vec()))?;
+            return only_written_numbers(e).then_some((x, y, true));
+        }
+        let Expr::Symbol(name) = e else { return None };
+        let id = c.find(name)?;
+        let object = c.get(id)?;
+        let between = |p: (Expr, Expr), q: (Expr, Expr)| (bin(Sub, q.0, p.0), bin(Sub, q.1, p.1));
+        let (x, y) = match &object.definition {
+            _ if object.kind == ObjectKind::Vector => {
+                let (x, y) = vector_of(c, id)?;
+                return Some((x, y, true));
+            }
+            Built::Ray { start: a, through: b } | Built::Segment { a, b } => {
+                between(point_of(c, *a)?, point_of(c, *b)?)
+            }
+            Built::Inline(def) if matches!(def.tool(), "Ray" | "Segment") => {
+                let Some(Expr::List(args)) = object.definition.expr() else { return None };
+                let point = |i: usize| coordinates(&end_point(c, args.get(i)?)?);
+                between(point(0)?, point(1)?)
+            }
+            // `a·x + b·y = k` har retningen `[b, -a]`.
+            _ => {
+                let [a, b, _] = line_of(c, id)?;
+                (b, Expr::negate(a))
+            }
+        };
+        Some((x, y, false))
+    };
+    let (a, b) = (direction(a)?, direction(b)?);
+    let vectors = a.2 && b.2;
+    let written = |(x, y, _): (Expr, Expr, bool)| match vectors {
+        true => Expr::vector(vec![x, y]),
+        // Linjen gjennom origo med retningen, som likning.
+        false => Expr::equation(bin(Mul, x, Expr::symbol("y")), bin(Mul, y, Expr::symbol("x"))),
+    };
+    Some([written(a), written(b)])
+}
+
+/// Halvaksene til ellipsen `id`, når den er skrevet med tall.
+pub(super) fn ellipse_axes(c: &Construction, id: ObjectId) -> Option<(Expr, Expr)> {
+    let focal = focal(c, id).filter(|f| f.ellipse)?;
+    let [f1, f2] = <[Expr; 2]>::try_from(focal.foci()).ok()?;
+    let gap = distance_squared(&f1, &f2)?;
+    let square = bin(Pow, focal.a.clone(), Expr::int(2));
+    let b = Expr::call("sqrt", vec![bin(Sub, square, bin(Div, gap, Expr::int(4)))]);
+    Some((focal.a, b))
 }
 
 /// Linjen i et argument: et objekt, en likning eller `Linje(P, Q)` skrevet i kallet.

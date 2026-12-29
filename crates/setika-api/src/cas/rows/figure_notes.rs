@@ -8,13 +8,13 @@ use super::row_sliders::{make_sliders, undefined_in};
 use super::source::graphics_source;
 use super::sync::may_draw;
 use crate::ErrorDto;
-use crate::cas::engine::SymbolicCas;
+use crate::cas::engine::{Definitions, SymbolicCas};
 use setika_expr::Message;
 use setika_expr::commands::{self, Op, VectorOp};
 use setika_expr::msg;
 use setika_expr::{BinaryOp, Expr};
 use setika_geo::Sliders;
-use setika_geo::{Construction, GeoError, ObjectKind};
+use setika_geo::{Construction, Dimension, GeoError, ObjectKind};
 use std::collections::BTreeSet;
 
 /// Navnene som må bli glidere før rad `row` kan vises, eller før objektet til en vist rad som er
@@ -247,6 +247,14 @@ pub(super) fn slider_of_curve_point(
     })
 }
 
+/// Det raden selv regnet ut, av objektene den eier (`owns`): ikke punktene den bygger på
+/// (`A` og `B` i `Skjæring(Linje(A, B), y = 1)`), som har verdi uansett.
+pub(super) fn results<'c>(c: &'c Construction, owns: &[u64]) -> Vec<&'c setika_geo::GeoObject> {
+    let owned: Vec<_> = owns.iter().filter_map(|id| c.get(setika_geo::ObjectId(*id))).collect();
+    let used = |id| owned.iter().any(|o| o.parents().contains(&id));
+    owned.iter().filter(|o| !used(o.id)).copied().collect()
+}
+
 /// `Skjæring(c, l)` der ingen av objektene raden eier, har verdi: raden får en merknad, og
 /// objektene står, så de får verdi når figuren dras. Møtes objektene ikke (sirkelen og linjen,
 /// parallelle linjer, kula og planet), er merknaden «Objektene skjærer ikke hverandre» (E34 (4);
@@ -261,45 +269,26 @@ pub(super) fn crossing_note(c: &Construction, full: &Expr, owns: &[u64]) -> Opti
     if !commands::named(name).any(|r| is_intersection(&r.op)) || owns.is_empty() {
         return None;
     }
-    let objects: Vec<_> = owns.iter().map(|id| c.get(setika_geo::ObjectId(*id))).collect();
+    let objects = results(c, owns);
     let empty = objects.iter().all(|o| {
-        o.is_some_and(|o| {
-            matches!(
-                o.kind,
-                ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Line3 | ObjectKind::Circle3
-            ) && !o.value.is_defined()
-        })
+        matches!(
+            o.kind,
+            ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Line3 | ObjectKind::Circle3
+        ) && !o.value.is_defined()
     });
     if !empty {
         return None;
     }
-    let coinciding = objects
-        .iter()
-        .flatten()
-        .all(|o| c.rests_on_coinciding(o.id) || on_equal_objects(c, o.parents()))
+    let coinciding = objects.iter().all(|o| c.rests_on_coinciding(o.id))
         || matches!(args.as_slice(), [a, b] if same_equation(a, b));
+    // Et nummer i et intervall sier ikke om grafene møtes utenfor det.
+    let in_range = args.len() > 2
+        && commands::named(name)
+            .any(|r| matches!(r.op, Op::Construction { tag: "GraphIntersection", .. }));
     match coinciding {
         true => Some(msg!("row.coincide")),
+        false if in_range => Some(msg!("row.noPoints", reason = msg!("geo.noPointsInSearch"))),
         false => Some(msg!("row.noCrossing")),
-    }
-}
-
-/// Står skjæringen på to like sirkler eller to like romobjekter (kuler)?
-/// [`Construction::rests_on_coinciding`] dekker linjer og plan (E160).
-fn on_equal_objects(c: &Construction, parents: &[setika_geo::ObjectId]) -> bool {
-    use setika_geo::GeoValue as V;
-    let &[a, b] = parents else { return false };
-    match (c.value(a), c.value(b)) {
-        (Some(V::Circle { center: p, radius: r }), Some(V::Circle { center: q, radius: s })) => {
-            // Radiene sammenlignes i forhold til radiusen, aldri til avstanden fra origo. Sentrene
-            // tåler i tillegg avrundingen i koordinatene sine, som er langt under en enhet.
-            let size = 1e-9 * (1.0 + r.abs().max(s.abs()));
-            let rounding =
-                16.0 * f64::EPSILON * p.x.abs().max(p.y.abs()).max(q.x.abs()).max(q.y.abs());
-            (r - s).abs() <= size && (p.x - q.x).abs().max((p.y - q.y).abs()) <= size + rounding
-        }
-        (Some(V::Space(a)), Some(V::Space(b))) => a == b,
-        _ => false,
     }
 }
 
@@ -320,6 +309,76 @@ fn same_equation(a: &Expr, b: &Expr) -> bool {
             && setika_expr::eval_f64(&r, &setika_expr::EmptyEnv)
                 .is_ok_and(|v| v.is_finite() && v != 0.0)
     })
+}
+
+/// Raden med grafene i `Skjæring(f, x)`, `Skjæring(f, 4)` og `SkjæringYAkse(a)` skrevet som `y = …`,
+/// slik figuren leser dem ([`setika_geo::written_graphs`]).
+pub(super) fn graphs_written(full: &Expr, c: &Construction, definitions: &Definitions) -> Expr {
+    fn number(e: &Expr, c: &Construction, definitions: &Definitions, depth: u8) -> bool {
+        let known = |n: &str| match definitions.get(n) {
+            Some(d) => {
+                depth > 0
+                    && d.params.is_none()
+                    && matches!(d.pieces.as_slice(), [p] if number(&p.value, c, definitions, depth - 1))
+            }
+            None => {
+                c.find(n).and_then(|id| c.get(id)).is_some_and(|o| o.kind == ObjectKind::Number)
+            }
+        };
+        match e {
+            Expr::Number(_) | Expr::Constant(_) => true,
+            Expr::Symbol(n) => known(n),
+            Expr::Unary { .. } | Expr::Binary { .. } => {
+                e.children().into_iter().all(|e| number(e, c, definitions, depth))
+            }
+            Expr::Call { name, args } => {
+                (setika_expr::is_builtin_function(name)
+                    || definitions.get(name).is_some_and(|d| d.params.is_some()))
+                    && args.iter().all(|e| number(e, c, definitions, depth))
+            }
+            _ => false,
+        }
+    }
+    // I rommet er `y = x` et plan, ikke en graf.
+    if c.dimension() == Dimension::Space {
+        return full.clone();
+    }
+    super::references::rewrite(full, &|e| match e {
+        Expr::Call { name, args } if !definitions.contains_key(name.as_str()) => {
+            setika_geo::written_graphs(name, args, |e| number(e, c, definitions, 8))
+                .map(|args| Expr::call(name.clone(), args))
+        }
+        _ => None,
+    })
+}
+
+/// Navnet som mangler når motoren ga konstruksjonen tilbake uregnet (`Skjæring(f, g)` med
+/// `g(x) = a*x` og ingen `a`).
+pub(super) fn unknown_in_echo(
+    full: &Expr,
+    outcome: &super::run::Outcome,
+    known: &dyn Fn(&str) -> bool,
+) -> Option<String> {
+    let result = outcome.result.as_ref()?;
+    let Expr::Call { name, .. } = full.assigned_value().unwrap_or(full) else { return None };
+    let builds = commands::named(name).any(|r| matches!(r.op, Op::Construction { .. }));
+    if outcome.error.is_some() || !builds || !left_as_written(Some(result), full) {
+        return None;
+    }
+    let unknown =
+        |n: &String| !super::reading::UNKNOWNS.contains(&n.as_str()) && n != "t" && !known(n);
+    result.free_symbols().into_iter().find(unknown)
+}
+
+/// Skrivemåten til et mål figuren ikke kan ta (`Avstand((0, 2), x)`): målet lager ikke noe objekt, så
+/// uten svar sto raden tom. Likeså `Skjæring(x, y)` i rommet, der `x` alene ikke er en flate.
+pub(super) fn measure_usage(full: &Expr, c: &Construction) -> Option<Message> {
+    let Expr::Call { name, args } = full.assigned_value().unwrap_or(full) else { return None };
+    let axis = |a: &Expr| matches!(a, Expr::Symbol(s) if ["x", "y", "z"].contains(&s.as_str()));
+    let measure = commands::named(name).any(|r| r.owner() == commands::Owner::Measure);
+    let bare =
+        c.dimension() == Dimension::Space && intersection_call(full) && args.iter().any(axis);
+    (measure || bare).then(|| commands::usage(name, args.len()))
 }
 
 /// Er raden et kall til `Skjæring` eller `GrafSkjæring`?

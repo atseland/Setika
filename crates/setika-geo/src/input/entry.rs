@@ -156,6 +156,7 @@ impl Construction {
                 .or_else(|| symbolic::numbered_tangents(&self.state, expr));
             return Ok(parts.map_or(Intent::Value, Intent::Split));
         }
+        let args = &*command::with_written_graphs(&self.state, call, args);
         if let Some((kind, ids)) = command::graph_command(&self.state, call, args) {
             return Ok(Intent::Graph(kind, ids));
         }
@@ -174,6 +175,10 @@ impl Construction {
                 Ok(_) => Ok(Intent::Value),
                 Err(_) => Err(e),
             },
+            // En ellipse har ingen asymptoter; motoren ville svart at den venter en funksjon.
+            Err(GeoError::InvalidDefinition(m)) if m.is("geo.noSolutionsNow") => {
+                Err(GeoError::InvalidDefinition(m))
+            }
             Err(_) if symbolic::takes_over(&self.state, call, args) => {
                 Ok(symbolic::numbered_tangents(&self.state, expr)
                     .map_or(Intent::Value, Intent::Split))

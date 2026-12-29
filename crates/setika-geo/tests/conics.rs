@@ -519,7 +519,7 @@ fn the_written_equations_decide_a_near_touch() {
         ("Skjæring(x = y^2, y = x + 0.2500000000000001)", 0),
         ("Skjæring(x = y^2, y = 0.0000000000001x)", 2),
         ("Skjæring(Sirkel((0, 0), 1), y = 1.0000000001)", 0),
-        ("Skjæring(Sirkel((0, 0), 1), y = 1)", 2),
+        ("Skjæring(Sirkel((0, 0), 1), y = 1)", 1),
         ("Skjæring(Sirkel((0, 0), (0, 1)), y = 1.0000000001)", 0),
         ("Skjæring(Sirkel((0, 0), 1), Sirkel((2.0000000000000001, 0), 1))", 0),
         ("Skjæring(y = x, y = 0.9999999999999999x + 1)", 1),

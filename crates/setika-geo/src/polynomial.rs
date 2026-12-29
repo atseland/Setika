@@ -1,8 +1,9 @@
 //! Det geometrien leser ut av oppbygningen til et uttrykk uten den symbolske motoren: polynomgrad
 //! og koeffisienter. Linjer, plan, kjeglesnitt og grafsøk spør her.
 
-use setika_expr::polynomial::{Expansion, Polynomial};
+use setika_expr::polynomial::{Expansion, Polynomial, mentions};
 use setika_expr::{BinaryOp, Env, Expr, UnaryOp};
+use setika_space::Sphere;
 
 /// Hva en gradsjekk regner som polynom.
 pub(crate) struct Rules {
@@ -69,6 +70,24 @@ type Quadratic = [f64; 6];
 /// store konstantledd ikke spiser presisjonen i de andre.
 pub(crate) fn quadratic(expr: &Expr, env: &dyn Env) -> Option<Quadratic> {
     settled(&expanded(expr, env)?)
+}
+
+/// Kulen `f = 0` står for: like andregradsledd i `x`, `y` og `z`, ingen blandede ledd og en positiv
+/// radius.
+pub(crate) fn sphere(f: &Expr, env: &dyn Env) -> Option<Sphere> {
+    let variables = &["x", "y", "z"];
+    let constant = |e: &Expr| !mentions(e, variables);
+    let p = Expansion { variables, env, max_degree: 2, constant: &constant }.polynomial(f)?;
+    let k = p.coefficient([2, 0, 0]);
+    let same = |v: f64| (v - k).abs() <= ROUNDING * k.abs();
+    let mixed = [[1, 1, 0], [1, 0, 1], [0, 1, 1]].iter().any(|m| p.coefficient(*m) != 0.0);
+    if k == 0.0 || mixed || !same(p.coefficient([0, 2, 0])) || !same(p.coefficient([0, 0, 2])) {
+        return None;
+    }
+    let center = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(|m| 0.0 - p.coefficient(m) / (2.0 * k));
+    let center = setika_space::Vec3::from(center);
+    let squared = center.dot(center) - p.sum([0, 0, 0]) / k;
+    Sphere::new(center, squared.sqrt()).ok()
 }
 
 fn expanded(expr: &Expr, env: &dyn Env) -> Option<Polynomial> {
