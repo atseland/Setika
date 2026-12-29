@@ -292,6 +292,14 @@ pub(crate) fn func(name: &str, mut args: Vec<Node>) -> Node {
                     return neg(func1(name, make_term(-c, rest)));
                 }
             }
+            // `acot(x)` er `atan(1/x)`.
+            "acot" if !a.has_symbols() && !a.is_zero() => {
+                if let Some(v) = inverse_trig("atan", &pow(a.clone(), n(-1))) {
+                    return v;
+                }
+            }
+            // `atanh` er definert mellom −1 og 1, uten endene.
+            "atanh" if matches!(a, Node::Num(r) if r.abs().is_one()) => return Node::Undefined,
             "sinh" | "tanh" | "asinh" | "atanh" | "erf" => {
                 if a.is_zero() {
                     return n(0);
@@ -300,6 +308,7 @@ pub(crate) fn func(name: &str, mut args: Vec<Node>) -> Node {
                     return neg(func1(name, make_term(-c, rest)));
                 }
             }
+            "acosh" if a.is_one() => return n(0),
             "cosh" => {
                 if a.is_zero() {
                     return n(1);

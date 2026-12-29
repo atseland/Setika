@@ -239,7 +239,11 @@ fn order(a: &MPoly, b: &MPoly) -> Ordering {
 
 fn factor_list(factors: &Factors, gens: &Gens, domain: crate::Domain) -> Result<Vec<Expr>> {
     let mut sorted = factors.clone();
-    sorted.sort_by(|a, b| order(&a.0, &b.0));
+    // Tall (`sqrt(2)`) står foran bokstavene.
+    sorted.sort_by_cached_key(|(f, _)| f.to_node(gens).has_symbols());
+    let numbers = sorted.partition_point(|(f, _)| !f.to_node(gens).has_symbols());
+    sorted[..numbers].sort_by(|a, b| order(&a.0, &b.0));
+    sorted[numbers..].sort_by(|a, b| order(&a.0, &b.0));
     let mut out = Vec::new();
     for (f, m) in sorted {
         let mut push = |base| {
@@ -330,7 +334,8 @@ pub(crate) fn over_checked(node: &Node, domain: crate::Domain) -> Result<(Expr, 
     let mut proven = !gens.whole_powers;
     let (nu, mut nf) = decompose(&rat.n, true, &mut proven)?;
     let (du, mut df) = decompose(&rat.d, true, &mut proven)?;
-    let mut coeff = nu / du;
+    // En rot er sin egen variabel her, så en faktor kan være et tall: `sqrt(x + 1)^2 - x` er 1.
+    let mut coeff = nu / du * constants(&mut nf, &gens) / constants(&mut df, &gens);
     let signs: Vec<(bool, bool)> = nf
         .iter()
         .chain(&df)
@@ -370,6 +375,19 @@ pub(crate) fn over_checked(node: &Node, domain: crate::Domain) -> Result<(Expr, 
         None => numerator,
     };
     Ok((factored, proven))
+}
+
+/// Tar faktorene som er tall, ut av `factors` og gir produktet av dem.
+fn constants(factors: &mut Factors, gens: &Gens) -> BigRational {
+    let mut product = BigRational::one();
+    factors.retain(|(f, m)| match f.to_node(gens).as_num() {
+        Some(r) if r.numer().sign() != num_bigint::Sign::NoSign => {
+            product *= num_traits::pow(r.clone(), *m as usize);
+            false
+        }
+        _ => true,
+    });
+    product
 }
 
 fn factor_arguments(node: &Node) -> Node {

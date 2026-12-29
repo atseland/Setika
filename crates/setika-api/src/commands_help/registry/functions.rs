@@ -342,7 +342,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Vinkelen som har den gitte cotangensverdien.",
             "The angle with the given cotangent.",
         ],
-        &[ex(ALL, "acot(1)").gives("= acot(1)\n≈ 0.785")],
+        &[ex(ALL, "acot(1)").gives("= π/4")],
     ),
     function(
         Category::Functions,

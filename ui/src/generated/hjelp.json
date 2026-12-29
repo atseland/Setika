@@ -2730,7 +2730,7 @@
       "description": "Vinkelen som har den gitte cotangensverdien.",
       "examples": [
         {
-          "answer": "= acot(1)\n≈ 0.785",
+          "answer": "= π/4",
           "fields": [
             "cas",
             "calculator",
@@ -2742,14 +2742,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "\\operatorname{acot}(1)",
+                "latex": "\\frac{\\pi}{4}",
                 "sign": "=",
-                "text": "acot(1)"
-              },
-              {
-                "latex": "0.785",
-                "sign": "≈",
-                "text": "0.785"
+                "text": "π/4"
               }
             ],
             "error": null,

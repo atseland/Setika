@@ -454,3 +454,22 @@ fn long_answers_never_become_too_large() {
     let r = row(&mut s, 2, "Sum(k*π; k, 1, 300)");
     assert_eq!(shown_of(&r)[0], (ResultSign::Equals, "45150*π".to_owned()));
 }
+
+/// En rot regnes som sin egen bokstav når et uttrykk faktoriseres. Blir en faktor et tall, går den inn
+/// i tallet foran, og tallene står foran bokstavene.
+#[test]
+fn a_factor_that_is_a_number_joins_the_coefficient() {
+    for (question, expected) in [
+        ("Faktoriser((x + 1)^(3/2) - x*sqrt(x + 1))", "sqrt(x + 1)"),
+        ("Faktoriser(sqrt(x)*x + sqrt(x)*(2 - x))", "2*sqrt(x)"),
+        ("Faktoriser(sqrt(x)*x - sqrt(x)*(x + 3))", "-3*sqrt(x)"),
+        ("Faktoriser(sqrt(2)*x)", "sqrt(2)*x"),
+        ("Faktoriser(x^2 - 5x + 6)", "(x - 3)*(x - 2)"),
+        ("acot(1)", "π/4"),
+        ("acot(-sqrt(3))", "-π/6"),
+        ("acosh(1)", "0"),
+        ("atanh(1)", "FEIL Ikke definert."),
+    ] {
+        assert_eq!(crate::common::run_one(question), expected, "{question}");
+    }
+}
