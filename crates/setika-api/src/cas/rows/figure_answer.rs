@@ -1,6 +1,7 @@
 //! Svaret til rader figuren eier: kjeglesnitt og sirkler (`conic_answer`, `circle_answer`), gradervisning
 //! og om en rad er en figurrad. Eier ikke den vanlige utregningen (`run`).
 
+use super::figure_notes::left_as_written;
 use super::locals::Locals;
 use super::measure::{exact_form, from_decimals, measured};
 use super::object_rows::value_of;
@@ -34,6 +35,13 @@ pub(super) const FIGURE_ERRORS: [&str; 7] = [
     "fit.input",
 ];
 
+/// Er feilen `code` fra motoren bare at raden er figurens? `Asymptote` av et kjeglesnitt er det, selv
+/// om motoren venter en funksjon.
+pub(super) fn figure_error(code: &str, full: &Expr, c: &Construction) -> bool {
+    FIGURE_ERRORS.contains(&code)
+        || (code == "cas.expectedFunction" && super::sync::of_a_conic(full, c))
+}
+
 /// Motoren kunne ikke regne raden fordi den lager en figur (`Midtpunkt(A, B)`, `Kule(O, 2)`,
 /// `Farge(A, "red")`): et kall til en kommando i registeret som ikke bare er en CAS-kommando, med
 /// riktig antall argumenter og bare kjente navn. Raden blir en figurrad; en skrivefeil i et navn
@@ -48,9 +56,19 @@ pub(super) fn builds_figure(
     // En handling (`SettVerdi(α, 3)` på en glider) virker på figuren, også når motoren kunne
     // regne kallet ut som et ekko med tallene satt inn (E138 (b)).
     let action = super::sync::is_action(full);
+    // Et navn som mangler der kommandoen tar et tall, kan bli en glider (D364).
+    let sliders = super::reading::slider_places(full, &|n| known_name(n, c, locals), c);
     match &outcome.error {
-        Some(error) if FIGURE_ERRORS.contains(&error.code.as_str()) => {}
+        Some(error) if figure_error(&error.code, full, c) => {}
         _ if action => {}
+        // Motoren ga bare kallet tilbake (`Skjæring(x^2, a*x)`, `GrafSkjæring(f, g, 9, -5, 5)`): det er
+        // ikke et svar. En linje skrevet som `P + t·v` står som skrevet ([`parameter_line_answer`]).
+        None if left_as_written(outcome.result.as_ref(), full)
+            && !written_as_parameter_line(saved, outcome)
+            && match saved.object(c) {
+                Some(object) => !object.value.is_defined(),
+                None => !sliders.is_empty(),
+            } => {}
         _ => return false,
     }
     // Raden viser et objekt (`w = u + v` med vektorer): figuren har det motoren ikke kunne regne.
@@ -62,8 +80,6 @@ pub(super) fn builds_figure(
         other => other,
     };
     let Expr::Call { name, args } = value else { return false };
-    // Et navn som mangler der kommandoen tar et tall, kan bli en glider (D364).
-    let sliders = super::reading::slider_places(value, |n| known_name(n, c, locals), c);
     commands::named(name).any(|r| r.owner() != commands::Owner::Cas && r.arity.accepts(args.len()))
         && value.free_symbols().iter().all(|n| {
             UNKNOWNS.contains(&n.as_str()) || known_name(n, c, locals) || sliders.contains(n)
@@ -1161,6 +1177,11 @@ pub(super) fn parameter_line_answer(
     outcome.decimal = None;
     outcome.output = Some(value);
     outcome
+}
+
+/// Er svaret en linje eleven skrev som `P + t·v`? Den står med det ukjente tallet, som skrevet.
+pub(super) fn written_as_parameter_line(saved: &Row, outcome: &Outcome) -> bool {
+    outcome.result.as_ref().is_some_and(|r| parameter_form(&saved.input, r).is_some())
 }
 
 /// `P + t·v` for svaret `Linje(P, v)` (eller `l = Linje(P, v)`) når raden er skrevet som punkt

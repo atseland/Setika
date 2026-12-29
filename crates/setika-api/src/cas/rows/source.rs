@@ -10,7 +10,7 @@ use super::references::{rewrite, substitute};
 use super::row::Row;
 use super::surface::names_in;
 use super::sync::complex_point;
-use crate::cas::engine::{self};
+use crate::cas::engine::{self, Definitions};
 use crate::cas::sequences;
 use setika_expr::commands::{self, Op};
 use setika_expr::msg;
@@ -787,6 +787,8 @@ pub(crate) fn follows_text(
         .filter(|(name, _)| *name == object.name)
         .map(|(_, call)| call);
     let own = derivative.as_ref().unwrap_or(own);
+    // `Skjæring(f, x)` er lagret som `Skjæring(f, y = x)`.
+    let own = &super::figure_notes::graphs_written(own, c, &Definitions::default());
     let bare = |e: &Expr| match e {
         Expr::Assign { .. } => e.assigned_value().unwrap_or(e).clone(),
         Expr::Equation { lhs, rhs } if matches!(&**lhs, Expr::Symbol(n) if *n == object.name) => {

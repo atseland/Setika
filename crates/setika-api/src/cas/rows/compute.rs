@@ -4,19 +4,23 @@
 use super::carried::{self, Carried};
 use super::curve_points::{Seen, tangent_at_point};
 use super::figure_answer::{
-    FIGURE_ERRORS, answered_by_cas, builds_figure, conic_answer, defines_by_cases, figure_outcome,
-    figure_row, in_degrees, name_error, named_value, parameter_line_answer, point_expr,
-    unusable_name,
+    FIGURE_ERRORS, answered_by_cas, builds_figure, conic_answer, defines_by_cases, figure_error,
+    figure_outcome, figure_row, in_degrees, name_error, named_value, parameter_line_answer,
+    point_expr, unusable_name, written_as_parameter_line,
 };
 use super::figure_notes::{
-    crossing_note, existing_points, figure_message, figure_refusal, intersection_call,
-    left_as_written, results, slider_of_curve_point, used_sliders, wanted_sliders,
+    crossing_note, existing_points, figure_message, figure_refusal, graphs_written,
+    intersection_call, left_as_written, measure_usage, results, slider_of_curve_point,
+    unknown_in_echo, used_sliders, wanted_sliders,
 };
 use super::give_rows::new_points;
 use super::locals::{Locals, defines, fails_as_written, holding, is_number_value, unknown_command};
 use super::measure::{bare_r_squared, owned_definition};
 use super::parse::{Read, edit_latex, input_latex, parse_row_read};
-use super::reading::{Statement, is_check, refusal, statement_of, unasked_name, unknown_function};
+use super::reading::{
+    Statement, is_check, known_name, refusal, statement_of, unasked_name, unknown_function,
+    unknown_number,
+};
 use super::references::{
     MAX_NODES, filled, only_sums, placeholder, placeholders, reference_values, rewrite, size,
 };
@@ -255,6 +259,7 @@ pub(super) fn pass(
         let mut equation = false;
         let mut general_solution = false;
         let mut interpretation = None;
+        let mut missing_number = None;
         let mut is_figure = false;
         // En definisjon motoren lot stå som skrevet (en rekursiv følge, en `Hvis`): `→`, og knappen
         // står på ✓ uten å kunne byttes (F3, E155).
@@ -362,7 +367,8 @@ pub(super) fn pass(
                     ANSWERS_READ.set(ANSWERS_READ.get() + 1);
                     traces.get(i).and_then(|t| t.counted.as_ref().or(t.result.as_ref()))
                 });
-                let full = values.as_ref().map(|v| filled(&asked, v));
+                let full =
+                    values.as_ref().map(|v| graphs_written(&filled(&asked, v), c, definitions));
                 let referred = |n: usize| {
                     n.checked_sub(1).and_then(|i| traces.get(i)).map(|t| t.carried.clone())
                 };
@@ -1022,12 +1028,10 @@ pub(super) fn pass(
                             }
                             _ => outcome,
                         };
-                        let unanswered = outcome
-                            .error
-                            .as_ref()
-                            .is_some_and(|e| FIGURE_ERRORS.contains(&e.code.as_str()))
-                            || (outcome.error.is_none()
-                                && left_as_written(outcome.result.as_ref(), full));
+                        let unanswered =
+                            outcome.error.as_ref().is_some_and(|e| figure_error(&e.code, full, c))
+                                || (outcome.error.is_none()
+                                    && left_as_written(outcome.result.as_ref(), full));
                         let unbuilt = unanswered && saved.object(c).is_none();
                         // E165: motoren lot `P := Skjæring(f, g)` stå uregnet, men figuren har
                         // punktet: raden svarer med figurens objekt, som når motoren nekter kallet.
@@ -1160,6 +1164,12 @@ pub(super) fn pass(
                                 out.result = Some(named_value(full, point));
                             }
                             out
+                        } else if unbuilt
+                            && !written_as_parameter_line(saved, &outcome)
+                            && let Some(name) =
+                                unknown_in_echo(full, &outcome, &|n| known_name(n, c, &locals))
+                        {
+                            Outcome::failed(msg!("unknownName", name = name))
                         } else if defines_by_cases(full, &outcome) {
                             kept_definition = true;
                             as_definition(run(CasMode::Keep, full.clone(), c, cas, definitions))
@@ -1190,6 +1200,25 @@ pub(super) fn pass(
                         None => outcome,
                     },
                     false => outcome,
+                };
+                // Motorens feil sier ikke at `r` mangler i `Areal(Sirkel(M, r))`.
+                let unclear = outcome
+                    .error
+                    .as_ref()
+                    .is_some_and(|e| FIGURE_ERRORS.contains(&e.code.as_str()));
+                if let Some(full) = full.as_ref().filter(|_| unclear || is_figure) {
+                    let missing = |e: &Expr| unknown_number(e, &|n| known_name(n, c, &locals), c);
+                    // `Areal(c)` der `c := Sirkel(M, r)` venter på `r`.
+                    let waits = |n: &String| {
+                        definitions.get(n).and_then(|d| missing(&d.pieces.first()?.value))
+                    };
+                    missing_number = missing(full)
+                        .or_else(|| full.free_symbols().iter().find_map(waits))
+                        .or_else(|| measure_usage(full, c).filter(|_| is_figure));
+                }
+                let outcome = match missing_number.clone().filter(|_| unclear) {
+                    Some(message) => Outcome::failed(message),
+                    None => outcome,
                 };
                 let outcome = match is_figure || kept_definition {
                     true => outcome,
@@ -1394,6 +1423,17 @@ pub(super) fn pass(
         // For en vist rad prøves tilbudet ved å redigere objektet hennes (`Trace::tried`).
         let trial_run = tried.is_some() && saved.object(c).is_some();
         let undefined_names = tried.unwrap_or_default();
+        // En figurrad uten svar der gliderne ikke hjelper (`2A` med ukjent `A`), sier hva som mangler.
+        let silent = is_figure
+            && undefined_names.is_empty()
+            && outcome.error.is_none()
+            && outcome.note.is_none()
+            && outcome.lines.is_empty()
+            && saved.object(c).is_none();
+        let outcome = match missing_number.filter(|_| silent) {
+            Some(message) => Outcome::failed(message),
+            None => outcome,
+        };
         // Raden er vist når objektet er synlig. Et objekt andre bygger på, står skjult og hører
         // til raden når eleven skjuler den (#126), som en funksjon.
         let shown = saved.object(c).is_some_and(|o| o.style.visible);

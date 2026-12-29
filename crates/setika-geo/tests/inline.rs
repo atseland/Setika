@@ -365,10 +365,10 @@ fn wrong_arguments_name_what_was_expected() {
     input(&mut c, "g: y = x");
     for (text, parts) in [
         (
-            "Skjæring(a, g)",
-            ["«Skjæring» forventer to objekter som kan skjære hverandre", "«a», som er et tall"],
+            "Skjæring(A, g)",
+            ["«Skjæring» forventer to objekter som kan skjære hverandre", "«A», som er et punkt"],
         ),
-        ("Skjæring(3, g)", ["to objekter som kan skjære hverandre", "fikk et tall"]),
+        ("Skjæring((1, 2), g)", ["to objekter som kan skjære hverandre", "fikk et punkt"]),
         ("Linje(A, y = 2)", ["«Linje» forventer to punkter", "fikk en linje"]),
         ("Midtpunkt(A, 3, 4)", ["«Midtpunkt» forventer", "fikk 3 argumenter"]),
         ("Parabel(y = 1, y = 2)", ["et brennpunkt og en styrelinje", "fikk en linje"]),

@@ -187,13 +187,14 @@ fn the_shown_text_of_an_intersection_can_be_typed_again() {
 #[test]
 fn a_wrong_call_on_a_graph_is_explained_instead_of_finding_nothing() {
     for (written, code) in [
-        ("Skjæring(f, 1, 2)", "geo.arguments"),
-        ("Skjæring(f, 2)", "geo.arguments"),
-        ("GrafSkjæring(f, 2)", "geo.arguments"),
-        ("GrafSkjæring(f, 1, 2)", "geo.arguments"),
+        // `1` er grafen `y = 1`, som møter linjen én gang.
+        ("Skjæring(f, 1, 2)", "geo.noSuchSolution"),
+        ("P = Skjæring(f, 1, 2)", "geo.noSuchSolution"),
+        ("Skjæring(f, A, 2)", "geo.arguments"),
+        ("GrafSkjæring(f, A)", "geo.arguments"),
         ("Skjæring(A, f)", "geo.arguments"),
-        ("P = Skjæring(f, 1, 2)", "geo.arguments"),
-        ("M = Midtpunkt(A, Skjæring(f, 1, 2))", "geo.arguments"),
+        ("P = Skjæring(f, A)", "geo.arguments"),
+        ("M = Midtpunkt(A, Skjæring(f, A))", "geo.arguments"),
     ] {
         let mut c = graphs();
         let error = input(&mut c, written).expect_err(written);

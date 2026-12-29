@@ -853,7 +853,13 @@ pub(super) fn may_draw(
         Expr::Call { name, args } => {
             drawn_by_cas(name)
                 || !commands::named(name).any(|r| r.op.owner() == commands::Owner::Cas)
-                || of_a_conic(name, args, c)
+                || match args.first() {
+                    // `Asymptote($1)`: raden det vises til, sier hva det er.
+                    Some(Expr::Symbol(n)) if super::references::placeholder(n).is_some() => {
+                        graphics_source_over(above, rows, row, c).is_ok_and(|e| of_a_conic(&e, c))
+                    }
+                    _ => of_a_conic(value, c),
+                }
         }
         _ => true,
     }
@@ -871,11 +877,26 @@ fn is_vertical_line(value: &Expr) -> bool {
 }
 
 /// Et kall til en konstruksjon på et kjeglesnitt i figuren, med et navn motoren også bruker om
-/// en funksjon: `Asymptote(h)` for en hyperbel tegnes som `Akse(h)` (E138 (a)); `Asymptote(f)`
-/// for en funksjon er motorens.
-fn of_a_conic(name: &str, args: &[Expr], c: &Construction) -> bool {
-    let conic = matches!(args.first(), Some(Expr::Symbol(s))
-        if c.find(s).and_then(|id| c.get(id)).is_some_and(|o| o.kind == ObjectKind::Conic));
+/// en funksjon: `Asymptote(h)` for en hyperbel tegnes som `Akse(h)` (E138 (a)), og likeså når
+/// kjeglesnittet er skrevet i kallet (`Asymptote(x^2/4 - y^2/5 = 1)`). `Asymptote(f)` og
+/// `Asymptote(y = 1/x)` for en funksjon er motorens.
+pub(super) fn of_a_conic(call: &Expr, c: &Construction) -> bool {
+    let Expr::Call { name, args } = call.assigned_value().unwrap_or(call) else { return false };
+    let conic = match args.first() {
+        Some(Expr::Symbol(s)) => {
+            c.find(s).and_then(|id| c.get(id)).is_some_and(|o| o.kind == ObjectKind::Conic)
+        }
+        Some(Expr::Equation { lhs, rhs }) => {
+            let solved = |y: &Expr, f: &Expr| matches!(y, Expr::Symbol(s) if s == "y") && !f.mentions("y");
+            let has = |n| lhs.mentions(n) || rhs.mentions(n);
+            has("x") && has("y") && !solved(lhs, rhs) && !solved(rhs, lhs)
+        }
+        Some(Expr::Call { name, .. }) => commands::named(name).any(|r| {
+            matches!(r.op, Op::Construction { tag, .. }
+                if ["Ellipse", "Hyperbola", "Parabola", "Conic", "Circle"].iter().any(|t| tag.starts_with(t)))
+        }),
+        _ => false,
+    };
     conic
         && commands::named(name)
             .any(|r| matches!(r.op, Op::Construction { .. }) && r.arity.accepts(args.len()))

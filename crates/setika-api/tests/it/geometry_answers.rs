@@ -254,6 +254,94 @@ fn the_line_between_two_planes_keeps_whole_numbers() {
     ]);
 }
 
+/// `x` og et tall er grafene `y = x` og `y = 4` i en skjæring, som uttrykket `x^2` er `y = x^2`.
+#[test]
+fn x_and_numbers_are_graphs_in_an_intersection() {
+    plane(&[
+        ("Skjæring(x^2, x)", "→ A = (0, 0) | → B = (1, 1)"),
+        ("f(x) = x^2 ;; Skjæring(x, f)", "→ A = (0, 0) | → B = (1, 1)"),
+        ("x ;; x^2 ;; Skjæring($1, $2)", "→ A = (0, 0) | → B = (1, 1)"),
+        ("GrafSkjæring(x^2, x, 2, -5, 5)", "→ A = (1, 1)"),
+        ("f(x) = x^2 ;; Skjæring(f, 4)", "→ A = (-2, 4) | → B = (2, 4)"),
+        ("a := 4 ;; Skjæring(x^2, a)", "→ A = (-2, 4) | → B = (2, 4)"),
+        ("4 ;; x^2 ;; Skjæring($1, $2)", "→ A = (-2, 4) | → B = (2, 4)"),
+        ("Skjæring(x^2, 0)", "→ A = (0, 0)"),
+        ("P := Skjæring(x^2, 4, 2) ;; P", "= (2, 4)"),
+        ("SkjæringYAkse(4)", "→ A = (0, 4)"),
+        ("SkjæringYAkse(x)", "→ A = (0, 0)"),
+        ("Skjæring(x, x)", "[row.coincide]"),
+        ("Avstand((0, 2), x)", "!cas.usageHelp"),
+    ]);
+    space(&[("Skjæring(z, Kule((0, 0, 0), 2))", "!cas.usageHelp")]);
+}
+
+/// Et tall som mangler inne i et skrevet objekt, sies fra om med navnet, ikke med et ekko.
+#[test]
+fn an_unknown_number_in_a_written_figure_is_named() {
+    plane(&[
+        ("Areal(Sirkel((0, 0), r))", "!unknownName"),
+        ("Løs(Areal(Sirkel((0, 0), r)) = 4)", "!unknownName"),
+        ("c := Sirkel((0, 0), r) ;; Areal(c)", "!unknownName"),
+        ("f(x) = k*x ;; Skjæring(f, x^2)", "!unknownName"),
+        ("Areal(Sirkel((0, 0), 2))", "= 4*π"),
+        ("r := 2 ;; Areal(Sirkel((0, 0), r))", "= 4*π"),
+    ]);
+    space(&[("Volum(Kule((0, 0, 0), r))", "!unknownName")]);
+}
+
+/// Mangler tallet i en konstruksjon, tilbyr raden glideren (D364).
+#[test]
+fn a_construction_with_an_unknown_number_offers_a_slider() {
+    for (call, name) in [
+        ("Skjæring(x^2, a*x)", "a"),
+        ("SkjæringYAkse(x + a)", "a"),
+        ("Sirkel((0, 0), r)", "r"),
+        ("Mangekant((0, 0), (a, 0), (0, 2))", "a"),
+    ] {
+        let mut session = crate::common::ten_digits_on(SurfaceKind::Plane);
+        let CasResult::Ok { row } = session.cas_eval(1, call, CasMode::Exact) else {
+            panic!("{call}")
+        };
+        let row = to_value(row).unwrap();
+        assert_eq!(row["undefinedNames"], serde_json::json!([name]), "{call}: {row}");
+        assert_eq!(row["result"], serde_json::json!([]), "{call}: {row}");
+    }
+}
+
+/// En skrevet hyperbel har de samme asymptotene som en med navn. En ellipse har ingen.
+#[test]
+fn a_written_hyperbola_has_asymptotes() {
+    let lines = "→ l: y = -sqrt(5)*x/2 | → m: y = sqrt(5)*x/2 | ≈ m: y = 1.118033989x";
+    plane(&[
+        ("Asymptote(Hyperbel((-3, 0), (3, 0), 2))", lines),
+        ("Asymptote(x^2/4 - y^2/5 = 1)", lines),
+        ("x^2/4 - y^2/5 = 1 ;; Asymptote($1)", lines),
+        ("h: x^2/4 - y^2/5 = 1 ;; Asymptote(h)", lines),
+        ("Asymptote(x^2 + y^2 = 4)", "!row.noPoints"),
+        ("k = Ellipse((-3, 0), (3, 0), 5) ;; Asymptote(k)", "!row.noPoints"),
+        ("Asymptote(1/x)", "→ {x = 0, y = 0}"),
+    ]);
+}
+
+/// Begge punktene er eksakte: brennpunktene til et skrevet kjeglesnitt og møtepunktene til to
+/// sirkler.
+#[test]
+fn both_points_of_a_conic_are_exact() {
+    plane(&[
+        ("Brennpunkt(x^2/25 + y^2/16 = 1)", "→ A = (-3, 0) | → B = (3, 0)"),
+        ("Brennpunkt(x^2/9 + y^2/16 = 1)", "→ A = (0, -sqrt(7)) | → B = (0, sqrt(7))"),
+        ("Brennpunkt(x^2/25 + y^2/16 = 1, 2)", "→ A = (3, 0)"),
+        (
+            "Skjæring(Sirkel((0, 0), 5), Sirkel((6, 0), 5))",
+            "→ A = (3, 4) | → B = (3, -4) | [cas.searchedPoints]",
+        ),
+        (
+            "Skjæring(Sirkel((0, 0), 2), Sirkel((1, 0), 2))",
+            "→ A = (1/2, sqrt(15)/2) | → B = (1/2, -sqrt(15)/2) | [cas.searchedPoints]",
+        ),
+    ]);
+}
+
 /// En vektor og en mangekant skrevet med røtter måles eksakt, og en kommando for en annen figur gir
 /// skrivemåten.
 #[test]

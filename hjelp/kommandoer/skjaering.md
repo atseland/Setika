@@ -8,6 +8,7 @@ Lager skjæringspunktene i grafikken og viser koordinatene, ett per linje, for e
 
 ## Begrensninger
 
+- I planet kan argumentene være `x` og tall: `x` er grafen $y = x$, og `4` er grafen $y = 4$. Skriv `Skjæring(f, g, 2)` med to grafer og et nummer for å få punkt nummer 2.
 - Kan Setika vise at objektene ikke skjærer hverandre, står «Objektene skjærer ikke hverandre.» under raden: som feil for to funksjoner, som merknad for en sirkel og en linje.
 - Faller objektene sammen, som to like linjer eller plan, står «Objektene faller sammen, så de har felles punkter overalt.» som merknad.
 - Med et navn foran, `P := Skjæring(f, g)`, får det første punktet navnet, og de andre får egne navn.
