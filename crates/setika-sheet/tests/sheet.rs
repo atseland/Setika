@@ -975,6 +975,68 @@ fn a_copied_percent_cell_keeps_the_digits_it_shows() {
     assert_eq!(copied("0.5", None), "0.5");
 }
 
+/// A6: celler skrevet med små bokstaver er de samme cellene, og formelen står med store etterpå.
+#[test]
+fn cells_in_lower_case_are_the_same_cells() {
+    let data = [("A1", "5"), ("A2", "7"), ("A3", "9"), ("B1", "2")];
+    for (typed, stored, want) in [
+        ("=a1*2", "=A1*2", 10.0),
+        ("=2a1+b1", "=2A1+B1", 12.0),
+        ("=$a$1+a$2", "=$A$1+A$2", 12.0),
+        ("=sum(a1:a3)", "=sum(A1:A3)", 21.0),
+        ("=Sum(A1 : a3; b1)", "=Sum(A1 : A3; B1)", 23.0),
+        ("=snitt(a1;a2)", "=snitt(A1;A2)", 6.0),
+        ("=q1(a1:a3)", "=q1(A1:A3)", 5.0),
+        ("=AntallHvis(a1:a3; x>a1)", "=AntallHvis(A1:A3; x>A1)", 2.0),
+        ("=Hvis(\"a1\"=\"A1\"; a1; 0)", "=Hvis(\"a1\"=\"A1\"; A1; 0)", 5.0),
+        ("=a1²", "=A1²", 25.0),
+        // Funksjoner uten parentes er ikke celler.
+        ("=ln2", "=ln2", 2.0f64.ln()),
+    ] {
+        let mut s = sheet(&data);
+        s.set(at("D1"), typed, &EmptyEnv);
+        assert_eq!(s.input(at("D1")).replace(' ', ""), stored.replace(' ', ""), "{typed}");
+        assert!((num(&s, "D1") - want).abs() < 1e-12, "{typed}: {}", num(&s, "D1"));
+    }
+    // Indeksen i et navn er ikke en celle.
+    for f in ["=a_{b1}+1", "=a_{}", "=a_{"] {
+        let mut s = sheet(&data);
+        s.set(at("D1"), f, &EmptyEnv);
+        assert_eq!(s.input(at("D1")), f);
+    }
+    // Formelen følger med når den kopieres og cellene flyttes.
+    let mut s = sheet(&[("A1", "5"), ("A2", "7"), ("B1", "=a1*2")]);
+    s.fill_down(range("B1:B1"), 1, &EmptyEnv).unwrap();
+    assert_eq!((s.input(at("B2")), num(&s, "B2")), ("=A2*2", 14.0));
+    // Tall og feil med E er som før, og `a1(2)` er et kall.
+    for (f, expected) in [("=2e3", "#SYNTAKS"), ("=a1b1", "#NAVN?"), ("=a1(2)", "#NAVN?")] {
+        let mut s = sheet(&data);
+        s.set(at("D1"), f, &EmptyEnv);
+        assert_eq!((code(&s, "D1"), s.input(at("D1"))), (expected, f));
+    }
+}
+
+/// A6: et navn i appen går foran cellen, og en lagret formel med navnet endrer ikke mening når
+/// navnet er borte.
+#[test]
+fn names_in_the_app_come_before_cells_in_lower_case() {
+    let mut context = ParseContext::default();
+    context.define_variable("a1");
+    context.define_function("f1");
+    let mut s = sheet(&[("A1", "5"), ("F1", "3")]);
+    s.set_parse_context(context, &EmptyEnv);
+    for f in ["=a1*2", "=f1(2)", "=f1(a1)"] {
+        s.set(at("D1"), f, &EmptyEnv);
+        assert_eq!((code(&s, "D1"), s.input(at("D1"))), ("#NAVN?", f));
+    }
+    s.set(at("D1"), "=a1*2", &EmptyEnv);
+    s.set_parse_context(ParseContext::default(), &EmptyEnv);
+    assert_eq!((code(&s, "D1"), s.input(at("D1"))), ("#NAVN?", "=a1*2"));
+    let text = serde_json::to_string(&s).unwrap();
+    let opened: Sheet = serde_json::from_str(&text).unwrap();
+    assert_eq!((code(&opened, "D1"), opened.input(at("D1"))), ("#NAVN?", "=a1*2"));
+}
+
 #[test]
 fn e44_zero_decimals() {
     let mut s = Sheet::new();

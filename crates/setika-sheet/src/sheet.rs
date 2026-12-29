@@ -14,6 +14,7 @@ use crate::formula::{Formula, compile, explain_missing_function};
 use crate::functions::Scope;
 use crate::number::{WrittenNumber, parse_number, parse_percent};
 use crate::refs::{CellRange, CellRef, MAX_ROWS};
+use crate::scan::with_upper_references;
 
 /// Den utregnede verdien i en celle.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -263,15 +264,16 @@ impl Sheet {
         self.set_many([(c, input)], external)
     }
 
-    /// Sett mange celler med én felles omregning.
+    /// Sett mange celler slik de er skrevet eller limt inn, med én felles omregning. Tall med
+    /// mellomrom, prosenter og celler med små bokstaver gjøres om til formen arket lagrer.
     pub fn set_many<S: AsRef<str>>(
         &mut self,
         inputs: impl IntoIterator<Item = (CellRef, S)>,
         external: &dyn Env,
     ) -> Vec<CellRef> {
         let mut changed = Vec::new();
-        for (c, input) in inputs {
-            let input = input.as_ref();
+        for (c, typed) in inputs {
+            let input = typed.as_ref();
             // `1 234` lagres som `1234`, så alt som leser råteksten, leser det samme tallet.
             let plain = match WrittenNumber::read(input) {
                 Some(WrittenNumber::Plain(number)) if parse_percent(input).is_none() => {
@@ -279,7 +281,12 @@ impl Sheet {
                 }
                 _ => None,
             };
-            let input = plain.as_deref().unwrap_or(input);
+            let formula = input.trim_start().strip_prefix('=');
+            let upper = formula
+                .and_then(|body| with_upper_references(body, &self.context))
+                .map(|body| format!("={body}"));
+            let input = plain.or(upper);
+            let input = input.as_deref().unwrap_or(typed.as_ref());
             if self.format(c).percent && parse_number(input).is_some_and(|n| n.abs() >= 1.) {
                 self.store(c, &format!("{}%", input.trim_end()));
             } else {
@@ -294,6 +301,20 @@ impl Sheet {
             changed.push(c);
         }
         self.recalculate_from(changed, external)
+    }
+
+    /// Legg inn råtekst fra et lagret ark, uendret.
+    pub fn restore<S: AsRef<str>>(
+        &mut self,
+        inputs: impl IntoIterator<Item = (CellRef, S)>,
+        external: &dyn Env,
+    ) {
+        let mut changed = Vec::new();
+        for (c, input) in inputs {
+            self.store(c, input.as_ref());
+            changed.push(c);
+        }
+        self.recalculate_from(changed, external);
     }
 
     /// Tøm innholdet i et område.

@@ -734,7 +734,7 @@ impl Construction {
             self.set_column_width(col, Some(width))?;
         }
         self.edit_sheet(|sheet, env| {
-            sheet.set_many(cells.iter().map(|c| (c.cell, c.input.as_str())), env);
+            sheet.restore(cells.iter().map(|c| (c.cell, c.input.as_str())), env);
             for c in &cells {
                 sheet.set_format(c.cell, c.format);
             }

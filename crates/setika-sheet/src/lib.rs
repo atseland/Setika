@@ -21,8 +21,9 @@
 //!
 //! # Formler
 //!
-//! Formler tolkes av `setika-expr`. Cellereferanser skrives med store bokstaver (`A1`, `$A$1`,
-//! `A$1`) og områder som `A1:B5`. Semikolon kan brukes som argumentskille og `<>` for ulik. Desimalskilletegnet i
+//! Formler tolkes av `setika-expr`. Cellereferanser står med store bokstaver (`A1`, `$A$1`,
+//! `A$1`) og områder som `A1:B5`; [`Sheet::set`] gjør om `a1` til `A1` når det ikke er et navn i
+//! appen. Semikolon kan brukes som argumentskille og `<>` for ulik. Desimalskilletegnet i
 //! formler er punktum. Cellenavn skygger for objekter i appen med samme navn.
 //!
 //! Formler har ingen tallform med E. Et tall satt rett inntil `e` eller `E` og siffer (`=1E3`,

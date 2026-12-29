@@ -254,6 +254,53 @@ fn function_name(word: &str, ctx: &ParseContext) -> Option<String> {
         .then_some(lower)
 }
 
+/// Formelen (uten det ledende `=`) med cellene skrevet med små bokstaver (`a1`, `$b$2`) gjort om
+/// til store, som Excel gjør når formelen skrives inn. `None` når det ikke er noen. Navn i appen
+/// (`a1`, `f1(2)`) går foran, og `ln2` og `pi2` er ikke celler. Etterpå er det bare store bokstaver
+/// som er celler, så et navn som kommer eller slettes senere, endrer ikke hva formelen betyr.
+pub(crate) fn with_upper_references(src: &str, ctx: &ParseContext) -> Option<String> {
+    let mut pieces = scan(src, ctx);
+    let mut found = false;
+    for piece in &mut pieces {
+        if let Piece::Text(text) = piece
+            && let Some(upper) = upper_references(text, ctx)
+        {
+            *text = upper;
+            found = true;
+        }
+    }
+    found.then(|| source(&pieces))
+}
+
+/// [`with_upper_references`] for en bit uten tekstkonstanter og referanser.
+fn upper_references(text: &str, ctx: &ParseContext) -> Option<String> {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        // Indeksen i `a_{2e3}` er en del av navnet.
+        if out.ends_with("_{") {
+            let (index, after) = rest.split_at(rest.find('}').map_or(rest.len(), |i| i + 1));
+            out.push_str(index);
+            rest = after;
+            continue;
+        }
+        // Tallet i `2a1` og `α2a1` er ikke en del av ordet.
+        let start = if is_word_start(c) { 0 } else { c.len_utf8() };
+        let len = if start == 0 { span(rest, is_word_part) } else { start };
+        let (word, after) = rest.split_at(len);
+        let upper = word.to_ascii_uppercase();
+        let letters = word.trim_matches(|c: char| c == '$' || c.is_ascii_digit());
+        let is_cell = upper != word
+            && whole_ref(&upper).is_some()
+            && !(ctx.is_variable(word) || ctx.is_function(word))
+            && !(is_builtin_function(letters) || letters == "pi")
+            && !after.trim_start().starts_with('(');
+        out.push_str(if is_cell { &upper } else { word });
+        rest = after;
+    }
+    (out != text).then_some(out)
+}
+
 /// Teksten brukeren ser.
 pub(crate) fn source(pieces: &[Piece]) -> String {
     let mut s = String::new();
