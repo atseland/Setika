@@ -281,6 +281,7 @@
   "error.cas.absNoClosedForm": "Den ubestemte integralen av en absoluttverdi med flere eller ikke-eksakte knekkpunkter kan ikke gis som én eksakt formel. Bruk bestemt integral med grenser.",
   "error.cas.cannotIntegrate": "Fant ingen antiderivert med de metodene som er støttet. Et bestemt integral, med tall som grenser, kan ofte regnes ut likevel.",
   "error.cas.cannotDifferentiate": "Kan ikke derivere «{name}».",
+  "error.cas.integralManyPoles": "Integranden er ikke definert flere steder, og begge grensene er bokstaver. Sett inn et tall for den ene grensen.",
   "error.cas.divergentIntegral": "Integralet er uegentlig eller divergerer i intervallet.",
   "error.cas.noLimit": "Grenseverdien finnes ikke, eller kunne ikke bestemmes.",
   "error.cas.eval": "Kan ikke regne ut tallverdien: {reason}",

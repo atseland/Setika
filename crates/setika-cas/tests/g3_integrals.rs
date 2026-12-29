@@ -20,6 +20,10 @@ fn table(rows: &[(&str, &str)]) {
     }
 }
 
+fn refused(input: &str, code: &str) {
+    assert_eq!(run(input).unwrap_err().message().code, code, "{input}");
+}
+
 #[test]
 fn absolute_value_splits_at_the_zeros() {
     table(&[
@@ -113,4 +117,45 @@ fn a_polynomial_over_cosine_squared_by_parts() {
     ]);
     // `x·tan(x)` har ingen antiderivert med vanlige funksjoner.
     assert_eq!(run("Integral(x^2/cos(x)^2; x)"), Err(CasError::CannotIntegrate));
+}
+
+/// `ln|a|` finnes på begge sider av null, men integralet fra 1 til `a` bare for `a > 0`. Grensen
+/// står ikke når formelen selv ikke er definert utenfor (`ln(a)`).
+#[test]
+fn a_letter_as_a_limit_stays_on_its_side_of_the_poles() {
+    table(&[
+        ("Integral(1/x; x, 1, a)", "ln(a)"),
+        ("Integral(1/x; x, -1, a)", "ln(-a)"),
+        ("Integral(1/x; x, a, 2)", "ln(2) - ln(a)"),
+        ("Integral(1/x^2; x, 1, a)", "Når((a - 1)/a, a > 0)"),
+        ("Integral(1/x^2; x, a, inf)", "Når(1/a, a > 0)"),
+        ("Integral(1/x^2; x, -inf, a)", "Når(-1/a, a < 0)"),
+        ("Integral(1/(x^2 - 1); x, 0, a)", "ln(1 - a)/2 - ln(a + 1)/2"),
+        ("Integral(tan(x); x, 0, a)", "Når(-ln(cos(a)), -π/2 < a < π/2)"),
+        // Et dobbelt nullpunkt i nevneren er også en pol.
+        ("Integral(1/cos(x)^2; x, 0, a)", "Når(tan(a), -π/2 < a < π/2)"),
+        ("Integral(x/sqrt(x^2 - 1); x, 2, a)", "Når(sqrt(a^2 - 1) - sqrt(3), a >= 1)"),
+        ("Integral(1/x; x, a, b)", "Når(ln(abs(b)) - ln(abs(a)), a*b > 0)"),
+        ("Integral(1/(x + k); x, 0, 1)", "Når(ln(abs(k + 1)) - ln(abs(k)), k*(k + 1) > 0)"),
+    ]);
+    refused("Integral(1/x; x, -a, a)", "cas.divergentIntegral");
+    refused("Integral(1/(x^2 - 1); x, a, b)", "cas.integralManyPoles");
+}
+
+#[test]
+fn a_letter_as_a_limit_has_no_condition_without_poles() {
+    table(&[
+        ("Integral(x^2; x, 0, a)", "a^3/3"),
+        ("Integral(sin(x); x, a, b)", "cos(a) - cos(b)"),
+        ("Integral(1/(x^2 + 1); x, 0, a)", "atan(a)"),
+        // Integrerbar i null, så grensen kan gå forbi.
+        ("Integral(1/cbrt(x); x, 1, a)", "3*a^(2/3)/2 - 3/2"),
+        ("Integral(1/sqrt(x); x, 0, a)", "2*sqrt(a)"),
+    ]);
+}
+
+/// Uten antiderivert kan en integrand med flere bokstaver ikke regnes numerisk.
+#[test]
+fn an_unknown_in_the_integrand_is_not_a_missing_name() {
+    refused("Integral(1/(x^2 + a^2); x, 0, 1)", "cas.cannotIntegrate");
 }

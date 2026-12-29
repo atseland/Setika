@@ -49,20 +49,25 @@ pub(crate) fn singularity(
         if extrema && s > a && s < b && !fun.at(s).is_finite() {
             return true;
         }
-        // |f| vokser minst som 1/|x − s| når singulariteten ikke er integrerbar.
         let side = |direction: f64| {
-            let scaled = |h: f64| (fun.at(s + direction * h) * h).abs();
             let inside = s + direction * 1e-6 >= a && s + direction * 1e-6 <= b;
-            // Tett nok på forsvinner nevneren i avrundingen (`1 + cos(x)` ved π). Da måles det
-            // lenger ute, med det samme forholdet mellom avstandene.
-            let (near, nearer) = match scaled(1e-9) {
-                v if v.is_finite() => (scaled(1e-6), v),
-                _ => (scaled(1e-3), scaled(1e-6)),
-            };
-            inside && nearer.is_finite() && nearer > 1e-12 && nearer > 0.5 * near
+            inside && diverges_beside(&fun, s, direction)
         };
         side(1.0) || side(-1.0)
     })
+}
+
+/// Vokser `|f|` minst som `1/|x − s|` når `x` går mot `s` fra høyre (`direction = 1`) eller venstre
+/// (`-1`)? Da er singulariteten ikke integrerbar.
+pub(crate) fn diverges_beside(f: &Fun, s: f64, direction: f64) -> bool {
+    let scaled = |h: f64| (f.at(s + direction * h) * h).abs();
+    // Tett nok på forsvinner nevneren i avrundingen (`1 + cos(x)` ved π). Da måles det lenger ute,
+    // med det samme forholdet mellom avstandene.
+    let (near, nearer) = match scaled(1e-9) {
+        v if v.is_finite() => (scaled(1e-6), v),
+        _ => (scaled(1e-3), scaled(1e-6)),
+    };
+    nearer.is_finite() && nearer > 1e-12 && nearer > 0.5 * near
 }
 
 /// Er funksjonen ikke definert et sted mellom `a` og `b`, selv om endene ligger i definisjonsmengden
@@ -275,7 +280,11 @@ pub(crate) fn definite(
             return Ok((value, true));
         }
     }
+    // Med andre ukjente enn `x` finnes det ikke noe tall å regne ut.
     let (Some(low), Some(high)) = (low, high) else { return Err(CasError::CannotIntegrate) };
+    if low.is_finite() && high.is_finite() && f.symbols().iter().any(|s| s != x) {
+        return Err(CasError::CannotIntegrate);
+    }
     let v = numeric_value(low, high)?;
     let v = decimal::round_significant(v, 12);
     let rational = BigRational::from_float(v).ok_or(CasError::DivergentIntegral)?;

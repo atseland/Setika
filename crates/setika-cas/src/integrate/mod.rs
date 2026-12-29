@@ -28,6 +28,7 @@ mod methods;
 mod peaks;
 mod radical;
 mod rational;
+pub(crate) mod reach;
 mod table;
 mod trig;
 

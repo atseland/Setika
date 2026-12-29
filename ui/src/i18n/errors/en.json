@@ -281,6 +281,7 @@
   "error.cas.absNoClosedForm": "The indefinite integral of an absolute value with several or non-exact kink points cannot be given as one exact formula. Use a definite integral with limits.",
   "error.cas.cannotIntegrate": "No antiderivative was found with the supported methods. A definite integral, with numbers as bounds, can often be computed anyway.",
   "error.cas.cannotDifferentiate": "Cannot differentiate “{name}”.",
+  "error.cas.integralManyPoles": "The integrand is undefined in several places, and both limits are letters. Enter a number for one of the limits.",
   "error.cas.divergentIntegral": "The integral is improper or diverges on the interval.",
   "error.cas.noLimit": "The limit does not exist, or could not be determined.",
   "error.cas.eval": "Cannot compute the numerical value: {reason}",

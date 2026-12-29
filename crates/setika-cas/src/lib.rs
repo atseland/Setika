@@ -331,15 +331,12 @@ pub fn integrate_definite(expr: &Expr, var: &str, a: &Expr, b: &Expr) -> Result<
         let f = convert::from_expr(body)?;
         let mut conditions = Vec::new();
         constraint::as_written(body, var, &mut conditions);
-        let (value, exact) = integrate::definite(
-            &f,
-            &conditions,
-            var,
-            &convert::from_expr(a)?,
-            &convert::from_expr(b)?,
-        )?;
+        let (a, b) = (convert::from_expr(a)?, convert::from_expr(b)?);
+        let (value, exact) = integrate::definite(&f, &conditions, var, &a, &b)?;
+        let (value, limits) = integrate::reach::restricted(value, &f, &conditions, var, &a, &b)?;
         let value = convert::to_expr(&value)?;
-        if exact { Ok(value) } else { decimal::approximate(&value, 12) }
+        let value = if exact { value } else { decimal::approximate(&value, 12)? };
+        Ok(with_conditions(value, limits))
     })
 }
 
