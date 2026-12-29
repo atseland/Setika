@@ -372,6 +372,15 @@ fn an_intermediate_step_without_an_answer_is_an_error() {
 }
 
 /// A11: det som bare er rest etter avrundingen av desimaltall, er 0. Ekte små tall står.
+/// Resten avgjøres i summen: et lite gjennomsnitt av store tall er et svar.
+#[test]
+fn a_small_mean_of_large_numbers_is_kept() {
+    let large = [("A1", "1000000000000000"), ("A2", "-1000000000000000"), ("A3", "1"), ("A4", "0")];
+    assert_number("=Snitt(A1:A4)", &large, 0.25);
+    assert_number("=Sum(A1:A4)", &large, 1.0);
+    assert_number("=Snitt(A1:A3)", &[("A1", "0.7"), ("A2", "-0.6"), ("A3", "-0.1")], 0.0);
+}
+
 #[test]
 fn a_rounding_remainder_is_zero() {
     let data = [("A1", "0.7"), ("B1", "0.6"), ("C1", "0.1"), ("D1", "0")];

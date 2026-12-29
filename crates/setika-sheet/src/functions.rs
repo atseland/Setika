@@ -326,12 +326,13 @@ impl<'a> Scope<'a> {
         let empty = all.count == 0;
         // Summen er nøyaktig, men tallene er avrundet: `Sum(0.7; -0.6; -0.1)` er 0.
         let largest = all.max.abs().max(all.min.abs());
-        let without_remainder = |v: f64| if is_remainder(v, largest) { 0.0 } else { v };
+        let cancelled = is_remainder(all.sum.value(), largest);
         Ok(match f {
-            Function::Sum => without_remainder(all.sum.value()),
+            Function::Sum | Function::Mean if cancelled && !empty => 0.0,
+            Function::Sum => all.sum.value(),
             Function::Count => all.count as f64,
             Function::Mean if empty => self.too_few_numbers(),
-            Function::Mean => without_remainder(all.sum.divided(all.count)),
+            Function::Mean => all.sum.divided(all.count),
             _ if empty => self.no_numbers(),
             Function::Min => all.min,
             Function::Max => all.max,
