@@ -45,6 +45,23 @@ describe("Deloppgavemerker i CAS", () => {
     await list().waitFor({ state: "detached" });
   };
   const composer = () => t.field();
+  /**
+   * Fokuset ut av feltet, så tastene går til appen. Det ligger i mattefeltets skyggetre
+   * (tastemottakeren), og MathLive gir feltet det på nytt 60 ms etter `focus()`: det slippes til
+   * det har vært borte lenger enn det.
+   */
+  const leaveField = () =>
+    t.until(
+      () =>
+        t.page.evaluate(async () => {
+          let el = document.activeElement;
+          while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+          el?.blur?.();
+          await new Promise((done) => setTimeout(done, 100));
+          return document.activeElement === document.body;
+        }),
+      "fokuset ute av feltet",
+    );
   const inComposer = () =>
     t.until(
       () => t.page.evaluate(() => document.activeElement?.id === "cas-ny"),
@@ -91,7 +108,7 @@ describe("Deloppgavemerker i CAS", () => {
     await t.page.keyboard.press("Enter");
     await rowsAre(["x + 1", "a)", "x + 2"], "merket og så raden");
     // Med musen, uten markør i en rad: feltet nederst tar tastene rett etter valget.
-    await t.page.evaluate(() => document.activeElement?.blur?.());
+    await leaveField();
     await chip().click();
     await list().locator('[data-letter="b"]').click();
     await t.page.keyboard.type("1+1");
@@ -183,14 +200,7 @@ describe("Deloppgavemerker i CAS", () => {
     await t.page.keyboard.press("Enter");
     await rowsAre(["a)"], "merket");
     assert.equal(await composer().inputValue(), "2 + 2");
-    // Mattefeltet tar fokus ca. 60 ms etter klikket; uten ventingen kommer fokuset etter `blur`.
-    await composer().focus();
-    // Fokuset ligger i mattefeltets skyggetre (tastemottakeren); `blur` på verten fjerner det ikke.
-    await t.page.evaluate(() => {
-      let el = document.activeElement;
-      while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
-      el?.blur?.();
-    });
+    await leaveField();
     await t.page.keyboard.press("Control+z");
     await rowsAre([], "angret");
     await t.until(
@@ -208,13 +218,13 @@ describe("Deloppgavemerker i CAS", () => {
   it("merkene følger angring, oppgavebytte og 3D", async () => {
     await t.casTypeAll("a)", "1 + 2");
     await chipSays("b");
-    await t.page.evaluate(() => document.activeElement?.blur?.());
+    await leaveField();
     await t.page.keyboard.press("Control+z");
     await t.page.keyboard.press("Control+z");
     await rowsAre([], "angret");
     await chipSays("a");
     // Esc ga feltet fokus igjen, og der er Ctrl+Y feltets egen.
-    await t.page.evaluate(() => document.activeElement?.blur?.());
+    await leaveField();
     await t.page.keyboard.press("Control+y");
     await rowsAre(["a)"], "gjort om");
     await chipSays("b");
