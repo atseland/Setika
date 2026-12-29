@@ -104,8 +104,43 @@ test("Lettlest viser originalen når noe i figuren ikke kan tegnes på nytt", ()
     // Åpne ringer betyr noe annet enn fylte.
     'plt.plot([1], [2], "o", markerfacecolor="white")',
     'plt.scatter([1], [2], facecolors="none", edgecolors="red")',
+    // En pil uten tekst, slik vektorer tegnes.
+    'plt.annotate("", xy=(2, 5), xytext=(1, 2), arrowprops={"arrowstyle": "->"})',
+    'plt.legend(["Oslo"], title="Temperatur (°C)")',
+    'plt.figlegend(["Oslo"], title="Temperatur (°C)")',
   ])
     assert.equal(draw(plot + code).readable, null, code);
+});
+
+test("to delplott med felles x-akse er ikke én figur med to y-akser", () => {
+  for (const shape of ["2, 1", "1, 2"]) {
+    const code = `_, (a, b) = plt.subplots(${shape}, sharex=True)`;
+    const plots = "a.plot([1, 2], [1, 2])\nb.plot([1, 2], [5, 3])";
+    assert.equal(draw(`${code}\n${plots}`).readable, null, shape);
+  }
+});
+
+test("det eleven har skjult, er ikke med i alt-teksten eller sendingen", () => {
+  for (const hidden of [
+    'plt.plot([1, 2], [3, 4], "o", visible=False)',
+    "plt.plot([1, 2], [3, 4], visible=False)",
+    "plt.scatter([1, 2], [3, 4], visible=False)",
+  ]) {
+    const { axis, sent } = draw(`plt.plot([1, 2, 3], [2, 5, 3])\n${hidden}`);
+    assert.deepEqual([axis.curves, axis.points, sent], [1, 0, ["line 3"]], hidden);
+  }
+});
+
+test("Lettlest holder svært små tall fra hverandre", () => {
+  const plot = ([x1, x2], style) =>
+    draw(`plt.plot([${x1}, ${x2}], [1, 2], ${style})`).readable.series[0];
+  const scatter = (code) => draw(code).readable.series[0].scatter.ds.join("");
+  const normal = plot(["1", "2"], '"o"').scatter.ds.join("");
+  assert.equal(plot(["1e-8", "2e-8"], '"o"').scatter.ds.join(""), normal);
+  assert.equal(
+    scatter("plt.scatter([1e-8, 2e-8], [1, 2])"),
+    scatter("plt.scatter([1, 2], [1, 2])"),
+  );
 });
 
 test("Lettlest tegner fortsatt kurver, punkter, søyler, kaker, tekst, rutenett og to y-akser", () => {

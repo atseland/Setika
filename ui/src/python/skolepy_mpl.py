@@ -21,6 +21,7 @@ from matplotlib.patches import Rectangle, Wedge
 from matplotlib.text import Annotation, Text
 
 import js
+import numpy as np
 from pyodide.ffi import to_js
 
 # Tegnes med dobbel oppløsning og vises i halv størrelse, så plottet er skarpt på skjermer med høy
@@ -43,13 +44,13 @@ _NOTHING = (None, "None", "none", " ", "")
 
 def _lines(ax):
     """Linjene i aksen med hva eleven ser: «line» har strek, «points» har bare merker (`'o'`,
-    `linestyle=''`, `errorbar(fmt='o')`, `stem`), og «guide» er en hjelpelinje. Linjer uten data, uten
-    både strek og merker, og endene på feilstreker er ikke med."""
+    `linestyle=''`, `errorbar(fmt='o')`, `stem`), og «guide» er en hjelpelinje. Skjulte linjer, linjer
+    uten data, uten både strek og merker, og endene på feilstreker er ikke med."""
     caps = {id(cap) for c in ax.containers if isinstance(c, ErrorbarContainer) for cap in c[1]}
     baselines = {id(c.baseline) for c in ax.containers if isinstance(c, StemContainer)}
     found = []
     for line in ax.get_lines():
-        if len(line.get_xdata()) == 0 or id(line) in caps:
+        if not line.get_visible() or len(line.get_xdata()) == 0 or id(line) in caps:
             continue
         # axhline og axvline går på tvers av hele aksen og følger ikke dataene.
         if line.get_transform() != ax.transData or id(line) in baselines:
@@ -61,11 +62,17 @@ def _lines(ax):
     return found
 
 
+def _scatters(ax):
+    """Punktsettene fra `scatter` som vises og har punkter."""
+    return [c for c in ax.collections
+            if isinstance(c, PathCollection) and c.get_visible() and len(c.get_offsets()) > 0]
+
+
 def _axes(ax):
     lines = _lines(ax)
     curves = [line for kind, line in lines if kind == "line"]
     dots = [line for kind, line in lines if kind == "points"]
-    scatters = [c for c in ax.collections if isinstance(c, PathCollection)]
+    scatters = _scatters(ax)
     bars = [c for c in ax.containers if isinstance(c, BarContainer)]
     in_bars = {id(patch) for container in bars for patch in container}
     loose = [p for p in ax.patches if isinstance(p, Rectangle) and id(p) not in in_bars]
@@ -118,8 +125,7 @@ def _series(axes):
     for ax in axes:
         items = [(kind, line, line.get_xdata(), line.get_ydata()) for kind, line in _lines(ax)
                  if kind != "guide"]
-        items += [("points", c, *zip(*c.get_offsets())) for c in ax.collections
-                  if isinstance(c, PathCollection) and len(c.get_offsets()) > 0]
+        items += [("points", c, *zip(*c.get_offsets())) for c in _scatters(ax)]
         for kind, artist, xs, ys in items:
             try:
                 points = _points(xs, ys, kind == "line")
@@ -199,7 +205,7 @@ def _dots(line, points):
     size = float(line.get_markersize())
     return {
         "name": _label(line),
-        "points": [[round(x, 6), round(y, 6), size**2] for x, y in points],
+        "points": [[x, y, size**2] for x, y in points],
         "marker": _marker(style.get_path().transformed(style.get_transform())),
         "alpha": float(face[3]),
         "edge": float(line.get_markeredgewidth()),
@@ -219,7 +225,8 @@ def _marker(path):
 def _redrawable(ax, artist):
     """Er dette noe «Lettlest» kan tegne slik det står i figuren?"""
     if isinstance(artist, Text) and not artist.get_text():
-        return True
+        # `annotate("", …)` med `arrowprops` er en pil.
+        return getattr(artist, "arrow_patch", None) is None
     if not artist.get_visible():
         return False
     if isinstance(artist, Line2D):
@@ -240,6 +247,9 @@ def _redrawable(ax, artist):
 
 def _all_redrawable(figure, axes):
     """Kan «Lettlest» tegne alt i figuren? Ellers vises originalen, så ingenting faller bort (D166)."""
+    legends = [*figure.legends, *(ax.get_legend() for ax in axes)]
+    if any(legend and legend.get_title().get_text() for legend in legends):
+        return False
     for child in figure.get_children():
         empty = isinstance(child, Text) and not child.get_text()
         if not (child is figure.patch or empty or isinstance(child, (Axes, Legend))):
@@ -289,15 +299,13 @@ def _axes_layout(ax, renderer, width, height):
             lines.append({"name": _label(line), "points": points})
         elif points:
             scatters.append(_dots(line, points))
-    for c in ax.collections:
-        if not isinstance(c, PathCollection) or len(c.get_offsets()) == 0:
-            continue
+    for c in _scatters(ax):
         points = []
         sizes = c.get_sizes()
         for i, (x, y) in enumerate(c.get_offsets()):
             x, y = float(x), float(y)
             if math.isfinite(x) and math.isfinite(y):
-                points.append([round(x, 6), round(y, 6), float(sizes[i % len(sizes)]) if len(sizes) else 36.0])
+                points.append([x, y, float(sizes[i % len(sizes)]) if len(sizes) else 36.0])
         if points:
             scatters.append({"name": _label(c), "points": points, "marker": _marker(c.get_paths()[0]), **_scatter_style(c)})
     texts = []
@@ -344,7 +352,9 @@ def layout(figure):
     if not axes or any(ax.name != "rectilinear" for ax in axes):
         return "null"
     first = axes[0]
-    twin = len(axes) == 2 and first.get_shared_x_axes().joined(first, axes[1])
+    # Delplott med `sharex=True` deler også x-akse, men står hver for seg.
+    twin = (len(axes) == 2 and first.get_shared_x_axes().joined(first, axes[1])
+            and np.allclose(first.get_position().bounds, axes[1].get_position().bounds))
     if (len(axes) != 1 and not twin) or not _all_redrawable(figure, axes):
         return "null"
     figure.canvas.draw()
