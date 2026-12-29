@@ -155,6 +155,43 @@ fn intersections_in_a_domain_are_exact_and_can_be_named() {
     assert_eq!(answer(&degrees, true), (two, None));
 }
 
+/// Med en definisjonsmengde på begge grafene ble differansen lest uten ender: `13π/4` manglet, og
+/// raden sa det ikke.
+#[test]
+fn both_functions_may_have_a_domain() {
+    let f = "f(x) := sin(x), 0 <= x <= 4π";
+    let four = ["A = (π/4, sqrt(2)/2)", "B = (5*π/4, -sqrt(2)/2)"]
+        .into_iter()
+        .chain(["C = (9*π/4, sqrt(2)/2)", "D = (13*π/4, -sqrt(2)/2)"])
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    let g = "g(x) := cos(x), 0 <= x <= 4π";
+    assert_eq!(answer(&[f, g, "Skjæring(f, g)"], false), (four, None));
+    // Den strengeste enden gjelder.
+    let rows = [f, "g(x) := cos(x), π <= x <= 6π", "h(x) := f(x) - g(x)", "Nullpunkt(h)"];
+    let three = ["A = (5*π/4, 0)", "B = (9*π/4, 0)", "C = (13*π/4, 0)"];
+    assert_eq!(answer(&rows, false), (three.map(str::to_owned).to_vec(), None));
+}
+
+/// Høyden i en tilnærmet rot er 0 bare når den ikke er større enn avrundingsfeilen. En liten høyde
+/// ved siden av store verdier ble skrevet som 0.
+#[test]
+fn a_small_height_beside_large_values_is_kept() {
+    for (f, height) in [("10^9*(sin(x) + sin(3x)) + 1", "1"), ("10^9*(sin(x) + sin(3x))", "0")] {
+        let f = format!("f(x) := {f}, 1000 < x < 1002");
+        let (lines, _) = answer(&[&f, "Bunnpunkt(f)"], false);
+        assert!(lines.iter().any(|l| l.ends_with(&format!(", {height})"))), "{f}: {lines:?}");
+    }
+}
+
+/// Grafikken lager høyst 50 punkter, og raden sier at lista ikke er hele svaret.
+#[test]
+fn a_list_of_points_that_is_cut_says_so() {
+    let (lines, note) =
+        answer(&["f(x) := sin(x), 0 <= x <= 400π", "g(x) := cos(x)", "Skjæring(f, g)"], false);
+    assert_eq!((lines.len(), note.as_deref()), (50, Some("cas.searchedPoints")));
+}
+
 /// Perioden til en modell med mange desimaler er ett tall. Den sto som `1.7*10^-11*10^12`, og de
 /// konstante leddene sto hver for seg.
 #[test]

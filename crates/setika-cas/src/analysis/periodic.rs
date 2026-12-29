@@ -196,7 +196,7 @@ pub(crate) fn extrema(
 
 /// Samler vinkelfartene til `f`: stigningen til hver vinkel i `sin`, `cos` og `tan`. `false` når
 /// `var` også står utenfor en slik vinkel, eller vinkelen ikke er lineær.
-fn angular_speeds(f: &Node, var: &str, out: &mut Vec<Node>) -> bool {
+pub(crate) fn angular_speeds(f: &Node, var: &str, out: &mut Vec<Node>) -> bool {
     match f {
         f if !f.depends_on(var) => true,
         Node::Func(name, args) if matches!(name.as_str(), "sin" | "cos" | "tan") => {
@@ -259,9 +259,10 @@ pub(crate) fn any_in_a_period<T>(
         period(std::iter::once(&d).chain(domain.iter().map(Constraint::argument)), var)
     });
     let Some(period) = period else { return answer };
-    // Punktene ligger gjerne på enkle brøkdeler av perioden, så endene legges utenom dem.
+    // Søket tar ikke med endene, så det går litt over én periode: da er et punkt i den ene enden
+    // også inne i området, uansett hvor punktene ligger.
     let from = -0.123_456_7 * period;
-    match search((from, from + period)) {
+    match search((from, from + 1.01 * period)) {
         Ok(points) if points.is_empty() => Ok(points),
         Ok(_) => crate::error::unsupported(msg!("cas.infinitelyManyPoints")),
         Err(_) => answer,

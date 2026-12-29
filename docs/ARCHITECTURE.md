@@ -971,7 +971,8 @@ så lagring, angring og navnebytte følger med.
   Med en lukket definisjonsmengde gir de samme familiene den endelige listen eksakt
   (`f(x) := sin(x), 0 <= x <= 2π` gir `{0, π, 2π}`). En halvåpen definisjonsmengde
   (`x >= 0`) gir familiene med en grense på heltallet (`PointFamily::low/high/except`, funnet av
-  `solve::family_limits`: medlemmene prøves, og bare halvlinjer og få unntak godtas), så grafen
+  `solve/families.rs::family_limits`: medlemmene prøves, bare halvlinjer og få unntak godtas, og
+  vilkårene må være vist uendret utenfor de prøvde medlemmene, `unchanged_beyond`), så grafen
   viser eksakte punkter bare der funksjonen er definert. Samme grense står i svaret
   (`x = k·π (k ∈ ℤ, k ≥ 0)`; `Root::conditions`, `Når(…, k >= 0, Heltall(k))`). Unntak fra
   nevnere gir `k ≠ 0`. `Løs(likning, x >= 0)` og `Løs({likning, x > 0}, x)` bruker det samme;

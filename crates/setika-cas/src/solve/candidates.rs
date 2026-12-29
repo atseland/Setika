@@ -342,109 +342,6 @@ impl Test<'_> {
     }
 }
 
-/// Hvilke heltall `k` en periodisk familie gjelder for: `k ≥ low`, `k ≤ high` og unntatt `except`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct KLimits {
-    pub low: Option<i64>,
-    pub high: Option<i64>,
-    pub except: Vec<i64>,
-}
-
-impl KLimits {
-    /// Grensene som betingelser på parameteren `k`.
-    pub(crate) fn constraints(&self, k: &Node) -> Vec<Constraint> {
-        let mut out = Vec::new();
-        if let Some(l) = self.low {
-            out.push(Constraint::NonNegative(node::sub(k.clone(), node::n(l))));
-        }
-        if let Some(h) = self.high {
-            out.push(Constraint::NonNegative(node::sub(node::n(h), k.clone())));
-        }
-        for e in &self.except {
-            out.push(Constraint::NonZero(node::sub(k.clone(), node::n(*e))));
-        }
-        out
-    }
-}
-
-/// Hvor langt fra `center` parameteren prøves når grensene på den skal finnes.
-const LIMIT_REACH: i64 = 60;
-
-/// Så mange enkeltmedlemmer kan mangle i en familie og skrives som `k ≠ …`.
-const MAX_EXCEPTIONS: usize = 3;
-
-/// Mønsteret i `verdicts` (sammenhengende `k`, prøvd rundt `center`): alle, en halvlinje eller et
-/// intervall, med noen få unntak. En kant må ligge et stykke fra enden av det prøvde.
-fn limits_of(verdicts: &[(i64, bool)], center: i64) -> Option<KLimits> {
-    let (from, to) = (verdicts.first()?.0, verdicts.last()?.0);
-    let first = verdicts.iter().find(|(_, ok)| *ok)?.0;
-    let last = verdicts.iter().rfind(|(_, ok)| *ok)?.0;
-    let limits = KLimits {
-        low: (first > from).then_some(first),
-        high: (last < to).then_some(last),
-        except: verdicts
-            .iter()
-            .filter(|(k, ok)| !ok && (first..=last).contains(k))
-            .map(|(k, _)| *k)
-            .collect(),
-    };
-    let near = |k: &i64| (k - center).abs() <= LIMIT_REACH - 10;
-    let found = limits.low.iter().chain(&limits.high).chain(&limits.except).all(near);
-    (found && limits.except.len() <= MAX_EXCEPTIONS).then_some(limits)
-}
-
-/// Grensene på heltallsparameteren til `root` slik at medlemmene finnes ([`Root::exists`]) og
-/// oppfyller `test`: en nedre eller øvre grense (`x ≥ 0` gir `k ≥ 0`), og noen få unntak
-/// (`m ≠ 0` gir `k ≠ 0`). Vilkårene `root` har fra før, er med i svaret, så det erstatter dem.
-/// Medlemmene prøves rundt `center`; `x(k)` er lineær i `k`, så en grense gir en halvlinje.
-/// `None` når mønsteret er noe annet (periodiske betingelser, ingen medlemmer, grensen langt unna).
-pub(crate) fn family_limits(root: &Root, test: &Test<'_>, center: i64) -> Option<KLimits> {
-    let own: Vec<(i64, bool)> = (-LIMIT_REACH..=LIMIT_REACH).map(|k| (k, root.exists(k))).collect();
-    let own = limits_of(&own, 0)?;
-    // Der familien ikke har medlemmer rundt `center`, avgjør de nærmeste som finnes.
-    let center = own.low.map_or(center, |k| center.max(k));
-    let center = own.high.map_or(center, |k| center.min(k));
-    let (lo, hi) = (center - LIMIT_REACH, center + LIMIT_REACH);
-    let from = own.low.map_or(lo, |k| k.max(lo));
-    let to = own.high.map_or(hi, |k| k.min(hi));
-    let verdicts: Vec<(i64, bool)> = (from..=to)
-        .filter(|k| !own.except.contains(k))
-        .map(|k| (k, root.member(k)))
-        .filter(|(_, member)| within_range(&member.value))
-        .map(|(k, member)| Some((k, test.verdict(&member)?)))
-        .collect::<Option<_>>()?;
-    let outer = limits_of(&verdicts, center)?;
-    let (low, high) = (outer.low.or(own.low), outer.high.or(own.high));
-    let mut except = outer.except;
-    except.extend(
-        own.except.iter().filter(|k| low.is_none_or(|l| **k > l) && high.is_none_or(|h| **k < h)),
-    );
-    except.sort_unstable();
-    Some(KLimits { low, high, except })
-}
-
-/// Kan verdien prøves med flyttall? `e^(720)` og `e^(-800)` er for store og for små.
-fn within_range(value: &Node) -> bool {
-    numeric::raw_value(value)
-        .is_none_or(|v| v.is_finite() && (v != 0.0 || simplify::is_zero(value)))
-}
-
-/// Blir verdiene av `x(k)` på den samme siden av `edge` for alle `k` lenger ute enn `from`? Prøvd
-/// på noen store `k`: verdiene må gå bort fra `edge` eller ha nådd en grenseverdi. Verdier som ikke
-/// finnes (`ln(πk)` for `k ≤ 0`), teller ikke.
-pub(crate) fn stays_beside(x: &Fun, from: f64, edge: f64) -> bool {
-    let at = [1.0, 10.0, 1e3, 1e6, 1e9].map(|scale| x.at(from * scale));
-    if at.iter().all(|v| v.is_nan()) {
-        return true;
-    }
-    // `e^(πk)` går mot 0 uten å nå den: verdiene blir for små for flyttall, ikke lik kanten.
-    let vanished = |v: f64| edge == 0.0 && v == 0.0;
-    let above = at.iter().find(|v| !vanished(**v)).is_none_or(|v| *v > edge);
-    let beside = at.iter().all(|v| vanished(*v) || if above { *v > edge } else { *v < edge });
-    let away = at.windows(2).all(|w| if above { w[1] >= w[0] } else { w[1] <= w[0] });
-    beside && (away || (at[4] - at[3]).abs() <= 1e-6 * (1.0 + at[4].abs()))
-}
-
 /// Behold kandidatene som ligger i definisjonsmengden og oppfyller likningen. Gir `None` når
 /// det ikke kan avgjøres, f.eks. når bare noen medlemmer av en periodisk familie gjør det.
 pub(super) fn admissible(list: Vec<Root>, test: &Test<'_>) -> Option<Vec<Root>> {
@@ -472,8 +369,11 @@ pub(super) fn admissible(list: Vec<Root>, test: &Test<'_>) -> Option<Vec<Root>> 
             }
         }
         let wide = root.param.is_some() && (root.check || !test.conditions.is_empty());
+        if wide && !unchanged_beyond(&root, test, (Some(-SAMPLED), Some(SAMPLED))) {
+            return None;
+        }
         let results: Vec<bool> = root
-            .samples(if wide { 60 } else { 2 })
+            .samples(if wide { SAMPLED } else { 2 })
             .iter()
             .map(|r| test.verdict(r))
             .collect::<Option<_>>()?;
@@ -499,7 +399,7 @@ fn residue_classes(root: &Root, test: &Test<'_>) -> Option<Vec<Root>> {
             let value = simplify::expand(&root.value.subs(p, &step)).ok()?;
             let class = Root { value, ..root.clone() };
             let results: Vec<bool> =
-                class.samples(30).iter().map(|r| test.verdict(r)).collect::<Option<_>>()?;
+                class.samples(SAMPLED).iter().map(|r| test.verdict(r)).collect::<Option<_>>()?;
             if results.iter().all(|ok| *ok) {
                 kept.push(class);
             } else if results.iter().any(|ok| *ok) {

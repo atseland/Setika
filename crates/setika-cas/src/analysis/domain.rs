@@ -1,7 +1,11 @@
 //! Definisjonsmengden en funksjon er gitt: betingelsene, endene og området et numerisk søk går over.
 
-use setika_expr::{Expr, Piece};
+use std::cmp::Ordering;
 
+use setika_expr::domain::Bound;
+use setika_expr::{BinaryOp, Expr, Piece};
+
+use crate::command::leaves;
 use crate::constraint;
 use crate::convert;
 use crate::error::{CasError, Result};
@@ -53,14 +57,27 @@ pub(crate) fn given_domain(expr: &Expr) -> Option<&Expr> {
 }
 
 pub(crate) fn given_ends(expr: &Expr, var: &str) -> Option<Ends> {
-    let domain = given_domain(expr)?;
-    let bounds = setika_expr::domain::bounds(domain, var).ok()?;
-    let value = |b: Option<setika_expr::domain::Bound>| {
-        let e = b?.value;
-        let exact = simplify::simplify(&convert::from_expr(&e).ok()?).ok()?;
-        Some((numeric::value(&exact)?, e))
+    let mut parts = Vec::new();
+    leaves(given_domain(expr)?, BinaryOp::And, &mut parts);
+    let value = |b: Bound| {
+        let exact = simplify::simplify(&convert::from_expr(&b.value).ok()?).ok()?;
+        Some((numeric::value(&exact)?, b.value))
     };
-    Some(Ends { lower: value(bounds.lower), upper: value(bounds.upper) })
+    let (mut lower, mut upper) = (Vec::new(), Vec::new());
+    for part in parts {
+        let bounds = setika_expr::domain::bounds(part, var).ok()?;
+        lower.extend(bounds.lower.map(value));
+        upper.extend(bounds.upper.map(value));
+    }
+    // `f(x) - g(x)` er definert der begge er: den strengeste av endene gjelder.
+    let strictest = |ends: Vec<Option<(f64, Expr)>>, order: Ordering| {
+        let ends = ends.into_iter().collect::<Option<Vec<_>>>()?;
+        ends.into_iter().reduce(|a, b| if b.0.total_cmp(&a.0) == order { b } else { a })
+    };
+    Some(Ends {
+        lower: strictest(lower, Ordering::Greater),
+        upper: strictest(upper, Ordering::Less),
+    })
 }
 
 /// Området et numerisk søk går over for funksjonen `expr`: endene av definisjonsmengden den har,

@@ -67,8 +67,9 @@ pub(crate) struct Found {
     /// Grafene møtes i en periodisk familie (`sin(x) = 0`): punktene er uendelig mange, og
     /// grafikken viser dem i utsnittet. Raden får `cas.periodicPoints` (E158).
     pub periodic: bool,
-    /// Færre punkter enn løsninger ved et sted: figuren kan ikke skille dem, og da er lista over
-    /// punkter ikke komplett når raden ber om alle ([`asks_for_all`], #207).
+    /// Færre punkter enn løsninger, ved et sted figuren ikke kan skille dem eller fordi grafikken
+    /// lager høyst [`setika_geo::MAX_SUGGESTED`] punkter: da er lista over punkter ikke komplett når
+    /// raden ber om alle ([`asks_for_all`], #207).
     pub crowded: bool,
 }
 
@@ -109,7 +110,7 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
         query.domains = args.iter().take(2).filter_map(|a| domain_of(&cx, a)).collect();
     }
     let decimal = query.equations.iter().any(setika_cas::has_decimal);
-    let Solved { branches, searched, periodic, unread } =
+    let Solved { branches, searched, periodic, unread, inside } =
         lookup_cached(cache(), &query, c.degrees(), LOOKUP_LIMIT, Instant::now());
     // Merknaden om søket gjelder grafer, også med desimaltall (E158: `g(x) := 0.1x` hadde ingen
     // merknad). `Nullpunkt` og `Ekstremalpunkt` skriver familien selv i svaret («x = k·π (k ∈ ℤ)»).
@@ -131,7 +132,12 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
         };
         match value {
             None => others.push(b.at),
-            Some(value) if !points.iter().any(|p| setika_cas::same_value(&p.value, &value)) => {
+            // Bare punkter på samme sted kan være like: den eksakte sammenligningen er dyr.
+            Some(value)
+                if !points.iter().any(|p| {
+                    same_place(p.at, b.at) && setika_cas::same_value(&p.value, &value)
+                }) =>
+            {
                 points.push(Exact { value, decimal, at: b.at });
             }
             Some(_) => {}
@@ -143,7 +149,8 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
         link_ill_conditioned(&points, &located, &mut linked);
     }
     let solutions = || points.iter().map(|p| p.at).chain(others.iter().copied());
-    let crowded = matches!(kind, Kind::Intersection | Kind::Roots) && merged(solutions, &located);
+    let crowded = matches!(kind, Kind::Intersection | Kind::Roots)
+        && (merged(solutions, &located) || (inside && points.len() > located.len()));
     Found { points, linked, searched, periodic, crowded }
 }
 
@@ -237,13 +244,15 @@ fn merged<I: Iterator<Item = (f64, f64)>>(
     located: &[(ObjectId, (f64, f64))],
 ) -> bool {
     located.iter().any(|(_, here)| {
-        let near = |at: (f64, f64)| {
-            let scale = 1.0 + here.0.abs().max(here.1.abs());
-            (at.0 - here.0).hypot(at.1 - here.1) <= 1e-6 * scale
-        };
-        solutions().filter(|at| near(*at)).count()
-            > located.iter().filter(|(_, at)| near(*at)).count()
+        solutions().filter(|at| same_place(*here, *at)).count()
+            > located.iter().filter(|(_, at)| same_place(*here, *at)).count()
     })
+}
+
+/// Er `at` på samme sted som `here` når flyttallene er rundet av?
+fn same_place(here: (f64, f64), at: (f64, f64)) -> bool {
+    let scale = 1.0 + here.0.abs().max(here.1.abs());
+    (at.0 - here.0).hypot(at.1 - here.1) <= 1e-6 * scale
 }
 
 /// [`merged`] for løsningene i svaret til raden (`point_answer.rs`).
@@ -687,6 +696,8 @@ struct Solved {
     periodic: bool,
     /// Motoren ga løsninger som ikke er ett punkt (en familie `k·π`), så `branches` mangler dem.
     unread: bool,
+    /// `branches` er alle løsningene i definisjonsmengdene ([`inside_domains`]).
+    inside: bool,
 }
 
 fn run(query: &Query, limit: Duration) -> Result<Solved, Expired> {
@@ -729,6 +740,7 @@ fn run(query: &Query, limit: Duration) -> Result<Solved, Expired> {
         unread: unread && inside.is_none(),
         searched: searched || (!answered && graphs_meet(query).is_none()),
         periodic,
+        inside: inside.is_some(),
         branches: inside.unwrap_or(branches),
     })
 }

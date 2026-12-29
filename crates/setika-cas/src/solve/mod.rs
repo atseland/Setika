@@ -33,6 +33,7 @@ mod assuming;
 mod candidates;
 mod cases;
 pub(crate) mod edge;
+mod families;
 mod forms;
 mod inversion;
 mod nsolve;
@@ -45,10 +46,12 @@ pub use assuming::solve_assuming;
 pub(crate) use assuming::{as_equations, is_inequality, unknown};
 use candidates::*;
 pub(crate) use candidates::{
-    KLimits, Test, add_edge_roots, add_factor_roots, boundaries, equation, equation_between,
-    family_limits, has_unreal_constant, in_hole, is_unreal, satisfies, stays_beside,
+    Test, add_edge_roots, add_factor_roots, boundaries, equation, equation_between,
+    has_unreal_constant, in_hole, is_unreal, satisfies,
 };
 use cases::{Level, cases};
+pub(crate) use families::{KLimits, family_limits, stays_beside};
+use families::{SAMPLED, unchanged_beyond};
 use forms::*;
 pub(crate) use forms::{prepare, zeros};
 pub(crate) use inversion::PARAMETER_NAMES;

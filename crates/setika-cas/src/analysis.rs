@@ -87,13 +87,25 @@ fn point(f: &Node, var: &str, root: &Root) -> Result<Option<Expr>> {
 }
 
 /// Er verdien i en tilnærmet rot bare avrundingen av 0 (`sin(x) + sin(3x)` i 1.5707963)? Den er da
-/// forsvinnende liten mot verdiene et lite stykke unna.
+/// ikke større enn feilen flyttall kan gi: den i leddene som går mot hverandre, og den i roten
+/// ganger stigningen der.
 fn vanishes(f: &Node, var: &str, root: &Root) -> Result<bool> {
+    const ROUNDING: f64 = 1e-14;
     let Some(at) = numeric::value(&root.value) else { return Ok(false) };
     let fun = Fun::new(f, var)?;
-    let h = 1e-3 * at.abs().max(1.0);
-    let beside = fun.at(at - h).abs().max(fun.at(at + h).abs());
-    Ok(fun.at(at).abs() <= 1e-9 * beside)
+    let (size, h) = (at.abs().max(1.0), 1e-4 * at.abs().max(1.0));
+    let slope = ((fun.at(at + h) - fun.at(at - h)) / (2.0 * h)).abs();
+    let error = ROUNDING * size * (magnitude(&f.subs(var, &root.value)) + slope);
+    Ok(fun.at(at).abs() <= error)
+}
+
+/// Hvor store tall som inngår i `n`: leddene i en sum legges sammen uten fortegn.
+fn magnitude(n: &Node) -> f64 {
+    match n {
+        Node::Add(parts) => parts.iter().map(magnitude).sum(),
+        Node::Mul(parts) => parts.iter().map(magnitude).product(),
+        _ => numeric::value(n).map_or(0.0, f64::abs),
+    }
 }
 
 /// Punktet `(x, y)` for roten `root`; `y` er verdien der.

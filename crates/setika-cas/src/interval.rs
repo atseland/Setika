@@ -79,6 +79,12 @@ impl Range {
             .closure(v)?
             .is_some_and(|(low, high)| (!low || self.low_closed) && (!high || self.high_closed)))
     }
+
+    /// Et numerisk søk i intervallet uten treff.
+    fn nothing_found(&self) -> CasError {
+        let end = |n: &Node| numeric::value(n).unwrap_or(f64::NAN);
+        solve::nothing_found(end(&self.low), end(&self.high))
+    }
 }
 
 #[derive(Clone)]
@@ -125,7 +131,7 @@ fn uneven_indices(root: &Root, parameter: &str, (a, b): (f64, f64)) -> Result<Ve
     let fun = numeric::Fun::new(&root.value, parameter).ok().filter(|x| {
         [far, -far].into_iter().all(|from| {
             let edge = if x.at(from) > b { b } else { a };
-            !root.exists(from as i64) || solve::stays_beside(x, from, edge)
+            solve::stays_beside(root, from as i64, edge)
         })
     });
     let Some(x) = fun else { return unsupported(msg!("cas.familyNotCountable")) };
@@ -245,8 +251,7 @@ fn equation_on(expr: &Expr, var: &str, range: &Range) -> Result<Vec<Solution>> {
         kept.push(f);
     }
     if kept.is_empty() && approximate {
-        let (a, b) = (numeric::value(&range.low), numeric::value(&range.high));
-        return Err(solve::nothing_found(a.unwrap_or(f64::NAN), b.unwrap_or(f64::NAN)));
+        return Err(range.nothing_found());
     }
     kept.iter().map(|f| solution(var, f)).collect()
 }
@@ -442,14 +447,21 @@ fn inequality_on(expr: &Expr, var: &str, range: &Range) -> Result<Vec<Solution>>
     }
     let mut relations = Vec::new();
     let logic = tree(expr, &mut relations)?;
+    let mut numeric = false;
     let mut points: Vec<Point> = Vec::new();
     add_point(&mut points, found(range.low.clone(), true)?, None)?;
     add_point(&mut points, found(range.high.clone(), true)?, None)?;
     for (i, r) in relations.iter_mut().enumerate() {
         let equation = Expr::equation(r.lhs.clone(), r.rhs.clone());
         let zeros = match zeros_in(&equation, var, range) {
-            Ok(Some((_, true))) => Some(searched(&equation, var, range)?),
-            Err(e) if retry_between(&e) => Some(searched(&equation, var, range)?),
+            Ok(Some((_, true))) => {
+                numeric = true;
+                Some(searched(&equation, var, range)?)
+            }
+            Err(e) if retry_between(&e) => {
+                numeric = true;
+                Some(searched(&equation, var, range)?)
+            }
             exact => exact?.map(|(list, _)| list),
         };
         match zeros {
@@ -538,6 +550,11 @@ fn inequality_on(expr: &Expr, var: &str, range: &Range) -> Result<Vec<Solution>>
             end_closed: end % 2 == 0,
         };
         out.push(Solution::Interval { conditions: vec![], var: var.to_owned(), interval });
+    }
+    // Grafen kan røre grensen i et punkt søket ikke så (`cos(sin(x)) >= 1` i grader), så ingen
+    // treff er ikke et bevis, som for en likning.
+    if out.is_empty() && numeric {
+        return Err(range.nothing_found());
     }
     Ok(out)
 }

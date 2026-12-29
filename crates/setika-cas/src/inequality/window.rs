@@ -10,7 +10,7 @@ use crate::convert;
 use crate::decimal;
 use crate::error::{CasError, Result, unsupported};
 use crate::node::{self, Node};
-use crate::numeric::{self, Fun};
+use crate::numeric;
 use crate::sign;
 use crate::simplify::{self, simplify};
 use crate::solve::{self, Domain, Solution};
@@ -378,12 +378,8 @@ fn side_limits(
     // Medlemmene prøves rundt stedet der grensen skjærer familien.
     let line = crate::analysis::periodic::linear_in(&root.value, param);
     let center = line.map_or(0, |(origin, step)| ((edge - origin) / step).round() as i64);
-    if line.is_none() {
-        let x = Fun::new(&root.value, param).ok()?;
-        let settled = |k: i64| !root.exists(k) || solve::stays_beside(&x, k as f64, edge);
-        if !settled(FAR) || !settled(-FAR) {
-            return None;
-        }
+    if line.is_none() && ![FAR, -FAR].iter().all(|k| solve::stays_beside(root, *k, edge)) {
+        return None;
     }
     if let Some(limits) = solve::family_limits(root, test, center) {
         return Some(Some(limits));

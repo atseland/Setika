@@ -155,7 +155,9 @@ fn an_inequality_searches_the_given_interval() {
             "Løs(e^(-0.1x)*sin(x) > 0.2, 0 <= x <= 20)",
             "{0.205600002855 < x < 2.87179877053, 6.68406125992 < x < 8.91524567286, 13.4403641632 < x < 14.6600570285}",
         ),
-        ("Løs(x*sin(x) > 100, 0 <= x <= 10)", "{}"),
+        // Ingen treff i et søk er ikke et bevis for at det ikke finnes noen.
+        ("Løs(x*sin(x) > 100, 0 <= x <= 10)", "cas.noSolutionInInterval"),
+        ("Løs(sin(x) + cos(3x) >= 2, 0 <= x <= 2π)", "cas.noSolutionInInterval"),
         ("Løs(x*sin(x) < 100, 0 <= x <= 10)", "{0 <= x <= 10}"),
     ]);
     setika_cas::set_caveat(setika_cas::Caveat::default());
@@ -218,4 +220,46 @@ fn a_periodic_family_in_a_system_is_only_kept_when_every_member_holds() {
     assert_eq!(c2, "{x = k·π, n = 0} (k ∈ ℤ)");
     // C3: familien fra én likning må også oppfylle de andre; ellers aldri `{}`.
     assert_ne!(shown("Løs({sin(x) = 0, cos(x) = 1, y = 0}; x, y)"), "{}");
+}
+
+/// Mønsteret i et utvalg av `k` gjelder bare når det er vist å fortsette: et unntak, en pol eller en
+/// kant langt unna `k = 0` ble ikke sett, og svaret tok med eller manglet løsninger.
+#[test]
+fn a_family_is_checked_beyond_the_sampled_members() {
+    // 7π er medlem nummer 70 i `k·π/10`.
+    let tenths = |numbers: &[i64]| {
+        let list: Vec<Expr> =
+            numbers.iter().map(|n| parse(&format!("x = {n}π/10")).unwrap()).collect();
+        list.iter()
+            .map(|e| setika_cas::display_text(&simplify(e).unwrap()))
+            .collect::<Vec<_>>()
+            .join(" ∨ ")
+    };
+    let expected = tenths(&[68, 69, 71, 72]);
+    table(&[
+        ("Løs(sin(10x)/((x - π)*(x - 7π)) = 0, 27π/4 < x < 29π/4)", &expected),
+        ("Løs(sin(10x)/(x - 7π) = 0)", "cas.veryManySolutions"),
+        ("Løs(sin(10x)/(x - π) = 0)", "x = k·π/10 (k ∈ ℤ, k ≠ 10)"),
+        // Hvert 61. medlem er en pol.
+        ("Løs(tan(123x) = tan(x))", "cas.veryManySolutions"),
+        ("Løs(tan(3x) = tan(x))", "x = k·π (k ∈ ℤ)"),
+        // Løsningene hører til `k` rundt 1000 og 100.
+        (
+            "Løs(sin(1/x + 1000π) = 0, 1/10 < x < 1)",
+            "x = 0.106103295395 ∨ x = 0.159154943092 ∨ x = 0.318309886184",
+        ),
+        (
+            "Løs({sin(1/x + 100π) = 0, x > 1/10}; x)",
+            "x = 0.106103295395 ∨ x = 0.159154943092 ∨ x = 0.318309886184",
+        ),
+        ("Løs(sin(1/x) = 0)", "x = 1/(π*k) (k ∈ ℤ, k ≠ 0)"),
+    ]);
+}
+
+/// Et punkt i enden av perioden søket går over, var i ingen av endene, og svaret ble `{}`.
+#[test]
+fn a_point_at_the_end_of_the_searched_period_is_found() {
+    let found = shown("Toppunkt(cos(x + 0.2469134π))");
+    assert!(found.contains("k·") && found.ends_with("1) (k ∈ ℤ)"), "{found}");
+    assert_eq!(shown("Vendepunkt(sqrt(1 + cos(x)))"), "{}");
 }
