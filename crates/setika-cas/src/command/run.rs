@@ -1123,12 +1123,28 @@ fn implicit_tangent(curve: Expr, at: &Expr, wrong: Wrong) -> Result<Expr> {
         Some(answer) => answer,
         None => eval_f64(e, &EmptyEnv).is_ok_and(|v| v.abs() <= 1e-9),
     };
-    if !zero(&at_point(&curve)?) {
-        // Et punkt utenfor kurven gir tangentene gjennom punktet, som for grafer (E94).
-        return implicit_tangents_through(&curve, x0, y0, wrong);
+    let off_by = at_point(&curve)?;
+    let mut fx = at_point(&crate::derivative(&curve, "x", 1)?)?;
+    let mut fy = at_point(&crate::derivative(&curve, "y", 1)?)?;
+    if !zero(&off_by) {
+        // Et punkt med desimaltall kan være avrundet (`PunktPå(c, 60°)`): da ligger det på kurven når
+        // avstanden dit, |F| / |∇F|, er innenfor toleransen [`crate::on_graph`] har for grafer.
+        let number = |e: &Expr| eval_f64(e, &EmptyEnv).unwrap_or(f64::NAN);
+        let far = 1e-8 * (1.0 + number(x0).hypot(number(y0)));
+        let length = number(&fx).hypot(number(&fy));
+        let rounded = crate::has_decimal(at) && number(&off_by).abs() <= far * length;
+        if !rounded {
+            // Et punkt utenfor kurven gir tangentene gjennom punktet, som for grafer (E94).
+            return implicit_tangents_through(&curve, x0, y0, wrong);
+        }
+        crate::budget::mark_approximated();
+        // Avrundingsresten i en vannrett eller loddrett tangent (`PunktPå(c, 180°)`) er null.
+        for part in [&mut fx, &mut fy] {
+            if number(part).abs() <= 1e-9 * length {
+                *part = Expr::int(0);
+            }
+        }
     }
-    let fx = at_point(&crate::derivative(&curve, "x", 1)?)?;
-    let fy = at_point(&crate::derivative(&curve, "y", 1)?)?;
     match (zero(&fx), zero(&fy)) {
         (true, true) => Err(CasError::InvalidInput(msg!("cas.tangentSingular"))),
         (_, true) => Ok(Expr::equation(Expr::symbol("x"), x0.clone())),

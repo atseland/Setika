@@ -413,6 +413,38 @@ fn a_tangent_with_parameters_is_collected() {
     ]);
 }
 
+/// Et avrundet punkt på en sirkel eller et kjeglesnitt (`PunktPå(c, 53.1°)`) ligger på kurven, så
+/// svaret er tangenten i punktet. Uten toleransen ble det to nesten like linjer, eller ingen.
+#[test]
+fn a_tangent_in_a_rounded_point_on_a_curve() {
+    let line = |input: &str| {
+        let answer = run(input).unwrap_or_else(|e| panic!("{input}: {e:?}"));
+        to_text(&setika_cas::decimalize(&parse(&answer).unwrap(), 4).unwrap())
+    };
+    let circle = "x^2 + y^2 = 25";
+    for (point, expected) in [
+        ("(3.002101127232478, 3.998423292435454)", "y = 6.252 - 0.7508*x"),
+        ("(2.5000000000000004, 4.330127018922193)", "y = 5.774 - 0.5774*x"),
+        ("(-5.0, 0.0000000000000006123)", "x = -5.0"),
+        ("(0.0000000000000003061, 5.0)", "y = 5"),
+    ] {
+        assert_eq!(line(&format!("Tangent({point}, {circle})")), expected, "{point}");
+        assert_eq!(line(&format!("Tangent({circle}, {point})")), expected, "{point}");
+    }
+    assert_eq!(
+        line("Tangent((2.2945265618534654, 1.2884353744753821), x^2/9 + y^2/4 = 1)"),
+        "y = 3.105 - 0.7915*x"
+    );
+    // Et punkt skrevet med tre desimaler ligger ikke på sirkelen, og 1/10^9 utenfor er utenfor.
+    for point in ["(1.414, 1.414)", "(1, 1)"] {
+        match run(&format!("Tangent({point}, x^2 + y^2 = 4)")) {
+            Err(CasError::InvalidInput(m)) => assert_eq!(m.code, "cas.noTangentFromPoint"),
+            other => panic!("{point}: {other:?}"),
+        }
+    }
+    assert!(run("Tangent((5 + 1/10^9, 0), x^2 + y^2 = 25)").unwrap().starts_with('{'));
+}
+
 /// Et punkt gitt som `(x, y)` må ligge på grafen. Ellers ville bare x-verdien blitt brukt.
 #[test]
 fn a_tangent_through_a_point_on_or_off_the_graph() {

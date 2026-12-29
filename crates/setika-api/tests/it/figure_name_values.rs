@@ -755,3 +755,34 @@ fn a_point_made_with_a_slider_is_exact_below() {
     put_at(&mut s, 4, "M = 5");
     assert_eq!(told(&mut s, "M + 1"), "= 6");
 }
+
+/// Et punkt satt på en sirkel eller et kjeglesnitt er avrundet, men ligger på kurven: raden gir den
+/// ene tangenten i punktet, med samme svar begge veier. Uten toleransen i motoren ble det to nesten
+/// like linjer, eller en påstand om at tangenten ikke finnes.
+#[test]
+fn a_tangent_in_a_point_placed_on_a_conic_is_one_line() {
+    for (curve, at) in [
+        ("c := Sirkel((0, 0), 5)", "53.1°"),
+        ("c := Sirkel((0, 0), 5)", "60°"),
+        ("c := Sirkel((0, 0), 5)", "180°"),
+        ("c := Sirkel((1, -2), 3)", "200°"),
+        ("c: x^2/9 + y^2/4 = 1", "0.7"),
+        ("c: y^2 = 4x", "1.3"),
+    ] {
+        let mut s = rows(&[curve, &format!("A := PunktPå(c, {at})")]);
+        for call in ["Tangent(A, c)", "Tangent(c, A)"] {
+            let row = put(&mut s, call);
+            assert_eq!(code(&row), None, "{curve}, {at}: {call}");
+            assert_eq!(row.result.len(), 1, "{curve}, {at}: {call} ga {}", answer(&row));
+            assert!(!answer(&row).contains('∨'), "{curve}, {at}: {call} ga {}", answer(&row));
+        }
+    }
+}
+
+/// Stigningstallet i tangenten er ett tall, også når den deriverte har flere ledd.
+#[test]
+fn the_slope_of_a_tangent_in_decimals_is_one_number() {
+    let mut s = Session::default();
+    put(&mut s, "f(x) := x + e^x");
+    assert_eq!(answer(&put(&mut s, "Tangent(0.7, f)")), "l: y = 3.014*x + 0.604");
+}

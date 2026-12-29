@@ -114,6 +114,9 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
     if let Some(sum) = joined_constants(expr, digits, |_| true) {
         return approximate(&sum, digits);
     }
+    if let Some(sum) = joined_like_terms(expr, digits) {
+        return approximate(&sum, digits);
+    }
     let go = |e: &Expr| approximate(e, digits);
     if let Some(solution) = angle::periodic_decimal(expr, &go) {
         return solution;
@@ -190,6 +193,88 @@ fn joined_constants(expr: &Expr, digits: u8, computed: impl Fn(&Expr) -> bool) -
     angle::signed_sum(&terms)
 }
 
+/// En sum der leddene av samme slag er regnet sammen til ett ledd med desimaltall, på plassen til det
+/// første av dem: `e^0.7*x + x` blir `3.014*x` og ikke `2.014*x + x`. `None` når ingen ledd er av
+/// samme slag, når ingen av tallfaktorene må regnes ut (`0.5*x + π*x` står), når leddene opphever
+/// hverandre så langt sifrene rekker, eller når desimaltallet ikke er sikkert.
+fn joined_like_terms(expr: &Expr, digits: u8) -> Option<Expr> {
+    fn factors(e: &Expr, numbers: &mut Vec<Expr>, rest: &mut Vec<Expr>) {
+        match e {
+            _ if e.free_symbols().is_empty() => numbers.push(e.clone()),
+            Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => {
+                factors(lhs, numbers, rest);
+                factors(rhs, numbers, rest);
+            }
+            Expr::Binary { op: BinaryOp::Div, lhs, rhs } if rhs.free_symbols().is_empty() => {
+                factors(lhs, numbers, rest);
+                numbers.push(Expr::binary(BinaryOp::Div, Expr::int(1), (**rhs).clone()));
+            }
+            Expr::Unary { op: setika_expr::UnaryOp::Neg, expr } => {
+                numbers.push(Expr::int(-1));
+                factors(expr, numbers, rest);
+            }
+            other => rest.push(other.clone()),
+        }
+    }
+    let product =
+        |factors: Vec<Expr>| factors.into_iter().reduce(|a, b| Expr::binary(BinaryOp::Mul, a, b));
+    if !matches!(expr, Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, .. }) {
+        return None;
+    }
+    // Leddene med tallet og resten hver for seg; det siste sier om tallet må regnes ut.
+    let mut terms: Vec<(bool, Expr, Vec<Expr>, bool)> = Vec::new();
+    for (negative, term) in angle::signed_terms(expr) {
+        let (mut numbers, mut rest) = (Vec::new(), Vec::new());
+        factors(&term, &mut numbers, &mut rest);
+        let computed =
+            numbers.iter().any(|e| !matches!(e, Expr::Constant(_)) && !is_literal_ratio(e));
+        terms.push((negative, product(numbers).unwrap_or(Expr::int(1)), rest, computed));
+    }
+    let mut out: Vec<(bool, Expr)> = Vec::new();
+    let mut joined = false;
+    while !terms.is_empty() {
+        let rest = terms[0].2.clone();
+        let (like, others): (Vec<_>, Vec<_>) = terms.into_iter().partition(|t| t.2 == rest);
+        terms = others;
+        let numbers: Vec<(bool, Expr)> = like.iter().map(|t| (t.0, t.1.clone())).collect();
+        let size = numbers.iter().filter_map(|t| eval_f64(&t.1, &EmptyEnv).ok());
+        let size = size.fold(0.0, |most: f64, v| most.max(v.abs()));
+        let sum = (!rest.is_empty() && like.len() > 1 && like.iter().any(|t| t.3))
+            .then(|| approximate(&angle::signed_sum(&numbers)?, digits).ok())
+            .flatten()
+            .filter(|v| eval_f64(v, &EmptyEnv).is_ok_and(|v| v.abs() > 1e-9 * size));
+        match sum {
+            Some(value) => {
+                joined = true;
+                // Først i summen hører minus til tallet: `-0.914*x + 1`.
+                let (negative, value) = match without_minus(&value) {
+                    Some(positive) if !out.is_empty() => (true, positive),
+                    _ => (false, value),
+                };
+                let mut all = rest;
+                if value != Expr::int(1) {
+                    all.insert(0, value);
+                }
+                out.push((negative, product(all)?));
+            }
+            None => out.extend(like.into_iter().map(|(negative, number, mut rest, _)| {
+                if number != Expr::int(1) || rest.is_empty() {
+                    rest.insert(0, number.clone());
+                }
+                (negative, product(rest).unwrap_or(number))
+            })),
+        }
+    }
+    joined.then(|| angle::signed_sum(&out))?
+}
+
+/// `5`, `-5` og `1/5`: tallfaktorer som står som de er når ingen andre må regnes ut.
+fn is_literal_ratio(e: &Expr) -> bool {
+    is_literal_number(e)
+        || matches!(e, Expr::Binary { op: BinaryOp::Div, lhs, rhs }
+            if is_literal_number(lhs) && is_literal_number(rhs))
+}
+
 /// Har uttrykket et desimaltall skrevet som desimaltall?
 pub fn has_decimal(expr: &Expr) -> bool {
     matches!(expr, Expr::Number(Number::Decimal { .. }))
@@ -217,6 +302,9 @@ fn decimalized(expr: &Expr, digits: u8, alone: bool) -> Result<Expr> {
         return solution;
     }
     if let Some(sum) = joined_constants(expr, digits, |e| !kept(e)) {
+        return decimalized(&sum, digits, alone);
+    }
+    if let Some(sum) = joined_like_terms(expr, digits) {
         return decimalized(&sum, digits, alone);
     }
     // `5π/(6a)` er `2.618/a`: tallet under brøkstreken regnes sammen med telleren.
