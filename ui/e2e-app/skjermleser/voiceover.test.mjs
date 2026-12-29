@@ -409,7 +409,9 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     await enterRow(row, "m := 5");
     await hear(new RegExp(`Rad ${row}: m er lik 5\\.? Rad ${row + 1}: er lik 6`));
     await act(async () => (await b.$('[aria-label="Angre"]')).click());
-    await hear(new RegExp(`Rad ${row}: m er lik 2 Rad ${row + 1}: er lik 3`), { what: "angre" });
+    await hear(new RegExp(`Rad ${row}: m er lik 2\\.? Rad ${row + 1}: er lik 3`), {
+      what: "angre",
+    });
     await enterRow(row + 2, "1/3 + 1/4 = 7/12");
     const check = await b.$('//button[starts-with(normalize-space(.), "Sjekk i stedet om")]');
     await check.waitForExist({ timeout: 10_000 });
