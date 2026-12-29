@@ -556,14 +556,13 @@ export interface CalcAnswer {
   inputLatex: string;
   exact: Value;
   decimal: Value;
-  /**
-   * Svaret slik motoren kan lese det igjen, likt på alle språk. Sendes tilbake blant de
-   * tidligere svarene; visningstekstene (`… når …`) kan ikke tolkes.
-   */
-  reuse: string;
+  /** Svaret slik motoren kan lese det igjen. Sendes tilbake blant de tidligere svarene. */
+  reuse: CalcReuse;
   /** Linjene når eksakte svar vises, og når desimaltall vises. */
   result: ResultLine[];
   decimalResult: ResultLine[];
+  /** Regnestykket er en sammenligning som er avgjort (`2 > 3`), som `CasRowDto::boolean`. */
+  boolean?: boolean;
   /** Forklaringen under en tom løsningsmengde. */
   note?: EngineError;
   /** Hele inndataen med mulig desimalkomma rettet. Brukes bare etter et klikk. */
@@ -580,6 +579,14 @@ export interface CalcAnswer {
    * følger språkvalget.
    */
   translations: CalcTranslation[];
+}
+
+/** Et tidligere svar det regnes videre med som `ans`. */
+export interface CalcReuse {
+  /** Likt på alle språk; visningstekstene (`… når …`) kan ikke tolkes. */
+  text: string;
+  /** Svaret er tilnærmet, så det som bygger på det, får `≈`. */
+  approximate: boolean;
 }
 
 /** Et svar fra kalkulatoren skrevet på språket `language`. */

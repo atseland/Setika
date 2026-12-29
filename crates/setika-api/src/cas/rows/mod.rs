@@ -3,6 +3,7 @@
 //! øverst i filen sier hvilket.
 
 pub(crate) mod above;
+mod alone;
 mod carried;
 pub(crate) mod compute;
 mod curve_points;
@@ -32,6 +33,7 @@ mod surface;
 mod sync;
 
 pub(crate) use above::{Above, graphics_source_seen, locals_for};
+pub(crate) use alone::{Alone, Question, alone};
 pub(crate) use curve_points::{
     curve_point, follow_ranges, is_curve_function, place_slider, slider_ranges,
 };

@@ -81,7 +81,7 @@ pub use dto::{
     ResultLine, ResultSign, RowForm, RowOfferDto, RowSliderDto, SliderDto, Style, ToolClick,
     ToolResult, ToolStatus, ValueDto, Viewport,
 };
-pub use dto::{CalcDto, CalcResult, CalcTranslation};
+pub use dto::{CalcDto, CalcResult, CalcReuse, CalcTranslation};
 pub use exam_policy::ExamRules;
 pub use panels::python_graphics::{
     MAX_POINTS as PYTHON_MAX_POINTS, PythonSent, PythonSeries, PythonSeriesDto, PythonThinned,

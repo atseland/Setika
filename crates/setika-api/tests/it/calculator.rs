@@ -1,17 +1,17 @@
 //! `ans` i Kalkulator: svaret sendes tilbake slik det ble lest, også når det har vilkår.
 
 use crate::common::eval;
-use setika_api::{CalcDto, CalcResult, Session};
+use setika_api::{CalcDto, CalcResult, CalcReuse, Session};
 use setika_doc::{AngleUnit, Language};
 
-fn answer(s: &Session, input: &str, earlier: &[String]) -> CalcDto {
+fn answer(s: &Session, input: &str, earlier: &[CalcReuse]) -> CalcDto {
     match s.calculate(input, earlier) {
         CalcResult::Ok { answer } => *answer,
         CalcResult::Error { error, .. } => panic!("{input}: {}", error.message),
     }
 }
 
-fn refused(s: &Session, input: &str, earlier: &[String]) -> (String, String) {
+fn refused(s: &Session, input: &str, earlier: &[CalcReuse]) -> (String, String) {
     match s.calculate(input, earlier) {
         CalcResult::Error { error, .. } => (error.code, error.message),
         CalcResult::Ok { answer } => panic!("{input}: {:?}", answer.exact.text),
@@ -79,7 +79,7 @@ fn calculating_with_a_conditional_answer_explains_why_not() {
     let s = Session::new();
     for input in ["Løs(sqrt(x) = a)", "Løs(sin(x) = 1/2)"] {
         let first = answer(&s, input, &[]);
-        let earlier = [first.reuse, "7".to_owned()];
+        let earlier = [first.reuse, "7".into()];
         for again in ["ans1 + 1", "2 ans1"] {
             let (code, message) = refused(&s, again, &earlier);
             assert_eq!(code, "calc.conditionalAnswer", "{input} {again}: {message}");
@@ -117,20 +117,20 @@ fn a_condition_never_shows_in_its_internal_form() {
         assert_eq!(listed.exact.text, format!("{{{}}}", first.exact.text), "{input}");
     }
     // Uten vilkår kan svaret stå hvor som helst.
-    assert_eq!(answer(&s, "(ans, 1)", &["2".to_owned()]).exact.text, "(2, 1)");
+    assert_eq!(answer(&s, "(ans, 1)", &["2".into()]).exact.text, "(2, 1)");
 }
 
 /// L4-C-9: `Ans` og `ANS`, slik lommeregnerne skriver det.
 #[test]
 fn ans_is_read_in_any_case() {
     let s = Session::new();
-    let earlier = ["2".to_owned()];
+    let earlier = ["2".into()];
     for input in ["Ans + 1", "ANS + 1", "2Ans - 1"] {
         assert_eq!(answer(&s, input, &earlier).exact.text, "3", "{input}");
     }
     assert_eq!(refused(&s, "Ans + 1", &[]).0, "noAnswer");
     // Med nummer: `Ans1` er det første svaret, ikke `Ans·1`.
-    let earlier = ["2".to_owned(), "3".to_owned()];
+    let earlier = ["2".into(), "3".into()];
     assert_eq!(answer(&s, "Ans1 + 1", &earlier).exact.text, "3");
     assert_eq!(answer(&s, "ANS2", &earlier).exact.text, "3");
 }
@@ -141,7 +141,7 @@ fn missing_answers_are_named() {
     assert_eq!(refused(&s, "ans + 1", &[]).0, "noAnswer");
     assert_eq!(refused(&s, "ans1", &[]).0, "noAnswer");
     // Før ble `ans5` med to svar lest som `ans·5`.
-    let earlier = ["2".to_owned(), "3".to_owned()];
+    let earlier = ["2".into(), "3".into()];
     let (code, message) = refused(&s, "ans5 + 1", &earlier);
     assert_eq!(code, "calc.noSuchAnswer", "{message}");
     assert!(message.contains("ans5"), "{message}");
@@ -150,7 +150,7 @@ fn missing_answers_are_named() {
 #[test]
 fn an_answer_that_cannot_be_read_says_so() {
     let s = Session::new();
-    let (code, message) = refused(&s, "ans", &["(1 +".to_owned()]);
+    let (code, message) = refused(&s, "ans", &["(1 +".into()]);
     assert_eq!(code, "calc.unreadAnswer", "{message}");
 }
 

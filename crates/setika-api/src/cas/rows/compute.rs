@@ -1552,11 +1552,7 @@ pub(super) fn pass(
             });
         // Numerisk modus gir det eksakte svaret videre og merkes ikke; der er et heltall eksakt.
         if approximate {
-            for line in &mut lines {
-                line.sign = ResultSign::Approx;
-                let value = format::rounded_whole_in_powers(&line.value, engine::DIGITS);
-                result::set_value(line, value);
-            }
+            super::run::approximated(&mut lines);
         }
         // Løsningene til navngivingen, som setter punktene i stedet for svarlinja (D383).
         let points = points.filter(|_| outcome.error.is_none()).map(|answer| {

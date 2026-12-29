@@ -771,12 +771,14 @@ pub struct CalcDto {
     pub input_latex: String,
     pub exact: ValueDto,
     pub decimal: ValueDto,
-    /// Svaret slik motoren kan lese det igjen, likt på alle språk. Sendes tilbake blant de
-    /// tidligere svarene; visningstekstene (`… når …`) kan ikke tolkes.
-    pub reuse: String,
+    /// Svaret slik motoren kan lese det igjen. Sendes tilbake blant de tidligere svarene.
+    pub reuse: CalcReuse,
     /// Linjene når eksakte svar vises, og når desimaltall vises.
     pub result: Vec<ResultLine>,
     pub decimal_result: Vec<ResultLine>,
+    /// Regnestykket er en sammenligning som er avgjort (`2 > 3`), som `CasRowDto::boolean`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boolean: Option<bool>,
     /// Forklaringen under en tom løsningsmengde.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<ErrorDto>,
@@ -793,6 +795,23 @@ pub struct CalcDto {
     /// Svaret på de andre språkene når ordlyden er en annen der, så historikken i grensesnittet
     /// følger språkvalget.
     pub translations: Vec<CalcTranslation>,
+}
+
+/// Et tidligere svar det regnes videre med som `ans`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CalcReuse {
+    /// Likt på alle språk; visningstekstene (`… når …`) kan ikke tolkes.
+    pub text: String,
+    /// Svaret er tilnærmet, så det som bygger på det, får `≈`.
+    pub approximate: bool,
+}
+
+impl From<&str> for CalcReuse {
+    /// Et svar som ikke er tilnærmet.
+    fn from(text: &str) -> Self {
+        CalcReuse { text: text.to_owned(), approximate: false }
+    }
 }
 
 /// Et svar fra kalkulatoren skrevet på språket `language`.
