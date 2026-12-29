@@ -54,3 +54,35 @@ fn an_equation_set_with_a_function_is_solved_for_every_unknown() {
     }
     assert_eq!(run_rows(&[f, "Løs({y = f(t), y = t + 2})"]), "(t = -1, y = 1) ∨ (t = 2, y = 4)");
 }
+
+/// `f = x^2 - 3x + 2` uten `(x)` er uttrykket: likningen løses for `x`, som med `f(x) := …`. Er
+/// navnet et tall, løses likningen for navnet.
+#[test]
+fn a_named_expression_is_solved_for_its_unknown() {
+    let f = "f = x^2 - 3x + 2";
+    for command in ["Løs", "NLøs", "KLøs"] {
+        assert_eq!(run_rows(&[f, &format!("{command}(f = 0)")]), "x = 1 ∨ x = 2", "{command}");
+    }
+    assert_eq!(run_rows(&[f, "Løs(f > 2)"]), "x < 0 ∨ x > 3");
+    assert_eq!(run_rows(&["A = 2r + 1", "Løs(A = 5)"]), "r = 2");
+    assert_eq!(run_rows(&["k = 3", "a = k*q", "Løs(a = 6)"]), "q = 2");
+    assert_eq!(run_rows(&["a = 2", "Løs(a = 5)"]), "a = 5");
+    assert_eq!(run_rows(&["k = 3", "a = k + 1", "Løs(a = 5)"]), "a = 5");
+    assert_eq!(run_rows(&["f = 2x + 1", "Invers(f)"]), "x/2 - 1/2");
+}
+
+/// Tangenten finnes bare der verdien av rekken eller integralet gjelder, også uten `f(x) :=`.
+#[test]
+fn a_tangent_exists_only_where_the_value_holds() {
+    let area = "f = Integral(1/t^2; t, 1, x)";
+    assert_eq!(run_rows(&["Tangent(1/2, Sum(x^k; k, 0, ∞))"]), "y = 4*x");
+    for rows in [
+        &["Tangent(2, Sum(x^k; k, 0, ∞))"][..],
+        &[area, "Tangent(-2, f)"],
+        &["f(x) := Integral(1/t^2; t, 1, x)", "Tangent(-2, f)"],
+    ] {
+        assert_eq!(run_rows(rows), "ERR cas.undefined", "{rows:?}");
+    }
+    // Vilkåret om bokstaven i punktet står på svaret.
+    assert!(run_rows(&["Tangent(Sum(a^k; k, 0, ∞), x^2)"]).ends_with("når |a| < 1"));
+}

@@ -1273,14 +1273,16 @@ impl Evaluator<'_> {
             // andre følger med svaret, og det gjør alle når svaret er et uttrykk i variabelen.
             if takes_value(kind) && !matches!(item, Expr::Equation { .. } | Expr::List(_)) {
                 let (value, conditions) = split_item(&item);
-                // Punktet og grensene er tall; funksjonen er første argument, eller den i `Tangent`.
-                let function = index == 0 || matches!(item, Expr::Assign { .. });
+                // Punktet og grensene er tall; funksjonen er første argument, i `Tangent` den etter
+                // punktet.
+                let function = index == usize::from(kind == Family::Tangent)
+                    || matches!(item, Expr::Assign { .. });
                 if !conditions.is_empty() {
                     item = value;
                     let var = match &item {
                         Expr::Assign { params: Some(params), .. } => params.first().cloned(),
                         other => match args.get(1) {
-                            Some(Expr::Symbol(v)) => Some(v.clone()),
+                            Some(Expr::Symbol(v)) if kind != Family::Tangent => Some(v.clone()),
                             _ => cas::default_variable(&other.free_symbols()).ok(),
                         },
                     };

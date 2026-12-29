@@ -1388,6 +1388,7 @@ pub(super) fn pass(
         let mut row_corrected = false;
         if let Some((_, _, _, holds)) = &mut passed
             && let Some(definition) = &after
+            && definition.params.is_none()
             && let [piece] = definition.pieces.as_slice()
             && piece.condition.is_none()
             && is_number_value(&piece.value)

@@ -315,6 +315,13 @@ pub(super) fn ode_names(args: &[Expr], lookup: &dyn Lookup) -> cas::Result<cas::
 }
 
 /// Variablene kommandoen regner med; de settes ikke inn selv om navnet er definert.
+/// Er `name` definert som en verdi uten ukjente? `Løs(a = 5)` med `a := 2` finner `a`, mens
+/// `Løs(A = 5)` med `A := π·r^2` finner `r`.
+fn is_known_value(name: &str, lookup: &dyn Lookup, depth: u32) -> bool {
+    let Some(Binding::Value(value)) = lookup.binding(name) else { return false };
+    depth < 6 && value.free_symbols().iter().all(|s| is_known_value(s, lookup, depth + 1))
+}
+
 pub(super) fn command_variables(
     kind: Family,
     args: &[Expr],
@@ -345,10 +352,9 @@ pub(super) fn command_variables(
         .filter(|s| lookup.binding(s).is_none() && derived_parameter(s, lookup).is_none())
         .collect();
     match undefined.as_slice() {
-        [] if free.len() == 1 && !matches!(first, Expr::Symbol(_)) => free
-            .into_iter()
-            .filter(|s| matches!(lookup.binding(s), Some(Binding::Value(_))))
-            .collect(),
+        [] if free.len() == 1 && !matches!(first, Expr::Symbol(_)) => {
+            free.into_iter().filter(|s| is_known_value(s, lookup, 0)).collect()
+        }
         [one] if !matches!(first, Expr::Symbol(_)) => BTreeSet::from([(*one).clone()]),
         _ => BTreeSet::new(),
     }

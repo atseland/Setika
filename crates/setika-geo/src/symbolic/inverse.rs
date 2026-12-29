@@ -62,6 +62,17 @@ impl Evaluator<'_> {
         if crate::matrices::is_matrix_valued(arg, self.lookup) {
             return Ok(None);
         }
+        // `f = 2x + 1` uten variabel er uttrykket `2x + 1`.
+        let written = match arg {
+            Expr::Symbol(s) if !bound.contains(s) && !keep.contains(s) => {
+                match self.binding(s, depth)? {
+                    Some(Binding::Value(value)) if !value.free_symbols().is_empty() => Some(value),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        let arg = written.as_ref().unwrap_or(arg);
         let free = |s: &String| {
             !bound.contains(s) && !keep.contains(s) && self.lookup.binding(s).is_none()
         };

@@ -415,3 +415,28 @@ fn a_crossing_says_when_the_graphs_also_coincide() {
     assert_eq!(note(&["Skjæring(x^2, x)"]), None);
     assert_eq!(note(&[f, "Skjæring(f, x + 1)"]), None);
 }
+
+/// `g = Hvis(…)` uten `(x)` er en funksjon av variabelen i forskriften, med alle bitene.
+#[test]
+fn a_name_for_a_split_expression_is_a_function() {
+    let g = "g = Hvis(x < 1, x^2, 2x)";
+    let shifted = "g := f(x) + 1";
+    let half = "g = Hvis(x < 1, x^2)";
+    check(
+        ten_digits,
+        &[
+            (&[g], "g(x) := x^2, x < 1; 2*x, x >= 1"),
+            (&[g, "g(2)"], "4"),
+            (&[g, "Integral(g; 0, 2)"], "10/3"),
+            (&[g, "2*g"], "2*x^2, x < 1; 4*x, x >= 1"),
+            (&[g, "Løs(g = 4)"], "x = -2 ∨ x = 2"),
+            (&["g = 2*Hvis(t < 1, t^2, 2t)", "g(5)"], "20"),
+            (&["g: y = Hvis(x < 1, x^2, 2x)", "Integral(g; 0, 2)"], "10/3"),
+            (&["g := Deriver(Hvis(x < 1, x^2, 2x))", "g(5)"], "2"),
+            (&[F, shifted, "g(3)"], "10"),
+            (&[F, shifted, "Integral(g; 0, 2)"], "41/6"),
+            (&[half, "g(5)"], "ERR cas.undefinedAt"),
+            (&[half, "Integral(g; 0, 2)"], "ERR cas.integralOutsideDomain"),
+        ],
+    );
+}

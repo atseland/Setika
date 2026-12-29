@@ -275,6 +275,7 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
     }
     match expr {
         Expr::Assign { name, params, pieces } => {
+            let mut params = params.clone();
             let bound: Names = params.iter().flatten().cloned().collect();
             // `g(x) := Hvis(x < 0, f(x), 1)` med en delt `f` må selv være delt.
             let split = params
@@ -293,6 +294,18 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
                         _ => return Err(msg!("geo.noLongerOneFunction")),
                     };
                 }
+                // `g = Hvis(x < 1, x^2, 2x)`: et navn på en delt forskrift er en funksjon av
+                // variabelen i forskriften. En verdi uten variabel har ikke plass til vilkårene.
+                if params.is_none()
+                    && let Expr::Assign { name, params: Some(inner), pieces } = &mut result
+                    && name.is_empty()
+                {
+                    params = Some(inner.clone());
+                    for piece in pieces {
+                        let value = std::mem::replace(&mut piece.value, Expr::int(0));
+                        piece.value = line_function(params.as_deref(), value);
+                    }
+                }
                 result = line_function(params.as_deref(), result);
                 let mut found = std::mem::take(&mut evaluator.restrictions);
                 let (result, domain) = conditions_as_domain(result, params.as_deref());
@@ -300,7 +313,7 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
                 let pieces = spread(result, piece, params.as_deref())?;
                 out.extend(carried(pieces, &found, params.as_deref(), evaluator.lookup)?);
             }
-            Ok(Expr::Assign { name: name.clone(), params: params.clone(), pieces: somewhere(out)? })
+            Ok(Expr::Assign { name: name.clone(), params, pieces: somewhere(out)? })
         }
         other => {
             let result = finish(&mut evaluator, other, &Names::new())?;

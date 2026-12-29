@@ -237,9 +237,11 @@ pub(super) fn holding(expr: &Expr, locals: &Locals) -> bool {
 }
 
 /// Er `value`, regnet ut, et tall? Da er et navn som holder det, et produkt foran en parentes,
-/// også der teksten ikke viser det ([`holding`]): `a := $1` og `s := Sum(…)`.
+/// også der teksten ikke viser det ([`holding`]): `a := $1` og `s := Sum(…)`. En forskrift
+/// (`g = Hvis(x < 1, x^2, 2x)`) har ingen frie symboler, for parameteren er bundet, men er ikke
+/// et tall.
 pub(super) fn is_number_value(value: &Expr) -> bool {
-    value.free_symbols().is_empty()
+    !matches!(value, Expr::Assign { params: Some(_), .. }) && value.free_symbols().is_empty()
 }
 
 /// Er `e` beviselig et tall, lest som tekst ([`holding`])? En funksjon fra radene over eller
