@@ -13,7 +13,9 @@ pub(crate) struct Row {
     pub input: String,
     pub mode: CasMode,
     /// Objektet raden vises som i grafikken. Raden holder id-en, ikke navnet, så et nytt objekt
-    /// som får navnet etter et slettet eller omdøpt objekt, ikke tas over av raden.
+    /// som får navnet etter et slettet eller omdøpt objekt, ikke tas over av raden. Mangler raden et
+    /// navn, er objektet tatt ut av figuren til den er rettet ([`Construction::rest`]), og raden
+    /// viser ingenting.
     pub graphics: Option<ObjectId>,
     /// Valget mellom definisjon og likning for `a = 3`; uten valg gjelder `reading`.
     pub interpretation: Option<Interpretation>,

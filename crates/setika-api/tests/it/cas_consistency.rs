@@ -57,15 +57,15 @@ fn a_row_that_failed_and_was_repaired_keeps_the_students_hidden_object_hidden() 
     put(&mut s, 2, "N := Nullpunkt(f)");
     assert_eq!(shown_n(&s), Some(false), "eleven skjulte N");
 
-    // Skjult av motoren: vises igjen når raden er rettet, også i en fil lagret mens raden feilet.
+    // Tatt ut av motoren: vises igjen når raden er rettet, også i en fil lagret mens raden feilet.
     let mut s = crate::common::ten_digits();
     fill(&mut s, &["f(x) := 2*x", "g(x) := f(x) + 1"]);
     put(&mut s, 1, "f(x) := a*x");
-    assert_eq!(shown_f(&s), Some(false));
+    assert_eq!(shown_f(&s), None);
     let document = s.to_document().expect("lagres");
     let mut s = crate::common::ten_digits();
     s.load_document(&document).expect("lastes");
-    assert_eq!(shown_f(&s), Some(false));
+    assert_eq!(shown_f(&s), None);
     assert!(put(&mut s, 1, "f(x) := 3*x").shown);
     assert_eq!(shown_f(&s), Some(true));
 }

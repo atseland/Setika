@@ -469,21 +469,23 @@ fn an_extremum_below_f_is_drawn_and_shown_with_the_slider_values() {
     assert!(!s.objects().iter().any(|o| o.text.contains("_r")), "ingen skjult navn");
 }
 
-/// F6: en rad skrevet om til et annet navn og gitt glidere igjen, mister den gamle glideren i samme
-/// angresteg.
+/// F6: en rad skrevet om til et annet navn mister den gamle glideren i samme angresteg.
 #[test]
 fn rewriting_to_another_name_and_making_sliders_again_drops_the_old_slider() {
     let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x");
     make_sliders(&mut s, 1);
     assert_eq!(values(&s, 1).len(), 1);
-    // Grafen bygger på `a` til «Lag glidere» er trykket, så den gamle glideren blir stående.
+    // Raden bruker ikke `a` lenger, så glideren går med omskrivingen.
     eval(&mut s, 1, "f(x) := b x");
+    assert!(values(&s, 1).is_empty());
     make_sliders(&mut s, 1);
     let names: Vec<String> = values(&s, 1).into_iter().map(|(n, _)| n).collect();
     assert_eq!(names, ["b"]);
     assert_eq!(s.construction().objects().count(), 2);
-    // Ett angresteg tar tilbake `a`.
+    // Ett angresteg fjerner `b`, og ett til gir raden og glideren `a` tilbake.
+    assert!(s.undo());
+    assert!(values(&s, 1).is_empty());
     assert!(s.undo());
     let names: Vec<String> = values(&s, 1).into_iter().map(|(n, _)| n).collect();
     assert_eq!(names, ["a"]);
@@ -790,8 +792,7 @@ fn a_shown_row_rewritten_with_a_missing_name_is_not_shown_until_sliders_are_made
     let row = eval(&mut s, 1, "f(x) = a x^2");
     assert_eq!(row.undefined_names, ["a"]);
     assert!(!row.shown, "raden står som vist mens figuren tegner den gamle f");
-    let f = s.construction().objects().find(|o| o.name == "f").unwrap();
-    assert!(!f.style.visible, "den gamle f tegnes fortsatt");
+    assert!(s.construction().objects().all(|o| o.name != "f"), "den gamle f står igjen");
     let shown = s.cas_show_with(1, true, Sliders::Create);
     let CasResult::Ok { row } = shown else { panic!("{shown:?}") };
     assert!(row.shown);
@@ -810,7 +811,7 @@ fn a_shown_row_rewritten_with_a_missing_name_is_not_shown_until_sliders_are_made
 #[test]
 fn a_row_waiting_for_names_is_shown_again_once_fixed() {
     let visible = |s: &Session, name: &str| {
-        s.construction().objects().find(|o| o.name == name).unwrap().style.visible
+        s.construction().objects().find(|o| o.name == name).is_some_and(|o| o.style.visible)
     };
     for (first, below, missing, fixed, name) in [
         ("f(x) = x^2", "", "f(x) = b x^2", "f(x) = 2x^2", "f"),

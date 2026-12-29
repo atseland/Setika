@@ -160,14 +160,16 @@ fn a_redefinition_needing_sliders_leaves_the_row_until_asked() {
     let mut s = Session::new();
     show(&mut s, 1, "f(x) = x^2", Sliders::Reject).unwrap();
     let CasResult::Ok { row } = s.cas_eval(1, "f(x) = a x^2", CasMode::Exact) else { panic!() };
-    // Raden sier hvilket navn som mangler; objektet beholder den gamle definisjonen, skjult (E40 (7)).
+    // Raden sier hvilket navn som mangler; til da finnes ikke den gamle funksjonen (E40 (7), D366).
     assert_eq!(row.undefined_names, ["a"]);
-    assert_eq!(texts(&s), ["f(x) = x^2"]);
+    assert!(texts(&s).is_empty());
     let redefined = show(&mut s, 1, "f(x) = a x^2", Sliders::Create).unwrap();
     assert_eq!(redefined.text, "f(x) = a*x^2");
     assert_eq!(texts(&s), ["f(x) = a*x^2"]);
     assert_eq!(s.construction().objects().count(), 2);
-    // Ett angresteg tar tilbake både definisjonen og glideren.
+    // Ett angresteg fjerner funksjonen og glideren, og ett til gir den gamle tilbake.
+    assert!(s.undo());
+    assert_eq!(s.construction().objects().count(), 0);
     assert!(s.undo());
     assert_eq!(texts(&s), ["f(x) = x^2"]);
 }

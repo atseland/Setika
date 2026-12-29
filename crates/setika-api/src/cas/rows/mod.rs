@@ -71,6 +71,6 @@ pub(crate) use surface::fits_surface;
 #[cfg(test)]
 pub(crate) use sync::REDEFINED;
 pub(crate) use sync::{
-    drawable, set_shown, show_on_enter, sync, sync_references, sync_removed, sync_rewritten,
-    waiting, withdraw,
+    drawable, drawn_kinds, drop_undrawn, set_shown, show_on_enter, sync, sync_references,
+    sync_removed, sync_rewritten, waiting, withdraw,
 };

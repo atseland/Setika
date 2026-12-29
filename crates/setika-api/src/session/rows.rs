@@ -140,6 +140,7 @@ impl Session {
             let ranges = crate::cas::rows::slider_ranges(&document::rows(c), c);
             // Radene lagres først, så objektene bygges mot den nye teksten.
             f(c, &mut rows)?;
+            c.retain_resting(&rows.iter().filter_map(|r| r.graphics).collect());
             c.set_rows(rows.iter().map(document::text_row).collect());
             // En kurve med ny definisjonsmengde gir punktene på den nye grenser (B27).
             crate::cas::rows::follow_ranges(c, &rows, &ranges)
@@ -399,6 +400,7 @@ impl Session {
                 .and_then(|r| r.graphics)
                 .map(|id| crate::cas::rows::companions(c, &old_rows, id))
                 .unwrap_or_default();
+            let drawn = crate::cas::rows::drawn_kinds(c, rows, row);
             // Radene under ser bare det raden gir (R-b), så de regnes ut på nytt (R-c).
             crate::cas::rows::sync_rewritten(c, rows, row, before.as_ref());
             // Nevner raden ikke lenger navnet eleven skrev, gir den det fra seg, og radene under
@@ -407,6 +409,7 @@ impl Session {
                 above = None;
                 crate::cas::rows::sync(c, rows, row + 1);
             }
+            crate::cas::rows::drop_undrawn(c, rows, &drawn);
             // Gliderne raden ikke bruker lenger, går med (G1).
             crate::cas::rows::drop_unused_sliders(c, rows, row)?;
             if let Some(point) = &on_curve {

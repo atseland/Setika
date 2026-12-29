@@ -18,7 +18,7 @@ impl Construction {
 
     /// Endre definisjonen av et objekt til det uttrykket sier. Et nytt navn i uttrykket gir
     /// objektet det navnet. Navn som ikke er definert, blir glidere eller avvises, som ved
-    /// [`Self::input_with`].
+    /// [`Self::input_with`]. Et objekt raden venter med ([`Self::rest`]), kommer tilbake i figuren.
     pub fn edit_input_with(
         &mut self,
         id: ObjectId,
@@ -28,6 +28,7 @@ impl Construction {
         let expr = crate::paths::histogram_input(&self.state, expr)?;
         self.transaction(|c| {
             let mut made = Vec::new();
+            let woken = !c.wake(id, &expr, false)?.is_empty();
             let old = c.state.get(id)?.name.clone();
             let given = match &expr {
                 Expr::Assign { name, .. } => Some(name.clone()),
@@ -62,7 +63,7 @@ impl Construction {
                     // En mangekant med nye hjørner får sidene den ikke har fra før, som når den
                     // skrives inn. Er hjørnene de samme, lages ingen side eleven har slettet.
                     [definition @ Definition::Polygon { points }]
-                        if c.state.get(id)?.definition != *definition =>
+                        if woken || c.state.get(id)?.definition != *definition =>
                     {
                         let sides = polygon_sides(c, points);
                         c.redefine(id, definition.clone())?;
@@ -95,10 +96,13 @@ impl Construction {
     /// Skjæring(c, l)` med to punkter): `ids` er objektene, løsning for løsning (det første får
     /// navnet i uttrykket). Hver av dem får sin løsning i den nye kommandoen. Gir kommandoen flere
     /// løsninger enn det er objekter, lages de som mangler; færre, går de overflødige (eller
-    /// skjules når noe bygger på dem). Alt eller ingenting.
+    /// skjules når noe bygger på dem). Venter raden med objektene ([`Self::rest`]), er `ids` bare
+    /// det første. Alt eller ingenting.
     pub fn edit_input_all(&mut self, ids: &[ObjectId], expr: Expr) -> Result<(), GeoError> {
         let Some((&first, _)) = ids.split_first() else { return Ok(()) };
         self.transaction(|c| {
+            let woken = c.wake(first, &expr, true)?;
+            let ids = if woken.is_empty() { ids } else { &woken };
             let found = match c.classify(&expr)? {
                 Intent::Commands(found) => found,
                 Intent::Graph(kind, graph_ids) => {

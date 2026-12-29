@@ -120,22 +120,33 @@ fn drop_built_on(c: &mut Construction, rows: &mut [Row], id: ObjectId) -> bool {
     c.delete_many(&group).is_ok()
 }
 
-/// Rad `row` holder objektet `id` skjult fordi den omskrevne teksten ikke gir det (R2, E40 (7)).
-/// Det som bygger på det, går (D366); raden lager det på nytt når den virker igjen. Venter raden
-/// bare på navn eller en retting (`keep`), står objektet selv skjult med stilen sin, og vises igjen
-/// når raden er rettet (E131 for et objekt eleven har skjult). Ellers gir teksten et annet objekt
+/// Den omskrevne teksten i rad `row` gir ikke objektet `id` (R2, E40 (7)). Det som bygger på det,
+/// går (D366); raden lager det på nytt når den virker igjen. Venter raden bare på navn eller en
+/// retting (`keep`), eller bygger ingenting på objektet, tas det ut av figuren til raden er rettet
+/// ([`Construction::rest`]): ingen andre rader ser den gamle verdien, og det kommer tilbake med
+/// stilen, skjult om eleven hadde skjult det (E131). Ellers gir teksten et annet objekt
 /// (`A := x^2` der `A` var et punkt): raden slipper det, og vises med det nye, som en ny rad.
 fn let_go(c: &mut Construction, rows: &mut [Row], row: usize, id: ObjectId, keep: bool) {
-    let group: Vec<ObjectId> = std::iter::once(id).chain(companions(c, rows, id)).collect();
-    let doomed = c.deletion_set(&group);
-    if doomed.len() == group.len() {
+    if c.is_resting(id) {
         return;
     }
-    if keep {
+    hide_for_engine(c, rows, row, id);
+    let sides = companions(c, rows, id);
+    let group: Vec<ObjectId> = std::iter::once(id).chain(sides.iter().copied()).collect();
+    let doomed = c.deletion_set(&group);
+    if keep || doomed.len() == group.len() {
         let built_on: Vec<ObjectId> = doomed.into_iter().filter(|o| !group.contains(o)).collect();
-        let (built_on, doomed) = with_companions(c, rows, built_on);
-        drop_rows_of(c, rows, &doomed);
-        let _ = c.delete_many(&built_on);
+        if !built_on.is_empty() {
+            let (built_on, doomed) = with_companions(c, rows, built_on);
+            drop_rows_of(c, rows, &doomed);
+            let _ = c.delete_many(&built_on);
+        }
+        let solutions: Vec<ObjectId> =
+            std::iter::once(id).chain(other_solutions(c, id, &sides)).collect();
+        let _ = c.rest(&solutions);
+        // Det andre teksten laget (sidene i en mangekant), lages på nytt med objektet.
+        let left: Vec<ObjectId> = sides.into_iter().filter(|&o| c.get(o).is_some()).collect();
+        let _ = c.delete_many(&left);
         return;
     }
     // Merket fra `hide_for_engine` står: en rad eleven hadde skjult, vises ikke igjen (E131).
@@ -246,6 +257,14 @@ pub(crate) fn set_shown_with(
             if is_action(&expr) {
                 c.input_with(expr, SLIDERS_ON_ENTER)?;
                 return Ok(());
+            }
+            // Raden venter med objektet sitt: det kommer tilbake med stilen.
+            if let Some(id) = saved.graphics.filter(|&id| c.is_resting(id))
+                && (c.edit_input_with(id, expr.clone(), SLIDERS_ON_ENTER).is_ok()
+                    || c.edit_input_all(&[id], expr.clone()).is_ok())
+            {
+                c.set_visible(id, true)?;
+                return show_companions(c, rows, row, id);
             }
             // En definisjon skal ikke ta over et objekt som finnes fra før: ett navn har én
             // definisjon (R-a, brukerens valg 2026-12-09, Q10).
@@ -446,7 +465,8 @@ fn sync_where(
             }
             continue;
         };
-        if c.get(id).is_none() {
+        let resting = c.is_resting(id);
+        if c.get(id).is_none() && !resting {
             // Objektet er slettet utenfor raden.
             rows[row - 1].graphics = None;
             walked = None;
@@ -488,13 +508,10 @@ fn sync_where(
         }
         let expr = match source {
             Some(Ok(expr)) => expr,
+            // Raden venter alt på et navn eller en retting.
+            Some(Err(_)) if resting => continue,
             // Den omskrevne raden gir ikke noe uttrykk: skjult til den er rettet, som under (R2).
             Some(Err(_)) if rewritten == Some(row) => {
-                hide_for_engine(c, rows, row, id);
-                let sides = companions(c, rows, id);
-                for id in std::iter::once(id).chain(other_solutions(c, id, &sides)) {
-                    let _ = c.set_visible(id, false);
-                }
                 let_go(c, rows, row, id, true);
                 walked = None;
                 continue;
@@ -528,19 +545,7 @@ fn sync_where(
                 ))
             && !may_draw(&rows[row - 1], row, rows, c, None)
         {
-            rows[row - 1].graphics = None;
-            if !drop_built_on(c, rows, id) {
-                let _ = withdraw(c, rows, id);
-            }
-            // Gliderne grafen hadde (G1), går med den: en ny rad med teksten har ingen.
-            let sliders = std::mem::take(&mut rows[row - 1].sliders);
-            for slider in sliders {
-                if c.get(slider.id).is_some() && c.deletion_set(&[slider.id]).len() == 1 {
-                    let _ = c.delete(slider.id);
-                } else if c.get(slider.id).is_some() {
-                    rows[row - 1].sliders.push(slider);
-                }
-            }
+            drop_object(c, rows, row, id);
             walked = None;
             continue;
         }
@@ -553,9 +558,16 @@ fn sync_where(
         #[cfg(test)]
         REDEFINED.set(REDEFINED.get() + 1);
         let sides = companions(c, rows, id);
-        let was_point = c.get(id).is_some_and(is_point);
-        if c.edit_input(id, expr.clone()).is_ok() {
+        let was = c.get(id).or_else(|| c.resting(id).and_then(<[_]>::first));
+        let was_point = was.is_some_and(is_point);
+        if c.edit_input(id, expr.clone()).is_ok()
+            || (rewritten == Some(row) && edit_alone(c, rows, id, &sides, &expr))
+        {
             drop_old_sides(c, &sides);
+            if resting {
+                rows[row - 1].hidden_by_engine = false;
+                walked = None;
+            }
             // En omskrevet rad uten eget navn som går fra linje til punkt (eller tilbake), får
             // navnet en ny rad med samme tekst får (E104). Objektet er det samme, så det som
             // bygger på det, følger med.
@@ -591,6 +603,10 @@ fn sync_where(
             let fits = rewritten == Some(row) && c.check_room(&expr).is_ok();
             let no_object = |e: &GeoError| fits && matches!(e, GeoError::InvalidExpression(_));
             match c.edit_input_all(&group, expr) {
+                Ok(()) if resting => {
+                    rows[row - 1].hidden_by_engine = false;
+                    walked = None;
+                }
                 Err(e) if dropped || no_object(&e) => {
                     let _ = withdraw(c, rows, id);
                     rows[row - 1].graphics = None;
@@ -600,21 +616,17 @@ fn sync_where(
                 }
                 // Den omskrevne raden mangler navn (`f(x) = a x^2` over en vist `f`, E40 (7)) eller
                 // gir en annen feil (`N := Nullpunkt(g)` med `g` ukjent, R2): figuren viser ikke
-                // den gamle definisjonen som om den var radens. Objektet står skjult (for angre og
-                // det som bygger på det), og raden er ikke vist, til eleven trykker «Lag glidere»
-                // eller retter raden ([`sync_rewritten`]). En rad som hører til den andre flaten,
-                // står vist til den er flyttet.
+                // den gamle definisjonen som om den var radens. Raden venter med objektet
+                // ([`let_go`]) til eleven trykker «Lag glidere» eller retter den. En rad som hører
+                // til den andre flaten, står vist til den er flyttet.
                 Err(e)
                     if rewritten == Some(row)
                         && (fits || matches!(e, GeoError::UndefinedNames(_))) =>
                 {
-                    hide_for_engine(c, rows, row, id);
-                    for &id in &group {
-                        let _ = c.set_visible(id, false);
-                    }
                     let_go(c, rows, row, id, matches!(e, GeoError::UndefinedNames(_)));
                     walked = None;
                 }
+                Err(_) if resting => {}
                 // En rad under den omskrevne kan ikke lenger gi objektet sitt (D366).
                 // Et kall uten løsning (`Skjæring(f, g)` uten skjæringspunkter) står som i et nytt
                 // dokument, med notisen.
@@ -631,6 +643,79 @@ fn sync_where(
                 }
                 _ => {}
             }
+        }
+    }
+}
+
+/// Gi objektet `id` definisjonen `expr` når det bare er det som bygger på det, som hindrer det (en
+/// linje gjennom et punkt som blir en linje): det går da (D366), og objektet står med id og stil.
+fn edit_alone(
+    c: &mut Construction,
+    rows: &mut [Row],
+    id: ObjectId,
+    sides: &[ObjectId],
+    expr: &Expr,
+) -> bool {
+    let group: Vec<ObjectId> = std::iter::once(id).chain(sides.iter().copied()).collect();
+    let built_on: Vec<ObjectId> =
+        c.deletion_set(&group).into_iter().filter(|o| !group.contains(o)).collect();
+    if built_on.is_empty() {
+        return false;
+    }
+    let (built_on, doomed) = with_companions(c, rows, built_on);
+    let edit = |c: &mut Construction| {
+        c.delete_many(&built_on)?;
+        c.edit_input(id, expr.clone())
+    };
+    if edit(&mut c.clone()).is_err() {
+        return false;
+    }
+    drop_rows_of(c, rows, &doomed);
+    edit(c).is_ok()
+}
+
+/// Slaget til objektene radene fra og med `from` tegner, til [`drop_undrawn`].
+pub(crate) fn drawn_kinds(
+    c: &Construction,
+    rows: &[Row],
+    from: usize,
+) -> Vec<(ObjectId, ObjectKind)> {
+    let own = rows.iter().skip(from.saturating_sub(1)).filter_map(|r| r.object(c));
+    own.filter(|o| drawable(o)).map(|o| (o.id, o.kind)).collect()
+}
+
+/// Objekter radene tegnet (`drawn`) som er blitt noe en ny rad ikke tegner (`A := (1, 2)` skrevet
+/// om til `A := 5`), går, som i et nytt dokument (D366). Bygger noe på tallet, står det, som når en
+/// ny rad bruker det.
+pub(crate) fn drop_undrawn(
+    c: &mut Construction,
+    rows: &mut [Row],
+    drawn: &[(ObjectId, ObjectKind)],
+) {
+    for &(id, kind) in drawn.iter().rev() {
+        let gone = c.get(id).is_some_and(|o| o.kind != kind && !drawable(o));
+        let Some(at) = rows.iter().position(|r| r.graphics == Some(id)).filter(|_| gone) else {
+            continue;
+        };
+        if c.deletion_set(&[id]).len() == 1 && c.delete(id).is_ok() {
+            rows[at].graphics = None;
+        }
+    }
+}
+
+/// Rad `row` tegner ikke lenger `id`: det går, med det som bygger på det og gliderne grafen hadde
+/// (G1), som en ny rad med teksten ikke har.
+fn drop_object(c: &mut Construction, rows: &mut [Row], row: usize, id: ObjectId) {
+    rows[row - 1].graphics = None;
+    if !drop_built_on(c, rows, id) {
+        let _ = withdraw(c, rows, id);
+    }
+    let sliders = std::mem::take(&mut rows[row - 1].sliders);
+    for slider in sliders {
+        if c.get(slider.id).is_some() && c.deletion_set(&[slider.id]).len() == 1 {
+            let _ = c.delete(slider.id);
+        } else if c.get(slider.id).is_some() {
+            rows[row - 1].sliders.push(slider);
         }
     }
 }
@@ -1037,6 +1122,7 @@ fn show_drawable(
     if !may_draw(&rows[row - 1], row, rows, c, above) {
         return false;
     }
+    let resting = rows[row - 1].graphics.filter(|&id| c.is_resting(id));
     let shown = c.transaction(|c| {
         set_shown(c, rows, row, true, above)?;
         match rows[row - 1].object(c) {
@@ -1059,8 +1145,17 @@ fn show_drawable(
             _ => Err(GeoError::Symbolic(msg!("row.noObject"))),
         }
     });
-    if shown.is_err() {
-        rows[row - 1].graphics = None;
+    if let Err(e) = &shown {
+        rows[row - 1].graphics = resting;
+        // Raden mangler noe den bygger på (et navn, et skjæringspunkt): den tegnes når en rad over
+        // gir det, som i et nytt dokument (D366). Finnes punktene fra før (to like kall), er det
+        // den andre raden som viser dem.
+        if !matches!(e, GeoError::Symbolic(_))
+            && !graphics_source_over(above, rows, row, c)
+                .is_ok_and(|e| !c.existing_graph_points(&e).is_empty())
+        {
+            rows[row - 1].hidden_by_engine = true;
+        }
     }
     shown.is_ok()
 }
@@ -1084,6 +1179,7 @@ pub(crate) fn show_on_enter(
     let action = || graphics_source_over(above, rows, row, c).is_ok_and(|e| is_action(&e));
     if let Some(old) = before
         && old.object(c).is_none()
+        && !old.hidden_by_engine
         && !action()
     {
         // Prøv den gamle raden og rull tilbake: kunne den vises, har eleven skjult den.

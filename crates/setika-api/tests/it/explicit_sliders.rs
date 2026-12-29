@@ -42,20 +42,22 @@ fn showing_a_cas_row_asks_before_it_makes_sliders() {
 }
 
 #[test]
-fn a_shown_row_edited_to_need_sliders_keeps_its_object() {
+fn a_shown_row_edited_to_need_sliders_waits_for_them() {
     let mut s = Session::new();
     casted(s.cas_eval(1, "f(x) = x^2", CasMode::Keep));
     assert!(matches!(s.cas_show(1, true), CasResult::Ok { .. }));
     assert_eq!(texts(&s), ["f(x) = x^2"]);
-    // Raden endres til å trenge en glider; objektet i grafikken står som det var, uten glider.
+    // Raden endres til å trenge en glider: den gamle grafen er borte, og ingen glider lages.
     let CasResult::Ok { row } = s.cas_eval(1, "f(x) = a x^2", CasMode::Keep) else { panic!() };
-    assert_eq!(texts(&s), ["f(x) = x^2"]);
+    assert!(texts(&s).is_empty());
     // Raden spør med «Lag glider a» (S1), og knappen gjør objektet til det raden sier.
     assert_eq!(row.undefined_names, ["a"]);
     assert!(matches!(s.cas_show_with(1, true, Sliders::Create), CasResult::Ok { .. }));
     assert_eq!(texts(&s), ["f(x) = a*x^2"]);
     assert!(s.cas_rows()[0].undefined_names.is_empty());
-    // Ett angresteg tar tilbake objektet og fjerner glideren.
+    // Ett angresteg fjerner grafen og glideren, og ett til gir den gamle tilbake.
+    assert!(s.undo());
+    assert!(texts(&s).is_empty());
     assert!(s.undo());
     assert_eq!(texts(&s), ["f(x) = x^2"]);
 }

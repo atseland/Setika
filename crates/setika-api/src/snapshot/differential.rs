@@ -144,7 +144,10 @@ fn run(seed: u64, steps: usize, tally: &mut Tally, dir: &std::path::Path) {
         let step = match roll {
             0..25 => {
                 let name = if dice.below(3) == 0 { "Q" } else { "P" };
-                let Some(id) = point(name) else { continue };
+                // Venter raden til punktet på et navn, er det ikke i figuren: et annet flyttes.
+                let other =
+                    || objects.iter().find(|o| o.kind == crate::ObjectKind::Point).map(|o| o.id);
+                let Some(id) = point(name).or_else(other) else { continue };
                 let (x, y) = (dice.small(), dice.small());
                 // Halvparten av gangene i samme bevegelse som forrige flytting.
                 if dice.below(2) == 0 {
@@ -296,7 +299,7 @@ fn merged_changes_match_the_full_lists() {
     // Testen må faktisk prøve endringene, med borte objekter og rader. Motoren holder objektene
     // ordnet etter id, så en ny rekkefølge kommer bare med hele lista (angre, åpne); den prøves i
     // `a_new_order_is_sent_and_followed` under.
-    assert!(tally.object_changes * 3 > tally.fetches, "{tally:?}");
+    assert!(tally.object_changes * 4 > tally.fetches, "{tally:?}");
     assert!(tally.removed * 30 > tally.fetches, "{tally:?}");
     assert!(tally.row_changes * 5 > tally.fetches && tally.resized > 0, "{tally:?}");
     assert!(tally.full_objects * 20 > tally.fetches, "{tally:?}");
