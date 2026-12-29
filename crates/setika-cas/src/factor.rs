@@ -329,10 +329,22 @@ pub(crate) fn over_checked(node: &Node, domain: crate::Domain) -> Result<(Expr, 
     }
     let mut proven = !gens.whole_powers;
     let (nu, mut nf) = decompose(&rat.n, true, &mut proven)?;
-    let (du, df) = decompose(&rat.d, true, &mut proven)?;
+    let (du, mut df) = decompose(&rat.d, true, &mut proven)?;
     let mut coeff = nu / du;
+    let signs: Vec<(bool, bool)> = nf
+        .iter()
+        .chain(&df)
+        .map(|(f, m)| (convert::backwards(&f.to_node(&gens)), m % 2 == 1))
+        .collect();
+    let (turn, changes) = convert::turns(&signs, coeff.is_negative());
+    for ((f, _), _) in nf.iter_mut().chain(&mut df).zip(turn).filter(|(_, turn)| *turn) {
+        *f = f.neg();
+    }
+    if changes {
+        coeff = -coeff;
+    }
     // Et minustegn foran flere ukjente går inn i en faktor der minst halvparten av leddene er
-    // negative: `x² − a²` er `(x − a)(x + a)`, ikke `−(a − x)(x + a)`.
+    // negative: `−(a² − x²)` er `(x − a)(a + x)`, ikke `−(a − x)(a + x)`.
     if coeff.is_negative()
         && let Some((f, _)) = nf.iter_mut().find(|(f, m)| {
             let negative = f.0.values().filter(|c| c.is_negative()).count();

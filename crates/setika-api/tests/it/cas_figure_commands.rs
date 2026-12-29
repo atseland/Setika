@@ -282,7 +282,7 @@ fn a_midpoint_with_an_unknown_is_the_pair_of_averages() {
     let row = put_at(&mut s, 3, "M = Midtpunkt(A, C)");
     assert_eq!(signed(&row), [(ResultSign::Gives, "M = (t/2 + 2, t + 1)".to_owned())], "{row:?}");
     let row = put_at(&mut s, 4, "Avstand(A, M)");
-    assert_eq!(row.result[0].value.text, "sqrt(t^2 + (-t/2 - 1)^2)");
+    assert_eq!(row.result[0].value.text, "sqrt(t^2 + (t/2 + 1)^2)");
     put_at(&mut s, 5, "t = 2");
     let row = put_at(&mut s, 6, "Midtpunkt((1, 1), (t + 3, 2t + 1))");
     assert_eq!(signed(&row), [(ResultSign::Gives, "B = (3, 3)".to_owned())], "{row:?}");

@@ -25,3 +25,23 @@ fn polynomial_in_one_variable_keeps_descending_degree() {
     assert_eq!(run_one("Utvid((x + 1)^2)"), "x^2 + 2*x + 1");
     assert_eq!(run_one("Utvid((z - 1)(z + 2))"), "z^2 + z - 2");
 }
+
+/// Motoren velger fortegnet alfabetisk. Svaret står likevel slik eleven skrev det: `x − a` blir ikke
+/// til `−(a − x)`. (Med én bokstav står leddene etter grad, så `1/(1 − r)` er `−1/(r − 1)`.)
+#[test]
+fn differences_keep_the_students_direction() {
+    for (question, expected) in [
+        ("1/(x - a)", "1/(x - a)"),
+        ("1/(a - x)", "1/(a - x)"),
+        ("(x + 1)/(x - k)", "(x + 1)/(x - k)"),
+        ("(p - q)/(s - r)", "(p - q)/(s - r)"),
+        ("x*(a - x)", "x*(a - x)"),
+        ("Derivert(1/(x - a); x)", "-1/(x - a)^2"),
+        ("Derivert((x - a)/(x - b); x)", "(a - b)/(x - b)^2"),
+        ("Integral(1/(x - a); x)", "ln(abs(x - a))"),
+        ("Faktoriser(x^2 - (a + b)*x + a*b)", "(x - a)*(x - b)"),
+        ("Faktoriser(a*x - x^2)", "x*(a - x)"),
+    ] {
+        assert_eq!(run_one(question), expected, "{question}");
+    }
+}

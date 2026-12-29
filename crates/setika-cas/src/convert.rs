@@ -1,13 +1,14 @@
 //! Oversettelse mellom [`Expr`] og intern kanonisk form.
 
-use setika_expr::msg;
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use num_bigint::BigInt;
+use num_integer::Integer;
 use num_rational::BigRational;
 use num_traits::{One, Signed, ToPrimitive, Zero};
-use setika_expr::{BinaryOp, Constant, Expr, Number, Piece, RelOp, UnaryOp};
+use setika_expr::{BinaryOp, Constant, Expr, Number, Piece, RelOp, UnaryOp, msg};
 
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::node::{self, Cn, Node};
@@ -171,6 +172,8 @@ pub(crate) fn to_expr(node: &Node) -> Result<Expr> {
         }),
         Node::Sym(s) => Expr::symbol(s.clone()),
         Node::Func(name, args) => {
+            let turned = args.first().filter(|a| name == "abs" && backwards(a)).map(turned);
+            let args = turned.as_ref().map_or(args.as_slice(), std::slice::from_ref);
             let mut args = args.iter().map(to_expr).collect::<Result<Vec<_>>>()?;
             if name == "factorial" && args.len() == 1 {
                 Expr::unary(UnaryOp::Factorial, args.remove(0))
@@ -324,35 +327,85 @@ fn power_expr(base: &Node, exp: &Node) -> Result<Expr> {
     Ok(Expr::binary(BinaryOp::Pow, to_expr(base)?, to_expr(exp)?))
 }
 
+/// Står summen baklengs: `a − x` når eleven skrev `x − a`? Motoren velger fortegnet alfabetisk, så
+/// `1/(x − a)` er lagret som `−1/(a − x)`. Med én bokstav er det valgt etter graden, og da står bare
+/// en sum med minus overalt baklengs.
+pub(crate) fn backwards(sum: &Node) -> bool {
+    let Node::Add(terms) = sum else { return false };
+    if !sum.has_symbols() {
+        return false;
+    }
+    let negative = |t: &Node| node::split_coeff(t).0.is_negative();
+    match sum.symbols().len() {
+        1 => terms.iter().all(negative),
+        _ => ordered_terms(terms).first().is_some_and(|t| negative(t)),
+    }
+}
+
+/// Summen med motsatt fortegn, ledd for ledd.
+fn turned(sum: &Node) -> Node {
+    let Node::Add(terms) = sum else { return node::neg(sum.clone()) };
+    node::add(terms.iter().map(|t| node::mul(vec![node::n(-1), t.clone()])).collect())
+}
+
+/// Hvilke faktorer i et produkt som skal snus når de står baklengs ([`backwards`]), og om fortegnet
+/// foran produktet skifter. Hver faktor er om den står baklengs, og om eksponenten er odde. Det
+/// blir aldri et nytt minustegn foran: da får den siste stå.
+pub(crate) fn turns(factors: &[(bool, bool)], negative: bool) -> (Vec<bool>, bool) {
+    let mut turn: Vec<bool> = factors.iter().map(|(backwards, _)| *backwards).collect();
+    let changes = factors.iter().filter(|(backwards, odd)| *backwards && *odd).count() % 2 == 1;
+    if changes
+        && !negative
+        && let Some(last) = factors.iter().rposition(|(backwards, odd)| *backwards && *odd)
+    {
+        turn[last] = false;
+    }
+    (turn, changes && negative)
+}
+
 fn product_expr(node: &Node) -> Result<Expr> {
     let factors: Vec<&Node> = match node {
         Node::Mul(f) => f.iter().collect(),
         other => vec![other],
     };
     let mut coeff = BigRational::one();
-    let mut top: Vec<(&Node, Node)> = Vec::new();
-    let mut bottom: Vec<(&Node, Node)> = Vec::new();
+    let mut top: Vec<(Cow<Node>, Node)> = Vec::new();
+    let mut bottom: Vec<(Cow<Node>, Node)> = Vec::new();
     for f in factors {
         match f {
             Node::Num(r) => coeff *= r,
             Node::Pow(b, x) => match x.as_num() {
-                Some(r) if r.is_negative() => bottom.push((b, node::num(-r))),
-                _ => top.push((b, (**x).clone())),
+                Some(r) if r.is_negative() => bottom.push((Cow::Borrowed(b), node::num(-r))),
+                _ => top.push((Cow::Borrowed(b), (**x).clone())),
             },
-            other => top.push((other, node::n(1))),
+            other => top.push((Cow::Borrowed(other), node::n(1))),
         }
     }
-    let negative = coeff.is_negative();
+    let mut negative = coeff.is_negative();
+    let mut factors: Vec<_> = top.iter_mut().chain(&mut bottom).collect();
+    let signs: Vec<(bool, bool)> = factors
+        .iter()
+        .map(|(base, exponent)| {
+            let k = exponent.as_num().filter(|k| k.is_integer());
+            (k.is_some() && backwards(base), k.is_some_and(|k| k.numer().is_odd()))
+        })
+        .collect();
+    let (turn, changes) = turns(&signs, negative);
+    for (factor, _) in factors.iter_mut().zip(turn).filter(|(_, turn)| *turn) {
+        factor.0 = Cow::Owned(turned(&factor.0));
+    }
+    negative ^= changes;
     let coeff = coeff.abs();
-    let render = |list: &mut Vec<(&Node, Node)>, number: &BigInt| -> Result<Vec<Expr>> {
+    let render = |list: &mut Vec<(Cow<Node>, Node)>, number: &BigInt| -> Result<Vec<Expr>> {
         list.sort_by_cached_key(|(b, x)| {
-            let full = Node::Pow(Box::new((*b).clone()), Box::new(x.clone()));
-            let plain = if x.is_one() { (*b).clone() } else { full };
+            let b = b.as_ref();
+            let full = Node::Pow(Box::new(b.clone()), Box::new(x.clone()));
+            let plain = if x.is_one() { b.clone() } else { full };
             let shown = match b {
                 Node::Sym(s) => (crate::order::is_variable(s), crate::order::rank(s)),
                 _ => (true, usize::MAX),
             };
-            (factor_rank(&plain), shown, (*b).clone(), x.clone())
+            (factor_rank(&plain), shown, b.clone(), x.clone())
         });
         let mut out = Vec::new();
         if !number.is_one() {
