@@ -137,7 +137,7 @@ pub use budget::{Approximation, Caveat};
 pub use ode::{OdeNames, ode_names};
 pub use partial::partial_fractions;
 pub use precise::Meetings;
-pub use reduce::{balanced, reduce, sort_exact};
+pub use reduce::{balanced, exact_order, reduce, sort_exact};
 pub use series::{product, sum};
 pub use solve::{Domain, Solution, default_variable, solve_assuming};
 pub use space_exact::command as space_measure;

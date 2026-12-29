@@ -229,7 +229,7 @@ pub(super) fn cases(vars: &[String], level: &Level, out: &mut Vec<Solution>) -> 
             return Err(CasError::CannotSolve);
         }
         // Kvadrering og lignende kan gi falske løsninger: sett inn i de opprinnelige likningene.
-        if !fits(&level.differences, &assignment).ok_or(CasError::CannotSolve)? {
+        if !fits(&level.differences, &assignment, exact).ok_or(CasError::CannotSolve)? {
             continue;
         }
         let mut raw = general.clone();

@@ -99,11 +99,18 @@ impl Constraint {
         }
         let v = numeric::value(g)?;
         // En liten eksakt verdi er bare null når det kan bevises.
-        let zero = v.abs() < 1e-9 && (!exact || simplify::is_zero(g));
+        let proven = if v.abs() >= 1e-9 {
+            None
+        } else if exact {
+            simplify::sign(g)
+        } else {
+            Some(0)
+        };
+        let v = proven.map_or(v, f64::from);
         Some(match self {
-            Constraint::NonZero(_) => !zero,
-            Constraint::Positive(_) => v > 0.0 && !zero,
-            Constraint::NonNegative(_) => v >= 0.0 || zero,
+            Constraint::NonZero(_) => v != 0.0 || proven.is_none(),
+            Constraint::Positive(_) => v > 0.0,
+            Constraint::NonNegative(_) => v >= 0.0,
         })
     }
 }

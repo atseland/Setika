@@ -35,12 +35,8 @@ fn number(e: &Expr) -> Option<f64> {
 }
 
 /// Er de to grensene samme tall?
-#[expect(clippy::float_cmp, reason = "nøyaktig likhet først, så toleranse")]
 fn same(a: &Expr, b: &Expr) -> bool {
-    a == b
-        || number(a)
-            .zip(number(b))
-            .is_some_and(|(x, y)| x == y || (x - y).abs() <= 1e-12 * (1.0 + x.abs()))
+    a == b || exact_order(a, b) == Some(std::cmp::Ordering::Equal)
 }
 
 fn read(piece: &Piece, var: &str, name: &str) -> Result<Bounds, Message> {
@@ -99,7 +95,7 @@ pub(super) fn global_value(
 }
 
 /// Rekkefølgen på to tall. Ligger de nærmere enn f64 kan skille (`10^16 + 1` og `10^16`),
-/// avgjør den eksakte differansen; er den ikke et rasjonalt tall, er rekkefølgen ukjent.
+/// avgjør motoren den eksakt.
 pub(super) fn exact_order(a: &Expr, b: &Expr) -> Option<std::cmp::Ordering> {
     let (x, y) = (number(a)?, number(b)?);
     if x.is_infinite() || y.is_infinite() || (x - y).abs() > 1e-9 * (1.0 + x.abs().max(y.abs())) {
@@ -108,13 +104,16 @@ pub(super) fn exact_order(a: &Expr, b: &Expr) -> Option<std::cmp::Ordering> {
     if a == b {
         return Some(std::cmp::Ordering::Equal);
     }
-    let difference = cas::simplify(&Expr::binary(BinaryOp::Sub, a.clone(), b.clone())).ok()?;
-    let rational = match &difference {
-        Expr::Number(_) => true,
-        Expr::Unary { expr, .. } => matches!(&**expr, Expr::Number(_)),
-        _ => false,
-    };
-    rational.then(|| number(&difference)?.partial_cmp(&0.0)).flatten()
+    cas::exact_order(a, b)
+}
+
+/// Fortegnet til et tall som ikke er skrevet som 0. `None` når det ikke kan avgjøres.
+fn nonzero_sign(e: &Expr) -> Option<i8> {
+    match exact_order(e, &Expr::int(0))? {
+        std::cmp::Ordering::Less => Some(-1),
+        std::cmp::Ordering::Greater => Some(1),
+        std::cmp::Ordering::Equal => None,
+    }
 }
 
 /// En ende av definisjonsmengden som tall, sammen med enden.
@@ -773,12 +772,7 @@ fn side_sign(f: &Expr, var: &str, c: &Expr, above: bool, from: u32) -> Option<(u
         let sign = match infinite(&limit) {
             Some(up) => Some(if up { 1 } else { -1 }),
             None if limit == Expr::int(0) => None,
-            None => match number(&limit) {
-                Some(v) if v.is_infinite() || v.abs() > 1e-12 => Some(if v > 0. { 1 } else { -1 }),
-                // Et tall så nær null at f64 ikke avgjør det, og som ikke er eksakt null.
-                Some(_) => return None,
-                None => return None,
-            },
+            None => Some(nonzero_sign(&limit)?),
         };
         if let Some(sign) = sign {
             let flip = !above && (k - from) % 2 == 1;
@@ -862,9 +856,11 @@ fn seams(pieces: &[Piece], var: &str, label: &str) -> Result<Vec<Seam>, Message>
         }
     }
     let mut found = Vec::new();
-    for c in ends {
+    for &c in &ends {
         let x = number(c).ok_or_else(|| unsupported(label))?;
-        let delta = 1e-9 * x.abs().max(1.0);
+        // Så tett ved at ingen annen ende ligger mellom.
+        let apart = |e: &&Expr| number(e).map(|other| (other - x).abs()).filter(|d| *d > 0.0);
+        let delta = ends.iter().filter_map(apart).fold(1e-9 * x.abs().max(1.0), f64::min) / 2.0;
         let owner = |x: f64| -> Result<Option<usize>, Message> {
             let mut hit = None;
             for (i, b) in bounds.iter().enumerate() {
@@ -879,7 +875,8 @@ fn seams(pieces: &[Piece], var: &str, label: &str) -> Result<Vec<Seam>, Message>
         if let (Some(left), Some(owner), Some(right)) =
             (owner(x - delta)?, owner(x)?, owner(x + delta)?)
         {
-            found.push(Seam { at: c.clone(), x, left, owner, right });
+            let at = cas::simplify(c).map_err(|e| e.message())?;
+            found.push(Seam { at, x, left, owner, right });
         }
     }
     Ok(found)
@@ -946,9 +943,7 @@ fn side_level(f: &Expr, var: &str, c: &Expr, y: &Expr, above: bool, owner: bool)
             return Some(if up { 1 } else { -1 });
         }
         if !equal(&limit, y) {
-            let gap = number(&Expr::binary(BinaryOp::Sub, limit, y.clone()))?;
-            let size = number(y)?.abs().max(1.0);
-            return (gap.abs() > 1e-12 * size).then_some(if gap > 0.0 { 1 } else { -1 });
+            return nonzero_sign(&Expr::binary(BinaryOp::Sub, limit, y.clone()));
         }
     }
     // Stiger `f` inn mot skjøten fra venstre, ligger den under; stiger den ut til høyre, over.

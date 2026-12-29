@@ -81,7 +81,14 @@ fn compare(a: &(f64, Expr), b: &(f64, Expr)) -> Option<Ordering> {
     if [a, b].iter().any(|(_, e)| !e.free_symbols().is_empty()) {
         return Some(rough);
     }
-    let (p, q) = (convert::from_expr(&a.1).ok()?, convert::from_expr(&b.1).ok()?);
+    exact_order(&a.1, &b.1)
+}
+
+/// Rekkefølgen på to konstante uttrykk, også når flyttall ikke skiller dem: fortegnet til den
+/// eksakte differansen, ellers verdiene med mange siffer ([`enclosure::compare`]). `None` når den
+/// ikke kan avgjøres.
+pub fn exact_order(a: &Expr, b: &Expr) -> Option<Ordering> {
+    let (p, q) = (convert::from_expr(a).ok()?, convert::from_expr(b).ok()?);
     let difference = simplify(&node::sub(p.clone(), q.clone())).ok()?;
     if let Some(sign) = sign_proven(&difference) {
         return Some(sign.cmp(&0));

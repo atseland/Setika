@@ -11,7 +11,7 @@ pub(crate) fn satisfies(f: &Node, var: &str, root: &Root) -> bool {
     if g.has_symbols() || g.any(&|x| *x == Node::Const(Cn::I)) {
         return true;
     }
-    vanishes(&g)
+    vanishes(&g, root.exact)
 }
 
 /// Er `f` ikke definert i kandidaten bare fordi omformingen (en antiderivert som `(12m − cos 6m + 1)/m`)
@@ -34,8 +34,9 @@ fn removable_zero(f: &Node, var: &str, root: &Root) -> bool {
     })
 }
 
-/// Er det konstante uttrykket null, målt mot størrelsen på leddene?
-pub(super) fn vanishes(g: &Node) -> bool {
+/// Er det konstante uttrykket null, målt mot størrelsen på leddene? Er verdiene som er satt inn
+/// `exact`, skal det ikke være bevist noe annet: `√(x² − 1) + |x − 1 − 10⁻⁸|` er liten, men aldri null.
+pub(super) fn vanishes(g: &Node, exact: bool) -> bool {
     if g.is_zero() {
         return true;
     }
@@ -50,7 +51,7 @@ pub(super) fn vanishes(g: &Node) -> bool {
         total += v;
         scale = scale.max(v.abs());
     }
-    total.abs() <= 1e-6 * scale
+    total.abs() <= 1e-6 * scale && !(exact && matches!(sign(g), Some(1 | -1)))
 }
 
 /// Poler og kanter av definisjonsmengden: nullpunktene til betingelsene.

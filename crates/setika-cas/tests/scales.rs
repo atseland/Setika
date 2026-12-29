@@ -82,3 +82,22 @@ fn odd_roots_grow_in_both_directions() {
         ("Asymptote(1/x^(2/3) - 1000)", "{x = 0, y = -1000}"),
     ]);
 }
+
+/// En falsk rot er falsk også når den nesten stemmer, og et vilkår som er oppfylt med svært lite,
+/// er oppfylt.
+#[test]
+fn a_small_difference_is_not_zero() {
+    table(&[
+        // x² ≥ 1 og x = 1 + 10⁻⁸ samtidig: begge leddene er positive, så summen er aldri 0.
+        ("Løs(sqrt(x^2 - 1) + abs(x - 1 - 10^(-8)) = 0)", "{}"),
+        ("Løs(sqrt(x^2 + 10^(-14)) = x)", "{}"),
+        ("Løs(sqrt(x) = -10^(-9)*x)", "{x = 0}"),
+        (
+            "Løs({sqrt(x) = y, y = x + 10^(-7)})",
+            "{{x = 4999999/10000000 - sqrt(24999990)/10000, \
+             y = sqrt(4999999/10000000 - sqrt(24999990)/10000)}, \
+             {x = 4999999/10000000 + sqrt(24999990)/10000, \
+             y = sqrt(4999999/10000000 + sqrt(24999990)/10000)}}",
+        ),
+    ]);
+}

@@ -78,11 +78,19 @@ pub(super) fn numerator(f: &Node) -> Result<Node> {
 
 pub(super) type Assignment = Vec<(String, Node)>;
 
-pub(super) fn near_zero(f: &Node, exact: bool) -> bool {
-    if exact {
-        return simplify::is_zero(f);
+/// Er likningen oppfylt når alle de ukjente har fått verdi? En eksakt verdi som verken er bevist
+/// null eller ulik null, gir en feil.
+fn satisfied(f: &Node, exact: bool) -> Result<bool> {
+    if !exact {
+        return Ok(!f.has_symbols() && numeric::value(f).is_some_and(|v| v.abs() < 1e-6));
     }
-    !f.has_symbols() && numeric::value(f).is_some_and(|v| v.abs() < 1e-6)
+    if simplify::is_zero(f) {
+        return Ok(true);
+    }
+    if f.has_symbols() || f.any(&|x| *x == Node::Const(Cn::I)) {
+        return Ok(false);
+    }
+    sign(f).map(|s| s == 0).ok_or(CasError::CannotSolve)
 }
 
 /// Innsettingsmetoden. Hver løsning er en tilordning og om den er eksakt.
@@ -107,7 +115,7 @@ pub(super) fn substitution(
         }
         if vars.iter().any(|v| f.depends_on(v)) {
             remaining.push(f);
-        } else if !near_zero(&f, exact) {
+        } else if !satisfied(&f, exact)? {
             return Ok(Vec::new());
         }
     }
@@ -266,7 +274,7 @@ pub(super) fn parameters(differences: &[Node], assignment: &Assignment) -> BTree
 /// Oppfyller tilordningen alle likningene? `None` når det avhenger av frie variabler. En
 /// heltallsparameter ([`parameters`]) prøves med heltall, og et heltall der likningen ikke er
 /// definert (`sin(x)/x` med `x = 0·π`) gjør svaret uavgjort (C1).
-pub(super) fn fits(differences: &[Node], assignment: &Assignment) -> Option<bool> {
+pub(super) fn fits(differences: &[Node], assignment: &Assignment, exact: bool) -> Option<bool> {
     let integers = parameters(differences, assignment);
     let mut all = true;
     for d in differences {
@@ -276,7 +284,7 @@ pub(super) fn fits(differences: &[Node], assignment: &Assignment) -> Option<bool
         }
         let symbols = g.symbols();
         if symbols.is_empty() {
-            all &= vanishes(&g);
+            all &= vanishes(&g, exact);
             continue;
         }
         if simplify::is_zero(&g) {
@@ -295,7 +303,7 @@ pub(super) fn fits(differences: &[Node], assignment: &Assignment) -> Option<bool
                 h = h.subs(p, &value);
             }
             if numeric::value(&h).is_some() {
-                if vanishes(&h) { yes = true } else { no = true }
+                if vanishes(&h, false) { yes = true } else { no = true }
             } else if symbols.iter().any(|p| integers.contains(p)) {
                 return None;
             }
@@ -374,20 +382,10 @@ pub(crate) fn relation_holds(relation: &Expr, values: &[(String, Expr)]) -> Resu
     if diff.has_symbols() {
         return unsupported(msg!("cas.boundUndecided"));
     }
-    let order = if simplify::is_zero(&diff) {
-        Ordering::Equal
-    } else {
-        match numeric::value(&diff) {
-            Some(v) if v.is_finite() && v.abs() > 1e-9 => {
-                if v > 0.0 {
-                    Ordering::Greater
-                } else {
-                    Ordering::Less
-                }
-            }
-            _ => return unsupported(msg!("cas.boundUndecided")),
-        }
+    let Some(sign) = sign(&diff) else {
+        return unsupported(msg!("cas.boundUndecided"));
     };
+    let order = sign.cmp(&0);
     Ok(match op {
         RelOp::Lt => order == Ordering::Less,
         RelOp::Le => order != Ordering::Greater,

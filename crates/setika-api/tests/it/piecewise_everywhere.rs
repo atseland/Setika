@@ -211,3 +211,33 @@ fn the_condition_of_an_if_is_solved_for_the_variable() {
         ],
     );
 }
+
+/// Skjøtene avgjøres eksakt, uansett hvor små verdiene er og hvor tett endene ligger.
+#[test]
+fn seams_are_decided_in_every_scale() {
+    for c in ["1", "10^(-8)", "10^(-14)", "10^(-30)", "10^14"] {
+        let ask = |pieces: [&str; 2], command: &str| {
+            let definition = format!("f(x) := {c}*{}, x < 0; {c}*{}, x >= 0", pieces[0], pieces[1]);
+            last(&mut ten_digits(), &[&definition, command])
+        };
+        assert_eq!(ask(["x^3", "x^2"], "Vendepunkt(f)"), "A = (0, 0)", "{c}");
+        assert_eq!(ask(["x^3", "x^2"], "Terrassepunkt(f)"), "A = (0, 0)", "{c}");
+        assert_eq!(ask(["(-x)", "x^2"], "Bunnpunkt(f)"), "A = (0, 0)", "{c}");
+        assert_eq!(ask(["x", "x^2"], "Bunnpunkt(f)"), "{}", "{c}");
+    }
+    check(
+        ten_digits,
+        &[
+            // Punktet skrives ferdig regnet, også når grensen ikke er det.
+            (&["f(x) := x, x < 6/2; 6 - x, x >= 6/2", "Toppunkt(f)"], "A = (3, 3)"),
+            // En bit som er smalere enn 10⁻⁹.
+            (
+                &[
+                    "f(x) := -x, x < 0; x, 0 <= x < 10^(-10); 10^(-10), x >= 10^(-10)",
+                    "Bunnpunkt(f)",
+                ],
+                "A = (0, 0)",
+            ),
+        ],
+    );
+}

@@ -121,6 +121,26 @@ pub(crate) fn compare(a: &Node, b: &Node) -> Option<Ordering> {
     (close && need.is_some_and(|n| n <= MAX_BITS)).then_some(Ordering::Equal)
 }
 
+/// Fortegnet til et konstant uttrykk, bare når det er bevist: verdien er lenger fra null enn
+/// feilgrensen, eller uttrykket har bare brøker og røtter og er mindre enn det kan være uten å være
+/// null.
+pub(crate) fn sign(node: &Node) -> Option<i8> {
+    match compare(node, &Node::Num(BigRational::zero()))? {
+        Ordering::Less => Some(-1),
+        Ordering::Greater => Some(1),
+        Ordering::Equal => (!node.any(&transcendental)).then_some(0),
+    }
+}
+
+fn transcendental(node: &Node) -> bool {
+    match node {
+        Node::Const(_) => true,
+        Node::Func(name, _) => name != "abs",
+        Node::Pow(_, exponent) => exponent.as_num().is_none(),
+        _ => false,
+    }
+}
+
 /// Bitene `b` og graden `d` til et uttrykk av brøker og røtter: er det ulikt null, er det større enn
 /// omtrent `2^(-b·d)`, fordi produktet av de konjugerte er en brøk ulik null. For andre funksjoner
 /// finnes ingen slik grense; der teller bitene i argumentet fire ganger (`cos(x)` og `1` skiller seg

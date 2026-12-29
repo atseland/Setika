@@ -2,6 +2,7 @@
 
 use num_traits::{Signed, ToPrimitive};
 
+use crate::enclosure;
 use crate::error::{CasError, Result};
 use crate::factor;
 use crate::mpoly::{self, Gens, MPoly};
@@ -466,11 +467,14 @@ pub(crate) fn sign(node: &Node) -> Option<i8> {
     if node.has_symbols() || node.any(&|x| matches!(x, Node::Const(Cn::I))) {
         return None;
     }
-    let v = crate::numeric::value(node)?;
-    if v.abs() < 1e-11 {
-        return is_zero(node).then_some(0);
+    match crate::numeric::reliable(node) {
+        crate::numeric::Value::Good(v) if v.is_finite() && v.abs() >= 1e-11 => {
+            Some(if v > 0.0 { 1 } else { -1 })
+        }
+        crate::numeric::Value::Failed => None,
+        _ if is_zero(node) => Some(0),
+        _ => enclosure::sign(node),
     }
-    Some(if v > 0.0 { 1 } else { -1 })
 }
 
 /// Tegnet til et konstant uttrykk, bare når det kan stoles på: eksakte tall, bevist null, eller en
@@ -491,6 +495,6 @@ pub(crate) fn sign_proven(node: &Node) -> Option<i8> {
     match crate::numeric::reliable(node) {
         crate::numeric::Value::Good(v) if v != 0.0 => Some(if v > 0.0 { 1 } else { -1 }),
         _ if is_zero(node) => Some(0),
-        _ => None,
+        _ => enclosure::sign(node),
     }
 }
