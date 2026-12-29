@@ -6,12 +6,11 @@ use std::f64::consts::{FRAC_PI_2, TAU};
 use setika_geo::simplify::{Limits, simplify_polyline};
 use setika_geo::{
     Conic, ConicShape, Construction, Dash, GeoObject, GeoPrimitive, GeoValue, LabelContent,
-    ObjectId, ObjectKind, Point2, PointStyle, Shape,
+    ObjectId, ObjectKind, Outline, Point2, PointStyle, Shape,
 };
 
 use crate::perf::ViewCache;
 use crate::render::labels;
-use crate::render::region;
 use crate::render::svg;
 use crate::{DrawItem, Style, Viewport, format};
 
@@ -568,22 +567,19 @@ impl Painter<'_> {
         // Definisjonen selv er ulikheten; skrivemåten med navn foran brukes ikke her.
         if object.kind == ObjectKind::Inequality
             && let Some(expr) = object.definition.expr()
+            && object.style.fill_opacity > 0.0
+            && object.value.is_defined()
         {
-            if object.style.fill_opacity > 0.0 && object.value.is_defined() {
-                let rings = cache.rings(c, object.id, expr, &vp).clone();
-                if !rings.is_empty() {
-                    let fill = Style { width: 0.0, dash: None, ..style.clone() };
-                    let item = DrawItem::Region { rings, style: fill, object: Some(id) };
-                    self.push(FILL, layer, item);
-                }
-            }
-            if object.style.look.dash == Dash::Auto && region::is_strict(expr) {
-                style.dash = Some(DASH.to_vec());
+            let rings = cache.rings(c, object.id, expr, &vp).clone();
+            if !rings.is_empty() {
+                let fill = Style { width: 0.0, dash: None, ..style.clone() };
+                let item = DrawItem::Region { rings, style: fill, object: Some(id) };
+                self.push(FILL, layer, item);
             }
         }
         let mut anchor = None;
         let mut candidates: Vec<(f64, f64)> = Vec::new();
-        for line in cache.curves(c, object.id, &vp) {
+        for Outline { points: line, open } in cache.outlines(c, object.id, &vp) {
             let inside = |p: &&(f64, f64)| {
                 p.0 > vp.xmin
                     && p.0 < vp.xmin + 0.85 * (vp.xmax - vp.xmin)
@@ -605,7 +601,11 @@ impl Painter<'_> {
                 continue;
             }
             let points = line.iter().map(|&(x, y)| [x, y]).collect();
-            self.polyline(CURVE, layer, points, style.clone(), Some(id));
+            let mut style = style.clone();
+            if *open && object.style.look.dash == Dash::Auto {
+                style.dash = Some(DASH.to_vec());
+            }
+            self.polyline(CURVE, layer, points, style, Some(id));
         }
         // Endene av definisjonsmengden eller bitene: fylt ring der funksjonen har verdien, åpen
         // der grafen bare nærmer seg.

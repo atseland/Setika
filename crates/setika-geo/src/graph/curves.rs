@@ -1,14 +1,13 @@
 //! Tegning og treff: polylinjene til en graf, endepunkter, avstand til en graf og ankerpunkt.
 
 use super::factors::{self, PLANE, Part};
-use super::intersect::borders;
 use super::source::{Graph, body, bounds_of, graph_of, piecewise, value_of, within_domain};
 use super::terms;
 use crate::construction::{GeoObject, State};
 use crate::expression::{self, GeoEnv};
 use crate::geom::{self, Point2};
 use crate::{Definition, GeoValue, ObjectId, ObjectKind};
-use setika_expr::{BindVar, Expr, Piece, RelOp, eval_f64, pieces};
+use setika_expr::{BinaryOp, BindVar, Expr, Piece, RelOp, UnaryOp, eval_f64, pieces};
 use setika_num::{Viewport, implicit_curve, sample_function, sample_parametric};
 
 /// Rutebredden i piksler når implisitte kurver spores.
@@ -16,19 +15,34 @@ const IMPLICIT_CELL_PX: f64 = 4.0;
 /// Prøver når avstanden til en parameterkurve anslås.
 const CURVE_PROBES: u32 = 800;
 
+/// En polylinje av et samplet objekt.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Outline {
+    pub points: Vec<(f64, f64)>,
+    /// Randen av en ulikhet der punktene på randen ikke er med (`y < x`).
+    pub open: bool,
+}
+
 /// Polylinjene som tegner et samplet objekt i utsnittet. Når en utregning når taket for dybde
 /// eller kall, stopper samplingen, og objektet tegnes ikke: en halv graf ville sett ut som om
 /// resten var udefinert.
-pub(crate) fn curves(state: &State, id: ObjectId, view: &Viewport) -> Vec<Vec<(f64, f64)>> {
+pub(crate) fn outlines(state: &State, id: ObjectId, view: &Viewport) -> Vec<Outline> {
+    let closed = |lines: Vec<Vec<(f64, f64)>>| {
+        lines.into_iter().map(|points| Outline { points, open: false }).collect()
+    };
     let Some(object) = state.objects.get(&id).filter(|o| o.value.is_defined()) else {
         return Vec::new();
     };
     // Parametrisert, ikke sporet i et rutenett.
     if let GeoValue::Conic(c) = &object.value {
-        return c.polylines(view);
+        return closed(c.polylines(view));
     }
     let env = GeoEnv::stopping(state);
-    let lines = sampled_curves(state, object, &env, view);
+    let lines = if object.kind == ObjectKind::Inequality {
+        borders(state, object, &env, view)
+    } else {
+        closed(sampled_curves(state, object, &env, view))
+    };
     if env.limit_reached() { Vec::new() } else { lines }
 }
 
@@ -57,7 +71,7 @@ fn sampled_curves(
         return piece_curves(pieces, var, env, view);
     }
     let Some(expr) = object.effective_expr() else { return Vec::new() };
-    let resolution = (view.px_width / IMPLICIT_CELL_PX).clamp(100.0, 400.0) as usize;
+    let resolution = resolution(view);
     match (object.kind, &object.value) {
         (ObjectKind::Equation, _) => {
             let Some(f) = factors::difference_of(expr) else { return Vec::new() };
@@ -65,17 +79,6 @@ fn sampled_curves(
                 None => implicit_curve(&f, env, view, resolution),
                 Some(parts) => part_curves(&parts, env, view, resolution, &|_, _| true),
             }
-        }
-        (ObjectKind::Inequality, _) => {
-            let mut sides = Vec::new();
-            borders(expr, &mut sides);
-            let side = |(f, op): &(Expr, RelOp)| match factors::parts(state, f, PLANE) {
-                None => implicit_curve(f, env, view, resolution),
-                Some(parts) => part_curves(&parts, env, view, resolution, &|part, p| {
-                    is_border(f, *op, part, env, p, 0.25 * (view.xmax - view.xmin) / view.px_width)
-                }),
-            };
-            sides.iter().flat_map(side).collect()
         }
         (ObjectKind::Curve, _) if crate::ode::is_call(expr) => {
             crate::ode::curves(state, expr, view)
@@ -89,6 +92,62 @@ fn sampled_curves(
                 sample_parametric(c.x, c.y, c.param, env, (*from, *to), view)
             }),
         _ => Vec::new(),
+    }
+}
+
+fn resolution(view: &Viewport) -> usize {
+    (view.px_width / IMPLICIT_CELL_PX).clamp(100.0, 400.0) as usize
+}
+
+/// Randen til hver sammenligning i en ulikhet, sporet der `venstre − høyre` er null.
+fn borders(state: &State, object: &GeoObject, env: &GeoEnv<'_>, view: &Viewport) -> Vec<Outline> {
+    let Some(expr) = object.effective_expr() else { return Vec::new() };
+    let h = 0.25 * (view.xmax - view.xmin) / view.px_width;
+    let mut sides = Vec::new();
+    comparisons(expr, &mut sides);
+    let side = |(op, lhs, rhs): (RelOp, &Expr, &Expr)| {
+        let f = Expr::binary(BinaryOp::Sub, lhs.clone(), rhs.clone());
+        let lines = match factors::parts(state, &f, PLANE) {
+            None => implicit_curve(&f, env, view, resolution(view)),
+            Some(parts) => part_curves(&parts, env, view, resolution(view), &|part, p| {
+                is_border(&f, op, part, env, p, h)
+            }),
+        };
+        let open = holds_on_border(expr, lhs, rhs) == Some(false);
+        lines.into_iter().map(move |points| Outline { points, open })
+    };
+    sides.into_iter().flat_map(side).collect()
+}
+
+fn comparisons<'a>(expr: &'a Expr, out: &mut Vec<(RelOp, &'a Expr, &'a Expr)>) {
+    if let Expr::Relation { op, lhs, rhs } = expr {
+        out.push((*op, lhs, rhs));
+    } else {
+        for child in expr.children() {
+            comparisons(child, out);
+        }
+    }
+}
+
+/// Er punktene på randen `lhs = rhs` med i ulikheten, der bare den randen avgjør? `None` når `expr`
+/// ikke sammenligner de to sidene.
+fn holds_on_border(expr: &Expr, lhs: &Expr, rhs: &Expr) -> Option<bool> {
+    let both = |a: &Expr, b: &Expr, join: fn(bool, bool) -> bool| match (
+        holds_on_border(a, lhs, rhs),
+        holds_on_border(b, lhs, rhs),
+    ) {
+        (Some(a), Some(b)) => Some(join(a, b)),
+        (a, b) => a.or(b),
+    };
+    match expr {
+        Expr::Relation { op, lhs: l, rhs: r } => {
+            let same = (**l == *lhs && **r == *rhs) || (**l == *rhs && **r == *lhs);
+            same.then_some(matches!(op, RelOp::Le | RelOp::Ge))
+        }
+        Expr::Unary { op: UnaryOp::Not, expr } => holds_on_border(expr, lhs, rhs).map(|on| !on),
+        Expr::Binary { op: BinaryOp::Or, lhs: a, rhs: b } => both(a, b, |a, b| a || b),
+        Expr::Binary { lhs: a, rhs: b, .. } => both(a, b, |a, b| a && b),
+        other => other.children().into_iter().find_map(|child| holds_on_border(child, lhs, rhs)),
     }
 }
 

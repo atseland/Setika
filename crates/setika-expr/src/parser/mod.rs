@@ -464,7 +464,7 @@ fn is_minus_one(power: &[Token]) -> bool {
     let inner = power.iter().map(|t| &t.tok).filter(|t| {
         !matches!(t, Tok::Caret | Tok::LParen | Tok::RParen | Tok::LBrace | Tok::RBrace)
     });
-    matches!(inner.collect::<Vec<_>>()[..], [Tok::Minus, Tok::Num(n)] if n.to_f64() == 1.0)
+    matches!(inner.collect::<Vec<_>>()[..], [Tok::Minus, Tok::Num(n)] if *n == crate::Number::integer(&1.into()))
 }
 
 /// `Minimum(k(x); x)`: et kommandonavn som ikke finnes, med semikolon i kallet. Meldingen om
