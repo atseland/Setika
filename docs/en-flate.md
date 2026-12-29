@@ -63,7 +63,11 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   som bygger på det, går. Raden tilbyr «Lag glidere», som tegner den nye definisjonen. Retter
   eleven raden, kommer objektet tilbake med id-en og stilen; et objekt eleven selv har skjult i
   Egenskaper, står skjult (E40 (7)). Til da holder konstruksjonen det på radens venteplass
-  (`Construction::rest`, i fila `CasRow::resting`). Tester: `tests/it/edited_as_fresh.rs`.
+  (`Construction::rest`, i fila `CasRow::resting`). Det gjelder også når raden får flere eller færre
+  løsninger, eller blir et annet slag (`Tangent((0, -1), x^2)` til `Tangent((0, -4), x^2)`, et punkt
+  til `Skjæring(Kule(…), Linje(…))`): alle løsningene tegnes, og de som ikke finnes lenger, går med
+  det som bygger på dem. Har eleven skjult figuren, står også de nye løsningene skjult.
+  Tester: `tests/it/edited_as_fresh.rs`.
 - **Å skjule og vise en rad endrer aldri hva den betyr (#126).** Bygger noe på objektet (glideren
   `a := 2` under `f(x) := a x^2`), står det skjult og hører fortsatt til raden, så øyet viser det
   igjen og en lagret fil åpnes uten ekstra rad (`sync.rs::set_shown_with`). Øyet følger om

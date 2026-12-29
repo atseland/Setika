@@ -14,7 +14,9 @@ use setika_expr::Expr;
 use setika_expr::commands::{self, Op};
 use setika_expr::msg;
 use setika_geo::Sliders;
-use setika_geo::{Construction, Definition as Built, Dimension, GeoError, ObjectId, ObjectKind};
+use setika_geo::{
+    Construction, Definition as Built, Dimension, GeoError, GeoValue, ObjectId, ObjectKind,
+};
 
 /// Fjern objektet en rad viste, med det teksten laget i tillegg ([`companions`]). Bygger andre
 /// objekter på dem, blir de stående skjult.
@@ -126,12 +128,20 @@ fn drop_built_on(c: &mut Construction, rows: &mut [Row], id: ObjectId) -> bool {
 /// ([`Construction::rest`]): ingen andre rader ser den gamle verdien, og det kommer tilbake med
 /// stilen, skjult om eleven hadde skjult det (E131). Ellers gir teksten et annet objekt
 /// (`A := x^2` der `A` var et punkt): raden slipper det, og vises med det nye, som en ny rad.
-fn let_go(c: &mut Construction, rows: &mut [Row], row: usize, id: ObjectId, keep: bool) {
+///
+/// `sides` er det den gamle teksten laget i tillegg.
+fn let_go(
+    c: &mut Construction,
+    rows: &mut [Row],
+    row: usize,
+    id: ObjectId,
+    sides: &[ObjectId],
+    keep: bool,
+) {
     if c.is_resting(id) {
         return;
     }
     hide_for_engine(c, rows, row, id);
-    let sides = companions(c, rows, id);
     let group: Vec<ObjectId> = std::iter::once(id).chain(sides.iter().copied()).collect();
     let doomed = c.deletion_set(&group);
     if keep || doomed.len() == group.len() {
@@ -142,10 +152,10 @@ fn let_go(c: &mut Construction, rows: &mut [Row], row: usize, id: ObjectId, keep
             let _ = c.delete_many(&built_on);
         }
         let solutions: Vec<ObjectId> =
-            std::iter::once(id).chain(other_solutions(c, id, &sides)).collect();
+            std::iter::once(id).chain(other_solutions(c, id, sides)).collect();
         let _ = c.rest(&solutions);
         // Det andre teksten laget (sidene i en mangekant), lages på nytt med objektet.
-        let left: Vec<ObjectId> = sides.into_iter().filter(|&o| c.get(o).is_some()).collect();
+        let left: Vec<ObjectId> = sides.iter().copied().filter(|&o| c.get(o).is_some()).collect();
         let _ = c.delete_many(&left);
         return;
     }
@@ -304,7 +314,7 @@ fn show_companions(
 /// Oppdater objektene til radene fra og med rad `from` (fra 1) etter at radene er endret. Gir en
 /// rad ikke lenger noe gyldig objekt, beholdes objektet slik det var.
 pub(crate) fn sync(c: &mut Construction, rows: &mut [Row], from: usize) {
-    sync_where(c, rows, from, Change::None, |_| true);
+    sync_where(c, rows, from..=rows.len(), Change::None, |_| true);
 }
 
 /// Som [`sync`] etter at radene fra `from` (fra 1) har fått nye numre fordi rader over er
@@ -314,7 +324,7 @@ pub(crate) fn sync(c: &mut Construction, rows: &mut [Row], from: usize) {
 /// `waiting` er radene ([`waiting`], nye numre) som alt feilet før slettingen: feilen deres er
 /// ikke slettingens, og objektet står med stilen sitt (#161).
 pub(crate) fn sync_removed(c: &mut Construction, rows: &mut [Row], from: usize, waiting: &[usize]) {
-    sync_where(c, rows, from, Change::Removed(from, waiting), |_| true);
+    sync_where(c, rows, from..=rows.len(), Change::Removed(from, waiting), |_| true);
 }
 
 /// Radene under de som slettes (`removed`, fra 1, stigende) som alt ikke gir objektet sitt: raden
@@ -348,8 +358,8 @@ pub(crate) fn waiting(c: &Construction, rows: &[Row], removed: &[usize]) -> Vec<
 #[derive(Clone, Copy)]
 enum Change<'a> {
     None,
-    /// Rad n er skrevet om; raden slik den var.
-    Rewritten(usize, Option<&'a Row>),
+    /// Rad n er skrevet om; raden slik den var, og det den gamle teksten laget i tillegg.
+    Rewritten(usize, Option<&'a Row>, &'a [ObjectId]),
     /// Rader over rad n er slettet; radene som alt feilet før ([`waiting`]).
     Removed(usize, &'a [usize]),
 }
@@ -371,7 +381,20 @@ pub(crate) fn sync_rewritten(
     let hidden = |c: &Construction, rows: &[Row]| {
         rows[row - 1].object(c).filter(|o| !o.style.visible).map(|o| o.id)
     };
-    sync_where(c, rows, row, Change::Rewritten(row, before), |_| true);
+    // Funnet med den gamle teksten: den nye sier ikke hvilke løsninger den gamle laget.
+    let sides = match (rows[row - 1].graphics.filter(|&id| c.get(id).is_some()), before) {
+        (Some(id), Some(old)) => {
+            let new = std::mem::replace(&mut rows[row - 1].input, old.input.clone());
+            let sides = companions(c, rows, id);
+            rows[row - 1].input = new;
+            sides
+        }
+        _ => Vec::new(),
+    };
+    let change = Change::Rewritten(row, before, &sides);
+    sync_where(c, rows, row..=row, change, |_| true);
+    drop_lost(c, rows, row, &sides);
+    sync_where(c, rows, row + 1..=rows.len(), change, |_| true);
     // Vises igjen bare når den nye teksten gir objektet, ikke ved en ny feil (`Nullpunkt(g)`, så
     // `Nullpunkt(h)`).
     if rows[row - 1].hidden_by_engine
@@ -397,29 +420,36 @@ pub(super) fn builds(c: &Construction, rows: &[Row], row: usize, id: ObjectId) -
     })
 }
 
+/// Som [`sync`] for radene som venter på å tegnes, når den omskrevne raden over dem har fått
+/// objektet sitt.
+pub(crate) fn sync_waiting(c: &mut Construction, rows: &mut [Row], from: usize) {
+    let waits = |r: &Row| r.graphics.is_none() && r.hidden_by_engine;
+    sync_where(c, rows, from..=rows.len(), Change::None, waits);
+}
+
 /// Som [`sync`], men bare for radene som viser til svaret på en annen rad (`$n`): de andre binder
 /// seg til objektene og følger dem selv. Til glider- og punktdrag, som skjer mange ganger i
 /// sekundet (M2).
 pub(crate) fn sync_references(c: &mut Construction, rows: &mut [Row], from: usize) {
-    sync_where(c, rows, from, Change::None, |r| r.input.contains('$'));
+    sync_where(c, rows, from..=rows.len(), Change::None, |r| r.input.contains('$'));
 }
 
 fn sync_where(
     c: &mut Construction,
     rows: &mut [Row],
-    from: usize,
+    span: std::ops::RangeInclusive<usize>,
     change: Change<'_>,
     only: impl Fn(&Row) -> bool,
 ) {
     let (rewritten, before) = match change {
-        Change::Rewritten(row, before) => (Some(row), before),
+        Change::Rewritten(row, before, _) => (Some(row), before),
         _ => (None, None),
     };
     // Rad `row` står under det som er endret: en omskrevet rad over, eller slettede rader. Ventet
     // raden alt på et navn eller en retting (objektet skjult av motoren, E40 (7), R2, eller av
     // eleven, #161), er feilen ikke slettingens, og objektet står med stilen sin (review S24 F2).
     let below = |row: usize, saved: &Row| match change {
-        Change::Rewritten(r, _) => r < row,
+        Change::Rewritten(r, ..) => r < row,
         Change::Removed(from, waiting) => {
             from <= row && !saved.hidden_by_engine && !waiting.contains(&row)
         }
@@ -428,11 +458,19 @@ fn sync_where(
     // Gjennomgangen av radene over gjenbrukes til radene eller konstruksjonen endres. De fleste
     // radene endrer ingenting, og uten dette tolkes radene over en gang for hver rad.
     let mut walked: Option<(u64, Walk)> = None;
-    for row in from.max(1)..=rows.len() {
+    let sides_of = |c: &Construction, rows: &[Row], row: usize, id: ObjectId| match change {
+        Change::Rewritten(r, _, sides) if r == row => sides.to_vec(),
+        _ => companions(c, rows, id),
+    };
+    for row in (*span.start()).max(1)..=*span.end() {
         if !only(&rows[row - 1]) {
             continue;
         }
         let Some(id) = rows[row - 1].graphics else {
+            // Den omskrevne raden tegnes først ([`sync_waiting`]).
+            if matches!(change, Change::Rewritten(r, ..) if r < row) {
+                continue;
+            }
             // Motoren tok objektet fordi en rad over definerte navnet (#11). Definerer ingen rad over
             // det lenger, vises raden igjen, som en ny rad.
             if rows[row - 1].hidden_by_engine {
@@ -512,18 +550,14 @@ fn sync_where(
             Some(Err(_)) if resting => continue,
             // Den omskrevne raden gir ikke noe uttrykk: skjult til den er rettet, som under (R2).
             Some(Err(_)) if rewritten == Some(row) => {
-                let_go(c, rows, row, id, true);
+                let_go(c, rows, row, id, &sides_of(c, rows, row, id), true);
                 walked = None;
                 continue;
             }
             // En rad under den omskrevne gir ikke lenger objektet sitt (`Linje(A, B)` når `A`
             // ikke er et punkt lenger): det går, med det som bygger på det (D366).
             Some(Err(_)) if below(row, &rows[row - 1]) => {
-                hide_for_engine(c, rows, row, id);
-                rows[row - 1].graphics = None;
-                if !drop_built_on(c, rows, id) {
-                    let _ = withdraw(c, rows, id);
-                }
+                release(c, rows, row, id);
                 walked = None;
                 continue;
             }
@@ -536,13 +570,17 @@ fn sync_where(
         // raden (F4).
         if rewritten == Some(row)
             && before.is_some_and(|old| may_draw(old, row, rows, c, None))
-            && (matches!(expr, Expr::Equation { .. } | Expr::Relation { .. })
-                || is_plain_expression(
-                    &rows[row - 1],
-                    row,
-                    c,
-                    &locals_for(None, rows, row, c, &rows[row - 1].input),
-                ))
+            && (matches!(
+                expr,
+                Expr::Equation { .. }
+                    | Expr::Relation { .. }
+                    | Expr::Assign { params: Some(_), .. }
+            ) || is_plain_expression(
+                &rows[row - 1],
+                row,
+                c,
+                &locals_for(None, rows, row, c, &rows[row - 1].input),
+            ))
             && !may_draw(&rows[row - 1], row, rows, c, None)
         {
             drop_object(c, rows, row, id);
@@ -553,13 +591,20 @@ fn sync_where(
         // (`unchanged`). Da slipper raden å redefinere, som går gjennom hele konstruksjonen, og
         // gjennomgangen av radene over gjelder fortsatt. Omskriving midt i en stor fil (E10).
         if rewritten != Some(row) && unchanged(c, id, &expr) {
+            // Objektet raden bygger på, er blitt et annet slag (`Skjæring(A, y = 1)` når `A` er
+            // blitt et tall): raden gir en feil i et nytt dokument, og figuren går (D366).
+            if below(row, &rows[row - 1]) && wrong_kind(c, id, &expr) {
+                release(c, rows, row, id);
+                walked = None;
+            }
             continue;
         }
         #[cfg(test)]
         REDEFINED.set(REDEFINED.get() + 1);
-        let sides = companions(c, rows, id);
+        let sides = sides_of(c, rows, row, id);
         let was = c.get(id).or_else(|| c.resting(id).and_then(<[_]>::first));
         let was_point = was.is_some_and(is_point);
+        let old_name = was.map(|o| o.name.clone());
         if c.edit_input(id, expr.clone()).is_ok()
             || (rewritten == Some(row) && edit_alone(c, rows, id, &sides, &expr))
         {
@@ -568,28 +613,8 @@ fn sync_where(
                 rows[row - 1].hidden_by_engine = false;
                 walked = None;
             }
-            // En omskrevet rad uten eget navn som går fra linje til punkt (eller tilbake), får
-            // navnet en ny rad med samme tekst får (E104). Objektet er det samme, så det som
-            // bygger på det, følger med.
-            if rewritten == Some(row)
-                && !matches!(expr, Expr::Assign { .. })
-                && let Some(object) = c.get(id)
-                && is_point(object) != was_point
-                && !matches!(
-                    object.kind,
-                    ObjectKind::Number | ObjectKind::Angle | ObjectKind::Text | ObjectKind::List
-                )
-            {
-                let old = object.name.clone();
-                let name = c.free_name(object.kind, &super::object_rows::defined_names(rows));
-                if c.rename_automatic(id, &name).is_ok() {
-                    // Radene som bruker navnet, følger, som når eleven gir nytt navn; raden selv
-                    // står uten navn.
-                    let own = rows[row - 1].input.clone();
-                    super::object_rows::rename_rows(c, rows, id, &old);
-                    rows[row - 1].input = own;
-                    walked = None;
-                }
+            if rewritten == Some(row) && rename_for_kind(c, rows, row, id, &expr, was_point) {
+                walked = None;
             }
         } else {
             // Raden lager flere løsninger av samme kall (`Skjæring(c, l)` med to punkter): alle
@@ -602,12 +627,27 @@ fn sync_where(
             // raden er flyttet.
             let fits = rewritten == Some(row) && c.check_room(&expr).is_ok();
             let no_object = |e: &GeoError| fits && matches!(e, GeoError::InvalidExpression(_));
-            match c.edit_input_all(&group, expr) {
-                Ok(()) if resting => {
-                    rows[row - 1].hidden_by_engine = false;
-                    walked = None;
+            match c.edit_input_all(&group, expr.clone()) {
+                Ok(()) => {
+                    if resting {
+                        rows[row - 1].hidden_by_engine = false;
+                        walked = None;
+                    }
+                    // Den første løsningen kan ha fått nytt navn (E104).
+                    if let Some(old) = old_name
+                        && rewritten == Some(row)
+                        && !matches!(expr, Expr::Assign { .. })
+                        && c.get(id).is_some_and(|o| o.name != old)
+                    {
+                        rows_follow(c, rows, row, id, &old);
+                        walked = None;
+                    }
                 }
                 Err(e) if dropped || no_object(&e) => {
+                    // Raden tegnes med det nye om det gamle var vist ([`show_on_enter`]).
+                    if rewritten == Some(row) {
+                        hide_for_engine(c, rows, row, id);
+                    }
                     let _ = withdraw(c, rows, id);
                     rows[row - 1].graphics = None;
                     rehome(c, rows, id, None);
@@ -623,28 +663,71 @@ fn sync_where(
                     if rewritten == Some(row)
                         && (fits || matches!(e, GeoError::UndefinedNames(_))) =>
                 {
-                    let_go(c, rows, row, id, matches!(e, GeoError::UndefinedNames(_)));
+                    let_go(c, rows, row, id, &sides, matches!(e, GeoError::UndefinedNames(_)));
                     walked = None;
                 }
                 Err(_) if resting => {}
                 // En rad under den omskrevne kan ikke lenger gi objektet sitt (D366).
                 // Et kall uten løsning (`Skjæring(f, g)` uten skjæringspunkter) står som i et nytt
                 // dokument, med notisen.
-                Err(e)
-                    if below(row, &rows[row - 1])
-                        && !matches!(e, GeoError::InvalidDefinition(_)) =>
-                {
-                    hide_for_engine(c, rows, row, id);
-                    rows[row - 1].graphics = None;
-                    if !drop_built_on(c, rows, id) {
-                        let _ = withdraw(c, rows, id);
-                    }
+                Err(e) if below(row, &rows[row - 1]) && !no_solution(&e) => {
+                    release(c, rows, row, id);
                     walked = None;
                 }
                 _ => {}
             }
         }
     }
+}
+
+/// En omskrevet rad uten eget navn som går fra linje til punkt (eller tilbake), får navnet en ny rad
+/// med samme tekst får (E104). Objektet er det samme, så det som bygger på det, følger med. `true`
+/// når navnet er endret.
+fn rename_for_kind(
+    c: &mut Construction,
+    rows: &mut [Row],
+    row: usize,
+    id: ObjectId,
+    expr: &Expr,
+    was_point: bool,
+) -> bool {
+    let Some(object) = c.get(id).filter(|_| !matches!(expr, Expr::Assign { .. })) else {
+        return false;
+    };
+    let unnamed = [ObjectKind::Number, ObjectKind::Angle, ObjectKind::Text, ObjectKind::List];
+    if is_point(object) == was_point || unnamed.contains(&object.kind) {
+        return false;
+    }
+    let old = object.name.clone();
+    let name = c.free_name(object.kind, &super::object_rows::defined_names(rows));
+    if c.rename_automatic(id, &name).is_err() {
+        return false;
+    }
+    rows_follow(c, rows, row, id, &old);
+    true
+}
+
+/// Radene som bruker navnet `old`, følger objektet `id` til rad `row`, som når eleven gir nytt navn;
+/// raden selv står uten navn.
+fn rows_follow(c: &Construction, rows: &mut [Row], row: usize, id: ObjectId, old: &str) {
+    let own = rows[row - 1].input.clone();
+    super::object_rows::rename_rows(c, rows, id, old);
+    rows[row - 1].input = own;
+}
+
+/// Den omskrevne raden `row` gir ikke lenger alt den gamle teksten laget i tillegg (`before`): to
+/// tangenter er blitt én, eller en annen figur. Det som er igjen, går, med det som bygger på det
+/// (D366).
+fn drop_lost(c: &mut Construction, rows: &mut [Row], row: usize, before: &[ObjectId]) {
+    if before.is_empty() || rows[row - 1].is_marker() {
+        return;
+    }
+    let left = rows[row - 1].object(c).map(|o| o.id).map(|id| companions(c, rows, id));
+    let left = left.unwrap_or_default();
+    // En side en annen mangekant også har, er den mangekantens nå ([`drop_old_sides`]).
+    let lost = |o: &ObjectId| !left.contains(o) && side_of(c, *o).is_none();
+    let lost: Vec<ObjectId> = before.iter().copied().filter(lost).collect();
+    drop_companions(c, rows, &lost);
 }
 
 /// Gi objektet `id` definisjonen `expr` når det bare er det som bygger på det, som hindrer det (en
@@ -718,6 +801,31 @@ fn drop_object(c: &mut Construction, rows: &mut [Row], row: usize, id: ObjectId)
             rows[row - 1].sliders.push(slider);
         }
     }
+}
+
+/// Rad `row` gir ikke lenger objektet `id`: det går, med det som bygger på det (D366), og raden
+/// tegnes igjen når den gir et objekt.
+fn release(c: &mut Construction, rows: &mut [Row], row: usize, id: ObjectId) {
+    hide_for_engine(c, rows, row, id);
+    rows[row - 1].graphics = None;
+    if !drop_built_on(c, rows, id) {
+        let _ = withdraw(c, rows, id);
+    }
+}
+
+/// Kallet er riktig skrevet, men har ingen løsning nå (`Skjæring(f, g)` uten skjæringspunkter).
+fn no_solution(e: &GeoError) -> bool {
+    matches!(e, GeoError::InvalidDefinition(m) if !m.is("space.commandMismatch"))
+}
+
+/// Er objektet `id` uten verdi fordi `expr` ikke lenger passer til det kallet bygger på?
+fn wrong_kind(c: &Construction, id: ObjectId, expr: &Expr) -> bool {
+    if !c.get(id).is_some_and(|o| matches!(o.value, GeoValue::Undefined)) {
+        return false;
+    }
+    let mut trial = c.clone();
+    let made = trial.delete(id).and_then(|_| trial.input_with(expr.clone(), SLIDERS_ON_ENTER));
+    made.is_err_and(|e| !no_solution(&e))
 }
 
 /// Merk at motoren skjuler objektet til rad `row`, før det skjules. Var det alt skjult (av eleven,
@@ -1150,7 +1258,7 @@ fn show_drawable(
         // Raden mangler noe den bygger på (et navn, et skjæringspunkt): den tegnes når en rad over
         // gir det, som i et nytt dokument (D366). Finnes punktene fra før (to like kall), er det
         // den andre raden som viser dem.
-        if !matches!(e, GeoError::Symbolic(_))
+        if !matches!(e, GeoError::Symbolic(m) if m.is("row.noObject"))
             && !graphics_source_over(above, rows, row, c)
                 .is_ok_and(|e| !c.existing_graph_points(&e).is_empty())
         {
@@ -1179,7 +1287,7 @@ pub(crate) fn show_on_enter(
     let action = || graphics_source_over(above, rows, row, c).is_ok_and(|e| is_action(&e));
     if let Some(old) = before
         && old.object(c).is_none()
-        && !old.hidden_by_engine
+        && !saved.hidden_by_engine
         && !action()
     {
         // Prøv den gamle raden og rull tilbake: kunne den vises, har eleven skjult den.
@@ -1194,7 +1302,12 @@ pub(crate) fn show_on_enter(
             return;
         }
     }
-    show_drawable(c, rows, row, above);
+    if !show_drawable(c, rows, row, above)
+        && rows[row - 1].graphics.is_none()
+        && !may_draw(&rows[row - 1], row, rows, c, above)
+    {
+        rows[row - 1].hidden_by_engine = false;
+    }
 }
 
 // Objekter laget med verktøy i CAS. Raden eier objektet: teksten er definisjonen, og punktene

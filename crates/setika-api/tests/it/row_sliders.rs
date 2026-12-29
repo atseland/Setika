@@ -2299,7 +2299,7 @@ fn a_function_undefined_for_the_slider_values_gives_the_error_below() {
     eval(&mut s, 2, "u(t) := f(1) + t");
     assert_eq!(output(&s, 3), "3");
     assert_eq!(output(&s, 10), "t + a");
-    assert_eq!(output(&s, 11), "1");
+    assert_eq!(output(&s, 11), "u'(t) = 1");
     // Raden slettes: u er et ukjent navn for radene under, ikke den gamle definisjonen.
     set(&mut s, 1, "a", 0.0);
     eval(&mut s, 2, "u(t) := f(1)/f(1) + t");

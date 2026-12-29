@@ -367,6 +367,7 @@ impl Session {
             None => rows.push(saved),
         }
         let stored = self.change_rows(rows, |c, rows| {
+            c.reserve_names(crate::cas::rows::defined_names(rows));
             // Et navn eleven skriver, går foran et automatisk navn (D363), i samme angresteg. Det
             // som er husket om radene over, kjenner det gamle navnet.
             if crate::cas::rows::give_way(c, rows, row, above.as_deref())? {
@@ -430,6 +431,8 @@ impl Session {
             // (`Skjæring(l, y = 1)` når `2x + 3` skrives tilbake til `y = 2x`, review S24 F1).
             if had.is_none() && rows[row - 1].graphics.is_some() {
                 crate::cas::rows::sync(c, rows, row + 1);
+            } else {
+                crate::cas::rows::sync_waiting(c, rows, row + 1);
             }
             // Har eleven skrevet navnet objektet har (`(1, 2)` skrevet om til `A := (1, 2)`), viker
             // det ikke lenger (D363). Bare når teksten er endret: å bytte svarform (`cas_cycle`)

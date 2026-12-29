@@ -180,6 +180,147 @@ const IN_SPACE: &[Case] = &[
     ),
 ];
 
+/// Raden får et annet antall løsninger, som hver er et objekt.
+const SOLUTIONS: &[Case] = &[
+    case(
+        Plane,
+        &["Tangent((0, -1), x^2)", "Stigning(m)"],
+        &[(1, "Tangent((0, -4), x^2)")],
+        &["Avstand((0, 0), l)", "y = 3"],
+    ),
+    // Fra én løsning, eller et annet slags objekt, til to, og tilbake til én.
+    case(
+        Plane,
+        &["Tangent((1, 1), x^2)", "Stigning(l)"],
+        &[(1, "Tangent((0, -4), x^2)")],
+        &["Stigning(m)"],
+    ),
+    case(
+        Plane,
+        &["Tangent((0, -1), x^2)", "Stigning(m)"],
+        &[(1, "Tangent((1, 1), x^2)")],
+        &["Stigning(l)"],
+    ),
+    case(
+        Plane,
+        &["t := Tangent((0, -1), x^2)", "Stigning(t)"],
+        &[(1, "t := y = 3x"), (1, "t := Tangent((0, -4), x^2)")],
+        &["Avstand((0, 0), t)"],
+    ),
+    case(Plane, &["y = 3x"], &[(1, "Tangent((0, -4), x^2)")], &["Stigning(l)"]),
+    case(Plane, &["Tangent((0, -4), x^2)"], &[(1, "y = 3x")], &["Stigning(l)"]),
+    case(
+        Plane,
+        &["c: x^2 + y^2 = 4", "Skjæring(c, y = 2)", "Avstand(A, (0, 0))"],
+        &[(2, "Skjæring(c, y = x)")],
+        &["Avstand(A, B)"],
+    ),
+    case(
+        Plane,
+        &["c: x^2 + y^2 = 4", "Skjæring(c, y = x)", "Avstand(A, B)"],
+        &[(2, "Skjæring(c, y = 2)")],
+        &["Avstand(A, (0, 0))"],
+    ),
+    case(
+        Plane,
+        &["Nullpunkt(x^2 - 4)", "Avstand(A, B)"],
+        &[(1, "Nullpunkt(x^3 - 4x)")],
+        &["Avstand(A, C)"],
+    ),
+    case(
+        Plane,
+        &["Mangekant((0, 0), (4, 0), (0, 3))", "Lengde(b)", "Midtpunkt(b)"],
+        &[(1, "Mangekant((0, 0), (4, 0), (4, 3), (0, 3))")],
+        &["y = 1", "Lengde(c)"],
+    ),
+    case(
+        Plane,
+        &["Mangekant((0, 0), (4, 0), (4, 3), (0, 3))", "Lengde(c)", "Midtpunkt(c)"],
+        &[(1, "Mangekant((0, 0), (4, 0), (1, 3))")],
+        &["y = 1", "Lengde(b)"],
+    ),
+    case(
+        Space,
+        &["(1, 2, 3)", "Avstand((0, 0, 0), A)"],
+        &[(1, "Skjæring(Kule((0, 0, 0), 3), Linje((0, 0, 0), (1, 2, 2)))")],
+        &["Avstand(A, B)", "x + y + z = 1"],
+    ),
+    case(
+        Space,
+        &["Skjæring(Kule((0, 0, 0), 3), Linje((0, 0, 0), (1, 2, 2)))", "Avstand(A, B)"],
+        &[(1, "Skjæring(Kule((0, 0, 0), 6), Linje((0, 0, 0), (1, 2, 2)))")],
+        &["Linje(A, (0, 0, 1))"],
+    ),
+    case(
+        Space,
+        &["Skjæring(Kule((0, 0, 0), 3), Linje((0, 0, 0), (1, 2, 2)))", "Avstand(A, B)"],
+        &[(1, "Skjæring(z = 1, Linje((0, 0, 0), (1, 2, 2)))")],
+        &["Avstand(A, (0, 0, 0))"],
+    ),
+    case(
+        Space,
+        &[
+            "S := Skjæring(Kule((0, 0, 0), 3), Linje((0, 0, 0), (1, 2, 2)))",
+            "Avstand(S, (0, 0, 0))",
+        ],
+        &[
+            (1, "S := (1, 1, 1)"),
+            (1, "S := Skjæring(Kule((0, 0, 0), 6), Linje((0, 0, 0), (1, 2, 2)))"),
+        ],
+        &["Linje(S, (0, 0, 1))"],
+    ),
+];
+
+/// Raden gir et annet slag objekt enn før, eller sitt første, og radene under bygger på det.
+const ANOTHER_KIND: &[Case] = &[
+    // Radene under tegnes etter raden, så de ikke tar navnet dens.
+    case(
+        Plane,
+        &["7", "Skjæring(A, y = 1)", "Areal(A)"],
+        &[(1, "A := Sirkel((0, 0), 2)")],
+        &["Avstand((0, 0), B)"],
+    ),
+    case(
+        Plane,
+        &["A := [1, 2]", "l := Linje(A, (9, 9))"],
+        &[(1, "A := Skjæring(x^2, y = 3)")],
+        &["Avstand((0, 0), A)"],
+    ),
+    case(
+        Plane,
+        &["A: x^2 + y^2 = 4", "Skjæring(A, y = 1)", "Stigning(A)"],
+        &[(1, "A := Avstand((0, 0), (3, 4))")],
+        &["A + 1"],
+    ),
+    // Den andre løsningen får navnet til en ny linje, ikke til et punkt.
+    case(
+        Plane,
+        &["A := Skjæring(x^2, y = 3)", "Stigning(A)"],
+        &[(1, "A := Tangent((0, -4), x^2)")],
+        &["Stigning(l)"],
+    ),
+    case(
+        Space,
+        &["A := Kule((0, 0, 0), 2)", "Skjæring(A, z = 0)", "Volum(A)"],
+        &[(1, "A := 3")],
+        &["A + 1"],
+    ),
+    case(
+        Space,
+        &["A := Kule((0, 0, 0), 2)", "Avstand((0, 0, 0), A)"],
+        &[(1, "A: x = 3")],
+        &["Vinkel(A, z = 0)"],
+    ),
+    // En funksjon av x tegnes ikke i rommet.
+    case(Space, &["(1, 2, 3)", "5"], &[(1, "g(x) := x^2")], &["7"]),
+    case(
+        Space,
+        &["Skjæring(Kule((0, 0, 0), 3), Linje((0, 0, 0), (1, 2, 2)))"],
+        &[(1, "Plan((0, 0, 0), (1, 0, 0), (0, 1, 0))")],
+        &["Radius(Kule((0, 0, 0), 3))"],
+    ),
+];
+
 /// Radene slik eleven ser dem, uten id-ene, som følger når objektet ble laget.
 fn seen(s: &Session) -> (Vec<Value>, Vec<Value>) {
     let objects = s.objects();
@@ -396,4 +537,41 @@ fn a_function_row_rewritten_with_an_unknown_name_is_as_in_a_new_document() {
 #[test]
 fn a_space_row_rewritten_with_an_unknown_name_is_as_in_a_new_document() {
     check_all(IN_SPACE);
+}
+
+#[test]
+fn a_row_rewritten_to_another_number_of_solutions_is_as_in_a_new_document() {
+    check_all(SOLUTIONS);
+}
+
+/// Har eleven skjult figuren til raden, står også de nye løsningene skjult; var bare den ene
+/// skjult, står den skjult (E131).
+#[test]
+fn a_hidden_figure_stays_hidden_when_the_row_gets_more_solutions() {
+    for (surface, first, second) in [
+        (Plane, "Tangent((1, 1), x^2)", "Tangent((0, -4), x^2)"),
+        (Plane, "Skjæring(x^2, y = 0)", "Skjæring(x^2 - 4, y = 0)"),
+        (Plane, "y = 3x", "Tangent((0, -4), x^2)"),
+        (Space, "(1, 2, 3)", "Skjæring(Kule((0, 0, 0), 3), Linje((0, 0, 0), (1, 2, 2)))"),
+    ] {
+        let mut s = fresh(surface, &[first]);
+        let id = s.cas_rows()[0].object.expect(first);
+        s.update_objects(&[id], &ObjectPatch { visible: Some(false), ..ObjectPatch::default() });
+        let _ = s.cas_eval(1, second, CasMode::Exact);
+        let visible: Vec<bool> = s.objects().iter().map(|o| o.visible).collect();
+        assert_eq!(visible, [false, false], "{first} -> {second}");
+        // Øyet viser begge.
+        assert!(matches!(s.cas_show(1, true), CasResult::Ok { .. }), "{second}");
+        assert!(s.objects().iter().all(|o| o.visible), "{second}: øyet");
+        // Skjult med øyet er objektene borte, og raden står skjult når den skrives om.
+        let mut s = fresh(surface, &[first]);
+        let _ = s.cas_show(1, false);
+        let _ = s.cas_eval(1, second, CasMode::Exact);
+        assert!(s.objects().iter().all(|o| !o.visible), "{first} -> {second}: skjult med øyet");
+    }
+}
+
+#[test]
+fn a_row_rewritten_to_another_kind_is_as_in_a_new_document() {
+    check_all(ANOTHER_KIND);
 }
