@@ -9,6 +9,7 @@ use crate::cas::engine::{self};
 use crate::cas::sequences;
 use setika_expr::Message;
 use setika_expr::commands::{self};
+use setika_expr::msg;
 use setika_expr::{Expr, ParseContext, is_builtin_function};
 use setika_geo::Construction;
 use std::collections::{HashMap, HashSet};
@@ -137,12 +138,7 @@ impl Locals {
         let (name, function) = defines(&saved.input, saved.mode, expr)?;
         // `f'` er alltid den deriverte av funksjonen `f` (D335): har en rad over definert `f'`
         // selv, kan ikke `f` bli en funksjon, ellers ville `f'` vært to ting.
-        if function
-            && let Some(taken) = (1..=3).find_map(|n| {
-                let primed = format!("{name}{}", "'".repeat(n));
-                self.defined_at(&primed).map(|at| (primed, at))
-            })
-        {
+        if function && let Some(taken) = self.derivative_defined(name) {
             return Some(taken);
         }
         // `f'(x) := Derivert(f)` (verktøyet Derivert) definerer den deriverte, slik navnet sier.
@@ -153,6 +149,24 @@ impl Locals {
         };
         let sequence = sequences::classify(&saved.input, saved.mode, expr).is_some();
         (!(sequence && self.sequences.contains(name))).then(|| (name.to_owned(), at))
+    }
+
+    /// En rad som selv definerer den deriverte av `name` (`f'(x) := …`), og hvilken derivert.
+    fn derivative_defined(&self, name: &str) -> Option<(String, usize)> {
+        (1..=3).find_map(|n| {
+            let primed = format!("{name}{}", "'".repeat(n));
+            self.defined_at(&primed).map(|at| (primed, at))
+        })
+    }
+
+    /// Feilen en rad får når den definerer `name` og en av radene alt gjør det (R-a), til et
+    /// objekt som skal få navnet i Egenskaper. `self` er det alle radene gir ([`locals_after`]).
+    pub(crate) fn already_defined(&self, name: &str, function: bool) -> Option<Message> {
+        let (name, row) = function
+            .then(|| self.derivative_defined(name))
+            .flatten()
+            .or_else(|| Some((name.to_owned(), self.defined_at(name)?)))?;
+        Some(msg!("cas.alreadyDefined", name = name, row = row))
     }
 
     /// Rad `row` (fra 1) er gjennomgått: navnet den definerer og objektene den eier, er definert
@@ -327,6 +341,11 @@ pub(crate) fn locals_before(rows: &[Row], row: usize, c: &Construction) -> Local
         advance(&mut locals, saved, index + 1, parsed.as_ref().map(|(expr, _)| expr), c);
     }
     locals
+}
+
+/// Det alle radene gir: navnene de definerer, og raden som definerer hvert av dem.
+pub(crate) fn locals_after(rows: &[Row], c: &Construction) -> Locals {
+    locals_before(rows, rows.len() + 1, c)
 }
 
 // Gangene [`locals_before`] tolket radene over, så en test kan se at gliderne ikke tolker radene

@@ -42,7 +42,7 @@ pub(crate) use give_rows::{
     follow_definitions, give_rows, give_rows_above, give_rows_replacing, shown_definitions,
 };
 pub(crate) use groups::{Groups, companions};
-pub(crate) use locals::Locals;
+pub(crate) use locals::{Locals, locals_after};
 pub(crate) use measure::{
     built_on_decimals, decimal_equation, decimal_form, found_numerically, measured,
     plane_exact_value, space_circle_exact,

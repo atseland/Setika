@@ -504,6 +504,7 @@ fn unnamed_input_gets_names() {
 #[test]
 fn editing_keeps_identity() {
     let mut s = Session::new();
+    eval(&mut s, "k = 1");
     let f = ok(&mut s, "x^2");
     ok(&mut s, "g(x) = x");
     let patch =
@@ -512,16 +513,17 @@ fn editing_keeps_identity() {
     let refused = s.update_objects(&[f.id], &patch("m x^3"));
     assert_eq!(undefined_names(&refused), ["m"]);
     assert_eq!(named(&s, "f").text, "f(x) = x^2");
-    // Med glideren `m` på plass går den nye definisjonen gjennom.
-    eval(&mut s, "m = 1");
-    match s.update_objects(&[f.id], &patch("m x^3")) {
-        InputResult::Ok { object } => assert_eq!(object.text, "f(x) = m*x^3"),
+    // Et tall raden ser, går gjennom.
+    match s.update_objects(&[f.id], &patch("k x^3")) {
+        InputResult::Ok { object } => assert_eq!(object.text, "f(x) = k*x^3"),
         other => panic!("{other:?}"),
     }
-    assert_eq!(named(&s, "m").slider.unwrap().value, 1.0);
+    assert_eq!(named(&s, "k").slider.unwrap().value, 1.0);
     let taken = s.update_objects(&[f.id], &patch("g(x) = 1"));
-    assert!(matches!(taken, InputResult::Error { ref error, .. } if error.code == "nameTaken"));
-    assert_eq!(named(&s, "f").text, "f(x) = m*x^3");
+    assert!(
+        matches!(taken, InputResult::Error { ref error, .. } if error.code == "cas.alreadyDefined")
+    );
+    assert_eq!(named(&s, "f").text, "f(x) = k*x^3");
 }
 
 #[test]

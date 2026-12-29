@@ -292,7 +292,9 @@ Orkestratorens valg:
   - R-a: en rad som definerer et navn som alt er definert i en rad over (`:=`, og `f(x) = …` når
     den leses som definisjon; ikke følger som `a(1) := …`), gir feilen «f er alt definert i rad n» (`cas.alreadyDefined`) med
     en knapp som går til rad n. Feilen og `CasRowDto::defined_in` utledes hver gang og lagres ikke;
-    en fil med to definisjoner av samme navn åpnes, og den senere raden viser feilen. Objektet
+    en fil med to definisjoner av samme navn åpnes, og den senere raden viser feilen. Får et objekt
+    nytt navn i Egenskaper, og en annen rad, over eller under, alt definerer det (`w := 5`), avvises
+    navnet med samme feil (`locals.rs::already_defined`). Objektet
     den senere raden viste, går mens raden over definerer navnet; skrives raden over om eller
     slettes, får den senere raden objektet igjen, som om radene var skrevet på nytt. En rad eleven
     har skjult, står skjult. En rad som skrives om uten navnet eleven skrev (`A := (3, 3)` til `1`

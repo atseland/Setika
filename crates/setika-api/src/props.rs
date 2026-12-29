@@ -6,8 +6,8 @@ use setika_expr::Message;
 use setika_expr::msg;
 use setika_expr::to_text;
 use setika_geo::{
-    ColorRule, DEPENDENT, Dash, GeoError, INK, LabelContent, ObjectId, PALETTE, Point2, PointStyle,
-    SliderSpec, Sliders, long_hex,
+    ColorRule, Construction, DEPENDENT, Dash, GeoError, INK, LabelContent, ObjectId, PALETTE,
+    Point2, PointStyle, SliderSpec, Sliders, long_hex,
 };
 
 use crate::errors::geo_error;
@@ -219,15 +219,37 @@ impl Session {
                 }
             }
         }
+        // Et navn en rad alt definerer, er tatt også når raden ikke tegner noe (`w := 5`): navnet får
+        // samme feil som en ny rad med det (R-a).
+        let rows_give = (single && (definition.is_some() || patch.name.is_some())).then(|| {
+            let c = &self.surface.construction;
+            crate::cas::rows::locals_after(&crate::storage::document::rows(c), c)
+        });
+        let taken = |c: &Construction, id: ObjectId, new: &str, function: bool| {
+            let renamed = c.get(id).is_some_and(|o| o.name != new);
+            let message = rows_give.as_ref().filter(|_| renamed)?.already_defined(new, function)?;
+            Some(GeoError::Symbolic(message))
+        };
         let result = self.surface.construction.transaction(|c| {
             for &raw in ids {
                 let id = ObjectId(raw);
                 if let Some(expr) = definition.take() {
+                    if let Expr::Assign { name, params, .. } = &expr
+                        && let Some(error) = taken(c, id, name, params.is_some())
+                    {
+                        return Err(error);
+                    }
                     c.edit_input_with(id, expr.clone(), Sliders::Reject)?;
                     *written = Some((id, expr));
                 }
                 if single && let Some(name) = &patch.name {
-                    let old = c.get(id).map(|o| o.name.clone()).unwrap_or_default();
+                    let (old, function) = c
+                        .get(id)
+                        .map(|o| (o.name.clone(), o.kind == setika_geo::ObjectKind::Function))
+                        .unwrap_or_default();
+                    if let Some(error) = taken(c, id, name, function) {
+                        return Err(error);
+                    }
                     c.rename(id, name)?;
                     // Raden som viser objektet, definerer det nye navnet, og radene som
                     // bruker det, bruker det nye.
