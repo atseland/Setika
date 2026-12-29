@@ -238,6 +238,8 @@ fn only_equations_with_undrawn_solutions_are_flagged() {
         ("abs(y) = y", true),
         // En annen faktor skifter fortegn.
         ("(cos(x - y) - 1)*(x + y) = 0", true),
+        // Begge faktorene skifter fortegn på samme linje, så produktet gjør det ikke.
+        ("ln(x + y)*(x + y - 1) = 0", true),
         ("(x^2 + y^2)*(x - 1) = 0", true),
         // Ingen løsninger.
         ("x^4 + y^4 = -1", false),

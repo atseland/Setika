@@ -423,10 +423,12 @@ fn touches(state: &State, object: &GeoObject, vars: &[&str]) -> bool {
     let Some(f) = object.effective_expr().and_then(difference_of) else { return false };
     let env = GeoEnv::stopping(state);
     let plane = vars.len() == 2;
-    let (all, drawn_apart) = split(state, &f, vars).map_or_else(
-        || (vec![Part { expr: f, guards: Vec::new() }], false),
-        |s| (s.out, s.reduced),
-    );
+    let (mut all, drawn_apart) =
+        split(state, &f, vars).map_or((Vec::new(), false), |s| (s.out, s.reduced));
+    if !drawn_apart {
+        // To faktorer kan skifte fortegn samme sted, så produktet ikke gjør det.
+        all.push(Part { expr: f, guards: Vec::new() });
+    }
     all.iter().any(|part| {
         !(plane && drawn_apart && only_point(&part.expr, &env).is_some())
             && touch(&|p| value(&part.expr, &env, p, vars), vars)
