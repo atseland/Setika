@@ -71,6 +71,12 @@ fn from_rational(r: &BigRational, digits: Option<u8>) -> Result<Expr> {
     Ok(assemble(&mantissa, exponent, negative))
 }
 
+/// `r` avrundet til `digits` gjeldende siffer, for tall flyttallene ikke rommer (`0.5^2000`).
+pub(crate) fn rounded(r: &BigRational, digits: u8) -> Expr {
+    let (mantissa, exponent) = round_to(&r.abs(), digits);
+    assemble(&mantissa, exponent, r.is_negative())
+}
+
 /// Tallet `d₀.d₁d₂…·10^exponent` som brøk.
 fn value_of(digits: &str, exponent: i32) -> BigRational {
     let n: BigInt = digits.parse().unwrap_or_default();
@@ -82,9 +88,8 @@ fn value_of(digits: &str, exponent: i32) -> BigRational {
     }
 }
 
-/// Sifrene (uten etterfølgende nuller) og eksponenten til et tall som har en avsluttet
-/// desimalutvikling.
-fn exact_digits(r: &BigRational) -> Result<(String, i32)> {
+/// Antall desimaler i `r` når desimalutviklingen tar slutt.
+pub(crate) fn places(r: &BigRational) -> Option<u32> {
     let mut denominator = r.denom().clone();
     let (mut twos, mut fives) = (0u32, 0u32);
     let (two, five) = (BigInt::from(2), BigInt::from(5));
@@ -96,10 +101,13 @@ fn exact_digits(r: &BigRational) -> Result<(String, i32)> {
         denominator /= &five;
         fives += 1;
     }
-    if !denominator.is_one() {
-        return invalid(msg!("cas.standardFormDigits"));
-    }
-    let places = twos.max(fives);
+    denominator.is_one().then_some(twos.max(fives))
+}
+
+/// Sifrene (uten etterfølgende nuller) og eksponenten til et tall som har en avsluttet
+/// desimalutvikling.
+fn exact_digits(r: &BigRational) -> Result<(String, i32)> {
+    let Some(places) = places(r) else { return invalid(msg!("cas.standardFormDigits")) };
     let scaled = r * BigInt::from(10).pow(places);
     let text = scaled.to_integer().to_string();
     let exponent = text.len() as i32 - 1 - places as i32;
@@ -131,16 +139,15 @@ fn round_to(r: &BigRational, digits: u8) -> (String, i32) {
 
 /// `e` slik at `10^e ≤ r < 10^(e+1)`, for `r > 0`.
 fn leading_exponent(r: &BigRational) -> i32 {
-    let int_digits = r.to_integer().to_string().len() as i32;
-    if !r.to_integer().is_zero() {
-        return int_digits - 1;
-    }
-    // Under 1: tell hvor mange ganger tallet må ganges med 10.
-    let (mut e, mut x) = (0i32, r.clone());
-    let ten = BigInt::from(10);
-    while x < BigRational::one() {
-        x *= &ten;
+    // Antall biter gir eksponenten på én eller to nær; resten telles.
+    let bits = r.numer().bits() as f64 - r.denom().bits() as f64;
+    let mut e = (bits * std::f64::consts::LOG10_2).floor() as i32;
+    let ten = |e: i32| BigRational::from_integer(BigInt::from(10)).pow(e);
+    while *r < ten(e) {
         e -= 1;
+    }
+    while *r >= ten(e + 1) {
+        e += 1;
     }
     e
 }

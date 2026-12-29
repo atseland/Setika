@@ -303,6 +303,9 @@ fn round_numbers(expr: &mut Expr) {
         {
             *expr = standard;
         }
+        // `Standardform(123456)` er eksakt `1.23456*10^5` ([`keep_mantissas`]).
+        Expr::Binary { op: BinaryOp::Mul, rhs, .. }
+            if !MANTISSA_DIGITS.get() && ten_power(rhs).is_some() => {}
         Expr::Number(Number::Decimal { value, .. })
             if let Some(digits) = power_digits(*value)
                 && let Some(standard) = setika_cas::standard_form(*value, digits) =>
@@ -323,22 +326,12 @@ fn round_numbers(expr: &mut Expr) {
                 *expr = parsed;
             }
         }
-        Expr::Unary { expr, .. } => round_numbers(expr),
-        Expr::Binary { lhs, rhs, .. }
-        | Expr::Equation { lhs, rhs }
-        | Expr::Relation { lhs, rhs, .. } => {
-            round_numbers(lhs);
-            round_numbers(rhs);
-        }
-        Expr::Call { args: items, .. } | Expr::List(items) | Expr::Tuple(items) => {
-            items.iter_mut().for_each(round_numbers);
-        }
         Expr::Assign { pieces, .. } => {
             for piece in pieces {
                 round_numbers(&mut piece.value);
             }
         }
-        _ => {}
+        other => other.children_mut().into_iter().for_each(round_numbers),
     }
 }
 

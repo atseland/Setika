@@ -1,6 +1,8 @@
 //! Visning av tall: avrunding til gjeldende siffer, desimaluttrykk, standardform og
 //! `decimalize`. Regner ikke selv; verdi og pålitelighet kommer fra [`crate::numeric`].
 
+use num_rational::BigRational;
+use num_traits::Zero;
 use setika_expr::msg;
 use setika_expr::{BinaryOp, EmptyEnv, Expr, Number, eval_f64};
 
@@ -86,11 +88,15 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
         if lost_period(&node) {
             return unsupported(msg!("cas.trigTooLarge"));
         }
+        // Utenfor flyttallene (`0.5^2000`, `2^2000`), og under det minste normale av dem, der det
+        // nesten ikke er sifre igjen (`e^(-745)`), skrives verdien på standardform når den kan
+        // regnes med høy presisjon.
+        let beyond = || match precise::evaluate(&node).filter(|r| !r.is_zero()) {
+            Some(r) => Ok(crate::scientific::rounded(&r, digits)),
+            None => unsupported(msg!("cas.decimalOutOfRange")),
+        };
         return match reliable(&node) {
-            // Under det minste normale flyttallet (`exp(-745)`) er det nesten ingen sifre igjen.
-            Value::Good(w) if w != 0.0 && w.abs() < f64::MIN_POSITIVE => {
-                unsupported(msg!("cas.decimalOutOfRange"))
-            }
+            Value::Good(w) if w != 0.0 && w.abs() < f64::MIN_POSITIVE => beyond(),
             Value::Good(w) if w.is_finite() && w != 0.0 => match more_precise(&node, digits) {
                 Some(better) => decimal_expr(better, digits),
                 None => decimal_expr(w, trusted_digits(&node, digits)?),
@@ -102,7 +108,7 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
             // 0 i flyttall som ikke kan vises å være 0 (`acos(cos(10^-8))`): sifrene er borte,
             // tallet er ikke for stort (runde 2: L2-C-9).
             Value::Cancelled(_) | Value::Good(0.0) => unsupported(msg!("cas.unreliableDecimal")),
-            _ => unsupported(msg!("cas.decimalOutOfRange")),
+            _ => beyond(),
         };
     }
     if let Some(sum) = joined_constants(expr, digits, |_| true) {
@@ -111,10 +117,14 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
     let go = |e: &Expr| approximate(e, digits);
     Ok(match expr {
         // Heltallseksponenter beholdes eksakte: x^2, ikke x^2.0.
-        Expr::Binary { op: op @ BinaryOp::Pow, lhs, rhs }
-            if matches!(&**rhs, Expr::Number(Number::Integer(_))) =>
-        {
+        Expr::Binary { op: op @ BinaryOp::Pow, lhs, rhs } if keeps_exponent(rhs) => {
             Expr::binary(*op, go(lhs)?, (**rhs).clone())
+        }
+        // `e^(x/3)` er `e^(0.333x)`, ikke `2.718^(0.333x)`, som i [`decimalize`].
+        Expr::Binary { op: op @ BinaryOp::Pow, lhs, rhs }
+            if matches!(**lhs, Expr::Constant(setika_expr::Constant::E)) =>
+        {
+            Expr::binary(*op, (**lhs).clone(), go(rhs)?)
         }
         // En ukjent alene på venstresiden blir stående.
         Expr::Equation { lhs, rhs } if matches!(**lhs, Expr::Symbol(_)) => {
@@ -323,16 +333,22 @@ fn is_power_of_ten(expr: &Expr) -> bool {
         && keeps_exponent(rhs)
 }
 
-/// Heltall og røtter (`1/n`) som eksponent skrives ikke som desimaltall. Andre brøker er
-/// eksponenter som `-2t/5` i `e^(-2t/5)`, og blir desimaltall.
+/// Heltall og røtter (`1/n`) som eksponent skrives ikke som desimaltall, heller ikke en brøk uten
+/// endelig desimalform (`x^(4/3)`, forslag): `x^1.333` er en annen funksjon. Andre brøker
+/// (`x^(3/2)`) blir desimaltall.
 fn keeps_exponent(rhs: &Expr) -> bool {
     match rhs {
         Expr::Number(Number::Integer(_)) => true,
         Expr::Unary { expr, .. } => keeps_exponent(expr),
-        Expr::Binary { op: BinaryOp::Div, lhs, rhs } => {
-            matches!(&**lhs, Expr::Number(Number::Integer(n)) if n == "1")
-                && matches!(&**rhs, Expr::Number(Number::Integer(_)))
-        }
+        Expr::Binary { op: BinaryOp::Div, lhs, rhs } => match (&**lhs, &**rhs) {
+            (Expr::Number(p @ Number::Integer(one)), Expr::Number(q @ Number::Integer(_))) => {
+                let endless = |(p, q): (BigRational, BigRational)| {
+                    !q.is_zero() && crate::scientific::places(&(p / q)).is_none()
+                };
+                one == "1" || p.to_rational().zip(q.to_rational()).is_some_and(endless)
+            }
+            _ => false,
+        },
         _ => false,
     }
 }
