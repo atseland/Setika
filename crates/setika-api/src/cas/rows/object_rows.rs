@@ -12,6 +12,7 @@ use setika_expr::msg;
 use setika_expr::{Expr, ParseContext, parse_with};
 use setika_expr::{to_latex, to_text};
 use setika_geo::Sliders;
+use setika_geo::spreadsheet::Relocation;
 use setika_geo::{Construction, Definition as Built, GeoError, ObjectId, ObjectKind};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -135,23 +136,12 @@ pub(crate) fn rename_rows(c: &Construction, rows: &mut [Row], id: ObjectId, old:
     // Radene leses som CAS-raden leser dem, med `$n` (M8). Det gamle navnet er av samme slag som
     // objektet, så `f(3)` og `P(0.5)` på en kurve er kall og `x(A)` en koordinat (G4).
     let read = |text: &str| -> Option<Expr> {
-        let (source, refs) = placeholders(text);
         let mut ctx: ParseContext = c.parse_context();
         setika_geo::register(&mut ctx, old, kind);
-        for n in refs {
-            ctx.define_variable(format!("{PLACEHOLDER}_{n}"));
-        }
+        let source = with_placeholders(text, &mut ctx);
         parse_with(&source, &ctx).ok()
     };
     let count = rows.len();
-    let write = |expr: &Expr| -> String {
-        let mut text = to_text(expr);
-        // Høyeste nummer først, så `Zref_1` ikke treffer begynnelsen av `Zref_12`.
-        for n in (1..=count).rev() {
-            text = text.replace(&format!("{PLACEHOLDER}_{n}"), &format!("${n}"));
-        }
-        text
-    };
     for row in rows.iter_mut() {
         let Some(expr) = read(&row.input) else { continue };
         let owner = row.graphics == Some(id);
@@ -189,11 +179,54 @@ pub(crate) fn rename_rows(c: &Construction, rows: &mut [Row], id: ObjectId, old:
         } else if let Some(text) = owner.then(|| rename_shown(&expr, old, &new)).flatten() {
             text
         } else {
-            write(&renamed)
+            write_text(&renamed, count)
         };
         changed = true;
     }
     changed
+}
+
+/// Teksten med plassholdere for `$n`, som navn i `ctx`.
+fn with_placeholders(text: &str, ctx: &mut ParseContext) -> String {
+    let (source, refs) = placeholders(text);
+    for n in refs {
+        ctx.define_variable(format!("{PLACEHOLDER}_{n}"));
+    }
+    source
+}
+
+/// Uttrykket som radtekst, med `$n` for plassholderne ([`with_placeholders`]). `count` er antallet
+/// rader.
+fn write_text(expr: &Expr, count: usize) -> String {
+    let mut text = to_text(expr);
+    // Høyeste nummer først, så `Zref_1` ikke treffer begynnelsen av `Zref_12`.
+    for n in (1..=count).rev() {
+        text = text.replace(&format!("{PLACEHOLDER}_{n}"), &format!("${n}"));
+    }
+    text
+}
+
+/// Etter at celler i regnearket er flyttet: radene som viser til dem, viser til den nye plassen,
+/// så teksten sier det raden regner med. Et navn en rad definerer (`B2 := 3`), er ikke cellen.
+/// Teksten eleven skrev, beholdes når det holder å bytte adressene.
+pub(crate) fn relocate_rows(c: &Construction, rows: &mut [Row], to: Relocation) {
+    let defined = defined_names(rows);
+    let count = rows.len();
+    let figure = std::sync::Arc::new(c.parse_context());
+    for row in rows.iter_mut() {
+        let read = |text: &str| {
+            let mut ctx = ParseContext::over(figure.clone());
+            let source = with_placeholders(text, &mut ctx);
+            c.parse_over(&std::sync::Arc::new(ctx), &source).ok()
+        };
+        let Some(expr) = read(&row.input) else { continue };
+        let Some((moved, names)) = c.relocated(&expr, to, &defined) else { continue };
+        let words = crate::commands_help::rename_words(&row.input, &names);
+        row.input = match read(&words) {
+            Some(read) if read == moved => words,
+            _ => write_text(&moved, count),
+        };
+    }
 }
 
 /// Navnet rad `row` (fra 1) definerer, lest slik raden selv leses (`parse_row`, `locals::defines`):

@@ -19,7 +19,7 @@ use setika_num::{
 };
 
 use crate::Session;
-use crate::format::field_value;
+use crate::cas::rows::field_number;
 use crate::probability::{
     Chart, FieldError, Region, box_text, chart, field_error, model, probability_exact,
     probability_text, significant, unread, value_text,
@@ -175,7 +175,7 @@ impl Form<'_> {
 
     fn number(&self, key: &str, label: impl Into<Param>) -> Read<f64> {
         let label = label.into();
-        field_value(self.c, self.text(key)).filter(|v| v.is_finite()).ok_or_else(|| {
+        field_number(self.c, self.text(key)).filter(|v| v.is_finite()).ok_or_else(|| {
             unread(self.c, key, self.text(key), msg!("prob.numberFor", label = label.clone()))
         })
     }
@@ -206,7 +206,7 @@ impl Form<'_> {
             }
             for token in items(word) {
                 let value =
-                    field_value(self.c, token).filter(|v| v.is_finite()).ok_or_else(|| {
+                    field_number(self.c, token).filter(|v| v.is_finite()).ok_or_else(|| {
                         let message = msg!("prob.notNumber", token = token);
                         field_error(key, message)
                     })?;
@@ -508,7 +508,7 @@ impl Level {
 
 fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
     let form = Form { c, settings };
-    let alpha = field_value(c, &settings.alpha)
+    let alpha = field_number(c, &settings.alpha)
         .filter(|a| *a > 0.0 && *a < 1.0)
         .ok_or_else(|| unread(c, "alpha", &settings.alpha, msg!("prob.alpha")))?;
     let level = Level { alpha };

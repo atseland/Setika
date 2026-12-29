@@ -12,7 +12,9 @@ use crate::error::CellError;
 use crate::format::{CellFormat, exchange_number, format_number};
 use crate::formula::{Formula, compile, explain_missing_function};
 use crate::functions::Scope;
+use crate::number::{WrittenNumber, parse_number, parse_percent};
 use crate::refs::{CellRange, CellRef, MAX_ROWS};
+use crate::scan::with_upper_references;
 
 /// Den utregnede verdien i en celle.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -51,36 +53,6 @@ pub(crate) struct Cell {
     pub format: CellFormat,
     pub content: Content,
     pub value: Value,
-}
-
-/// Les et tall skrevet med desimalpunktum. `nan` og `inf` er ikke tall.
-pub fn parse_number(s: &str) -> Option<f64> {
-    let s = s.trim().replace('−', "-");
-    let allowed = |c: char| c.is_ascii_digit() || matches!(c, '.' | '+' | '-' | 'e' | 'E');
-    if !s.chars().all(allowed) || !s.chars().any(|c| c.is_ascii_digit()) {
-        return None;
-    }
-    s.parse::<f64>().ok().filter(|v| v.is_finite())
-}
-
-/// Tallet skrevet med punktum, når teksten er ett tall med komma som desimaltegn. Slik tekst leses
-/// ikke som et tall.
-/// Et prosenttegn til slutt er med: `25,5%` blir `25.5%` (E44 (4)).
-pub fn comma_number(s: &str) -> Option<String> {
-    let s = s.trim();
-    if s.matches(',').count() != 1 || s.contains('.') {
-        return None;
-    }
-    let corrected = s.replace(',', ".");
-    parse_percent(&corrected).map(|_| corrected)
-}
-
-/// Et tall som kan ha prosenttegn til slutt: `50%` er 0.5.
-pub fn parse_percent(s: &str) -> Option<f64> {
-    match s.trim_end().strip_suffix('%') {
-        Some(number) => parse_number(number).map(|v| v / 100.),
-        None => parse_number(s),
-    }
 }
 
 /// Et regneark. Hver endring regner om cellene som berøres og returnerer dem.
@@ -190,14 +162,11 @@ impl Sheet {
         self.cells.get(&c).map_or("", |cell| &*cell.input)
     }
 
-    /// Inndataene med åpne ender skrevet ut (`C2:C` blir `C2:C$9999`), for program som bare kjenner
-    /// områder med to celler, som Excel.
-    pub fn input_with_closed_ranges(&self, c: CellRef) -> String {
-        match self.cells.get(&c).map(|cell| &cell.content) {
-            Some(Content::Formula(f)) if crate::scan::has_open_end(&f.pieces) => {
-                format!("={}", crate::scan::source(&crate::scan::closed(&f.pieces)))
-            }
-            _ => self.input(c).to_owned(),
+    /// Formelen i cellen, når den har en.
+    pub(crate) fn formula(&self, c: CellRef) -> Option<&Formula> {
+        match &self.cells.get(&c)?.content {
+            Content::Formula(formula) => Some(formula),
+            _ => None,
         }
     }
 
@@ -259,9 +228,10 @@ impl Sheet {
     }
 
     /// Verdien som tekst til utklippstavlen: kan limes inn og leses igjen, uavhengig av avrundingen i
-    /// dokumentet.
+    /// dokumentet. En prosentcelle gir tallet, med de samme sifrene som i prosenten (`26%` er 0.26).
     pub fn exchange_text(&self, c: CellRef) -> String {
-        self.text_of(c, exchange_number)
+        let extra = if self.format(c).percent { 2 } else { 0 };
+        self.text_of(c, |v, decimals| exchange_number(v, decimals.map(|d| d.saturating_add(extra))))
     }
 
     fn text_of(&self, c: CellRef, number: impl Fn(f64, Option<u8>) -> String) -> String {
@@ -291,15 +261,29 @@ impl Sheet {
         self.set_many([(c, input)], external)
     }
 
-    /// Sett mange celler med én felles omregning.
+    /// Sett mange celler slik de er skrevet eller limt inn, med én felles omregning. Tall med
+    /// mellomrom, prosenter og celler med små bokstaver gjøres om til formen arket lagrer.
     pub fn set_many<S: AsRef<str>>(
         &mut self,
         inputs: impl IntoIterator<Item = (CellRef, S)>,
         external: &dyn Env,
     ) -> Vec<CellRef> {
         let mut changed = Vec::new();
-        for (c, input) in inputs {
-            let input = input.as_ref();
+        for (c, typed) in inputs {
+            let input = typed.as_ref();
+            // `1 234` lagres som `1234`, så alt som leser råteksten, leser det samme tallet.
+            let plain = match WrittenNumber::read(input) {
+                Some(WrittenNumber::Plain(number)) if parse_percent(input).is_none() => {
+                    Some(number)
+                }
+                _ => None,
+            };
+            let formula = input.trim_start().strip_prefix('=');
+            let upper = formula
+                .and_then(|body| with_upper_references(body, &self.context))
+                .map(|body| format!("={body}"));
+            let input = plain.or(upper);
+            let input = input.as_deref().unwrap_or(typed.as_ref());
             if self.format(c).percent && parse_number(input).is_some_and(|n| n.abs() >= 1.) {
                 self.store(c, &format!("{}%", input.trim_end()));
             } else {
@@ -314,6 +298,20 @@ impl Sheet {
             changed.push(c);
         }
         self.recalculate_from(changed, external)
+    }
+
+    /// Legg inn råtekst fra et lagret ark, uendret.
+    pub fn restore<S: AsRef<str>>(
+        &mut self,
+        inputs: impl IntoIterator<Item = (CellRef, S)>,
+        external: &dyn Env,
+    ) {
+        let mut changed = Vec::new();
+        for (c, input) in inputs {
+            self.store(c, input.as_ref());
+            changed.push(c);
+        }
+        self.recalculate_from(changed, external);
     }
 
     /// Tøm innholdet i et område.

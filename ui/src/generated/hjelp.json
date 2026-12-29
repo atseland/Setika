@@ -14276,7 +14276,8 @@
         "RegLin"
       ],
       "errors": [
-        "cellRange"
+        "cellRange",
+        "cas.cellNotNumber"
       ],
       "file": "celleomrade-i-cas.md",
       "id": "celleomrade-i-cas",
@@ -15724,6 +15725,47 @@
         [
           {
             "flipped": null,
+            "input": "f(x) := 2x + 1",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = 2 x + 1",
+                  "sign": "→",
+                  "text": "f(x) = 2*x + 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f^2(3)",
+            "shown": {
+              "answer": [],
+              "error": "En potens av f(…) står etter parentesen. Mente du f(3)^2?",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f(3)^2",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "49",
+                  "sign": "=",
+                  "text": "49"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
             "input": "Utvid(ab)",
             "shown": {
               "answer": [],
@@ -15748,7 +15790,8 @@
       "errors": [
         "parse.notAFunction",
         "parse.spacedProduct",
-        "parse.product"
+        "parse.product",
+        "parse.functionPower"
       ],
       "file": "gangetegn.md",
       "id": "gangetegn",
@@ -15957,6 +16000,21 @@
               "error": null,
               "note": null
             }
+          },
+          {
+            "flipped": null,
+            "input": "Antall(verdier, frekvenser)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "20",
+                  "sign": "=",
+                  "text": "20"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
           }
         ]
       ],
@@ -15968,7 +16026,8 @@
         "Kvartil1",
         "Kvartil3",
         "Typetall",
-        "Variasjonsbredde"
+        "Variasjonsbredde",
+        "Antall"
       ],
       "errors": [],
       "file": "gjennomsnitt-median-standardavvik.md",

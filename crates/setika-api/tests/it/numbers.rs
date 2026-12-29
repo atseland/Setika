@@ -179,7 +179,7 @@ fn spreadsheet_cells_do_not_read_a_comma_as_decimal_separator() {
 
     // Innliming beholder feltene som tekst og sier fra.
     let pasted = rpc(&mut h, "sheet_paste", json!({ "cell": "A3", "text": "1,5\t2\n3,25\t4" }));
-    assert_eq!(pasted["error"]["code"], "decimalCommaCells", "{pasted}");
+    assert_eq!(pasted["error"]["code"], "sheet.numbersAsText", "{pasted}");
     assert_eq!(pasted["error"]["params"]["count"], "2", "{pasted}");
     assert_eq!(rpc(&mut h, "sheet_cell", json!({ "cell": "A3" }))["kind"], "text");
     assert_eq!(rpc(&mut h, "sheet_cell", json!({ "cell": "B3" }))["kind"], "number");

@@ -413,7 +413,7 @@ pub(super) fn exact_eccentricity(
 /// Målet i en figurrad (`Omkrets(Sirkel((0, 0), 1/2))`, `Volum(Kule((0, 0, 0), 2))`) eksakt,
 /// regnet av motoren som for et objekt med navn (#106). Svaret gjelder bare når det er eksakt og
 /// stemmer med tallet `figure` figuren målte.
-pub(super) fn exact_measure(
+pub(crate) fn exact_measure(
     c: &Construction,
     call: &Expr,
     figure: f64,

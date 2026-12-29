@@ -13,18 +13,14 @@ pub use history::{CalcEntry, CalcRun};
 use setika_doc::Language;
 use setika_expr::Message;
 use setika_expr::msg;
-use setika_expr::{
-    EmptyEnv, Expr, ParseError, eval_f64, language_scope, parse_with, to_latex, to_text,
-};
-use setika_geo::angles;
-
-use setika_geo::Construction;
+use setika_expr::{Expr, ParseError, language_scope, parse_with, to_latex, to_text};
+use setika_geo::{Construction, angles};
 
 use crate::cas::degree_answer;
-use crate::cas::engine::{self, Definition, Definitions, shown};
-use crate::format::{Value, rounded_expr};
+use crate::cas::engine::{Definition, Definitions, shown};
+use crate::cas::rows::{Alone, Question, alone};
 use crate::result;
-use crate::{CalcDto, CalcResult, CalcTranslation, CasMode, Session, ValueDto};
+use crate::{CalcDto, CalcResult, CalcReuse, CalcTranslation, Session};
 
 /// Flest tidligere svar som kan refereres.
 const MAX_ANSWERS: usize = 100;
@@ -32,77 +28,35 @@ const MAX_ANSWERS: usize = 100;
 /// Navnet på det siste svaret; `ans1`, `ans2` … er svarene i rekkefølge.
 const ANSWER: &str = "ans";
 
-/// Desimalverdien av et svar: ett tall, eller et uttrykk som skrives som det eksakte svaret.
-enum Decimal {
-    Number(f64),
-    Written(Expr),
-}
-
-/// Svaret med linjene det vises med, på språket som gjelder; `read` er det eksakte svaret slik
-/// det leses.
-fn written(input: &Expr, read: &Expr, decimal: &Decimal) -> CalcDto {
-    let input_latex = to_latex(input);
-    let exact = shown(read);
-    let decimal: ValueDto = match decimal {
-        Decimal::Number(v) => Value::Number(*v).dto(),
-        Decimal::Written(e) => shown(e),
-    };
-    let statement = result::is_statement(read);
-    let decimal_result = vec![result::decimal(Some(&exact), decimal.clone(), statement)];
+/// Svaret skrevet på språket som gjelder. `note` er en kode med verdier, og oversettes av
+/// grensesnittet.
+fn written(input: &Expr, answer: Alone) -> CalcDto {
+    let mut decimal_result = answer.decimal.unwrap_or_else(|| answer.lines.clone());
     // Et langt eksakt svar vises som desimaltall, som i en CAS-rad (D81). `ans` er fortsatt eksakt.
-    let lines = match result::long(read) {
-        true => decimal_result.clone(),
-        false => {
-            result::exact(result::sign_of(read), exact.clone(), read, || Some(decimal.clone()))
-        }
-    };
-    let (note, translations) = (None, Vec::new());
-    // En vinkel merket med gradtegn brukes videre som `30°` (E146).
-    let reuse = to_text(&degree_answer::written(read));
+    let mut result = if answer.long { decimal_result.clone() } else { answer.lines };
+    // D374: et avrundet navn med en verdi har `≈` i selve svaret.
+    for line in result.iter_mut().chain(&mut decimal_result) {
+        result::approximate_in_answer(line);
+    }
+    let decimal = decimal_result.first().map_or_else(|| answer.shown.clone(), |l| l.value.clone());
     CalcDto {
-        input_latex,
-        exact,
+        input_latex: to_latex(input),
+        exact: answer.shown,
         decimal,
-        reuse,
-        result: lines,
+        // En vinkel merket med gradtegn brukes videre som `30°` (E146).
+        reuse: CalcReuse {
+            text: to_text(&degree_answer::written(&answer.read)),
+            approximate: answer.approximate,
+        },
+        result,
         decimal_result,
+        boolean: answer.boolean,
         decimal_suggestion: None,
         pair_decimal: None,
         scientific_note: None,
-        note,
-        translations,
+        note: answer.note.map(Into::into),
+        translations: Vec::new(),
     }
-}
-
-/// Svaret på språket `chosen`, med oversettelsene der ordlyden er en annen. `note` er en kode
-/// med verdier, og oversettes av grensesnittet.
-fn answered(
-    chosen: Language,
-    input: &Expr,
-    read: &Expr,
-    decimal: &Decimal,
-    note: Option<Message>,
-) -> CalcResult {
-    let mut answer = written(input, read, decimal);
-    answer.note = note.map(Into::into);
-    for language in Language::ALL.into_iter().filter(|l| *l != chosen) {
-        let _words = language_scope(language.code());
-        let other = written(input, read, decimal);
-        let differs = other.input_latex != answer.input_latex
-            || other.result != answer.result
-            || other.decimal_result != answer.decimal_result;
-        if differs {
-            answer.translations.push(CalcTranslation {
-                language,
-                input_latex: other.input_latex,
-                exact: other.exact,
-                decimal: other.decimal,
-                result: other.result,
-                decimal_result: other.decimal_result,
-            });
-        }
-    }
-    CalcResult::Ok { answer: Box::new(answer) }
 }
 
 /// `ans` eller `ans3`, også med store bokstaver (`Ans`, `ANS`, L4-C-9): det som står etter
@@ -131,6 +85,14 @@ fn unrendered(expr: &Expr, shown: &str) -> bool {
         || expr.children().into_iter().any(|part| unrendered(part, shown))
 }
 
+/// `f` når `f'(2)` står uregnet i svaret: derivertnavnet leses også når `f` er ukjent.
+fn derivative(expr: &Expr) -> Option<&str> {
+    match expr {
+        Expr::Call { name, .. } if name.ends_with('\'') => Some(name.trim_end_matches('\'')),
+        other => other.children().into_iter().find_map(derivative),
+    }
+}
+
 fn failure(e: Message, text: &str) -> CalcResult {
     let error = crate::errors::explained(e, text).into();
     CalcResult::Error { error, start: 0, end: text.encode_utf16().count() }
@@ -139,7 +101,7 @@ fn failure(e: Message, text: &str) -> CalcResult {
 impl Session {
     /// Regn ut uten å lagre noe. `answers` er de tidligere svarene ([`CalcDto::reuse`]), eldste
     /// først.
-    pub fn calculate(&self, text: &str, answers: &[String]) -> CalcResult {
+    pub fn calculate(&self, text: &str, answers: &[CalcReuse]) -> CalcResult {
         let _format = self.format_scope();
         let degrees = self.construction().degrees();
         // Et tomt dokument med dokumentets vinkelenhet: Kalkulatoren ser ikke figurens objekter.
@@ -184,11 +146,23 @@ impl Session {
                 };
             }
         };
-        let mut definitions = Definitions::new();
         let used = expr.free_symbols();
+        // `f^2(3)` med en funksjon `f` i dokumentet leses her som et tall ganget med 3.
+        if used.iter().any(|name| self.construction().name_taken(name))
+            && let Err(e) = parse_with(text, &self.construction().parse_context())
+            && matches!(
+                &*e.message.code,
+                "parse.functionPower" | "parse.inverseNotation" | "parse.inverseCall"
+            )
+            && let Some(name) = e.message.text_param("name")
+        {
+            return failure(msg!("calc.documentName", name = name.to_owned()), text);
+        }
+        let mut definitions = Definitions::new();
         // Det første brukte svaret som har et vilkår.
         let mut limited = None;
         let mut previous = Vec::new();
+        let mut inexact = Vec::new();
         for name in used.iter().filter(|n| names_answer(n)) {
             let answer = match answer_number(name) {
                 Some("") => answers.last(),
@@ -202,7 +176,7 @@ impl Session {
                 };
                 return failure(message, text);
             };
-            let value = match c.parse_stored(answer) {
+            let value = match c.parse_stored(&answer.text) {
                 Ok(value) => value,
                 Err(e) => {
                     return failure(
@@ -216,6 +190,9 @@ impl Session {
             }
             // Svaret står slik det ble lest, så det regnes om som annen inntasting.
             previous.push((name.clone(), value.clone()));
+            if answer.approximate {
+                inexact.push(name.clone());
+            }
             definitions.insert(name.clone(), Definition::plain(None, radians(value)));
         }
         // Alene gjentas svaret; regnet videre med kan et vilkår stoppe utregningen.
@@ -225,123 +202,65 @@ impl Session {
             }
             _ => reason,
         };
-        let input = expr.clone();
-        let asked = radians(expr.clone());
-        let cas = self.cas();
-        // Fordelinger kjenner den symbolske motoren ikke.
-        let mut used = Vec::new();
-        // Fordelingene regnes utenom motoren: ingen merker fra et tidligere spørsmål.
-        setika_cas::clear_approximation();
-        let exact = match crate::probability::cas_value(CasMode::Exact, &asked, c) {
-            Some(Ok(value)) => value,
-            Some(Err(message)) => return failure(refusal(message), text),
-            None => {
-                let (answer, names) = cas.evaluate_tracked(CasMode::Exact, &asked, &definitions);
-                used = names;
-                // Fordelingene motoren lot stå (`Sum(Binomisk(…, k, …), k, 0, 3)`), regnet ut
-                // som i CAS-radene (E37 (5)).
-                let answer = answer
-                    .and_then(|a| crate::probability::computed_in_answer(&a, c).unwrap_or(Ok(a)));
-                match answer {
-                    Ok(result) => result,
-                    Err(message) => {
-                        return failure(refusal(message), text);
-                    }
-                }
-            }
-        };
-        // Merknaden om hvor sikkert svaret er, også under et eksakt svar, som på CAS-raden (E97).
-        let approximated = setika_cas::was_approximated();
-        let fallback = crate::solve_note::caveat(
-            crate::solve_note::operation(&asked),
-            setika_cas::caveat(),
-            approximated,
-        );
-        let question = engine::with_functions(&asked, &definitions);
-        let read = angles::read_back(degrees, &question, &exact);
         // E146: en vinkel i Grader overalt står med gradtegn, også når den kom fra et svar.
         let angle = degrees
-            && degree_answer::is_angle(&input, &|name| {
+            && degree_answer::is_angle(&expr, &|name| {
                 let (_, value) = previous.iter().find(|(n, _)| n == name)?;
                 Some(degree_answer::is_angle(value, &|_| None))
             });
-        let read = if angle { degree_answer::marked(read) } else { read };
+        let asked = radians(expr.clone());
+        let question = Question { text, written: &expr, asked: &asked, angle };
+        let inexact = |name: &str| inexact.iter().any(|n| n == name);
+        let answered = || alone(&question, c, self.cas(), &definitions, &inexact);
+        let answer = match answered() {
+            Ok(answer) => answer,
+            Err(message) => return failure(refusal(message), text),
+        };
+        let read = answer.read.clone();
+        if let Some(name) = derivative(&read).filter(|n| self.construction().name_taken(n)) {
+            return failure(msg!("calc.documentName", name = name.to_owned()), text);
+        }
         if limited.is_some() && unrendered(&read, &setika_cas::display_text(&read)) {
             return failure(refusal(msg!("calc.conditionPlace")), text);
         }
-        // Desimaltallene regnes av svaret på radianform.
-        let number = eval_f64(&exact, &EmptyEnv).ok().filter(|v| v.is_finite());
-        // Vinkelsvar på likninger har gradtegn.
-        let solutions = setika_cas::degree_decimal(&read, engine::DIGITS).and_then(Result::ok);
-        let decimal = match (number, solutions) {
-            // Et tall merket som vinkel står med gradtegn også som desimaltall.
-            (_, Some(solutions)) => Decimal::Written(rounded_expr(&solutions)),
-            (Some(v), None) => Decimal::Number(v),
-            (None, None) => match cas.evaluate(CasMode::Numeric, &exact, &Default::default()) {
-                Ok(result) => {
-                    Decimal::Written(rounded_expr(&angles::read_back(degrees, &question, &result)))
-                }
-                Err(message) => {
-                    return failure(refusal(message), text);
-                }
-            },
-        };
-        let note = crate::solve_note::empty_solution(&asked, &exact, |complex| {
-            cas.evaluate(CasMode::Exact, &complex, &definitions).ok()
-        });
-        let approximate = approximated && fallback.is_some();
-        let mut result = answered(self.language, &input, &read, &decimal, fallback.or(note));
-        if let CalcResult::Ok { answer } = &mut result {
-            if setika_cas::has_decimal(&expr)
-                || used.iter().any(|n| {
-                    definitions
-                        .get(n)
-                        .is_some_and(|d| d.pieces.iter().any(|p| setika_cas::has_decimal(&p.value)))
-                })
+        let mut answer = written(&expr, answer);
+        // Svaret på de andre språkene, der ordlyden er en annen. Motoren husker svaret.
+        let words = || (to_latex(&expr), shown(&read));
+        let own = words();
+        for language in Language::ALL.into_iter().filter(|l| *l != self.language) {
+            let _words = language_scope(language.code());
+            if words() != own
+                && let Ok(other) = answered()
             {
-                answer.result.clone_from(&answer.decimal_result);
-                for other in &mut answer.translations {
-                    other.result.clone_from(&other.decimal_result);
-                }
-            }
-            if approximate {
-                for line in answer.result.iter_mut().chain(&mut answer.decimal_result) {
-                    line.sign = crate::ResultSign::Approx;
-                }
-                for other in &mut answer.translations {
-                    for line in other.result.iter_mut().chain(&mut other.decimal_result) {
-                        line.sign = crate::ResultSign::Approx;
-                    }
-                }
-            }
-            // D374: et avrundet navn med en verdi har `≈` i selve svaret.
-            for line in answer.result.iter_mut().chain(&mut answer.decimal_result).chain(
-                answer
-                    .translations
-                    .iter_mut()
-                    .flat_map(|o| o.result.iter_mut().chain(o.decimal_result.iter_mut())),
-            ) {
-                result::approximate_in_answer(line);
-            }
-            answer.scientific_note = crate::format::scientific_note(text);
-            answer.decimal_suggestion =
-                setika_expr::decimal_suggestion(text).and_then(|(fixed, pair)| {
-                    answer.pair_decimal = pair;
-                    if previous.is_empty() {
-                        return Some(fixed);
-                    }
-                    // Forslaget kan godtas lenge etter at ans og radnumrene har endret seg.
-                    fn freeze(e: &Expr, previous: &[(String, Expr)]) -> Expr {
-                        if let Expr::Symbol(s) = e
-                            && let Some((_, v)) = previous.iter().find(|(n, _)| n == s)
-                        {
-                            return v.clone();
-                        }
-                        e.map_children(|child| freeze(child, previous))
-                    }
-                    Some(to_text(&freeze(&parse_with(&fixed, &ctx).ok()?, &previous)))
+                let other = written(&expr, other);
+                answer.translations.push(CalcTranslation {
+                    language,
+                    input_latex: other.input_latex,
+                    exact: other.exact,
+                    decimal: other.decimal,
+                    result: other.result,
+                    decimal_result: other.decimal_result,
                 });
+            }
         }
-        result
+        answer.scientific_note = crate::format::scientific_note(text);
+        answer.decimal_suggestion =
+            setika_expr::decimal_suggestion(text).and_then(|(fixed, pair)| {
+                answer.pair_decimal = pair;
+                if previous.is_empty() {
+                    return Some(fixed);
+                }
+                // Forslaget kan godtas lenge etter at ans og radnumrene har endret seg.
+                fn freeze(e: &Expr, previous: &[(String, Expr)]) -> Expr {
+                    if let Expr::Symbol(s) = e
+                        && let Some((_, v)) = previous.iter().find(|(n, _)| n == s)
+                    {
+                        return v.clone();
+                    }
+                    e.map_children(|child| freeze(child, previous))
+                }
+                Some(to_text(&freeze(&parse_with(&fixed, &ctx).ok()?, &previous)))
+            });
+        CalcResult::Ok { answer: Box::new(answer) }
     }
 }

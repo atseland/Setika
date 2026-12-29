@@ -2,8 +2,10 @@
 
 use super::*;
 use crate::cas;
+use crate::cas::rows::RowNumber;
 use crate::format::UNKNOWN_PIXEL;
 use crate::toolbox;
+use setika_expr::ParseError;
 use setika_expr::commands::{self, Op, VectorOp};
 use setika_geo::{Click, NextPick, ObjectKind};
 
@@ -165,12 +167,44 @@ impl Session {
         keep_all: bool,
         act: impl FnOnce(&mut Self) -> ToolResult,
     ) -> ToolResult {
+        self.as_row_with(units_per_px, keep_all, None, act)
+    }
+
+    /// Som [`Self::as_cas_row`] for verdien et verktøy venter på. Tall fra radene (`a := 2`) kan
+    /// stå i feltet, og raden skrives med navnet, så figuren følger det (D400).
+    pub(crate) fn as_value_row(
+        &mut self,
+        text: &str,
+        act: impl FnOnce(&mut Self, Result<Expr, ParseError>) -> ToolResult,
+    ) -> ToolResult {
+        let units_per_px = self.surface.cas_tool.unwrap_or(UNKNOWN_PIXEL);
+        let number = cas::rows::row_number(&self.surface.construction, text);
+        let value = match &number {
+            Some(number) => Ok(number.source.clone()),
+            None => self.surface.construction.parse(text),
+        };
+        self.as_row_with(units_per_px, false, number.as_ref(), |s| act(s, value))
+    }
+
+    /// `number`: verdien skrevet med navn fra radene, som raden skal beholde.
+    fn as_row_with(
+        &mut self,
+        units_per_px: f64,
+        keep_all: bool,
+        number: Option<&RowNumber>,
+        act: impl FnOnce(&mut Self) -> ToolResult,
+    ) -> ToolResult {
         let before = self.begin_rows();
         let mut result = act(self);
         if result.status == ToolStatus::Created {
             let created: Vec<ObjectId> = result.created.iter().map(|id| ObjectId(*id)).collect();
             match self.adopt(&created, units_per_px, keep_all) {
-                Ok(kept) => result.created = kept.iter().map(|id| id.0).collect(),
+                Ok(kept) => {
+                    if let Some(number) = number {
+                        self.write_value(number);
+                    }
+                    result.created = kept.iter().map(|id| id.0).collect();
+                }
                 Err(e) => {
                     self.surface.construction.reserve_names(Default::default());
                     self.surface.construction.cancel_group();
@@ -181,6 +215,16 @@ impl Session {
         // Det verktøyet laget som raden ikke eier, får egne rader.
         self.end_rows(before);
         result
+    }
+
+    /// Den nye raden nederst får verdien slik eleven skrev den.
+    fn write_value(&mut self, number: &RowNumber) {
+        let c = &mut self.surface.construction;
+        let mut rows = document::rows(c);
+        let Some(id) = rows.last().and_then(|r| r.graphics) else { return };
+        if cas::rows::write_last_argument(c, &mut rows, id, number) {
+            c.set_rows(rows.iter().map(document::text_row).collect());
+        }
     }
 
     /// Det eneste stedet et valg går til et verktøy i planet. `view` er `x`-intervallet grafer
@@ -237,17 +281,17 @@ impl Session {
         if let Some(result) = self.space_tool_value(text) {
             return result;
         }
-        let units_per_px = self.surface.cas_tool.unwrap_or(UNKNOWN_PIXEL);
-        self.as_cas_row(units_per_px, false, |s| s.plane_value(text))
+        // Tekstverktøyet tar teksten slik den er skrevet.
+        if self.surface.active.plane().is_some_and(|tool| tool.tool() == Tool::Text) {
+            let units_per_px = self.surface.cas_tool.unwrap_or(UNKNOWN_PIXEL);
+            let text = Expr::Text(text.to_owned());
+            return self.as_cas_row(units_per_px, false, |s| s.plane_value(Ok(text)));
+        }
+        self.as_value_row(text, Self::plane_value)
     }
 
-    fn plane_value(&mut self, text: &str) -> ToolResult {
+    fn plane_value(&mut self, parsed: Result<Expr, ParseError>) -> ToolResult {
         self.end_gesture();
-        // Tekstverktøyet tar teksten slik den er skrevet.
-        let parsed = match self.surface.active.plane() {
-            Some(tool) if tool.tool() == Tool::Text => Ok(Expr::Text(text.to_owned())),
-            _ => self.surface.construction.parse(text),
-        };
         let outcome = match (self.surface.active.plane_mut(), parsed) {
             (Some(tool), Ok(expr)) => tool.provide_value(&mut self.surface.construction, expr),
             (None, _) => Err(GeoError::NoPendingValue),

@@ -163,7 +163,12 @@ impl Construction {
 
     /// Polylinjene som tegner en funksjon, likning, ulikhet eller parameterkurve i utsnittet.
     pub fn curves(&self, id: ObjectId, view: &Viewport) -> Vec<Vec<(f64, f64)>> {
-        graph::curves(&self.state, id, view)
+        self.outlines(id, view).into_iter().map(|line| line.points).collect()
+    }
+
+    /// Som [`Self::curves`], med hvilke linjer som er en åpen rand av en ulikhet.
+    pub fn outlines(&self, id: ObjectId, view: &Viewport) -> Vec<graph::Outline> {
+        graph::outlines(&self.state, id, view)
     }
 
     /// Kan likningen `id` ha løsninger [`Self::curves`] og rommet ikke tegner, fordi forskjellen
@@ -421,6 +426,13 @@ impl Construction {
         let env = GeoEnv::new(&self.state);
         let value = env.function(id, args);
         if env.limit_reached() { Err(LimitReached) } else { Ok(value) }
+    }
+
+    /// Verdien til et funksjonsobjekt slik en verditabell viser den, uten avrundingsrest. `None` der
+    /// funksjonen ikke er definert, også når bare en mellomregning ikke er det (`1/(1/x)` i 0).
+    pub fn defined_value(&self, id: ObjectId, args: &[f64]) -> Option<f64> {
+        let env = GeoEnv::strict(&self.state);
+        env.function(id, args).filter(|v| v.is_finite() && !env.limit_reached())
     }
 
     /// Evaluatormiljø med konstruksjonens tall, funksjoner og målefunksjoner.

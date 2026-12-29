@@ -120,7 +120,7 @@ pub(super) fn words(text: &str) -> BTreeSet<String> {
 
 /// Kan navnet være en celle i regnearket (`A1`, `BC12`)? Celler er ikke objekter, så en endring
 /// i dem synes ikke i objektene en rad leser.
-fn cell_like(name: &str) -> bool {
+pub(crate) fn cell_like(name: &str) -> bool {
     let letters = name.bytes().take_while(u8::is_ascii_uppercase).count();
     letters > 0 && name.len() > letters && name.bytes().skip(letters).all(|b| b.is_ascii_digit())
 }

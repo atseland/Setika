@@ -9,6 +9,7 @@ import type { EditorState, Extension } from "@codemirror/state";
 import { EditorSelection } from "@codemirror/state";
 import { type Command, EditorView, keymap } from "@codemirror/view";
 import { t } from "../../i18n";
+import { wordMistake } from "./pythonErrors";
 
 type Ruff = typeof import("@astral-sh/ruff-wasm-web");
 interface RuffDiagnostic {
@@ -46,7 +47,8 @@ function loadRuff() {
 }
 
 /** Ruffs melding på norsk når vi kjenner den. Originalen står alltid med. */
-function explain(d: RuffDiagnostic): string {
+function explain(d: RuffDiagnostic, word: ReturnType<typeof wordMistake>): string {
+  if (word) return `${t(word.title, word.params)} (${d.message})`;
   const name = d.message.match(/`([^`]+)`/)?.[1] ?? "";
   let title: string | null = null;
   switch (d.code) {
@@ -101,6 +103,7 @@ async function check(view: EditorView): Promise<readonly Diagnostic[]> {
   const state = view.state;
   const cursorLine = state.doc.lineAt(state.selection.main.head).number;
   const found: Diagnostic[] = [];
+  const explained = new Set<number>();
   for (const d of ruff.check(state.doc.toString())) {
     let from = position(state, d.start_location);
     let to = position(state, d.end_location);
@@ -112,7 +115,12 @@ async function check(view: EditorView): Promise<readonly Diagnostic[]> {
       else to = Math.min(from + 1, state.doc.lineAt(from).to);
     }
     if (state.doc.lineAt(from).number === cursorLine) continue;
-    found.push({ from, to, severity: "error", source: "Ruff", message: explain(d) });
+    const line = state.doc.lineAt(from);
+    const word = d.code === "invalid-syntax" ? wordMistake(line.text) : null;
+    // Ruff gir flere merknader for samme norske ord; én er nok.
+    if (word && explained.has(line.number)) continue;
+    if (word) explained.add(line.number);
+    found.push({ from, to, severity: "error", source: "Ruff", message: explain(d, word) });
   }
   return found;
 }

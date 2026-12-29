@@ -402,10 +402,14 @@ fn follows_here(tag: &str, i: usize, args: &[Expr], c: &Construction) -> bool {
 /// Likhetstegnet raden har på øverste nivå: `=` (definisjon eller likning) eller `==` (sjekken).
 /// `None` for en rad med `:=` og for knappene som utfører en kommando; der er `=` det den alltid var.
 fn top_equality(saved: &Row) -> Option<TopEquality> {
-    if saved.input.contains(":=") || engine::command_of(saved.mode).is_some() {
+    equality_in(&saved.input, saved.mode)
+}
+
+fn equality_in(text: &str, mode: CasMode) -> Option<TopEquality> {
+    if text.contains(":=") || engine::command_of(mode).is_some() {
         return None;
     }
-    setika_expr::top_level_equality(&saved.input)
+    setika_expr::top_level_equality(text)
 }
 
 /// Raden er skrevet med `==`, den boolske sjekken (Q13, brukerens valg 2026-12-09). Den er aldri
@@ -495,8 +499,13 @@ pub(super) fn refusal(
 /// `a = …` skrevet med én `=` på øverste nivå. En definisjon (`p = ErVinkelrett(u, v)`) er ingen
 /// sjekk, selv om svaret er sann eller usann.
 fn is_single_equation(saved: &Row, expr: &Expr) -> bool {
+    single_equation(&saved.input, saved.mode, expr)
+}
+
+/// [`is_single_equation`] for teksten `text`, også utenfor radene.
+pub(super) fn single_equation(text: &str, mode: CasMode, expr: &Expr) -> bool {
     matches!(expr, Expr::Equation { .. })
-        && matches!(top_equality(saved), Some(TopEquality::Single(_)))
+        && matches!(equality_in(text, mode), Some(TopEquality::Single(_)))
 }
 
 fn taken_message(s: &Statement) -> Message {

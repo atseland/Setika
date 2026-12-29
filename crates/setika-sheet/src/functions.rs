@@ -5,14 +5,17 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use setika_expr::commands::{self, Op, Owner};
-use setika_expr::{BinaryOp, BindVar, Env, EvalError, Expr, RelOp, UnaryOp, eval_f64};
+use setika_expr::{
+    BinaryOp, BindVar, Env, EvalError, Expr, RelOp, UnaryOp, eval_f64, is_remainder,
+};
 
 use crate::aggregate::{Aggregates, Collected, Gathered, Ordered, Spread, Totals};
 use crate::error::CellError;
 use crate::formula::range_of;
+use crate::number::parse_percent;
 use crate::refs::{CellRange, CellRef};
 use crate::scan::RANGE;
-use crate::sheet::{Sheet, Value, parse_percent};
+use crate::sheet::{Sheet, Value};
 use crate::statistics::{Comparison, approx};
 use setika_num::exact::{self, Exact};
 
@@ -40,7 +43,7 @@ pub(crate) fn is_function(name: &str) -> bool {
 }
 
 /// Regnearkfunksjonen med dette navnet i uttrykket. `If` regnes ut av den felles evaluatoren.
-fn function(name: &str) -> Option<Function> {
+pub(crate) fn function(name: &str) -> Option<Function> {
     commands::of(Owner::Sheet).find_map(|row| match row.op {
         Op::Sheet(f) if f != Function::If && f.expression_name() == name => Some(f),
         _ => None,
@@ -142,10 +145,16 @@ impl<'a> Scope<'a> {
         match eval_f64(expr, self) {
             Err(e) => Value::Error(eval_error(e)),
             Ok(v) if v.is_finite() => Value::Number(v + 0.0),
-            Ok(_) if self.failed().is_none() && self.divides_by_zero(expr) => {
-                Value::Error(CellError::DivZero)
-            }
-            Ok(_) => Value::Error(CellError::Num),
+            Ok(_) => Value::Error(self.undefined(expr)),
+        }
+    }
+
+    /// Hvorfor `expr` ikke ble et tall.
+    fn undefined(&self, expr: &Expr) -> CellError {
+        match self.failed() {
+            Some(e) => e,
+            None if self.divides_by_zero(expr) => CellError::DivZero,
+            None => CellError::Num,
         }
     }
 
@@ -155,7 +164,7 @@ impl<'a> Scope<'a> {
         for [test, value] in pairs {
             match eval_f64(test, self) {
                 Err(e) => return Value::Error(eval_error(e)),
-                Ok(c) if c.is_nan() => return Value::Error(CellError::Num),
+                Ok(c) if c.is_nan() => return Value::Error(self.undefined(test)),
                 Ok(c) if c != 0.0 => return self.top(value),
                 Ok(_) => {}
             }
@@ -239,7 +248,7 @@ impl<'a> Scope<'a> {
                     if v.is_finite() {
                         out.loose.take(&Value::Number(v));
                     } else if strict {
-                        self.fail(CellError::Num);
+                        self.fail(self.undefined(arg));
                     }
                 }
             }
@@ -315,11 +324,14 @@ impl<'a> Scope<'a> {
         let mut all = found.loose;
         found.stretches.iter().for_each(|s| all.merge(&s.data));
         let empty = all.count == 0;
+        // Summen er nøyaktig, men tallene er avrundet: `Sum(0.7; -0.6; -0.1)` er 0.
+        let largest = all.max.abs().max(all.min.abs());
+        let without_remainder = |v: f64| if is_remainder(v, largest) { 0.0 } else { v };
         Ok(match f {
-            Function::Sum => all.sum.value(),
+            Function::Sum => without_remainder(all.sum.value()),
             Function::Count => all.count as f64,
             Function::Mean if empty => self.too_few_numbers(),
-            Function::Mean => all.sum.divided(all.count),
+            Function::Mean => without_remainder(all.sum.divided(all.count)),
             _ if empty => self.no_numbers(),
             Function::Min => all.min,
             Function::Max => all.max,
@@ -479,7 +491,7 @@ impl<'a> Scope<'a> {
                     if v.is_finite() {
                         out.push(v);
                     } else {
-                        self.fail(CellError::Num);
+                        self.fail(self.undefined(arg));
                     }
                 }
             }
@@ -523,7 +535,7 @@ impl<'a> Scope<'a> {
                 if v.is_finite() {
                     out.push(v);
                 } else {
-                    self.fail(CellError::Num);
+                    self.fail(self.undefined(target));
                 }
             }
         }
@@ -551,6 +563,9 @@ impl<'a> Scope<'a> {
                         return Ok(self.fail(CellError::Value(msg!("cell.criterion", text = &t))));
                     }
                 }
+            }
+            Operand::Number(v) if v.is_nan() => {
+                return Ok(self.fail(self.undefined(criterion)));
             }
             number => (Comparison::Equal, number),
         };
@@ -581,9 +596,8 @@ impl<'a> Scope<'a> {
             }
             let bound = BindVar { name: "x", value: 0.0, parent: self };
             let wanted = eval_f64(other, &bound)?;
-            // Et ukjent tall gjør vilkåret ukjent for alle.
             if wanted.is_nan() {
-                return Ok(0.0);
+                return Ok(self.fail(self.undefined(other)));
             }
             return Ok(found.count_numbers(comparison, wanted) as f64);
         }
@@ -640,7 +654,7 @@ fn criterion_truth(criterion: &Expr, env: &BindVar<'_>) -> Result<f64, EvalError
 }
 
 /// `x ∘ a` eller `a ∘ x`, der `a` ikke avhenger av `x`.
-fn comparison_with_x(criterion: &Expr) -> Option<(Comparison, &Expr)> {
+pub(crate) fn comparison_with_x(criterion: &Expr) -> Option<(Comparison, &Expr)> {
     let (comparison, lhs, rhs) = match criterion {
         Expr::Relation { op, lhs, rhs } => {
             let comparison = match op {
@@ -675,7 +689,7 @@ fn comparison_with_x(criterion: &Expr) -> Option<(Comparison, &Expr)> {
 }
 
 /// Området et argument viser til: `A1:B5` eller én celle.
-fn range_argument(arg: &Expr) -> Option<CellRange> {
+pub(crate) fn range_argument(arg: &Expr) -> Option<CellRange> {
     match arg {
         Expr::Call { name, args } if name == RANGE => range_of(args),
         Expr::Symbol(s) => CellRef::from_symbol(s).map(CellRange::single),
@@ -684,7 +698,7 @@ fn range_argument(arg: &Expr) -> Option<CellRange> {
 }
 
 /// Del `">=4"` i sammenlikning og verdi.
-fn split_criterion(s: &str) -> (Comparison, &str) {
+pub(crate) fn split_criterion(s: &str) -> (Comparison, &str) {
     use Comparison::*;
     const OPERATORS: &[(&str, Comparison)] = &[
         (">=", GreaterOrEqual),
@@ -763,5 +777,9 @@ impl Env for Scope<'_> {
 
     fn degrees(&self) -> bool {
         self.external.degrees()
+    }
+
+    fn strict(&self) -> bool {
+        true
     }
 }

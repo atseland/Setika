@@ -151,6 +151,7 @@ fn summaries_of_a_frequency_table() {
     near(value(&mut c, "Snitt(v, n)"), 11.0 / 6.0);
     near(value(&mut c, "Median(v, n)"), 2.0);
     near(value(&mut c, "Sum(v, n)"), 11.0);
+    near(value(&mut c, "Antall(v, n)"), 6.0);
     near(value(&mut c, "Varians({0, 2}, {1, 1})"), 1.0);
     assert_eq!(listed(&mut c, "t = Typetall(v, n)"), "2");
     assert_eq!(listed(&mut c, "t2 = Typetall(v, {1, 1, 1})"), "");
@@ -161,6 +162,8 @@ fn summaries_of_a_frequency_table() {
     for bad in [
         "Snitt(v, {1, 2})",
         "Snitt(v, {1, -2, 1})",
+        "Antall(v, {1, 2})",
+        "Antall(v, {1, -2, 1})",
         "Median(v, {1, 0.5, 1})",
         "Snitt({10, 20}, {1.00000000000000001, 1})",
         "Snitt({10, 20}, {1 + 10^(-17), 1})",

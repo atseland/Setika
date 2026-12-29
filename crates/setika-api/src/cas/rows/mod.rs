@@ -3,10 +3,12 @@
 //! øverst i filen sier hvilket.
 
 pub(crate) mod above;
+mod alone;
 mod carried;
 pub(crate) mod compute;
 mod curve_points;
 mod domain;
+mod field;
 mod figure_answer;
 mod figure_exact;
 mod figure_notes;
@@ -32,12 +34,15 @@ mod surface;
 mod sync;
 
 pub(crate) use above::{Above, graphics_source_seen, locals_for};
+pub(crate) use alone::{Alone, Question, alone};
 pub(crate) use curve_points::{
     curve_point, follow_ranges, is_curve_function, place_slider, slider_ranges,
 };
+pub(crate) use field::{RowNumber, field_number, row_number, write_last_argument};
 pub(crate) use figure_answer::{
     exact_angle, exact_length, measured_angle, name_is_approximate, name_value,
 };
+pub(crate) use figure_exact::exact_measure;
 pub(crate) use give_rows::{
     follow_definitions, give_rows, give_rows_above, give_rows_replacing, shown_definitions,
 };
@@ -52,13 +57,13 @@ pub(crate) use memo::evaluate_fresh;
 pub(crate) use memo::{Memo, Stamp};
 pub(crate) use object_rows::{
     adopt, defined_below, defined_name, defined_names, give_up_name, give_way, mark_written,
-    rename_rows, value_of, write_definition,
+    relocate_rows, rename_rows, value_of, write_definition,
 };
 pub(crate) use parse::{edit_latex, parse_input, parse_row};
 pub(crate) use point_rows::follow_points;
-pub(crate) use references::{copy_outputs, unchanged_with_gone};
+pub(crate) use references::{copy_outputs, rewrite, unchanged_with_gone};
 pub(crate) use removal::{Removal, removal, remove_rows};
-pub(crate) use reuse::{changed_since, reads_cells, with_descendants};
+pub(crate) use reuse::{cell_like, changed_since, reads_cells, with_descendants};
 pub(crate) use row::{Row, RowError, RowSlider};
 pub(crate) use row_sliders::{
     Display, drop_unused_sliders, make_sliders, slider_rows, undefined_in, use_values_text,

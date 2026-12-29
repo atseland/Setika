@@ -3,12 +3,22 @@ import { Show } from "solid-js";
 import type { ChartView } from "../../generated/dto";
 import { t } from "../../i18n";
 import { niceAxis, textWidth } from "../../sheet/chartAxis";
-import { barLabel, pointLabels, stackLabels, type Bar, type Label } from "../../sheet/chartLabels";
+import {
+  barLabel,
+  pointLabels,
+  stackLabels,
+  unbroken,
+  type Bar,
+  type Label,
+} from "../../sheet/chartLabels";
 
 /** Høyeste y et tall kan ha: rett under navnet på y-aksen. */
 const LABEL_TOP = 54;
 const color = (i: number) => `var(--sheet-series-${i % 12})`;
 const number = (n: number) => String(Number(n.toPrecision(5)));
+
+/** En søyle eller et punkt, og serien den hører til. En tom celle har ingen. */
+type Mark = Bar & { series: number };
 
 /** Tallet fra «Vis verdier», med hvit bunn så linjer og søylekanter ikke går gjennom det. */
 function value(label: Label) {
@@ -40,16 +50,18 @@ function value(label: Label) {
  */
 export function valueAxis(d: ChartView, scale: number) {
   const stacked = d.kind === "stacked";
-  const limit = (row: number[], positive: boolean) =>
-    row.reduce(
-      (s, v) =>
-        stacked
-          ? s + (positive ? Math.max(v, 0) : Math.min(v, 0))
-          : positive
-            ? Math.max(v, s)
-            : Math.min(v, s),
-      0,
-    );
+  const limit = (row: (number | null)[], positive: boolean) =>
+    row
+      .filter((v) => v !== null)
+      .reduce(
+        (s, v) =>
+          stacked
+            ? s + (positive ? Math.max(v, 0) : Math.min(v, 0))
+            : positive
+              ? Math.max(v, s)
+              : Math.min(v, s),
+        0,
+      );
   const axis = niceAxis(
     Math.min(...d.values.map((v) => limit(v, false))),
     Math.max(...d.values.map((v) => limit(v, true))),
@@ -71,10 +83,11 @@ function drawing(d: ChartView, scale: number) {
       </text>
     );
   if (d.kind === "pie") {
-    const sum = d.values.reduce((s, v) => s + v[0], 0);
+    const sectors = d.values.map(([v]) => v ?? 0);
+    const sum = sectors.reduce((s, v) => s + v, 0);
     let start = -Math.PI / 2;
     const point = (a: number) => [200 + 122 * Math.cos(a), 174 + 122 * Math.sin(a)].join(" ");
-    return d.values.map(([v], i) => {
+    return sectors.map((v, i) => {
       const fraction = v / sum;
       const a = start;
       start += 2 * Math.PI * fraction;
@@ -114,16 +127,18 @@ function drawing(d: ChartView, scale: number) {
   });
   // Stablede søyler er smalere med tall, så de tynne segmentene får plass ved siden av.
   const share = stacked && show ? 0.6 : 0.78;
-  const bars: Bar[][] = d.values.map((row, i) => {
+  const bars: Mark[][] = d.values.map((row, i) => {
     const { x, width } = slots[i];
     let pos = 0,
       neg = 0;
     const w = hist ? width : (width * share) / (stacked ? 1 : row.length);
-    return row.map((v, j) => {
+    return row.flatMap((v, j) => {
+      if (v === null) return [];
       const from = stacked ? (v < 0 ? neg : pos) : 0;
       if (v < 0) neg += v;
       else pos += v;
       return {
+        series: j,
         x: hist ? x : x + (width * (1 - share)) / 2 + (stacked ? 0 : j * w),
         width: w,
         from: y(from),
@@ -161,14 +176,16 @@ function drawing(d: ChartView, scale: number) {
       ))}
       <line x1={plotLeft} x2="616" y1={y(0)} y2={y(0)} stroke="currentColor" />
       {d.kind === "line" &&
-        d.series.map((_, j) => (
-          <polyline
-            fill="none"
-            stroke={color(j)}
-            stroke-width="2.5"
-            points={d.values.map((r, i) => slots[i].mid + "," + y(r[j])).join(" ")}
-          />
-        ))}
+        d.series.map((_, j) =>
+          unbroken(d.values.map((row) => row[j])).map((part) => (
+            <polyline
+              fill="none"
+              stroke={color(j)}
+              stroke-width="2.5"
+              points={part.map(({ i, v }) => slots[i].mid + "," + y(v)).join(" ")}
+            />
+          )),
+        )}
       {/* oxlint-disable-next-line solid/prefer-for -- geometrien beregnes samlet fra ett øyeblikksbilde */}
       {bars.map((row, i) => {
         const { mid, width } = slots[i];
@@ -184,7 +201,8 @@ function drawing(d: ChartView, scale: number) {
               {d.labels[i]}
             </text>
             {/* oxlint-disable-next-line solid/prefer-for -- søylene er ferdig beregnet over */}
-            {row.map((bar, j) => {
+            {row.map((bar) => {
+              const j = bar.series;
               const title = d.labels[i] + " · " + d.series[j] + " · " + d.valueTexts[i][j];
               return d.kind === "line" ? (
                 <circle cx={mid} cy={bar.to} r="4" fill={color(j)}>

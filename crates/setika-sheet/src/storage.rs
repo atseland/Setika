@@ -41,7 +41,7 @@ impl<'de> Deserialize<'de> for Sheet {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let stored = StoredSheet::deserialize(d)?;
         let mut sheet = Sheet::new();
-        sheet.set_many(stored.cells.iter().map(|c| (c.cell, &c.input)), &EmptyEnv);
+        sheet.restore(stored.cells.iter().map(|c| (c.cell, &c.input)), &EmptyEnv);
         for c in &stored.cells {
             sheet.set_format(c.cell, c.format);
         }

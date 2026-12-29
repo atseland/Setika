@@ -9,7 +9,7 @@ use setika_expr::format::round_significant;
 
 use crate::format::CellFormat;
 use crate::refs::{CellRange, CellRef, MAX_COLS, MAX_ROWS};
-use crate::scan::{self, Shift};
+use crate::scan::{self, Move, Relocation, Shift};
 use crate::sheet::{Cell, Content, Sheet};
 
 /// Innholdet og formatet en celle får når `cell` kopieres `dc` kolonner og `dr` rader.
@@ -29,6 +29,23 @@ fn copied(cell: Option<&Cell>, dc: i32, dr: i32) -> (String, CellFormat) {
 pub struct Clip {
     source: CellRange,
     cells: BTreeMap<CellRef, Cell>,
+}
+
+impl Clip {
+    /// Området utklippet ble tatt fra.
+    pub fn source(&self) -> CellRange {
+        self.source
+    }
+
+    /// Flyttingen av utklippet til `corner` (øverste venstre celle), eller en feil når det ikke
+    /// får plass.
+    pub fn moved_to(&self, corner: CellRef) -> Result<Relocation, SheetError> {
+        let (start, end) = (self.source.start(), self.source.end());
+        let columns = i32::from(corner.col()) - i32::from(start.col());
+        let rows = i32::from(corner.row()) - i32::from(start.row());
+        end.offset(columns, rows).ok_or(SheetError::OutOfBounds)?;
+        Ok(Relocation::Move(Move { source: self.source, columns, rows }))
+    }
 }
 
 impl Sheet {
@@ -102,21 +119,51 @@ impl Sheet {
         Ok(self.write(writes, external))
     }
 
-    /// Flytt et utklipp til `corner`: formlene står uendret, og formatene følger med.
+    /// Er området tomt? Formatet teller ikke.
+    pub fn is_blank(&self, range: CellRange) -> bool {
+        !self.cells.iter().any(|(c, cell)| range.contains(*c) && !cell.input.is_empty())
+    }
+
+    /// Lim inn cellene i `clip` på den nye plassen ([`Clip::moved_to`]), med formatene. Referanser
+    /// til celler i blokken følger med i formlene i den, og med `follow` også i resten av arket.
     pub fn paste_moved(
         &mut self,
         clip: &Clip,
-        corner: CellRef,
+        relocation: Relocation,
+        follow: bool,
         external: &dyn Env,
-    ) -> Result<Vec<CellRef>, SheetError> {
-        let dc = i32::from(corner.col()) - i32::from(clip.source.start().col());
-        let dr = i32::from(corner.row()) - i32::from(clip.source.start().row());
+    ) -> Result<(), SheetError> {
+        let moved = |cell: &Cell| match &cell.content {
+            Content::Formula(f) => format!("={}", scan::source(&relocation.pieces(&f.pieces))),
+            _ => cell.input.to_string(),
+        };
         let mut writes = Vec::new();
         for from in clip.source.cells() {
-            let to = from.offset(dc, dr).ok_or(SheetError::OutOfBounds)?;
-            writes.push((to, copied(clip.cells.get(&from), 0, 0)));
+            let to = relocation.cell(from).ok_or(SheetError::OutOfBounds)?;
+            let written = clip.cells.get(&from).map(|cell| (moved(cell), cell.format));
+            writes.push((to, written.unwrap_or_default()));
         }
-        Ok(self.write(writes, external))
+        if follow {
+            self.relocate_references(relocation);
+        }
+        for (c, (input, format)) in writes {
+            self.store(c, &input);
+            self.set_format(c, format);
+        }
+        self.rebuild(external);
+        Ok(())
+    }
+
+    /// Skriv om referansene i alle formlene. Cellene står, og må tolkes på nytt etterpå.
+    fn relocate_references(&mut self, relocation: Relocation) {
+        for cell in self.cells.values_mut() {
+            if let Content::Formula(f) = &cell.content {
+                let pieces = relocation.pieces(&f.pieces);
+                if pieces != f.pieces {
+                    cell.input = format!("={}", scan::source(&pieces)).into();
+                }
+            }
+        }
     }
 
     /// Fyll `count` rader nedover fra `source`, som å dra i fyllhåndtaket. Formler kopieres med
@@ -221,8 +268,7 @@ impl Sheet {
         self.shift(Shift { rows: true, delete: false, at, count }, external)
     }
 
-    /// Slett `count` rader fra og med 0-basert indeks `at`. Referanser til slettede celler blir
-    /// `#REF`; områder krymper.
+    /// Slett `count` rader fra og med 0-basert indeks `at`.
     pub fn delete_rows(
         &mut self,
         at: u16,
@@ -252,35 +298,29 @@ impl Sheet {
         self.shift(Shift { rows: false, delete: true, at, count }, external)
     }
 
-    fn shift(&mut self, shift: Shift, external: &dyn Env) -> Result<(), SheetError> {
+    /// Sett inn eller slett rader eller kolonner. Referanser til slettede celler blir `#REF`;
+    /// områder krymper.
+    pub fn shift(&mut self, shift: Shift, external: &dyn Env) -> Result<(), SheetError> {
         let limit = if shift.rows { MAX_ROWS } else { MAX_COLS };
         if shift.at >= limit {
             return Err(SheetError::OutOfBounds);
-        }
-        if shift.count == 0 {
-            return Ok(());
         }
         let shift = Shift {
             count: if shift.delete { shift.count.min(limit - shift.at) } else { shift.count },
             ..shift
         };
-        if !shift.delete && self.cells.keys().any(|&c| shift.cell(c).is_none()) {
+        let relocation = Relocation::Shift(shift);
+        if shift.count == 0 {
+            return Ok(());
+        }
+        if !shift.delete && self.cells.keys().any(|&c| relocation.cell(c).is_none()) {
             return Err(SheetError::OutOfBounds);
         }
-        let mut moved = BTreeMap::new();
-        for (c, mut cell) in std::mem::take(&mut self.cells) {
-            let Some(to) = shift.cell(c) else {
-                continue;
-            };
-            if let Content::Formula(f) = &cell.content {
-                let pieces = shift.pieces(&f.pieces);
-                if pieces != f.pieces {
-                    cell.input = format!("={}", scan::source(&pieces)).into();
-                }
-            }
-            moved.insert(to, cell);
-        }
-        self.cells = moved;
+        self.relocate_references(relocation);
+        self.cells = std::mem::take(&mut self.cells)
+            .into_iter()
+            .filter_map(|(c, cell)| Some((relocation.cell(c)?, cell)))
+            .collect();
         self.rebuild(external);
         Ok(())
     }

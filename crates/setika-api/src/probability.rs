@@ -41,7 +41,8 @@ use setika_num::{
 };
 
 use crate::Session;
-use crate::format::{field_text, field_value};
+use crate::cas::rows::field_number;
+use crate::format::field_text;
 use crate::hypothesis::TestReply;
 use crate::hypothesis::TestSettings;
 
@@ -232,7 +233,7 @@ fn parameters(
                 .filter(|t| !t.trim().is_empty())
                 .cloned()
                 .unwrap_or_else(|| field_text(slot.default));
-            let value = field_value(c, &text).filter(|v| v.is_finite());
+            let value = field_number(c, &text).filter(|v| v.is_finite());
             if value.is_none() && error.is_none() {
                 let otherwise = msg!("prob.numberFor", label = slot.symbol);
                 error = Some(unread(c, slot.key, &text, otherwise));
@@ -323,17 +324,23 @@ fn interval(
     let discrete = matches!(model, Model::Discrete(_));
     let step = bound_step(model);
     let defaults = default_bounds(model);
-    let read = |field: &str, text: &str, solved: Option<f64>, default: f64| {
+    let read = |key: BoundKey, field: &str, solved: Option<f64>, default: f64| {
         if let Some(value) = solved {
             return Ok(value);
         }
+        let text = settings.bound(key);
         if text.trim().is_empty() {
             return Ok(default);
         }
-        field_value(c, text).ok_or_else(|| unread(c, field, text, msg!("prob.number")))
+        match field_number(c, text) {
+            Some(value) => Ok(value),
+            // Feltet vises ikke, så det kan ikke sperre svaret.
+            None if !settings.mode.bounds().contains(&key) => Ok(default),
+            None => Err(unread(c, field, text, msg!("prob.number"))),
+        }
     };
-    let a = read("a", &settings.a, solved.and_then(|s| s.0), defaults.0)?;
-    let b = read("b", &settings.b, solved.and_then(|s| s.1), defaults.1)?;
+    let a = read(BoundKey::A, "a", solved.and_then(|s| s.0), defaults.0)?;
+    let b = read(BoundKey::B, "b", solved.and_then(|s| s.1), defaults.1)?;
     let mode = settings.mode;
     if mode == Mode::Between && a > b {
         return Err(field_error("b", msg!("prob.bounds")));
@@ -461,7 +468,7 @@ fn nudge(c: &Construction, settings: &Settings, key: BoundKey, up: bool) -> Opti
         let text = settings.bound(key);
         let value = match text.trim() {
             "" => Some(default(key)),
-            _ => field_value(c, text),
+            _ => field_number(c, text),
         };
         value.filter(|v| v.is_finite())
     };
@@ -514,7 +521,7 @@ fn compute(c: &Construction, settings: &Settings, target: Option<&str>) -> Compu
     let mut wanted = None;
     let mut solved = None;
     if let Some(text) = target {
-        match field_value(c, text).filter(|p| *p > 0.0 && *p < 1.0) {
+        match field_number(c, text).filter(|p| *p > 0.0 && *p < 1.0) {
             Some(p) => {
                 solved = solve(&model, settings.mode, p);
                 wanted = solved.is_some().then_some(p);

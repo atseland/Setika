@@ -3,7 +3,7 @@ id: gjennomsnitt-median-standardavvik
 type: veiledning
 title: Finn gjennomsnitt, median og standardavvik
 summary: Regn ut gjennomsnitt, median, kvartiler og standardavvik for et datasett i CAS.
-commands: Snitt, Median, Standardavvik, UtvalgStandardavvik, Kvartil1, Kvartil3, Typetall, Variasjonsbredde
+commands: Snitt, Median, Standardavvik, UtvalgStandardavvik, Kvartil1, Kvartil3, Typetall, Variasjonsbredde, Antall
 ---
 
 Du trenger en oppgave der **CAS** er åpent.
@@ -60,6 +60,8 @@ Snitt(verdier, frekvenser)
 = 53/20
 Median(verdier, frekvenser)
 = 3
+Antall(verdier, frekvenser)
+= 20
 ```
 
 Står dataene i **Regneark**, kan du markere kolonnen og regne ut de samme tallene der. Se [Lag en regresjon fra data i regnearket](regresjon-fra-regnearket.md).

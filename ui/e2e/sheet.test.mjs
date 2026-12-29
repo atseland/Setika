@@ -1450,7 +1450,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     // Et tall med desimalkomma blir tekst, med en forklaring og en knapp som gjør det om.
     await clipboard("paste", "x\ty\r\n1,5\t2\r\n");
     await expect("D1:E2", "x\ty\n1,5\t2");
-    await t.page.getByText("Celler med desimalkomma er satt inn som tekst: 1.").waitFor();
+    await t.page.getByText("Tall satt inn som tekst: 1.").waitFor();
     await t.press(t.page.getByRole("button", { name: "Gjør om til tall med punktum" }));
     await expect("D1:E2", "x\ty\n1.5\t2");
 
@@ -1484,11 +1484,11 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await shows("A1", "1");
   });
 
-  it("E44 varsler hvilke formler som ble tekst ved eksport", async () => {
+  it("E44 varsler hvilke formler som ikke ble med ved eksport", async () => {
     await paste("A1", "=Hvis(1>0;sin(1);0)\t=1+2\t=cos(1)");
     await t.rpc("test_set_dialog_path", { name: "formler.xlsx" });
     await exportAs("XLSX");
-    await t.page.getByText(/lagret som tekst i Excel-filen: A1, C1/).waitFor();
+    await t.page.getByText(/ble ikke med i Excel-filen.*: A1, C1/).waitFor();
     // I webappen kommer meldingen før nettleseren har skrevet nedlastingen til disk.
     await t.until(() => existsSync(join(t.work, "formler.xlsx")), "Excel-filen");
   });

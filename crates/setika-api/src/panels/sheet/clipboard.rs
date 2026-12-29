@@ -8,8 +8,8 @@ use serde_json::Value;
 use setika_expr::{Message, msg};
 use setika_geo::spreadsheet::{CellRange, Clip};
 
-use super::{TOO_LARGE, block, parse_range};
-use crate::{ErrorDto, Session, SheetReply};
+use super::{TOO_LARGE, block, failed, parse_range};
+use crate::{ErrorDto, Session, SheetReply, SurfaceKind};
 
 /// Det som sist ble kopiert eller klippet ut i regnearket. Hører ikke til dokumentet, så det
 /// overlever «Nytt».
@@ -21,9 +21,12 @@ struct Copied {
     /// Teksten som ble lagt på utklippstavlen.
     text: String,
     clip: Clip,
-    /// Klippet ut: formlene flyttes uendret.
-    cut: bool,
+    /// Klippet ut, og fra hvilket ark ([`Session::sheet_id`]): cellene flyttes.
+    cut: Option<SheetId>,
 }
+
+/// Dokumentet og flaten arket hører til.
+type SheetId = (u64, SurfaceKind);
 
 impl Clipboard {
     /// Glem det som er kopiert.
@@ -44,31 +47,38 @@ fn normalized(text: &str) -> String {
 }
 
 impl Session {
+    fn sheet_id(&self) -> SheetId {
+        (self.document_generation, self.selected_surface())
+    }
+
     /// Kopier (eller klipp ut, med `cut`) `range`. Svaret er teksten som hører på utklippstavlen:
     /// verdiene ved kopiering, råteksten ved utklipp. Cellene tømmes ikke her.
     pub fn sheet_clip(&mut self, range: &str, cut: bool) -> Result<String, ErrorDto> {
         let text = self.sheet_copy(range, cut)?;
         let source = block(parse_range(range)?)?;
         let clip = self.construction().sheet().clip(source);
+        let cut = cut.then(|| self.sheet_id());
         self.clipboard = Clipboard(Some(Copied { text: text.clone(), clip, cut }));
         Ok(text)
     }
 
     /// Lim inn utklippstavlens `text` i `destination`. Er det vårt eget utklipp, limes cellene
-    /// inn slik de var: kopierte formler flytter referansene med, utklipte står uendret. Annen
-    /// tekst limes inn som tabulatorskilte felt fra øverste venstre celle.
+    /// inn slik de var. I kopierte formler flyttes de relative referansene. Utklipte celler flyttes:
+    /// alt som viser til dem, følger med ([`setika_geo::Construction::move_cells`]). Annen tekst
+    /// limes inn som tabulatorskilte felt fra øverste venstre celle.
     pub fn sheet_paste_clip(&mut self, destination: &str, text: &str) -> Result<(), ErrorDto> {
         let destination: CellRange = block(parse_range(destination)?)?;
         let Some(own) = self.clipboard.matching(text) else {
             return self.sheet_paste(&destination.start().to_string(), text);
         };
+        if let Some(sheet) = own.cut {
+            let here = sheet == self.sheet_id();
+            return self
+                .with_moved_cells(|c| c.move_cells(&own.clip, destination.start(), here))
+                .map_err(|e| failed(&e));
+        }
         self.change_sheet(|sheet, env| {
-            let written = if own.cut {
-                sheet.paste_moved(&own.clip, destination.start(), env)
-            } else {
-                sheet.paste_clip(&own.clip, destination, env)
-            };
-            written.map(drop).map_err(|_| TOO_LARGE)
+            sheet.paste_clip(&own.clip, destination, env).map(drop).map_err(|_| TOO_LARGE)
         })
     }
 }

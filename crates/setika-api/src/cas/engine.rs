@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Mutex, PoisonError};
 
 use setika_expr::commands::{self, CasOp, Op, Owner};
-use setika_expr::{Expr, Number, Piece};
+use setika_expr::{Expr, Number, Piece, msg};
 use setika_geo::angles;
 use setika_geo::symbolic::{self, Binding, Lookup, Sequence};
 use setika_geo::{Construction, Definition as Source, GeoObject, ObjectId, ObjectKind};
@@ -453,7 +453,68 @@ pub(crate) fn definitions_of<'c>(
                 Binding::Value(value) => Definition::plain(None, measured(&value)),
                 Binding::Unusable | Binding::Sequence(_) => return None,
             };
+            let definition = match rows::reads_cells(o) {
+                true => with_cells(definition, c)?,
+                false => definition,
+            };
             Some((o.name.clone(), definition))
+        })
+        .collect()
+}
+
+/// Definisjonen til et objekt som leser celler i regnearket, med tallene i cellene satt inn.
+/// Motoren kjenner ikke cellene og ville regnet med navnene som ukjente (`B2/2 + B3/2`). `None` når
+/// en av cellene ikke har et tall ([`cells_without_numbers`]).
+pub(crate) fn with_cells(definition: Definition, c: &Construction) -> Option<Definition> {
+    let missing = RefCell::new(None);
+    let params = definition.params.clone().unwrap_or_default();
+    let filled = |e: &Expr| fill_cells(e, &params, c, &missing);
+    let pieces = definition
+        .pieces
+        .iter()
+        .map(|p| Piece::new(filled(&p.value), p.condition.as_ref().map(filled)))
+        .collect();
+    missing.into_inner().is_none().then_some(Definition { pieces, ..definition })
+}
+
+/// `e` med tallet i hver celle satt inn for navnet. `missing` blir den første cellen uten et tall.
+fn fill_cells(
+    e: &Expr,
+    params: &[String],
+    c: &Construction,
+    missing: &RefCell<Option<String>>,
+) -> Expr {
+    let lookup = symbolic::lookup(c);
+    rows::rewrite(e, &|e| {
+        let Expr::Symbol(name) = e else { return None };
+        if !rows::cell_like(name) || params.contains(name) || c.find(name).is_some() {
+            return None;
+        }
+        match lookup.binding(name)? {
+            Binding::Value(value) => Some(value),
+            _ => {
+                missing.borrow_mut().get_or_insert_with(|| name.clone());
+                None
+            }
+        }
+    })
+}
+
+/// Feilen for hvert objekt som leser en celle uten et tall (tom, tekst eller en feil). Radene som
+/// bruker navnet, gir den, så eleven ser hvilken celle det er.
+pub(crate) fn cells_without_numbers(c: &Construction) -> BTreeMap<String, Message> {
+    c.objects()
+        .filter(|o| rows::reads_cells(o))
+        .filter_map(|o| {
+            let read = o.definition.expr()?;
+            let params = match read {
+                Expr::Assign { params: Some(params), .. } => params.as_slice(),
+                _ => &[],
+            };
+            let missing = RefCell::new(None);
+            fill_cells(read, params, c, &missing);
+            let cell = missing.into_inner()?;
+            Some((o.name.clone(), msg!("cas.cellNotNumber", name = o.name.clone(), cell = cell)))
         })
         .collect()
 }

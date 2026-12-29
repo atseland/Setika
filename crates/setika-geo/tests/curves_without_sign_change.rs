@@ -205,6 +205,32 @@ fn a_function_in_the_equation_is_followed() {
 }
 
 #[test]
+fn only_a_border_outside_the_inequality_is_open() {
+    let mut c = Construction::new();
+    let v = view(0.0, 0.0, 10.0);
+    let (line, parabola) = ((-2.0, -3.0), (2.0, 1.0));
+    for (text, line_open, parabola_open) in [
+        ("y <= 2x + 1 and y > x^2 - 3", false, true),
+        ("y < 2x + 1 and y >= x^2 - 3", true, false),
+        ("y > 2x + 1 or y <= x^2 - 3", true, false),
+        ("not (y <= 2x + 1 and y > x^2 - 3)", true, false),
+        // Den samme randen to ganger: `og` krever begge, `eller` nøyer seg med én.
+        ("(y <= 2x + 1 and 2x + 1 != y) or y >= x^2 - 3", true, false),
+        ("(y <= 2x + 1 or y < 2x + 1) and y < x^2 - 3", false, true),
+    ] {
+        let k = one(&mut c, text);
+        let lines = c.outlines(k, &v);
+        for (point, open) in [(line, line_open), (parabola, parabola_open)] {
+            let through: Vec<_> = lines
+                .iter()
+                .filter(|l| covers(std::slice::from_ref(&l.points), point, 0.05))
+                .collect();
+            assert!(!through.is_empty() && through.iter().all(|l| l.open == open), "{text}");
+        }
+    }
+}
+
+#[test]
 fn an_inequality_gets_the_borders_that_separate_something() {
     let mut c = Construction::new();
     let v = view(0.137, 0.291, 10.0);

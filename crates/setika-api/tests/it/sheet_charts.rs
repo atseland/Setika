@@ -521,6 +521,50 @@ fn a_line_chart_follows_the_cells() {
     assert_eq!(branches(&h, "data1Linje"), [[[1., 2.], [2., 8.], [3., 1.]]]);
 }
 
+/// A7: en tom celle er et hull i serien sin. Raden og de andre tallene i den står, på skjermen og i
+/// grafikken, og hullet fylles når cellen får et tall.
+#[test]
+fn an_empty_cell_is_a_hole_in_the_chart() {
+    let mut h = Host::new(None);
+    h.session.sheet_paste("A1", "x\ty\tz\n1\t3\t4\n2\t5\t\n3\t6\t7\n\t\t").unwrap();
+    for kind in ["line", "grouped", "stacked"] {
+        assert!(chart(&mut h, "A1:C5", kind, json!({ "showValues": true }))["error"].is_null());
+    }
+    let shown = charts(&mut h);
+    for i in 0..3 {
+        // Den helt tomme raden til slutt er ikke med.
+        assert_eq!(shown[i]["labels"], json!(["1", "2", "3"]));
+        assert_eq!(shown[i]["values"], json!([[3., 4.], [5., null], [6., 7.]]));
+        assert_eq!(shown[i]["valueLabels"], json!([["3", "4"], ["5", ""], ["6", "7"]]));
+    }
+    let figure = rpc(&mut h, "sheet_chart_figure", json!({ "index": 0, "relative": false }));
+    assert_eq!(figure["points"], json!([[1., 3.], [1., 4.], [2., 5.], [3., 6.], [3., 7.]]));
+    assert!(send(&mut h, 0, false, "")["error"].is_null());
+    assert_eq!(branches(&h, "data1Linje"), [[[1., 3.], [2., 5.], [3., 6.]]]);
+    let broken = branches(&h, "data2Linje");
+    assert!(broken.iter().all(|b| b.len() < 2), "{broken:?}");
+    h.session.sheet_set("C3", "0").unwrap();
+    assert_eq!(charts(&mut h)[0]["values"][1], json!([5., 0.]));
+    assert_eq!(branches(&h, "data2Linje"), [[[1., 4.], [2., 0.], [3., 7.]]]);
+    // Uten et eneste tall er det ingenting å vise.
+    for cell in ["B2", "C2", "B3", "C3", "B4", "C4"] {
+        h.session.sheet_set(cell, "").unwrap();
+    }
+    assert_eq!(charts(&mut h)[0]["values"], json!([]));
+    assert_eq!(chart(&mut h, "A1:C5", "line", json!({}))["error"]["code"], "sheet.chartData");
+}
+
+/// Sektoren og klassen uten tall er ikke med, så forklaringen viser bare det som er tegnet.
+#[test]
+fn a_row_without_a_number_is_left_out_of_a_pie() {
+    let mut h = Host::new(None);
+    h.session.sheet_paste("A1", "a\t1\nb\t\nc\t3").unwrap();
+    assert!(chart(&mut h, "A1:B3", "pie", json!({ "showValues": true }))["error"].is_null());
+    let shown = &charts(&mut h)[0];
+    assert_eq!(shown["labels"], json!(["a", "c"]));
+    assert_eq!(shown["valueLabels"], json!([["25%"], ["75%"]]));
+}
+
 #[test]
 fn a_line_chart_with_text_on_the_x_axis_is_refused() {
     let mut h = Host::new(None);

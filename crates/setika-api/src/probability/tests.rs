@@ -797,3 +797,31 @@ fn rounded_numbers_in_the_box_have_approx() {
     );
     assert_eq!(r.sample[0].text, "0.48");
 }
+
+/// Bare grensene intervallet viser, må kunne leses (S5): «2,5» i a sperrer P(a ≤ X ≤ b), men ikke
+/// P(X ≤ b), der feltet a ikke finnes.
+#[test]
+fn a_bound_that_is_not_shown_does_not_block_the_answer() {
+    let s = Session::new();
+    let run = |mode: Mode, a: &str, b: &str| {
+        let settings = Settings { mode, a: a.into(), b: b.into(), ..Settings::default() };
+        s.probability(&settings, None)
+    };
+    for bad in ["2,5", "abc"] {
+        for (mode, a, b) in [(Mode::Left, bad, "4"), (Mode::Right, "4", bad)] {
+            let shown = run(mode, a, b);
+            assert!(shown.error.is_none(), "{mode:?} {bad}: {:?}", shown.error);
+            let empty = |text: &str| if text == bad { String::new() } else { text.to_owned() };
+            let without = run(mode, &empty(a), &empty(b));
+            assert_eq!(shown.result, without.result, "{mode:?} {bad}");
+        }
+        for (mode, a, b, field) in [
+            (Mode::Left, "4", bad, "b"),
+            (Mode::Right, bad, "4", "a"),
+            (Mode::Between, bad, "4", "a"),
+            (Mode::Between, "4", bad, "b"),
+        ] {
+            assert_eq!(run(mode, a, b).error.map(|e| e.field).as_deref(), Some(field), "{mode:?}");
+        }
+    }
+}

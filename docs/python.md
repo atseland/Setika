@@ -157,15 +157,16 @@ Typene står i `ui/src/generated/dto.ts` og
 
 Inn: `PythonSeries { series: PythonSeriesItem[], view?: Bounds }`, der `PythonSeriesItem { name,
 kind: "line" | "points", points: [x, y][] }`. `name` er `label=` fra matplotlib eller tom; `line` er
-`plot`, `points` er `scatter`; `view` er plottets `xlim`/`ylim`. Ut: `PythonSent { created, updated,
-thinned: { name, from, to }[], ids, view }`. Bygges som `Expr` (ingen tekst limes sammen) og er ett
+en linje med strek, `points` er `scatter` og linjer uten strek (`'o'`, `errorbar(fmt='o')`, `stem`);
+`view` er plottets `xlim`/`ylim`. Ut: `PythonSent { created, updated, thinned: { name, from, to }[],
+ids, view }`. Bygges som `Expr` (ingen tekst limes sammen) og er ett
 angresteg (`construction.transaction`); ved feil er ingenting endret.
 
 Valgene under er agentens forslag (2026-12-07), ikke brukerens beslutninger, bortsett fra det
 orkestratoren bestemte om ny sending av samme navn.
 
-- **Objekter:** hver serie blir en punktliste; `line` får i tillegg `Polylinje(liste)`.
-  Punktlisten er synlig også for `line`.
+- **Objekter:** hver serie blir en punktliste; `line` får i tillegg `Polylinje(liste)`, og en ny liste
+  under linjen skjules, så linjen ikke blir tykk. For `points` er listen det som vises.
 - **Navn på listen:** `label=` med matte mellom `$` og alt som ikke er bokstav eller siffer fjernet
   (`Måling 1` blir `Måling1`, høyst 30 tegn). Brukes ikke navnet (starter ikke med bokstav, avvist
   av objektmodellen som `sin` eller `x`, eller tomt), blir det `data1`, `data2` … (første ledige). Det er alltid nye objekter: serier uten `label=` oppdaterer aldri noe.
@@ -201,7 +202,8 @@ Valgene under er UI-agentens forslag (2026-12-07), ikke brukerens beslutninger.
 
 - **Dataene:** `skolepy_mpl.py` henter ved `show()` hver linje (`plot`, `Line2D`) og hvert punktsett
   (`scatter`, `PathCollection`) fra alle synlige akser, med `label=` (etiketter som starter med `_`
-  regnes som uten navn; `axhline` og `axvline` er ikke serier), og første akses `xlim`/`ylim`. Punkter
+  regnes som uten navn), og første akses `xlim`/`ylim`. En linje uten strek er et punktsett. `axhline`,
+  `axvline`, endene på feilstreker og grunnlinjen i `stem` er ikke serier (`_lines`). Punkter
   med NaN eller ±∞ og serier uten endelige punkter tas ikke med; tekstakser og datoer hoppes over.
   Alt følger med figuren (`FigureData` i `protocol.ts`, `data` i `figure`-hendelsen og i resultatlisten).
   Figurer uten serier (søyler, kake) har ikke knappen.

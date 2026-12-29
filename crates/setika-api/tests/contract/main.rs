@@ -92,6 +92,7 @@ const TYPES: &[Entry] = &[
     out(DTO, "RecentDto", "RecentFile"),
     out(DTO, "DocumentState", "DocumentState"),
     out(DTO, "CalcDto", "CalcAnswer"),
+    out(DTO, "CalcReuse", "CalcReuse"),
     out(DTO, "CalcTranslation", "CalcTranslation"),
     out("setika-api/src/panels/calculator/history.rs", "CalcEntry", "CalcEntry"),
     out("setika-api/src/panels/calculator/history.rs", "CalcRun", "CalcRun"),

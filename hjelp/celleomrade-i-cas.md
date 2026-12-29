@@ -4,7 +4,7 @@ type: feilsøking
 title: Celleområdet hører til regnearket
 summary: Hvorfor CAS ikke leser celler som A1:B4, og hvordan du bruker dataene fra regnearket.
 commands: RegLin
-errors: cellRange
+errors: cellRange, cas.cellNotNumber
 ---
 
 Meldingen står i raden i stedet for et svar:
@@ -25,3 +25,8 @@ Feil: Celleområdet A1:B4 hører til regnearket, og CAS-radene leser ikke celler
 RegLin((1, 2), (2, 4), (3, 5), (4, 8))
 → f(x) = 1.9*x
 ```
+
+## En liste laget i regnearket
+
+En liste du lager med **Lag liste** i regnearket, følger cellene. Mangler en av cellene et tall, får radene som bruker
+listen, en feil som sier hvilken celle det er. Skriv et tall i cellen, eller lag listen på nytt uten den.

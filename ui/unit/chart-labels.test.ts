@@ -1,6 +1,6 @@
 // Plasseringen av tallene i diagrammene (src/sheet/chartLabels.ts, «Vis verdier»).
 import { describe, expect, it } from "vitest";
-import { barLabel, pointLabels, stackLabels, type Label } from "../src/sheet/chartLabels";
+import { barLabel, pointLabels, stackLabels, unbroken, type Label } from "../src/sheet/chartLabels";
 
 const some = (label: Label | null): Label => {
   if (!label) throw new Error("mangler tall");
@@ -85,5 +85,32 @@ describe("pointLabels", () => {
   });
   it("utelater tall som ville gått over toppen", () => {
     expect(pointLabels([{ y: 45, text: "1" }], 300, 100, 40)).toEqual([null]);
+  });
+});
+
+describe("unbroken", () => {
+  const places = (values: (number | null)[]) =>
+    unbroken(values).map((part) => part.map(({ i, v }) => [i, v]));
+  it("deler linjen ved et hull, også i endene", () => {
+    expect(places([3, null, 5, 0])).toEqual([
+      [[0, 3]],
+      [
+        [2, 5],
+        [3, 0],
+      ],
+    ]);
+    expect(places([null, 1, 2, null])).toEqual([
+      [
+        [1, 1],
+        [2, 2],
+      ],
+    ]);
+    expect(places([1, 2])).toEqual([
+      [
+        [0, 1],
+        [1, 2],
+      ],
+    ]);
+    expect(places([null, null])).toEqual([]);
   });
 });

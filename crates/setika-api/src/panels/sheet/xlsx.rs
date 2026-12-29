@@ -1,7 +1,7 @@
 //! Excel-filer. Les celler fortløpende så et glissent ark ikke blir en tett matrise.
 use super::{Align, CellRef, CellValue, ChartView, MAX_BLOCK, Sheet, charts};
 use crate::{ErrorDto, Session};
-use calamine::{DataRef, Reader, Xlsx};
+use calamine::{DataRef, Reader, SheetType, SheetVisible, Xlsx};
 use rust_xlsxwriter::*;
 use setika_expr::{Message, msg};
 use setika_geo::Construction;
@@ -13,6 +13,9 @@ use std::{
 /// Største samlede størrelse på innholdet i en Excel-fil, pakket ut. Et fullt ark
 /// ([`MAX_BLOCK`] celler) er under 20 MB (forslag 2026-12-29).
 const MAX_UNPACKED: u64 = 200 << 20;
+
+/// Arket eksporten legger tallene bak histogrammene i.
+const HISTOGRAM_SHEET: &str = "Histogramdata";
 
 /// Får innholdet plass i `limit` byte når det er pakket ut? Biblioteket leser tekstene i fila inn i
 /// minnet før cellene kan telles, og en liten fil kan pakkes ut til mange gigabyte. Innholdet
@@ -31,12 +34,11 @@ fn fits_unpacked(bytes: &[u8], limit: u64) -> Result<bool, zip::result::ZipError
     Ok(true)
 }
 
-fn translate(input: &str, export: bool) -> Option<String> {
+/// Formelen i en Excel-fil slik arket skriver den. `None` når arket ikke har det som står der.
+fn translate(input: &str) -> Option<String> {
     let mut out = String::new();
     let mut rest = input;
     let mut quoted = false;
-    let mut function = "";
-    let mut calls = Vec::new();
     while let Some(c) = rest.chars().next() {
         if c == '"' {
             quoted = !quoted;
@@ -58,12 +60,12 @@ fn translate(input: &str, export: bool) -> Option<String> {
                 // Excel lagrer funksjoner fra 2010 og senere med prefikset `_xlfn.` (`STDEV.P`,
                 // `VAR.S`), og de eldre `STDEVP` og `VARP` er populasjonen.
                 let lookup = match word.get(..6) {
-                    Some(p) if !export && p.eq_ignore_ascii_case("_xlfn.") => &word[6..],
+                    Some(p) if p.eq_ignore_ascii_case("_xlfn.") => &word[6..],
                     _ => word,
                 };
                 let lookup = match lookup.to_ascii_uppercase().as_str() {
-                    "STDEVP" if !export => "stdev.p",
-                    "VARP" if !export => "var.p",
+                    "STDEVP" => "stdev.p",
+                    "VARP" => "var.p",
                     _ => lookup,
                 };
                 let name = match find_any_case(Owner::Sheet, lookup).map(|cmd| cmd.op) {
@@ -80,10 +82,8 @@ fn translate(input: &str, export: bool) -> Option<String> {
                         SheetOp::Count => "COUNT",
                         SheetOp::Median => "MEDIAN",
                         SheetOp::CountIf => "COUNTIF",
-                        SheetOp::Stdev if export => "STDEVP",
                         SheetOp::Stdev => "STDEV.P",
                         SheetOp::StdevSample => "STDEV",
-                        SheetOp::Variance if export => "VARP",
                         SheetOp::Variance => "VAR.P",
                         SheetOp::VarianceSample => "VAR",
                         _ => return None,
@@ -92,7 +92,6 @@ fn translate(input: &str, export: bool) -> Option<String> {
                     _ if word.eq_ignore_ascii_case("sqrt") => "SQRT",
                     _ => return None,
                 };
-                function = name;
                 out.push_str(name);
             } else {
                 out.push_str(word);
@@ -102,38 +101,7 @@ fn translate(input: &str, export: bool) -> Option<String> {
         if !quoted && matches!(c, '!' | '[' | ']' | '|' | '@' | '#' | '\'' | '&' | '%') {
             return None;
         }
-        if export && !quoted {
-            match c {
-                '(' => calls.push((std::mem::take(&mut function), Vec::<usize>::new())),
-                ',' | ';' => {
-                    if let Some((_, separators)) = calls.last_mut() {
-                        separators.push(out.len() + 1);
-                    }
-                }
-                ')' => {
-                    let (name, separators) = calls.pop()?;
-                    match name {
-                        "ROUND" if separators.is_empty() => out.push_str(",0"),
-                        "IF" => {
-                            // Hvert ekstra par med vilkår og svar blir en IF i ellers-grenen.
-                            for &pos in separators
-                                .iter()
-                                .take(separators.len().saturating_sub(1))
-                                .skip(1)
-                                .step_by(2)
-                                .rev()
-                            {
-                                out.insert_str(pos, "IF(");
-                                out.push(')');
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                _ => {}
-            }
-        }
-        out.push(if !quoted && export && c == ';' { ',' } else { c });
+        out.push(c);
         rest = &rest[c.len_utf8()..];
     }
     (!quoted).then_some(out)
@@ -151,6 +119,13 @@ pub(super) fn import(
     }
     let mut book = Xlsx::new(Cursor::new(bytes)).map_err(|_| bad())?;
     let name = book.sheet_names().into_iter().next().ok_or_else(bad)?;
+    // Skjulte ark er ofte hjelpetabeller, og diagramark har ingen celler.
+    let more_sheets = book.sheets_metadata().iter().any(|sheet| {
+        sheet.name != name
+            && sheet.name != HISTOGRAM_SHEET
+            && sheet.typ == SheetType::WorkSheet
+            && sheet.visible == SheetVisible::Visible
+    });
     let mut data = BTreeMap::new();
     let mut warned = false;
     let origin = super::parse_range(at)?.start();
@@ -184,7 +159,7 @@ pub(super) fn import(
         if f.is_empty() {
             continue;
         }
-        let text = match translate(f, false) {
+        let text = match translate(f) {
             Some(v) => format!("={v}"),
             None => {
                 warned = true;
@@ -215,7 +190,12 @@ pub(super) fn import(
         sheet.set_many(writes, env);
         Ok(())
     })?;
-    Ok(warned.then(|| msg!("sheet.xlsxFormula").into()))
+    Ok(match (more_sheets, warned) {
+        (true, true) => Some(msg!("sheet.xlsxSheetsAndFormula", sheet = name).into()),
+        (true, false) => Some(msg!("sheet.xlsxSheets", sheet = name).into()),
+        (false, true) => Some(msg!("sheet.xlsxFormula").into()),
+        (false, false) => None,
+    })
 }
 
 pub(super) fn export(c: &Construction) -> Result<(Vec<u8>, Option<ErrorDto>), XlsxError> {
@@ -264,23 +244,19 @@ pub(super) fn export(c: &Construction) -> Result<(Vec<u8>, Option<ErrorDto>), Xl
             }
             fmt = fmt.set_num_format(pattern);
         }
-        let input = s.input_with_closed_ranges(cell);
-        if let Some(raw) = input.trim_start().strip_prefix('=') {
-            if let Some(formula) = translate(raw, true)
-                && !matches!(s.value(cell), CellValue::Error(_))
-            {
-                let result =
-                    s.value(cell).number().map_or_else(|| s.display_text(cell), |v| v.to_string());
-                ws.write_formula_with_format(
-                    r,
-                    col,
-                    Formula::new(formula).set_result(result),
-                    &fmt,
-                )?;
-            } else {
-                converted.push(cell.to_string());
-                ws.write_string_with_format(r, col, s.input(cell), &fmt)?;
-            }
+        let written = s.input(cell);
+        let failed = matches!(s.value(cell), CellValue::Error(_));
+        if !failed && let Some(formula) = s.excel_formula(cell) {
+            let result =
+                s.value(cell).number().map_or_else(|| s.display_text(cell), |v| v.to_string());
+            ws.write_formula_with_format(r, col, Formula::new(formula).set_result(result), &fmt)?;
+            continue;
+        }
+        if written.trim_start().starts_with('=') {
+            converted.push(cell.to_string());
+        }
+        if failed {
+            ws.write_string_with_format(r, col, written, &fmt)?;
         } else {
             match s.value(cell) {
                 CellValue::Number(v) => {
@@ -296,7 +272,7 @@ pub(super) fn export(c: &Construction) -> Result<(Vec<u8>, Option<ErrorDto>), Xl
         }
     }
     let mut helper = Worksheet::new();
-    helper.set_name("Histogramdata")?;
+    helper.set_name(HISTOGRAM_SHEET)?;
     let mut used = false;
     let mut places = Places::default();
     for (i, chart) in c.sheet_extras().charts.iter().enumerate() {
@@ -326,7 +302,7 @@ pub(super) fn export(c: &Construction) -> Result<(Vec<u8>, Option<ErrorDto>), Xl
                 .set_categories(("Ark", first, col, end, col))
                 .set_values(("Ark", first, y, end, y));
             if !data.value_labels.is_empty() {
-                value_labels(series, &data, &sources, chart);
+                value_labels(series, j, &data, &sources, chart);
             }
         }
         insert(ws, &data, &mut graph, &mut places)?;
@@ -340,10 +316,11 @@ pub(super) fn export(c: &Construction) -> Result<(Vec<u8>, Option<ErrorDto>), Xl
 }
 
 /// «Vis verdier» på et vanlig diagram. Tallene følger cellene (kildeformatet), og i sektor regner
-/// Excel prosenten selv, så etikettene stemmer også etter at dataene er endret der. Radene som
-/// ikke er med i diagrammet på skjermen, får ingen etikett.
+/// Excel prosenten selv, så etikettene stemmer også etter at dataene er endret der. Tomme celler og
+/// rader som ikke er med i diagrammet på skjermen, får ingen etikett. `j` er serien.
 fn value_labels(
     series: &mut ChartSeries,
+    j: usize,
     d: &ChartView,
     sources: &[CellRef],
     chart: &setika_geo::SheetChart,
@@ -366,7 +343,8 @@ fn value_labels(
     let first = sources[0].row();
     let labels = (first..=chart.last.row())
         .map(|row| {
-            if sources.iter().any(|s| s.row() == row) {
+            let shown = sources.iter().position(|s| s.row() == row);
+            if shown.is_some_and(|i| d.values[i][j].is_some()) {
                 label.clone()
             } else {
                 let mut hidden = ChartDataLabel::new();
@@ -448,7 +426,7 @@ fn histogram(
 ) -> Result<(), XlsxError> {
     let mut labels = Vec::new();
     let mut values = Vec::new();
-    for (i, row) in d.values.iter().enumerate() {
+    for (i, height) in d.numbers().enumerate() {
         let CellValue::Interval(_, a, b) = s.value(sources[i]) else {
             return Err(XlsxError::ParameterError("interval".into()));
         };
@@ -460,7 +438,7 @@ fn histogram(
             ws.insert_image_with_offset(d.row.into(), d.col, &image, offset, offset)?;
             return Ok(());
         }
-        for (k, (x, y)) in [(*a, 0.), (*a, row[0]), ((a + b) / 2., row[0]), (*b, row[0]), (*b, 0.)]
+        for (k, (x, y)) in [(*a, 0.), (*a, height), ((a + b) / 2., height), (*b, height), (*b, 0.)]
             .into_iter()
             .enumerate()
         {
@@ -472,7 +450,7 @@ fn histogram(
                 helper.write_number(r, col + 2, 0.)?;
                 label.set_value(d.labels[i].as_str()).set_position(ChartDataLabelPosition::Below);
                 if let Some(text) = d.value_labels.get(i) {
-                    helper.write_number(r, col + 3, row[0])?;
+                    helper.write_number(r, col + 3, height)?;
                     value.set_value(text[0].as_str()).set_position(ChartDataLabelPosition::Above);
                 } else {
                     value.set_hidden();
@@ -488,14 +466,14 @@ fn histogram(
     let last = labels.len() as u32 - 1;
     let mut area = Chart::new(ChartType::Area);
     let mut line = Chart::new(ChartType::Line);
-    let x = ("Histogramdata", 0, col, last, col);
+    let x = (HISTOGRAM_SHEET, 0, col, last, col);
     area.add_series()
         .set_categories(x)
-        .set_values(("Histogramdata", 0, col + 1, last, col + 1))
+        .set_values((HISTOGRAM_SHEET, 0, col + 1, last, col + 1))
         .set_format(ChartFormat::new().set_line(ChartLine::new().set_color("#243950")));
     line.add_series()
         .set_categories(x)
-        .set_values(("Histogramdata", 0, col + 2, last, col + 2))
+        .set_values((HISTOGRAM_SHEET, 0, col + 2, last, col + 2))
         .set_format(ChartFormat::new().set_no_line())
         .set_marker(ChartMarker::new().set_none())
         .set_data_label(ChartDataLabel::new().show_value())
@@ -503,7 +481,7 @@ fn histogram(
     if !d.value_labels.is_empty() {
         line.add_series()
             .set_categories(x)
-            .set_values(("Histogramdata", 0, col + 3, last, col + 3))
+            .set_values((HISTOGRAM_SHEET, 0, col + 3, last, col + 3))
             .set_format(ChartFormat::new().set_no_line())
             .set_marker(ChartMarker::new().set_none())
             .set_data_label(ChartDataLabel::new().show_value())
@@ -516,7 +494,7 @@ fn histogram(
         .set_major_tick_type(ChartAxisTickType::None)
         .set_minor_tick_type(ChartAxisTickType::None);
     // Én akseinndeling under null gir plass til intervallene også ved store tettheter.
-    let high = d.values.iter().map(|row| row[0]).fold(0., f64::max);
+    let high = d.numbers().fold(0., f64::max);
     let step = if high > 0. {
         let unit = 10f64.powf(high.log10().floor() - 1.);
         (high / unit / 5.).ceil() * unit
@@ -678,7 +656,7 @@ mod tests {
             ..ChartArgs::default()
         })
         .unwrap();
-        assert_eq!(s.sheet_view(0, 2, 0, 2).charts[0].values, vec![vec![2.], vec![1.]]);
+        assert_eq!(s.sheet_view(0, 2, 0, 2).charts[0].values, vec![vec![Some(2.)], vec![Some(1.)]]);
         let bytes = export(s.construction()).unwrap().0;
         let mut zip = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
         let mut xml = String::new();
@@ -738,7 +716,7 @@ mod tests {
             column.contains("<c:showVal val=\"1\"/>") && column.contains("Antall (stk)"),
             "{column}"
         );
-        // Raden uten verdi er ikke med på skjermen og har ingen etikett her.
+        // Hullet i raden uten verdi har ingen etikett.
         assert!(column.contains("<c:delete val=\"1\"/>"), "{column}");
         let pie = xml(4);
         assert!(pie.contains("<c:showPercent val=\"1\"/>") && pie.contains("0.000%"), "{pie}");
@@ -898,8 +876,8 @@ mod tests {
         }
         s.sheet_set("B2", "").unwrap();
         let data = charts::views(s.construction());
-        assert_eq!(data[0].labels, ["a", "c"]);
-        assert_eq!(data[0].values, [vec![1.], vec![3.]]);
+        assert_eq!(data[0].labels, ["a", "b", "c"]);
+        assert_eq!(data[0].values, [vec![Some(1.)], vec![None], vec![Some(3.)]]);
         let mut zip =
             zip::ZipArchive::new(Cursor::new(export(s.construction()).unwrap().0)).unwrap();
         let mut xml = String::new();
@@ -907,28 +885,70 @@ mod tests {
         assert!(xml.contains("$B$1:$B$3"));
         assert!(zip.by_name("xl/charts/chart2.xml").is_err());
     }
+    /// Formelen skrives fra uttrykket (`Sheet::excel_formula`). Der Excel ikke har den, står svaret
+    /// som et tall, så formlene som leser cellen, fortsatt stemmer (D389).
     #[test]
-    fn review_excel_functions() {
-        assert_eq!(translate("avrund(A1)", true).as_deref(), Some("ROUND(A1,0)"));
-        assert_eq!(
-            translate(r#"Hvis(A1>2;avrund(A1;1);A1>1;"a,b";A1>0;1;0)"#, true).as_deref(),
-            Some(r#"IF(A1>2,ROUND(A1,1),IF(A1>1,"a,b",IF(A1>0,1,0)))"#)
-        );
-        // Både det norske og det engelske navnet blir SUMPRODUCT, med komma mellom områdene.
-        for written in ["SummerProdukt(A1:A4; B1:B4)", "sumproduct(A1:A4; B1:B4)"] {
-            assert_eq!(translate(written, true).as_deref(), Some("SUMPRODUCT(A1:A4, B1:B4)"));
+    fn a_formula_excel_does_not_have_is_saved_as_its_value() {
+        let mut s = Session::new();
+        s.sheet_paste("A1", "3\n7").unwrap();
+        for (cell, input) in [
+            ("B1", "=2A1"),
+            ("B2", "=Variasjonsbredde(A1:A2)"),
+            ("B3", "=B2+1"),
+            ("B4", "=A1/0"),
+            ("B5", "=A1>2"),
+        ] {
+            s.sheet_set(cell, input).unwrap();
         }
-        assert_eq!(
-            translate("SUMPRODUCT(A1:A4,B1:B4)/SUM(B1:B4)", false).as_deref(),
-            Some("SUMPRODUCT(A1:A4,B1:B4)/SUM(B1:B4)")
-        );
-        // #107: `STDAV` og `VAR` deler på n − 1 som Excels `STDEV` og `VAR`; populasjon er `STDEVP`.
-        assert_eq!(translate("STDAV(A1:A4)", true).as_deref(), Some("STDEV(A1:A4)"));
-        assert_eq!(translate("var(A1:A4)", true).as_deref(), Some("VAR(A1:A4)"));
-        assert_eq!(translate("Standardavvik(A1:A4)", true).as_deref(), Some("STDEVP(A1:A4)"));
-        // #131: `VARIANS` er utvalget som i norsk Excel; `Variance` er populasjonen.
-        assert_eq!(translate("VARIANS(A1:A4)", true).as_deref(), Some("VAR(A1:A4)"));
-        assert_eq!(translate("Variance(A1:A4)", true).as_deref(), Some("VARP(A1:A4)"));
+        let (bytes, warning) = export(s.construction()).unwrap();
+        let warning = warning.unwrap();
+        assert_eq!(warning.code, "sheet.xlsxFormulaExport");
+        assert_eq!(warning.params["cells"].to_string(), "B2, B4");
+        let mut book: Xlsx<_> = Xlsx::new(Cursor::new(bytes)).unwrap();
+        let formulas = book.worksheet_formula("Ark").unwrap();
+        let written = |row| formulas.get_value((row, 1)).map_or("", String::as_str).to_owned();
+        assert_eq!([0, 1, 2, 3, 4].map(written), ["2*A1", "", "B2+1", "", "IF(A1>2,1,0)"]);
+        let values = book.worksheet_range("Ark").unwrap();
+        assert_eq!(values.get_value((1, 1)), Some(&calamine::Data::Float(4.0)));
+        assert_eq!(values.get_value((3, 1)), Some(&calamine::Data::String("=A1/0".into())));
+    }
+
+    /// Bare det første arket settes inn, så eleven får vite at det er flere. Et skjult ark er ikke
+    /// noe eleven savner.
+    #[test]
+    fn a_file_with_more_sheets_says_which_one_was_read() {
+        let file = |first: &[(&str, bool)], others: &[bool]| {
+            let mut book = Workbook::new();
+            let ws = book.add_worksheet();
+            ws.set_name("Høyder").unwrap();
+            for (row, (text, formula)) in first.iter().enumerate() {
+                match formula {
+                    true => ws.write_formula(row as u32, 0, *text).unwrap(),
+                    false => ws.write_string(row as u32, 0, *text).unwrap(),
+                };
+            }
+            for hidden in others {
+                let ws = book.add_worksheet();
+                ws.write_number(0, 0, 7).unwrap();
+                ws.set_hidden(*hidden);
+            }
+            book.save_to_buffer().unwrap()
+        };
+        let notice = |bytes| {
+            let mut s = Session::new();
+            let notice = import(&mut s, bytes, "A1").unwrap()?;
+            let sheet = notice.params.get("sheet").map(ToString::to_string);
+            Some((notice.code, sheet))
+        };
+        let named = |code: &str| Some((code.to_owned(), Some("Høyder".to_owned())));
+        let text = [("tekst", false)];
+        let formula = [("=XLOOKUP(1,B1:B3,C1:C3)", true)];
+        assert_eq!(notice(file(&text, &[])), None);
+        assert_eq!(notice(file(&text, &[false])), named("sheet.xlsxSheets"));
+        assert_eq!(notice(file(&[], &[false])), named("sheet.xlsxSheets"));
+        assert_eq!(notice(file(&text, &[true])), None);
+        assert_eq!(notice(file(&formula, &[])), Some(("sheet.xlsxFormula".to_owned(), None)));
+        assert_eq!(notice(file(&formula, &[false])), named("sheet.xlsxSheetsAndFormula"));
     }
 
     /// #153: navn med punktum (`STDAV.P`, `VARIANS.P`, `.S`) lagres som formel, og importen gir
@@ -945,8 +965,8 @@ mod tests {
             (
                 "B5",
                 r#"=ANTALL.HVIS(A1:A4; ">2")"#,
-                r#"COUNTIF(A1:A4, "&gt;2")"#,
-                r#"=COUNTIF(A1:A4, ">2")"#,
+                r#"COUNTIF(A1:A4,"&gt;2")"#,
+                r#"=COUNTIF(A1:A4,">2")"#,
             ),
         ];
         for (cell, input, ..) in cells {

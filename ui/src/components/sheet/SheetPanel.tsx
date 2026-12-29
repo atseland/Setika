@@ -140,8 +140,8 @@ export default function SheetPanel() {
     }
     await change(Promise.resolve());
     setSplitColumns(notice?.code === "sheet.csvCommaColumns");
-    // Bare celler med desimalkomma som tekst kan gjøres om til tall.
-    if (notice?.code !== "decimalCommaCells") return;
+    // Bare tall som ble tekst, kan gjøres om til tall.
+    if (notice?.code !== "sheet.numbersAsText") return;
     // Det som ble lest inn, ligger nedenfor og til høyre for cellen det ble satt inn i.
     const end = {
       col: Math.max(active.col, view.lastCol()),

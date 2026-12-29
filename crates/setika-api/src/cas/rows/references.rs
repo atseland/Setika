@@ -249,7 +249,7 @@ pub(super) fn size(expr: &Expr) -> usize {
 }
 
 /// Kopi av uttrykket der `f` får bytte ut noder.
-pub(super) fn rewrite(expr: &Expr, f: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
+pub(crate) fn rewrite(expr: &Expr, f: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
     if let Some(new) = f(expr) {
         return new;
     }

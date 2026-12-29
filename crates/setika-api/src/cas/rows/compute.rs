@@ -24,7 +24,7 @@ use super::reading::{
 use super::references::{
     MAX_NODES, filled, only_sums, placeholder, placeholders, reference_values, rewrite, size,
 };
-use super::reuse::{Reuse, Trace, words};
+use super::reuse::{Reuse, Trace, reads_cells, words};
 use super::row::Row;
 use super::run::{
     Outcome, as_typed, define, define_sequence, plain_definition, plain_expr, run, with_free_names,
@@ -155,6 +155,8 @@ pub(super) fn pass(
     // Funksjonene under radglidere som gir en feil med glidertallene, med feilen (#181). Raden gir
     // videre det den viser (D15): radene som leser navnet, gir feilen.
     let mut failed_values: BTreeMap<String, ErrorDto> = BTreeMap::new();
+    // Objektene som leser en celle i regnearket uten et tall.
+    let cell_errors = engine::cells_without_numbers(c);
     // #154: glidernavnene og de frie navnene hver definisjon bærer ([`Carried`]).
     let mut carried: BTreeMap<String, Carried> = BTreeMap::new();
     // Punktene radene over ga eksakt, av dem figuren bare har som flyttall (#205).
@@ -1304,6 +1306,14 @@ pub(super) fn pass(
                                 Definition::pieces(Some(params.clone()), pieces.clone()),
                             );
                         }
+                        // Figuren leser cellene (`liste := {B2, B3}`, `f(x) := B3*x`), så radene
+                        // under får tallene i dem.
+                        if c.find(name).and_then(|id| c.get(id)).is_some_and(reads_cells)
+                            && let Some(definition) = sequential.remove(name)
+                            && let Some(definition) = engine::with_cells(definition, c)
+                        {
+                            sequential.insert(name.clone(), definition);
+                        }
                         after = sequential.get(name).cloned();
                         match carries(outcome.error.as_ref()) {
                             true => carried.insert(name.clone(), row_carried.clone()),
@@ -1332,6 +1342,15 @@ pub(super) fn pass(
                         defined = outcome.error.is_none().then(|| name.clone());
                         outcome
                     }
+                    None => outcome,
+                };
+                // En celle uten et tall går foran motorens feil, som bare kjenner navnet på listen.
+                let without_number = names_in(&expr)
+                    .iter()
+                    .filter(|n| passed.as_ref().is_none_or(|(p, ..)| p != *n))
+                    .find_map(|n| cell_errors.get(n.trim_end_matches('\'')).cloned());
+                let outcome = match without_number.filter(|_| !is_figure) {
+                    Some(message) => Outcome::failed(message),
                     None => outcome,
                 };
                 // #176: et navn som står for noe motoren ikke regner med (`m = Mangekant(…)`,
@@ -1552,11 +1571,7 @@ pub(super) fn pass(
             });
         // Numerisk modus gir det eksakte svaret videre og merkes ikke; der er et heltall eksakt.
         if approximate {
-            for line in &mut lines {
-                line.sign = ResultSign::Approx;
-                let value = format::rounded_whole_in_powers(&line.value, engine::DIGITS);
-                result::set_value(line, value);
-            }
+            super::run::approximated(&mut lines);
         }
         // Løsningene til navngivingen, som setter punktene i stedet for svarlinja (D383).
         let points = points.filter(|_| outcome.error.is_none()).map(|answer| {

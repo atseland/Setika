@@ -14,6 +14,7 @@ use serde_json::Value;
 use setika_doc::Language;
 use setika_geo::{ConicDef, Definition, GeoObject, ObjectId, ObjectKind as Kind, ShapeDef};
 
+use crate::cas::names;
 use crate::{ObjectDto, ObjectKind, ResultLine, ResultSign, Session, ValueDto};
 
 /// Ett steg i konstruksjonen.
@@ -218,21 +219,28 @@ impl Session {
 
     pub fn protocol(&self) -> Protocol {
         let _format = self.format_scope();
-        let display = crate::cas::rows::Display::of(&self.surface.construction);
-        let steps = self
-            .surface
-            .construction
+        let construction = &self.surface.construction;
+        let display = crate::cas::rows::Display::of(construction);
+        let rows = self.shared_cas_rows();
+        let steps = construction
             .topological_order()
             .into_iter()
             .enumerate()
             .filter_map(|(i, id)| {
-                let object = self.surface.construction.get(id)?;
+                let object = construction.get(id)?;
                 let dto: ObjectDto = self.object(id.0)?;
-                let value = in_brief(dto.result, dto.exact_value, dto.decimal_value);
+                let name = display.name(&object.name).to_owned();
+                // Samme svar som i CAS-raden. `dto.result` er tallene for Egenskaper, med ti siffer;
+                // de sier bare om det er noe å vise utenom definisjonen.
+                let lines = match dto.result.is_empty() {
+                    true => Vec::new(),
+                    false => names::lines_in_rows(construction, self.cas(), &rows, object, &name),
+                };
+                let value = in_brief(lines, dto.exact_value, dto.decimal_value);
                 Some(ProtocolStep {
                     nr: i + 1,
                     id: id.0,
-                    name: display.name(&object.name).to_owned(),
+                    name,
                     kind: dto.kind,
                     definition: dto.text,
                     latex: dto.latex,
@@ -375,7 +383,7 @@ mod tests {
         let order: Vec<u64> = found.steps.iter().map(|x| x.id).collect();
         assert_eq!(order, [a, b, g, c, m]);
         assert_eq!(found.steps[4].icon, "midpoint");
-        assert_eq!(found.steps[4].value.as_ref().unwrap().value.text, "(0.5, 0.5)");
+        assert_eq!(found.steps[4].value.as_ref().unwrap().value.text, "(1/2, 1/2)");
         assert_eq!(drawn(&s), BTreeSet::from([a, b, g, c, m]));
         assert_eq!(s.set_protocol_step(Some(2)), Some(2));
         assert_eq!(drawn(&s), BTreeSet::from([a, b]));
@@ -383,6 +391,118 @@ mod tests {
         assert_eq!(s.set_protocol_step(Some(99)), Some(5));
         assert_eq!(s.set_protocol_step(None), None);
         assert_eq!(drawn(&s).len(), 5);
+    }
+
+    /// Steget med navnet `name`: `= verdi` eller `≈ verdi`.
+    fn step(s: &Session, name: &str) -> String {
+        let steps = s.protocol().steps;
+        let found = steps.iter().find(|x| x.name == name).unwrap_or_else(|| panic!("{name}"));
+        found.value.as_ref().map_or_else(String::new, |v| match v.sign {
+            ResultSign::Approx => format!("≈ {}", v.value.text),
+            _ => format!("= {}", v.value.text),
+        })
+    }
+
+    /// Steget viser det samme som CAS-raden: samme tegn og samme avrunding (G13, D-5).
+    #[test]
+    fn a_step_shows_the_answer_of_its_row() {
+        let mut s = Session::new();
+        for text in [
+            "f(x) := x^2",
+            "A := (1, f(1))",
+            "P := (1/3, 1)",
+            "Q := (4, 6)",
+            "R := (1, 2)",
+            "g := Linje(R, Q)",
+            "s := Linjestykke(R, Q)",
+            "d := Avstand(P, R)",
+            "u := [1, 2]",
+            "v := [2.5, 3.598076211]",
+            "N := Nullpunkt(x^2 - 3)",
+        ] {
+            input(&mut s, text);
+        }
+        for (name, shown) in [
+            ("A", "= (1, 1)"),
+            ("P", "= (1/3, 1)"),
+            ("g", "= y = 4*x/3 + 2/3"),
+            ("s", "= 5"),
+            ("u", "= [1, 2]"),
+            ("v", "≈ [2.5, 3.598]"),
+        ] {
+            assert_eq!(step(&s, name), shown, "{name}");
+        }
+        // Hvert steg med en rad som viser verdien, med eller uten navnet foran, sier det samme.
+        let steps = s.protocol().steps;
+        let mut compared = 0;
+        for row in s.cas_rows() {
+            let Some(found) = steps.iter().find(|x| row.object == Some(x.id)) else { continue };
+            let said: Vec<_> = row.result.iter().map(|l| l.value.text.clone()).collect();
+            let shown = step(&s, &found.name);
+            if shown.is_empty() {
+                continue;
+            }
+            assert!(
+                said.contains(&format!("{} {shown}", found.name))
+                    || said.contains(&found.value.as_ref().unwrap().value.text),
+                "{}: {shown} mot {said:?}",
+                found.name
+            );
+            compared += 1;
+        }
+        assert!(compared >= 7, "{compared}");
+    }
+
+    /// Sidene og arealet i en mangekant har ingen verdi i raden: de regnes som en rad ville gjort.
+    #[test]
+    fn a_step_without_a_row_value_is_calculated_like_a_row() {
+        let mut s = Session::new();
+        for text in ["A := (0, 0)", "B := (4, 0)", "C := (1, 3)", "p := Mangekant(A, B, C)"] {
+            input(&mut s, text);
+        }
+        assert_eq!(step(&s, "p"), "= 6");
+        let lengths: BTreeSet<String> = s
+            .protocol()
+            .steps
+            .iter()
+            .filter(|x| x.kind == ObjectKind::Segment)
+            .map(|x| step(&s, &x.name))
+            .collect();
+        assert_eq!(lengths, ["= 4", "≈ 3.162", "≈ 4.243"].map(str::to_owned).into());
+        s.cas_eval(2, "B := (4, 1/3)", crate::CasMode::Exact);
+        assert_eq!(step(&s, "p"), "≈ 5.833");
+    }
+
+    #[test]
+    fn a_step_follows_changes_and_the_file() {
+        let mut s = Session::new();
+        input(&mut s, "f(x) := x^2");
+        input(&mut s, "A := (1/3, f(1))");
+        assert_eq!(step(&s, "A"), "= (1/3, 1)");
+        s.cas_eval(1, "f(x) := x + sqrt(2)", crate::CasMode::Exact);
+        assert_eq!(step(&s, "A"), "= (1/3, 1 + sqrt(2))");
+        s.undo();
+        assert_eq!(step(&s, "A"), "= (1/3, 1)");
+        s.redo();
+        assert_eq!(step(&s, "A"), "= (1/3, 1 + sqrt(2))");
+        let mut opened = Session::new();
+        opened.load_document(&s.to_document().unwrap()).unwrap();
+        assert_eq!(step(&opened, "A"), step(&s, "A"));
+        s.cas_delete(2);
+        assert!(s.protocol().steps.iter().all(|x| x.name != "A"));
+    }
+
+    #[test]
+    fn the_export_has_the_same_answers_as_the_steps() {
+        let mut s = Session::new();
+        input(&mut s, "P := (1/3, 1)");
+        input(&mut s, "v := [2.5, 3.598076211]");
+        let markdown = s.protocol_text(Format::Markdown, Language::Nb);
+        assert!(markdown.contains("| (1/3, 1) |"), "{markdown}");
+        assert!(markdown.contains("| ≈ [2.5, 3.598] |"), "{markdown}");
+        let html = s.protocol_text(Format::Html, Language::Nb);
+        assert!(html.contains("<td>(1/3, 1)</td>"), "{html}");
+        assert!(html.contains("<td>≈ [2.5, 3.598]</td>"), "{html}");
     }
 
     #[test]

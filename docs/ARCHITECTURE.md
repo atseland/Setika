@@ -134,6 +134,8 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
 - `setika_expr::parse(&str) -> Result<Expr, ParseError>` og `to_latex(&Expr) -> String`.
 - `setika_expr::{eval_f64, Env, BindVar, EmptyEnv, EvalError, gamma}` er den **eneste**
   flyttallsevaluatoren. Andre crates utvider den via `Env`, aldri med egne evaluatorer.
+  Celler og verditabellen regner strengt (`Env::strict`): en mellomregning uten endelig svar er
+  udefinert, og ren avrundingsrest er 0. Grafene beholder `±∞` og resten.
 - `setika_geo::Construction` er det **eneste** lageret for objekter (tall, glidere, funksjoner,
   likninger, lister, tekst, geometri). Et dokument har to flater ([to-flater.md](to-flater.md)):
   `Session` holder én `Construction` per flate (`session/surface.rs`), 2D (`Dimension::Plane`) og 3D
@@ -519,6 +521,15 @@ typescript-eslint ikke støtter; Biome formaterer bare
   - Kalkulatoren (`Session::calculate`) er frakoblet og leser ikke dokumentets objekter: den regner
     på et tomt dokument med dokumentets vinkelenhet. `a + b` med glidere `a` og `b` i figuren
     gir det samme som uten dem (`a + b`, uten verdi). Det er CAS som regner med figuren.
+    Svaret, tegnene (`=`, `≈`), sann eller usann og feilene kommer fra radens egen utregning
+    (`cas/rows/alone.rs` kaller `run`), og `tests/it/same_answer.rs` krever likt svar på de to flatene.
+    `CalcReuse` sier om et tidligere svar er tilnærmet, så `ans` gir `≈` videre. Et svar med desimaltall
+    eleven skrev (`1.5/7`), regnes videre eksakt.
+  - Et felt utenfor radene som tar et tall (verdien til et verktøy, feltene i Sannsynlighet), leses av
+    `cas/rows/field.rs` som en ny rad nederst, så tall fra radene (`a := 2`) kan stå der (D400). Raden
+    verktøyet lager, skriver navnet (`Sirkel(A, a)`); Sannsynlighet beholder teksten i feltet. Et tall
+    bare CAS-en kan regne ut, og et antall hjørner fra figuren (#185), står i raden som tallet.
+    Regnearket og definisjonsfeltet i Egenskaper bruker det ikke.
 
 Dette finnes ett sted og skal ikke kopieres:
 
@@ -801,7 +812,8 @@ så lagring, angring og navnebytte følger med.
   `Session` (`setika-api/src/render/trace.rs`) utenfor angreloggen. Det fylles av kallene som flytter noe,
   ikke av tegningen, og lagres bare med «behold i fila».
 - **Konstruksjonsforklaringen** (`protocol.rs`) følger `topological_order`. Hvilket steg grafikkfeltet
-  viser, er visningstilstand; ny inntasting eller et verktøyklikk viser alt igjen.
+  viser, er visningstilstand; ny inntasting eller et verktøyklikk viser alt igjen. Verdien i hvert steg
+  er svaret fra CAS-raden som viser objektet (`names::lines_in_rows`), ikke tallene i Egenskaper.
 - **Dynamisk farge** (`Look::color_rule`) er uttrykk som regnes ut ved tegning, som synlighetsvilkåret
   ikke en avhengighet. `Farge`, `Vis`, `Skjul` og `SettVerdi` endrer objekter og lager ingen nye.
 - **Tekster med verdier** (`setika_geo::text`): `%navn` og `%Funksjon(…)` i teksten gjør objektene
@@ -1029,7 +1041,9 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   leses (`Sum(2,5, 4)` gir 11), beholdes svaret, og `decimal_suggestion` på raden bærer teksten
   med punktum. Den brukes først når eleven klikker forslaget (`components/math/DecimalSuggestion.tsx`, E31). Tallfelt i
   grensesnittet er tekstfelt som leses av motoren (`number_fields`, `components/math/DecimalInput.tsx`).
-  Regnearket lagrer tall med komma som tekst og melder fra (`sheet_use_points` gjør dem om).
+  Regnearket leser mellomrom som tusenskille. Tall med komma, punktum mellom tusener eller `kr` lagres
+  som tekst, og en melding teller dem (`WrittenNumber`; `sheet_use_points` gjør dem om). Et tall med
+  desimalkomma skrevet rett inn avvises.
 - **Én formateringsmodul**, `setika_expr::format`: avrunding, tierpotens (utenfor
   `10^-7 ≤ |v| < 10^15`, skrevet `2.5·10^-12`, aldri med `e`; bare utklippstavlen i regnearket
   bruker `e`, så tallet kan limes inn i andre program), `?` og `∞`. E-notasjon i inndata (`2e-3`)
@@ -1064,8 +1078,7 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   standardform med færre gjeldende siffer (`CellDto.fits`), og rutenettet viser den første som
   får plass i kolonnen, ellers `###`. Besvarelsen og PDF-en viser cellen på samme måte, målt mot
   kolonnebredden i arket (`DeliveryCell.fits` og `width`, `components/sheet/numberFit.ts`; eierens
-  valg 2026-12-24, #132). Celleteksten (`text`) og alt annet som leser den, er uendret. Kalkulatorens
-  egen desimalregel (V8) er ikke endret. Kjegleligninger (`render/conic.rs`) skrives med ti
+  valg 2026-12-24, #132). Celleteksten (`text`) og alt annet som leser den, er uendret. Kjegleligninger (`render/conic.rs`) skrives med ti
   gjeldende siffer uavhengig av avrundingen, siden eleven skal kunne skrive dem inn igjen uten
   tap. En mantisse som alt står på standardform i svaret (`3.435973837*10^10` fra `decimalize`)
   rundes til n gjeldende siffer, ikke n desimaler (`3.44*10^10` ved tre; `format::round_standard_form`,

@@ -51,7 +51,7 @@ impl Host {
                 Err(notice)
                     if matches!(
                         notice.code.as_str(),
-                        "decimalCommaCells" | "sheet.csvCommaColumns"
+                        "sheet.numbersAsText" | "sheet.csvCommaColumns"
                     ) =>
                 {
                     Ok(Some(notice))

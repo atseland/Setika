@@ -12,7 +12,7 @@ use setika_expr::msg;
 use setika_geo::{GeoValue, ObjectId, SpaceClick, SpaceToolSession, SpaceValue, ToolOutcome};
 use setika_space::{AxisOptions, Grid, Item3, Quality, Scene3, Style3, Vec3, ViewBox, axes};
 
-use crate::format::{UNKNOWN_PIXEL, Value, decimal_text, pixel_coordinate, tidy_coordinates};
+use crate::format::{Value, decimal_text, pixel_coordinate, tidy_coordinates};
 use crate::render::labels;
 use crate::toolbox;
 use crate::{Session, ToolResult, ValueDto};
@@ -245,9 +245,7 @@ impl Session {
     pub(crate) fn space_tool_value(&mut self, text: &str) -> Option<ToolResult> {
         self.surface.active.space().filter(|t| t.awaiting_value())?;
         self.end_gesture();
-        let units_per_px = self.surface.cas_tool.unwrap_or(UNKNOWN_PIXEL);
-        Some(self.as_cas_row(units_per_px, false, |s| {
-            let parsed = s.surface.construction.parse(text);
+        Some(self.as_value_row(text, |s, parsed| {
             let outcome = match (s.surface.active.space_mut(), parsed) {
                 (Some(session), Ok(expr)) => {
                     session.provide_value(&mut s.surface.construction, expr)

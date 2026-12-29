@@ -50,21 +50,27 @@ fn build(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>, Option<ChartUnf
     }
     let mut last = None;
     let mut unfit = None;
+    let empty = |r: &CellRef| matches!(s.value(*r), CellValue::Empty);
+    // En sektor og en klasse uten tall kan ikke tegnes; ellers er en tom celle et hull i raden.
+    let holes = !hist && c.kind != "pie";
     for row in rows.chunks(w) {
-        if row[1..].iter().any(|r| matches!(s.value(*r), CellValue::Empty))
-            || hist && matches!(s.value(row[0]), CellValue::Empty)
-        {
+        if row[1..].iter().all(empty) && (!holes || empty(&row[0])) || hist && empty(&row[0]) {
             continue;
         }
         // Tallene først, så intervallene: grunnen sier det første eleven må rette.
-        let Some(numbers) = row[1..]
-            .iter()
-            .map(|r| s.value(*r).number().filter(|v| v.is_finite()))
-            .collect::<Option<Vec<_>>>()
-        else {
-            unfit = Some(ChartUnfit::Numbers);
+        let mut numbers = Vec::new();
+        for cell in &row[1..] {
+            match s.value(*cell) {
+                CellValue::Empty => numbers.push(None),
+                value => match value.number().filter(|v| v.is_finite()) {
+                    Some(number) => numbers.push(Some(number)),
+                    None => unfit = Some(ChartUnfit::Numbers),
+                },
+            }
+        }
+        if unfit.is_some() {
             break;
-        };
+        }
         let width = if hist {
             let CellValue::Interval(_, a, b) = s.value(row[0]) else {
                 unfit = Some(ChartUnfit::Intervals);
@@ -79,15 +85,15 @@ fn build(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>, Option<ChartUnf
         } else {
             1.
         };
-        let values: Vec<f64> = numbers.iter().map(|v| v / width).collect();
-        if (hist || c.kind == "pie") && values.iter().any(|v| *v < 0.) {
+        let values: Vec<Option<f64>> = numbers.iter().map(|v| v.map(|v| v / width)).collect();
+        if !holes && values.iter().flatten().any(|v| *v < 0.) {
             unfit = Some(ChartUnfit::NotNegative);
             break;
         }
         sources.push(row[0]);
         // Frekvensen og verdiene skrives som cellen viser dem; tettheten er regnet ut her.
         let texts: Vec<String> = if hist && !c.frequency {
-            values.iter().map(|v| decimal_text(*v)).collect()
+            values.iter().flatten().map(|v| decimal_text(*v)).collect()
         } else {
             row[1..].iter().map(|r| shown_text(s, *r)).collect()
         };
@@ -99,10 +105,10 @@ fn build(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>, Option<ChartUnf
         out.widths.push(width);
         out.values.push(values);
     }
-    if unfit.is_none() && out.values.is_empty() {
+    if unfit.is_none() && out.values.iter().flatten().all(Option::is_none) {
         unfit = Some(ChartUnfit::Numbers);
     }
-    if unfit.is_none() && c.kind == "pie" && out.values.iter().all(|v| v[0] == 0.) {
+    if unfit.is_none() && c.kind == "pie" && out.numbers().all(|v| v == 0.) {
         unfit = Some(ChartUnfit::Zero);
     }
     if unfit.is_some() {
@@ -116,9 +122,9 @@ fn build(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>, Option<ChartUnf
         out.value_labels.clear();
     } else if c.show_values {
         if c.kind == "pie" {
-            let sum: f64 = out.values.iter().map(|v| v[0]).sum();
+            let sum: f64 = out.numbers().sum();
             out.value_labels =
-                out.values.iter().map(|v| vec![decimal_text(100. * v[0] / sum) + "%"]).collect();
+                out.numbers().map(|v| vec![decimal_text(100. * v / sum) + "%"]).collect();
         } else if hist {
             out.value_note = c.value_note.clone();
         }
