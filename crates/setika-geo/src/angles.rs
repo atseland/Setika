@@ -6,7 +6,7 @@
 //! CAS-radene og Kalkulatoren går alle gjennom denne grensen, så vinkelenheten betyr det
 //! samme overalt.
 
-use setika_expr::{BinaryOp, Constant, Expr, UnaryOp, gives_angle, takes_angle};
+use setika_expr::{BinaryOp, Constant, Expr, Number, UnaryOp, gives_angle, takes_angle};
 
 use crate::vectors;
 use setika_expr::commands::{self, CasOp, Op};
@@ -121,6 +121,14 @@ fn written_inverse(expr: &Expr) -> Option<&Expr> {
     (angle_valued(lhs) && **rhs == factor).then_some(&**lhs)
 }
 
+/// Står det en trigonometrisk funksjon eller et gradtegn i uttrykket?
+fn has_angle(expr: &Expr) -> bool {
+    angle_valued(expr)
+        || matches!(expr, Expr::Unary { op: UnaryOp::Degree, .. })
+        || matches!(expr, Expr::Call { name, .. } if takes_angle(name))
+        || expr.children().into_iter().any(has_angle)
+}
+
 /// Står det en funksjon som gir en vinkel i uttrykket?
 pub fn has_inverse(expr: &Expr) -> bool {
     angle_valued(expr) || expr.children().into_iter().any(has_inverse)
@@ -179,10 +187,41 @@ fn cancelled(expr: &Expr) -> Option<Expr> {
     Some(restored(&simple, &held))
 }
 
+/// En vinkel motoren har regnet med desimaltall (`RegSin`), regnet om til grader tall for tall:
+/// `1.571·(x - 2000)` er `90·(x - 2000)`, og avstanden blir stående. Ganget ut (`90x - 180000`) er
+/// vinkelen forskjellen på to store tall, og visningen ville rundet den bort. `None` når vinkelen
+/// har andre tall foran, også `π/180`.
+fn decimals_in_degrees(expr: &Expr) -> Option<Expr> {
+    fn exact(expr: &Expr) -> bool {
+        matches!(expr, Expr::Constant(_)) || expr.children().into_iter().any(exact)
+    }
+    match expr {
+        // Tallene i en modell har tolv siffer; det siste av dem er støy etter omregningen.
+        Expr::Number(n @ Number::Decimal { .. }) => {
+            let degrees = setika_expr::format::round_significant(n.to_f64().to_degrees(), 11);
+            Some(match degrees.fract() == 0.0 && degrees.abs() < 1e15 {
+                true => Expr::int(degrees as i64),
+                false => Expr::Number(Number::decimal(degrees)?),
+            })
+        }
+        Expr::Unary { op: UnaryOp::Neg, expr } => Some(Expr::negate(decimals_in_degrees(expr)?)),
+        Expr::Binary { op: BinaryOp::Mul, lhs, rhs } if !has_angle(rhs) && !exact(rhs) => {
+            Some(Expr::binary(BinaryOp::Mul, decimals_in_degrees(lhs)?, (**rhs).clone()))
+        }
+        Expr::Binary { op: op @ (BinaryOp::Add | BinaryOp::Sub), lhs, rhs } => {
+            Some(Expr::binary(*op, decimals_in_degrees(lhs)?, decimals_in_degrees(rhs)?))
+        }
+        _ => None,
+    }
+}
+
 /// Vinkelen i grader til et radianuttrykk.
 fn in_degrees(expr: &Expr) -> Expr {
     if let Expr::Unary { op: UnaryOp::Degree, expr } = expr {
         return degree_form(expr);
+    }
+    if let Some(read) = decimals_in_degrees(expr) {
+        return read;
     }
     let product =
         Expr::binary(BinaryOp::Mul, expr.clone(), Expr::binary(BinaryOp::Div, half_turn(), pi()));
@@ -298,7 +337,8 @@ pub fn read_back(degrees: bool, question: &Expr, answer: &Expr) -> Expr {
     if !degrees {
         return answer.clone();
     }
-    setika_cas::degree_solutions(question, answer).unwrap_or_else(|| degree_form(answer))
+    setika_cas::degree_solutions(question, answer)
+        .unwrap_or_else(|| setika_cas::with_periods_apart(&degree_form(answer)))
 }
 
 /// Desimalformen av et svar skrevet i dokumentets vinkelenhet.

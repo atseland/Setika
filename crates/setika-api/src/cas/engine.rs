@@ -242,6 +242,7 @@ fn compute(mode: CasMode, expr: &Expr, scope: &dyn Lookup) -> Answer {
         return Ok(expr.clone());
     }
     let result = symbolic::evaluate(&with_command(mode, expr), scope)?;
+    let result = setika_cas::with_periods_apart(&result);
     // `Numerisk(1/3; 15)` i numerisk modus: sifrene eleven ba om, står (rettingsrunde 1).
     // `Standardform(0.000023)` svarer med `2.3*10^-5`, som ikke skal skrives ut som desimaltall.
     if mode != CasMode::Numeric || calls(expr, CasOp::Numeric) || calls(expr, CasOp::StandardForm) {

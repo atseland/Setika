@@ -115,6 +115,9 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
         return approximate(&sum, digits);
     }
     let go = |e: &Expr| approximate(e, digits);
+    if let Some(solution) = angle::periodic_decimal(expr, &go) {
+        return solution;
+    }
     Ok(match expr {
         // Heltallseksponenter beholdes eksakte: x^2, ikke x^2.0.
         Expr::Binary { op: op @ BinaryOp::Pow, lhs, rhs } if keeps_exponent(rhs) => {
@@ -158,16 +161,6 @@ fn joined_constants(expr: &Expr, digits: u8, computed: impl Fn(&Expr) -> bool) -
     if !matches!(expr, Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, .. }) {
         return None;
     }
-    let sum = |terms: &mut dyn Iterator<Item = &(bool, Expr)>| {
-        terms.fold(None, |sum: Option<Expr>, (negative, term)| {
-            Some(match (sum, negative) {
-                (None, false) => term.clone(),
-                (None, true) => Expr::negate(term.clone()),
-                (Some(s), false) => Expr::binary(BinaryOp::Add, s, term.clone()),
-                (Some(s), true) => Expr::binary(BinaryOp::Sub, s, term.clone()),
-            })
-        })
-    };
     let mut terms = angle::signed_terms(expr);
     let constant = |t: &(bool, Expr)| t.1.free_symbols().is_empty();
     if terms.iter().filter(|t| constant(t)).count() < 2
@@ -177,7 +170,8 @@ fn joined_constants(expr: &Expr, digits: u8, computed: impl Fn(&Expr) -> bool) -
         return None;
     }
     let first = terms.iter().position(constant)?;
-    let value = approximate(&sum(&mut terms.iter().filter(|t| constant(t)))?, digits).ok()?;
+    let value =
+        approximate(&angle::signed_sum(terms.iter().filter(|t| constant(t)))?, digits).ok()?;
     // `1 + i` er ikke ett tall: ble leddene stående, er summen like lang, og kalleren kom tilbake
     // hit uten stopp (`x + 1 + i`).
     if matches!(value, Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, .. }) {
@@ -193,7 +187,7 @@ fn joined_constants(expr: &Expr, digits: u8, computed: impl Fn(&Expr) -> bool) -
         index - 1 <= first || !constant(t)
     });
     terms[first] = value;
-    sum(&mut terms.iter())
+    angle::signed_sum(&terms)
 }
 
 /// Har uttrykket et desimaltall skrevet som desimaltall?
@@ -219,8 +213,22 @@ fn decimalized(expr: &Expr, digits: u8, alone: bool) -> Result<Expr> {
     // `π` og `e` alene i en sum med ukjente står som de er (`a + π`); er et annet ledd regnet ut,
     // regnes de sammen med det.
     let kept = |e: &Expr| matches!(e, Expr::Constant(_)) || is_literal_number(e);
+    if let Some(solution) = angle::periodic_decimal(expr, &|e| decimalized(e, digits, true)) {
+        return solution;
+    }
     if let Some(sum) = joined_constants(expr, digits, |e| !kept(e)) {
         return decimalized(&sum, digits, alone);
+    }
+    // `5π/(6a)` er `2.618/a`: tallet under brøkstreken regnes sammen med telleren.
+    if !constant
+        && let Expr::Binary { op: BinaryOp::Div, lhs, rhs } = expr
+        && lhs.free_symbols().is_empty()
+        && !is_literal_number(lhs)
+        && let Expr::Binary { op: BinaryOp::Mul, lhs: number, rhs: rest } = &**rhs
+        && is_literal_number(number)
+    {
+        let above = Expr::binary(BinaryOp::Div, (**lhs).clone(), (**number).clone());
+        return Ok(Expr::binary(BinaryOp::Div, approximate(&above, digits)?, go(rest)?));
     }
     Ok(match expr {
         Expr::Number(Number::Rational { .. }) => approximate(expr, digits)?,

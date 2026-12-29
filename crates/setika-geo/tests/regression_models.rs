@@ -157,8 +157,8 @@ fn sine_in_degree_mode() {
         .collect();
     one(&mut c, &format!("data := {{{}}}", points.join(", ")));
     let f = one(&mut c, "f(x) = RegSin(data)");
-    // Vinkelen skrevet i grader: (1,5x + 0,3)·180/π.
-    assert!(shown(&c, f).contains("/π"), "{}", shown(&c, f));
+    // Vinkelen skrevet i grader: (1.5x + 0.3)·180/π.
+    assert!(shown(&c, f).contains("sin(85.94366927"), "{}", shown(&c, f));
     near(at(&c, f, 0.75), 2.0 * (1.5f64 * 0.75 + 0.3).sin() + 4.0, 1e-6);
     near(c.regression_r_squared(f).unwrap(), 1.0, 1e-9);
     // I en egen modell leses `sin` i grader, som ellers i dokumentet.

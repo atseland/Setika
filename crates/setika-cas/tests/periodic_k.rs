@@ -263,3 +263,46 @@ fn a_point_at_the_end_of_the_searched_period_is_found() {
     assert!(found.contains("k·") && found.ends_with("1) (k ∈ ℤ)"), "{found}");
     assert_eq!(shown("Vendepunkt(sqrt(1 + cos(x)))"), "{}");
 }
+
+/// Startverdien og perioden står hver for seg også når den ukjente er ganget med `π`, `e`, en rot
+/// eller en bokstav, så perioden kan leses.
+#[test]
+fn a_solution_on_a_common_denominator_is_split_in_offset_and_period() {
+    for (input, expected) in [
+        (
+            "Løs(sin(pi/6*x) = 1/3)",
+            "x = 6*asin(1/3)/π + k·12 ∨ x = 6 - 6*asin(1/3)/π + k·12 (k ∈ ℤ)",
+        ),
+        ("Løs(tan(pi*x) = 3)", "x = atan(3)/π + k (k ∈ ℤ)"),
+        ("Løs(sin(pi*x) + cos(pi*x) = 1)", "x = k·2 ∨ x = 1/2 + k·2 (k ∈ ℤ)"),
+        (
+            "Løs(sin(a*x) = 1/3; x)",
+            "x = asin(1/3)/a + k·2*π/a når a ≠ 0 ∨ x = π/a - asin(1/3)/a + k·2*π/a når a ≠ 0 (k ∈ ℤ)",
+        ),
+        (
+            "Løs(cos(sqrt(2)*x) = 1/3)",
+            "x = -sqrt(2)*acos(1/3)/2 + k·sqrt(2)*π ∨ x = sqrt(2)*acos(1/3)/2 + k·sqrt(2)*π (k ∈ ℤ)",
+        ),
+    ] {
+        assert_eq!(shown(input), expected, "{input}");
+    }
+}
+
+/// Startverdien og perioden rundes hver for seg: perioden `π/15` er 0.209, ikke `0.067·π`.
+#[test]
+fn offset_and_period_are_rounded_as_whole_values() {
+    let decimal = |input: &str| {
+        let Expr::Call { name, args } = parse(input).unwrap() else { panic!("{input}") };
+        let exact = eval_command(&name, &args, Mode::Exact).unwrap();
+        setika_cas::display_text(&setika_cas::decimalize(&exact, 3).unwrap())
+    };
+    assert_eq!(decimal("Løs(sin(pi/6*x) = 0.3)"), "x = 0.582 + k·12 ∨ x = 5.42 + k·12 (k ∈ ℤ)");
+    assert_eq!(
+        decimal("Løs(sin(30x) = 0.3)"),
+        "x = 0.0102 + k·0.209 ∨ x = 0.0946 + k·0.209 (k ∈ ℤ)"
+    );
+    assert_eq!(
+        decimal("Løs(sin(a*x) = 0.5; x)"),
+        "x = 0.524/a + k·6.28/a når a ≠ 0 ∨ x = 2.62/a + k·6.28/a når a ≠ 0 (k ∈ ℤ)"
+    );
+}

@@ -202,3 +202,61 @@ fn a_model_with_many_decimals_has_one_number_for_the_period() {
     );
     assert_eq!(run_rows(&["2.5*10^(-7)*x/4"]), "6.25*10^-8*x");
 }
+
+/// Startverdien og perioden kan leses i begge vinkelenhetene, og av en rad som bruker svaret.
+#[test]
+fn an_offset_and_a_period_are_apart_in_both_angle_units() {
+    let ask = |degrees: bool, rows: &[&str]| {
+        let mut s = ten_digits();
+        let mut settings = s.settings();
+        if degrees {
+            settings.angle_unit = setika_doc::AngleUnit::Degrees;
+        }
+        s.set_settings(settings);
+        let mut shown = String::new();
+        for (i, text) in rows.iter().enumerate() {
+            match s.cas_eval(i + 1, text, CasMode::Exact) {
+                CasResult::Ok { row } => shown = row.result[0].value.text.clone(),
+                CasResult::Error { error, .. } => panic!("{text}: {}", error.code),
+            }
+        }
+        shown
+    };
+    let split = "x = 6*asin(2/3)/π + k·12 ∨ x = 6 - 6*asin(2/3)/π + k·12 (k ∈ ℤ)";
+    assert_eq!(ask(false, &["Løs(3*sin(pi/6*x) + 2 = 4)"]), split);
+    assert_eq!(ask(false, &["Løs(3*sin(pi/6*x) + 2 = 4)", "$1"]), split);
+    assert_eq!(
+        ask(true, &["Løs(3*sin(pi/6*x) + 2 = 4)"]),
+        "x = 6*asin(2/3)/π + k·2160/π ∨ x = 1080/π - 6*asin(2/3)/π + k·2160/π (k ∈ ℤ)"
+    );
+    // Perioden er ett desimaltall, ikke en lang brøk eller `67π/1000`.
+    assert_eq!(
+        ask(true, &["Løs(2*sin(0.52*x) + 3 = 4)"]),
+        "x = 57.69230769° + k·692.3076923° ∨ x = 288.4615385° + k·692.3076923° (k ∈ ℤ)"
+    );
+    assert_eq!(
+        ask(false, &["Løs(sin(30*x) = 0.3)"]),
+        "x = 0.0101564218 + k·0.2094395102 ∨ x = 0.09456333332 + k·0.2094395102 (k ∈ ℤ)"
+    );
+}
+
+/// Modellen i `RegSin` er regnet i radianer; i grader regnes tallene foran `x` om hver for seg, så
+/// årstallene i forskyvningen ikke rundes bort.
+#[test]
+fn a_fitted_sine_in_degrees_keeps_its_shift() {
+    let mut s = ten_digits();
+    let mut settings = s.settings();
+    settings.angle_unit = setika_doc::AngleUnit::Degrees;
+    s.set_settings(settings);
+    let mut ask = |row: usize, text: &str| match s.cas_eval(row, text, CasMode::Exact) {
+        CasResult::Ok { row } => row.result[0].value.text.clone(),
+        CasResult::Error { error, .. } => panic!("{text}: {}", error.code),
+    };
+    assert_eq!(
+        ask(1, "RegSin({(2000,1),(2001,2),(2002,1),(2003,0),(2004,1)})"),
+        "f(x) = sin(90*(x - 2000)) + 1"
+    );
+    assert_eq!(ask(2, "RegSin({(1,1),(2,2),(3,1),(4,0),(5,1)})"), "g(x) = sin(90*x - 90) + 1");
+    // En vinkel eleven skriver selv, står som den er.
+    assert_eq!(ask(3, "h(x) = sin(0.5*(x - 3))"), "h(x) = sin(0.5*(x - 3))");
+}

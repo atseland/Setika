@@ -17,7 +17,7 @@ use crate::funcs::{self, TRIG};
 use crate::node::{self, Node};
 use crate::numeric;
 use crate::placeholder;
-use crate::simplify::simplify;
+use crate::simplify::{expand, simplify};
 use crate::solve::{self, Solution};
 
 /// Merket for en heltallsparameter.
@@ -46,13 +46,100 @@ pub(crate) fn mark_periodic(solutions: &mut [Solution], question: &Expr, vars: &
             continue;
         }
         for (_, e) in values.iter_mut() {
-            *e = convert::rename(e, &old, &Expr::symbol(*name));
+            let named = convert::rename(e, &old, &Expr::symbol(*name));
+            *e = offset_and_period(&named, name).unwrap_or(named);
         }
         for c in conditions.iter_mut() {
             *c = convert::rename(c, &old, &Expr::symbol(*name));
         }
         conditions.push(Expr::call(INTEGER, vec![Expr::symbol(*name)]));
     }
+}
+
+/// En periodisk verdi på felles brøkstrek delt i startverdien og perioden: `(12πk + 6·asin(1/3))/π`
+/// er `6·asin(1/3)/π + 12k`. Uten det kan verken perioden eller et desimalsvar leses. `None` når
+/// verdien alt er delt, eller ikke er lineær i `k`.
+fn offset_and_period(value: &Expr, k: &str) -> Option<Expr> {
+    if !value.free_symbols().contains(k) || periodic_parts(value, k).is_some() {
+        return None;
+    }
+    let whole = convert::from_expr(value).ok()?;
+    let period = simplify(&calculus::differentiate(&whole, k).ok()?).ok()?;
+    let offset = expand(&simplify(&whole.subs(k, &node::n(0))).ok()?).ok()?;
+    if period.depends_on(k) || period.is_zero() || offset == Node::Undefined {
+        return None;
+    }
+    let step = Expr::binary(BinaryOp::Mul, convert::to_expr(&period).ok()?, Expr::symbol(k));
+    Some(match offset.is_zero() {
+        true => step,
+        false => Expr::binary(BinaryOp::Add, convert::to_expr(&offset).ok()?, step),
+    })
+}
+
+/// Et svar med periodiske løsninger der hver verdi står som startverdi og periode, som i [`Løs`].
+/// En forenkling av svaret (`$1`, gradformen) setter dem gjerne på felles brøkstrek igjen.
+///
+/// [`Løs`]: mark_periodic
+pub fn with_periods_apart(answer: &Expr) -> Expr {
+    let split = |e: &Expr, k: &str| Ok(offset_and_period(e, k).unwrap_or_else(|| e.clone()));
+    match periodic_values(answer, &split) {
+        Some(Ok(apart)) => apart,
+        _ if matches!(answer, Expr::List(_)) => answer.map_children(with_periods_apart),
+        _ => answer.clone(),
+    }
+}
+
+/// Én periodisk løsning (`Når(x = v, k ∈ ℤ)`) med `each` brukt på hver verdi som avhenger av `k`,
+/// også i et punkt. `None` når uttrykket ikke er en periodisk løsning.
+fn periodic_values(
+    solution: &Expr,
+    each: &dyn Fn(&Expr, &str) -> Result<Expr>,
+) -> Option<Result<Expr>> {
+    fn inside(e: &Expr, k: &str, each: &dyn Fn(&Expr, &str) -> Result<Expr>) -> Result<Expr> {
+        match e {
+            Expr::Equation { lhs, rhs } => {
+                Ok(Expr::equation((**lhs).clone(), inside(rhs, k, each)?))
+            }
+            Expr::Tuple(_) => e.try_map_children(|c| inside(c, k, each)),
+            _ => each(e, k),
+        }
+    }
+    let Expr::Call { name, args } = solution else { return None };
+    let (base, conditions) = args.split_first().filter(|_| name == WHEN)?;
+    let k = parameter(conditions)?;
+    Some(inside(base, k, each).map(|base| {
+        let args = std::iter::once(base).chain(conditions.iter().cloned()).collect();
+        Expr::call(name.clone(), args)
+    }))
+}
+
+/// En periodisk løsning skrevet med desimaler: startverdien og perioden regnes ut hver for seg med
+/// `decimal`, som to hele verdier. Avrundet ledd for ledd ble perioden `π/15` til `0.067·π`.
+/// `None` når uttrykket ikke er en periodisk løsning.
+pub(crate) fn periodic_decimal(
+    solution: &Expr,
+    decimal: &dyn Fn(&Expr) -> Result<Expr>,
+) -> Option<Result<Expr>> {
+    periodic_values(solution, &|e, k| {
+        let Some((offsets, period)) = periodic_parts(e, k) else { return decimal(e) };
+        let step = Expr::binary(BinaryOp::Mul, decimal(&period)?, Expr::symbol(k));
+        Ok(match signed_sum(&offsets) {
+            Some(offset) => Expr::binary(BinaryOp::Add, decimal(&offset)?, step),
+            None => step,
+        })
+    })
+}
+
+/// Leddene fra [`signed_terms`] satt sammen igjen. `None` uten ledd.
+pub(crate) fn signed_sum<'a>(terms: impl IntoIterator<Item = &'a (bool, Expr)>) -> Option<Expr> {
+    terms.into_iter().fold(None, |sum, (negative, term)| {
+        Some(match (sum, negative) {
+            (None, false) => term.clone(),
+            (None, true) => Expr::negate(term.clone()),
+            (Some(s), false) => Expr::binary(BinaryOp::Add, s, term.clone()),
+            (Some(s), true) => Expr::binary(BinaryOp::Sub, s, term.clone()),
+        })
+    })
 }
 
 /// Sier betingelsen at en parameter er et heltall (`k ∈ ℤ`)?
@@ -156,6 +243,7 @@ fn degree_item(item: &Expr, angle: bool) -> Option<Expr> {
     let base = match base {
         Expr::Equation { lhs, rhs } => {
             let value = degree_value(rhs)?;
+            let value = periodic.and_then(|k| offset_and_period(&value, k)).unwrap_or(value);
             let marked = match periodic {
                 // Perioden må være et brøktall; ellers er ikke den ukjente et gradtall.
                 Some(k) => {
