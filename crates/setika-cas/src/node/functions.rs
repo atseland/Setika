@@ -69,6 +69,24 @@ pub(super) fn trig(name: &str, arg: &Node) -> Option<Node> {
     }
 }
 
+/// Vinkelen `k·π` i første kvadrant og om fortegnet skifter: `sin(8π/7) = −sin(π/7)`.
+pub(super) fn first_quadrant(name: &str, k: &BigRational) -> Option<(bool, BigRational)> {
+    let one = int(1);
+    let half = frac(1, 2);
+    // Fortegnet skifter for hver halve runde for sinus og cosinus, aldri for tangens.
+    let turns = k.floor();
+    let k = k - &turns;
+    let odd = turns.numer().is_odd();
+    let mirrored = k > half;
+    let negative = match name {
+        "sin" => odd,
+        "cos" => odd != mirrored,
+        "tan" => mirrored,
+        _ => return None,
+    };
+    Some((negative, if mirrored { one - k } else { k }))
+}
+
 pub(super) fn inverse_trig(name: &str, arg: &Node) -> Option<Node> {
     // Vinkler i enheter av π/12.
     let candidates: &[i64] = match name {

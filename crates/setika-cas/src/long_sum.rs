@@ -301,7 +301,10 @@ mod tests {
     /// Leddene nuller ut hverandre, men det lar seg ikke vise eksakt.
     #[test]
     fn a_sum_that_is_zero_within_the_error_is_zero() {
-        let (text, approximate) = sum(719, |k| format!("sin({k}*π/360)"));
+        let (text, approximate) = sum(600, |k| match k {
+            1..=300 => format!("sin({k})"),
+            _ => format!("-2*sin({0}/2)*cos({0}/2)", k - 300),
+        });
         assert_eq!((text.as_str(), approximate), ("0", true));
         // Et ledd som er støy til det er forenklet.
         let term = convert::from_expr(&parse("sin(1)^2 + cos(1)^2 - 1").unwrap()).unwrap();

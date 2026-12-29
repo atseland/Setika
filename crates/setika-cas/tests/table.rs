@@ -632,6 +632,27 @@ fn school_commands() {
     ]);
 }
 
+/// Ledd med vinkler som er brøkdeler av π, møtes når verdiene er like (#245). Ett ledd alene står
+/// med vinkelen eleven skrev.
+#[test]
+fn angles_with_equal_values_cancel() {
+    check(&[
+        ("Forenkle(sin(8π/7))", "sin(8*π/7)"),
+        ("Forenkle(sin(π/7) + sin(8π/7))", "0"),
+        ("Forenkle(sin(2π/7) - sin(5π/7))", "0"),
+        ("Forenkle(cos(π/7) + cos(6π/7))", "0"),
+        ("Forenkle(cos(π/9) - cos(17π/9))", "0"),
+        ("Forenkle(tan(π/9) + tan(8π/9))", "0"),
+        ("Forenkle(sin(π/9) - cos(7π/18))", "0"),
+        ("Forenkle(sin(7π/18) + sin(11π/18))", "2*sin(7*π/18)"),
+        ("Forenkle(sin(10π/9)^3 + sin(π/9)^3)", "0"),
+        ("Forenkle(sin(10π/9)^2 - sin(π/9)^2)", "0"),
+        ("Forenkle(1/sin(π/9) - 1/sin(8π/9))", "0"),
+        ("Sum(cos(k*π/10); k, 1, 100)", "0"),
+        ("Trapesmetoden(sin(x); 0, 2π, 14)", "0"),
+    ]);
+}
+
 #[test]
 fn periodic_and_interval_display() {
     for (input, want) in [
