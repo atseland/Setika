@@ -1,7 +1,7 @@
 // Felles oppsett for `pnpm e2e`, `pnpm e2e:files` og `pnpm e2e:web` (`--test-global-setup`):
 // testserveren bygges én gang per kjøring, ikke én gang per fil (3 s per fil selv uten endringer,
 // målt 2026-12-08). Testfilene kjøres i egne prosesser og arver miljøet.
-import { constants, cpSync, mkdtempSync, rmSync } from "node:fs";
+import { constants, cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,6 +25,10 @@ export function globalSetup() {
   // også når prosessen avslutter, med og uten feil, og også når kopieringen feiler.
   process.once("exit", globalTeardown);
   cpSync(served, copy, { recursive: true, mode: constants.COPYFILE_FICLONE });
+  // Tømte et samtidig bygg mappen mens den ble kopiert, ville hver test ventet 30 s på en tom side.
+  if (!existsSync(join(copy, "index.html"))) {
+    throw new Error(`${served} mangler index.html: bygg ferdig før testene startes`);
+  }
   process.env.E2E_DIST = copy;
 }
 
