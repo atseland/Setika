@@ -125,8 +125,11 @@ pub(super) fn plain_expr(
         Expr::Number(_) | Expr::Constant(_) | Expr::Unary { .. } | Expr::Binary { .. } => true,
         Expr::Relation { .. } => condition,
         Expr::Symbol(name) => {
+            // `f'` er den deriverte av en funksjon som er definert, og settes inn.
+            let base = name.trim_end_matches('\'');
+            let derived = base.len() < name.len() && definitions.contains_key(base);
             params.contains(name)
-                || definitions.get(name).is_none_or(|d| number_definition(d).is_some())
+                || !derived && definitions.get(name).is_none_or(|d| number_definition(d).is_some())
         }
         // `sum(x, 1)` er også en kommando (summen av en liste).
         Expr::Call { name, .. } => setika_expr::is_builtin_function(name) && !is_command(name),
@@ -789,6 +792,24 @@ fn run_rounded(
                     .ok()
                     .is_none_or(|d| setika_expr::to_text(&d) != "0")
             };
+            // Definisjonsmengden definisjonen har fått av funksjonene i den, hører med også når
+            // uttrykket står som skrevet: `g(x) := f(x)^2` med `f(x) := sqrt(x), x > 1`.
+            let inherited: Vec<bool> = match (&asked, &result) {
+                (Expr::Assign { pieces: own, .. }, Expr::Assign { pieces, .. })
+                    if own.len() == pieces.len() =>
+                {
+                    own.iter().zip(pieces).map(|(o, r)| o.condition != r.condition).collect()
+                }
+                _ => Vec::new(),
+            };
+            let as_written = |written: &[Piece], computed: &[Piece]| -> Vec<Piece> {
+                let own = written.iter().zip(computed).enumerate();
+                own.map(|(i, (w, r))| match inherited.get(i) {
+                    Some(true) => Piece::new(w.value.clone(), r.condition.clone()),
+                    _ => w.clone(),
+                })
+                .collect()
+            };
             if let (Expr::Assign { pieces: written, .. }, Expr::Assign { name, params, pieces }) =
                 (&written, &read)
                 && let Expr::Assign { pieces: displayed, .. } = &displayed
@@ -800,7 +821,7 @@ fn run_rounded(
                 read = Expr::Assign {
                     name: name.clone(),
                     params: params.clone(),
-                    pieces: displayed.clone(),
+                    pieces: as_written(displayed, pieces),
                 };
             }
             // #71 (D345): en funksjonsdefinisjon eleven har skrevet som et rent uttrykk, vises slik
@@ -814,7 +835,7 @@ fn run_rounded(
                 read = Expr::Assign {
                     name: name.clone(),
                     params: params.clone(),
-                    pieces: typed.clone(),
+                    pieces: as_written(typed, pieces),
                 };
             }
             // E146: en vinkel i Grader overalt vises med gradtegn.
@@ -880,7 +901,8 @@ fn run_rounded(
                 (Expr::Assign { pieces: written, .. }, Expr::Assign { name, params, pieces })
                     if !lost.is_empty() && params.is_some() && written.len() == pieces.len() =>
                 {
-                    Expr::Assign { name, params, pieces: written.clone() }
+                    let pieces = as_written(written, &pieces);
+                    Expr::Assign { name, params, pieces }
                 }
                 (_, passed) => passed,
             };

@@ -33,7 +33,11 @@ pub(super) struct Readable {
 /// som et objekt ingen rad eier? Et objekt raden selv eller en rad under eier, er ikke definert
 /// over (R-b).
 pub(super) fn known_name(name: &str, c: &Construction, locals: &Locals) -> bool {
-    locals.defined_at(name).is_some() || (c.find(name).is_some() && !locals.is_below(name))
+    let shown = |name: &str| c.find(name).is_some() && !locals.is_below(name);
+    // `f'` finnes når funksjonen `f` gjør det, også før den deriverte er tegnet (D335).
+    let derived =
+        || shown(name.trim_end_matches('\'')) && super::figure_notes::is_derivative(name, c);
+    locals.defined_or_derived_at(name).is_some() || shown(name) || derived()
 }
 
 /// `Asymptote(g)` med `g` uten definisjon: kommandoen tar en funksjon, så et navn som ikke finnes,

@@ -502,7 +502,7 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
                     && points::made_by_command(c, main))
                     || is_stale_point(c, main, &l.value.text)
             }))
-        && dto.result.first().is_some_and(|first| answers_value(main, &first.value.text))
+        && dto.result.first().is_some_and(|first| answers_value(c, main, &first.value.text))
     {
         let lines = lines_of(main);
         dto.output = lines.first().map(|l| l.value.clone());
@@ -522,9 +522,9 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
                 l.value
                     .text
                     .strip_prefix(&format!("{}{sign}", main.name))
-                    .is_some_and(|rest| answers_value(main, rest.trim_start_matches(['=', ' '])))
+                    .is_some_and(|rest| answers_value(c, main, rest.trim_start_matches(['=', ' '])))
             };
-            !answers_value(main, &l.value.text) && !named(" ") && !named(":")
+            !answers_value(c, main, &l.value.text) && !named(" ") && !named(":")
         })
     {
         let lines = lines_of(main);
@@ -539,7 +539,7 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
         && dto.defines.as_deref() == Some(main.name.as_str())
         && named.iter().all(|o| o.id != main.id)
     {
-        for line in dto.result.iter_mut().take_while(|l| answers_value(main, &l.value.text)) {
+        for line in dto.result.iter_mut().take_while(|l| answers_value(c, main, &l.value.text)) {
             result::set_value(line, prefixed(c, main, &line.value));
             if line.sign == ResultSign::Equals {
                 line.sign = ResultSign::Gives;
@@ -555,7 +555,7 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
     // en funksjon. `Nullpunkt(f)` svarer med løsningene av likningen, så punktene står under.
     let answers = named[0].id == main.id
         && match dto.result.first() {
-            Some(first) => answers_value(main, &first.value.text),
+            Some(first) => answers_value(c, main, &first.value.text),
             None => true,
         };
     // `Skjæring(f, g)` og `Vektor(A, B)` svarer med kallet selv når motoren ikke har regnet det ut;
@@ -836,11 +836,17 @@ fn is_stale_point(c: &Construction, o: &GeoObject, text: &str) -> bool {
 
 /// Har svaret `text` formen til verdien av `o`? `x = 0` er ikke verdien til et punkt, og en
 /// likning er ikke verdien til en funksjon.
-fn answers_value(o: &GeoObject, text: &str) -> bool {
+fn answers_value(c: &Construction, o: &GeoObject, text: &str) -> bool {
     if o.kind == ObjectKind::Function && text.starts_with('(') && text.contains(") :=") {
         return true;
     }
-    let Ok(expr) = setika_expr::parse(text) else { return false };
+    let Ok(expr) = setika_expr::parse(text) else {
+        // `2*x, x > 0` er en forskrift med definisjonsmengde, og leses bare som en definisjon.
+        return o.kind == ObjectKind::Function && {
+            let definition = format!("f({}) := {text}", function_params(c, o).join(", "));
+            matches!(setika_expr::parse(&definition), Ok(Expr::Assign { params: Some(_), .. }))
+        };
+    };
     let statement = matches!(expr, Expr::Equation { .. } | Expr::Relation { .. });
     match o.kind {
         ObjectKind::Point | ObjectKind::Point3 => matches!(expr, Expr::Tuple(_)),
@@ -858,19 +864,28 @@ fn answers_value(o: &GeoObject, text: &str) -> bool {
     }
 }
 
+/// Variablene i forskriften til funksjonen `o`.
+fn function_params(c: &Construction, o: &GeoObject) -> Vec<String> {
+    match c.definition_expr(o.id) {
+        Ok(Expr::Assign { params: Some(params), .. }) => params,
+        _ => vec!["x".to_owned()],
+    }
+}
+
 /// `value` med navnet foran, slik en definisjon står: `A = (1, 2)`, `g(x) = x^2`, og for en
 /// likning `c: x^2 + y^2 = 4`, som en definisjon av likningen skrives.
 fn prefixed(c: &Construction, o: &GeoObject, value: &ValueDto) -> ValueDto {
     let name = to_latex(&Expr::symbol(o.name.clone()));
     let (text, latex) = match o.kind {
         ObjectKind::Function => {
-            let params = match c.definition_expr(o.id) {
-                Ok(Expr::Assign { params: Some(params), .. }) => params,
-                _ => vec!["x".to_owned()],
-            };
-            // En delt forskrift svarer med `(x) := …` uten navn: navnet settes foran.
+            let params = function_params(c, o);
+            // En delt forskrift svarer med `(x) := …` uten navn: navnet settes foran. Den deriverte
+            // av en delt forskrift har navnet sitt fra før.
             let unnamed = format!("({}) :=", params.join(", "));
             let call = Expr::call(o.name.clone(), params.into_iter().map(Expr::symbol).collect());
+            if value.text.starts_with(&format!("{} :=", to_text(&call))) {
+                return value.clone();
+            }
             if value.text.starts_with(&unnamed) {
                 (o.name.clone(), name)
             } else {

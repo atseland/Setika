@@ -161,3 +161,42 @@ fn a_new_name_whose_derivative_is_taken_is_refused() {
     assert_eq!(answer(&put(&mut s, "q'(2)")), "4");
     assert_eq!(answer(&put(&mut s, "f'(2)")), "12");
 }
+
+/// `f'` uten argument er kjent når `f` er det, også før `f'` er tegnet. Før ga alle disse
+/// `unknownName`, mens `Løs(f' = 0)` virket.
+#[test]
+fn a_derivative_without_an_argument_is_known_in_every_command() {
+    for (row, expected) in [
+        ("Nullpunkt(f')", "x = 0"),
+        ("Integral(f'; -1, 2)", "3"),
+        ("Deriver(f')", "2"),
+        ("Grense(f'; 2)", "4"),
+        ("Løs(f' = 4)", "x = 2"),
+        ("h(x) := f'", "h(x) = 2*x"),
+    ] {
+        let mut s = ten_digits();
+        put(&mut s, "f(x) := x^2");
+        assert_eq!(answer(&put(&mut s, row)), expected, "{row}");
+    }
+    let mut s = ten_digits();
+    assert_eq!(code(&put(&mut s, "Nullpunkt(f')")), Some("unknownName"));
+}
+
+/// Svaret er én linje med navnet én gang, også når mengden eller en delt forskrift følger med.
+#[test]
+fn a_derivative_with_a_domain_is_written_on_one_line() {
+    let cases = [
+        ("f(x) := x^2, x > 0", "f'(x)", "f'(x) = 2*x, x > 0"),
+        ("f(x) := x^2, x > 0", "f''(x)", "f''(x) = 2, x > 0"),
+        ("f(t) := t^2, 0 <= t <= 3", "f'(t)", "f'(t) = 2*t, 0 <= t <= 3"),
+        ("f(x) := Hvis(x < 0, -x, 2x)", "f'(x)", "f'(x) := -1, x < 0; 2, x > 0"),
+    ];
+    for (definition, input, want) in cases {
+        let mut s = ten_digits();
+        put(&mut s, definition);
+        put(&mut s, input);
+        let lines: Vec<String> =
+            s.cas_rows()[1].result.iter().map(|l| l.value.text.clone()).collect();
+        assert_eq!(lines, [want], "{definition}, {input}");
+    }
+}

@@ -5,7 +5,7 @@
 use setika_api::Session;
 use setika_api::SurfaceKind::Plane;
 
-use crate::common::{code, put, put_at, run_rows};
+use crate::common::{answer, code, put, put_at, run_rows, ten_digits};
 use crate::curve_functions::{drawn, with};
 
 const F: &str = "f(x) := x^2, 0 <= x <= 1";
@@ -237,4 +237,85 @@ fn a_reference_keeps_the_domain() {
         (&["f(x) := x^2", "Løs($1 = 1/4)"], "x = -1/2 ∨ x = 1/2"),
         (&["p(x) := x, x < 0; x^2, x >= 0", "Løs($1 = 4)"], "x = 2"),
     ]);
+}
+
+/// Navnet på en funksjon uten argument er `f(x)` med mengden til `f`, i likninger, i uttrykk og i
+/// alle kommandoene. Før forsvant mengden når variabelen var den samme (`Løs(f = x + 6)` ga -2).
+#[test]
+fn a_function_named_without_an_argument_keeps_its_domain() {
+    const P: &str = "f(x) := x^2, x > 0";
+    all(&[
+        (&[P, "Løs(f = x + 6)"], "x = 3"),
+        (&[P, "Løs(f' = -2)"], "{}"),
+        (&[P, "Nullpunkt(f - 4)"], "x = 2"),
+        (&[P, "g(x) := f + 1"], "g(x) = x^2 + 1, x > 0"),
+        (&[P, "h(x) := f'"], "h(x) = 2*x, x > 0"),
+        (&[P, "Integral(f - x; -1, 2)"], "ERR cas.integralOutsideDomain"),
+        (&[P, "IntegralMellom(f, x; -1, 2)"], "ERR cas.integralOutsideDomain"),
+        (&[P, "Integral(f'; -1, 2)"], "ERR cas.integralOutsideDomain"),
+        (&[P, "Grense(f - x; -1)"], "ERR cas.undefinedAt"),
+        // En annen variabel i `f` enn i definisjonen: `f + 1` er `f(x) + 1`.
+        (&["f(t) := t^2, t > 0", "g(x) := f + 1"], "g(x) = x^2 + 1, x > 0"),
+        (&["f(t) := t^2", "Integral(f + 1; 0, 1)"], "4/3"),
+    ]);
+}
+
+/// Forenklingen kan ta bort kravet mengden kom fra; mengden eleven ga, står likevel.
+#[test]
+fn a_definition_built_on_a_bounded_function_keeps_the_domain_when_it_simplifies() {
+    all(&[
+        (&["f(x) := sqrt(x), x > 1", "g(x) := f(x)^2"], "g(x) = sqrt(x)^2, x > 1"),
+        (&["f(x) := x^2, x > 1", "g(x) := 1/f(x)"], "g(x) = 1/x^2, x > 1"),
+    ]);
+}
+
+/// `f(x - 1)` med `f` på `x > 0` er definert for `x > 1`, også i kommandoene som før kastet
+/// mengden (`Tangent`, `Asymptote`) eller ikke kunne lese den (periodiske funksjoner).
+#[test]
+fn a_shifted_function_has_the_shifted_domain_in_every_command() {
+    const P: &str = "f(x) := x^2, x > 0";
+    const S: &str = "f(x) := sin(x), 0 <= x <= 2π";
+    all(&[
+        (&[P, "Tangent(0, f(x - 1))"], "ERR cas.undefined"),
+        (&[P, "Tangent(2, f(x - 1))"], "l: y = 2*x - 3"),
+        (&[P, "Tangent(a, f)"], "y = 2*a*x - a^2"),
+        (&["f(x) := 1/x, x > 1", "Asymptote(f(x - 1))"], "y = 0"),
+        (&[S, "Nullpunkt(f(x - 1))"], "x = 1 ∨ x = 1 + π ∨ x = 1 + 2*π"),
+        (&[S, "Vendepunkt(f(x - 1))"], "{(1 + π, 0)}"),
+        (&[S, "Bunnpunkt(f(2x))"], "{(3*π/4, -1)}"),
+    ]);
+}
+
+/// Konstruksjonene i figuren leser `f + 1` og `f'` som grafene til `f(x) + 1` og `f'(x)`, og
+/// kallet vises aldri som svar.
+#[test]
+fn a_construction_takes_an_expression_with_a_named_function() {
+    let points = |rows: &[&str]| -> Vec<String> {
+        let mut s = ten_digits();
+        rows.iter().for_each(|r| drop(put(&mut s, r)));
+        let row = s.cas_rows().pop().unwrap();
+        row.result.iter().map(|l| l.value.text.clone()).collect()
+    };
+    let both = |rows: &[&str], expected: &[&str]| assert_eq!(points(rows), expected, "{rows:?}");
+    const Q: &str = "f(x) := x^2";
+    const P: &str = "f(x) := x^2, x > 0";
+    both(&[Q, "Skjæring(f + 1, x + 1)"], &["A = (0, 1)", "B = (1, 2)"]);
+    both(&[P, "Skjæring(f + 1, x + 1)"], &["A = (1, 2)"]);
+    both(&["f(t) := t^2", "Skjæring(f + 1, x + 3)"], &["A = (-1, 2)", "B = (2, 5)"]);
+    both(&[P, "Skjæring(2f(x), x + 1)"], &["A = (1, 2)"]);
+    both(&[Q, "Skjæring(f', f)"], &["A = (0, 0)", "B = (2, 4)"]);
+    both(&[P, "Skjæring(f', f)"], &["A = (2, 4)"]);
+    both(&[Q, "Skjæring(f', 4)"], &["A = (2, 4)"]);
+    both(&[Q, "SkjæringYAkse(f')"], &["A = (0, 0)"]);
+}
+
+/// En funksjon som er et tall har ikke variabelen i likningen, men mengden gjelder likevel.
+#[test]
+fn a_constant_function_keeps_its_domain_in_an_equation() {
+    let mut s = ten_digits();
+    put(&mut s, "f(x) := 2, x > 0");
+    assert_eq!(answer(&put(&mut s, "Løs(f(x) = 2)")), "x > 0");
+    assert_eq!(answer(&put(&mut s, "Løs(f(x) = 3)")), "{}");
+    assert_eq!(answer(&put(&mut s, "Løs(f(x) = a; x)")), "{x > 0 når a = 2}");
+    assert_eq!(answer(&put(&mut s, "Løs({f(x) = y, y = 4})")), "{}");
 }

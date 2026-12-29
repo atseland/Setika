@@ -312,7 +312,8 @@ fn same_equation(a: &Expr, b: &Expr) -> bool {
 }
 
 /// Raden med grafene i `Skjæring(f, x)`, `Skjæring(f, 4)` og `SkjæringYAkse(a)` skrevet som `y = …`,
-/// slik figuren leser dem ([`setika_geo::written_graphs`]).
+/// slik figuren leser dem ([`setika_geo::written_graphs`]). `f'` som navn er grafen til `f'(x)`
+/// også når den deriverte ikke er tegnet som et objekt.
 pub(super) fn graphs_written(full: &Expr, c: &Construction, definitions: &Definitions) -> Expr {
     fn number(e: &Expr, c: &Construction, definitions: &Definitions, depth: u8) -> bool {
         let known = |n: &str| match definitions.get(n) {
@@ -345,11 +346,19 @@ pub(super) fn graphs_written(full: &Expr, c: &Construction, definitions: &Defini
     }
     super::references::rewrite(full, &|e| match e {
         Expr::Call { name, args } if !definitions.contains_key(name.as_str()) => {
-            setika_geo::written_graphs(name, args, |e| number(e, c, definitions, 8))
+            let derivative = |f: &str| c.find(f).is_none() && is_derivative(f, c);
+            setika_geo::written_graphs(name, args, |e| number(e, c, definitions, 8), derivative)
                 .map(|args| Expr::call(name.clone(), args))
         }
         _ => None,
     })
+}
+
+/// Er `name` den deriverte `f'` (eller `f''`) av en funksjon i figuren (D335)?
+pub(super) fn is_derivative(name: &str, c: &Construction) -> bool {
+    let base = name.trim_end_matches('\'');
+    base.len() < name.len()
+        && c.find(base).and_then(|id| c.get(id)).is_some_and(|o| o.kind == ObjectKind::Function)
 }
 
 /// Navnet som mangler når motoren ga konstruksjonen tilbake uregnet (`Skjæring(f, g)` med

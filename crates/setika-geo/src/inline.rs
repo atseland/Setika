@@ -18,7 +18,7 @@ use crate::compute::{self, analyze};
 use crate::construction::{GeoObject, State, literal};
 use crate::expression::{self, Checked};
 use crate::{Definition, GeoError, GeoValue, ObjectId, ObjectKind, Point2, Style};
-use crate::{fit, lists};
+use crate::{fit, lists, symbolic};
 
 /// Id-er herfra og opp er midlertidige og finnes bare i kladder.
 const TEMPORARY: u64 = 1 << 62;
@@ -167,11 +167,16 @@ fn expression_definition(state: &State, arg: &Expr) -> Definition {
         || expression::is_region(arg)
         || expression::curve_parts(arg).is_some()
         || matches!(arg, Expr::List(_) | Expr::Text(_) | Expr::Tuple(_));
-    // En regresjon er en funksjon av x.
-    if structural || !lists::uses_x(arg) && fit::model_of(arg).is_none() {
+    if structural {
         return Definition::Expression(arg.clone());
     }
-    Definition::Expression(Expr::assign(String::new(), Some(vec!["x".to_owned()]), arg.clone()))
+    // `f + 1` med `f` gitt ved navn er grafen til `f(x) + 1`, som i kommandoene i CAS.
+    let arg = symbolic::named_functions_in("x", arg, &symbolic::StateLookup(state));
+    // En regresjon er en funksjon av x.
+    if !lists::uses_x(&arg) && fit::model_of(&arg).is_none() {
+        return Definition::Expression(arg);
+    }
+    Definition::Expression(Expr::assign(String::new(), Some(vec!["x".to_owned()]), arg))
 }
 
 /// Gjør et skrevet argument til et midlertidig objekt. Gir navnet i kladden og den entydige

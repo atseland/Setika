@@ -486,7 +486,8 @@ fn read(cx: &Ctx, e: &Expr) -> Option<Expr> {
 
 /// En kurve skrevet som likning, eller som uttrykk i `x` (`y = uttrykk`).
 fn written_curve(cx: &Ctx, e: &Expr) -> Option<Expr> {
-    let e = read(cx, e)?;
+    // `f + 1` er grafen til `f(x) + 1`, også når `f` er skrevet i en annen variabel.
+    let e = read(cx, &symbolic::named_functions_in("x", e, cx.lookup))?;
     let allowed =
         |e: &Expr, names: &[&str]| e.free_symbols().iter().all(|s| names.contains(&s.as_str()));
     match e {

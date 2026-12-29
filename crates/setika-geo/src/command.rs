@@ -1394,26 +1394,33 @@ pub(crate) fn graph_command(
 
 /// Argumentene til en kommando som tar en graf, der `x` alene og et tall står for grafen sin:
 /// `Skjæring(f, x)` er `Skjæring(f, y = x)`, og `SkjæringYAkse(4)` er `SkjæringYAkse(y = 4)`.
-/// `number` sier om et argument er et tall. `None` når ingenting skrives om.
+/// Den deriverte som navn er grafen til `f'(x)` i alle konstruksjonene (D335).
+/// `number` sier om et argument er et tall, og `derivative` om navnet er en derivert som ikke er
+/// tegnet som et eget objekt. `None` når ingenting skrives om.
 pub fn written_graphs(
     name: &str,
     args: &[Expr],
     number: impl Fn(&Expr) -> bool,
+    derivative: impl Fn(&str) -> bool,
 ) -> Option<Vec<Expr>> {
-    let graphs = match tag_of(name) {
-        Some("Intersection" | "GraphIntersection") => 2,
-        Some("YIntercept") => 1,
-        _ => return None,
+    let graphs = match tag_of(name)? {
+        "Intersection" | "GraphIntersection" => 2,
+        "YIntercept" => 1,
+        _ => 0,
     };
-    let is_graph = |arg: &Expr| matches!(arg, Expr::Symbol(s) if s == "x") || number(arg);
-    if !args.iter().take(graphs).any(is_graph) {
-        return None;
-    }
-    let written = |(i, arg): (usize, &Expr)| match i < graphs && is_graph(arg) {
-        true => Expr::equation(Expr::symbol("y"), arg.clone()),
-        false => arg.clone(),
+    let written = |(i, arg): (usize, &Expr)| match arg {
+        Expr::Symbol(s) if s.ends_with('\'') && derivative(s) => {
+            Some(Expr::call(s.clone(), vec![Expr::symbol("x")]))
+        }
+        _ if i < graphs && (*arg == Expr::symbol("x") || number(arg)) => {
+            Some(Expr::equation(Expr::symbol("y"), arg.clone()))
+        }
+        _ => None,
     };
-    Some(args.iter().enumerate().map(written).collect())
+    let new: Vec<_> = args.iter().enumerate().map(written).collect();
+    let changed = new.iter().any(Option::is_some);
+    let all = new.into_iter().zip(args).map(|(new, arg)| new.unwrap_or_else(|| arg.clone()));
+    changed.then(|| all.collect())
 }
 
 /// [`written_graphs`] med tallene i figuren.
@@ -1435,7 +1442,11 @@ pub(crate) fn with_written_graphs<'a>(
                 && eval_f64(arg, &GeoEnv::new(state)).is_ok()
         }
     };
-    written_graphs(name, args, number).map_or(Cow::Borrowed(args), Cow::Owned)
+    let derivative = |s: &str| {
+        let is_function = |n: &str| state.by_name(n).is_ok_and(|o| o.kind == ObjectKind::Function);
+        state.by_name(s).is_err() && is_function(s.trim_end_matches('\''))
+    };
+    written_graphs(name, args, number, derivative).map_or(Cow::Borrowed(args), Cow::Owned)
 }
 
 /// Er det en skjæringskommando? `GrafSkjæring` er formen skjæringer med grafer vises og lagres

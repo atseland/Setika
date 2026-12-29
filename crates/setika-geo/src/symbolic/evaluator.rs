@@ -83,7 +83,7 @@ fn respects_domain(name: &str) -> bool {
                 | CasOp::LocalMinimum
                 | CasOp::StationaryInflection
                 | CasOp::Inflection
-                | CasOp::Tangent
+                | CasOp::FunctionAsymptote
         )
     )
 }
@@ -305,18 +305,30 @@ impl Evaluator<'_> {
         keep: &Names,
         depth: u32,
     ) -> Result<(), Message> {
-        let Some((base, _)) = primed(name) else { return Ok(()) };
-        let Some(Binding::Function { params, pieces }) =
-            self.lookup.binding(base).map(Binding::callable)
-        else {
-            return Ok(());
+        match self.base_domain(name, keep, depth)? {
+            Some((param, domain)) => self.within(&param, &domain, argument),
+            None => Ok(()),
+        }
+    }
+
+    /// Definisjonsmengden til `f`, som den deriverte `f'` har arvet, og parameteren den er skrevet i.
+    fn base_domain(
+        &mut self,
+        name: &str,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Option<(String, Expr)>, Message> {
+        let base = primed(name).and_then(|(base, _)| self.lookup.binding(base));
+        let Some(Binding::Function { params, pieces }) = base.map(Binding::callable) else {
+            return Ok(None);
         };
-        let ([param], [piece]) = (params.as_slice(), pieces.as_slice()) else { return Ok(()) };
-        let Some(domain) = &piece.condition else { return Ok(()) };
-        let (param, domain) = (param.clone(), domain.clone());
-        let inner = Names::from([param.clone()]);
-        let domain = self.walk(&domain, &inner, keep, depth + 1)?;
-        self.within(&param, &domain, argument)
+        let ([param], [Piece { condition: Some(domain), .. }]) =
+            (params.as_slice(), pieces.as_slice())
+        else {
+            return Ok(None);
+        };
+        let domain = self.walk(domain, &Names::from([param.clone()]), keep, depth + 1)?;
+        Ok(Some((param.clone(), domain)))
     }
 
     /// Sett inn definisjonene og regn ut kommandoene. `bound` er variablene til en funksjon,
@@ -330,7 +342,8 @@ impl Evaluator<'_> {
     ) -> Result<Expr, Message> {
         let out = match expr {
             Expr::Symbol(name) if !bound.contains(name) && !keep.contains(name) => {
-                if let Some((_, body)) = self.derivative(name, keep, depth)? {
+                if let Some((param, body)) = self.derivative(name, keep, depth)? {
+                    self.within_base_domain(name, &Expr::Symbol(param), keep, depth)?;
                     body
                 } else {
                     match self.binding(name, depth)? {
@@ -340,8 +353,6 @@ impl Evaluator<'_> {
                         // `Løs(k = 4)` med `k(x) := x^2, x > 0` gir bare `x = 2` (E42).
                         Some(Binding::Function { ref params, .. })
                             if let [param] = params.as_slice()
-                                && !bound.contains(param)
-                                && !keep.contains(param)
                                 && !is_builtin_function(name) =>
                         {
                             let argument = [Expr::Symbol(param.clone())];
@@ -352,6 +363,10 @@ impl Evaluator<'_> {
                                 return Err(msg!("fn.piecewiseUnsupported", name = name));
                             };
                             let inner = params.into_iter().collect();
+                            if let Some(domain) = &piece.condition {
+                                let domain = self.walk(domain, &inner, keep, depth + 1)?;
+                                self.restrictions.push(domain);
+                            }
                             self.walk(&piece.value, &inner, keep, depth + 1)?
                         }
                         // `a` alene er ikke et ledd; bare `a(k)` regnes ut.
@@ -463,17 +478,19 @@ impl Evaluator<'_> {
             return Ok(value);
         }
         let before = self.restrictions.len();
-        // `Skjæring(f, g)`: figuren bruker selve grafene og holder seg i definisjonsmengdene deres,
-        // så svaret trenger dem ikke.
+        // `Skjæring(f, g)` og `Skjæring(2f(x), x + 1)`: figuren bruker selve grafene og holder seg i
+        // definisjonsmengdene deres, så svaret trenger dem ikke.
         let in_figure = self.lookup.binding(name).is_none()
             && commands::named(name).any(|r| r.owner() == Owner::Construction);
         let mut walked = Vec::with_capacity(args.len());
         for arg in args {
             let known = self.restrictions.len();
-            walked.push(self.walk(arg, bound, keep, depth)?);
-            if in_figure && matches!(arg, Expr::Symbol(_)) {
+            let value = self.walk(arg, bound, keep, depth)?;
+            let graph = value.coordinates().is_none() && value.free_symbols().contains("x");
+            if in_figure && (matches!(arg, Expr::Symbol(_)) || graph) {
                 self.restrictions.truncate(known);
             }
+            walked.push(value);
         }
         // `max(f(x), x)` med `f` på et intervall: leddene sammenlignes uten mengden, så det er en
         // feil, som for `Maks` (review F1).
@@ -1084,6 +1101,9 @@ impl Evaluator<'_> {
         let mut substituted = Vec::new();
         // Første argument med funksjonene skrevet i den felles variabelen (`f(x) = g(x)`).
         let mut common_first = None;
+        // Mengdene til funksjonene i hvert argument til `Tangent`, der funksjonen kan stå først
+        // eller sist.
+        let mut tangent_domains = Vec::new();
         for (index, a) in args.iter().enumerate() {
             if let Some(items) = a.as_options() {
                 let walked = items
@@ -1143,7 +1163,9 @@ impl Evaluator<'_> {
                     } else {
                         match self.derivative(s, &inner, depth)? {
                             Some((param, body)) => {
-                                Some((s.clone(), vec![param], vec![Piece::plain(body)]))
+                                let domain = self.base_domain(s, &inner, depth)?;
+                                let piece = Piece::new(body, domain.map(|(_, domain)| domain));
+                                Some((s.clone(), vec![param], vec![piece]))
                             }
                             None => match self.binding(s, depth)? {
                                 Some(Binding::Function { params, pieces }) => {
@@ -1250,7 +1272,7 @@ impl Evaluator<'_> {
                         found.extend(on_variable);
                     } else {
                         let bounds = on_variable.into_iter().flat_map(as_bounds).collect();
-                        item = self.restricted(name, item, bounds);
+                        item = self.restricted(name, item, bounds)?;
                     }
                 }
             }
@@ -1263,13 +1285,15 @@ impl Evaluator<'_> {
             {
                 found.extend(piece.condition.clone());
             }
-            if index == 0 && respects_domain(name) {
-                item = self.restricted(name, item, found);
+            if kind == Family::Tangent {
+                tangent_domains.push(found);
+            } else if index == 0 && respects_domain(name) {
+                item = self.restricted(name, item, found)?;
             } else if index == 0 && checks_domain(name) {
                 // `Grense`, `Taylor` og trappesummene sjekker mengden selv når den følger med som
                 // definisjonsmengden til en funksjon; går det ikke, gir de ikke et svar uten den.
                 if !found.is_empty() {
-                    item = self.restricted(name, item, found);
+                    item = self.restricted(name, item, found)?;
                     if !matches!(item, Expr::Assign { params: Some(_), .. }) {
                         return Err(msg!("fn.domainNotCarried"));
                     }
@@ -1285,11 +1309,28 @@ impl Evaluator<'_> {
                 self.restrictions.extend(found);
             } else if index == 0 && kind == Family::Substitute {
                 substituted = found;
-            } else if index > 0 && kind == Family::Integral {
-                // `Integral(f; 0, g(t))` med `g` på en mengde: grensen er bare definert der (F4).
+            } else {
+                // `Integral(f; 0, g(t))` med `g` på en mengde: grensen er bare definert der (F4),
+                // og det gjelder alle tall og uttrykk en kommando tar etter funksjonen.
                 self.restrictions.extend(found);
             }
             ready.push(item);
+        }
+        // Tangenten bruker funksjonen på mengden dens. Punktet er bare definert der funksjonene
+        // i det er, så de vilkårene følger svaret ut.
+        if kind == Family::Tangent {
+            let curve = match ready.as_slice() {
+                [first, second, ..] => usize::from(cas::tangent_curve_is_second(first, second)),
+                _ => 0,
+            };
+            for (index, found) in tangent_domains.into_iter().enumerate() {
+                if index == curve {
+                    let item = std::mem::replace(&mut ready[index], Expr::int(0));
+                    ready[index] = self.restricted(name, item, found)?;
+                } else {
+                    self.restrictions.extend(found);
+                }
+            }
         }
         // `Bytt(f(x) + x; x, 3)`: betingelsene får det samme byttet, og en verdi utenfor mengden
         // er en feil (#150).
@@ -1501,54 +1542,48 @@ impl Evaluator<'_> {
     }
 
     /// Funksjonen eller likningen `item` med ulikhetene `found` fra funksjonene som er satt inn i
-    /// den. Står den med én variabel, blir den `variabel ↦ item` med ulikhetene som definisjonsmengde,
-    /// i samme form som en funksjon gitt ved navn; ellers følger ikke mengden med.
-    fn restricted(&self, name: &str, item: Expr, found: Vec<Expr>) -> Expr {
-        let Some(extra) = all_of(found.clone()) else { return item };
-        match item {
-            Expr::Assign { name, params: Some(params), pieces } if pieces.len() > 1 => {
-                let pieces = pieces
-                    .into_iter()
-                    .map(|p| {
-                        let condition = match p.condition {
-                            Some(own) => Expr::binary(BinaryOp::And, own, extra.clone()),
-                            None => extra.clone(),
-                        };
-                        Piece::new(p.value, Some(condition))
-                    })
-                    .collect();
-                Expr::Assign { name, params: Some(params), pieces }
-            }
-            Expr::Assign { name, params: Some(params), mut pieces } if pieces.len() == 1 => {
-                let piece = pieces.remove(0);
-                let condition = match piece.condition {
-                    Some(own) => Expr::binary(BinaryOp::And, own, extra),
-                    None => extra,
-                };
-                Expr::Assign {
-                    name,
-                    params: Some(params),
-                    pieces: vec![Piece::new(piece.value, Some(condition))],
-                }
-            }
+    /// den, som `variabel ↦ item` med ulikhetene om variabelen som definisjonsmengde: samme form
+    /// som en funksjon gitt ved navn. Ulikheter om andre bokstaver (`f(a)*x`) er vilkår for
+    /// svaret og følger det ut.
+    fn restricted(&mut self, name: &str, item: Expr, found: Vec<Expr>) -> Result<Expr, Message> {
+        if found.is_empty() {
+            return Ok(item);
+        }
+        let (name, params, pieces) = match item {
+            Expr::Assign { name, params: Some(params), pieces } => (name, params, pieces),
             other => {
                 let free = other.free_symbols();
-                let mut free = free.into_iter();
-                match (free.next(), free.next()) {
-                    (Some(var), None) => Expr::Assign {
-                        name: String::new(),
-                        params: Some(vec![var]),
-                        pieces: vec![Piece::new(other, Some(extra))],
-                    },
-                    // `f(x) = y` med `f` på en mengde: mengdens ulikheter hører til systemet, så
-                    // en gren utenfor mengden ikke kommer med (N1).
-                    _ if matches!(cas::command_op(name), Some(CasOp::Solve)) => {
-                        Expr::List(std::iter::once(other).chain(found).collect())
-                    }
-                    _ => other,
+                // `f(x) = y` med `f` på en mengde: mengdens ulikheter hører til systemet, så
+                // en gren utenfor mengden ikke kommer med (N1). Det samme når likningen selv ikke
+                // har variabelen: `Invers(f) = 2`, og `f(x) = a` der `f` er et tall.
+                let own = free.len() == 1 && found.iter().all(|c| c.free_symbols() == free);
+                if !own && matches!(cas::command_op(name), Some(CasOp::Solve | CasOp::ComplexSolve))
+                {
+                    return Ok(Expr::List(std::iter::once(other).chain(found).collect()));
                 }
+                let var = cas::default_variable(&free).map_err(|e| e.message())?;
+                (String::new(), vec![var], vec![Piece::plain(other)])
             }
+        };
+        let [var] = params.as_slice() else { return Err(msg!("fn.domainNotCarried")) };
+        let (inside, others): (Vec<_>, Vec<_>) =
+            found.into_iter().partition(|c| c.free_symbols().contains(var));
+        self.restrictions.extend(others);
+        if inside.is_empty() {
+            return Ok(Expr::Assign { name, params: Some(params), pieces });
         }
+        let pieces = pieces
+            .into_iter()
+            .map(|p| {
+                let all: Vec<Expr> =
+                    p.condition.into_iter().chain(inside.iter().cloned()).collect();
+                // `0 <= x - 1` fra `f(x - 1)` skrives som en grense på variabelen når det går.
+                let condition =
+                    piecewise::carried_domain(&all, var).unwrap_or_else(|_| all_of(all));
+                Piece::new(p.value, condition)
+            })
+            .collect();
+        Ok(Expr::Assign { name, params: Some(params), pieces })
     }
 
     /// `Integral(f; t, a, b)` med definisjonene satt inn, men uten å regnes ut: `Deriver` av et

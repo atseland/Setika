@@ -8,6 +8,7 @@ mod counts;
 mod run;
 
 pub use counts::counted_names;
+pub use run::curve_is_second as tangent_curve_is_second;
 use run::run;
 
 use crate::angle;

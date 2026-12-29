@@ -944,14 +944,9 @@ fn tangent(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     Ok(lines.swap_remove(n - 1))
 }
 
-fn all_tangents(first: &Expr, second: &Expr, wrong: Wrong) -> Result<Expr> {
-    // En kurve gitt ved en likning i x og y (`x^3 + y^3 = 3x y`, E21 (2)).
-    match (implicit_curve(first), implicit_curve(second)) {
-        (Some(curve), None) => return implicit_tangent(curve, second, wrong),
-        (None, Some(curve)) => return implicit_tangent(curve, first, wrong),
-        _ => {}
-    }
-    // Både Tangent(a, f), Tangent(punkt, f) og Tangent(f, a) godtas.
+/// Er funksjonen i `Tangent` det andre argumentet? Både `Tangent(a, f)`, `Tangent(punkt, f)` og
+/// `Tangent(f, a)` godtas.
+pub fn curve_is_second(first: &Expr, second: &Expr) -> bool {
     let is_position = |e: &Expr| {
         !matches!(e, Expr::Assign { .. })
             && (matches!(e, Expr::Tuple(_)) || e.free_symbols().is_empty())
@@ -973,14 +968,23 @@ fn all_tangents(first: &Expr, second: &Expr, wrong: Wrong) -> Result<Expr> {
         },
         _ => false,
     };
-    let (at, f) = match (has_x(first), has_x(second)) {
-        _ if explicit(second) && !explicit(first) => (second, first),
-        _ if explicit(first) && !explicit(second) => (first, second),
-        (false, true) => (first, second),
-        (true, false) => (second, first),
-        _ if is_position(first) && !is_position(second) => (first, second),
-        _ => (second, first),
-    };
+    match (has_x(first), has_x(second)) {
+        _ if explicit(second) && !explicit(first) => false,
+        _ if explicit(first) && !explicit(second) => true,
+        (false, true) => true,
+        (true, false) => false,
+        _ => is_position(first) && !is_position(second),
+    }
+}
+
+fn all_tangents(first: &Expr, second: &Expr, wrong: Wrong) -> Result<Expr> {
+    // En kurve gitt ved en likning i x og y (`x^3 + y^3 = 3x y`, E21 (2)).
+    match (implicit_curve(first), implicit_curve(second)) {
+        (Some(curve), None) => return implicit_tangent(curve, second, wrong),
+        (None, Some(curve)) => return implicit_tangent(curve, first, wrong),
+        _ => {}
+    }
+    let (at, f) = if curve_is_second(first, second) { (first, second) } else { (second, first) };
     let (body, hint) = function(f)?;
     let var = variable_of(&body, hint)?;
     let x = match at {

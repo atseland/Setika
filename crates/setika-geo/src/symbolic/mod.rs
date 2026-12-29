@@ -231,6 +231,39 @@ pub(crate) fn numbered_tangents(state: &State, expr: &Expr) -> Option<Vec<Expr>>
     })
 }
 
+/// Funksjonene av én variabel som står uten argument i `expr`, skrevet i `var`: `f + 1` er
+/// `f(x) + 1`. En kommando har sin egen variabel og røres ikke.
+pub fn named_functions_in(var: &str, expr: &Expr, lookup: &dyn Lookup) -> Expr {
+    match expr {
+        Expr::Symbol(s) if s != var => {
+            let params = match lookup.binding(s) {
+                Some(Binding::Function { params, .. }) => Some(params),
+                Some(_) => None,
+                None => derived_function(s, lookup).map(|(params, ..)| params),
+            };
+            match params.as_deref() {
+                Some([_]) => Expr::call(s.clone(), vec![Expr::symbol(var)]),
+                _ => expr.clone(),
+            }
+        }
+        Expr::Call { name, .. }
+            if lookup.binding(name).is_none() && commands::named(name).next().is_some() =>
+        {
+            expr.clone()
+        }
+        other => other.map_children(|e| named_functions_in(var, e, lookup)),
+    }
+}
+
+/// `h(x) := f + 1` med `f(t) := t^2` er `x^2 + 1`: funksjonene gitt ved navn i en definisjon er
+/// skrevet i parameteren til definisjonen.
+fn in_own_parameter(value: &Expr, params: Option<&[String]>, lookup: &dyn Lookup) -> Expr {
+    match params {
+        Some([param]) => named_functions_in(param, value, lookup),
+        _ => value.clone(),
+    }
+}
+
 /// Sett inn definisjonene, regn ut kommandoene og forenkle.
 pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
     let mut evaluator = Evaluator::new(lookup);
@@ -245,7 +278,8 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
             let bound: Names = params.iter().flatten().cloned().collect();
             let mut out = Vec::with_capacity(pieces.len());
             for piece in pieces {
-                let mut result = finish(&mut evaluator, &piece.value, &bound)?;
+                let value = in_own_parameter(&piece.value, params.as_deref(), lookup);
+                let mut result = finish(&mut evaluator, &value, &bound)?;
                 // `f(x) = LøsODE(…)` er høyresiden i løsningen.
                 if params.is_some() && is_ode(&piece.value, evaluator.lookup) {
                     result = match result {
@@ -471,7 +505,8 @@ pub fn expand(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
             let bound: Names = params.iter().flatten().cloned().collect();
             let mut out = Vec::with_capacity(pieces.len());
             for piece in pieces {
-                let result = evaluator.walk(&piece.value, &bound, &Names::new(), 0)?;
+                let value = in_own_parameter(&piece.value, params.as_deref(), lookup);
+                let result = evaluator.walk(&value, &bound, &Names::new(), 0)?;
                 out.push(Piece::new(result, piece.condition.clone()));
             }
             Ok(Expr::Assign { name: name.clone(), params: params.clone(), pieces: out })
