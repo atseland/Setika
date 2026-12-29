@@ -11,7 +11,7 @@ use setika_expr::TopEquality;
 use setika_expr::msg;
 use setika_expr::to_latex;
 use setika_expr::{Expr, Param, ParseContext, ParseError, Span, parse_with};
-use setika_geo::Construction;
+use setika_geo::{Construction, ObjectKind};
 use std::borrow::Cow;
 
 /// Tolk rad `row` (fra 1). Bare tidligere rader kan refereres.
@@ -139,6 +139,10 @@ pub(super) fn parse_row_read(
         refs_written_back(&mut message, &refs);
         RowError { error: message, span }
     })?;
+    if saved.input.contains(":=") && defines_reference(&expr) {
+        return Err(RowError::whole(text, msg!("parse.walrusLeft")));
+    }
+    let expr = call_equation(expr, c);
     // Navnene på gliderne en rad eier (`a_r1`) er ikke eleven sine å skrive (G1): ukjent navn.
     if let Some(hidden) = c.hidden_name_in(&expr) {
         return Err(RowError::whole(text, msg!("unknownName", name = hidden)));
@@ -150,6 +154,41 @@ pub(super) fn parse_row_read(
     };
     let (expr, choice) = interpret(saved, expr, c, locals);
     Ok(Read { expr, refs, choice, written })
+}
+
+/// Har definisjonen `f($1) := …` et svar fra en rad over der parameteren skal stå?
+fn defines_reference(expr: &Expr) -> bool {
+    matches!(expr, Expr::Assign { params: Some(params), .. }
+        if params.iter().any(|p| super::references::placeholder(p).is_some()))
+}
+
+/// `Vinkel($1, $2) = 45°` og `Avstand(A, B) = x` er likninger med et mål i, ikke definisjoner av en
+/// funksjon med parametrene `$1` og `A`. En kommando som skrives med frie navn (`Areal(r) = π r^2`),
+/// definerer fortsatt en funksjon.
+fn call_equation(expr: Expr, c: &Construction) -> Expr {
+    let of_objects = |name: &str, params: &[String]| {
+        setika_expr::commands::is_registered(name)
+            && params.iter().any(|p| {
+                c.find(p)
+                    .and_then(|id| c.get(id))
+                    .is_some_and(|o| !matches!(o.kind, ObjectKind::Number | ObjectKind::Angle))
+            })
+    };
+    match expr {
+        Expr::Assign { name, params: Some(params), mut pieces }
+            if pieces.len() == 1
+                && pieces[0].condition.is_none()
+                && (params.iter().any(|p| super::references::placeholder(p).is_some())
+                    || of_objects(&name, &params)) =>
+        {
+            let args = params.into_iter().map(Expr::Symbol).collect();
+            Expr::Equation {
+                lhs: Box::new(Expr::Call { name, args }),
+                rhs: Box::new(pieces.remove(0).value),
+            }
+        }
+        other => other,
+    }
 }
 
 /// Raden har funksjonsform, men det som står etter `:=`, er ingen funksjon av x (#12): en

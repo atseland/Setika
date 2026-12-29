@@ -81,3 +81,17 @@ fn angles_of_references_and_names_are_in_degrees() {
         ("x + y = 1 ;; x = 0 ;; Vinkel($1, $2)", "= 45°"),
     ]);
 }
+
+/// Et mål av objekter eller `$n` foran `=` er en likning, ikke en funksjon med parametrene `$1` og
+/// `A`; plassholderen for `$n` vises aldri.
+#[test]
+fn a_measure_before_the_equals_sign_is_an_equation() {
+    plane(&[
+        ("y = x ;; y = 0 ;; Vinkel($1, $2) = 45°", "!cas.equalsIsNotACheck"),
+        ("y = x ;; y = 0 ;; Vinkel($1, $2) == 45°", "→ true"),
+        ("(1, 1) ;; (4, 5) ;; Avstand($1, $2) = x", "→ 5 = x"),
+        ("A = (1, 1) ;; B = (4, 5) ;; Avstand(A, B) = x", "→ l: 5 = x"),
+        ("(1, 1) ;; f($1) := 3", "!parse.walrusLeft"),
+        ("Areal(r) = r^2", "→ Areal(r) = r^2"),
+    ]);
+}
