@@ -29,6 +29,42 @@ const fn case(
 
 /// Raden mister objektet sitt fordi et navn mangler: punkter, linjer og sirkler.
 const FIGURES: &[Case] = &[
+    // Verdien fra figuren videre i radene under (G4, G9, G10, G11).
+    case(
+        Plane,
+        &[
+            "c := Sirkel((1, 1), 3)",
+            "A := PunktPå(c, 60°)",
+            "A + [1, 0]",
+            "M := Midtpunkt(A, (0, 0))",
+            "abs(M)",
+        ],
+        &[
+            (1, "c := Sirkel((0, 0), 2)"),
+            (2, "A := PunktPå(c, 90°)"),
+            (2, "A := (1/3, 2)"),
+            (1, "c := Sirkel((k, 0), 2)"),
+        ],
+        &["M", "x(M) + 1", "Avstand(A, M)"],
+    ),
+    case(
+        Plane,
+        &["u := [2, 1]", "Z := Roter(u, (0, 0), 90°)", "Z + u", "abs(Z)"],
+        &[(1, "u := [1, t]"), (1, "u := [0, 0]"), (2, "Z := [1/3, 2]")],
+        &["Z", "2Z"],
+    ),
+    case(
+        Plane,
+        &["b := Halvsirkel((0, 0), (4, 0))", "S := Sentrum(b)", "P := PunktPå(b, 0.5)", "abs(P)"],
+        &[(1, "b := Linjestykke((0, 0), (4, 0))"), (1, "b := Sirkelbue((0, 0), (1, 0), (0, 1))")],
+        &["S", "P", "2*Avstand(P, S)"],
+    ),
+    case(
+        Plane,
+        &["s := Linjestykke((0, 0), (3, 4))", "2*Avstand(s, (5, 0))"],
+        &[(1, "s := Stråle((0, 0), (1, 1))"), (1, "s := 3")],
+        &["Avstand(s, (9, 0)) + 1"],
+    ),
     case(
         Plane,
         &["A := (1, 2)", "B := (3, 1)", "l := Linje(A, B)", "Avstand((0, 0), l)"],

@@ -267,15 +267,41 @@ fn shows_the_floats(c: &Construction, o: &setika_geo::GeoObject, value: &ValueDt
             && !known_to_differ(c, o.id, &value.text)
 }
 
+/// Den eksakte formen til punktet `object` ([`exact_form`]) med gliderne satt inn. En koordinat er
+/// desimaltall bare når den selv er regnet fra desimaltall (D45): midtpunktet mellom (2, 2) og
+/// (-1, 0.5) har x = 1/2 og y = 1.25.
+fn exact_point(
+    c: &Construction,
+    object: &setika_geo::GeoObject,
+    cas: &SymbolicCas,
+) -> Option<Expr> {
+    let form = super::exact_input::exact_input(c, &exact_form(c, object.id)?)?;
+    let Expr::Tuple(parts) = &form else { return None };
+    let items = parts
+        .iter()
+        .map(|part| super::measure::in_written_form(part, cas.simplify(part)?))
+        .collect::<Option<Vec<_>>>()?;
+    let numbers = coordinates(object)?;
+    let near = |e: &Expr, x: f64| {
+        setika_expr::eval_f64(e, &setika_expr::EmptyEnv)
+            .is_ok_and(|v| (v - x).abs() <= 1e-9 * (1.0 + x.abs()))
+    };
+    (items.len() == numbers.len() && items.iter().zip(numbers).all(|(e, x)| near(e, x)))
+        .then_some(Expr::Tuple(items))
+}
+
 /// Koordinatene til punktet eller vektoren `object` som uttrykk, og om de er tilnærmet: de eksakte når
-/// de finnes uten desimaltall, ellers tallene i figuren, tilnærmet når raden viser dem med `≈`.
+/// de finnes (regnet fra desimaltall er de desimaltall, D45), ellers tallene i figuren, tilnærmet når
+/// raden viser dem med `≈`. Et tilnærmet helt tall er et desimaltall: `|Z|` med Z ≈ [-1, 2] er 2.236
+/// og ikke `sqrt(5)`.
 fn coordinate_value(
     c: &Construction,
     object: &setika_geo::GeoObject,
     cas: &SymbolicCas,
 ) -> Option<(Expr, bool)> {
-    let exact = super::measure::plane_exact_value(c, object, cas)
-        .filter(|e| e.free_symbols().is_empty() && !setika_cas::has_decimal(e));
+    let exact = exact_point(c, object, cas).or_else(|| {
+        super::measure::plane_exact_value(c, object, cas).filter(|e| e.free_symbols().is_empty())
+    });
     if let Some(exact) = exact {
         return Some((exact, false));
     }
@@ -285,10 +311,14 @@ fn coordinate_value(
         [x, y, z] => format::tidy_coordinates([x, y, z]).to_vec(),
         _ => return None,
     };
-    let items = numbers.into_iter().map(written).collect::<Option<Vec<_>>>()?;
     let shown = crate::object::rounded_line_value(object)
         .or_else(|| crate::object::decimal_value(object))
-        .is_some_and(|value| shows_the_floats(c, object, &value));
+        .is_none_or(|value| shows_the_floats(c, object, &value));
+    let number = |v: f64| match shown {
+        true => written(v),
+        false => setika_expr::Number::decimal(v).map(Expr::Number),
+    };
+    let items = numbers.into_iter().map(number).collect::<Option<Vec<_>>>()?;
     let value = match object.kind {
         ObjectKind::Vector | ObjectKind::Vector3 => Expr::vector(items),
         _ => Expr::Tuple(items),
@@ -623,8 +653,8 @@ fn figure_number(c: &Construction, e: &Expr) -> Option<f64> {
 /// det raden som lager figuren, viser, og om det er tilnærmet. Et linjestykke og en bue er
 /// lengden sin, eksakt når den kan avgjøres (D53), ellers figurens flyttall med full presisjon og
 /// merket tilnærmet, så radene som bruker navnet, arver ≈. En sirkel og en linje er likningen, og
-/// et punkt eller en vektor i rommet er koordinatene. `None` for figurene uten ett tall eller én
-/// likning (mangekant, stråle, legeme): de kan ikke brukes i regning.
+/// et punkt eller en vektor er koordinatene ([`coordinate_value`]). `None` for figurene uten ett
+/// tall eller én likning (mangekant, stråle, legeme): de kan ikke brukes i regning.
 pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Option<(Expr, bool)> {
     if !object.value.is_defined() {
         return None;
@@ -666,7 +696,9 @@ pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Op
         ObjectKind::Line => super::measure::exact_line(c, object, &cas)
             .map(|e| (e, false))
             .or_else(|| Some((measured_line(c, object)?, true))),
-        ObjectKind::Point3 | ObjectKind::Vector3 => coordinate_value(c, object, &cas),
+        ObjectKind::Point | ObjectKind::Vector | ObjectKind::Point3 | ObjectKind::Vector3 => {
+            coordinate_value(c, object, &cas)
+        }
         _ => None,
     }
 }
@@ -736,8 +768,9 @@ fn measured_line(c: &Construction, object: &setika_geo::GeoObject) -> Option<Exp
 }
 
 /// Står navnet `name` for en figur med en tilnærmet verdi ([`name_value`])? Da er en rad som
-/// regner med navnet, tilnærmet. En linje raden over har gitt videre (`from_row`) eller som er
-/// skrevet som likning, har sin egen definisjon, og ikke tallene fra figuren.
+/// regner med navnet, tilnærmet. En linje, et punkt eller en vektor raden over har gitt videre
+/// (`from_row`), er merket der. Et punkt med eksakt form står med den i radene
+/// ([`super::measure::exact_form`]), og en linje skrevet som likning har sin egen definisjon.
 pub(crate) fn name_is_approximate(c: &Construction, name: &str, from_row: bool) -> bool {
     c.find(name)
         .and_then(|id| c.get(id))
@@ -749,9 +782,13 @@ pub(crate) fn name_is_approximate(c: &Construction, name: &str, from_row: bool) 
                     | ObjectKind::Arc
                     | ObjectKind::Angle
                     | ObjectKind::Circle
-            ) || o.kind == ObjectKind::Line
-                && !from_row
-                && matches!(symbolic::lookup(c).binding(name), Some(symbolic::Binding::Unusable))
+            ) || !from_row
+                && (super::measure::is_point_or_vector(o.kind) && exact_form(c, o.id).is_none()
+                    || o.kind == ObjectKind::Line
+                        && matches!(
+                            symbolic::lookup(c).binding(name),
+                            Some(symbolic::Binding::Unusable)
+                        ))
         })
         .and_then(|o| name_value(c, o))
         .is_some_and(|(_, approximate)| approximate)

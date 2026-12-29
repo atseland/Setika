@@ -48,10 +48,18 @@ pub(super) fn measured_from(
         let object = |a: &Expr| matches!(a, Expr::Symbol(s) if c.find(s).is_some() && !for_solutions(s, c, definitions));
         // Avstanden fra et punkt til en sirkel skrevet rett inn regnes her (E64 (6)).
         let distance = commands::named(name).any(|r| r.op == Op::Measure(MeasureOp::Distance));
-        // En linje eller sirkel i planet blant argumentene: et punkt skrevet som tallpar måles mot den.
+        // En linje, et linjestykke eller en sirkel i planet blant argumentene: et punkt skrevet som
+        // tallpar måles mot den.
         let plane = args.iter().any(|a| {
             matches!(a, Expr::Symbol(s) if c.find(s).and_then(|id| c.get(id)).is_some_and(|o| {
-                matches!(o.kind, ObjectKind::Line | ObjectKind::Circle | ObjectKind::Conic)
+                matches!(
+                    o.kind,
+                    ObjectKind::Line
+                        | ObjectKind::Segment
+                        | ObjectKind::Ray
+                        | ObjectKind::Circle
+                        | ObjectKind::Conic
+                )
             }))
         });
         // Linjer, plan og kuler skrevet rett inn i målet (`Avstand(A, Plan(z = 1))`) måles
@@ -129,6 +137,12 @@ fn measured_value(
         }
         _ => Some(measured_from(&expanded, c, definitions, used)),
     }
+}
+
+/// Et punkt eller en vektor, i planet eller rommet.
+pub(crate) fn is_point_or_vector(kind: ObjectKind) -> bool {
+    use ObjectKind::{Point, Point3, Vector, Vector3};
+    matches!(kind, Point | Vector | Point3 | Vector3)
 }
 
 fn names_object(c: &Construction) -> impl Fn(&Expr) -> bool + '_ {
@@ -349,18 +363,23 @@ pub(super) fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
 /// Definisjonen radene under ser for et objekt en rad eier uten å gi det videre: punktene fra en
 /// rad som lager flere punkter (`Skjæring(k, y = x)` gir `A` og `B`). Et punkt med eksakt form
 /// ([`exact_form`]) står med den, som punktet fra `P = Skjæring(k, y = x, 2)`; figurens flyttall
-/// ville gjort `x(A)` og `A` til desimalsvar med ≈ (#7). Ellers definisjonen i figuren.
+/// ville gjort `x(A)` og `A` til desimalsvar med ≈ (#7). Et punkt i rommet står med den eksakte
+/// formen raden viser ([`super::name_value`]). Ellers definisjonen i figuren.
 pub(crate) fn owned_definition(
     c: &Construction,
     name: &str,
     figure: &Definitions,
 ) -> Option<Definition> {
     let in_figure = figure.get(name)?;
-    let exact = c
-        .find(name)
-        .filter(|id| c.get(*id).is_some_and(|o| o.kind == ObjectKind::Point))
-        .and_then(|id| exact_form(c, id))
-        .filter(|e| matches!(e, Expr::Tuple(items) if items.len() == 2));
+    let object = c.find(name).and_then(|id| c.get(id));
+    let exact = object
+        .filter(|o| o.kind == ObjectKind::Point)
+        .and_then(|o| exact_form(c, o.id))
+        .filter(|e| matches!(e, Expr::Tuple(items) if items.len() == 2))
+        .or_else(|| {
+            let o = object.filter(|o| o.kind == ObjectKind::Point3)?;
+            super::name_value(c, o).and_then(|(point, approximate)| (!approximate).then_some(point))
+        });
     Some(match exact {
         Some(point) => Definition::plain(None, point),
         None => in_figure.clone(),

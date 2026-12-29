@@ -269,7 +269,9 @@ Orkestratorens valg:
   (`k + 1` gir `cas.notRelation`), i samme form i raden som lager den og i radene under. Er
   punktene skrevet med desimaltall, regnes likningen eksakt og vises med desimaltall (D45); en
   linje uten eksakt form (`exact_line` i `measure.rs`) er figurens tall, og raden og radene under
-  har ≈. En mangekant, stråle eller annen figur uten ett tall gir
+  har ≈. Et punkt eller en vektor er koordinatene, med samme regel: eksakt når de har en eksakt
+  form, ellers figurens tall med ≈, også når tallene er hele (`Roter(u, A, 90°)`). Svaret er det
+  samme uten navn i raden. En mangekant, stråle eller annen figur uten ett tall gir
   `fn.unusable`; appen velger aldri areal eller omkrets for eleven (D368), og `Areal(m)` står
   som før. `x(N)` der `N` står for alle løsningene (en periodisk funksjon), gir
   `cas.coordinateOfSolutions`, aldri punktet utsnittet valgte. Verdien kommer fra

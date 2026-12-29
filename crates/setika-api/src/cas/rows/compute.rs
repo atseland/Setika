@@ -1138,6 +1138,7 @@ pub(super) fn pass(
                         {
                             is_figure = true;
                             let kept = run(CasMode::Keep, full.clone(), c, cas, definitions);
+                            let approximate = kept.approximate;
                             let mut out = figure_outcome(
                                 saved,
                                 full,
@@ -1153,8 +1154,8 @@ pub(super) fn pass(
                             // radene under regner med punktet i figuren (`Tangent(A, f)`). E165:
                             // `P := Skjæring(f, g)` likeså (`P` under er punktet, ikke kallet).
                             // Det eksakte punktet når motoren har gitt hele lista. Ellers punktet i
-                            // figuren, med ≈ (#105): flytter søket det, er objektet endret, og
-                            // radene som leser navnet, regnes ut på nytt (E10).
+                            // figuren, med ≈ (#105, [`super::name_value`]): flytter søket det, er
+                            // objektet endret, og radene som leser navnet, regnes ut på nytt (E10).
                             // R3 (#174): `N = Nullpunkt(f, 1)` likeså; motoren regner ikke ut
                             // kallet med nummer.
                             let named = named || numbered_point(full, saved, c);
@@ -1165,7 +1166,9 @@ pub(super) fn pass(
                             });
                             if let Some(point) = exact {
                                 out.result = Some(named_value(full, point));
-                            } else if (filled || named)
+                                out.approximate = approximate;
+                            } else if filled
+                                && !matches!(full, Expr::Assign { .. })
                                 && let Some(point) =
                                     saved.object(c).and_then(|o| point_expr(&o.value))
                             {
@@ -1557,6 +1560,7 @@ pub(super) fn pass(
         let new_points = new_points(c, saved, &shown_by_rows, &mut listed_points, &mut listed);
         reads.extend(figure.iter().cloned());
         reads.extend(seen.finish());
+
         let approximate = outcome.approximate
             || refs.iter().any(|n| {
                 n.checked_sub(1).and_then(|i| traces.get(i)).is_some_and(|t| t.approximate)
@@ -1900,10 +1904,11 @@ fn filled_in(saved: &Row, full: &Expr, result: Option<&Expr>, c: &Construction) 
     };
     let replaced = before.len() == after.len()
         && before.iter().zip(&after).any(|(b, a)| match b {
-            Expr::Symbol(name) if a != b => c
-                .find(name)
-                .and_then(|id| c.get(id))
-                .is_some_and(|o| matches!(o.kind, ObjectKind::Segment | ObjectKind::Function)),
+            Expr::Symbol(name) if a != b => {
+                c.find(name).and_then(|id| c.get(id)).is_some_and(|o| {
+                    matches!(o.kind, ObjectKind::Segment | ObjectKind::Arc | ObjectKind::Function)
+                })
+            }
             _ => false,
         });
     written == answered

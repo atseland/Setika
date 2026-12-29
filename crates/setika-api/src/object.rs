@@ -202,7 +202,7 @@ pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
     }
 }
 
-/// Desimallikningen til en linje, et punkt eller en vinkel, slik et CAS-svar viser det: med
+/// Desimallikningen til en linje, et punkt, en vektor eller en vinkel, slik et CAS-svar viser det: med
 /// svarrundingen, som andre ≈-svar (E145, #87, #8 (d)). [`decimal_value`] har ti gjeldende siffer for Egenskaper.
 /// `None` for andre objekter.
 pub(crate) fn rounded_line_value(object: &GeoObject) -> Option<ValueDto> {
@@ -211,8 +211,9 @@ pub(crate) fn rounded_line_value(object: &GeoObject) -> Option<ValueDto> {
         object.value,
         GeoValue::Line(_)
             | GeoValue::Point(_)
+            | GeoValue::Vector { .. }
             | GeoValue::Angle(_)
-            | GeoValue::Space(SpaceValue::Point(_))
+            | GeoValue::Space(SpaceValue::Point(_) | SpaceValue::Vector { .. })
     )
     .then(|| value_dto(object))
     .flatten()
