@@ -261,6 +261,16 @@ impl MPoly {
         out
     }
 
+    /// Polynomet med hver `v^q` byttet med `b`.
+    fn lower_powers(&self, v: usize, q: u32, b: &Self) -> Result<Self> {
+        let mut out = MPoly::zero();
+        for (k, c) in self.coeffs(v).into_iter().enumerate() {
+            let k = k as u32;
+            out = out.add(&c.mul(&MPoly::var(v, k % q))?.mul(&b.pow(k / q)?)?);
+        }
+        Ok(out)
+    }
+
     pub(crate) fn vars(&self) -> BTreeSet<usize> {
         let mut out = BTreeSet::new();
         for m in self.0.keys() {
@@ -554,6 +564,38 @@ impl Rat {
         };
         let (unit, d) = d.primitive();
         Ok(Rat { n: n.scale(&unit.recip()), d })
+    }
+
+    /// Brøken med `g^q` skrevet som `b` for hver rot `g = b^(1/q)` av en sum: først bare i
+    /// telleren, så også i nevneren. `to_rat` holder roten og summen fra hverandre, så
+    /// `(x + 1)^(3/2) - x*sqrt(x + 1) - sqrt(x + 1)` ble ikke 0. Tom når ingen rot står i så høy
+    /// potens.
+    pub(crate) fn without_root_powers(&self, gens: &mut Gens) -> Result<Vec<Rat>> {
+        let (mut n, mut d) = (self.n.clone(), self.d.clone());
+        for v in self.n.vars().union(&self.d.vars()).copied().collect::<Vec<_>>() {
+            let Node::Pow(b, x) = &gens.list[v] else { continue };
+            let (Node::Add(_), Some(q)) = (&**b, x.as_num().and_then(|x| x.denom().to_u32()))
+            else {
+                continue;
+            };
+            let degree = self.n.degree(v).max(self.d.degree(v));
+            if degree < q || i64::from(degree / q) > SMALL_MULTIPLE {
+                continue;
+            }
+            let b = to_rat(&b.clone(), gens)?;
+            if b.d == MPoly::one() {
+                n = n.lower_powers(v, q, &b.n)?.reduce(gens);
+                d = d.lower_powers(v, q, &b.n)?.reduce(gens);
+            }
+        }
+        let mut out = Vec::new();
+        if n != self.n {
+            out.push(Rat { n: n.clone(), d: self.d.clone() }.cancel()?);
+        }
+        if d != self.d {
+            out.push(Rat { n, d }.cancel()?);
+        }
+        Ok(out)
     }
 
     /// Fjern kvadratrøtter av tall (og `i`) fra nevneren.

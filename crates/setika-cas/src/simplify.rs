@@ -125,7 +125,21 @@ pub(crate) fn rational(node: &Node) -> Result<Node> {
     let mut gens = Gens::new(false);
     gens.seed(node);
     let rat = mpoly::to_rat(node, &mut gens)?.cancel()?.rationalize(&gens)?;
-    present(&rat, &gens)
+    let mut shown = present(&rat, &gens)?;
+    // Den korteste av dem: `(x + 1)^(3/2)` skal ikke bli `x*sqrt(x + 1) + sqrt(x + 1)`.
+    match rat.without_root_powers(&mut gens) {
+        Ok(others) => {
+            for rat in others {
+                let other = present(&rat, &gens)?;
+                if other.size() < shown.size() {
+                    shown = other;
+                }
+            }
+        }
+        Err(CasError::Undefined) => return Err(CasError::Undefined),
+        Err(_) => {}
+    }
+    Ok(shown)
 }
 
 fn present(rat: &mpoly::Rat, gens: &Gens) -> Result<Node> {
