@@ -121,6 +121,19 @@ fn argument_is_number(values: &[(String, Expr)]) -> bool {
     values.iter().all(|(_, v)| v.free_symbols().is_empty())
 }
 
+impl<'a> Evaluator<'a> {
+    pub(super) fn new(lookup: &'a dyn Lookup) -> Self {
+        Self {
+            lookup,
+            expansions: 0,
+            sequences: Tables::default(),
+            restrictions: Vec::new(),
+            ode_names: Names::new(),
+            graph: None,
+        }
+    }
+}
+
 impl Evaluator<'_> {
     /// En funksjon settes inn med argumentet `argument`: ligger det utenfor
     /// definisjonsmengden `domain` (ulikheter om parameteren), er det en feil. Kan det ikke

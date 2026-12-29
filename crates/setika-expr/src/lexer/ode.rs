@@ -76,7 +76,14 @@ impl Lexer<'_> {
                 _ => None,
             })
             .collect();
-        if unknowns.is_empty() {
+        // `LøsODE($1, y(0) = 3)`: likningen står i en annen rad, så den ukjente har ingen apostrof
+        // her. Betingelsen er fortsatt et kall.
+        let elsewhere = unknowns.is_empty()
+            && self
+                .out
+                .iter()
+                .any(|t| matches!(&t.tok, Tok::Name { name, .. } if crate::commands::is_ode(name)));
+        if unknowns.is_empty() && !elsewhere {
             return;
         }
         // Parentesparene finnes i ett gjennomløp; å lete fra hvert kall ville tatt kvadratisk tid.
@@ -96,7 +103,7 @@ impl Lexer<'_> {
         for i in 0..self.out.len() {
             let Tok::Name { name, kind } = &self.out[i].tok else { continue };
             if *kind == NameKind::Builtin
-                || !unknowns.contains(name)
+                || !(elsewhere || unknowns.contains(name))
                 || self.ctx.is_function(name)
                 || self.out.get(i + 1).map(|t| &t.tok) != Some(&Tok::LParen)
             {
@@ -109,7 +116,7 @@ impl Lexer<'_> {
             let listed =
                 i > 0 && matches!(self.out[i - 1].tok, Tok::Comma | Tok::LBrace | Tok::Semi);
             let condition = listed && self.out.get(end + 1).map(|t| &t.tok) == Some(&Tok::Eq);
-            if (variable || condition)
+            if (condition || variable && !elsewhere)
                 && let Tok::Name { kind, .. } = &mut self.out[i].tok
             {
                 *kind = NameKind::Callable;
@@ -151,6 +158,10 @@ mod tests {
             read("NSolveODE(dN/dt = 0.2 N; N(0) = 1, 4)", &ctx),
             "NSolveODE(N'(t) = 0.2*N; N(0) = 1, 4)"
         );
+        // Likningen kan stå i en annen rad.
+        for src in ["SolveODE(d, y(0) = 3)", "SolveODE(d, N(0) = 3, N(1) = 5)"] {
+            assert_eq!(read(src, &ctx), src);
+        }
         assert_eq!(read("y' = y*(1 - y)", &ctx), "y' = y*(1 - y)");
         for src in ["y' = y (1 - y)", "y' = y(1 - y)", "K0 (1 + r)", "N_0 (2)", "y(0) + 1"] {
             let error = parse_with(src, &ctx).expect_err(src);

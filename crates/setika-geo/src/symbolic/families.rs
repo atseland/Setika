@@ -288,6 +288,19 @@ pub(super) fn explicit_variables(kind: Family, args: &[Expr]) -> Vec<String> {
     }
 }
 
+/// Den ukjente funksjonen og variabelen i en differensiallikning. Likningen kan være et navn
+/// (`LøsODE(d, y(0) = 3)` med `d: y' = 2y`).
+pub(super) fn ode_names(args: &[Expr], lookup: &dyn Lookup) -> cas::Result<cas::OdeNames> {
+    if let Some((Expr::Symbol(s), rest)) = args.split_first()
+        && let Some(Binding::Value(equation @ Expr::Equation { .. })) = lookup.binding(s)
+    {
+        let mut whole = vec![equation];
+        whole.extend_from_slice(rest);
+        return cas::ode_names(&whole);
+    }
+    cas::ode_names(args)
+}
+
 /// Variablene kommandoen regner med; de settes ikke inn selv om navnet er definert.
 pub(super) fn command_variables(
     kind: Family,
@@ -295,7 +308,7 @@ pub(super) fn command_variables(
     lookup: &dyn Lookup,
 ) -> BTreeSet<String> {
     if kind == Family::Ode {
-        return cas::ode_names(args).map_or_else(
+        return ode_names(args, lookup).map_or_else(
             |_| BTreeSet::new(),
             |n| n.unknowns().into_iter().chain([n.independent]).collect(),
         );

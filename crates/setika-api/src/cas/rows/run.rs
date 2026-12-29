@@ -358,10 +358,6 @@ pub(super) fn miscounted(
             _ => e.children().into_iter().find_map(|c| wrong(c, definitions)),
         }
     }
-    fn calls(e: &Expr, name: &str) -> bool {
-        matches!(e, Expr::Call { name: n, .. } if n == name)
-            || e.children().into_iter().any(|c| calls(c, name))
-    }
     /// Et kall til en kommando i registeret av bare tall og punkter, som står uregnet i svaret.
     /// En vektor (`Vektor((1, 2))`) er et svar, ikke et kall, og utsnittskommandoene
     /// (`ZoomInn(2)`) kjenner ingen motor.
@@ -375,11 +371,16 @@ pub(super) fn miscounted(
         }
         e.children().into_iter().find_map(|c| left(c, definitions))
     }
-    if outcome.error.is_some() {
+    // `y'(x) = 2y(x)`: `y(x)` er den ukjente funksjonen i differensiallikningen, ikke kommandoen `y`.
+    let differential = matches!(expr, Expr::Equation { .. })
+        && setika_cas::ode_names(std::slice::from_ref(expr)).is_ok();
+    if outcome.error.is_some() || differential {
         return outcome;
     }
     let Some(result) = outcome.result.as_ref() else { return outcome };
-    if let Some(name) = wrong(expr, definitions).filter(|name| calls(result, name)) {
+    if let Some(name) =
+        wrong(expr, definitions).filter(|name| setika_expr::sequence::calls(result, name))
+    {
         return Outcome::failed(msg!("arity", name = name));
     }
     let failed = match left(result, definitions) {

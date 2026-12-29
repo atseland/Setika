@@ -232,14 +232,13 @@ pub(crate) fn numbered_tangents(state: &State, expr: &Expr) -> Option<Vec<Expr>>
 
 /// Sett inn definisjonene, regn ut kommandoene og forenkle.
 pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
-    let mut evaluator = Evaluator {
-        lookup,
-        expansions: 0,
-        sequences: Tables::default(),
-        restrictions: Vec::new(),
-        ode_names: Names::new(),
-        graph: None,
-    };
+    let mut evaluator = Evaluator::new(lookup);
+    // `y'(x) = 2y(x)` i en rad for seg: `y(x)` er den ukjente funksjonen, ikke en koordinat.
+    if let Expr::Equation { .. } = expr
+        && let Ok(names) = cas::ode_names(std::slice::from_ref(expr))
+    {
+        evaluator.ode_names = names.unknowns().into_iter().collect();
+    }
     match expr {
         Expr::Assign { name, params, pieces } => {
             let bound: Names = params.iter().flatten().cloned().collect();
@@ -375,14 +374,8 @@ pub fn graph_points(
     lookup: &dyn Lookup,
     at: cas::Where,
 ) -> Result<cas::GraphPoints, Message> {
-    let mut evaluator = Evaluator {
-        lookup,
-        expansions: 0,
-        sequences: Tables::default(),
-        restrictions: Vec::new(),
-        ode_names: Names::new(),
-        graph: Some(evaluator::GraphQuery { at, answer: None }),
-    };
+    let mut evaluator = Evaluator::new(lookup);
+    evaluator.graph = Some(evaluator::GraphQuery { at, answer: None });
     evaluator.walk(expr, &Names::new(), &Names::new(), 0)?;
     evaluator.graph.and_then(|q| q.answer).ok_or_else(|| msg!("cas.cannotSolve"))
 }
@@ -456,14 +449,7 @@ fn finish(evaluator: &mut Evaluator<'_>, expr: &Expr, bound: &Names) -> Result<E
 
 /// Sett inn definisjonene uten å forenkle (kommandoene regnes ut).
 pub fn expand(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
-    let mut evaluator = Evaluator {
-        lookup,
-        expansions: 0,
-        sequences: Tables::default(),
-        restrictions: Vec::new(),
-        ode_names: Names::new(),
-        graph: None,
-    };
+    let mut evaluator = Evaluator::new(lookup);
     match expr {
         Expr::Assign { name, params, pieces } => {
             let bound: Names = params.iter().flatten().cloned().collect();

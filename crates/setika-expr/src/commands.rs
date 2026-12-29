@@ -1767,6 +1767,11 @@ pub fn is_exact_ode(written: &str) -> bool {
     rows_named(written).any(|row| matches!(row.op, Op::Cas(CasOp::Ode)))
 }
 
+/// Er `written` en kommando for differensiallikninger, eksakt eller numerisk?
+pub(crate) fn is_ode(written: &str) -> bool {
+    rows_named(written).any(|row| matches!(row.op, Op::Cas(CasOp::Ode) | Op::NumericOde(_)))
+}
+
 /// Oppsettet av valg et kall til `written` kan ha: det første raden sier noe annet enn
 /// [`Layout::Flat`], og [`Layout::Grouped`] går foran.
 pub fn layout_of(written: &str) -> Layout {

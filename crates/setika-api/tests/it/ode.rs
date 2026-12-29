@@ -355,3 +355,20 @@ fn a_second_order_equation_in_nsolveode_says_how_to_write_it() {
     assert_eq!(error.code, "geo.invalidDefinition");
     assert!(error.message.contains("NLøsODE(y' = f(x, y); x0, y0)"), "{}", error.message);
 }
+
+/// En differensiallikning i en rad for seg er en likning, også når den skrives som `y' = …`, og
+/// kan løses fra raden under, med og uten betingelse.
+#[test]
+fn an_equation_in_its_own_row_is_solved_by_reference() {
+    use crate::common::run_rows;
+    let general = "y = C_1*e^(2*x)";
+    assert_eq!(run_rows(&["y' = 2y", "LøsODE($1)"]), general);
+    assert_eq!(run_rows(&["dy/dx = 2y", "LøsODE($1)"]), general);
+    assert_eq!(run_rows(&["y'(x) = 2y(x)", "LøsODE($1)"]), general);
+    assert_eq!(run_rows(&["y' = 2y", "LøsODE($1, y(0) = 3)"]), "y = 3*e^(2*x)");
+    assert_eq!(run_rows(&["d: y' = 2y", "LøsODE(d, y(0) = 3)"]), "y = 3*e^(2*x)");
+    let oscillation = &["y'' = -y", "LøsODE($1, y(0) = 0, y'(0) = 1)"];
+    assert_eq!(run_rows(oscillation), "y = sin(x)");
+    // Med x på høyre side kan `y'(x)` være en graf eleven definerer.
+    assert_eq!(run_rows(&["y'(x) = 2x", "y'(3)"]), "6");
+}

@@ -189,7 +189,8 @@ pub(crate) fn result_parameter(
     {
         debug_assert!(family(name) == Some(Family::Ode));
         let result = evaluate(expr, &StateLookup(state)).map_err(GeoError::Symbolic)?;
-        let names = cas::ode_names(args).map_err(|e| GeoError::Symbolic(e.message()))?;
+        let names = families::ode_names(args, &StateLookup(state))
+            .map_err(|e| GeoError::Symbolic(e.message()))?;
         let known =
             |s: &String| *s == names.independent || sliders.contains(s) || state.by_name(s).is_ok();
         let single = matches!(&result, Expr::Equation { rhs, .. }

@@ -60,7 +60,7 @@ pub(crate) fn is_tail_part(part: &Expr, name: &str, param: &str) -> bool {
 }
 
 /// Står `name(…)` et sted i uttrykket?
-pub(crate) fn calls(expr: &Expr, name: &str) -> bool {
+pub fn calls(expr: &Expr, name: &str) -> bool {
     matches!(expr, Expr::Call { name: n, .. } if n == name)
         || expr.children().into_iter().any(|c| calls(c, name))
 }

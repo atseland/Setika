@@ -445,7 +445,8 @@ fn is_scalar(value: &Expr, c: &Construction, locals: &Locals) -> bool {
 /// - Definisjon: navnet er nytt, høyresiden bruker det ikke, og verdien er ikke et tall
 ///   (`A = (1, 2)`, `L = {1, 2}`, `f(x) = 2x + 1`).
 /// - Likning: høyresiden bruker navnet (`x = 2x - 3`).
-/// - Likning også: navnet er x, y eller z (D367).
+/// - Likning også: navnet er x, y eller z (D367), eller den deriverte av en funksjon som ikke
+///   finnes (`y' = 2y`, `dN/dt = 0.2 N`): en differensiallikning.
 /// - Uklart: navnet finnes fra før (`a = 5` etter `a = 3`), og reserven er likning; eller navnet er
 ///   nytt og verdien er et tall (`a = 5`), og reserven er definisjon.
 pub(super) fn readable(
@@ -470,6 +471,22 @@ pub(super) fn readable(
         }
         _ => return None,
     };
+    let equation = |variable: &str| Readable {
+        variable: variable.to_owned(),
+        reading: CasReading::Equation,
+        fallback: Interpretation::Equation,
+    };
+    // `y'(x) = 2x` med x på høyre side kan være en definisjon av grafen `y'`; med `y` der er det
+    // en differensiallikning.
+    let base = name.trim_end_matches('\'');
+    if base != name
+        && !known_name(base, c, locals)
+        && (params.is_none()
+            || value.free_symbols().contains(base)
+            || setika_expr::sequence::calls(value, base))
+    {
+        return Some(equation(params.and_then(|p| p.first()).unwrap_or(name)));
+    }
     let Some(params) = params else {
         if name.starts_with(PLACEHOLDER) {
             return None;
@@ -496,11 +513,7 @@ pub(super) fn readable(
     let variable = params.first()?.clone();
     // Er navnet definert i en rad over, tilbys ikke «Definer» (H2, orkestratorens valg).
     if statement_of(saved, expr, locals).is_some() {
-        return Some(Readable {
-            variable,
-            reading: CasReading::Equation,
-            fallback: Interpretation::Equation,
-        });
+        return Some(equation(&variable));
     }
     let constant = params.iter().all(|p| !value.free_symbols().contains(p));
     // Før valget gjelder det motoren alltid har gjort: en funksjon som finnes fra før og får en

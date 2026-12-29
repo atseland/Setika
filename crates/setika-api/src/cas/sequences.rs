@@ -46,11 +46,6 @@ impl Row {
     }
 }
 
-fn calls(expr: &Expr, name: &str) -> bool {
-    matches!(expr, Expr::Call { name: n, .. } if n == name)
-        || expr.children().into_iter().any(|c| calls(c, name))
-}
-
 /// Er raden en del av en følgedefinisjon? Knappene som utfører en kommando definerer ingenting.
 pub(crate) fn classify(text: &str, mode: CasMode, expr: &Expr) -> Option<Row> {
     if engine::command_of(mode).is_some() {
@@ -69,7 +64,7 @@ pub(crate) fn classify(text: &str, mode: CasMode, expr: &Expr) -> Option<Row> {
         });
     }
     match expr {
-        Expr::Assign { name, params: Some(params), pieces } if matches!(pieces.as_slice(), [Piece { value, condition: None }] if calls(value, name)) =>
+        Expr::Assign { name, params: Some(params), pieces } if matches!(pieces.as_slice(), [Piece { value, condition: None }] if sequence::calls(value, name)) =>
         {
             let [param] = params.as_slice() else { return None };
             let formula = pieces[0].value.clone();
