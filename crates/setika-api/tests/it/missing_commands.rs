@@ -760,13 +760,18 @@ fn the_inverse_of_a_function_lives_on_the_range() {
         // Inni en annen kommando følger verdimengden med.
         (&["f(x) := 2x + 3, 0 <= x <= 1", "Løs(Invers(f) = 2)"], "{}"),
         (&["f(x) := 2x + 3, 0 <= x <= 1", "Løs(Invers(f) = 1/2)"], "x = 4"),
-        (&["f(x) := atan(x)", "Invers(f)"], "ERR fn.inverseUnknown"),
         // Ikke én-til-én: to x-verdier med samme funksjonsverdi.
         (&["f(x) := x^2", "Invers(f)"], "ERR fn.notOneToOne"),
         (&["f(x) := abs(x)", "Invers(f)"], "ERR fn.notOneToOne"),
+        (&["f(x) := tan(x)", "Invers(f)"], "ERR fn.notOneToOne"),
+        (&["f(x) := sin(x)", "Invers(f)"], "ERR fn.notOneToOne"),
+        // Vilkår som følger av hverandre, er ett vilkår, og to vilkår er ett intervall (#199).
+        (&["Invers(sqrt(x) - 1)"], "x^2 + 2*x + 1, x >= -1"),
+        (&["Invers(x^(3/2))"], "x^(2/3), x >= 0"),
+        (&["f(x) := atan(x)", "Invers(f)"], "tan(x), -π/2 < x < π/2"),
+        (&["f(x) := 1000/(1 + 9*e^(-x))", "g(x) := Invers(f)", "g(1000)"], "ERR cas.undefinedAt"),
         // Kan ikke avgjøres sikkert: en feil, aldri en gjetning.
-        (&["f(x) := tan(x)", "Invers(f)"], "ERR fn.inverseUnknown"),
-        (&["f(x) := sin(x)", "Invers(f)"], "ERR fn.inverseUnknown"),
+        (&["f(x) := x^3 + x", "Invers(f)"], "ERR fn.inverseUnknown"),
         (&["f(x, y) := x + y", "Invers(f)"], "ERR fn.notOneVariable"),
         (&["Invers(a x + b)"], "ERR fn.notOneVariable"),
         (&["Invers()"], "ERR cas.usage"),

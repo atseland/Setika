@@ -112,7 +112,7 @@ fn exceptions(factors: &[Node]) -> Result<Vec<(String, Node)>> {
 }
 
 /// Betingelsene forenklet og skrevet som relasjoner; `None` når de ikke kan oppfylles.
-fn finish_conditions(raw: &[Constraint]) -> Result<Option<Vec<Expr>>> {
+pub(crate) fn finish_conditions(raw: &[Constraint]) -> Result<Option<Vec<Expr>>> {
     let assumptions = Assumptions::new();
     let mut reduced = Vec::new();
     for c in raw {
@@ -126,13 +126,10 @@ fn finish_conditions(raw: &[Constraint]) -> Result<Option<Vec<Expr>>> {
             return Ok(None);
         }
     }
-    let mut unique = Vec::new();
-    for c in condition::tidy(reduced) {
-        if !unique.contains(&c) {
-            unique.push(c);
-        }
+    match condition::settle(reduced) {
+        Some(settled) => condition::relations(&settled).map(Some),
+        None => Ok(None),
     }
-    unique.iter().map(condition::relation).collect::<Result<Vec<_>>>().map(Some)
 }
 
 /// Løs `level` generelt og legg til tilfellene for unntaksverdiene. Tilfeller uten løsning står

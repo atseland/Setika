@@ -70,7 +70,8 @@ use setika_expr::{BinaryOp, EmptyEnv, Expr, eval_f64};
 
 pub use analysis::PointKind;
 pub use angle::{
-    degree_decimal, degree_mark, degree_marked, degree_solutions, periodic_parts, signed_terms,
+    degree_decimal, degree_mark, degree_marked, degree_solutions, is_integer_mark, periodic_parts,
+    signed_terms,
 };
 #[cfg(target_arch = "wasm32")]
 pub use budget::set_cancel_probe;

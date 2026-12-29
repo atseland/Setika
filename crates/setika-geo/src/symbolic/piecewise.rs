@@ -1665,6 +1665,7 @@ impl Split<'_> {
         let point = match rest {
             [a] => a,
             [Expr::Symbol(v), a] if v == self.var => a,
+            [_, _, _] => return Err(msg!("cas.limitSide")),
             _ => return Err(unsupported(self.label)),
         };
         let one_side = |upper: bool| -> Result<Option<Expr>, Message> {

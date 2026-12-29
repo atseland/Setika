@@ -45,7 +45,7 @@ pub(super) fn root_conditions(
         }
         i += 1;
     }
-    let reduced = condition::tidy(reduced);
+    let Some(reduced) = condition::settle(reduced) else { return Ok(None) };
     // En betingelse som inneholder den ukjente eller heltallsparameteren, kan ikke vises.
     let loose = reduced.iter().any(|c| {
         c.argument().depends_on(var)
@@ -399,7 +399,7 @@ pub(crate) fn single(
                     },
                 )],
                 exact: r.exact,
-                conditions: r.conditions.iter().map(condition::relation).collect::<Result<_>>()?,
+                conditions: condition::relations(&r.conditions)?,
             })
         })
         .collect::<Result<Vec<_>>>()?;

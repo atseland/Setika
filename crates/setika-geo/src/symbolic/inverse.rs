@@ -22,7 +22,7 @@ fn not_one_to_one(name: &str) -> Message {
     msg!("fn.notOneToOne", name = name)
 }
 
-/// Én løsning `x = g(y)` fra `Løs`, med betingelsen om den har en.
+/// Løsningene `x = g(y)` fra `Løs`, med betingelsene samlet om de har noen.
 fn solutions(answer: &Expr, var: &str) -> Option<Vec<(Expr, Option<Expr>)>> {
     let one = |e: &Expr| -> Option<(Expr, Option<Expr>)> {
         match e {
@@ -30,8 +30,11 @@ fn solutions(answer: &Expr, var: &str) -> Option<Vec<(Expr, Option<Expr>)>> {
                 Some(((**rhs).clone(), None))
             }
             Expr::Call { name, args } if name == cas::WHEN => match args.as_slice() {
-                [Expr::Equation { lhs, rhs }, condition] if matches!(&**lhs, Expr::Symbol(s) if s == var) => {
-                    Some(((**rhs).clone(), Some(condition.clone())))
+                [Expr::Equation { lhs, rhs }, conditions @ ..] if matches!(&**lhs, Expr::Symbol(s) if s == var) =>
+                {
+                    let conditions =
+                        conditions.iter().filter(|c| !cas::is_integer_mark(c)).cloned().collect();
+                    Some(((**rhs).clone(), evaluator::all_of(conditions)))
                 }
                 _ => None,
             },
@@ -156,9 +159,25 @@ impl Evaluator<'_> {
         if parts.iter().any(|(g, c)| {
             !g.free_symbols().contains(value) || !known(g) || c.as_ref().is_some_and(|c| !known(c))
         }) {
-            return match on_interval(self) {
-                Some((g, c)) => Ok(Some(self.inverse_answer(&g, c, value, var.clone()))),
-                None => Err(unknown(name)),
+            if let Some((g, c)) = on_interval(self) {
+                return Ok(Some(self.inverse_answer(&g, c, value, var.clone())));
+            }
+            // `asin(y) + k·2π`: to verdier av heltallet gir to x med samme funksjonsverdi.
+            let turned = |turn: i64, g: &Expr| {
+                let letters = g.free_symbols().into_iter();
+                let at: Vec<(String, Expr)> = letters
+                    .filter(|s| s != value && !mentioned.contains(s))
+                    .map(|s| (s, Expr::int(turn)))
+                    .collect();
+                substitute(g, &at)
+            };
+            let turns: Vec<(Expr, Option<Expr>)> = parts
+                .iter()
+                .flat_map(|(g, c)| [0, 1].map(|turn| (turned(turn, g), c.clone())))
+                .collect();
+            return match domain.is_none() && self.two_with_one_value(&turns, value) {
+                true => Err(not_one_to_one(name)),
+                false => Err(unknown(name)),
             };
         }
         let (inverse, condition) = match parts.as_slice() {
@@ -347,7 +366,7 @@ impl Evaluator<'_> {
         let holds = |c: &Option<Expr>, at: &[(String, Expr)]| {
             c.as_ref().is_none_or(|c| cas::decide(&substitute(c, at)) == Some(true))
         };
-        for y in [1, 2, 3, 5, 10, -1, -2] {
+        for y in [0, 1, 2, 3, 5, 10, -1, -2] {
             let at = [(value.to_owned(), Expr::int(y))];
             let valid: Vec<Expr> = parts
                 .iter()

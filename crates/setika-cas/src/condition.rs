@@ -306,6 +306,64 @@ pub(crate) fn tidy(list: Vec<Constraint>) -> Vec<Constraint> {
     unique
 }
 
+/// Som [`tidy`], og betingelser på ett symbol alene skrives som intervallet de gir: `y ≥ -1` og
+/// `y² + 2y + 1 ≥ 0` er `y ≥ -1`, og `y/(1000 - y) > 0` er `0 < y < 1000`. Er mengden ikke ett
+/// intervall med eksakte ender, står betingelsene som de er. `None` når ingen tall oppfyller dem.
+pub(crate) fn settle(list: Vec<Constraint>) -> Option<Vec<Constraint>> {
+    let list = tidy(list);
+    match interval(&list) {
+        Some(settled) => settled,
+        None => Some(list),
+    }
+}
+
+/// `Some(None)` er en tom mengde, og `None` at betingelsene skal stå som de er.
+fn interval(list: &[Constraint]) -> Option<Option<Vec<Constraint>>> {
+    let symbols: std::collections::BTreeSet<String> =
+        list.iter().flat_map(|c| c.argument().symbols()).collect();
+    let (Some(name), 1) = (symbols.first(), symbols.len()) else { return None };
+    let relations = list.iter().map(relation).collect::<Result<Vec<_>>>().ok()?;
+    let plain =
+        |e: &Expr| matches!(e, Expr::Relation { lhs, .. } if matches!(&**lhs, Expr::Symbol(_)));
+    if relations.iter().all(plain) {
+        return None;
+    }
+    let whole = relations.into_iter().reduce(|a, b| Expr::binary(BinaryOp::And, a, b))?;
+    // Søket avgjør bare hvordan betingelsene skrives: er det tilnærmet, brukes det ikke, og
+    // svaret merkes ikke av det.
+    let (caveat, rounded) = (crate::budget::peek_caveat(), crate::budget::take_approximated());
+    crate::budget::set_caveat(crate::budget::Caveat::default());
+    let found = crate::inequality::solve_inequality(&whole, name);
+    let exact = crate::budget::peek_caveat() == crate::budget::Caveat::default()
+        && crate::budget::peek_approximated() == crate::budget::Approximation::Exact;
+    crate::budget::set_caveat(caveat);
+    crate::budget::set_approximated(rounded);
+    let interval = match found.as_deref() {
+        _ if !exact => return None,
+        Ok([]) => return Some(None),
+        Ok([crate::Solution::Interval { interval, .. }]) => interval,
+        _ => return None,
+    };
+    let Expr::Interval { start, end, start_closed, end_closed } = interval else { return None };
+    let symbol = node::sym(name);
+    let mut out = Vec::new();
+    for (end, closed, lower) in [(start, start_closed, true), (end, end_closed, false)] {
+        let bound = convert::from_expr(end).ok()?;
+        if bound.any(&|n| *n == Node::Const(node::Cn::Inf)) {
+            continue;
+        }
+        let room = match lower {
+            true => node::sub(symbol.clone(), bound),
+            false => node::sub(bound, symbol.clone()),
+        };
+        out.push(match closed {
+            true => Constraint::NonNegative(room),
+            false => Constraint::Positive(room),
+        });
+    }
+    Some(Some(out))
+}
+
 // Presentasjon.
 
 /// Betingelsen som en lesbar ulikhet: `a ≠ f`, `r > -100`, `a ≤ 0`.
@@ -318,6 +376,37 @@ pub(crate) fn relation(c: &Constraint) -> Result<Expr> {
     let g = c.argument();
     let (lhs, op, rhs) = sides(g, op)?;
     Ok(Expr::relation(op, convert::to_expr(&lhs)?, convert::to_expr(&rhs)?))
+}
+
+/// Betingelsene som ulikheter. En nedre og en øvre grense på samme symbol er ett intervall:
+/// `0 < y < 1000`.
+pub(crate) fn relations(list: &[Constraint]) -> Result<Vec<Expr>> {
+    let mut out = list.iter().map(relation).collect::<Result<Vec<_>>>()?;
+    let bound = |e: &Expr, lower: bool| match e {
+        Expr::Relation { op, lhs, .. } => match (&**lhs, op) {
+            (Expr::Symbol(s), RelOp::Gt | RelOp::Ge) if lower => Some(s.clone()),
+            (Expr::Symbol(s), RelOp::Lt | RelOp::Le) if !lower => Some(s.clone()),
+            _ => None,
+        },
+        _ => None,
+    };
+    let names: Vec<String> = out.iter().filter_map(|e| bound(e, true)).collect();
+    for name in names {
+        let at = |lower: bool| {
+            let mut found =
+                out.iter().enumerate().filter(|(_, e)| bound(e, lower).as_deref() == Some(&name));
+            found.next().map(|(i, _)| i).filter(|_| found.next().is_none())
+        };
+        let (Some(low), Some(high)) = (at(true), at(false)) else { continue };
+        let both = Expr::binary(BinaryOp::And, out[low].clone(), out[high].clone());
+        if let Ok(ends) = setika_expr::domain::bounds(&both, &name)
+            && let Some(joined) = ends.to_expr(&name)
+        {
+            out[low.min(high)] = joined;
+            out.remove(low.max(high));
+        }
+    }
+    Ok(out)
 }
 
 fn sides(g: &Node, op: RelOp) -> Result<(Node, RelOp, Node)> {

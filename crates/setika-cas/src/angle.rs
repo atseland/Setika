@@ -55,6 +55,11 @@ pub(crate) fn mark_periodic(solutions: &mut [Solution], question: &Expr, vars: &
     }
 }
 
+/// Sier betingelsen at en parameter er et heltall (`k ∈ ℤ`)?
+pub fn is_integer_mark(e: &Expr) -> bool {
+    matches!(e, Expr::Call { name, .. } if name == INTEGER)
+}
+
 /// Er betingelsen et merke og ikke en ulikhet?
 pub(crate) fn is_marker(e: &Expr) -> bool {
     matches!(e, Expr::Call { name, .. } if name == INTEGER || name == DEGREES)

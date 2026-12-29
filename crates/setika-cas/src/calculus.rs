@@ -276,10 +276,8 @@ pub(crate) fn parameter_cases_at_infinity(
                 return Ok(None);
             }
         }
-        let parts = crate::condition::tidy(reduced)
-            .iter()
-            .map(crate::condition::relation)
-            .collect::<Result<Vec<_>>>()?;
+        let Some(settled) = crate::condition::settle(reduced) else { return Ok(None) };
+        let parts = crate::condition::relations(&settled)?;
         Ok(Some(parts.into_iter().reduce(|a, b| Expr::binary(setika_expr::BinaryOp::And, a, b))))
     };
     let nonzero: Vec<Constraint> =

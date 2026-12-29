@@ -157,6 +157,8 @@ fn the_domain_is_never_dropped_silently() {
         (&[F, "Grense(f(x); x, 0, +)"], "0"),
         (&[F, "Grense(f(x); x, 1, +)"], "ERR cas.limitSideOutsideDomain"),
         (&[F, "Grense(f(x); x, 0, -)"], "ERR cas.limitSideOutsideDomain"),
+        // Siden er `+` eller `-`, også for en delt forskrift.
+        (&["g(x) := x^2, x < 1; x + 3, x >= 1", "Grense(g; x, 1, 1)"], "ERR cas.limitSide"),
         (&["f(x) := x^2, 0 <= x < 1", "Grense(f(x); x, 1, -)"], "1"),
         (&["f(x) := x^2, 0 <= x < 1", "Grense(f(x); x, 1)"], "1"),
         (&[F, "Grense(f(x); x, a)"], "ERR fn.domainNotCarried"),
