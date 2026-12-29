@@ -43,6 +43,15 @@ fn a_long_sum_of_fractions_has_no_common_denominator() {
     assert!((got - expected).abs() < 1e-9, "{got} mot {expected}");
 }
 
+/// En lang nevner som er 0, oppdages selv om leddene ikke trekkes sammen av seg selv.
+#[test]
+fn a_long_denominator_that_is_zero_is_undefined() {
+    let powers = [1, 10, 45, 120, 210, 252, 210, 120, 45, 10, 1];
+    let expanded: Vec<_> = powers.iter().enumerate().map(|(n, c)| format!("{c}*π^{n}")).collect();
+    let source = format!("1/((1 + π)^10 - ({}))", expanded.join(" + "));
+    assert!(simplify(&parse(&source).unwrap()).is_err());
+}
+
 /// Korte summer går opp i hverandre og ganges ut som før.
 #[test]
 fn short_sums_are_still_multiplied_out() {

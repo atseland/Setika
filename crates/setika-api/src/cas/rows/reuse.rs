@@ -20,9 +20,12 @@ pub(super) struct Trace {
     /// Svaret er en vinkel i Grader overalt og vises med gradtegn (E146); `$n` og navnet raden
     /// definerer, er da også vinkler.
     pub(super) angle: bool,
-    /// Raden viser svaret med desimaltall (numerisk modus eller byttet til desimalform). `$n` til
-    /// raden viser da også desimaltall (T5).
-    pub(super) shows_decimal: bool,
+    /// Raden viser svaret med desimaltall fordi den er satt til det (numerisk modus eller byttet
+    /// til desimalform), ikke fordi svaret er langt (D81). `$n` til raden viser da også desimaltall
+    /// (T5).
+    pub(super) set_to_decimal: bool,
+    /// Eleven har bedt om det eksakte svaret, også når det er langt. Gjelder `$n` alene også.
+    pub(super) long_exact: bool,
     pub(super) saved: Row,
     /// Det `$n` til raden gir.
     pub(super) result: Option<Expr>,
@@ -70,7 +73,8 @@ impl Trace {
         Trace {
             approximate: false,
             angle: false,
-            shows_decimal: false,
+            set_to_decimal: false,
+            long_exact: false,
             saved: saved.clone(),
             result: None,
             points: None,

@@ -537,34 +537,17 @@ impl Session {
         if row == 0 || row > rows.len() {
             return input_failure(msg!("cas.unknownRowUnnamed"), "");
         }
-        let dtos = self.cas_rows();
-        let shown = &dtos[row - 1];
+        let shown = self.cas_rows().swap_remove(row - 1);
         let saved = &mut rows[row - 1];
         let text = saved.input.clone();
-        if shown.long {
-            // Et langt svar står som desimaltall uten at raden er byttet (D81).
-            saved.flipped = self.decimal_unless_flipped(&text, &dtos) == shown.showing_decimal;
-            saved.long_exact = shown.showing_decimal;
-        } else {
-            saved.flipped = !saved.flipped;
-        }
+        // Et langt svar står som desimaltall uten at raden er byttet, så formen settes mot det som
+        // vises. Ber eleven om det eksakte, gjelder det også når svaret blir langt siden (D81).
+        saved.flipped = shown.decimal_by_default == shown.showing_decimal;
+        saved.long_exact = shown.showing_decimal;
         match self.change_rows(rows, |_, _| Ok(())) {
             Ok(()) => self.row_result(row),
             Err(e) => input_failure(geo_error(&e, None), &text),
         }
-    }
-
-    /// Står svaret i en rad med teksten `input` som desimaltall når raden ikke er byttet og svaret
-    /// ikke er langt?
-    fn decimal_unless_flipped(&self, input: &str, dtos: &[CasRowDto]) -> bool {
-        let (marked, refs) = crate::cas::rows::placeholders(input);
-        let shown_in = |n: usize| {
-            n.checked_sub(1)
-                .and_then(|i| dtos.get(i))
-                .map(|d| d.mode == CasMode::Numeric || d.showing_decimal)
-        };
-        let form = self.frame.settings.answer_form;
-        crate::cas::rows::compute::decimal_form(&marked, &refs, form, shown_in)
     }
 
     /// Knappen til høyre i rad `row` (fra 1): gå til neste form svaret kan stå i, rundt
@@ -594,7 +577,7 @@ impl Session {
                 // Raden regnes ut på nytt og skal vise det eksakte svaret: byttet (`flipped`)
                 // settes mot formen raden ellers ville fått (dokumentets svarform, `$n`). Også et
                 // langt svar skal stå eksakt.
-                let flipped = self.decimal_unless_flipped(&saved.input, &dtos);
+                let flipped = dtos[row - 1].decimal_by_default;
                 let mode = saved.kept_from.filter(|_| !numeric).unwrap_or(CasMode::Exact);
                 (mode, Form { flipped, long_exact: true, kept_from: None })
             }

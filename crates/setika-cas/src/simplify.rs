@@ -86,24 +86,33 @@ fn long_fraction_sum(node: &Node) -> Result<Option<Node>> {
     if many(&sum) { Ok(Some(sum)) } else { outer(&sum).map(Some) }
 }
 
+/// Har uttrykket en nevner der leddene nuller ut hverandre? Den kan være 0 og må regnes ut.
+fn uncertain_divisor(node: &Node) -> bool {
+    node.any(&|x| {
+        matches!(x, Node::Pow(b, x) if x.as_num().is_some_and(Signed::is_negative)
+            && crate::numeric::cancels(b))
+    })
+}
+
 fn outer(node: &Node) -> Result<Node> {
     let number = !node.has_symbols();
+    let denominator = has_denominator(node);
+    let keeps = || number && !(denominator && uncertain_divisor(node));
     if number {
-        if long_product(node) {
+        if long_product(node) && keeps() {
             return Ok(node.clone());
         }
         if let Some(sum) = long_fraction_sum(node)? {
             return Ok(sum);
         }
     }
-    let denominator = has_denominator(node);
     let sum = matches!(node, Node::Add(_)) || number && node.any(&|x| matches!(x, Node::Add(_)));
     if !denominator && !sum {
         return Ok(node.clone());
     }
     match rational(node) {
         // For store uttrykk beholdes slik de er.
-        Err(CasError::TooLarge) if number || !denominator => Ok(node.clone()),
+        Err(CasError::TooLarge) if !denominator || keeps() => Ok(node.clone()),
         other => other,
     }
 }

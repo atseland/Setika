@@ -1439,18 +1439,24 @@ pub(super) fn pass(
         // Motoren har regnet eksakt; svarformen avgjør bare hvilke linjer som vises.
         let alternate = outcome.decimal.is_some() && conic.is_none();
         let (marked, refs) = placeholders(&saved.input);
-        let shown_in = |n: usize| {
-            n.checked_sub(1).and_then(|i| traces.get(i)).map(|t: &Arc<Trace>| t.shows_decimal)
-        };
         // `$n` alene viser svaret i samme form som rad n viser det, begge veier (T5). `$n` i et
-        // uttrykk til en rad som viser desimaltall, viser også desimaltall. Bare visningen;
+        // uttrykk til en rad som er satt til desimaltall, viser også desimaltall. Bare visningen;
         // `result` er fortsatt det eksakte svaret.
-        // Et langt svar står som desimaltall til eleven ber om det eksakte (D81).
-        let decimal_form = decimal_form(&marked, &refs, form, shown_in);
-        let follows = placeholder(marked.trim()).and_then(shown_in).is_some();
+        let above = |n: usize| n.checked_sub(1).and_then(|i| traces.get(i)).map(Arc::as_ref);
+        let source = placeholder(marked.trim()).and_then(above);
+        let decimal_by_default = match source {
+            Some(source) => source.set_to_decimal,
+            None => {
+                form == AnswerForm::Decimal
+                    || refs.iter().filter_map(|&n| above(n)).any(|t| t.set_to_decimal)
+            }
+        };
+        // Et langt svar står som desimaltall til eleven ber om det eksakte (D81). Lengden telles i
+        // hver rad for seg, så en rad som bygger på et langt svar, ikke bytter form av det.
         let long = alternate && outcome.long;
-        let by_length = long && !follows && !saved.long_exact;
-        let showing_decimal = alternate && (decimal_form != saved.flipped || by_length);
+        let long_exact = saved.long_exact || source.is_some_and(|t| t.long_exact);
+        let set_to_decimal = alternate && decimal_by_default != saved.flipped;
+        let showing_decimal = set_to_decimal || long && !long_exact;
         // En figurrad med eksakt form som viser desimaltall, viser dem som valgt (#94). Bare for
         // begrunnelsen på knappen; `$n` følger formen som før.
         let shown_as_decimal = showing_decimal || (is_figure && outcome.exact_behind);
@@ -1522,7 +1528,8 @@ pub(super) fn pass(
         let trace = Trace {
             approximate,
             angle,
-            shows_decimal: saved.mode == CasMode::Numeric || showing_decimal || points_as_decimals,
+            set_to_decimal: saved.mode == CasMode::Numeric || set_to_decimal || points_as_decimals,
+            long_exact,
             saved: saved.clone(),
             result,
             points,
@@ -1614,6 +1621,7 @@ pub(super) fn pass(
             alternate,
             showing_decimal: shown_as_decimal,
             long,
+            decimal_by_default,
             form: None,
             boolean: outcome.boolean,
             status: outcome.status,
@@ -1667,22 +1675,6 @@ pub(super) fn pass(
     })
 }
 
-/// Står svaret i en rad med teksten `marked` (`$n` byttet ut, `placeholders`) og henvisningene
-/// `refs` som desimaltall når raden ikke er byttet (`flipped`) og svaret ikke er langt? `$n` alene viser svaret i samme
-/// form som rad n (T5); `$n` i et uttrykk til en rad som viser desimaltall, viser også
-/// desimaltall. `shown_in(n)`: viser rad n desimaltall?
-pub(crate) fn decimal_form(
-    marked: &str,
-    refs: &[usize],
-    form: AnswerForm,
-    shown_in: impl Fn(usize) -> Option<bool>,
-) -> bool {
-    match placeholder(marked.trim()).and_then(&shown_in) {
-        Some(source) => source,
-        None => form == AnswerForm::Decimal || refs.iter().any(|&n| shown_in(n) == Some(true)),
-    }
-}
-
 /// Raden for deloppgavemerket `letter` på rad `row`; `first` er raden bokstaven først står i
 /// loggen. Står den alt over, får raden en melding (P3), men den er ingen feilrad.
 fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto {
@@ -1701,6 +1693,7 @@ fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto 
         alternate: false,
         showing_decimal: false,
         long: false,
+        decimal_by_default: false,
         form: None,
         status: CasStatus::Ok,
         error: None,

@@ -72,6 +72,8 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   const object = rowObjectMemo(slot);
   // Et lagret, uendret deloppgavemerke (`b)`) vises som overskrift uten svar (P3).
   const subtask = () => (changed(row) ? undefined : slot().subtask);
+  // Et langt eksakt svar eleven har bedt om, står på én linje som ruller (D81).
+  const oneLine = () => !!slot().long && !slot().showingDecimal;
   // Merket må stå i navnet: MathLive sender bare navnet videre til tekstfeltet som får fokus,
   // ikke beskrivelsen (E72).
   const name = () => {
@@ -362,16 +364,10 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                     <Show
                       when={linearCas()}
                       fallback={
-                        <ResultLines
-                          lines={rowLines(slot())}
-                          // Et langt eksakt svar eleven har bedt om, står på én linje som ruller (D81).
-                          wrap={!slot().long || slot().showingDecimal}
-                          bare
-                          pick
-                        />
+                        <ResultLines lines={rowLines(slot())} wrap={!oneLine()} bare pick />
                       }
                     >
-                      <span class="kode" style={{ "white-space": "pre-wrap" }}>
+                      <span class="kode" style={{ "white-space": oneLine() ? "pre" : "pre-wrap" }}>
                         <ResultLines lines={rowLines(slot())} bare pick linear />
                       </span>
                     </Show>

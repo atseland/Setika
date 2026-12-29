@@ -783,6 +783,29 @@ describe("CAS og kalkulator i nettleseren", () => {
     });
     assert.deepEqual(box, { parts: 0, scrolls: true, focusable: true, buttonInside: true });
 
+    // Også som tekst, med «Lineær matematikk».
+    const linear = async () => {
+      await t.press(t.page.getByRole("button", { name: "Visning", exact: true }));
+      await t.press(t.page.getByRole("switch", { name: "Lineær matematikk" }));
+      await t.page.keyboard.press("Escape");
+    };
+    await linear();
+    try {
+      const text = line(1).locator("output .kode");
+      await text.waitFor();
+      const { heights, scrolls } = await text.evaluate((code) => ({
+        // Det eksakte svaret og ≈-linja under.
+        heights: [...code.querySelectorAll(".result-line")].map((l) => Math.round(l.offsetHeight)),
+        scrolls: code.closest("output").scrollWidth > code.closest("output").clientWidth + 100,
+      }));
+      assert.equal(heights.length, 2);
+      assert.ok(Math.abs(heights[0] - heights[1]) <= 2, `høyder: ${heights}`);
+      assert.ok(scrolls);
+    } finally {
+      await linear();
+    }
+    await line(1).locator("output math").first().waitFor();
+
     // Ti ledd brytes over flere linjer, med luft mellom blekket på linjene og før ≈-linja.
     const gaps = await line(2).evaluate((row) => {
       const lines = [];

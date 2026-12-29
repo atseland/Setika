@@ -106,9 +106,18 @@ pub(crate) fn lost_period(node: &Node) -> bool {
     })
 }
 
-/// Er tallet nærmere 0 enn det minste flyttallet (`e^(-1000)`), uten at ledd nuller ut hverandre?
+/// Er tallet nærmere 0 enn det minste flyttallet (`e^(-1000)`)? En sum eller en funksjon som blir 0
+/// (`ln(1 + 10^-20)`), har mistet sifrene i stedet.
 pub(crate) fn underflows(node: &Node) -> bool {
-    raw_value(node) == Some(0.0) && !lost_period(node) && cancellation(node) >= 1e-3
+    let zero = |n: &Node| raw_value(n) == Some(0.0);
+    zero(node)
+        && !lost_period(node)
+        && !node.any(&|n| matches!(n, Node::Add(_) | Node::Func(..)) && zero(n))
+}
+
+/// Nuller leddene i en sum i uttrykket nesten ut hverandre, så summen kan være 0?
+pub(crate) fn cancels(node: &Node) -> bool {
+    cancellation(node) < 1e-3
 }
 
 pub(crate) fn reliable(node: &Node) -> Value {

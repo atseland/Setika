@@ -472,6 +472,10 @@ pub struct CasRowDto {
     /// (D81). Da står det på én linje som ruller.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub long: bool,
+    /// Står svaret som desimaltall når eleven ikke har byttet form og svaret ikke er langt? Valget
+    /// på raden er relativt til denne (`Session::cas_flip`).
+    #[serde(skip)]
+    pub decimal_by_default: bool,
     /// Knappen til høyre i raden (D337): formen svaret står i nå og hva neste klikk gir
     /// (`cas_cycle`). `None` for rader uten svar (feil, deloppgavemerker, tomme).
     #[serde(default, skip_serializing_if = "Option::is_none")]

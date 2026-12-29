@@ -367,12 +367,59 @@ fn the_chosen_form_stands_when_the_length_changes() {
         assert!(decimal(&s), "n = {n}");
         assert_eq!(s.cas_rows()[1].long, long, "n = {n}");
     }
-    // Uten valg følger formen lengden.
     s.cas_flip(2);
+    for n in [4, 20, 4] {
+        row(&mut s, 1, &format!("n = {n}"));
+        assert!(!decimal(&s), "n = {n}");
+    }
+    // Uten valg følger formen lengden.
+    row(&mut s, 3, "Trapesmetoden(cos(x); 0, 2, n)");
     for (n, long) in [(4, false), (20, true), (4, false)] {
         row(&mut s, 1, &format!("n = {n}"));
-        assert_eq!(decimal(&s), long, "n = {n}");
+        assert_eq!(s.cas_rows()[2].showing_decimal, long, "n = {n}");
     }
+}
+
+/// D81: ber eleven om det eksakte mens svaret er kort og dokumentet viser desimaltall, står det
+/// eksakt også når svaret blir langt.
+#[test]
+fn the_exact_form_chosen_for_a_short_answer_stands() {
+    let mut s = session(AnswerForm::Decimal);
+    row(&mut s, 1, "n = 4");
+    row(&mut s, 2, "Trapesmetoden(sin(x); 0, 2, n)");
+    s.cas_flip(2);
+    for n in [4, 20, 4] {
+        row(&mut s, 1, &format!("n = {n}"));
+        assert!(!s.cas_rows()[1].showing_decimal, "n = {n}");
+    }
+}
+
+/// D81: lengden på et svar bytter bare formen i raden selv, ikke i radene som viser til den.
+#[test]
+fn a_long_answer_does_not_change_the_rows_that_refer_to_it() {
+    let mut s = session(AnswerForm::Exact);
+    row(&mut s, 1, "n = 4");
+    row(&mut s, 2, "Trapesmetoden(sin(x); 0, 2, n)");
+    row(&mut s, 3, "$2 - $2 + sqrt(2)");
+    row(&mut s, 4, "$2 - $2 + sqrt(3)");
+    row(&mut s, 5, "$2");
+    s.cas_flip(4);
+    for n in [4, 20, 4] {
+        row(&mut s, 1, &format!("n = {n}"));
+        let rows = s.cas_rows();
+        assert_eq!(rows[2].result[0].value.text, "sqrt(2)", "n = {n}");
+        assert_eq!(rows[3].result[0].value.text, "1.732", "n = {n}");
+        assert_eq!(rows[4].showing_decimal, rows[1].showing_decimal, "n = {n}");
+    }
+    // `$2` alene følger rad 2, også når det lange svaret står eksakt, og kan byttes for seg.
+    row(&mut s, 1, "n = 20");
+    s.cas_flip(2);
+    let decimal = |s: &Session, n: usize| s.cas_rows()[n - 1].showing_decimal;
+    assert!(!decimal(&s, 2) && !decimal(&s, 5));
+    s.cas_flip(5);
+    assert!(!decimal(&s, 2) && decimal(&s, 5));
+    s.cas_flip(5);
+    assert!(!decimal(&s, 5));
 }
 
 /// D81: valget om å se det lange svaret eksakt følger fila.
