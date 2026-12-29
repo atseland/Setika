@@ -81,7 +81,7 @@
   "common.cancel": "Cancel",
   "common.close": "Close",
   "common.retry": "Try again",
-  "stopped.text": "Something went wrong, and Setika no longer responds. Reload to continue. Your work will be there afterwards, but what you typed last may be missing.",
+  "stopped.text": "Something went wrong, and Setika no longer responds. Reload to continue. Your work will be there afterwards, but what you typed last, and rows you have not calculated with Enter, may be missing.",
   "stopped.reload": "Reload",
   "stopped.notCopied": "The browser could not keep the document, so it is being downloaded as a file. Make sure you have the file before you reload.",
   "part.failed": "Setika could not show this part. The rest of the app works as before.",

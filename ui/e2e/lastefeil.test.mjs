@@ -74,8 +74,11 @@ describe("en del som ikke lar seg laste", () => {
     const panel = t.page.locator("#panel-cas");
     await panel.getByRole("alert").filter({ hasText: "Mattefeltet ble ikke lastet." }).waitFor();
     await unblock(file);
-    await button("Prøv igjen", panel).click();
+    await button("Prøv igjen", panel).focus();
+    await t.page.keyboard.press("Enter");
     await panel.locator(".inntasting math-field").waitFor();
+    // Knappen er borte, og fokus er i feltet som kom.
+    await t.page.waitForFunction(() => document.activeElement?.matches(".inntasting math-field"));
     await t.casEnter(1, "2+3");
     await t.casLine(1).getByText("5").first().waitFor();
   });

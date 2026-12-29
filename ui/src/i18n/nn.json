@@ -81,7 +81,7 @@
   "common.cancel": "Avbryt",
   "common.close": "Lukk",
   "common.retry": "Prøv igjen",
-  "stopped.text": "Noko gjekk gale, og Setika svarer ikkje lenger. Last inn på nytt for å halde fram. Det du har gjort, er der etterpå, men det du skreiv sist, kan mangle.",
+  "stopped.text": "Noko gjekk gale, og Setika svarer ikkje lenger. Last inn på nytt for å halde fram. Det du har gjort, er der etterpå, men det du skreiv sist, og rader du ikkje har rekna ut med Enter, kan mangle.",
   "stopped.reload": "Last inn på nytt",
   "stopped.notCopied": "Nettlesaren fekk ikkje teke vare på dokumentet, så det blir lasta ned som fil. Sjå at du har fila før du lastar inn på nytt.",
   "part.failed": "Setika fekk ikkje vist denne delen. Resten av appen verkar som før.",

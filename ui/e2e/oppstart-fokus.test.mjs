@@ -177,8 +177,12 @@ describe("fokus ved oppstart", () => {
     if (WEB) return;
 
     await canvas.focus();
-    // Utkastet i feltet gjør ikke dokumentet ulagret, så det åpnes uten spørsmål.
+    // Sifferet i feltet er ikke regnet ut, så appen spør før dokumentet byttes (D396).
     await t.page.keyboard.press("Control+o");
+    await t.page
+      .getByRole("dialog", { name: "Ikke alt er regnet ut", exact: true })
+      .getByRole("button", { name: "Fortsett likevel", exact: true })
+      .click();
     await t.until(async () => (await t.casRows()).length === 1, "åpningen");
     await focused();
   });
