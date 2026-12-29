@@ -46,9 +46,9 @@ fn definitions_in_the_document_decide_the_condition_in_cas_but_not_in_the_calcul
         let reply = rpc(&mut host, "cas_eval", json!({ "row": 3, "text": text, "mode": "exact" }));
         assert_eq!(reply["row"]["output"]["text"], expected, "{text} i CAS");
     }
-    // Kalkulatoren ser ikke figuren: `a` er et navn uten verdi, så vilkåret kan ikke avgjøres.
+    // Kalkulatoren ser ikke figuren: `a` er et navn uten verdi, så begge grenene står i svaret.
     let reply = calculate(&mut host, "If(a > 0, a, -a)");
-    assert_eq!(reply["code"], "cas.ifUndecided", "{reply}");
+    assert_eq!(reply["answer"]["exact"]["text"], "a, a > 0; -a, a <= 0", "{reply}");
     let reply = calculate(&mut host, "f(a)");
     assert_eq!(reply["code"], "calc.documentName", "{reply}");
 }
@@ -56,7 +56,7 @@ fn definitions_in_the_document_decide_the_condition_in_cas_but_not_in_the_calcul
 #[test]
 fn an_undecided_condition_gives_a_message_that_says_why() {
     let mut host = Host::new(None);
-    for text in ["If(x > 0, x, -x)", "Hvis(x > 0, x, -x)", "Deriver(If(x > 0, x, -x))"] {
+    for text in ["If(sin(x) > 0, x, -x)", "Hvis(x > y, x, -x)", "Deriver(If(sin(x) > 0, x, -x))"] {
         let reply = calculate(&mut host, text);
         assert_eq!(reply["code"], "cas.ifUndecided", "{text}: {reply}");
         assert_eq!(row(&mut host, text)["error"]["code"], "cas.ifUndecided", "{text} i CAS");

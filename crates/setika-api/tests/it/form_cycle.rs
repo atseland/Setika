@@ -217,13 +217,14 @@ fn an_answer_with_only_a_decimal_form_is_approximate() {
     assert!(!at(&d, 1).form.expect("knapp").approximate);
 }
 
-/// F3: en følgedefinisjon står uregnet selv om raden er lagret eksakt. Knappen viser ✓, grå.
+/// F3: en følgedefinisjon, og en funksjon med et vilkår som ikke kan løses, står uregnet selv om
+/// raden er lagret eksakt. Knappen viser ✓, grå.
 #[test]
 fn a_definition_the_engine_keeps_shows_keep_and_is_grey() {
     let mut s = session(AnswerForm::Exact);
     s.cas_eval(1, "u(1) := 4", CasMode::Exact);
     s.cas_eval(2, "u(n) := u(n - 1) + 3", CasMode::Exact);
-    s.cas_eval(3, "h(x) := Hvis(x < 0, -x, x^2)", CasMode::Exact);
+    s.cas_eval(3, "h(x) := Hvis(sin(x) < 0, -x, x^2)", CasMode::Exact);
     s.cas_eval(4, "u(5)", CasMode::Exact);
     for n in 1..=3 {
         assert_eq!(form(&s, n), (Keep, None), "rad {n}");

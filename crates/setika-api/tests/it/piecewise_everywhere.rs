@@ -241,3 +241,98 @@ fn seams_are_decided_in_every_scale() {
         ],
     );
 }
+
+/// `f` kalt med et uttrykk er delt på samme måte: vilkårene løses for variabelen.
+#[test]
+fn a_piecewise_function_of_an_expression_is_piecewise() {
+    let two = "f(x) := x^2, 0 <= x <= 2; 6 - x, 2 < x <= 5";
+    check(
+        ten_digits,
+        &[
+            (&[F, "f(x - 1)"], "x + 1, x < 2; (x - 1)^2, x >= 2"),
+            (&[F, "g(x) := f(-x)"], "g(x) := x^2, x <= -1; 2 - x, x > -1"),
+            (&[F, "Løs(f(x - 1) = 4)"], "x = 3"),
+            (&[F, "g(x) := f(2x)", "g'(x)"], "g'(x) := 2, x < 1/2; 8*x, x > 1/2"),
+            (
+                &[F, "g(x) := f(1/x)"],
+                "g(x) := (2*x + 1)/x, x < 0; 1/x^2, 0 < x <= 1; (2*x + 1)/x, x > 1",
+            ),
+            (
+                &[two, "g(x) := f(x^2)"],
+                "g(x) := 6 - x^2, -sqrt(5) <= x < -sqrt(2); x^4, -sqrt(2) <= x <= sqrt(2); \
+                 6 - x^2, sqrt(2) < x <= sqrt(5)",
+            ),
+            (&[two, "Toppunkt(f(x - 1))"], "{(3, 4)}"),
+            (&[F, "Bytt(f(x); x = 4)"], "16"),
+            (&[F, "Bytt(f(x); x = t - 1)"], "t + 1, t < 2; (t - 1)^2, t >= 2"),
+            (&[two, "Bytt(f(x); x = 7)"], "ERR cas.undefinedAt"),
+            // Uttrykket treffer aldri mengden, eller vilkårene gir ikke et endelig antall stykker.
+            (&[two, "f(x^2 + 100)"], "ERR fn.domainNotCarried"),
+            (&[F, "f(sin(x))"], "ERR fn.piecewiseUnsupported"),
+            (&[F, "f(x - a)"], "ERR fn.piecewiseUnsupported"),
+        ],
+    );
+}
+
+#[test]
+fn a_piecewise_function_has_the_asymptotes_of_its_pieces() {
+    check(
+        ten_digits,
+        &[
+            (&["f(x) := 1/(x - 2), x ≠ 2", "Asymptote(f)"], "{x = 2, y = 0}"),
+            (&["f(x) := 1/(x - 2), x < 1; x + 1/x, x >= 1", "Asymptote(f)"], "y = 0 ∨ y = x"),
+            (&["f(x) := 1/(x - 2), x < 2; 3, x >= 2", "Asymptote(f)"], "{x = 2, y = 0, y = 3}"),
+            (&["f(x) := x^2, x < 1; x^3, x >= 1", "Asymptote(f)"], "{}"),
+            (&["f(x) := 1/(x - 2), x ≠ 2", "f'(x)"], "f'(x) = -1/(x - 2)^2, x != 2"),
+        ],
+    );
+}
+
+/// `Hvis` er en delt funksjon også uten navn, inne i et uttrykk og i en kommando.
+#[test]
+fn if_without_a_name_is_piecewise() {
+    let h = "Hvis(x < 1, x^2 - 1, x - 3)";
+    for command in [
+        "Nullpunkt(@)",
+        "Løs(@ = 0)",
+        "Løs(@ > 0)",
+        "Integral(@; x, 0, 4)",
+        "Min(@)",
+        "Asymptote(@)",
+        "Tangent(2, @)",
+        "Skjæring(@, 1)",
+        "SkjæringYAkse(@)",
+        "Bytt(@; x = 4)",
+        "Faktoriser(@)",
+    ] {
+        let ask = |inside: &str| command.replace('@', inside);
+        let named = if command == "Nullpunkt(@)" {
+            "x = -1 ∨ x = 3".to_owned()
+        } else {
+            last(&mut ten_digits(), &[&format!("f(x) := {h}"), &ask("f(x)")])
+        };
+        assert!(!named.starts_with("ERR"), "{command}: {named}");
+        assert_eq!(last(&mut ten_digits(), &[&ask(h)]), named, "{command}");
+    }
+    check(
+        ten_digits,
+        &[
+            (&[h], "f(x) := x^2 - 1, x < 1; x - 3, x >= 1"),
+            (&["g(x) := 2*Hvis(x < 0, x, x^2) + x", "Skjæring(g, 3)"], "A = (1, 3)"),
+            (&["g(x) := abs(Hvis(x < 0, x, x^2))", "Løs(g(x) = 2)"], "x = -2 ∨ x = sqrt(2)"),
+            (
+                &["Hvis(x < 0, Hvis(x < -1, 1, 2), 3) + 1"],
+                "f(x) := 2, x < -1; 3, -1 <= x < 0; 4, x >= 0",
+            ),
+            (
+                &[F, "Hvis(x < 3, f(x), 3) + 1"],
+                "g(x) := x + 3, x < 1; x^2 + 1, 1 <= x < 3; 4, x >= 3",
+            ),
+            (&["a := 2", "g(x) := Hvis(x < a, x, 3)"], "g(x) := x, x < 2; 3, x >= 2"),
+            (
+                &["g(x) := Hvis(x < 0 ∧ x > -2, x, 3)"],
+                "g(x) := x, -2 < x < 0; 3, x <= -2; 3, x >= 0",
+            ),
+        ],
+    );
+}

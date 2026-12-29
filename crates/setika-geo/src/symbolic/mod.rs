@@ -360,7 +360,8 @@ fn single_variable(found: &[Expr]) -> Result<String, Message> {
 
 /// Bitene i en definisjon med mengdene `found` til funksjonene som er kalt i den, lagt til
 /// betingelsen i hver bit: `g(x) := f(x - 1)` med `f` på `0 <= x <= 1` får `1 <= x <= 2` (#150).
-/// Mengden kastes aldri stille; kan den ikke skrives som et intervall i parameteren, er det
+/// `h(x) := f(x^2)` med `f` på `1 <= x <= 4` får én bit for hvert av de to intervallene. Mengden
+/// kastes aldri stille; kan den ikke skrives som intervaller i parameteren, er det
 /// `fn.domainNotCarried`.
 fn carried(
     pieces: Vec<Piece>,
@@ -386,23 +387,24 @@ fn carried(
         };
     };
     let [param] = params else { return Err(msg!("fn.domainNotCarried")) };
-    pieces
-        .into_iter()
-        .map(|p| {
-            // `Invers(f)` har betingelsen sin både i svaret og i restriksjonene (for `Løs` rundt).
-            let extra: Vec<&Expr> =
-                found.iter().filter(|c| p.condition.as_ref() != Some(*c)).collect();
-            if extra.is_empty() {
-                return Ok(p);
-            }
-            if matches!(p.value, Expr::Assign { .. }) {
-                return Err(msg!("fn.domainNotCarried"));
-            }
-            let conditions: Vec<Expr> = extra.into_iter().cloned().chain(p.condition).collect();
-            let condition = piecewise::carried_domain(&conditions, param)?;
-            Ok(Piece::new(p.value, condition))
-        })
-        .collect()
+    let mut out = Vec::with_capacity(pieces.len());
+    for p in pieces {
+        // `Invers(f)` har betingelsen sin både i svaret og i restriksjonene (for `Løs` rundt).
+        let extra: Vec<&Expr> = found.iter().filter(|c| p.condition.as_ref() != Some(*c)).collect();
+        if extra.is_empty() {
+            out.push(p);
+            continue;
+        }
+        if matches!(p.value, Expr::Assign { .. }) {
+            return Err(msg!("fn.domainNotCarried"));
+        }
+        let conditions: Vec<Expr> = extra.into_iter().cloned().chain(p.condition).collect();
+        let places = piecewise::where_holds(&conditions, param)
+            .filter(|places| !places.is_empty())
+            .ok_or_else(|| msg!("fn.domainNotCarried"))?;
+        out.extend(places.into_iter().map(|place| Piece::new(p.value.clone(), place)));
+    }
+    Ok(out)
 }
 
 /// Verdien i en funksjonsdefinisjon. En linjelikning `y = 4x - 13` som en kommando gir (`Tangent`,
@@ -468,13 +470,13 @@ fn spread(result: Expr, piece: &Piece, params: Option<&[String]>) -> Result<Vec<
         .collect())
 }
 
-/// Bruker uttrykket en delt funksjon, slik at det selv er delt?
+/// Bruker uttrykket en delt funksjon eller `Hvis`, slik at det selv er delt?
 fn splits(expr: &Expr, lookup: &dyn Lookup) -> bool {
     let named = |name: &String| Evaluator::new(lookup).is_piecewise(name);
     match expr {
         Expr::Symbol(name) => named(name),
         Expr::Call { name, args } => {
-            args.len() == 1 && named(name) || args.iter().any(|a| splits(a, lookup))
+            is_if(expr) || args.len() == 1 && named(name) || args.iter().any(|a| splits(a, lookup))
         }
         other => other.children().into_iter().any(|e| splits(e, lookup)),
     }
@@ -540,7 +542,12 @@ fn finish(evaluator: &mut Evaluator<'_>, expr: &Expr, bound: &Names) -> Result<E
     let walked = evaluator.walk(expr, bound, &Names::new(), 0)?;
     // `(1, 2, 3) + (3, 4, 5)`, `abs((3, 4))`, `Skalarprodukt(u, v)`.
     let walked = cas::lower_with_source(&walked, expr).map_err(|e| e.message())?;
-    if is_single_command(expr, evaluator.lookup) || matches!(expr, Expr::Text(_)) {
+    // `Skjæring(Hvis(x < 1, a, b), 2)`: figuren leser grafen selv, og den har ikke én formel å
+    // forenkle.
+    let drawn = matches!(&walked, Expr::Call { name, args }
+        if commands::named(name).any(|c| matches!(c.owner(), Owner::Construction | Owner::Curve))
+            && args.iter().any(|a| splits(a, evaluator.lookup)));
+    if drawn || is_single_command(expr, evaluator.lookup) || matches!(expr, Expr::Text(_)) {
         Ok(walked)
     } else {
         cas::simplify(&walked).map_err(|e| e.message())
@@ -646,6 +653,8 @@ fn split_if(param: &str, value: &Expr) -> Option<Vec<Piece>> {
         return None;
     }
     let direct = |c: &Expr| domain::bounds(c, param).ok();
+    // Vilkåret slik en mengde skrives: `-2 < x < 0` for `x < 0 ∧ x > -2`.
+    let shown = |c: &Expr| domain::normalize(c, param).unwrap_or_else(|_| c.clone());
     let read = |c: &Expr| -> Option<Vec<Bounds>> {
         let free = c.free_symbols();
         if !free.contains(param) || free.len() != 1 {
@@ -662,7 +671,7 @@ fn split_if(param: &str, value: &Expr) -> Option<Vec<Piece>> {
         && direct(condition).is_some()
     {
         // Det motsatte vilkåret: én ulikhet, eller to biter utenfor et intervall.
-        let mut out = vec![Piece::new(then.clone(), Some(condition.clone()))];
+        let mut out = vec![Piece::new(then.clone(), Some(shown(condition)))];
         for rest in read(condition)?.iter().flat_map(outside) {
             out.push(Piece::new(otherwise.clone(), Some(rest.to_expr(param)?)));
         }
@@ -693,7 +702,7 @@ fn split_if(param: &str, value: &Expr) -> Option<Vec<Piece>> {
                 let own = meet(&free, &b)?;
                 if nonempty(&own) {
                     let as_written = direct(condition).is_some_and(|b| b == own);
-                    let own = if as_written { Some(condition.clone()) } else { own.to_expr(param) };
+                    let own = if as_written { Some(shown(condition)) } else { own.to_expr(param) };
                     out.push(Piece::new(value.clone(), own));
                 }
                 for side in outside(&b) {

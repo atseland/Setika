@@ -883,13 +883,23 @@ fn prefixed(c: &Construction, o: &GeoObject, value: &ValueDto) -> ValueDto {
             // av en delt forskrift har navnet sitt fra før.
             let unnamed = format!("({}) :=", params.join(", "));
             let call = Expr::call(o.name.clone(), params.into_iter().map(Expr::symbol).collect());
-            if value.text.starts_with(&format!("{} :=", to_text(&call))) {
+            // Med ett unntakspunkt (`x ≠ 2`) vises den som én formel, med `=`.
+            let own = to_text(&call);
+            if value.text.strip_prefix(&own).is_some_and(|rest| {
+                let rest = rest.trim_start();
+                rest.starts_with(":=") || rest.starts_with("= ")
+            }) {
                 return value.clone();
             }
             if value.text.starts_with(&unnamed) {
                 (o.name.clone(), name)
             } else {
-                (format!("{} = ", to_text(&call)), format!("{} = ", to_latex(&call)))
+                // `Hvis(x < 1, a, b)` svarer med bitene, og en delt forskrift skrives med `:=`.
+                let split = format!("{own} := {}", value.text);
+                let split = matches!(setika_expr::parse(&split),
+                    Ok(Expr::Assign { pieces, .. }) if pieces.len() > 1);
+                let sign = if split { ":=" } else { "=" };
+                (format!("{own} {sign} "), format!("{} = ", to_latex(&call)))
             }
         }
         _ if is_equation(&value.text) => (format!("{}: ", o.name), format!("{name}: ")),

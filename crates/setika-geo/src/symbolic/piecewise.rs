@@ -610,6 +610,30 @@ pub(super) fn carried_domain(conditions: &[Expr], var: &str) -> Result<Option<Ex
     Ok(bounds.to_expr(var))
 }
 
+/// Der alle vilkårene `conditions` gjelder, som intervaller i `var`. Lineære vilkår løses direkte
+/// ([`carried_domain`]); andre (`1 <= x^2 <= 4`, `1/x < 1`) gir ett intervall per stykke i
+/// løsningen, og ingen når ingen verdi oppfyller dem. `None` når løsningen ikke er eksakt.
+pub(super) fn where_holds(conditions: &[Expr], var: &str) -> Option<Vec<Option<Expr>>> {
+    if let Ok(domain) = carried_domain(conditions, var) {
+        return Some(vec![domain]);
+    }
+    let all = conditions.iter().cloned().reduce(|a, b| Expr::binary(BinaryOp::And, a, b))?;
+    if all.free_symbols().iter().any(|s| s != var) {
+        return None;
+    }
+    let places =
+        cas::solution_intervals(&all, var)?.iter().map(as_bounds).collect::<Option<Vec<_>>>()?;
+    Some(places.iter().map(|b| b.to_expr(var)).collect())
+}
+
+/// Den nedre enden av `domain` som tall, til å ordne biter etter. `None` når den ikke er et tall.
+fn lower_end(domain: Option<&Expr>, var: &str) -> Option<f64> {
+    match domain.and_then(|d| domain::bounds(d, var).ok()).and_then(|b| b.lower) {
+        Some(l) => number(&l.value),
+        None => Some(f64::NEG_INFINITY),
+    }
+}
+
 /// Den strengeste av to nedre (`lower`) eller øvre grenser. `None` når rekkefølgen ikke kan
 /// avgjøres.
 fn tighter(old: Bound, new: Bound, lower: bool) -> Option<Bound> {
@@ -1181,6 +1205,91 @@ impl Evaluator<'_> {
             .collect())
     }
 
+    /// `Hvis`-kallet `expr` som biter, når vilkårene er ulikheter om én bokstav ([`split_if`]). En
+    /// verdi som selv er delt (`Hvis(x < 0, f(x), 3)`), deles innenfor biten sin.
+    fn if_site(
+        &mut self,
+        expr: &Expr,
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Option<Site>, Message> {
+        let mut free = Names::new();
+        let ready = self.with_conditions(expr, bound, keep, depth, &mut free)?;
+        let mut free = free.into_iter();
+        let (Some(var), None) = (free.next(), free.next()) else { return Ok(None) };
+        let Some(split) = split_if(&var, &ready) else { return Ok(None) };
+        let mut pieces = Vec::with_capacity(split.len());
+        for Piece { value, condition } in split {
+            match self.lift(&value, bound, keep, depth)? {
+                Some(lifted) if lifted.var != var => return Ok(None),
+                Some(lifted) => pieces.extend(lifted.pieces.into_iter().filter_map(|p| {
+                    Some(Piece::new(p.value, both(condition.clone(), p.condition, &var)?))
+                })),
+                None => pieces.push(Piece::new(self.walk(&value, bound, keep, depth)?, condition)),
+            }
+        }
+        Ok(Some(Site { name: "If".to_owned(), var, pieces }))
+    }
+
+    /// `Hvis`-kallet med definisjonene satt inn i vilkårene, også i et `Hvis` som `ellers`. Bokstavene
+    /// som står igjen i dem, samles i `free`.
+    fn with_conditions(
+        &mut self,
+        expr: &Expr,
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+        free: &mut Names,
+    ) -> Result<Expr, Message> {
+        let Expr::Call { name, args } = expr else { return Ok(expr.clone()) };
+        let mut ready = Vec::with_capacity(args.len());
+        for (i, arg) in args.iter().enumerate() {
+            let last = i + 1 == args.len();
+            ready.push(if i % 2 == 0 && !last {
+                let condition = self.walk(arg, bound, keep, depth)?;
+                free.extend(condition.free_symbols());
+                condition
+            } else if last && is_if(arg) {
+                self.with_conditions(arg, bound, keep, depth, free)?
+            } else {
+                arg.clone()
+            });
+        }
+        Ok(Expr::call(name.clone(), ready))
+    }
+
+    /// Bitene til `name` kalt med et uttrykk i `var` (`f(x - 1)`, `f(2x)`, `f(x^2)`): hvert vilkår
+    /// løses for `var`, og en bit får ett stykke for hvert intervall. `None` når et vilkår ikke lar
+    /// seg løse eksakt.
+    fn pieces_at(
+        &mut self,
+        name: &str,
+        argument: &Expr,
+        var: &str,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Option<Vec<Piece>>, Message> {
+        let own = format!("{PLACEHOLDER}x");
+        let values = [(own.clone(), argument.clone())];
+        let mut keyed = Vec::new();
+        for piece in self.function_pieces(name, &own, keep, depth)? {
+            let value = substitute(&piece.value, &values);
+            let condition = piece.condition.map(|c| substitute(&c, &values));
+            let Some(places) = where_holds(condition.as_slice(), var) else { return Ok(None) };
+            for place in places {
+                let Some(low) = lower_end(place.as_ref(), var) else { return Ok(None) };
+                keyed.push((low, Piece::new(value.clone(), place)));
+            }
+        }
+        // Uttrykket treffer aldri mengden til funksjonen (`f(x^2 + 100)`).
+        if keyed.is_empty() {
+            return Err(msg!("fn.domainNotCarried"));
+        }
+        keyed.sort_by(|a, b| a.0.total_cmp(&b.0));
+        Ok(Some(keyed.into_iter().map(|(_, piece)| piece).collect()))
+    }
+
     /// Uttrykket der kallene av delte funksjoner med en ukjent som argument er byttet ut med
     /// stedfortredere. Kommandoer og følger har sine egne variabler og regnes ut for seg.
     fn lift_sites(
@@ -1204,6 +1313,13 @@ impl Evaluator<'_> {
                 {
                     return Ok(expr.clone());
                 }
+                // `Hvis(x < 1, a, b)` i et uttrykk er en delt funksjon uten navn.
+                if is_if(expr)
+                    && let Some(site) = self.if_site(expr, bound, keep, depth)?
+                {
+                    sites.push(site);
+                    return Ok(Expr::symbol(format!("{PLACEHOLDER}{}", sites.len() - 1)));
+                }
                 if let [argument] = args.as_slice()
                     && !bound.contains(name)
                     && !keep.contains(name)
@@ -1217,7 +1333,17 @@ impl Evaluator<'_> {
                         }
                         // Et tall velger bit på vanlig måte.
                         walked if walked.free_symbols().is_empty() => {}
-                        _ => return Err(unsupported(name)),
+                        walked => {
+                            let free = walked.free_symbols();
+                            let Some(var) = free.first().filter(|_| free.len() == 1) else {
+                                return Err(unsupported(name));
+                            };
+                            let pieces = self
+                                .pieces_at(name, &walked, var, keep, depth)?
+                                .ok_or_else(|| unsupported(name))?;
+                            sites.push(Site { name: name.clone(), var: var.clone(), pieces });
+                            return Ok(Expr::symbol(format!("{PLACEHOLDER}{}", sites.len() - 1)));
+                        }
                     }
                 }
                 expr.try_map_children(|e| self.lift_sites(e, bound, keep, depth, sites))
@@ -1318,6 +1444,8 @@ impl Evaluator<'_> {
             }
             CasOp::Integral => ctx.integral(),
             CasOp::Limit => ctx.limit(),
+            CasOp::FunctionAsymptote => ctx.asymptotes(),
+            CasOp::Substitute => ctx.substituted(),
             CasOp::Simplify
             | CasOp::Expand
             | CasOp::ComplexFactor
@@ -1518,6 +1646,71 @@ impl Split<'_> {
             }
         }
         Ok(Self::merged(found))
+    }
+
+    /// `Bytt(f(x); x = 4)` er verdien i biten 4 ligger i. `Bytt(f(x); x = t + 1)` gjør byttet i
+    /// vilkårene også, løst for den nye bokstaven.
+    fn substituted(&self) -> Result<Expr, Message> {
+        let pairs =
+            evaluator::substitution_pairs(self.rest).ok_or_else(|| unsupported(self.label))?;
+        let mut out = Vec::new();
+        let mut own = None;
+        for piece in self.pieces {
+            let mut args = vec![piece.value.clone()];
+            args.extend(self.rest.iter().cloned());
+            let Some(condition) = piece.condition.as_ref().map(|c| substitute(c, &pairs)) else {
+                return Err(unsupported(self.label));
+            };
+            let mut free = condition.free_symbols().into_iter();
+            match (free.next(), free.next()) {
+                (None, _) => match cas::decide(&condition) {
+                    Some(true) => return self.run(&args),
+                    Some(false) => {}
+                    None => return Err(unsupported(self.label)),
+                },
+                (Some(var), None) => {
+                    let places =
+                        where_holds(&[condition], &var).ok_or_else(|| unsupported(self.label))?;
+                    let value = self.run(&args)?;
+                    out.extend(places.into_iter().map(|place| Piece::new(value.clone(), place)));
+                    own = Some(var);
+                }
+                _ => return Err(unsupported(self.label)),
+            }
+        }
+        match own {
+            Some(var) if !out.is_empty() => {
+                Ok(Expr::Assign { name: String::new(), params: Some(vec![var]), pieces: out })
+            }
+            _ => Err(match pairs.iter().find(|(v, _)| v == self.var) {
+                Some((var, value)) => undefined_at(var, value),
+                None => unsupported(self.label),
+            }),
+        }
+    }
+
+    /// Hver bit har asymptotene den når i sin egen mengde: de loddrette i stigende rekkefølge, så
+    /// linjene mot −∞ og ∞.
+    fn asymptotes(&self) -> Result<Expr, Message> {
+        let mut found: Vec<Expr> = Vec::new();
+        for i in 0..self.pieces.len() {
+            for line in Self::items(self.run(&self.with_piece(i))?) {
+                let same = |other: &Expr| match (other, &line) {
+                    (Expr::Equation { lhs: a, rhs: p }, Expr::Equation { lhs: b, rhs: q }) => {
+                        a == b && cas::same_value(p, q)
+                    }
+                    (a, b) => a == b,
+                };
+                if !found.iter().any(same) {
+                    found.push(line);
+                }
+            }
+        }
+        let own = |e: &Expr| matches!(e, Expr::Equation { lhs, .. } if matches!(&**lhs, Expr::Symbol(s) if s == self.var));
+        let (mut vertical, lines): (Vec<_>, Vec<_>) = found.into_iter().partition(own);
+        vertical.sort_by(|a, b| key(a).unwrap_or(0.0).total_cmp(&key(b).unwrap_or(0.0)));
+        vertical.extend(lines);
+        Ok(Expr::List(vertical))
     }
 
     fn derivative(&self) -> Result<Expr, Message> {

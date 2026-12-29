@@ -122,7 +122,13 @@ fn a_function_built_on_a_bounded_function_has_its_domain() {
         (&[F, "q(x) := Deriver(f)", "q(3)"], "ERR cas.undefinedAt"),
         (&[F, "q(x) := Deriver(f(x))"], "q(x) = 2*x, 0 <= x <= 1"),
         // Kan mengden ikke føres sikkert gjennom, er det en feil, aldri et svar uten den.
-        (&[F, "h(x) := f(x^2)"], "ERR fn.domainNotCarried"),
+        (&[F, "h(x) := f(x^2)"], "h(x) = x^4, -1 <= x <= 1"),
+        (&[F, "h(x) := f(sqrt(x))"], "h(x) = sqrt(x)^2, 0 <= x <= 1"),
+        (
+            &[F, "h(x) := f(x^2 - 4)"],
+            "h(x) := (x^2 - 4)^2, -sqrt(5) <= x <= -2; (x^2 - 4)^2, 2 <= x <= sqrt(5)",
+        ),
+        (&[F, "h(x) := f(x^2 - 4)", "Løs(h(x) = 1)"], "x = -sqrt(5) ∨ x = sqrt(5)"),
         (&[F, "h(x) := f(sin(x))"], "ERR fn.domainNotCarried"),
         (&[F, "w(x) := f(x) + f(x + 2)"], "ERR fn.domainNotCarried"),
     ]);
