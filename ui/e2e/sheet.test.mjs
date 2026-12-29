@@ -1450,7 +1450,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     // Et tall med desimalkomma blir tekst, med en forklaring og en knapp som gjør det om.
     await clipboard("paste", "x\ty\r\n1,5\t2\r\n");
     await expect("D1:E2", "x\ty\n1,5\t2");
-    await t.page.getByText("Celler med desimalkomma er satt inn som tekst: 1.").waitFor();
+    await t.page.getByText("Tall satt inn som tekst: 1.").waitFor();
     await t.press(t.page.getByRole("button", { name: "Gjør om til tall med punktum" }));
     await expect("D1:E2", "x\ty\n1.5\t2");
 
