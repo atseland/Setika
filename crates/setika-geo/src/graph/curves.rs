@@ -154,14 +154,14 @@ fn is_border(f: &Expr, op: RelOp, part: &Part, env: &GeoEnv<'_>, p: Point2, h: f
     };
     let g = super::implicit::gradient(&part.expr, env, p, h);
     let length = g.x.hypot(g.y);
-    if !length.is_finite() || length == 0.0 {
-        return true;
-    }
     let on = matches!(op, RelOp::Le | RelOp::Ge);
-    [h, -h].into_iter().any(|t| {
-        let (x, y) = (p.x + t * g.x / length, p.y + t * g.y / length);
-        holds(super::implicit::at(f, env, x, y)) != on
-    })
+    let differs = |x: f64, y: f64| holds(super::implicit::at(f, env, p.x + x, p.y + y)) != on;
+    if !length.is_finite() || length == 0.0 {
+        // Et enkeltpunkt (`(x² + y²)² < 0`) har ingen retning: se til alle sider.
+        return differs(h, 0.0) || differs(-h, 0.0) || differs(0.0, h) || differs(0.0, -h);
+    }
+    let (x, y) = (h * g.x / length, h * g.y / length);
+    differs(x, y) || differs(-x, -y)
 }
 
 /// En kurve som ikke avhenger av parameteren (`a(t) := v'(t)` for en rett linje), er ett punkt.

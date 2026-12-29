@@ -170,6 +170,26 @@ fn a_slider_moves_the_curve_and_turns_the_warning_on_and_off() {
     assert!(!c.leaves_solutions_undrawn(m));
 }
 
+/// `PunktPå` velger blant punktene der hele likningen gjelder: nevneren tar bort `(0, −1)`.
+#[test]
+fn a_point_skips_the_roots_the_rest_of_the_equation_excludes() {
+    let mut c = Construction::new();
+    one(&mut c, "m: ((y - 1)^2 + x^2 - 4)^2*(y - 6)/(y + 1) = 0");
+    let p = one(&mut c, "P = PunktPå(m, 0)");
+    assert_point(&c, p, 0.0, 3.0);
+}
+
+#[test]
+fn a_slider_at_zero_in_the_denominator_leaves_no_curve() {
+    let mut c = Construction::new();
+    let a = one(&mut c, "a = 1");
+    let k = one(&mut c, "k: (y - x^2)^2/a = 0");
+    let v = view(0.0, 0.0, 10.0);
+    assert!(covers(&c.curves(k, &v), (2.0, 4.0), 0.1));
+    c.set_number(a, 0.0).unwrap();
+    assert!(c.curves(k, &v).is_empty() && !c.hit_test(2.0, 4.0, 0.1).contains(&k));
+}
+
 #[test]
 fn a_function_in_the_equation_is_followed() {
     let mut c = Construction::new();
@@ -197,6 +217,16 @@ fn an_inequality_gets_the_borders_that_separate_something() {
         let k = one(&mut c, text);
         assert_eq!(covers(&c.curves(k, &v), (2.0, 2.0), 0.02), drawn, "{text}");
     }
+    // Et enkeltpunkt følger samme regel.
+    for (text, drawn) in [
+        ("(x^2 + y^2)^2 < 0", false),
+        ("(x^2 + y^2)^2 >= 0", false),
+        ("(x^2 + y^2)^2 > 0", true),
+        ("(x^2 + y^2)^2 <= 0", true),
+    ] {
+        let k = one(&mut c, text);
+        assert_eq!(!c.curves(k, &v).is_empty(), drawn, "{text}");
+    }
 }
 
 #[test]
@@ -206,6 +236,9 @@ fn only_equations_with_undrawn_solutions_are_flagged() {
         ("sin(x*y) = 1", true),
         ("x^4 + y^4 = 0", true),
         ("abs(y) = y", true),
+        // En annen faktor skifter fortegn.
+        ("(cos(x - y) - 1)*(x + y) = 0", true),
+        ("(x^2 + y^2)*(x - 1) = 0", true),
         // Ingen løsninger.
         ("x^4 + y^4 = -1", false),
         ("sin(x*y) = 2", false),
@@ -218,6 +251,8 @@ fn only_equations_with_undrawn_solutions_are_flagged() {
         ("(x - 1000)^4 + (y - 1000)^4 = 1", false),
         ("(x^2 + y^2)^2 = 0", false),
         ("y = x^2", false),
+        ("(y - x^2)*(x - 1) = 0", false),
+        ("(x^2 + y^2 + 1)*(x - 1) = 0", false),
     ] {
         let mut c = Construction::new();
         let k = one(&mut c, text);

@@ -135,28 +135,32 @@ pub(crate) fn point_at_x(state: &State, id: ObjectId, x: f64) -> Option<Point2> 
     let object = state.objects.get(&id).filter(|o| o.value.is_defined())?;
     let f = difference(object)?;
     let env = GeoEnv::new(state);
-    let nearest = |f: &Expr| {
-        let y = match exact_nearest(state, f, x) {
+    let nearest = |f: &Expr, part: Option<&factors::Part>| {
+        let admits = |y| part.is_none_or(|part| part.admits(&env, [x, y, 0.0], PLANE));
+        let y = match exact_nearest(state, f, x, &admits) {
             Some(proven) => proven,
-            None => nearest_zero(&|y: f64| at(f, &env, x, y), 1.0),
+            None => nearest_zero(&|y: f64| at(f, &env, x, y), 1.0).filter(|y| admits(*y)),
         };
         y.map(|y| Point2::new(x, y))
     };
-    let Some(parts) = factors::parts(state, &f, PLANE) else { return nearest(&f) };
+    let Some(parts) = factors::parts(state, &f, PLANE) else { return nearest(&f, None) };
     parts
         .iter()
-        .filter_map(|part| {
-            nearest(&part.expr).filter(|p| part.admits(&env, [p.x, p.y, 0.0], PLANE))
-        })
+        .filter_map(|part| nearest(&part.expr, Some(part)))
         .min_by(|a, b| a.y.abs().total_cmp(&b.y.abs()))
 }
 
-/// Det eksakte nullpunktet av `F(x, y)` i `y` nærmest 0: CAS løser `F(x, y) = 0` med `x` satt
+/// Det eksakte nullpunktet av `F(x, y)` i `y` nærmest 0 som `admits` godtar: CAS løser `F(x, y) = 0` med `x` satt
 /// inn som tallet eleven skrev (`0.06` er 6/100). `Some(None)` er et bevis for at det ikke er noe
 /// nullpunkt: en fullstendig og eksakt liste uten noen, fra et svar uten feil. `None` når CAS ikke
 /// kan svare slik (en feil, tilnærmede røtter, en generell løsning, et utsnitt), og da avgjør
 /// fortegnssøket. Svaret huskes av [`crate::search`].
-fn exact_nearest(state: &State, f: &Expr, x: f64) -> Option<Option<f64>> {
+fn exact_nearest(
+    state: &State,
+    f: &Expr,
+    x: f64,
+    admits: &dyn Fn(f64) -> bool,
+) -> Option<Option<f64>> {
     let at_x = crate::construction::literal(x).ok()?;
     // Søket gjelder en funksjon av `x`, så `y` skrives som `x`.
     let g = crate::symbolic::substitute(f, &[("x".into(), at_x), ("y".into(), Expr::symbol("x"))]);
@@ -168,7 +172,10 @@ fn exact_nearest(state: &State, f: &Expr, x: f64) -> Option<Option<f64>> {
         && found.stretch.is_none()
         && found.families.is_empty()
         && found.points.iter().all(|p| p.x.is_finite());
-    listed.then(|| found.points.iter().map(|p| p.x).min_by(|a, b| a.abs().total_cmp(&b.abs())))
+    listed.then(|| {
+        let ys = found.points.iter().map(|p| p.x).filter(|y| admits(*y));
+        ys.min_by(|a, b| a.abs().total_cmp(&b.abs()))
+    })
 }
 
 /// Det nærmeste `t` ved 0 der `g` er null: et fortegnsskift, halvert.

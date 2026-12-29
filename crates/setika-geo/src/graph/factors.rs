@@ -129,13 +129,17 @@ pub(crate) fn difference_of(expr: &Expr) -> Option<Expr> {
 /// Delene av `f = 0`, eller `None` når `f` tegnes som den står: ingen potens, rot eller
 /// absoluttverdi skjuler en faktor.
 pub(crate) fn parts(state: &State, f: &Expr, vars: &[&str]) -> Option<Vec<Part>> {
+    split(state, f, vars).filter(|s| s.reduced).map(|s| s.out)
+}
+
+fn split<'a>(state: &'a State, f: &Expr, vars: &'a [&'a str]) -> Option<Split<'a>> {
     let f = inlined(state, f, 0);
     if size(&f) > MAX_NODES {
         return None;
     }
     let mut split = Split { state, env: GeoEnv::new(state), vars, reduced: false, out: Vec::new() };
     split.collect(&f, &[], false)?;
-    split.reduced.then_some(split.out)
+    Some(split)
 }
 
 fn size(e: &Expr) -> usize {
@@ -224,6 +228,12 @@ impl Split<'_> {
                     (self.guarded(guards, rhs, false), self.guarded(guards, lhs, false));
                 self.collect(lhs, &left, whole)?;
                 self.collect(rhs, &right, whole)
+            }
+            // `(y − x²)²/a` med glideren `a` i null har ingen verdi noe sted.
+            Expr::Binary { op: BinaryOp::Div, rhs, .. }
+                if self.constant(rhs).is_some_and(|v| !v.is_finite() || v == 0.0) =>
+            {
+                None
             }
             Expr::Binary { op: BinaryOp::Div, lhs, rhs } => {
                 let guards = self.guarded(guards, rhs, true);
@@ -406,15 +416,19 @@ pub(crate) fn leaves_solutions_undrawn(state: &State, object: &GeoObject) -> boo
 }
 
 /// Kan likningen ha løsninger som ikke tegnes: er en del av den null et sted uten å skifte fortegn
-/// der (`cos(x − y) = 1`, `x⁴ + y⁴ = 0`)? Søket avhenger ikke av utsnittet, så en vanlig kurve
-/// utenfor det regnes ikke med.
+/// der (`cos(x − y) = 1`, `x⁴ + y⁴ = 0`)? Hver faktor ses for seg, også når likningen tegnes samlet:
+/// linjen i `(cos(x − y) − 1)·(x + y) = 0` skifter fortegn, resten ikke. Søket avhenger ikke av
+/// utsnittet, så en vanlig kurve utenfor det regnes ikke med.
 fn touches(state: &State, object: &GeoObject, vars: &[&str]) -> bool {
     let Some(f) = object.effective_expr().and_then(difference_of) else { return false };
     let env = GeoEnv::stopping(state);
     let plane = vars.len() == 2;
-    let all = parts(state, &f, vars).unwrap_or_else(|| vec![Part { expr: f, guards: Vec::new() }]);
+    let (all, drawn_apart) = split(state, &f, vars).map_or_else(
+        || (vec![Part { expr: f, guards: Vec::new() }], false),
+        |s| (s.out, s.reduced),
+    );
     all.iter().any(|part| {
-        !(plane && only_point(&part.expr, &env).is_some())
+        !(plane && drawn_apart && only_point(&part.expr, &env).is_some())
             && touch(&|p| value(&part.expr, &env, p, vars), vars)
                 .is_some_and(|p| p.is_none_or(|p| part.admits(&env, p, vars)))
     })
