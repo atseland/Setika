@@ -373,8 +373,8 @@ fn nearly_false_conditions_keep_the_branch() {
             "{Når(x = 1, a ≠ 1000000000000)}",
             "a",
             "1000000000000",
-            "FEIL: Svaret gjelder bare når a ≠ 1000000000000. Sett verdien inn i likningen, og løs \
-             den på nytt.",
+            "FEIL: Svaret gjelder bare når a ≠ 1000000000000. Sett verdien inn i det du startet \
+             med, og regn på nytt.",
         ),
         // Et vilkår som bare er sant i flyttall, faller ikke bort som oppfylt.
         ("{Når(x = 1, a >= 10^17 + 1)}", "a", "10^17", "{}"),

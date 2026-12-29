@@ -11,7 +11,7 @@ use setika_expr::{BindVar, Constant, EmptyEnv, Expr, RelOp, eval_f64, msg};
 
 use crate::calculus;
 use crate::condition::{self, Assumptions};
-use crate::constraint;
+use crate::constraint::{self, Constraint};
 use crate::convert;
 use crate::decimal;
 use crate::error::{CasError, Result, invalid, unsupported};
@@ -134,6 +134,11 @@ fn run(kind: Kind, term: &Expr, index: &Expr, from: &Expr, to: &Expr) -> Result<
         return term_by_term(kind, &body, &var, a, count);
     }
     if kind == Kind::Product {
+        if let (Bound::Whole(a), Bound::Symbolic(b)) = (&from, &to)
+            && let Some(v) = symbolic_product(&body, &var, *a, b)?
+        {
+            return convert::to_expr(&v);
+        }
         return unsupported(msg!("cas.productIntegers"));
     }
     let (lower, a) = match from {
@@ -156,6 +161,36 @@ fn run(kind: Kind, term: &Expr, index: &Expr, from: &Expr, to: &Expr) -> Result<
         return Ok(v);
     }
     unsupported(msg!("cas.noClosedForm"))
+}
+
+/// `∏ c·(k + s)^m` fra `k = from` til `k = to`: `c^antall·((to + s)!/(from + s − 1)!)^m`.
+/// `None` når leddet har andre faktorer, eller når en faktor kan bli null.
+fn symbolic_product(body: &Expr, var: &str, from: i64, to: &Node) -> Result<Option<Node>> {
+    let body = simplify(&convert::from_expr(body)?)?;
+    let count = node::add(vec![to.clone(), node::n(1 - from)]);
+    let factors = if let Node::Mul(f) = body { f } else { vec![body] };
+    let mut out = Vec::new();
+    for factor in factors {
+        if !factor.symbols().contains(var) {
+            out.push(node::pow(factor, count.clone()));
+            continue;
+        }
+        let (base, power) = match &factor {
+            Node::Pow(b, m) => match m.as_num().filter(|m| m.is_integer()) {
+                Some(_) => ((**b).clone(), (**m).clone()),
+                None => return Ok(None),
+            },
+            other => (other.clone(), node::n(1)),
+        };
+        let shift = simplify::expand(&node::sub(base, node::sym(var)))?;
+        let shift = shift.as_num().filter(|s| s.is_integer()).and_then(|s| s.numer().to_i64());
+        let Some(shift) = shift.filter(|s| from.saturating_add(*s) >= 1) else { return Ok(None) };
+        let factorial = |of: Node| node::func("factorial", vec![of]);
+        let last = factorial(node::add(vec![to.clone(), node::n(shift)]));
+        out.push(node::pow(node::div(last, factorial(node::n(from + shift - 1))), power));
+    }
+    // `∏ (k + 1)/k` er `(n + 1)!/n! = n + 1`.
+    Ok(Some(simplify(&node::mul(out))?))
 }
 
 /// Rasjonale ledd: `Σ 1/n²` er `π²/6`, og `Σ 1/(n(n + 1))` teleskoperer. Se [`crate::rational_series`].
@@ -212,21 +247,34 @@ fn denominator_vanishes(body: &Expr, var: &str, from: i64) -> bool {
     })
 }
 
-/// `b^(αk + β)` med heltallig `α`: kvotienten `b^α` og faktoren `b^β` foran. En ikke-heltallig
-/// `β` krever positiv `b`.
-fn exponential(b: &Node, x: &Node, var: &str) -> Option<(Node, Node)> {
-    let slope = simplify(&calculus::differentiate(x, var).ok()?).ok()?;
-    let alpha = slope.as_num().filter(|r| r.is_integer())?.clone();
+/// En faktor `c·qᵏ`, som `(q, c)`: `b^(αk + β)`, eller en heltallspotens av en slik (`1/xᵏ` er
+/// `(xᵏ)⁻¹`), også av et produkt av dem. `None` når faktoren ikke har den formen.
+fn geometric_factor(factor: &Node, var: &str) -> Option<(Node, Node)> {
+    if !factor.depends_on(var) {
+        return Some((node::n(1), factor.clone()));
+    }
+    if let Node::Mul(factors) = factor {
+        let parts = factors.iter().map(|f| geometric_factor(f, var)).collect::<Option<Vec<_>>>()?;
+        let (ratios, constants) = parts.into_iter().unzip();
+        return Some((node::mul(ratios), node::mul(constants)));
+    }
+    let Node::Pow(b, x) = factor else { return None };
+    if b.depends_on(var) {
+        let whole = x.as_num().filter(|r| r.is_integer())?;
+        let (q, c) = geometric_factor(b, var)?;
+        let raised = |n| node::pow(n, node::num(whole.clone()));
+        return Some((raised(q), raised(c)));
+    }
+    // Ikke-heltallig `α` eller `β` krever positiv `b`.
+    let positive = sign::positive(b, &Assumptions::default());
+    let integral = |n: &Node| n.as_num().is_some_and(BigRational::is_integer);
+    let alpha = simplify(&calculus::differentiate(x, var).ok()?).ok()?;
     let beta = simplify(&x.subs(var, &node::n(0))).ok()?;
-    let line = node::add(vec![node::mul(vec![slope, node::sym(var)]), beta.clone()]);
-    if !simplify::is_zero(&node::sub(x.clone(), line)) {
+    if alpha.depends_on(var) || !(positive || integral(&alpha) && integral(&beta)) {
         return None;
     }
-    let integral = beta.as_num().is_some_and(BigRational::is_integer);
-    if !integral && !sign::positive(b, &Assumptions::default()) {
-        return None;
-    }
-    Some((node::pow(b.clone(), node::num(alpha)), node::pow(b.clone(), beta)))
+    let power = |n| node::pow((**b).clone(), n);
+    Some((power(alpha), power(beta)))
 }
 
 /// De kjente potensrekkene `Σ c·zⁿ/n` (fra `n ≥ 1`) og `Σ c·zⁿ/n!` (fra `n ≥ 0`), og delsummer
@@ -265,12 +313,11 @@ fn known(
             {
                 factorial = true;
             }
-            Node::Pow(b, x) if !b.depends_on(var) => {
-                let Some((q, c)) = exponential(b, x, var) else { return Ok(None) };
+            f => {
+                let Some((q, c)) = geometric_factor(f, var) else { return Ok(None) };
                 ratio.push(q);
                 coefficient.push(c);
             }
-            _ => return Ok(None),
         }
     }
     if inverse == factorial {
@@ -448,12 +495,11 @@ fn classify(term: &Node, var: &str) -> Option<Term> {
             Node::Pow(b, x) if matches!(&**b, Node::Sym(s) if s == var) => {
                 degree += x.as_num().filter(|r| r.is_integer())?.numer().to_usize()?;
             }
-            Node::Pow(b, x) if !b.depends_on(var) => {
-                let (q, c) = exponential(b, x, var)?;
+            f => {
+                let (q, c) = geometric_factor(f, var)?;
                 ratio.push(q);
                 coefficient.push(c);
             }
-            _ => return None,
         }
     }
     let coefficient = node::mul(coefficient);
@@ -526,7 +572,10 @@ fn closed(body: &Expr, var: &str, a: &Node, b: &Node, lower: Option<i64>) -> Res
     let mut constraints = Vec::new();
     constraint::as_written(body, var, &mut constraints);
     let none = Assumptions::default();
-    let defined = constraints.iter().all(|c| c.proven(&none));
+    // Nevneren `xᵏ` er null bare når kvotienten ikke har noen verdi, og da gjelder formelen ikke.
+    let geometric_denominator =
+        |c: &Constraint| matches!(c, Constraint::NonZero(g) if geometric_factor(g, var).is_some());
+    let defined = constraints.iter().all(|c| c.proven(&none) || geometric_denominator(c));
     if !defined {
         return Ok(None);
     }

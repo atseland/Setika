@@ -90,6 +90,7 @@ pub use condition::{
 };
 pub use constraint::{computed_scope, derivative_scope, holes, lost_conditions};
 pub use decimal::{decimalize, has_decimal};
+pub use enclosure::Enclosed;
 pub use error::{CasError, Result};
 pub use graph::{
     GraphPoint, GraphPoints, MAX_FAMILY_POINTS, PointFamily, Wanted, graph_points, graph_points_in,
@@ -148,6 +149,7 @@ use analysis::domain::{domain_of, given_ends};
 use analysis::found::roots_found;
 use function::{body, function_node, is_vector, vector_parts};
 use map_parts::map_parts;
+pub use map_parts::{split_conditions, with_conditions};
 use node::Node;
 use solve::{as_equations, unknown};
 

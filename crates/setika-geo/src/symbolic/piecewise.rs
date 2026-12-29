@@ -1596,7 +1596,7 @@ impl Split<'_> {
     }
 
     fn outside(&self, at: f64) -> Message {
-        evaluator::undefined_at(self.var, &number_expr(at))
+        undefined_at(self.var, &number_expr(at))
     }
 
     /// `Tangent(a, f)` eller `Tangent(A, f)` for en delt funksjon: tangenten til biten punktet

@@ -348,8 +348,8 @@ fn with_minus(expr: &Expr) -> Expr {
     }
 }
 
-/// Fjern avrundingsstøyen fra minste kvadrater (`2.0000000000000004`), og leddene støyen gjorde
-/// til tomme tall: `+ 0` og faktoren `1*` (`1.9*x + 0`, `1*x^2`).
+/// Fjern avrundingsstøyen fra minste kvadrater (`2.0000000000000004`), og leddene og faktorene
+/// som ikke sier noe: `1.9*x + 0`, `1*x^2`, og for like y-verdier `0*x + 2`, `2*1^x` og `2*x^0`.
 fn tidy(expr: &Expr) -> Result<Expr, Message> {
     // `tidy` har gjort hele tall til heltall, så en 0 eller 1 står som `Integer`.
     let number = |e: &Expr, text: &str| matches!(e, Expr::Number(Number::Integer(n)) if n == text);
@@ -359,7 +359,20 @@ fn tidy(expr: &Expr) -> Result<Expr, Message> {
             Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, lhs, rhs } if number(&rhs, "0") => {
                 *lhs
             }
+            Expr::Binary { op: BinaryOp::Add, lhs, rhs } if number(&lhs, "0") => *rhs,
+            Expr::Binary { op: BinaryOp::Sub, lhs, rhs } if number(&lhs, "0") => Expr::negate(*rhs),
             Expr::Binary { op: BinaryOp::Mul, lhs, rhs } if number(&lhs, "1") => *rhs,
+            Expr::Binary { op: BinaryOp::Mul, lhs, rhs } if number(&rhs, "1") => *lhs,
+            Expr::Binary { op: BinaryOp::Mul, lhs, rhs }
+                if number(&lhs, "0") || number(&rhs, "0") =>
+            {
+                Expr::int(0)
+            }
+            Expr::Binary { op: BinaryOp::Pow, lhs, rhs }
+                if number(&lhs, "1") || number(&rhs, "0") =>
+            {
+                Expr::int(1)
+            }
             tidied => tidied,
         },
     })

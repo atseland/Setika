@@ -11,6 +11,7 @@ use crate::{
 
 use num_bigint::BigInt;
 use num_rational::BigRational;
+use num_traits::pow::Pow;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 use setika_expr::commands::{self, Distribution as Family, Op, Owner};
 use setika_expr::{Expr, Message, Number, msg};
@@ -434,7 +435,7 @@ fn binomial_cdf(n: u64, p: &BigRational, top: u64) -> BigRational {
     let (a, d) = (p.numer().clone(), p.denom().clone());
     let b = &d - &a;
     // b^(n−k) for k = 0..=top, bakfra: b^(n−top), …, b^n.
-    let mut tail = vec![num_traits::pow::Pow::pow(&b, n - top)];
+    let mut tail = vec![Pow::pow(&b, n - top)];
     for _ in 0..top {
         let next = tail.last().map_or_else(BigInt::one, |x| x * &b);
         tail.push(next);
@@ -445,7 +446,7 @@ fn binomial_cdf(n: u64, p: &BigRational, top: u64) -> BigRational {
         ways = ways * (n - k) / (k + 1);
         a_power *= &a;
     }
-    BigRational::new(sum, num_traits::pow::Pow::pow(&d, n))
+    BigRational::new(sum, Pow::pow(&d, n))
 }
 
 /// P(X ≤ top) for X hypergeometrisk (populasjon `population`, `successes` suksesser, `draws`
@@ -524,15 +525,14 @@ impl DistributionCommand {
         let pmf: Box<dyn Fn(u64) -> BigRational> = match (self.family, &args[..parameters]) {
             (Family::Binomial, [n, p]) => {
                 let n = whole(n)?;
-                let q = BigRational::one() - p;
-                if p.is_negative() || q.is_negative() {
+                if p.is_negative() || *p > BigRational::one() {
                     return None;
                 }
-                let p = p.clone();
+                let (a, d) = (p.numer().clone(), p.denom().clone());
+                let b = &d - &a;
                 Box::new(move |k| {
-                    let power =
-                        |x: &BigRational, e: u64| (0..e).fold(BigRational::one(), |a, _| a * x);
-                    BigRational::from_integer(choose(n, k)) * power(&p, k) * power(&q, n - k)
+                    let ways = choose(n, k) * Pow::pow(&a, k) * Pow::pow(&b, n - k);
+                    BigRational::new(ways, Pow::pow(&d, n))
                 })
             }
             (Family::Hypergeometric, [population, successes, draws]) => {

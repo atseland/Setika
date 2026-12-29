@@ -1,7 +1,7 @@
 //! Fordelingskommandoer i CAS-radene (`Binomisk(10, 0.5, 3, sann)` o.l.): den symbolske motoren
 //! kjenner dem ikke, så de regnes ut numerisk her.
 
-use setika_expr::{BinaryOp, Expr, Message, UnaryOp, msg};
+use setika_expr::{BinaryOp, Expr, Message, Number, UnaryOp, msg};
 use setika_geo::Construction;
 use setika_num::{DistributionCommand, distribution_command};
 
@@ -104,7 +104,13 @@ pub(crate) fn cas_value(
             };
         }
     };
-    let number = full_number(value)?;
+    let number = match has_near_one(target, c) {
+        true => match computed_in_answer(target, c)? {
+            Ok(number) => number,
+            Err(message) => return Some(Err(message)),
+        },
+        false => full_number(value)?,
+    };
     Some(Ok(match name {
         Some(name) => Expr::assign(name.clone(), None, number),
         None => number,
@@ -214,6 +220,46 @@ fn flatten<'a>(e: &'a Expr, sign: f64, terms: &mut Vec<(f64, &'a Expr)>) {
     }
 }
 
+/// Er halen mindre enn dette, skrives en kumulativ sannsynlighet som `1 - hale`.
+const SHORT_TAIL: f64 = 1e-6;
+
+/// En kumulativ sannsynlighet nær 1 med alle sifrene (`0.99999999999999999988…`), skrevet ut fra
+/// halen. Flyttallet er 1, og da ville svaret stått som eksakt, og `1 - p` i en rad under vært 0.
+fn near_one(e: &Expr, c: &Construction) -> Option<Expr> {
+    let (command, args) = cumulative(e, c)?;
+    let tail = command.upper(&args).filter(|u| *u > 0.0 && *u < SHORT_TAIL)?;
+    beside_whole(1, -tail)
+}
+
+/// Tallet `whole + off` for en liten `off`, med alle sifrene flyttallet mister.
+fn beside_whole(whole: i64, off: f64) -> Option<Expr> {
+    if whole < 0 {
+        return beside_whole(-whole, -off).map(Expr::negate);
+    }
+    // Avstanden er `digits·10^(-places)`. Under det hele tallet er desimalene nierkomplementet
+    // til `digits - 1`.
+    let written = format!("{:e}", off.abs());
+    let (mantissa, exponent) = written.split_once('e')?;
+    let digits: u64 = mantissa.replace('.', "").parse().ok()?;
+    let decimals = mantissa.split_once('.').map_or(0, |(_, d)| d.len());
+    let places = usize::try_from(-exponent.parse::<i32>().ok()?).ok()? + decimals;
+    let text = match off < 0.0 {
+        true => {
+            let nines: String = format!("{:0>places$}", digits.checked_sub(1)?)
+                .bytes()
+                .map(|d| char::from(b'9' - (d - b'0')))
+                .collect();
+            format!("{}.{nines}", whole.checked_sub(1).filter(|w| *w >= 0)?)
+        }
+        false => format!("{whole}.{digits:0>places$}"),
+    };
+    Some(Expr::Number(Number::Decimal { value: whole as f64 + off, text }))
+}
+
+fn has_near_one(e: &Expr, c: &Construction) -> bool {
+    near_one(e, c).is_some() || e.children().into_iter().any(|child| has_near_one(child, c))
+}
+
 /// Et kall av en fordelingskommando med tall som argumenter, regnet eksakt og avrundet én gang, så
 /// `Binomisk(3, 0.5, 3)` blir nøyaktig `0.125` og rader under regner videre uten støy (E38 (19)).
 fn exact_decimal(e: &Expr) -> Option<f64> {
@@ -234,9 +280,35 @@ fn eval(e: &Expr, c: &Construction) -> Result<f64, setika_geo::GeoError> {
 /// Standardvisningen har ti gjeldende sifre, så tallet skrives med alle sifrene flyttallet har
 /// (T2-G-1, T4-G-1).
 pub(super) fn full_number(value: f64) -> Option<Expr> {
-    let number = setika_expr::Number::decimal(value)?;
-    let setika_expr::Number::Decimal { text, .. } = &number else { return None };
+    let number = Number::decimal(value)?;
+    let Number::Decimal { text, .. } = &number else { return None };
     setika_expr::parse(text).ok()
+}
+
+/// Har uttrykket et desimaltall med flere siffer enn et flyttall holder?
+fn long_decimal(e: &Expr) -> bool {
+    matches!(e, Expr::Number(Number::Decimal { text, .. }) if text.len() > 20)
+        || e.children().into_iter().any(long_decimal)
+}
+
+/// Tallet `n` som desimaltall. Et tall flyttallet runder til et helt tall, beholder alle sifrene.
+fn plain_number(n: &Expr) -> Option<Expr> {
+    let value = setika_expr::eval_f64(n, &setika_expr::EmptyEnv).ok()?;
+    if value.fract() != 0.0 || value.abs() > 1e6 {
+        return full_number(value);
+    }
+    let whole = value as i64;
+    let off =
+        setika_cas::simplify(&Expr::binary(BinaryOp::Sub, n.clone(), Expr::int(whole))).ok()?;
+    match setika_expr::eval_f64(&off, &setika_expr::EmptyEnv).ok()? {
+        // Et rottegn skjuler avstanden for flyttallet.
+        0.0 if !matches!(off, Expr::Number(_)) => {
+            let off = setika_cas::Enclosed::single(&off, &|_| None)?.number().ok()?;
+            beside_whole(whole, setika_expr::eval_f64(&off, &setika_expr::EmptyEnv).ok()?)
+        }
+        0.0 => Some(Expr::int(whole)),
+        off => beside_whole(whole, off),
+    }
 }
 
 /// Hvorfor en fordelingskommando med bare tall som argumenter ikke har noen verdi: en liste der
@@ -272,6 +344,9 @@ pub(crate) fn computed_in_answer(answer: &Expr, c: &Construction) -> Option<Resu
             && is_constant(e)
         {
             *found = true;
+            if let Some(number) = near_one(e, c) {
+                return Ok(number);
+            }
             return match exact_decimal(e).map_or_else(|| eval(e, c), Ok) {
                 Ok(v) if v.is_finite() => full_number(v).ok_or_else(|| msg!("prob.number")),
                 _ => Err(parameter_error(name, args, c)),
@@ -284,6 +359,12 @@ pub(crate) fn computed_in_answer(answer: &Expr, c: &Construction) -> Option<Resu
         match e {
             Expr::List(items) => {
                 items.into_iter().map(|i| reduced(i, c)).collect::<Result<_, _>>().map(Expr::List)
+            }
+            // Med flere siffer enn et flyttall har, regnes det eksakt, så `1 - p` ikke blir 0.
+            e if long_decimal(&e)
+                && let Some(n) = setika_cas::simplify(&e).ok().and_then(|n| plain_number(&n)) =>
+            {
+                Ok(n)
             }
             e if is_constant(&e)
                 && let Some(n) = eval(&e, c).ok().and_then(full_number) =>

@@ -561,7 +561,7 @@ const MUST_REFUSE: &[&str] = &[
     "Sum((k^2 - 1)/(k - 1); k, 0, 3)",
     "Sum(2^k; k, 0, inf)",
     "Sum(k; k, 1, 5/2)",
-    "Produkt(k; k, 1, n)",
+    "Produkt(k; k, 0, n)",
     "Produkt(k; k, 1, 100000)",
     "Fakultet(1/2, 3)",
     "Løs(sin(5x)/sin(x) = 0)",

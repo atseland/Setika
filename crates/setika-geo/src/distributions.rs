@@ -5,7 +5,7 @@
 //! `Normalfordeling`; `Normal` er også det gamle navnet på `Vinkelrett`. `Normal` tolkes etter
 //! argumentene: tre eller fire tall er fordelingen, geometri er den vinkelrette linjen.
 
-use setika_expr::Expr;
+use setika_expr::{EmptyEnv, Expr, eval_f64};
 use setika_num::distribution_command;
 
 use crate::ObjectKind;
@@ -47,6 +47,19 @@ pub(crate) fn flag_argument<'a>(name: &str, position: usize, arg: &'a Expr) -> O
     let place =
         distribution_command(name).and_then(setika_num::DistributionCommand::cumulative_position);
     (place == Some(position) && flag_value(word).is_some()).then_some(word)
+}
+
+/// Verdien av et kall med bare tall, `sann` og `usann` som argumenter: regnet eksakt og avrundet
+/// én gang der det går, så `1 - sum` ikke blir avrundingsstøy.
+pub(crate) fn value(name: &str, args: &[Expr]) -> Option<f64> {
+    let command = distribution_command(name).filter(|c| c.accepts(args.len()))?;
+    let number = |arg: &Expr| match arg {
+        Expr::Symbol(word) => flag_value(word),
+        other => eval_f64(other, &EmptyEnv).ok(),
+    };
+    let values = args.iter().map(number).collect::<Option<Vec<_>>>()?;
+    let value = command.exact_decimal(args).unwrap_or_else(|| command.evaluate(&values));
+    value.is_finite().then_some(value)
 }
 
 /// Kallet med tallargumenter; `None` når navnet ikke er en fordelingskommando.

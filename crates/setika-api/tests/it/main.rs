@@ -65,6 +65,7 @@ mod language;
 mod line_names;
 mod line_rounding;
 mod list_semicolon;
+mod lists_and_series;
 mod literal_angle;
 mod missing_commands;
 mod numbers;

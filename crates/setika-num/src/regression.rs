@@ -133,12 +133,14 @@ pub enum Curve {
         midpoint: f64,
         x0: f64,
     },
-    /// `y = a·sin(b·x + c) + d` med `a > 0`, `b > 0` og `−π < c ≤ π`.
+    /// `y = a·sin(b·(x − x0) + c) + d` med `a > 0`, `b > 0` og `−π < c ≤ π`. `x0` er 0 med mindre
+    /// dataene ligger langt fra origo: der ville avrundingen av `b` gitt en stor feil i fasen.
     Sine {
         a: f64,
         b: f64,
         c: f64,
         d: f64,
+        x0: f64,
     },
 }
 
@@ -151,7 +153,7 @@ impl Curve {
             Curve::Polynomial(p) => horner(&p.scaled, (x - p.center) / p.scale),
             Curve::Exponential { a, b, x0 } => a * b.powf(x - x0),
             Curve::NaturalExponential { a, k, x0 } => a * (k * (x - x0)).exp(),
-            Curve::Sine { a, b, c, d } => a * (b * x + c).sin() + d,
+            Curve::Sine { a, b, c, d, x0 } => a * (b * (x - x0) + c).sin() + d,
             Curve::Power { a, b, x0 } => a * (x / x0).powf(*b),
             Curve::Logarithmic { a, b } => a + b * x.ln(),
             Curve::Logistic { c, b, midpoint, .. } => logistic(*c, *b, *midpoint, x),
@@ -192,8 +194,8 @@ impl Curve {
                 let exponent = bin(BinaryOp::Mul, num(*k)?, shifted(*x0)?);
                 scaled(*a, bin(BinaryOp::Pow, Expr::Constant(Constant::E), exponent))?
             }
-            Curve::Sine { a, b, c, d } => {
-                let angle = plus(bin(BinaryOp::Mul, num(*b)?, x()), *c, None)?;
+            Curve::Sine { a, b, c, d, x0 } => {
+                let angle = plus(bin(BinaryOp::Mul, num(*b)?, shifted(*x0)?), *c, None)?;
                 let wave = bin(BinaryOp::Mul, num(*a)?, Expr::call("sin", vec![angle]));
                 plus(wave, *d, None)?
             }

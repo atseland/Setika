@@ -48,3 +48,16 @@ fn telescoping_logarithms() {
         assert_eq!(shown(input), expected, "{input}");
     }
 }
+
+#[test]
+fn a_geometric_series_is_known_in_all_its_forms() {
+    let table = [
+        ("Rekke(1/x^k; k, 0, ∞)", "Når(x/(x - 1), abs(1/x) < 1)"),
+        ("Rekke(1000/(1 + p)^k; k, 1, ∞)", "Når(1000/p, abs(1/(p + 1)) < 1)"),
+        ("Rekke(5*2^(-k)*3^(-k); k, 0, ∞)", "6"),
+        ("Rekke((x^2)^k; k, 0, ∞)", "Når(-1/(x^2 - 1), x^2 < 1)"),
+    ];
+    for (input, expected) in table {
+        assert_eq!(shown(input), expected, "{input}");
+    }
+}
