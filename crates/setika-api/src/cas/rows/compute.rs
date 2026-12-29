@@ -14,7 +14,7 @@ use super::figure_notes::{
 };
 use super::give_rows::new_points;
 use super::locals::{Locals, defines, fails_as_written, holding, is_number_value, unknown_command};
-use super::measure::{bare_r_squared, owned_definition};
+use super::measure::{bare_r_squared, owned_definition, regression_row_named};
 use super::parse::{Read, edit_latex, input_latex, parse_row_read};
 use super::reading::{Statement, is_check, refusal, statement_of, unasked_name, unknown_function};
 use super::references::{
@@ -356,6 +356,12 @@ pub(super) fn pass(
                         known_angle(name, &traces, definitions)
                     });
                 let asked = if c.degrees() { angles::radian_form(&written) } else { written };
+                let asked = regression_row_named(asked, |n| {
+                    let trace = traces.get(n.checked_sub(1)?)?;
+                    // `RegLin(L)` uten navn får navnet til funksjonen raden laget.
+                    let made = || trace.saved.object(c).map(|o| o.name.clone());
+                    trace.passed.as_ref().map(|(name, ..)| name.clone()).or_else(made)
+                });
                 // `$n` får summen slik den står (`Trace::counted`), ellers svaret.
                 let values = reference_values(&asked, |i| {
                     #[cfg(test)]

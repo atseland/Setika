@@ -106,7 +106,8 @@ pub fn sine_regression(points: &Points) -> Result<Fit, RegressionError> {
     if a < 0.0 {
         (a, c) = (-a, c + PI);
     }
-    let curve = Curve::Sine { a, b, c: wrapped(c - b * lo), d };
+    let x0 = if super::far_from_origin(points) { super::start_point(points) } else { 0.0 };
+    let curve = Curve::Sine { a, b, c: wrapped(c - b * (lo - x0)), d, x0 };
     let fitted = fit(curve, points);
     let spread = points.iter().map(|p| (p.1 - mean).abs()).fold(0.0, f64::max);
     // R² er NaN eller ikke positiv: ikke bedre enn snittet.
@@ -125,7 +126,7 @@ mod tests {
     }
 
     fn parameters(f: &Fit) -> (f64, f64, f64, f64) {
-        let Curve::Sine { a, b, c, d } = f.curve else { panic!("{:?}", f.curve) };
+        let Curve::Sine { a, b, c, d, .. } = f.curve else { panic!("{:?}", f.curve) };
         (a, b, c, d)
     }
 
@@ -168,6 +169,9 @@ mod tests {
         for &(x, y) in &points {
             near(f.curve.predict(x), y, 0.3);
         }
+        // Uttrykket regner fra den første x-verdien, så en avrundet vinkelfart ikke flytter fasen.
+        let text = setika_expr::to_text(&f.curve.to_expr("x").unwrap());
+        assert!(text.contains("(x - 2002.0)"), "{text}");
     }
 
     #[test]

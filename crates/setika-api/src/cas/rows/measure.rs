@@ -1493,6 +1493,21 @@ pub(super) fn regression_asked(expr: &Expr, c: &Construction, used: &RefCell<Vec
         let Expr::Call { name, args } = e else { return None };
         let [Expr::Symbol(s)] = args.as_slice() else { return None };
         commands::find(commands::Owner::Regression, name)
+/// `Forklaringsgrad($1)` der rad 1 definerer regresjonen `f`: spørsmålet gjelder `f`. `$1` alene
+/// ville satt inn formelen, som ikke har dataene med seg.
+pub(super) fn regression_row_named(expr: Expr, name_of: impl Fn(usize) -> Option<String>) -> Expr {
+    let asks = |name: &str| {
+        commands::find(commands::Owner::Regression, name)
+            .is_some_and(|row| row.op == Op::Regression(commands::RegressionOp::RSquared))
+    };
+    rewrite(&expr, &|e| {
+        let Expr::Call { name, args } = e else { return None };
+        let [Expr::Symbol(s)] = args.as_slice() else { return None };
+        let row = super::references::placeholder(s).filter(|_| asks(name))?;
+        Some(Expr::call(name, vec![Expr::Symbol(name_of(row)?)]))
+    })
+}
+
             .filter(|row| row.op == Op::Regression(commands::RegressionOp::RSquared))?;
         let id = c.find(s)?;
         c.regression_r_squared(id)?;

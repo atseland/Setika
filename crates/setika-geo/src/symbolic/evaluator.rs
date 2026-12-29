@@ -1496,10 +1496,7 @@ impl Evaluator<'_> {
                 }
                 _ => return Err(msg!("fn.notOneVariable", name = f)),
             },
-            other => {
-                let x = Names::from(["x".to_owned()]);
-                ("x".to_owned(), self.walk(other, &x, keep, depth)?)
-            }
+            other => self.model_body(other, keep, depth)?,
         };
         let value = fit::r_squared(&data, &body, &var)?;
         number(value)
@@ -1644,3 +1641,22 @@ fn is_local_maximum(name: &str) -> bool {
     use setika_expr::commands::{self, CasOp, Op, Owner};
     commands::find_any_case(Owner::Cas, name).is_some_and(|c| c.op == Op::Cas(CasOp::LocalMaximum))
 }
+                // `g = RegLin(L)`: navnet står for uttrykket, som om det sto skrevet.
+                Some(Binding::Value(_)) => self.model_body(&function, keep, depth)?,
+    /// En modell skrevet som uttrykk, og variabelen den er en funksjon av: den ene bokstaven som
+    /// står igjen, ellers `x`.
+    fn model_body(
+        &mut self,
+        model: &Expr,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<(String, Expr), Message> {
+        let body = self.walk(model, &Names::from(["x".to_owned()]), keep, depth)?;
+        let free = body.free_symbols();
+        let var = match free.first() {
+            Some(only) if free.len() == 1 => only.clone(),
+            _ => "x".to_owned(),
+        };
+        Ok((var, body))
+    }
+

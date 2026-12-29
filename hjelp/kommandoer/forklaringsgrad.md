@@ -9,7 +9,7 @@ Gir forklaringsgraden $R^2$ som et tall. 1 betyr at modellen går gjennom alle p
 ## Begrensninger
 
 - Argumentet må være en regresjon, som `RegLin(…)` eller en funksjon laget av en regresjon, eller datapunktene og en funksjon etter semikolon.
-- Funksjonen etter semikolon må være en funksjon av én variabel som er definert.
+- Etter semikolon står en funksjon av én variabel, et navn på et uttrykk, som `g = RegLin(L)`, eller uttrykket selv.
 
 ## Se også
 
