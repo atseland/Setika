@@ -322,8 +322,7 @@ fn max_of_a_missing_function_inside_an_expression_gives_unknown_name() {
 
 /// #165: `Maks` og `Min` av en funksjon skrevet med `Hvis` og flere vilkår der hver bit har to
 /// ender, som den samme forskriften med semikolon. En ende som ikke er med, gir ingen verdi der
-/// (`fn.notAttained`). Overlapper vilkårene, gjelder det første som er sant, og svaret er feilen
-/// som før.
+/// (`fn.notAttained`). Overlapper vilkårene, gjelder det første som er sant.
 #[test]
 fn max_and_min_of_if_with_two_sided_pieces() {
     let m = "m(x) := Hvis(0 <= x <= 1, x, 1 < x <= 2, 2 - x)";
@@ -331,7 +330,8 @@ fn max_and_min_of_if_with_two_sided_pieces() {
         ([m, "Maks(m)"], "1"),
         ([m, "Min(m)"], "0"),
         ([m, "Maks(m(x))"], "1"),
-        ([m, "Nullpunkt(m)"], "x = 0 ∨ x = 2"),
+        // Som med semikolon: et navngitt punkt per nullpunkt (det første er `A`).
+        ([m, "Nullpunkt(m)"], "A = (0, 0)"),
         ([m, "m(1.5)"], "0.5"),
         (["m(x) := Hvis(0 <= x < 1, x, 1 < x <= 2, 2 - x)", "Maks(m)"], "ERR fn.notAttained"),
         (["m(x) := Hvis(0 <= x < 1, x, 1 < x <= 2, 2 - x)", "Min(m)"], "0"),
@@ -340,7 +340,7 @@ fn max_and_min_of_if_with_two_sided_pieces() {
         (["m(x) := Hvis(0 <= x <= 1, x)", "Min(m)"], "0"),
         (["m(x) := Hvis(0 <= x <= 1, x, 2 - x)", "Maks(m)"], "ERR fn.maxUnbounded"),
         (["m(x) := Hvis(0 <= x <= 1, x, 2 - x)", "m(-1)"], "3"),
-        (["m(x) := Hvis(0 <= x <= 1, x, 0.5 < x <= 2, 2 - x)", "Maks(m)"], "ERR fn.extremeUnknown"),
+        (["m(x) := Hvis(0 <= x <= 1, x, 0.5 < x <= 2, 2 - x)", "Maks(m)"], "1"),
     ] {
         assert_eq!(run_rows(&rows), expected, "{rows:?}");
     }

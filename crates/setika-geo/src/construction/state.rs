@@ -30,6 +30,9 @@ pub struct GeoObject {
     pub(crate) parents: Vec<ObjectId>,
     /// Svaret fra den symbolske motoren, for definisjoner med CAS-kommandoer.
     pub(crate) derived: Option<Result<Expr, Message>>,
+    /// Funksjonen `f(x) := Hvis(…)` som delt forskrift ([`crate::symbolic::if_pieces`]), når den
+    /// er skrevet med `Hvis`.
+    pub(crate) split: Option<Expr>,
     /// Brukeren har gitt likningen eller ulikheten navnet; da skrives den `k: …`.
     pub(crate) named: bool,
     /// Et numerisk søk bak verdien kunne ikke se alle løsningene.
@@ -78,10 +81,27 @@ impl GeoObject {
     /// Uttrykket verdien regnes ut fra: svaret fra den symbolske motoren når definisjonen har
     /// CAS-kommandoer, ellers uttrykket i definisjonen. `None` når kommandoen ikke ga noe svar.
     pub fn effective_expr(&self) -> Option<&Expr> {
+        self.split.as_ref().or_else(|| self.unsplit_expr())
+    }
+
+    fn unsplit_expr(&self) -> Option<&Expr> {
         match &self.derived {
             Some(result) => result.as_ref().ok(),
             None => self.definition.expr(),
         }
+    }
+
+    /// `Hvis` i forskriften skrevet som biter, så grafen, punktene og kommandoene leser den likt.
+    fn split_pieces(&self) -> Option<Expr> {
+        let Expr::Assign { name, params: Some(params), pieces } = self.unsplit_expr()? else {
+            return None;
+        };
+        let split = crate::symbolic::if_pieces(params, pieces);
+        (split.len() > 1 || split != *pieces).then(|| Expr::Assign {
+            name: name.clone(),
+            params: Some(params.clone()),
+            pieces: split,
+        })
     }
 
     /// Svaret fra den symbolske motoren, eller meldingen om hvorfor det mangler.
@@ -217,6 +237,12 @@ impl State {
             && let Ok(object) = self.get_mut(id)
         {
             object.derived = derived;
+        }
+        if let Some(split) = self.objects.get(&id).map(|o| o.split_pieces())
+            && self.objects.get(&id).is_some_and(|o| o.split != split)
+            && let Ok(object) = self.get_mut(id)
+        {
+            object.split = split;
         }
         let Some((value, flags)) =
             self.objects.get(&id).map(|o| self.notes.watching(|| compute::evaluate(self, o)))
