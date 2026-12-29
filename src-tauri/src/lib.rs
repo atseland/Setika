@@ -18,6 +18,7 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent, Wry};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder};
 use tauri_plugin_opener::OpenerExt;
 
+mod backup;
 mod coalesce;
 mod engine;
 mod exam;
@@ -41,6 +42,8 @@ use policy::{CSV_FILTER, FILTER, PYTHON_FILTER, filter, tool_filter};
 const MAIN_WINDOW: &str = "main";
 /// Hendelsen som ber grensesnittet spørre om ulagrede endringer.
 const CLOSE_REQUESTED: &str = "close-requested";
+/// Hendelsen som sier at sikkerhetskopien ikke ble tatt.
+const BACKUP_FAILED: &str = "backup-failed";
 /// Hvor ofte ulagrede endringer kopieres til side.
 const AUTOSAVE_EVERY: Duration = Duration::from_secs(10);
 
@@ -253,6 +256,7 @@ fn log_frontend_error(text: String) {
 #[expect(clippy::expect_used, reason = "uten motortråd kan appen ikke virke; stopp ved oppstart")]
 fn start_engine(app: AppHandle, inbox: mpsc::Receiver<Message<Channel<EngineReply>>>) {
     let host = Arc::clone(&app.state::<AppState>().host);
+    let mut warning = backup::BackupWarning::default();
     engine::spawn(move || {
         engine::run(
             &inbox,
@@ -265,6 +269,11 @@ fn start_engine(app: AppHandle, inbox: mpsc::Receiver<Message<Channel<EngineRepl
                 rpc::call(host, command, args)
             },
             |seen: Observed| {
+                if warning.due(&seen)
+                    && let Err(e) = app.emit(BACKUP_FAILED, ())
+                {
+                    eprintln!("Kunne ikke varsle om sikkerhetskopien: {e}");
+                }
                 exam::mirror(&app, seen.exam);
                 show_title(&app, seen.title);
                 speak(&app, seen.language);
@@ -534,7 +543,7 @@ fn seed(host: &mut Host) {
 }
 
 fn autosave_job() -> Message<Channel<EngineReply>> {
-    let command = "autosave".to_owned();
+    let command = engine::AUTOSAVE.to_owned();
     Message::Command(coalesce::Job { command, args: Value::Null, replies: Vec::new() })
 }
 
@@ -991,6 +1000,34 @@ mod tests {
         app.0.queue().send(autosave_job()).unwrap();
         drop(run_queued(app));
         assert!(Host::new(Some(dir.clone())).recoverable().is_some());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_failing_backup_warns_once_until_it_works_again() {
+        // Datamappen lar seg ikke lage: det ligger en fil der.
+        let dir = folder("autosave-feiler");
+        fs::write(&dir, "").unwrap();
+        let (state, inbox) = state(Host::new(Some(dir.clone())));
+        edit(&state.host);
+        let jobs = state.queue();
+        let backups = |n: usize| (0..n).for_each(|_| jobs.send(autosave_job()).unwrap());
+        backups(3);
+        let free = dir.clone();
+        jobs.send(Message::Task(Box::new(move |_| fs::remove_file(free).unwrap()))).unwrap();
+        backups(1);
+        drop(jobs);
+        let host = Arc::clone(&state.host);
+        drop(state);
+        let mut warning = backup::BackupWarning::default();
+        let mut warned = Vec::new();
+        engine::run(&inbox, &host, rpc::call, |seen| warned.push(warning.due(&seen)));
+        // To kopier etter hverandre kan være slått sammen; den første feilen varsler, og bare den.
+        assert_eq!(warned.iter().filter(|w| **w).count(), 1, "{warned:?}");
+        assert!(warned[0]);
+        // Låsen på kopien slippes, så den kan finnes igjen.
+        drop(host);
+        assert!(Host::new(Some(dir.clone())).recoverable().is_some(), "den siste ble tatt");
         let _ = fs::remove_dir_all(dir);
     }
 }

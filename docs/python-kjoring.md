@@ -24,13 +24,23 @@ startes aldri i bakgrunnen mens en annen delapp står framme.
 hovedtråd                                   worker
 PythonRunner ── postMessage (init, run) ──▶  worker.ts ── Pyodide ── _skolepy.py
                                                             (kilden heter skolepy.py)
-             ◀── output, figure, input, done ─┘
-             ══ delt minne: input-svar og avbrudd (Atomics) ══
+             ◀── figure, input, done ─────────┘
+             ══ delt minne: utskrift, input-svar og avbrudd (Atomics) ══
 ```
 
 - **Hver kjøring** får et nytt navnerom (`_skolepy.run`). Moduler blir lastet, så neste kjøring er rask.
-- **Utskrift** strømmer fra workeren ved hver skriving. Resultatfeltet samler hendelsene og tegner
-  høyst én gang per bilde, og holder de siste 200 000 tegnene.
+- **Utskrift** går gjennom en ringbuffer i delt minne (`outbox.ts`, 128 kB). Workeren sender én
+  melding når det er noe å lese, og siden leser høyst hvert 32. ms. Er bufferet fullt, venter
+  programmet, så en evig løkke med `print` ikke legger en kø foran siden, og «Stopp» virker med en
+  gang. En buffer i workeren selv går ikke: Python kjører synkront, så ingen tidtaker kunne tømt den
+  når programmet slutter å skrive (`print` før en lang løkke). Foran hver annen melding fra
+  kjøringen (figur, turtle, input, feil og ferdig) står et skille i bufferet, og siden leser aldri
+  forbi et skille før meldingen er kommet. Sammen med merker for stdout og stderr holder det
+  rekkefølgen programmet hadde. Uten delt minne sendes hver skriving som en melding (`output`).
+- **Grenser for utskriften:** resultatfeltet tegner høyst én gang per bilde og holder de siste
+  200 000 tegnene (`MAX_CHARS` i `consoleModel.ts`), kuttet ved et linjeskift når det finnes, med
+  «Eldre utskrift er fjernet.» øverst. Utskriften som lagres fra kjøringen, har samme grense og samme
+  linje. Skjermleseren får et sammendrag når en porsjon er over 20 000 tegn.
 - **input()** venter med `Atomics.wait` i workeren; svaret skrives i delt minne fra hovedtråden.
 - **Stopp** skriver SIGINT i Pyodides avbruddsbuffer, så Python får `KeyboardInterrupt` uten å
   starte på nytt. Pyodide leser og nuller bufferet uten atomiske operasjoner, så et signal som

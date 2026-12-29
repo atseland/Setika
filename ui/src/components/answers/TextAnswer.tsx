@@ -16,10 +16,11 @@ import { confirmedOr, draftOf, failureOf, writeAnswer } from "../../answers/answ
 import { answerLines, serializeAnswer, typedLatex, type Piece } from "../../answers/answerText";
 import { harden, loadMathlive } from "../../cas/mathlive";
 import { leavingDocument } from "../../state/documentScope";
-import { reasonText } from "../../backend/transport";
+import { logError, reasonText } from "../../backend/transport";
 import { ariaBool } from "../../shared/aria";
 import { pressed, shortcut } from "../../shared/shortcuts";
 import { t } from "../../i18n";
+import { warnUser } from "../../state/toast";
 import Formula from "../common/Formula";
 import { registerTextAnswerTarget } from "../../cas/answerPick";
 import "../../styles/text-answer.css";
@@ -199,6 +200,9 @@ export default function TextAnswer(props: {
     return span;
   }
 
+  /** Venter formelen `span` fortsatt på MathLive? */
+  const waitsFor = (span: HTMLElement) => pending?.span === span;
+
   /** Tegnene skrevet mens formelen `span` ventet på MathLive; `undefined` når åpningen er avbrutt. */
   function claimPending(span: HTMLElement) {
     const waiting = pending;
@@ -213,7 +217,14 @@ export default function TextAnswer(props: {
     // Åpningen er registrert med en gang, så tegn som kommer mens MathLive lastes, går til formelen.
     pending = { span, typed: "" };
     setMode("math");
-    const { MathfieldElement } = await loadMathlive();
+    const mathlive = await loadMathlive().catch(logError);
+    if (!mathlive) {
+      // Tegnene som er skrevet, blir stående i svaret. Neste åpning laster på nytt.
+      if (waitsFor(span)) closeFormula("after");
+      warnUser(() => t("math.loadFailed"));
+      return;
+    }
+    const { MathfieldElement } = mathlive;
     const typed = claimPending(span);
     if (typed === undefined || !span.isConnected) return;
     const field = new MathfieldElement();

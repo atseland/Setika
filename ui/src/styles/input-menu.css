@@ -156,3 +156,34 @@
     margin: 6px 2px;
   }
 }
+
+/* Noe lot seg ikke laste (LoadGuard, RetryMessage). */
+.lastefeil-flate {
+  display: contents;
+}
+
+.lastefeil p {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--blekk);
+}
+
+/* I stedet for feltet i komponisten, som ellers har fast høyde. */
+.field:has(> .lastefeil) {
+  height: auto;
+}
+
+.lastefeil-linje {
+  display: flex;
+  padding: 6px 0;
+  font: 400 15px/1.4 var(--font-tekst);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.lastefeil-valg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -4,6 +4,7 @@
 // ikke kan vente på meldinger. Uten delt minne (siden er ikke cross-origin-isolert) virker ikke
 // input(), og Stopp må starte workeren på nytt.
 import type { PyodideAPI } from "pyodide";
+import { createOutboxWriter, type OutboxWriter, type Stream } from "./outbox";
 import { PRELOAD } from "./pyodideFiles";
 import {
   DATA_BYTES,
@@ -49,6 +50,7 @@ const MAX_TEXT_BYTES = 1_000_000;
 /** Større filer enn dette sendes ikke tilbake. */
 const MAX_FILE_BYTES = 20_000_000;
 let shared: SharedBuffers | null = null;
+let outbox: OutboxWriter | null = null;
 let current = 0;
 /** Navnet på hver modul eleven kan importere → pakken i låsefila. */
 const packageOf = new Map<string, string>();
@@ -57,16 +59,20 @@ const inflight = new Map<string, Promise<void>>();
 /** Kjøringer eleven har stoppet mens de ventet på pakker. */
 const cancelled = new Set<number>();
 
-const post = (message: FromWorker, transfer: Transferable[] = []) =>
+function post(message: FromWorker, transfer: Transferable[] = []) {
+  // Meldingene fra en kjøring kommer i samme rekkefølge som utskriften (`runner.ts`).
+  if ("id" in message) outbox?.fence();
   self.postMessage(message, transfer);
+}
 
-function writer(stream: "stdout" | "stderr") {
+function writer(stream: Stream) {
   const decoder = new TextDecoder();
   return {
     isatty: false,
     write(buffer: Uint8Array) {
       const text = decoder.decode(buffer, { stream: true });
-      if (text) post({ type: "output", id: current, stream, text });
+      if (text && outbox) outbox.write(stream, text);
+      else if (text) post({ type: "output", id: current, stream, text });
       return buffer.length;
     },
   };
@@ -94,6 +100,7 @@ const debug = (text: string) => post({ type: "debug", text });
 
 async function init(baseUrl: string, buffers: SharedBuffers | null) {
   shared = buffers;
+  if (buffers) outbox = createOutboxWriter(buffers.output, () => post({ type: "written" }));
   const { loadPyodide } = (await import(/* @vite-ignore */ `${baseUrl}pyodide.mjs`)) as {
     loadPyodide: (options: object) => Promise<PyodideAPI>;
   };

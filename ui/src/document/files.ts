@@ -273,6 +273,29 @@ export async function reloadAnyway() {
   setTimeout(() => (reloadChosen = false), 0);
 }
 
+/** Så lenge får det halvskrevne på seg når grensesnittet har stoppet; da kan en kø vente for alltid. */
+const SETTLE_AFTER_CRASH_MS = 3000;
+
+/**
+ * Last siden på nytt etter at grensesnittet stoppet (`shared/crash.ts`). I appen har motoren
+ * dokumentet. I webappen må kopien være skrevet først; `false` når den ikke kan stoles på, og da er
+ * dokumentet lastet ned i stedet, og siden står. Bruker ikke Solid: varsler vises ikke lenger.
+ */
+export async function reloadStopped(): Promise<boolean> {
+  await Promise.race([
+    settleEdits().catch(logError),
+    new Promise((done) => setTimeout(done, SETTLE_AFTER_CRASH_MS)),
+  ]);
+  if (inWeb && !inTao && !(await copyBeforeReload().catch(() => false))) {
+    await downloadCopy();
+    return false;
+  }
+  reloadChosen = true;
+  location.reload();
+  setTimeout(() => (reloadChosen = false), 0);
+  return true;
+}
+
 /** Kjør `action` nå, eller etter spørsmålet hvis noe ville gått tapt. */
 export function replacing(action: () => Promise<unknown>) {
   const run = () =>

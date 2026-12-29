@@ -1,13 +1,15 @@
 // Mattefeltet i CAS (B15): `<math-field>` fra MathLive, brukt av komponisten nederst og av en
 // lagret rad som redigeres. Feltet viser LaTeX; utkastet utenfor er tekstformen motoren leser
 // (`latexBridge.ts`). Tastene som er våre (F1, F2), tas før MathLive får dem.
-import { createEffect, createSignal, onCleanup, onSettled, untrack } from "solid-js";
+import { createEffect, createSignal, onCleanup, onSettled, Show, untrack } from "solid-js";
 import type { MoveOutEvent } from "mathlive";
 import { harden, loadMathlive, mathliveNow } from "../../cas/mathlive";
 import { asText, inputToLatex, latexToInput } from "../../cas/latexBridge";
 import { ariaField, ariaRef, setAria, setAriaRef, type CasMathField } from "../../cas/field";
 import { clearLive, speakFieldValue } from "../../cas/fieldValue";
-import { track } from "../../backend/transport";
+import { logError, track } from "../../backend/transport";
+import { t } from "../../i18n";
+import RetryMessage from "../common/RetryMessage";
 import { oneSided } from "../../cas/functionDomain";
 import { leaveFractions } from "../../cas/fractionExit";
 import {
@@ -280,6 +282,8 @@ export default function MathField(props: {
   }
 
   let host!: HTMLDivElement;
+  /** MathLive lot seg ikke laste; et nytt forsøk lager feltet. */
+  const [missing, setMissing] = createSignal<() => Promise<void>>();
   // MathLives innstillinger kan bare settes når feltet står i dokumentet («Mathfield not
   // mounted»), så feltet lages etter at verten er satt inn, og ikke om raden er borte da.
   onSettled(() => {
@@ -377,7 +381,16 @@ export default function MathField(props: {
     };
     const mathlive = mathliveNow();
     if (mathlive) create(mathlive);
-    else void loadMathlive().then(create);
+    else
+      void loadMathlive().then(create, (reason: unknown) => {
+        logError(reason);
+        if (gone) return;
+        setMissing(() => async () => {
+          create(await loadMathlive());
+          setMissing(undefined);
+          untrack(field)?.focus();
+        });
+      });
   });
 
   /** Send utklippstavlen i `event` til feltets MathLive som en egen hendelse. */
@@ -473,7 +486,13 @@ export default function MathField(props: {
     gone = true;
   });
 
-  return <div class={["mattefelt", props.class]} ref={host} />;
+  return (
+    <div class={["mattefelt", props.class]} ref={host}>
+      <Show when={missing()}>
+        {(retry) => <RetryMessage inline text={t("math.loadFailed")} retry={() => retry()()} />}
+      </Show>
+    </div>
+  );
 }
 
 /**

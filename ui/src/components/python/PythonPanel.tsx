@@ -41,12 +41,14 @@ import {
 } from "../../python/store";
 import { subtasks, taskList } from "../../state";
 import { dismissNotice, inform, warnUser } from "../../state/toast";
+import RetryMessage from "../common/RetryMessage";
 import SubtaskBar from "../common/SubtaskBar";
 import Dialog from "../common/Dialog";
 import { programStem, programFile } from "../../python/fileName";
 import { EngineFailure, logError, reasonText } from "../../backend/transport";
 import { createAnnouncer } from "../../python/announcer";
-import { createConsole } from "../../python/consoleModel";
+import { createConsole, MAX_CHARS } from "../../python/consoleModel";
+import { createTail } from "../../python/tail";
 import { figureText } from "../../python/figureText";
 import PythonConsole, { seconds } from "./PythonConsole";
 import type { ImageSource } from "./PythonFigureActions";
@@ -79,6 +81,8 @@ export interface PanelCommands {
 export default function PythonPanel(props: { ref?: (commands: PanelCommands) => void }) {
   const [phase, setPhase] = createSignal<Phase>("preparing");
   const [queued, setQueued] = createSignal(false);
+  /** Python lot seg ikke starte; står til et nytt forsøk lykkes. */
+  const [startFailed, setStartFailed] = createSignal(false);
   const [loading, setLoading] = createSignal<string[] | null>(null);
   /** Pakkene Python har lastet (bakgrunnen og kjøringene); testene og feilsøking leser dem. */
   const [packages, setPackages] = createSignal<string[]>([]);
@@ -145,8 +149,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   let known = "";
   /** Alt programmet har skrevet i kjøringen som pågår eller sist ble ferdig, med elevens svar og
    * feilmeldingen: det som lagres som utskrift. Figurene og tegningen fra turtle lagres som bilder
-   * (`made`). */
-  let captured = "";
+   * (`made`). Holder det resultatfeltet holder. */
+  const captured = createTail(MAX_CHARS);
   /** Figurene og turtle-tegningen i kjøringen som pågår, i den rekkefølgen de ble laget. */
   let made: Made[] = [];
   let disposed = false;
@@ -185,11 +189,16 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       } else if (next === "starting") {
         setWarmed(false);
         if (!queued()) setPhase("preparing");
-      } else if (next === "ready" && phase() === "preparing" && !queued()) setPhase("ready");
-      else if (next === "failed") setPhase("failed");
+      } else if (next === "failed") {
+        setPhase("failed");
+        setStartFailed(true);
+      } else {
+        setStartFailed(false);
+        if (phase() === "preparing" && !queued()) setPhase("ready");
+      }
     },
     output(stream, text) {
-      captured += text;
+      captured.add(text);
       setLoading(null);
       lines += (text.match(/\n/g) ?? []).length;
       output.push({ kind: stream, text });
@@ -234,7 +243,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   onSettled(() => {
     // Det eleven skriver her, sendes litt senere; lukking skal vente på det.
     checkBeforeClosing();
-    runner.start().catch(() => setPhase("failed"));
+    // `state` viser at det feilet.
+    runner.start().catch(logError);
     // Et utkast Rust avviste før panelet ble bygd opp igjen, hører til en bestemt deloppgave.
     // Ellers vises programmet uten deloppgave når det finnes, så det første med bokstav.
     const first = untrack(() => subtasks().python.at(0));
@@ -325,7 +335,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     const code = editor.getText(letter()) ?? "";
     const runLetter = letter();
     const runTask = taskList().active;
-    captured = "";
+    captured.clear();
     // En ny liste per kjøring: lagringen av forrige kjøring kan fortsatt gå.
     made = [];
     const images = made;
@@ -378,7 +388,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     if (result.error) {
       // Feilmeldingen er utskriften: Pythons egen tekst, med linjene i elevens kode.
       const error = result.error.traceback || result.error.message;
-      captured += (captured === "" || captured.endsWith("\n") ? "" : "\n") + error + "\n";
+      const before = captured.read().text;
+      captured.add(`${before === "" || before.endsWith("\n") ? "" : "\n"}${error}\n`);
       // Feil i en modul fra Python selv har en fil; linjen der hører ikke til programmet.
       const { file } = result.error;
       const line = file ? null : result.error.line;
@@ -397,6 +408,9 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       );
       setPhase("error");
       announcer.alert(errorAnnouncement(result.error));
+    } else if (runner.state === "failed") {
+      // Python startet ikke, eller stoppet; beskjeden med «Prøv igjen» står over utskriften.
+      setPhase("failed");
     } else if (result.interrupted) {
       output.push({ kind: "end", status: "stopped", seconds: took, line: result.stoppedAt });
       setPhase(runner.state === "starting" ? "preparing" : "stopped");
@@ -408,7 +422,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     }
     output.flush();
     // En stoppet kjøring har ikke skrevet ferdig, så den lagres ikke.
-    if (!result.interrupted) void saveRun(runTask, runLetter, runProgram, code, captured, images);
+    if (!result.interrupted) void saveRun(runTask, runLetter, runProgram, code, printed(), images);
     // Fokus som sto i svarfeltet (eller ble liggende i resultatet etter svaret), går tilbake til koden.
     if (
       answered &&
@@ -417,6 +431,12 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       editor.focus();
     answered = false;
     setRuns((n) => n + 1);
+  }
+
+  /** Utskriften som lagres, med merket øverst når starten er borte. */
+  function printed() {
+    const { text, cut } = captured.read();
+    return cut ? `${t("python.truncated")}\n${text}` : text;
   }
 
   /** Lagre utskriften fra kjøringen hos programmet den startet fra (`program`, id-en i økten),
@@ -498,8 +518,14 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     if (busy()) runner.stop();
   }
 
+  /** Knappen forsvinner når Python er klar, så fokus går til koden. */
+  async function retryStart() {
+    await runner.retry();
+    editor?.focus();
+  }
+
   function answer(line: string) {
-    captured += `${line}\n`;
+    captured.add(`${line}\n`);
     output.push({ kind: "answer", text: `${line}\n` });
     lines += 1;
     answered = true;
@@ -739,7 +765,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       if (next === letter()) editor?.setText(next, mainCode);
       setRunState(program.run);
       output.clear();
-      captured = "";
+      captured.clear();
       setErrorAt(null);
       setStale(false);
       setRanOnce(false);
@@ -1050,6 +1076,9 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
               onClear={clearOutput}
             />
           </div>
+          <Show when={startFailed()}>
+            <RetryMessage text={t("python.startFailed")} retry={retryStart} />
+          </Show>
           <PythonConsole
             chunks={output.chunks()}
             waitingFor={waitingFor()}
