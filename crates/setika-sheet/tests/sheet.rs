@@ -961,6 +961,20 @@ fn e44_percent_entry_and_formatting() {
     }
 }
 
+/// A5: en kopiert prosentcelle gir tallet med de sifrene prosenten viser.
+#[test]
+fn a_copied_percent_cell_keeps_the_digits_it_shows() {
+    let copied = |input: &str, decimals: Option<u8>| {
+        let mut s = sheet(&[("A1", input)]);
+        s.update_format(at("A1").into(), |f| (f.percent, f.decimals) = (true, decimals));
+        s.exchange_text(at("A1"))
+    };
+    assert_eq!(copied("0.256", Some(0)), "0.26");
+    assert_eq!(copied("0.256", Some(1)), "0.256");
+    assert_eq!(copied("-0.4", Some(0)), "-0.40");
+    assert_eq!(copied("0.5", None), "0.5");
+}
+
 #[test]
 fn e44_zero_decimals() {
     let mut s = Sheet::new();

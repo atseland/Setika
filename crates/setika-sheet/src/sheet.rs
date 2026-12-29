@@ -230,9 +230,10 @@ impl Sheet {
     }
 
     /// Verdien som tekst til utklippstavlen: kan limes inn og leses igjen, uavhengig av avrundingen i
-    /// dokumentet.
+    /// dokumentet. En prosentcelle gir tallet, med de samme sifrene som i prosenten (`26%` er 0.26).
     pub fn exchange_text(&self, c: CellRef) -> String {
-        self.text_of(c, exchange_number)
+        let extra = if self.format(c).percent { 2 } else { 0 };
+        self.text_of(c, |v, decimals| exchange_number(v, decimals.map(|d| d.saturating_add(extra))))
     }
 
     fn text_of(&self, c: CellRef, number: impl Fn(f64, Option<u8>) -> String) -> String {
