@@ -59,6 +59,7 @@ mod aggregate;
 mod csv;
 mod edit;
 mod error;
+mod excel;
 mod format;
 mod formula;
 mod functions;

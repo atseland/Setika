@@ -43,7 +43,7 @@ pub(crate) fn is_function(name: &str) -> bool {
 }
 
 /// Regnearkfunksjonen med dette navnet i uttrykket. `If` regnes ut av den felles evaluatoren.
-fn function(name: &str) -> Option<Function> {
+pub(crate) fn function(name: &str) -> Option<Function> {
     commands::of(Owner::Sheet).find_map(|row| match row.op {
         Op::Sheet(f) if f != Function::If && f.expression_name() == name => Some(f),
         _ => None,
@@ -654,7 +654,7 @@ fn criterion_truth(criterion: &Expr, env: &BindVar<'_>) -> Result<f64, EvalError
 }
 
 /// `x ∘ a` eller `a ∘ x`, der `a` ikke avhenger av `x`.
-fn comparison_with_x(criterion: &Expr) -> Option<(Comparison, &Expr)> {
+pub(crate) fn comparison_with_x(criterion: &Expr) -> Option<(Comparison, &Expr)> {
     let (comparison, lhs, rhs) = match criterion {
         Expr::Relation { op, lhs, rhs } => {
             let comparison = match op {
@@ -689,7 +689,7 @@ fn comparison_with_x(criterion: &Expr) -> Option<(Comparison, &Expr)> {
 }
 
 /// Området et argument viser til: `A1:B5` eller én celle.
-fn range_argument(arg: &Expr) -> Option<CellRange> {
+pub(crate) fn range_argument(arg: &Expr) -> Option<CellRange> {
     match arg {
         Expr::Call { name, args } if name == RANGE => range_of(args),
         Expr::Symbol(s) => CellRef::from_symbol(s).map(CellRange::single),
@@ -698,7 +698,7 @@ fn range_argument(arg: &Expr) -> Option<CellRange> {
 }
 
 /// Del `">=4"` i sammenlikning og verdi.
-fn split_criterion(s: &str) -> (Comparison, &str) {
+pub(crate) fn split_criterion(s: &str) -> (Comparison, &str) {
     use Comparison::*;
     const OPERATORS: &[(&str, Comparison)] = &[
         (">=", GreaterOrEqual),

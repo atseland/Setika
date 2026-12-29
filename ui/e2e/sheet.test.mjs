@@ -1484,11 +1484,11 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await shows("A1", "1");
   });
 
-  it("E44 varsler hvilke formler som ble tekst ved eksport", async () => {
+  it("E44 varsler hvilke formler som ikke ble med ved eksport", async () => {
     await paste("A1", "=Hvis(1>0;sin(1);0)\t=1+2\t=cos(1)");
     await t.rpc("test_set_dialog_path", { name: "formler.xlsx" });
     await exportAs("XLSX");
-    await t.page.getByText(/lagret som tekst i Excel-filen: A1, C1/).waitFor();
+    await t.page.getByText(/ble ikke med i Excel-filen.*: A1, C1/).waitFor();
     // I webappen kommer meldingen før nettleseren har skrevet nedlastingen til disk.
     await t.until(() => existsSync(join(t.work, "formler.xlsx")), "Excel-filen");
   });

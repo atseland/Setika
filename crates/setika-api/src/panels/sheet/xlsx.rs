@@ -31,12 +31,11 @@ fn fits_unpacked(bytes: &[u8], limit: u64) -> Result<bool, zip::result::ZipError
     Ok(true)
 }
 
-fn translate(input: &str, export: bool) -> Option<String> {
+/// Formelen i en Excel-fil slik arket skriver den. `None` når arket ikke har det som står der.
+fn translate(input: &str) -> Option<String> {
     let mut out = String::new();
     let mut rest = input;
     let mut quoted = false;
-    let mut function = "";
-    let mut calls = Vec::new();
     while let Some(c) = rest.chars().next() {
         if c == '"' {
             quoted = !quoted;
@@ -58,12 +57,12 @@ fn translate(input: &str, export: bool) -> Option<String> {
                 // Excel lagrer funksjoner fra 2010 og senere med prefikset `_xlfn.` (`STDEV.P`,
                 // `VAR.S`), og de eldre `STDEVP` og `VARP` er populasjonen.
                 let lookup = match word.get(..6) {
-                    Some(p) if !export && p.eq_ignore_ascii_case("_xlfn.") => &word[6..],
+                    Some(p) if p.eq_ignore_ascii_case("_xlfn.") => &word[6..],
                     _ => word,
                 };
                 let lookup = match lookup.to_ascii_uppercase().as_str() {
-                    "STDEVP" if !export => "stdev.p",
-                    "VARP" if !export => "var.p",
+                    "STDEVP" => "stdev.p",
+                    "VARP" => "var.p",
                     _ => lookup,
                 };
                 let name = match find_any_case(Owner::Sheet, lookup).map(|cmd| cmd.op) {
@@ -80,10 +79,8 @@ fn translate(input: &str, export: bool) -> Option<String> {
                         SheetOp::Count => "COUNT",
                         SheetOp::Median => "MEDIAN",
                         SheetOp::CountIf => "COUNTIF",
-                        SheetOp::Stdev if export => "STDEVP",
                         SheetOp::Stdev => "STDEV.P",
                         SheetOp::StdevSample => "STDEV",
-                        SheetOp::Variance if export => "VARP",
                         SheetOp::Variance => "VAR.P",
                         SheetOp::VarianceSample => "VAR",
                         _ => return None,
@@ -92,7 +89,6 @@ fn translate(input: &str, export: bool) -> Option<String> {
                     _ if word.eq_ignore_ascii_case("sqrt") => "SQRT",
                     _ => return None,
                 };
-                function = name;
                 out.push_str(name);
             } else {
                 out.push_str(word);
@@ -102,38 +98,7 @@ fn translate(input: &str, export: bool) -> Option<String> {
         if !quoted && matches!(c, '!' | '[' | ']' | '|' | '@' | '#' | '\'' | '&' | '%') {
             return None;
         }
-        if export && !quoted {
-            match c {
-                '(' => calls.push((std::mem::take(&mut function), Vec::<usize>::new())),
-                ',' | ';' => {
-                    if let Some((_, separators)) = calls.last_mut() {
-                        separators.push(out.len() + 1);
-                    }
-                }
-                ')' => {
-                    let (name, separators) = calls.pop()?;
-                    match name {
-                        "ROUND" if separators.is_empty() => out.push_str(",0"),
-                        "IF" => {
-                            // Hvert ekstra par med vilkår og svar blir en IF i ellers-grenen.
-                            for &pos in separators
-                                .iter()
-                                .take(separators.len().saturating_sub(1))
-                                .skip(1)
-                                .step_by(2)
-                                .rev()
-                            {
-                                out.insert_str(pos, "IF(");
-                                out.push(')');
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                _ => {}
-            }
-        }
-        out.push(if !quoted && export && c == ';' { ',' } else { c });
+        out.push(c);
         rest = &rest[c.len_utf8()..];
     }
     (!quoted).then_some(out)
@@ -184,7 +149,7 @@ pub(super) fn import(
         if f.is_empty() {
             continue;
         }
-        let text = match translate(f, false) {
+        let text = match translate(f) {
             Some(v) => format!("={v}"),
             None => {
                 warned = true;
@@ -264,23 +229,19 @@ pub(super) fn export(c: &Construction) -> Result<(Vec<u8>, Option<ErrorDto>), Xl
             }
             fmt = fmt.set_num_format(pattern);
         }
-        let input = s.input_with_closed_ranges(cell);
-        if let Some(raw) = input.trim_start().strip_prefix('=') {
-            if let Some(formula) = translate(raw, true)
-                && !matches!(s.value(cell), CellValue::Error(_))
-            {
-                let result =
-                    s.value(cell).number().map_or_else(|| s.display_text(cell), |v| v.to_string());
-                ws.write_formula_with_format(
-                    r,
-                    col,
-                    Formula::new(formula).set_result(result),
-                    &fmt,
-                )?;
-            } else {
-                converted.push(cell.to_string());
-                ws.write_string_with_format(r, col, s.input(cell), &fmt)?;
-            }
+        let written = s.input(cell);
+        let failed = matches!(s.value(cell), CellValue::Error(_));
+        if !failed && let Some(formula) = s.excel_formula(cell) {
+            let result =
+                s.value(cell).number().map_or_else(|| s.display_text(cell), |v| v.to_string());
+            ws.write_formula_with_format(r, col, Formula::new(formula).set_result(result), &fmt)?;
+            continue;
+        }
+        if written.trim_start().starts_with('=') {
+            converted.push(cell.to_string());
+        }
+        if failed {
+            ws.write_string_with_format(r, col, written, &fmt)?;
         } else {
             match s.value(cell) {
                 CellValue::Number(v) => {
@@ -909,28 +870,32 @@ mod tests {
         assert!(xml.contains("$B$1:$B$3"));
         assert!(zip.by_name("xl/charts/chart2.xml").is_err());
     }
+    /// Formelen skrives fra uttrykket (`Sheet::excel_formula`). Der Excel ikke har den, står svaret
+    /// som et tall, så formlene som leser cellen, fortsatt stemmer (D389).
     #[test]
-    fn review_excel_functions() {
-        assert_eq!(translate("avrund(A1)", true).as_deref(), Some("ROUND(A1,0)"));
-        assert_eq!(
-            translate(r#"Hvis(A1>2;avrund(A1;1);A1>1;"a,b";A1>0;1;0)"#, true).as_deref(),
-            Some(r#"IF(A1>2,ROUND(A1,1),IF(A1>1,"a,b",IF(A1>0,1,0)))"#)
-        );
-        // Både det norske og det engelske navnet blir SUMPRODUCT, med komma mellom områdene.
-        for written in ["SummerProdukt(A1:A4; B1:B4)", "sumproduct(A1:A4; B1:B4)"] {
-            assert_eq!(translate(written, true).as_deref(), Some("SUMPRODUCT(A1:A4, B1:B4)"));
+    fn a_formula_excel_does_not_have_is_saved_as_its_value() {
+        let mut s = Session::new();
+        s.sheet_paste("A1", "3\n7").unwrap();
+        for (cell, input) in [
+            ("B1", "=2A1"),
+            ("B2", "=Variasjonsbredde(A1:A2)"),
+            ("B3", "=B2+1"),
+            ("B4", "=A1/0"),
+            ("B5", "=A1>2"),
+        ] {
+            s.sheet_set(cell, input).unwrap();
         }
-        assert_eq!(
-            translate("SUMPRODUCT(A1:A4,B1:B4)/SUM(B1:B4)", false).as_deref(),
-            Some("SUMPRODUCT(A1:A4,B1:B4)/SUM(B1:B4)")
-        );
-        // #107: `STDAV` og `VAR` deler på n − 1 som Excels `STDEV` og `VAR`; populasjon er `STDEVP`.
-        assert_eq!(translate("STDAV(A1:A4)", true).as_deref(), Some("STDEV(A1:A4)"));
-        assert_eq!(translate("var(A1:A4)", true).as_deref(), Some("VAR(A1:A4)"));
-        assert_eq!(translate("Standardavvik(A1:A4)", true).as_deref(), Some("STDEVP(A1:A4)"));
-        // #131: `VARIANS` er utvalget som i norsk Excel; `Variance` er populasjonen.
-        assert_eq!(translate("VARIANS(A1:A4)", true).as_deref(), Some("VAR(A1:A4)"));
-        assert_eq!(translate("Variance(A1:A4)", true).as_deref(), Some("VARP(A1:A4)"));
+        let (bytes, warning) = export(s.construction()).unwrap();
+        let warning = warning.unwrap();
+        assert_eq!(warning.code, "sheet.xlsxFormulaExport");
+        assert_eq!(warning.params["cells"].to_string(), "B2, B4");
+        let mut book: Xlsx<_> = Xlsx::new(Cursor::new(bytes)).unwrap();
+        let formulas = book.worksheet_formula("Ark").unwrap();
+        let written = |row| formulas.get_value((row, 1)).map_or("", String::as_str).to_owned();
+        assert_eq!([0, 1, 2, 3, 4].map(written), ["2*A1", "", "B2+1", "", "IF(A1>2,1,0)"]);
+        let values = book.worksheet_range("Ark").unwrap();
+        assert_eq!(values.get_value((1, 1)), Some(&calamine::Data::Float(4.0)));
+        assert_eq!(values.get_value((3, 1)), Some(&calamine::Data::String("=A1/0".into())));
     }
 
     /// #153: navn med punktum (`STDAV.P`, `VARIANS.P`, `.S`) lagres som formel, og importen gir
@@ -947,8 +912,8 @@ mod tests {
             (
                 "B5",
                 r#"=ANTALL.HVIS(A1:A4; ">2")"#,
-                r#"COUNTIF(A1:A4, "&gt;2")"#,
-                r#"=COUNTIF(A1:A4, ">2")"#,
+                r#"COUNTIF(A1:A4,"&gt;2")"#,
+                r#"=COUNTIF(A1:A4,">2")"#,
             ),
         ];
         for (cell, input, ..) in cells {

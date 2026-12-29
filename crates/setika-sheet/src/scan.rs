@@ -344,11 +344,6 @@ pub(crate) fn references(pieces: &[Piece]) -> impl Iterator<Item = CellRange> {
     })
 }
 
-/// Har formelen et område med en åpen ende (`C2:C`, `C:C`)?
-pub(crate) fn has_open_end(pieces: &[Piece]) -> bool {
-    pieces.iter().any(|p| matches!(p, Piece::Range(a, b) if a.open || b.open))
-}
-
 /// Bitene med åpne ender skrevet som celler med låst rad (`C$1`, `C$9999`).
 pub(crate) fn closed(pieces: &[Piece]) -> Vec<Piece> {
     let close = |r: &RefSpec| RefSpec { open: false, abs_row: r.abs_row || r.open, ..*r };

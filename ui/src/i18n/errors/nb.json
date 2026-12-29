@@ -1,6 +1,6 @@
 {
   "error.sheet.cellNameTaken": "Et objekt heter {cell}, og det ville blitt brukt i stedet for cellen {cell}. Gi objektet et annet navn, og prøv igjen.",
-  "error.sheet.xlsxFormulaExport": "Disse formlene ble lagret som tekst i Excel-filen: {cells}.",
+  "error.sheet.xlsxFormulaExport": "Formelen i disse cellene ble ikke med i Excel-filen, bare svaret (eller teksten når cellen har en feil): {cells}.",
   "error.cell.interval": "Bruk to grenser i stigende rekkefølge, f.eks. [0.5, 1>.",
   "error.answer.mergeConflict": "Begge deloppgavene har svar. Flytt ett av svarene først.",
   "error.answer.imagesMergeConflict": "Begge deloppgavene har bilder i besvarelsen. Slett bildene i den ene først.",
