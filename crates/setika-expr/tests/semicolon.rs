@@ -274,6 +274,34 @@ fn a_sum_has_one_term_before_the_semicolon() {
     round_trips("Løs(x + y = 3, x - y = 1; x, y)");
 }
 
+/// D-4 og E151: en sum og et produkt tar løpevariabelen og begge grensene. Med færre eller flere
+/// valg ble valgene summert som et ledd, og svaret sto med `;`, også inne i et uttrykk.
+#[test]
+fn a_sum_takes_the_variable_and_both_bounds() {
+    for input in [
+        "Sum(k; k)",
+        "Sum(k; k, 1)",
+        "Sum(k^2; k, 1, 3, 4)",
+        "Sum(k; 1, 3)",
+        "Sum(k; 1, 10, k)",
+        "Sum(1; 2)",
+        "Sum({1, 2, 3}; {1, 1, 2})",
+        "sum(k; k, 1)",
+        "Produkt(k; k, 1)",
+        "product(k; k, 1)",
+        "1 + Sum(k; k, 1)",
+        "S(n) := Sum(k; k, n)",
+        "Løs(Sum(k; k, 1) = 3; k)",
+        "{1, Produkt(k; k)}",
+    ] {
+        assert_eq!(error_code(input), "list.seriesOptions", "{input}");
+    }
+    assert_eq!(error_code("Sum(k; k, 1, 10; 2)"), "parse.semicolonOnce");
+    for input in ["Sum(k; k, a, b)", "Sum(i; i, 1, n)", "1 + Produkt(k; k, 1, 3)", "Sum({1, 2})"] {
+        round_trips(input);
+    }
+}
+
 /// #69: forslaget i semikolonmeldingen skal kunne kjøres. Et intervall i en punktkommando gir
 /// meldingen om definisjonsmengden med en gang, et ukjent kommandonavn sier at det er ukjent, og
 /// `Maks` med bokstaver foreslår ikke `max` med flere ledd.

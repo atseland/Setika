@@ -514,9 +514,7 @@ fn run_rounded(
     if wrong_list_arity(&expr, definitions) {
         return Outcome::failed(msg!("list.required"));
     }
-    if let Some(message) =
-        summary_on_interval(&expr, definitions).or_else(|| series_options(&expr, definitions))
-    {
+    if let Some(message) = summary_on_interval(&expr, definitions) {
         return Outcome::failed(message);
     }
     let predicate = is_predicate(&expr);
@@ -1139,27 +1137,6 @@ fn summary_on_interval(expr: &Expr, definitions: &Definitions) -> Option<Message
         ] if extreme => Some(msg!("list.summaryInterval", name = name.clone())),
         _ => None,
     }
-}
-
-/// `Sum({1, 2, 3}; {1, 1, 2})` og `Sum(1; 2)`: etter semikolonet står løpevariabelen først
-/// (`Sum(k^2; k, 1, 10)`), ikke et tall eller en liste. Ellers sto raden uregnet, eller med `;`
-/// i svaret (E151).
-fn series_options(expr: &Expr, definitions: &Definitions) -> Option<Message> {
-    use commands::{CasOp, ListOp};
-    let Expr::Call { name, args } = expr else { return None };
-    let series = !definitions.contains_key(name.as_str())
-        && commands::named(name).any(|r| {
-            matches!(
-                r.op,
-                Op::Cas(CasOp::Sum | CasOp::Product)
-                    | Op::List(ListOp::Sum | ListOp::Product)
-                    | Op::Series(commands::SeriesOp::Sum | commands::SeriesOp::Product)
-            )
-        });
-    let options = args.last()?.as_options()?;
-    // Et tall eller en liste der løpevariabelen skal stå (`i` kan være den imaginære enheten).
-    let literal = matches!(options.first(), Some(Expr::Number(_) | Expr::List(_) | Expr::Tuple(_)));
-    (series && literal).then(|| msg!("list.seriesOptions", name = name.clone()))
 }
 
 /// `ErParallell((1, 2), (2, 4))`: et punkt skrevet rett inn har ingen retning, og raden sto uten
