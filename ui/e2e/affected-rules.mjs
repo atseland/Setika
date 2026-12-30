@@ -83,6 +83,9 @@ export const rules = [
     /components\/app\/(TabRecovery|CloseOffer)Dialog|^ui\/src\/backend\/transport\.ts$/,
     "app files",
   ],
+  // Dialogrammen, og gjenopprettingen med bekreftelsen av forkasting.
+  [/components\/app\/(Recovery|Rescue)Dialog|ConfirmDiscard/, "app"],
+  [/components\/common\/Dialog\.tsx$/, "app layout-ux settings"],
   [/^crates\/setika-api\/src\/panels\/mod\.rs$/, "sheet regresjon"],
   [/^crates\/setika-api\/src\/assignments\/(mod|tasks)\.rs$/, "tasks besvarelse shell"],
   [/^crates\/setika-api\/src\/assignments\/(figure_points|answer_images)\.rs$/, "besvarelse"],

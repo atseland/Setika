@@ -18,6 +18,16 @@
   overflow: visible;
 }
 
+/* Containeren må ligge utenfor `.python-panel`: `@container` treffer ikke containeren selv, bare det
+   som står i den, og panelet skal selv stables i smale vinduer. */
+.python-ramme {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  container-type: inline-size;
+}
+
 .python-panel {
   --code-size: 17px;
   --code-line: 28px;
@@ -25,7 +35,6 @@
   min-width: 0;
   min-height: 0;
   display: flex;
-  container-type: inline-size;
 }
 
 /* Storskjerm (Visning → Storskjerm) forstørrer hele grensesnittet (state/prefs.ts), også koden; Python legger

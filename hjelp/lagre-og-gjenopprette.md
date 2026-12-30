@@ -30,7 +30,7 @@ Webappen husker dokumentet bare i fanen du arbeider i. Lukker du fanen, er det b
 Appen tar en sikkerhetskopi av endringene som ikke er lagret, hvert tiende sekund. Starter du appen etter et krasj, spør den **Gjenopprette arbeid?**
 
 - **Gjenopprett** åpner sikkerhetskopien.
-- **Forkast** sletter den.
+- **Forkast …** og så **Forkast** sletter den. **Behold** går tilbake til valgene.
 - **Lagre og gjenopprett** står når dokumentet som er åpent, har endringer som ikke er lagret.
 
 Gjenopprett arbeidet, og velg så **Lagre** så det ligger i en fil.

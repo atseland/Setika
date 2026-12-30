@@ -60,7 +60,7 @@ try {
 
   // Kommandohjelp.
   if (want("Kommandohjelp")) {
-    await t.menu("Hjelp og hurtigtaster …").catch(() => {});
+    await t.menu("Kommandohjelp …").catch(() => {});
     const box = t.dialog("Kommandohjelp");
     await box.waitFor();
     await box.getByRole("searchbox").or(box.getByRole("textbox")).first().fill("sirkel");

@@ -69,8 +69,8 @@ export default function ViewCorner(props: {
         >
           <Glyph d="M4 5h16v14H4zM9.3 5v14M14.6 5v14M4 10h16M4 14.5h16" />
         </button>
+        <span class="skille" role="separator" aria-orientation="horizontal" />
       </Show>
-      <span class="skille" role="separator" aria-orientation="horizontal" />
       <button
         type="button"
         class="ikonknapp"

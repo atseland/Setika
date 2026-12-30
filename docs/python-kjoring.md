@@ -171,7 +171,7 @@ Panelkomponentene ligger i
 - **`PythonTurtle`**: lerretet for turtle, med alt-tekst (antall streker, fylte figurer, prikker og
   tekst) når tegningen er ferdig, og Kopier og Lagre som for plott.
 - **`PythonErrorCard`** og **`components/python/pythonErrors.ts`**: norsk tittel og råd for de vanligste feilene,
-  Pythons egen melding alltid med, «Gå til linje». Ukjente feil får bare originalmeldingen.
+  Pythons egen melding alltid med, «Gå til linje» når feilen er i elevens program (ikke i en fil programmet har laget). Ukjente feil får bare originalmeldingen.
 - **`announcer.ts`**: skjermleserkanalen. Resultatfeltet er en navngitt region, ikke en live
   region; utskriften leses i porsjoner (400 ms stillhet, senest 2 s) og oppsummeres over 5 linjer
   eller 400 tegn. Feil går til `role="alert"`.

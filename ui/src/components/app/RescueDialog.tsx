@@ -3,6 +3,7 @@ import { rescueDiscard, rescueDownload } from "../../backend/transport";
 import { t } from "../../i18n";
 import { rescue, setRescue } from "../../state/recovery";
 import Dialog from "../common/Dialog";
+import ConfirmDiscard from "./ConfirmDiscard";
 
 /**
  * Webappen: en ny motor kunne ikke bygge opp kopien av dokumentet (L5-C-6). Kopien beholdes til
@@ -12,8 +13,10 @@ import Dialog from "../common/Dialog";
 export default function RescueDialog() {
   /** Navnet på filen siden har startet nedlastingen av; satt mens eleven skal bekrefte lagringen. */
   const [asked, setAsked] = createSignal<string>();
+  const [discarding, setDiscarding] = createSignal(false);
   const close = () => {
     rescueDiscard();
+    setDiscarding(false);
     setAsked(undefined);
     setRescue(undefined);
   };
@@ -30,10 +33,12 @@ export default function RescueDialog() {
             <Show
               when={asked() !== undefined}
               fallback={
-                <>
-                  <button type="button" class="leading" onClick={close}>
-                    {t("engine.rescue.discard")}
-                  </button>
+                <ConfirmDiscard
+                  label={t("engine.rescue.discard")}
+                  asking={discarding()}
+                  onAsk={setDiscarding}
+                  onDiscard={close}
+                >
                   <button
                     type="button"
                     class="tekstknapp primar"
@@ -42,7 +47,7 @@ export default function RescueDialog() {
                   >
                     {t("engine.rescue.download")}
                   </button>
-                </>
+                </ConfirmDiscard>
               }
             >
               <button type="button" class="leading" onClick={() => setAsked(undefined)}>

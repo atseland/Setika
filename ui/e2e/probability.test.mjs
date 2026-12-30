@@ -326,6 +326,32 @@ describe("Sannsynlighet", () => {
     await t.until(async () => (await stored()).test.kind === "chiIndependence", "lagringen");
   });
 
+  it("hypotesetest: ingen advarsel før noe er fylt ut, i alle testene", async () => {
+    await open();
+    await panel().getByRole("tab", { name: "Hypotesetest", exact: true }).click();
+    const kinds = panel().getByLabel("Test", { exact: true });
+    const alert = panel().getByRole("alert");
+    const guide = panel().getByText("Fyll ut feltene til venstre.");
+    for (const kind of await kinds
+      .locator("option")
+      .evaluateAll((all) => all.map((o) => o.value))) {
+      await kinds.selectOption(kind);
+      await t.idle();
+      await guide.waitFor();
+      assert.equal(await alert.count(), 0, kind);
+      assert.equal(await panel().locator('[aria-invalid="true"]').count(), 0, kind);
+      // Ett galt felt gir meldingen, og et tømt skjema er uten igjen.
+      const first = panel().locator(".probability-fields").locator("input, textarea").first();
+      await first.fill("abc");
+      await alert.waitFor();
+      await first.fill("");
+      await alert.waitFor({ state: "detached" });
+    }
+    await field("α").fill("abc");
+    await field("Krysstabell, én rad per linje").fill("10 20\n20 10");
+    await alert.waitFor();
+  });
+
   it("hypotesetest i et lavt vindu: feltene presses ikke inn i utregningen (F3)", async () => {
     await t.page.setViewportSize({ width: 1280, height: 720 });
     try {

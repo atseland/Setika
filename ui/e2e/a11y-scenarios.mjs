@@ -257,7 +257,7 @@ export const SCENARIOS = {
     await tabs(await t.casProperties(1), name);
   },
   "Dialog hjelp": async (name) => {
-    await t.menu("Hjelp og hurtigtaster", { exact: false });
+    await t.menu("Kommandohjelp", { exact: false });
     const box = t.dialog("Kommandohjelp");
     await box.waitFor();
     await check(name);

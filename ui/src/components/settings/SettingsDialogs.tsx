@@ -10,6 +10,7 @@ import SettingsPrint from "./SettingsPrint";
 import { t } from "../../i18n";
 import Dialog from "../common/Dialog";
 import LoadGuard from "../common/LoadGuard";
+import { placeOverCas } from "./overCas";
 import SettingsProperties, { propertiesTitle } from "./SettingsProperties";
 
 // Lisenstekstene er over 100 kB; de lastes først når visningen åpnes.
@@ -55,6 +56,7 @@ export default function SettingsDialogs() {
             onCancel={closeProperties}
             closable
             class="dialog-egenskaper"
+            place={placeOverCas}
           >
             <SettingsProperties ids={ids} onClose={closeProperties} />
           </Dialog>

@@ -638,6 +638,64 @@ describe("Layout og navigasjon", () => {
     await t.until(async () => await t.named("p"), "det nye navnet");
   });
 
+  it("Egenskaper ligger over CAS-panelet uten slør, så grafen synes, og midt i vinduet uten det", async () => {
+    /** Dialogen, CAS-panelet, grafikken og «Ferdig», og om sløret er borte. */
+    const places = () =>
+      t.page.evaluate(() => {
+        const box = (selector) => {
+          const found = document.querySelector(selector)?.getBoundingClientRect();
+          return found && { l: found.left, t: found.top, r: found.right, b: found.bottom };
+        };
+        const dialog = document.querySelector("dialog.dialog-egenskaper");
+        return {
+          dialog: box("dialog.dialog-egenskaper"),
+          cas: box("#panel-cas"),
+          done: box(".egenskaper-fot button"),
+          scroll: document.querySelector(".egenskaper-innhold").clientHeight,
+          clear: getComputedStyle(dialog, "::backdrop").backgroundColor === "rgba(0, 0, 0, 0)",
+          modal: dialog.matches(":modal"),
+        };
+      });
+    const inside = (a, b) => a.l >= b.l - 1 && a.r <= b.r + 1 && a.t >= b.t - 1 && a.b <= b.b + 1;
+    await t.type("f(x) = x^2");
+    try {
+      for (const [width, height] of [
+        [1440, 900],
+        [1100, 600],
+        [820, 900],
+        [390, 844],
+      ]) {
+        await t.page.setViewportSize({ width, height });
+        await t.casProperties(1);
+        const now = await places();
+        assert.ok(now.modal && now.clear, "modal, uten slør");
+        assert.ok(inside(now.dialog, now.cas), `utenfor CAS-panelet: ${JSON.stringify(now)}`);
+        assert.ok(inside(now.done, now.dialog), `«Ferdig» synes ikke: ${JSON.stringify(now)}`);
+        assert.ok(now.scroll >= 140, `rulleområdet er ${now.scroll} px`);
+        await t.page.keyboard.press("Escape");
+        await t.closed(t.page.locator("dialog.dialog-egenskaper"));
+      }
+      // Blir vinduet mindre mens dialogen er åpen, følger den panelet.
+      await t.page.setViewportSize({ width: 1440, height: 900 });
+      await t.casProperties(1);
+      await t.page.setViewportSize({ width: 1100, height: 640 });
+      await t.until(async () => {
+        const now = await places();
+        return inside(now.dialog, now.cas) && inside(now.done, now.dialog);
+      }, "at dialogen følger panelet");
+      await t.page.keyboard.press("Escape");
+      // I 3D ligger den over CAS-panelet der.
+      await t.page.setViewportSize({ width: 1440, height: 900 });
+      await t.app("3D");
+      await t.type("A = (1, 2, 3)");
+      await t.casProperties(1);
+      const space = await places();
+      assert.ok(space.clear && inside(space.dialog, space.cas), JSON.stringify(space));
+    } finally {
+      await t.page.setViewportSize({ width: 1440, height: 900 });
+    }
+  });
+
   it("bytter språk straks i innstillingene, og «Avbryt» setter det tilbake", async () => {
     await menu("Innstillinger …");
     const box = t.page.getByRole("dialog", { name: "Innstillinger" });
@@ -756,8 +814,8 @@ describe("Layout og navigasjon", () => {
       };
     });
   for (const [width, height, rows, scroll] of [
-    [1008, 536, 6, 280],
-    [1093, 614, 7, 340],
+    [1008, 536, 6, 240],
+    [1093, 614, 7, 300],
   ]) {
     it(`er brukbar ved ${width} × ${height} CSS-piksler (Windows-skalering)`, async () => {
       await size(width, height);
