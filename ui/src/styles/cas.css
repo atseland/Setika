@@ -18,9 +18,6 @@
 }
 
 .cas-row .nr {
-  width: 36px;
-  height: 36px;
-  padding: 8px 0 0;
   border: 0;
   background: transparent;
   cursor: pointer;
@@ -114,26 +111,66 @@
   margin-top: 4px;
 }
 
-/* Raden er lav: nummer og inndata ved siden av hverandre, knappene vannrett øverst til høyre.
-   Slett står alltid. */
+/* Raden er et rutenett med tre linjer (P3, alternativ A): nummeret og inntastingen, øyet og svaret,
+   og det som hører til under. Nummeret og øyet står på samme loddrette akse, og `subgrid` holder
+   dem på linje med det de hører til, også når inntastingen eller svaret er høyt. Knappene står
+   vannrett øverst til høyre; Slett står alltid. */
 .cas-row.casrad {
   position: relative;
-  grid-template-columns: 36px minmax(0, 1fr);
-  padding: 4px 8px 4px 12px;
+  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+  column-gap: 4px;
+  padding: 4px 8px 4px 10px;
+}
+
+.cas-row .cas-left {
+  display: contents;
+}
+
+.cas-row .row-body {
+  display: grid;
+  grid-area: 1 / 2 / span 3;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+}
+
+.cas-row .row-body > form {
+  grid-row: 1;
+}
+
+.cas-row .row-body > .svar {
+  grid-row: 2;
+}
+
+.cas-row .cas-under {
+  grid-row: 3;
+  min-width: 0;
+}
+
+/* Uten svarlinje står det som ellers er under, ved øyet. */
+.cas-row.uten-svar .cas-under {
+  grid-row: 2 / span 2;
+}
+
+.cas-row.uten-svar .cas-eye {
+  align-self: start;
 }
 
 .cas-row .nr {
-  width: 36px;
+  display: grid;
+  grid-area: 1 / 1;
+  place-items: center;
+  align-self: center;
+  width: 44px;
   height: 28px;
-  padding: 6px 0 0;
+  padding: 0;
 }
 
-/* Venstre kolonne: radnummeret med øyet midtstilt under. Øyet er alltid synlig på rader som kan
-   vises; fylt med aksentfarge når raden vises, dempet og overstreket ellers. */
-.cas-row .cas-left {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+/* Øyet er alltid synlig på rader som kan vises: aksentfarge når raden vises, dempet og overstreket
+   ellers. */
+.cas-row .cas-eye {
+  grid-area: 2 / 1;
+  align-self: center;
 }
 
 .cas-row .cas-eye:focus-visible {
@@ -143,14 +180,20 @@
 
 .cas-row .cas-eye {
   width: 44px;
-  height: 44px;
+  height: 36px;
   border-radius: var(--radius-s, 6px);
   color: var(--blekk-dempet);
 }
 
 .cas-row .cas-eye .ik {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
+}
+
+/* En rolig flate under pekeren, ikke en ramme: øyet er ingen tilstand når pekeren er over det. */
+.cas-row .cas-eye:hover {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--blekk) 8%, transparent);
 }
 
 .cas-row .cas-eye[aria-pressed="true"] {
@@ -160,16 +203,28 @@
   color: var(--matte);
 }
 
-/* Merket objektet har i figuren (strek eller punktmerke) når «Skill objekter med mønster og form»
-   står på, i objektets egen farge. */
-.cas-row .pattern-badge {
-  width: 24px;
-  height: 14px;
-  margin-top: 2px;
+.cas-row .cas-eye[aria-pressed="true"]:hover {
+  background: color-mix(in srgb, var(--matte) 12%, transparent);
 }
 
-.cas-row.casrad:has(.pattern-badge) {
-  min-height: 84px;
+/* Merket objektet har i figuren, i objektets egen farge, i venstre kant av raden: streken er så høy
+   som raden, og punktmerket står på linje med svaret (`PatternBadge.tsx`). */
+.cas-row .pattern-badge.strek {
+  position: absolute;
+  top: 6px;
+  left: 4px;
+  width: 5px;
+  height: calc(100% - 12px);
+  stroke: currentColor;
+  stroke-width: 4;
+}
+
+.cas-row .pattern-badge.punkt {
+  grid-area: 2 / 1;
+  align-self: center;
+  width: 18px;
+  height: 18px;
+  margin-left: -11px;
 }
 
 .cas-row .inn {
@@ -255,13 +310,34 @@
   line-height: 1;
 }
 
-/* Figurrad: fargeprikk foran inndataen. */
-.cas-row .cas-dot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--matte, var(--blekk));
+/* «Lag glider a» under svaret, og en rolig linje over når eleven har trykket på øyet og grafen
+   mangler en verdi. */
+.cas-row .cas-make-sliders {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 4px 0 6px 10px;
+}
+
+.cas-row .cas-unplotted {
+  margin: 0;
+  color: var(--blekk-dempet);
+  font: 400 15px/1.4 var(--font-tekst);
+}
+
+.cas-row .cas-make-sliders button {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1.5px solid var(--kontur);
+  background: var(--flate);
+  font-size: 15px;
+}
+
+/* Fokuset flyttes hit fra øyet, også etter et museklikk, så ringen må alltid synes. */
+.cas-row .cas-make-sliders button:focus {
+  outline: 3px solid var(--fokus);
+  outline-offset: 2px;
 }
 
 .cas-row .hint,
@@ -455,13 +531,11 @@
 /* Lav flate (se «Lav flate» i design/tokens.css): radene tar ca. 20 px mindre, så loggen viser flere. */
 @media (max-height: 680px) {
   .cas-row .cas-eye {
-    width: 36px;
-    height: 36px;
+    height: 30px;
   }
 
   .cas-row .nr {
-    height: 20px;
-    padding-top: 3px;
+    height: 24px;
   }
 
   .cas-row .inn {

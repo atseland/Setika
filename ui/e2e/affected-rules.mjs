@@ -90,6 +90,12 @@ export const rules = [
     "app layout-ux",
   ],
 
+  // Smal skjerm (D405) og verktøylinja, som måler hvilken form den får plass til.
+  [
+    /^ui\/src\/state\/viewport\.ts$|components\/toolbar\/|styles\/(shell|verktoy)\.css$/,
+    "layout-ux cas-tools",
+  ],
+
   // Svar, deloppgaver og levering (docs/besvarelse.md).
   [
     /answers?\.(ts|rs|css)$|AdjustFigure|AnswerSheet|TextAnswer|AnswerParts|answerText|text-answer\.css|ProtocolPanel|\/protocol\.rs$/,

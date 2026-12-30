@@ -135,6 +135,124 @@ describe("Layout og navigasjon", () => {
     await t.page.getByRole("combobox", { name: "Regnestykke" }).waitFor();
   });
 
+  // Smal skjerm (D405): grafikken øverst, så radene, og feltet nederst med siste rad rett over.
+  describe("smal skjerm", () => {
+    const boxes = () =>
+      t.page.evaluate(() => {
+        const box = (selector) => {
+          const e = document.querySelector(selector);
+          const r = e?.getBoundingClientRect();
+          return r && r.height > 0
+            ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right }
+            : undefined;
+        };
+        return {
+          graph: box(".panel-graphics canvas"),
+          log: box(".cas-rows"),
+          last: box(".cas-row:last-child"),
+          composer: box(".komponist"),
+          keyboard: box(".keyboard"),
+          topbar: box(".topbar"),
+          page: document.documentElement.scrollHeight - window.innerHeight,
+        };
+      });
+    const toggle = () =>
+      t.press(t.page.locator(".komponist").getByRole("button", { name: "Matematisk tastatur" }));
+    const rows = async () => {
+      for (const row of ["f(x) := x^2 - 2", "f(3)", "2 + 3", "Løs(f(x) = 7)", "g(x) := x + 1"])
+        await t.casType(row);
+      await t.idle();
+    };
+    /** Siste rad er hel og står inntil feltet. */
+    const lastAtField = ({ last, composer }) => {
+      const gap = composer.top - last.bottom;
+      assert.ok(gap >= -1 && gap <= 12, `${gap} px mellom siste rad og feltet`);
+    };
+
+    it("har grafikken øverst og feltet nederst på telefon, og tastaturet under feltet", async () => {
+      await size(390, 844);
+      await t.casType("1/2 + 1/3");
+      await t.idle();
+      lastAtField(await boxes());
+      await rows();
+      const before = await boxes();
+      assert.ok(before.graph.bottom <= before.log.top, "grafikken står over radene");
+      lastAtField(before);
+      assert.ok(Math.abs(before.composer.bottom - 844) <= 1, "feltet står nederst");
+      assert.ok(before.page <= 0, "siden ruller ikke");
+      assert.ok(before.topbar.bottom <= 100, "toppfeltet har to linjer");
+      assert.deepEqual(await topbarProblems(), []);
+
+      await toggle();
+      await keyboard().waitFor();
+      await t.idle();
+      const open = await boxes();
+      assert.equal(open.graph, undefined, "grafikken viker for tastaturet");
+      assert.ok(open.composer.bottom <= open.keyboard.top + 1, "tastaturet står under feltet");
+      assert.ok(Math.abs(open.keyboard.bottom - 844) <= 1, "hele tastaturet er synlig");
+      lastAtField(open);
+
+      // En graf laget mens grafikken er skjult, er der når tastaturet lukkes.
+      await t.casType("h(x) := 2x");
+      await t.idle();
+      lastAtField(await boxes());
+      await toggle();
+      await keyboard().waitFor({ state: "detached" });
+      await t.idle();
+      const after = await boxes();
+      assert.deepEqual(after.graph, before.graph, "grafikken er tilbake på samme plass");
+      lastAtField(after);
+    });
+
+    it("lukker tastaturet når et verktøy trenger grafikken", async () => {
+      await size(390, 844);
+      await toggle();
+      await keyboard().waitFor();
+      await t.tool("Punkt");
+      await keyboard().waitFor({ state: "detached" });
+      await t.idle();
+      assert.ok((await boxes()).graph, "grafikken er framme");
+    });
+
+    it("lar lista stå når eleven har rullet opp", async () => {
+      await size(390, 844);
+      await rows();
+      const log = t.page.locator(".cas-rows");
+      await log.evaluate((e) => (e.scrollTop = 0));
+      await t.idle();
+      await toggle();
+      await keyboard().waitFor();
+      await t.idle();
+      assert.equal(await log.evaluate((e) => e.scrollTop), 0);
+    });
+
+    it("viser grafikken, radene og tastaturet samtidig på nettbrett på høykant", async () => {
+      await size(820, 1180);
+      await rows();
+      await toggle();
+      await keyboard().waitFor();
+      await t.idle();
+      const { graph, log, composer, keyboard: keys, ...rest } = await boxes();
+      assert.ok(graph.bottom - graph.top > 250, "grafikken er fortsatt brukbar");
+      assert.ok(graph.bottom <= log.top && composer.bottom <= keys.top + 1, "ingenting dekkes");
+      assert.ok(Math.abs(keys.bottom - 1180) <= 1);
+      lastAtField({ composer, ...rest });
+    });
+
+    it("står side om side med telefonen på tvers", async () => {
+      await size(844, 390);
+      await rows();
+      const { graph, log, composer, page } = await boxes();
+      assert.ok(log.right <= graph.left + 1, "radene står til venstre for grafikken");
+      assert.ok(composer.bottom <= 391 && page <= 0, "feltet er synlig uten rulling");
+      await toggle();
+      await keyboard().waitFor();
+      const keys = await keyboard().boundingBox();
+      const area = await t.page.locator(".panel-graphics").boundingBox();
+      assert.ok(keys.y >= area.y - 1 && keys.y + keys.height <= 391, "hele tastaturet er synlig");
+    });
+  });
+
   it("viser hjelpepillen for valgt verktøy i grafikkfeltet", async () => {
     for (const [width, height] of [
       [800, 600],
@@ -152,7 +270,7 @@ describe("Layout og navigasjon", () => {
       assert.match(await region.innerText(), /Mangekant[^]*Klikk hjørnene/);
       const guide = t.page.locator(".graphics .tool-guide");
       await guide.getByText("Klikk hjørnene og avslutt på det første.").waitFor();
-      // Under 900 px står kortene under hverandre og siden ruller.
+      // I et lavt vindu kan arbeidsflaten rulles.
       await guide.scrollIntoViewIfNeeded();
       const [box, field] = [
         await guide.boundingBox(),

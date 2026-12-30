@@ -90,8 +90,6 @@ function lines(answer: CalcAnswer) {
   return result.some(shownApproximate) ? result : [...result, ...extra];
 }
 
-const COLUMNS = { functions: 10, numbers: 6 };
-
 export default function CalculatorPanel() {
   let field!: HTMLInputElement;
   let log!: HTMLOListElement;
@@ -429,7 +427,8 @@ export default function CalculatorPanel() {
       const group = all[at].parentElement;
       if (!group) return;
       const members = [...group.children] as HTMLButtonElement[];
-      const columns = group.dataset.group === "numbers" ? COLUMNS.numbers : COLUMNS.functions;
+      // Antallet kolonner står i calculator.css og er lavere på smal skjerm.
+      const columns = getComputedStyle(group).gridTemplateColumns.split(" ").length;
       const to = members.indexOf(all[at]) + (event.key === "ArrowDown" ? columns : -columns);
       if (to >= 0 && to < members.length) next = all.indexOf(members[to]);
     } else return;

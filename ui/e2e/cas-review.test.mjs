@@ -146,15 +146,12 @@ describe("CAS-flaten: funn fra reviewen", () => {
     assert.equal(await marked().count(), 1, "Ctrl/Cmd+mellomrom merket");
   });
 
-  /** Merkene ved øyene: `dash|shape`, og om merket er en strek (`line`) eller en figur (`shape`). */
+  /** Merkene i venstre kant av radene: `dash|shape`, og om merket er en strek (`line`) eller en figur (`shape`). */
   const badges = () =>
     t.page.locator(".cas-row .pattern-badge").evaluateAll((all) =>
       all.map((b) => ({
         key: `${b.dataset.patternDash}|${b.dataset.patternShape}`,
-        kind:
-          b.querySelector("circle, rect") && !b.querySelector("path[stroke-width='3']")
-            ? "shape"
-            : "line",
+        kind: b.querySelector("line") ? "line" : "shape",
       })),
     );
 

@@ -1,24 +1,20 @@
 import { Show } from "solid-js";
 import type { Failure } from "../../backend/api";
 import { errorText, t } from "../../i18n";
-import { makeSlidersLabel, SLIDERS_SHORTCUT, undefinedNames } from "../../toolbox/sliders";
-import Formula from "../common/Formula";
 
 /**
  * Feilen med teksten den gjelder. `latex`: mattefeltets innhold kunne ikke leses som tekst (`latex.*`),
- * så kilden er feltets LaTeX, vist som formel slik eleven skrev den (#102).
+ * så `source` er tom, og `latex` er feltets innhold, som sier når feilen ikke lenger gjelder (#102).
  */
 export type SourcedFailure = Failure & { source: string; latex?: string };
 
 /**
- * Feilmelding i elevens ord, med det feilaktige stedet i teksten markert. Kortet er aldri rødt:
- * `fysikk-flate` med et rolig ikon. Gjelder feilen navn som ikke er definert, og `onCreateSliders`
- * er gitt, har den en knapp som sender det samme på nytt med glidere.
+ * Feilmelding i elevens ord. Kortet er aldri rødt: `fysikk-flate` med et rolig ikon. Teksten eleven
+ * skrev, står i feltet ved siden av og gjentas bare når kortet kan vise hvor i den feilen er.
  */
 export default function InputError(props: {
   error: SourcedFailure;
   id?: string;
-  onCreateSliders?: () => void;
   onCorrect?: (source: string) => void;
 }) {
   const correction = () => {
@@ -68,7 +64,11 @@ export default function InputError(props: {
       source: source.slice(0, start) + number + source.slice(end),
     };
   };
-  const names = () => (props.onCreateSliders ? undefinedNames(props.error) : []);
+  /** Stedet står midt i teksten, med mer etter seg. Slutten finner eleven i feltet selv. */
+  const pointsOut = () => {
+    const { source, end } = props.error;
+    return source.slice(end).trim() !== "" && end > 0;
+  };
   return (
     <div class="error melding-boks feilkort" role="alert" id={props.id}>
       <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
@@ -77,22 +77,12 @@ export default function InputError(props: {
       </svg>
       <div class="feil-innhold">
         <p>{errorText(props.error)}</p>
-        <Show
-          when={props.error.latex}
-          fallback={
-            <code>
-              {props.error.source.slice(0, props.error.start)}
-              <mark>{props.error.source.slice(props.error.start, props.error.end) || " "}</mark>
-              {props.error.source.slice(props.error.end)}
-            </code>
-          }
-        >
-          {(latex) => (
-            <code>
-              {/* En tom boks fra skjermtastaturet er en plassholder i MathLive, ikke i KaTeX. */}
-              <Formula latex={latex().replaceAll("\\placeholder{}", "\\square")} />
-            </code>
-          )}
+        <Show when={pointsOut()}>
+          <code>
+            {props.error.source.slice(0, props.error.start)}
+            <mark>{props.error.source.slice(props.error.start, props.error.end) || " "}</mark>
+            {props.error.source.slice(props.error.end)}
+          </code>
         </Show>
         <Show when={correction()}>
           {(fix) => (
@@ -105,20 +95,6 @@ export default function InputError(props: {
               {fix().label}
             </button>
           )}
-        </Show>
-        <Show when={names().length > 0}>
-          <p class="feil-handlinger">
-            <button
-              type="button"
-              class="tekstknapp kant chip"
-              title={t("algebra.makeSlidersKey")}
-              aria-keyshortcuts={SLIDERS_SHORTCUT}
-              onClick={() => props.onCreateSliders?.()}
-            >
-              {makeSlidersLabel(names())}
-            </button>{" "}
-            <span class="hint">{t("algebra.makeSlidersKey")}</span>
-          </p>
         </Show>
       </div>
     </div>

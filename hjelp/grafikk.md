@@ -8,6 +8,8 @@ commands: Linje, Nullpunkt, Skjæring
 
 Velg fanen **2D** øverst i vinduet. Da står **CAS** til venstre og **Grafikk** til høyre. En funksjon, et punkt eller en linje du skriver i CAS, tegnes i Grafikk. Det du lager med verktøyene i Grafikk, får en rad i CAS.
 
+På en smal skjerm, som en telefon eller et nettbrett på høykant, står **Grafikk** øverst og radene i **CAS** under. Åpner du det matematiske tastaturet på en telefon, er Grafikk skjult til du lukker det eller velger et verktøy.
+
 1. Definer en funksjon. Grafen tegnes.
 
    ```cas

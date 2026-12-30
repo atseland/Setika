@@ -137,7 +137,7 @@ header {
 
 /* Får ikke dokumentnavnet og statusen plass, gir merkenavnet fra seg plassen først (data-topbar="smal"):
    det står da bare for skjermlesere, og logoen blir stående. */
-.topbar[data-topbar="smal"] .merke {
+.topbar:is([data-topbar="smal"], [data-topbar="kompakt"], [data-topbar="brutt"]) .merke {
   font-size: 0;
   gap: 0;
 }
@@ -149,12 +149,7 @@ header {
   padding: 0 8px;
 }
 
-.topbar[data-topbar="kompakt"] .merke {
-  font-size: 0;
-  gap: 0;
-}
-
-.topbar[data-topbar="kompakt"] .visning-tekst,
+.topbar:is([data-topbar="kompakt"], [data-topbar="brutt"]) .visning-tekst,
 .topbar[data-topbar="kompakt"] .filstatus {
   position: absolute;
   width: 1px;
@@ -201,23 +196,53 @@ header {
   margin: 0 2px;
 }
 
-/* Brutt toppfelt (data-topbar="brutt"): ikke plass til alt på én linje, så arbeidsområdene får sin egen. */
+/* Brutt toppfelt (data-topbar="brutt"), på telefon: dokumentet og knappene på første linje, arbeidsområdene
+   på den andre. Merkenavnet og «Visning» står bare for skjermlesere, og dokumentnavnet krymper. */
 .topbar[data-topbar="brutt"] {
   flex-wrap: wrap;
+  gap: 0 4px;
+  min-height: 0;
+  padding: 2px 8px 0;
 }
 
 .topbar[data-topbar="brutt"] .topbar-left {
-  margin-right: auto;
+  flex: 1 1 0;
+  gap: 4px;
+}
+
+.topbar[data-topbar="brutt"] .filnavn {
+  min-width: 0;
+}
+
+.topbar[data-topbar="brutt"] .topbar-actions {
+  gap: 0;
+}
+
+.topbar[data-topbar="brutt"] .topbar-actions .tekstknapp {
+  gap: 2px;
+  padding: 0 6px;
+}
+
+.topbar[data-topbar="brutt"] .skille {
+  display: none;
 }
 
 .topbar[data-topbar="brutt"] .apps {
   flex: 1 1 100%;
   order: 10;
-  padding-bottom: 6px;
 }
 
+/* Fanene bryter bare når de ikke får plass på én linje, som ved 200 % forstørring. */
 .topbar[data-topbar="brutt"] .apps [role="tablist"] {
+  flex: 1 1 auto;
   flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0;
+}
+
+.topbar[data-topbar="brutt"] .apps .hovedfane {
+  padding: 0 4px;
+  font-size: 14px;
 }
 
 /* Visning: en flate under knappen, ikke en modal dialog. */
@@ -252,6 +277,8 @@ header {
 
 /* Delt arbeidsflate med en smal skillelinje og et bredere draområde. */
 .workspace {
+  /* Grafikken beholder minst 320 px, også når vinduet blir smalere enn den lagrede bredden. */
+  --storst: calc(100% - 321px);
   position: relative;
   display: flex;
   flex: 1;
@@ -276,8 +303,7 @@ header {
 
 .workspace > .panel-fast {
   flex: 0 0 var(--bredde);
-  /* Grafikken beholder minst 320 px, også når vinduet blir smalere enn den lagrede bredden. */
-  max-width: calc(100% - 321px);
+  max-width: var(--storst);
 }
 
 /* Delelinjen står i mellomrommet etter det første panelet (designets .delelinje). */
@@ -285,7 +311,7 @@ header {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: calc(min(var(--bredde), 100% - 321px) - 6px);
+  left: calc(min(var(--bredde), var(--storst)) - 6px);
   z-index: var(--z-local-top);
 }
 
@@ -316,18 +342,19 @@ header {
   padding-left: 8px;
 }
 
-/* Tastaturet ligger over grafikken, ikke over panelet; uten grafikk nederst over hele flaten. */
+/* Tastaturet ligger over grafikken, ikke over panelet (D264); uten grafikk og på smal skjerm er det dokket. */
 .workspace > .panel > .keyboard {
   position: absolute;
   inset: auto 0 0;
   z-index: var(--z-local-top);
 }
 
-/* Over grafikken er tastaturet 324 piksler høyt; tastene fyller høyden. */
+/* Over grafikken er tastaturet 324 piksler høyt, men aldri høyere enn den; tastene fyller høyden. */
 .workspace > .panel > .keyboard:not(.dokket) {
   display: flex;
   flex-direction: column;
   height: 324px;
+  max-height: 100%;
 }
 
 .workspace > .panel > .keyboard:not(.dokket) .keys {
@@ -341,12 +368,14 @@ header {
 
 .workspace > .panel > .keyboard:not(.dokket) .key {
   height: auto;
+  min-height: 0;
 }
 
 /* Uten grafikk er tastaturet dokket nederst i panelet: feltet og tastene over det rykker opp. */
 .workspace > .panel > .keyboard.dokket {
   position: static;
   flex: none;
+  align-self: stretch;
   border-top: 1px solid var(--linje);
 }
 
@@ -365,22 +394,78 @@ header {
   min-width: 0;
 }
 
-/* Smale vinduer og stor forstørring: kortene kommer under hverandre. */
-@media (max-width: 899px) {
-  .workspace {
-    flex-direction: column;
-    overflow: auto;
-  }
+/* Smal skjerm og stor forstørring (`stacked` i state/viewport.ts, D405): grafikken øverst, panelet under
+   og inntastingen nederst. Alt får plass i vinduet; blir det for lavt, ruller arbeidsflaten. */
+.workspace.stablet {
+  --logg-hale: 8px;
+  flex-direction: column;
+  overflow: hidden auto;
+}
 
-  .workspace > .panel-splitter {
+.workspace.stablet > .panel-splitter {
+  display: none;
+}
+
+.workspace.stablet > .panel {
+  flex: 55 1 0;
+  max-width: none;
+  min-height: 240px;
+}
+
+.workspace.stablet > .panel:only-of-type,
+.workspace.stablet > .panel-sheet {
+  min-height: 420px;
+}
+
+.workspace.stablet > :is(.panel-graphics, .panel-graphics3d) {
+  order: -1;
+  flex-grow: 45;
+  min-height: 160px;
+}
+
+/* Få rader står ved feltet, ikke øverst med tomrom under. */
+.workspace.stablet .cas-rows:not(.cas-rows-tom) {
+  display: flex;
+  flex-direction: column;
+}
+
+.workspace.stablet .cas-rows > li {
+  flex: none;
+}
+
+.workspace.stablet .cas-rows > li:first-child {
+  margin-top: auto;
+}
+
+/* Tastaturet står under feltet og tar plassen fra grafikken. På telefon er grafikken borte til
+   tastaturet lukkes, så radene fortsatt synes. */
+.workspace.stablet:has(> .panel > .keyboard) > :is(.panel-graphics, .panel-graphics3d) {
+  flex-grow: 28;
+}
+
+@media (max-height: 899px) {
+  .workspace.stablet:has(> .panel > .keyboard) > :is(.panel-graphics, .panel-graphics3d) {
     display: none;
   }
+}
 
-  .workspace > .panel,
-  .workspace > .panel-fast {
-    max-width: none;
-    flex: 0 0 auto;
-    height: max(420px, 80vh);
+/* Smale, lave vinduer (telefon på tvers) står side om side. Grafikken får nesten halvparten, så
+   knapperaden i den får plass. */
+@media (max-width: 899px) {
+  .workspace:not(.stablet) {
+    --storst: 55%;
+  }
+}
+
+/* Der hele siden ruller (a11y.css), har arbeidsflaten ingen fast høyde å dele. Uten et mål her ble
+   den like høy som loggen, og feltet havnet under kanten. */
+@media (max-width: 760px), (max-height: 480px) {
+  .workspace:not(.stablet) {
+    flex: 1 0 240px;
+  }
+
+  .workspace:not(.stablet):has(> .panel:only-of-type) {
+    flex-basis: 420px;
   }
 }
 
@@ -405,7 +490,12 @@ header {
 .topbar .hovedfane:focus-visible { outline-offset: -4px; }
 .topbar .logo rect { fill: none; stroke: none; }
 .topbar .logo path { stroke: var(--topp-valgt); }
-@media (max-width: 680px) { .task-row { flex-wrap: wrap; } }
+@media (max-width: 680px) {
+  .task-row { flex-wrap: wrap; }
+  /* Alene på sin linje trenger valget ingen skillestrek foran. */
+  .task-row .delivery-actions .segment { margin-inline-start: 0; }
+  .task-row .delivery-actions .segment::before { display: none; }
+}
 .task-row .fane { border-radius: 0; }
 .task-row .fane[aria-selected="true"] { box-shadow: inset 0 -3px var(--matte); }
 .task-row .delivery-actions { flex-wrap: wrap; max-width: 100%; }

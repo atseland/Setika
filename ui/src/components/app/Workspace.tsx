@@ -4,9 +4,19 @@ import { pendingOperation, setPendingOperation, operationTitle } from "../../too
 import ToolColumn from "../toolbar/ToolColumn";
 import AllTools from "../toolbar/AllTools";
 // Kortene for det aktive arbeidsområdet: fast bredde for panelene, og grafikken tar resten.
-import { createEffect, createSignal, For, lazy, Match, onSettled, Show, Switch } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  For,
+  lazy,
+  Match,
+  onSettled,
+  Show,
+  Switch,
+  untrack,
+} from "solid-js";
 import { t } from "../../i18n";
-import { keyboardOpen } from "../../cas/keyboard";
+import { keyboardOpen, setKeyboardOpen } from "../../cas/keyboard";
 import { setPropertiesFor } from "../../state/selection";
 import { closeRegression } from "../../sheet/regression";
 
@@ -20,9 +30,11 @@ import {
   setPanelWidth,
   sizedSplit,
   toggleGraphics,
+  tool,
   widthOf,
   type PanelId,
 } from "../../state/layout";
+import { stacked } from "../../state/viewport";
 import MathKeyboard from "../math/MathKeyboard";
 import LoadGuard from "../common/LoadGuard";
 import Panelhode from "../common/Panelhode";
@@ -142,9 +154,24 @@ export default function Workspace() {
     },
     { defer: true },
   );
+  // På smal skjerm kan grafikken være skjult av tastaturet (shell.css). Et verktøy brukes i grafikken.
+  createEffect(
+    tool,
+    (now) => {
+      if (now !== "move" && untrack(stacked)) setKeyboardOpen(false);
+    },
+    { defer: true },
+  );
   // Fast bredde bare når et annet panel deler plassen; ellers fyller panelet flaten.
   const fixed = (panel: PanelId) => (panels().length > 1 ? widthOf(panel) : undefined);
   const grid = (panel: PanelId) => panel === "graphics" || panel === "graphics3d";
+  /** Panelet tastaturet dokkes i når det ikke ligger over grafikken. */
+  const dock = () =>
+    stacked() || !graphicsShown()
+      ? panels()
+          .filter((p) => !grid(p))
+          .at(-1)
+      : undefined;
   let main!: HTMLElement;
   const [room, setRoom] = createSignal(0);
   onSettled(() => {
@@ -188,7 +215,7 @@ export default function Workspace() {
           </section>
         )}
       </Show>
-      <main class="workspace kropp" ref={main}>
+      <main class={["workspace kropp", { stablet: stacked() }]} ref={main}>
         <For each={panels()}>
           {(panel) => (
             <section
@@ -209,14 +236,12 @@ export default function Workspace() {
               </Show>
               <Content panel={panel} />
               {/* Over grafikken, aldri over panelet. */}
-              <Show when={grid(panel) && keyboardOpen()}>
+              <Show when={grid(panel) && keyboardOpen() && !stacked()}>
                 <MathKeyboard />
               </Show>
-              {/* Uten grafikk (Kalkulator, skjult grafikk) er tastaturet dokket nederst i det siste panelet,
-                så feltet og tastene over det rykker opp i stedet for å bli dekket. */}
-              <Show
-                when={keyboardOpen() && !graphicsShown() && panel === panels()[panels().length - 1]}
-              >
+              {/* Uten grafikk (Kalkulator, skjult grafikk) og på smal skjerm er tastaturet dokket nederst i
+                panelet, så feltet og tastene over det rykker opp i stedet for å bli dekket. */}
+              <Show when={keyboardOpen() && panel === dock()}>
                 <MathKeyboard docked />
               </Show>
             </section>
