@@ -42,6 +42,7 @@ pub(crate) fn add(terms: Vec<Node>) -> Node {
         map.insert(inf(), int(if positive { 1 } else { -1 }));
     }
     merge_angles(&mut map);
+    merge_logs(&mut map);
     let mut out: Vec<Node> =
         map.into_iter().filter(|(_, c)| !c.is_zero()).map(|(r, c)| make_term(c, r)).collect();
     match out.len() {
@@ -125,6 +126,60 @@ fn merge_angles(map: &mut BTreeMap<Node, BigRational>) {
         }
         if let Some(term) = written {
             *map.entry(term).or_insert_with(BigRational::zero) += sum;
+        }
+    }
+}
+
+/// Største tall (i bits) i en logaritme [`merge_logs`] faktoriserer.
+const MAX_LOG_BITS: u64 = 64;
+
+/// Logaritmer av tall med samme grunntall som til sammen er et brøktall, regnes ut: `lg(5) + lg(20)`
+/// er 2 og `ln(6) − ln(2) − ln(3)` er 0. Blir summen fortsatt en logaritme (`ln(2) + ln(3)`), står
+/// leddene som de er; dem slår bare `Forenkle` sammen (`crate::combine`).
+fn merge_logs(map: &mut BTreeMap<Node, BigRational>) {
+    fn parts(term: &Node) -> Option<(Node, &BigRational)> {
+        let Node::Func(name, args) = term else { return None };
+        let (base, value) = match (name.as_str(), args.as_slice()) {
+            ("ln", [x]) => (e(), x),
+            ("lg", [x]) => (n(10), x),
+            ("log", [base, x]) => (base.clone(), x),
+            _ => return None,
+        };
+        let value = value.as_num().filter(|v| v.is_positive())?;
+        (value.numer().bits().max(value.denom().bits()) <= MAX_LOG_BITS).then_some((base, value))
+    }
+    let mut same: BTreeMap<Node, Vec<Node>> = BTreeMap::new();
+    for term in map.keys() {
+        if let Some((base, _)) = parts(term) {
+            same.entry(base).or_default().push(term.clone());
+        }
+    }
+    for (base, group) in same.into_iter().filter(|(_, g)| g.len() > 1) {
+        // Eksponenten til hver primfaktor i `p₁^k₁ · p₂^k₂ ⋯`.
+        let mut exponents: BTreeMap<BigInt, BigRational> = BTreeMap::new();
+        for term in &group {
+            let (Some((_, value)), Some(k)) = (parts(term), map.get(term)) else { continue };
+            for (prime, count) in arith::prime_exponents(value) {
+                *exponents.entry(prime).or_insert_with(BigRational::zero) += k * int(count);
+            }
+        }
+        exponents.retain(|_, k| !k.is_zero());
+        // Potensen av grunntallet produktet er.
+        let sum = if exponents.is_empty() {
+            Some(BigRational::zero())
+        } else {
+            base.as_num().filter(|b| b.is_positive()).and_then(|b| {
+                let of_base = arith::prime_exponents(b);
+                let (prime, count) = of_base.iter().next()?;
+                let power = exponents.get(prime)? / int(*count);
+                let same = of_base.len() == exponents.len()
+                    && of_base.iter().all(|(p, i)| exponents.get(p) == Some(&(&power * int(*i))));
+                same.then_some(power)
+            })
+        };
+        if let Some(sum) = sum {
+            map.retain(|term, _| !group.contains(term));
+            *map.entry(n(1)).or_insert_with(BigRational::zero) += sum;
         }
     }
 }

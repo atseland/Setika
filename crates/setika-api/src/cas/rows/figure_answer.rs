@@ -1059,7 +1059,34 @@ pub(super) fn conic_answer(
     c: &Construction,
     is_figure: bool,
 ) -> Option<(ValueDto, ResultSign)> {
-    let object = saved.object(c)?;
+    conic_form(saved.object(c)?, written, c, is_figure)
+}
+
+/// Likningen en rad med bare navnet til en sirkel eller et kjeglesnitt (`c`) viser: den samme som
+/// raden som laget figuren, ikke ganget ut (#260). Gir også likningen `$n` står for når det er en
+/// sirkel laget med en kommando.
+pub(super) fn named_conic(
+    name: &str,
+    c: &Construction,
+    cas: &SymbolicCas,
+    definitions: &Definitions,
+    decimal: bool,
+) -> Option<(ValueDto, ResultSign, Option<Expr>)> {
+    let object = c.get(c.find(name)?)?;
+    if let Some((shown, exact, expr)) = circle_answer(c, object.id, cas, definitions, decimal) {
+        let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
+        return Some((shown, sign, Some(expr)));
+    }
+    let (shown, sign) = conic_form(object, object.definition.expr()?, c, true)?;
+    Some((shown, sign, None))
+}
+
+fn conic_form(
+    object: &setika_geo::GeoObject,
+    written: &Expr,
+    c: &Construction,
+    is_figure: bool,
+) -> Option<(ValueDto, ResultSign)> {
     let setika_geo::GeoValue::Conic(conic) = &object.value else { return None };
     let decimal = || crate::render::conic::decimal(object, conic);
     match crate::render::conic::exact(object) {

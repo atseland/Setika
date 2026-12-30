@@ -6,8 +6,8 @@ use super::corners::undefined_figure;
 use super::curve_points::{Seen, tangent_at_point};
 use super::figure_answer::{
     FIGURE_ERRORS, answered_by_cas, builds_figure, conic_answer, defines_by_cases, figure_error,
-    figure_outcome, figure_row, in_degrees, name_error, named_value, parameter_line_answer,
-    point_expr, unusable_name, written_as_parameter_line,
+    figure_outcome, figure_row, in_degrees, name_error, named_conic, named_value,
+    parameter_line_answer, point_expr, unusable_name, written_as_parameter_line,
 };
 use super::figure_notes::{
     crossing_note, existing_points, figure_message, figure_refusal, graphs_written,
@@ -1515,6 +1515,23 @@ pub(super) fn pass(
                     && setika_expr::eval_f64(r, &setika_expr::EmptyEnv).is_ok()
             });
         let no_graph = number_only || (outcome.error.is_none() && cannot_draw);
+        // `c` etter `c := Sirkel(…)` eller `c: (x - 1)^2 + (y - 2)^2 = 9` viser den samme likningen.
+        let named = match &row_expr {
+            Some(Expr::Symbol(name))
+                if saved.mode == CasMode::Exact
+                    && !is_figure
+                    && outcome.error.is_none()
+                    && matches!(outcome.result, Some(Expr::Equation { .. })) =>
+            {
+                let decimal = (form == AnswerForm::Decimal) != saved.flipped;
+                named_conic(name, c, cas, &sequential, decimal)
+            }
+            _ => None,
+        };
+        let named = named.map(|(equation, sign, expr)| {
+            circle = expr;
+            (equation, sign)
+        });
         // Navnet beholder konstruksjonen, mens $n og #n får likningen.
         let result = circle.or(outcome.result);
         // `$1` etter `Sum(2k; k, 1, n)` gir summen slik den står, så `Løs($1 = 110)` kan lese
@@ -1533,7 +1550,8 @@ pub(super) fn pass(
             _ => None,
         };
         let conic = match outcome.error {
-            None => row_expr.as_ref().and_then(|e| conic_answer(saved, e, c, is_figure)),
+            None => named
+                .or_else(|| row_expr.as_ref().and_then(|e| conic_answer(saved, e, c, is_figure))),
             Some(_) => None,
         };
         // Motoren har regnet eksakt; svarformen avgjør bare hvilke linjer som vises.

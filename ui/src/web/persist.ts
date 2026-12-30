@@ -435,6 +435,9 @@ export async function openTab(profile: string | null = null): Promise<Opened> {
     if (!event.persisted) return;
     mark(mine, false);
     returned();
+    // Nettleseren kan ha sluppet låsen mens siden lå i hurtigbufferen. Holder siden den fortsatt,
+    // får ikke dette kallet den, og alt er som før.
+    void hold(mine);
   });
   const { orphans: found, removed } = await sweep(mine);
   setInterval(() => void sweepClosed(mine).catch(console.warn), SWEEP_EVERY_MS);

@@ -461,17 +461,26 @@ fn rows_without_answer_or_message_get_one() {
         let r = cas_row_value(&mut host, line, text);
         assert_eq!(r["boolean"].as_bool(), Some(truth), "{text}: {r}");
     }
-    // Et ledd som ikke forenkles til 0, er ikke bevist ulik 0 (`ln(2) + ln(3) - ln(6)` er 0).
+    // Et ledd som ikke forenkles til 0, er ikke bevist ulik 0 (`√(5 + 2√6)` er `√2 + √3`).
     for (line, text) in [
-        (10, "ErParallell([ln(2) + ln(3), 1], [ln(6), 1])"),
-        (11, "ErVinkelrett([ln(2) + ln(3), 1], [1, -ln(6)])"),
+        (10, "ErParallell([sqrt(2) + sqrt(3), 1], [sqrt(5 + 2*sqrt(6)), 1])"),
+        (11, "ErVinkelrett([sqrt(2) + sqrt(3), 1], [1, -sqrt(5 + 2*sqrt(6))])"),
     ] {
         assert_eq!(code(&mut host, line, text), "geo.predicateUndecided", "{text}");
     }
     let r = cas_row_value(&mut host, 12, "ErParallell([1, 2], [2, 5])");
     assert_eq!(r["boolean"].as_bool(), Some(false), "{r}");
+    // Logaritmer som til sammen er 0, regnes ut (#262).
+    for text in [
+        "ErParallell([ln(2) + ln(3), 1], [ln(6), 1])",
+        "ErVinkelrett([ln(2) + ln(3), 1], [1, -ln(6)])",
+    ] {
+        let r = cas_row_value(&mut host, 12, text);
+        assert_eq!(r["boolean"].as_bool(), Some(true), "{text}: {r}");
+    }
     // Avrundingen vokser med tallene: en grense i absolutt verdi gir her «usann».
-    let text = "ErParallell([ln(2) + ln(5), ln(10)], [100000000000, 100000000000])";
+    let text =
+        "ErParallell([sqrt(2) + sqrt(3), sqrt(5 + 2*sqrt(6))], [100000000000, 100000000000])";
     assert_eq!(code(&mut host, 13, text), "geo.predicateUndecided", "{text}");
 }
 

@@ -2340,7 +2340,7 @@ fn a_substitute_of_the_slider_uses_the_chosen_value_and_another_substitute_keeps
     for (v, v3) in [(1.0, "5"), (0.0, "cas.undefined")] {
         set(&mut s, 1, "a", v);
         let got: Vec<String> = [3, 4, 6, 8, 10].iter().map(|&r| answer(&s, r)).collect();
-        assert_eq!(got, ["7/2", "cas.undefined", "9/2", v3, "4"], "a = {v}");
+        assert_eq!(got, ["7/2", "cas.undefinedAt", "9/2", v3, "4"], "a = {v}");
     }
 }
 

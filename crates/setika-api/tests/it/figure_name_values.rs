@@ -451,10 +451,10 @@ fn a_circle_with_decimals_keeps_them_in_the_rows_below() {
     assert_eq!(answer(&s.cas_rows()[0]), "x^2 + y^2 = 5.29");
     assert_eq!(answer_of(&mut s, "s"), "x^2 + y^2 = 5.29");
     let mut s = rows(&["r := 2.3", "k = Sirkel((0.5, 0), r)"]);
-    assert_eq!(answer_of(&mut s, "k"), "x^2 + y^2 - x + 0.25 = 5.29");
-    // Hele tall står som før, og regningen er fortsatt eksakt.
+    assert_eq!(answer_of(&mut s, "k"), "(x - 0.5)^2 + y^2 = 5.29");
+    // Hele tall også, og regningen er fortsatt eksakt.
     let mut s = rows(&["k = Sirkel((2, 0), 3)"]);
-    assert_eq!(answer_of(&mut s, "k"), "x^2 + y^2 - 4*x + 4 = 9");
+    assert_eq!(answer_of(&mut s, "k"), "(x - 2)^2 + y^2 = 9");
     let mut s = rows(&["k = Sirkel((0, 0), 2.5)"]);
     assert_eq!(answer_of(&mut s, "Løs(k, y = 1.5; x, y)"), "(x = -2, y = 1.5) ∨ (x = 2, y = 1.5)");
 }

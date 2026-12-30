@@ -1173,10 +1173,15 @@ pub(super) fn vector_between(form: Expr) -> Expr {
     }
 }
 
-/// `Sirkel(M, r)` eller `Sirkel(M, P)` skrevet rett inn.
+/// `Sirkel(M, r)`, `Sirkel(M, P)` eller `Sirkel(A, B, C)` skrevet rett inn.
 fn written_circle(arg: &Expr) -> bool {
-    matches!(arg, Expr::Call { name, args } if args.len() == 2 && commands::named(name).any(|r| {
-        matches!(r.op, Op::Construction { tag: "CircleCenterRadius" | "CircleCenterPoint", .. })
+    matches!(arg, Expr::Call { name, args } if commands::named(name).any(|r| {
+        let Op::Construction { tag, .. } = r.op else { return false };
+        match args.len() {
+            2 => matches!(tag, "CircleCenterRadius" | "CircleCenterPoint"),
+            3 => tag == "CircleThreePoints",
+            _ => false,
+        }
     }))
 }
 
@@ -1200,10 +1205,13 @@ pub(super) fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Opti
         };
         Some((center, radius))
     };
+    let squared = |(center, squared): (Expr, Expr)| (center, Expr::call("sqrt", vec![squared]));
     match arg {
-        Expr::Call { args, .. } if written_circle(arg) => {
-            from_args(plane_point(c, &args[0])?, &args[1])
-        }
+        Expr::Call { args, .. } if written_circle(arg) => match args.as_slice() {
+            [center, other] => from_args(plane_point(c, center)?, other),
+            // Sirkelen gjennom tre punkter (#261).
+            three => super::figure_exact::written_circle(c, three, false).map(squared),
+        },
         Expr::Equation { .. } => of_equation(arg),
         Expr::Symbol(name) => {
             let object = c.get(c.find(name)?)?;
@@ -1226,7 +1234,11 @@ pub(super) fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Opti
                     from_args(plane_point(c, args.first()?)?, args.get(1)?)
                 }
                 Built::Expression(equation @ Expr::Equation { .. }) => of_equation(equation),
-                _ => None,
+                // Sirkelen gjennom tre punkter og passeren (#261).
+                _ => {
+                    let (center, r) = super::figure_exact::exact_circle(c, object)?;
+                    Some(squared((Expr::Tuple(center), r)))
+                }
             }
         }
         _ => None,

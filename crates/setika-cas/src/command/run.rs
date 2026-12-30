@@ -711,6 +711,17 @@ fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
         }
         _ => return Err(wrong()),
     };
+    // En verdi der uttrykket slik det er skrevet ikke er definert, gir en feil (D345), ikke verdien av
+    // det forenklede uttrykket. En likning eller en løsning har egne vilkår.
+    let value = !matches!(first, Expr::Equation { .. } | Expr::Relation { .. } | Expr::List(_))
+        && !crate::has_conditions(first);
+    if value
+        && let Some((var, at)) =
+            pairs.iter().find(|(var, at)| crate::constraint::undefined_in(first, var, at))
+    {
+        let at = crate::display_text(at);
+        return Err(CasError::InvalidInput(msg!("cas.undefinedAt", variable = var, value = at)));
+    }
     let substituted = crate::substitute_all(first, &pairs)?;
     // Røttene av en løsningsmengde kan falle sammen når en parameter får en verdi
     // (`x = -2 ∨ x = -2` for `x^2 + b x + 4 = 0` med b = 4): hver rot står én gang (E33).

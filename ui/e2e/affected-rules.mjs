@@ -74,6 +74,7 @@ export const rules = [
     /^crates\/setika-(api\/src\/render|doc\/src)\/export\.rs$/,
     "settings layout-ux geometry-dynamics",
   ],
+  [/^crates\/setika-api\/src\/templates\.rs$/, "geometry-dynamics"],
   [/^crates\/setika-api\/src\/render\/labels\.rs$/, "graph-search geometry-dynamics space"],
   // Kommandoruten: alle kommandoer går gjennom `rpc.rs`.
   [/^crates\/setika-api\/src\/rpc\.rs$/, "autocomplete space settings vis-alt"],

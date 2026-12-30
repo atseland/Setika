@@ -9,6 +9,7 @@ Gir uttrykket med verdien satt inn for variabelen, regnet ut så langt det går.
 ## Begrensninger
 
 - Variabelen og verdien skrives etter semikolon som `x = 3`. Flere variabler skilles med komma: `Bytt(…; a = 2, b = 5)`.
+- Er uttrykket slik det er skrevet, ikke definert for verdien, gir Bytt en feilmelding: `Bytt(x/x; x, 0)`.
 
 ## Se også
 

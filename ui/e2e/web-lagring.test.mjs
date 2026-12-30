@@ -821,6 +821,36 @@ describe("Webappen husker dokumentet per fane", {
     });
   });
 
+  // #264: hentes siden fra nettleserens hurtigbuffer, kan låsen være sluppet imens. Uten den regner
+  // andre faner denne som lukket. Playwright slår av hurtigbufferen, så hendelsen sendes herfra.
+  it("tar låsen på dokumentet igjen når siden kommer fra hurtigbufferen", async () => {
+    const page = t.page;
+    const holders = () =>
+      page.evaluate(async () => {
+        const name = `setika-tab-${sessionStorage.getItem("setika.tab")}`;
+        const { held } = await navigator.locks.query();
+        return held.filter((lock) => lock.name === name).length;
+      });
+    const back = () =>
+      page.evaluate(() => {
+        dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      });
+    assert.equal(await holders(), 1);
+    // Har siden låsen fortsatt, er alt som før.
+    await back();
+    assert.equal(await holders(), 1);
+    await page.evaluate(() =>
+      navigator.locks.request(
+        `setika-tab-${sessionStorage.getItem("setika.tab")}`,
+        { steal: true },
+        () => undefined,
+      ),
+    );
+    assert.equal(await holders(), 0, "låsen er borte");
+    await back();
+    await until(async () => (await holders()) === 1, "at siden har låsen igjen");
+  });
+
   // Nettleserens egen kvote, ikke en `put` som later som (#28): kopien går ikke inn, eleven får vite
   // det én gang og arbeider videre, og når det er plass igjen, tas kopien som før.
   it("sier fra når nettleserens lager er fullt, og tar kopien igjen når det er plass", {

@@ -3,7 +3,7 @@
 use setika_expr::{Expr, to_text};
 use setika_geo::{Construction, GeoObject, GeoValue, TextPiece};
 
-use crate::format::{decimal_text, tidy_coordinates};
+use crate::format::decimal_text;
 use crate::object;
 
 /// Verdien av et objekt nevnt i en tekst.
@@ -12,7 +12,7 @@ fn of_object(c: &Construction, o: &GeoObject) -> String {
         GeoValue::Number(v) => decimal_text(*v),
         GeoValue::Segment { start, end } => decimal_text(start.distance(*end)),
         GeoValue::Point(p) => {
-            let [x, y] = tidy_coordinates([p.x, p.y]);
+            let [x, y] = object::coordinates(o, [p.x, p.y]);
             format!("({}, {})", decimal_text(x), decimal_text(y))
         }
         GeoValue::Undefined => "?".to_owned(),

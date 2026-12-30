@@ -363,7 +363,7 @@ pub fn limit_side(expr: &Expr, var: &str, point: &Expr, above: Option<bool>) -> 
         let point = convert::from_expr(point)?;
         let mut conditions = Vec::new();
         constraint::as_written(body(expr)?, var, &mut conditions);
-        calculus::require_defined_towards(&conditions, var, &point)?;
+        calculus::require_defined_towards(&conditions, var, &point, above)?;
         let f = function_node(expr)?;
         if above.is_none()
             && calculus::is_infinite(&point)
@@ -382,7 +382,15 @@ pub fn limit_side(expr: &Expr, var: &str, point: &Expr, above: Option<bool>) -> 
             return Ok(Expr::List(branches));
         }
         let (value, exact) = match above {
-            None => calculus::limit(&f, var, &point)?,
+            None => match calculus::limit(&f, var, &point) {
+                // Er funksjonen bare definert på den ene siden, er det den siden som gjelder.
+                Err(CasError::NoLimit) => {
+                    let side = calculus::only_side(&conditions, var, &point);
+                    let side = side.ok_or(CasError::NoLimit)?;
+                    calculus::limit_from(&f, var, &point, side)?
+                }
+                found => found?,
+            },
             Some(above) => calculus::limit_from(&f, var, &point, above)?,
         };
         if solve::is_unreal(&value) {

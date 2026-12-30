@@ -1,7 +1,7 @@
 //! Objektene slik CAS-radene og skjermleseren viser dem.
 
 use setika_expr::msg;
-use setika_expr::{Expr, Message, Number, to_latex, to_text};
+use setika_expr::{BinaryOp, Expr, Message, Number, UnaryOp, to_latex, to_text};
 use setika_geo::{Construction, Definition, GeoObject, GeoValue, ObjectKind as Kind, Point2};
 
 use crate::cas::engine::{self, SymbolicCas};
@@ -64,9 +64,7 @@ pub(crate) fn type_of(kind: Kind) -> ObjectKind {
 fn written(expr: &Expr) -> bool {
     match expr {
         Expr::Number(_) => true,
-        Expr::Unary { op: setika_expr::UnaryOp::Neg | setika_expr::UnaryOp::Degree, expr } => {
-            written(expr)
-        }
+        Expr::Unary { op: UnaryOp::Neg | UnaryOp::Degree, expr } => written(expr),
         Expr::Tuple(v) | Expr::List(v) => v.iter().all(written),
         _ => false,
     }
@@ -276,8 +274,51 @@ fn value_dto(object: &GeoObject) -> Option<ValueDto> {
             );
             crate::render::space::value_text(value, typed)
         }
+        GeoValue::Point(p) => {
+            let parts = coordinates(object, [p.x, p.y]).map(Value::Number);
+            Some(Value::Tuple(parts.to_vec()).dto())
+        }
+        GeoValue::Vector { start, end } => {
+            let d = *end - *start;
+            let parts = coordinates(object, [d.x, d.y]).map(Value::Number);
+            Some(Value::Vector(parts.to_vec()).dto())
+        }
         other => value_of(other).map(|v| v.dto()),
     }
+}
+
+/// Koordinatene til `object` slik de vises: som [`tidy_coordinates`], men en koordinat som bare er
+/// ganget, delt og opphøyd av tall eleven skrev (`10^-11`), er aldri flyttallsstøy og beholdes
+/// (#263). Støy kommer av addisjon og funksjoner (`cos(90°)`).
+pub(crate) fn coordinates<const N: usize>(object: &GeoObject, parts: [f64; N]) -> [f64; N] {
+    fn no_noise(expr: &Expr) -> bool {
+        match expr {
+            Expr::Number(_) => true,
+            Expr::Unary { op: UnaryOp::Neg, expr } => no_noise(expr),
+            Expr::Binary { op: BinaryOp::Mul | BinaryOp::Div | BinaryOp::Pow, lhs, rhs } => {
+                no_noise(lhs) && no_noise(rhs)
+            }
+            _ => false,
+        }
+    }
+    if matches!(object.definition, Definition::FreePoint { .. }) {
+        return parts;
+    }
+    let mut shown = tidy_coordinates(parts);
+    let written = object.effective_expr().and_then(|e| match e {
+        Expr::Tuple(items) => Some(items.as_slice()),
+        e => e.vector_items(),
+    });
+    if let Some(written) = written
+        && written.len() == N
+    {
+        for (i, expr) in written.iter().enumerate() {
+            if no_noise(expr) {
+                shown[i] = parts[i];
+            }
+        }
+    }
+    shown
 }
 
 /// Svaret på et ja/nei-spørsmål med verdien `v`; NaN er ikke noe svar.

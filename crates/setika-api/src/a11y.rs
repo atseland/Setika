@@ -118,6 +118,11 @@ fn point3(p: setika_space::Point3, lang: Language) -> String {
     lang.tuple(&[number(x, lang), number(y, lang), number(z, lang)])
 }
 
+/// Koordinatene til punktet eller vektoren `o` selv, der små tall eleven skrev, beholdes.
+fn own<const N: usize>(o: &GeoObject, parts: [f64; N], lang: Language) -> String {
+    lang.tuple(&object::coordinates(o, parts).map(|v| number(v, lang)))
+}
+
 /// Uttrykket til høyre for navnet i en definisjon.
 fn body(expr: &Expr) -> &Expr {
     match expr {
@@ -229,7 +234,7 @@ fn describe_value(
         GeoValue::Undefined => {
             format!("{head}, {}", t("ikke definert", "ikkje definert", "undefined"))
         }
-        GeoValue::Point(p) => format!("{head} {at} {}", point(*p, lang)),
+        GeoValue::Point(p) => format!("{head} {at} {}", own(o, [p.x, p.y], lang)),
         GeoValue::Number(v) => {
             let equals = lang.equals();
             match o.slider {
@@ -286,7 +291,7 @@ fn describe_value(
         GeoValue::Vector { start, end } => format!(
             "{head} {} {}, {from} {}",
             lang.equals(),
-            point(*end - *start, lang),
+            own(o, [end.x - start.x, end.y - start.y], lang),
             point(*start, lang)
         ),
         GeoValue::Circle { center, radius } => format!(
@@ -355,7 +360,7 @@ fn describe_value(
         GeoValue::Locus(lines) => dynamics::locus(c, o, &head, lines, lang),
         GeoValue::Arc(arc) => dynamics::arc(&head, arc, lang),
         GeoValue::Space(value) => match value {
-            SpaceValue::Point(p) => format!("{head} {at} {}", point3(*p, lang)),
+            SpaceValue::Point(p) => format!("{head} {at} {}", own(o, [p.x, p.y, p.z], lang)),
             SpaceValue::Sphere(s) => format!(
                 "{head} {} {} {} radius {}",
                 t("med sentrum", "med sentrum", "with centre"),

@@ -907,14 +907,54 @@ fn nowhere<T>() -> Result<T> {
     unsupported(msg!("cas.limitNoDomain"))
 }
 
-/// Feiler når uttrykket slik det er skrevet ikke er definert på veien mot `a = ±∞`.
-pub(crate) fn require_defined_towards(conditions: &[Constraint], x: &str, a: &Node) -> Result<()> {
-    if is_infinite(a)
-        && defined_towards(conditions, x, node::split_coeff(a).0.is_positive()) == Some(false)
-    {
-        return nowhere();
+/// Feiler når uttrykket slik det er skrevet ikke er definert på veien mot `a`: langt ute mot `±∞`,
+/// eller på siden av et tall `above` ber om (`Some(true)` over, `None` begge sider).
+pub(crate) fn require_defined_towards(
+    conditions: &[Constraint],
+    x: &str,
+    a: &Node,
+    above: Option<bool>,
+) -> Result<()> {
+    let gone = if is_infinite(a) {
+        defined_towards(conditions, x, node::split_coeff(a).0.is_positive()) == Some(false)
+    } else {
+        match above {
+            Some(above) => undefined_beside(conditions, x, a, above),
+            None => [true, false].into_iter().all(|s| undefined_beside(conditions, x, a, s)),
+        }
+    };
+    if gone { nowhere() } else { Ok(()) }
+}
+
+/// Siden av tallet `a` uttrykket er definert på (`true` over), når det bare er den ene.
+pub(crate) fn only_side(conditions: &[Constraint], x: &str, a: &Node) -> Option<bool> {
+    if is_infinite(a) {
+        return None;
     }
-    Ok(())
+    let below = undefined_beside(conditions, x, a, false);
+    (below != undefined_beside(conditions, x, a, true)).then_some(below)
+}
+
+/// Er en av betingelsene brutt rett over (`above`) eller rett under tallet `a`? Er argumentet 0 i `a`
+/// (`ln(x)` i 0), avgjør fortegnet etter `x = a ± 1/t`. `false` når det ikke kan avgjøres.
+fn undefined_beside(conditions: &[Constraint], x: &str, a: &Node, above: bool) -> bool {
+    if a.has_symbols() {
+        return false;
+    }
+    let needs =
+        |c: &&Constraint| !matches!(c, Constraint::NonZero(_)) && c.argument().depends_on(x);
+    conditions.iter().filter(needs).any(|c| {
+        let g = c.argument();
+        match simplify::sign(&g.subs(x, a)) {
+            Some(0) => {
+                let step = node::pow(node::sym(x), node::n(-1));
+                let step = if above { step } else { node::neg(step) };
+                let g = g.subs(x, &node::add(vec![a.clone(), step]));
+                sign_towards(&g, x, true) == Some(-1)
+            }
+            sign => sign == Some(-1),
+        }
+    })
 }
 
 /// Grensen ved et endelig punkt, bevist med vekstrangering etter `x = a ± 1/t`.

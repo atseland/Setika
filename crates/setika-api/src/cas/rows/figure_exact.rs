@@ -285,17 +285,7 @@ pub(super) fn exact_circle(c: &Construction, object: &GeoObject) -> Option<(Vec<
         }
         Built::Inline(def) if matches!(def.tool(), "CircleThreePoints" | "Compass") => {
             let Some(Expr::List(args)) = object.definition.expr() else { return None };
-            let points = args.iter().map(|a| plane_point(c, a)).collect::<Option<Vec<_>>>()?;
-            if !points.iter().all(only_whole_numbers) || points.len() != 3 {
-                return None;
-            }
-            if def.tool() == "Compass" {
-                (points[2].clone(), distance_squared(&points[0], &points[1])?)
-            } else {
-                let m = circumcenter(&points)?;
-                let squared = distance_squared(&m, &points[0])?;
-                (m, squared)
-            }
+            written_circle(c, args, def.tool() == "Compass")?
         }
         _ => return None,
     };
@@ -308,6 +298,25 @@ pub(super) fn exact_circle(c: &Construction, object: &GeoObject) -> Option<(Vec<
     let close = |e: &Expr, want: f64| close(c, e, want);
     (close(&m[0], center.x) && close(&m[1], center.y) && close(&squared, radius * radius))
         .then_some((m, squared))
+}
+
+/// Sentrum og kvadratet av radien til sirkelen gjennom tre punkter skrevet i kallet
+/// (`Sirkel((0, 0), (3, 4), (5, 0))`), eller laget med passer fra dem.
+pub(super) fn written_circle(
+    c: &Construction,
+    args: &[Expr],
+    compass: bool,
+) -> Option<(Expr, Expr)> {
+    let points = args.iter().map(|a| plane_point(c, a)).collect::<Option<Vec<_>>>()?;
+    if !points.iter().all(only_whole_numbers) || points.len() != 3 {
+        return None;
+    }
+    if compass {
+        return Some((points[2].clone(), distance_squared(&points[0], &points[1])?));
+    }
+    let m = circumcenter(&points)?;
+    let squared = distance_squared(&m, &points[0])?;
+    Some((m, squared))
 }
 
 /// Det eksakte tallet figuren måler for `object` (#8 (d)): lengden av et linjestykke

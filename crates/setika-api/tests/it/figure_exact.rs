@@ -926,3 +926,64 @@ fn a_parabola_written_as_an_equation_has_an_exact_axis_and_directrix() {
         assert_eq!(lines(&[q, "Styrelinje(q)"]), [directrix], "{q}");
     }
 }
+
+/// #260: raden `c` viser likningen slik raden som laget figuren gjør.
+#[test]
+fn the_name_of_a_circle_shows_the_equation_as_defined() {
+    for (made, expected) in [
+        ("c := Sirkel((1, 2), 3)", "→ (x - 1)^2 + (y - 2)^2 = 9"),
+        ("c := Sirkel((1.5, 2), 3)", "→ (x - 1.5)^2 + (y - 2)^2 = 9"),
+        ("c := Sirkel((0, 0), (3, 4), (5, 0))", "→ (x - 5/2)^2 + (y - 5/4)^2 = 125/16"),
+        ("c: x^2 + y^2 - 2x = 3", "→ (x - 1)^2 + y^2 = 4"),
+        ("c: (x-1)^2/4 + (y-2)^2/9 = 1", "→ (x - 1)^2/4 + (y - 2)^2/9 = 1"),
+    ] {
+        let mut s = Session::new();
+        put_at(&mut s, 1, made);
+        put_at(&mut s, 2, "c");
+        put_at(&mut s, 3, "Løs($2; y)");
+        assert_eq!(shown(&s, 2), [expected], "{made}");
+        assert!(shown(&s, 3).iter().all(|l| l.contains("y =")), "{made}: {:?}", shown(&s, 3));
+        // Etter at figuren er endret, følger raden med.
+        put_at(&mut s, 1, "c := Sirkel((0, 1), 2)");
+        assert_eq!(shown(&s, 2), ["→ x^2 + (y - 1)^2 = 4"], "{made}");
+    }
+}
+
+/// #261: målene til sirkelen gjennom tre punkter er eksakte, både skrevet rett inn og med navn.
+#[test]
+fn the_circle_through_three_points_has_exact_measures() {
+    let call = "Sirkel((0, 0), (3, 4), (5, 0))";
+    for (measure, expected) in
+        [("Radius", "5*sqrt(5)/4"), ("Areal", "125*π/16"), ("Omkrets", "5*sqrt(5)*π/2")]
+    {
+        let mut s = Session::new();
+        put_at(&mut s, 1, &format!("c := {call}"));
+        put_at(&mut s, 2, &format!("{measure}(c)"));
+        put_at(&mut s, 3, &format!("{measure}({call})"));
+        for row in [2, 3] {
+            assert!(shown(&s, row)[0].contains(expected), "{measure} {row}: {:?}", shown(&s, row));
+        }
+    }
+    // Punkter på linje har ingen sirkel.
+    let mut s = Session::new();
+    put_at(&mut s, 1, "Radius(Sirkel((0, 0), (1, 1), (2, 2)))");
+    assert_eq!(shown(&s, 1), Vec::<String>::new());
+}
+
+/// #263: en svært liten koordinat eleven skrev, er ikke flyttallsstøy.
+#[test]
+fn a_tiny_written_coordinate_is_not_shown_as_zero() {
+    for (made, expected) in [
+        ("A := (1000, 10^-11)", "(1000, 1·10^-11)"),
+        ("A := (1000, 1/100000000000)", "(1000, 1·10^-11)"),
+        ("A := [1000, 10^-11]", "[1000, 1·10^-11]"),
+        ("A := (cos(90°), 1)", "(0, 1)"),
+    ] {
+        let mut s = Session::new();
+        put_at(&mut s, 1, made);
+        let o = s.objects().into_iter().next().expect("objekt");
+        assert_eq!(o.decimal_value.map(|v| v.text).as_deref(), Some(expected), "{made}");
+        let said = &s.a11y_describe(&[o.id], setika_api::Language::Nb)[0];
+        assert_eq!(said.contains("minus 11"), expected.contains("-11"), "{made}: {said}");
+    }
+}

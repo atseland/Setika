@@ -159,3 +159,30 @@ fn the_graph_and_the_answers_follow_when_the_function_is_edited_or_deleted() {
         assert!(row.error.is_some() || left.contains("f'("), "{}: {left}", row.input);
     }
 }
+
+/// #265: grensen og en innsatt verdi leser uttrykket slik det er skrevet, også når det er en derivert.
+#[test]
+fn limits_and_substitution_stay_where_the_function_is_defined() {
+    let f = "f(x) := ln(x)";
+    let nowhere = "ERR cas.limitNoDomain";
+    check(&[
+        (&[f, "Grense(f'(x); x, -1)"], nowhere),
+        (&[f, "Grense(f'(x); x, 0, -)"], nowhere),
+        (&["Grense(sqrt(x)^2; x, -1)"], nowhere),
+        (&["Grense(sqrt(x); x, 0, -)"], nowhere),
+        // Fra den ene siden funksjonen er definert på.
+        (&[f, "Grense(f'(x); x, 0, +)"], "∞"),
+        (&[f, "Grense(f'(x); x, 0)"], "∞"),
+        (&["Grense(sqrt(x); x, 0)"], "0"),
+        (&[f, "Grense(f'(x); x, 2)"], "1/2"),
+        // Et hull har en grense, men ingen verdi.
+        (&["f(x) := (x^2 - 1)/(x - 1)", "Grense(f'(x); x, 1)"], "1"),
+        (&["f(x) := (x^2 - 1)/(x - 1)", "Bytt(f'(x); x, 1)"], UNDEFINED),
+        (&["Grense(1/x; x, 0)"], "ERR cas.noLimit"),
+        (&[f, "Bytt(f'(x); x, -1)"], UNDEFINED),
+        (&["Bytt(sqrt(x)^2; x, -1)"], UNDEFINED),
+        (&["Bytt(x/x; x, 0)"], UNDEFINED),
+        (&[f, "Bytt(f'(x); x, 2)"], "1/2"),
+        (&[f, "Bytt(f'(x); x, a)"], "1/a"),
+    ]);
+}
