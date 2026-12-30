@@ -116,10 +116,7 @@ fn a_tangent_touches_once() {
     plane(&[
         ("Skjæring(x^2 + y^2 = 9, y = 3)", "→ A = (0, 3)"),
         ("Skjæring(Sirkel((1, 0), 3), y = 3)", "→ A = (1, 3)"),
-        (
-            "Skjæring(Sirkel((0, 0), 2), Sirkel((5, 0), 3), 1)",
-            "→ A = (2, 0) | [cas.searchedPoints]",
-        ),
+        ("Skjæring(Sirkel((0, 0), 2), Sirkel((5, 0), 3), 1)", "→ A = (2, 0)"),
         ("c = Sirkel((1, 0), 3) ;; l: x = 4 ;; Skjæring(c, l)", "→ A = (4, 0)"),
         (
             "Skjæring(Sirkel((0, 0), 2), y = 1.99999)",
@@ -334,14 +331,47 @@ fn both_points_of_a_conic_are_exact() {
         ("Brennpunkt(x^2/25 + y^2/16 = 1)", "→ A = (-3, 0) | → B = (3, 0)"),
         ("Brennpunkt(x^2/9 + y^2/16 = 1)", "→ A = (0, -sqrt(7)) | → B = (0, sqrt(7))"),
         ("Brennpunkt(x^2/25 + y^2/16 = 1, 2)", "→ A = (3, 0)"),
-        (
-            "Skjæring(Sirkel((0, 0), 5), Sirkel((6, 0), 5))",
-            "→ A = (3, 4) | → B = (3, -4) | [cas.searchedPoints]",
-        ),
+        ("Skjæring(Sirkel((0, 0), 5), Sirkel((6, 0), 5))", "→ A = (3, 4) | → B = (3, -4)"),
         (
             "Skjæring(Sirkel((0, 0), 2), Sirkel((1, 0), 2))",
-            "→ A = (1/2, sqrt(15)/2) | → B = (1/2, -sqrt(15)/2) | [cas.searchedPoints]",
+            "→ A = (1/2, sqrt(15)/2) | → B = (1/2, -sqrt(15)/2)",
         ),
+    ]);
+}
+
+/// Skjæringen bruker den samme sirkelen og linjen som raden viser: også når sirkelen går gjennom tre
+/// punkter, er laget med passer eller har et konstruert sentrum, og når linjen er en midtnormal
+/// eller en normal.
+#[test]
+fn a_crossing_is_as_exact_as_the_rows_above() {
+    let points = "A = (0, 0) ;; B = (2, 0) ;; C = (3, 1) ;; ";
+    let ends = |rows: &str, answer: &str| {
+        plane(&[(&format!("{points}{rows}"), answer)]);
+    };
+    let around_one = "→ D = (1 - sqrt(3), 1) | → E = (1 + sqrt(3), 1)";
+    ends("M = Midtpunkt(A, B) ;; c = Sirkel(M, 2) ;; Skjæring(c, y = 1)", around_one);
+    ends("M = Midtpunkt(A, B) ;; Skjæring(Sirkel(M, 2), y = 1)", around_one);
+    let around_three = "→ D = (3 - sqrt(3), 0) | → E = (3 + sqrt(3), 0)";
+    ends("c = Passer(A, B, C) ;; Skjæring(c, y = 0)", around_three);
+    ends("c = Sirkel(C, Avstand(A, B)) ;; Skjæring(c, y = 0)", around_three);
+    ends(
+        "l = Midtnormal(A, B) ;; Skjæring(l, Sirkel(A, 2))",
+        "→ D = (1, -sqrt(3)) | → E = (1, sqrt(3))",
+    );
+    ends(
+        "l = Linje(A, (1, 3)) ;; m = Vinkelrett(l, B) ;; Skjæring(m, y = x^2)",
+        "→ D = (-1, 1) | → E = (2/3, 4/9)",
+    );
+    plane(&[
+        (
+            "c = Sirkel((0, 0), (2, 0), (0, 2)) ;; Skjæring(c, y = 1)",
+            "→ A = (1 - sqrt(2), 1) | → B = (1 + sqrt(2), 1)",
+        ),
+        (
+            "Skjæring(Sirkel((0, 0), (2, 0), (0, 2)), y = 1)",
+            "→ A = (1 - sqrt(2), 1) | → B = (1 + sqrt(2), 1)",
+        ),
+        ("Skjæring(Sirkel((1, 1), (0, 0)), Sirkel((2, 0), 2))", "→ A = (2, 2) | → B = (0, 0)"),
     ]);
 }
 

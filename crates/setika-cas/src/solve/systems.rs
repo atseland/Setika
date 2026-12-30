@@ -227,7 +227,10 @@ pub(super) fn substitution(
         }
     }
     let Some((i, name, value, divisor, remainder)) = linear else {
-        return Err(CasError::CannotSolve);
+        let Some(easier) = without_square(&remaining, vars)? else {
+            return Err(CasError::CannotSolve);
+        };
+        return substitution(easier, vars, exact, depth + 1, guards, reserved);
     };
     let rest = without(&name);
     let mut out = Vec::new();
@@ -258,6 +261,44 @@ pub(super) fn substitution(
         }
     }
     Ok(out)
+}
+
+/// To likninger der kvadratleddene går bort når den ene trekkes fra den andre (to sirkler): den ene
+/// byttes med differansen, som er lineær i en ukjent eller bare har én (ellipser). Systemet er det
+/// samme, siden begge koeffisientene er tall ulik null. `None` når ingen to likninger er slik.
+fn without_square(equations: &[Node], vars: &[String]) -> Result<Option<Vec<Node>>> {
+    for v in vars {
+        let mut squares = Vec::new();
+        for (i, f) in equations.iter().enumerate() {
+            let Ok(d) = calculus::differentiate(f, v).and_then(|d| calculus::differentiate(&d, v))
+            else {
+                continue;
+            };
+            let d = simplify(&d)?;
+            if !d.is_zero() && !d.has_symbols() && numeric::value(&d).is_some() {
+                squares.push((i, d));
+            }
+        }
+        for (k, (i, a)) in squares.iter().enumerate() {
+            for (j, b) in &squares[k + 1..] {
+                let left = node::mul(vec![b.clone(), equations[*i].clone()]);
+                let right = node::mul(vec![a.clone(), equations[*j].clone()]);
+                let difference = numerator(&node::sub(left, right))?;
+                let mut easier = vars.iter().filter(|w| difference.depends_on(w)).count() == 1;
+                for w in vars.iter().filter(|w| difference.depends_on(w)) {
+                    let Ok(d) = calculus::differentiate(&difference, w) else { continue };
+                    let d = simplify(&d)?;
+                    easier |= !d.is_zero() && !d.has_symbols();
+                }
+                if easier {
+                    let mut out = equations.to_vec();
+                    out[*j] = difference;
+                    return Ok(Some(out));
+                }
+            }
+        }
+    }
+    Ok(None)
 }
 
 /// Navnene som bare står i verdiene til en tilordning, ikke i likningene: heltallsparameteren i en

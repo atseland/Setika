@@ -11,11 +11,11 @@
 //!
 //! Kurver som får en likning: funksjoner (navngitte eller skrevet inn; en delt forskrift løses bit
 //! for bit), likninger i `x` og `y`
-//! (`y = 2x + 1`, `x^2 + y^2 = 4`), `Sirkel(M, r)`, `Sirkel(M, P)`, `Linje(P, Q)`, og ellipser og
-//! hyperbler fra brennpunktene (`Hyperbel(F, G, a)`, `Ellipse(F, G, P)`). Punktene leses fra
-//! definisjonene (`A := (1/3, 1)`), ikke fra flyttallene på objektet; et punkt uten skrevet par av
-//! koordinater (`Midtpunkt(A, B)`) gir ingen likning. Alt annet (en sirkel gjennom tre punkter, en
-//! tangent) har ingen eksakt likning her og gir ≈. I gradmodus leses alt som
+//! (`y = 2x + 1`, `x^2 + y^2 = 4`), sirkler, linjer, og ellipser og hyperbler fra brennpunktene
+//! (`Hyperbel(F, G, a)`, `Ellipse(F, G, P)`). Sirklene, linjene og punktene leses med de samme
+//! funksjonene som radene som viser dem ([`rows::circle`], [`rows::exact_line`],
+//! [`rows::plane_point`]), ikke fra flyttallene på objektet: har raden en eksakt likning, har
+//! skjæringen den også. Alt annet gir ≈. I gradmodus leses alt som
 //! er skrevet (likninger, koordinater, radius) i grader, slik funksjonsoppslaget gjør.
 //!
 //! Koblingen mellom løsning og punkt er forsiktig ([`link`]): to løsninger som ikke kan skilles som
@@ -36,7 +36,7 @@ use setika_expr::{BinaryOp, Expr};
 use setika_geo::symbolic::{self, Lookup};
 use setika_geo::{Construction, GeoObject, ObjectId, ObjectKind, angles};
 
-use crate::cas::rows;
+use crate::cas::{engine, rows};
 
 /// Hvor lenge motoren får på ett oppslag for visningen. Svaret er pynt på det grafikken allerede
 /// har funnet, så et tungt system gir heller ≈ enn en rad som henger.
@@ -567,11 +567,16 @@ fn object_curve(cx: &Ctx, o: &GeoObject) -> Option<Vec<Part>> {
         }
         return Some(parts);
     }
+    if let Some(circle) = rows::circle::of_object(cx.c, o) {
+        return circle_equation(cx, &circle).map(Part::whole);
+    }
     let definition = cx.c.definition_expr(o.id).ok()?;
     let value = rows::value_of(&definition, &o.name).unwrap_or(&definition);
     match value {
         Expr::Equation { .. } => written_curve(cx, value),
-        Expr::Call { name, args } => constructed_curve(cx, name, args).map(Part::whole),
+        Expr::Call { name, args } => constructed_curve(cx, name, args)
+            .or_else(|| rows::exact_line(cx.c, o, &engine::SymbolicCas::default()))
+            .map(Part::whole),
         _ => None,
     }
 }
@@ -580,9 +585,12 @@ fn is_construction(name: &str) -> bool {
     commands::named(name).any(|r| matches!(r.op, Op::Construction { .. }))
 }
 
-/// Likningen til `Sirkel(M, r)`, `Sirkel(M, P)` og `Linje(P, Q)`.
+/// Likningen til en sirkel, `Linje(P, Q)`, og en ellipse eller hyperbel fra brennpunktene.
 fn constructed_curve(cx: &Ctx, name: &str, args: &[Expr]) -> Option<Expr> {
-    // `Sirkel` er flere konstruksjoner; den som passer argumentene, gir likningen.
+    if let Some(circle) = rows::circle::of_call(cx.c, name, args) {
+        return circle_equation(cx, &circle);
+    }
+    // `Ellipse` er flere konstruksjoner; den som passer argumentene, gir likningen.
     commands::named(name)
         .filter_map(|r| match r.op {
             Op::Construction { tag, .. } => Some(tag),
@@ -591,47 +599,37 @@ fn constructed_curve(cx: &Ctx, name: &str, args: &[Expr]) -> Option<Expr> {
         .find_map(|tag| curve_of(cx, tag, args))
 }
 
-/// Koordinatene til et punkt slik det er skrevet: et par `(a, b)`, eller navnet på et punkt som er
-/// definert som et par. Alt annet (et punkt laget av en kommando, eller et fritt punkt vi bare
-/// kjenner som flyttall) gir `None`: da finnes ingen eksakt likning.
+/// Koordinatene til et punkt i planet, slik radene ellers leser det
+/// ([`rows::plane_point`]): et skrevet par `(a, b)`, eller et punkt med eksakt form, også et
+/// konstruert (`Midtpunkt(A, B)`). `None` når punktet bare er kjent som flyttall.
 fn point(cx: &Ctx, e: &Expr) -> Option<(Expr, Expr)> {
-    let written = match e {
-        Expr::Symbol(name) => {
-            let o = cx.c.get(cx.c.find(name)?)?;
-            if o.kind != ObjectKind::Point {
-                return None;
-            }
-            let definition = cx.c.definition_expr(o.id).ok()?;
-            rows::value_of(&definition, &o.name).unwrap_or(&definition).clone()
-        }
-        other => other.clone(),
-    };
-    let Expr::Tuple(parts) = written else { return None };
+    let Expr::Tuple(parts) = rows::plane_point(cx.c, e)? else { return None };
     let [x, y] = &parts[..] else { return None };
     Some((read(cx, x)?, read(cx, y)?))
+}
+
+/// Likningen til en sirkel laget med en kommando, med samme sentrum og radius som raden viser.
+fn circle_equation(cx: &Ctx, circle: &rows::circle::Circle) -> Option<Expr> {
+    // Radien kan være et mål (`Sirkel(A, Avstand(B, C))`), som er eksakt når punktene er det.
+    let squared = circle.radius_squared()?;
+    let squared =
+        read(cx, &squared).or_else(|| rows::exact_input(cx.c, &in_radians(cx, &squared)))?;
+    // `(0 - 1)^2 + (0 - 1)^2` er 2: med tallet regnet ut løser motoren systemet eksakt.
+    let squared = setika_cas::simplify(&squared).ok()?;
+    let (mx, my) = point(cx, &circle.center)?;
+    let (mx, my) = (setika_cas::simplify(&mx).ok()?, setika_cas::simplify(&my).ok()?);
+    let square = |name: &str, at: Expr| {
+        let away = Expr::binary(BinaryOp::Sub, Expr::symbol(name), at);
+        Expr::binary(BinaryOp::Pow, away, Expr::int(2))
+    };
+    Some(Expr::equation(Expr::binary(BinaryOp::Add, square("x", mx), square("y", my)), squared))
 }
 
 fn curve_of(cx: &Ctx, tag: &str, args: &[Expr]) -> Option<Expr> {
     let (x, y) = (Expr::symbol("x"), Expr::symbol("y"));
     let sub = |a: Expr, b: Expr| Expr::binary(BinaryOp::Sub, a, b);
     let mul = |a: Expr, b: Expr| Expr::binary(BinaryOp::Mul, a, b);
-    let square = |a: Expr| Expr::binary(BinaryOp::Pow, a, Expr::int(2));
-    let add = |a: Expr, b: Expr| Expr::binary(BinaryOp::Add, a, b);
     match (tag, args) {
-        ("CircleCenterRadius", [center, r]) => {
-            let (cx_, cy) = point(cx, center)?;
-            let r = read(cx, r)?;
-            if matches!(r, Expr::Tuple(_)) {
-                return None;
-            }
-            let lhs = add(square(sub(x, cx_)), square(sub(y, cy)));
-            Some(Expr::equation(lhs, square(r)))
-        }
-        ("CircleCenterPoint", [center, on]) => {
-            let ((mx, my), (px, py)) = (point(cx, center)?, point(cx, on)?);
-            let lhs = add(square(sub(x, mx.clone())), square(sub(y, my.clone())));
-            Some(Expr::equation(lhs, add(square(sub(px, mx)), square(sub(py, my)))))
-        }
         ("LineThrough", [p, q]) => {
             let ((x1, y1), (x2, y2)) = (point(cx, p)?, point(cx, q)?);
             let lhs = mul(sub(y, y1.clone()), sub(x2, x1.clone()));

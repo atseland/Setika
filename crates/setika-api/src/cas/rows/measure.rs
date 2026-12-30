@@ -1,6 +1,7 @@
 //! Målefunksjoner (`x(A)`, `Distance(A, B)`, `Areal`) regnet ut mot konstruksjonen før motoren ser raden,
 //! og eksakt form for punkter og mangekanter. Eier ikke utregningen av raden (`run`).
 
+use super::circle::Circle;
 use super::references::rewrite;
 use crate::CasMode;
 use crate::cas::engine::{self, shown};
@@ -527,7 +528,7 @@ pub(super) fn from_decimals(point: &Expr) -> Expr {
 }
 
 /// Et punkt i planet som tallpar: et skrevet tallpar, eller et objekt som kan skrives slik.
-pub(super) fn plane_point(c: &Construction, e: &Expr) -> Option<Expr> {
+pub(crate) fn plane_point(c: &Construction, e: &Expr) -> Option<Expr> {
     match e {
         Expr::Tuple(items) if items.len() == 2 => Some(e.clone()),
         Expr::Symbol(s) => match exact_form(c, c.find(s)?)? {
@@ -607,15 +608,14 @@ fn bisector_form(a: &Expr, b: &Expr) -> Option<Expr> {
 fn center_form(c: &Construction, id: ObjectId) -> Option<Expr> {
     let object = c.get(id)?;
     let named = |id: &ObjectId| exact_form(c, *id);
+    if let Some(circle) = super::circle::of_object(c, object) {
+        return Some(circle.center);
+    }
     match &object.definition {
-        Built::CircleCenterPoint { center, .. } | Built::CircleCenterRadius { center, .. } => {
-            named(center)
-        }
         Built::Segment { a, b } => midpoint_form(&named(a)?, &named(b)?),
         Built::Inline(def) => {
             let Some(Expr::List(args)) = object.definition.expr() else { return None };
             match def.tool() {
-                "CircleCenterPoint" | "CircleCenterRadius" => plane_point(c, args.first()?),
                 "Segment" => {
                     midpoint_form(&plane_point(c, args.first()?)?, &plane_point(c, args.get(1)?)?)
                 }
@@ -743,7 +743,7 @@ const LINE_DEPTH: usize = 16;
 /// skrevet desimaltall er et eksakt tall. Tallene i likningen er da merket som desimaltall
 /// ([`from_decimals`]), så raden viser dem med desimaler og `≈` når siffer faller bort (D45), mens
 /// radene under regner eksakt. `None` når noe av det linjen bygger på, ikke har eksakt form.
-pub(super) fn exact_line(
+pub(crate) fn exact_line(
     c: &Construction,
     object: &setika_geo::GeoObject,
     cas: &engine::SymbolicCas,
@@ -1185,8 +1185,8 @@ fn written_circle(arg: &Expr) -> bool {
     }))
 }
 
-/// Sentrum og radius til en sirkel som uttrykk motoren regner eksakt med. `None` når noe av det
-/// sirkelen bygger på, er konstruert.
+/// Sentrum og radius til en sirkel, laget med en kommando ([`super::circle`]) eller skrevet som
+/// likning, som uttrykk motoren regner eksakt med.
 pub(super) fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Option<(Expr, Expr)> {
     let of_equation = |equation: &Expr| {
         let eq = std::slice::from_ref(equation);
@@ -1198,20 +1198,11 @@ pub(super) fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Opti
             setika_cas::space_measure(radius, eq).ok().flatten()?,
         ))
     };
-    let from_args = |center: Expr, other: &Expr| {
-        let radius = match plane_point(c, other) {
-            Some(through) => Expr::call(distance, vec![center.clone(), through]),
-            None => other.clone(),
-        };
-        Some((center, radius))
-    };
-    let squared = |(center, squared): (Expr, Expr)| (center, Expr::call("sqrt", vec![squared]));
+    let parts = |circle: Circle| (circle.center.clone(), circle.radius(distance));
     match arg {
-        Expr::Call { args, .. } if written_circle(arg) => match args.as_slice() {
-            [center, other] => from_args(plane_point(c, center)?, other),
-            // Sirkelen gjennom tre punkter (#261).
-            three => super::figure_exact::written_circle(c, three, false).map(squared),
-        },
+        Expr::Call { name, args } if written_circle(arg) => {
+            super::circle::of_call(c, name, args).map(parts)
+        }
         Expr::Equation { .. } => of_equation(arg),
         Expr::Symbol(name) => {
             let object = c.get(c.find(name)?)?;
@@ -1219,26 +1210,8 @@ pub(super) fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Opti
                 return None;
             }
             match &object.definition {
-                Built::CircleCenterRadius { center, radius } => {
-                    Some((exact_form(c, *center)?, radius.clone()))
-                }
-                Built::CircleCenterPoint { center, through } => {
-                    let center = exact_form(c, *center)?;
-                    let through = exact_form(c, *through)?;
-                    Some((center.clone(), Expr::call(distance, vec![center, through])))
-                }
-                Built::Inline(def)
-                    if matches!(def.tool(), "CircleCenterRadius" | "CircleCenterPoint") =>
-                {
-                    let Some(Expr::List(args)) = object.definition.expr() else { return None };
-                    from_args(plane_point(c, args.first()?)?, args.get(1)?)
-                }
                 Built::Expression(equation @ Expr::Equation { .. }) => of_equation(equation),
-                // Sirkelen gjennom tre punkter og passeren (#261).
-                _ => {
-                    let (center, r) = super::figure_exact::exact_circle(c, object)?;
-                    Some(squared((Expr::Tuple(center), r)))
-                }
+                _ => super::circle::of_object(c, object).map(parts),
             }
         }
         _ => None,

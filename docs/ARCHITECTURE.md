@@ -158,9 +158,10 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
   hurtigbufferen er fortsatt innholdsbasert. Gjelder begge flater og raden `cas_move_to_space` flytter.
 - Skjæringspunkter, nullpunkter og ekstremalpunkter i 2D får eksakt svar i CAS-raden
   (`setika-api/src/cas/points.rs`, brukerens valg 2026-12-10): ligningene bygges fra definisjonene
-  (funksjoner, skrevne ligninger, `Sirkel(M, r)`, `Sirkel(M, P)`, `Linje(P, Q)`) og løses med
-  `setika_cas::solve`. Punktene i `Sirkel` og `Linje` leses fra definisjonene (`A := (1/3, 1)`), ikke
-  fra f64-verdiene; et punkt uten skrevet koordinatpar gir ≈. I gradmodus leses alt som er skrevet
+  og løses med `setika_cas::solve`. Sirkler, linjer og punkter leses med de samme funksjonene som
+  radene som viser dem (`rows/circle.rs`, `rows::exact_line`, `rows::plane_point`), ikke fra
+  f64-verdiene: er likningen i raden eksakt, er skjæringen det også. Bare et punkt uten eksakt form
+  gir ≈. I gradmodus leses alt som er skrevet
   (ligninger, koordinater, radius) i grader (`angles::radian_form`). Hver løsning vurderes for seg:
   bare `Solution::Values { exact: true, conditions: [] }` uten desimaltall teller som eksakt, vist
   tekst tolkes aldri, og de andre får ≈. Et punkt kobles til nærmeste eksakte løsning når den ligger

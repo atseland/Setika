@@ -9,10 +9,7 @@
 //! `None` (og desimaltall med ≈), aldri et galt `=`. Eier ikke visningen av svaret.
 
 use super::exact_input::exact_input;
-use super::measure::{
-    circle_parts, exact_form, in_written_form, only_whole_numbers, only_written_numbers,
-    plane_point, space_form,
-};
+use super::measure::{exact_form, in_written_form, only_written_numbers, plane_point, space_form};
 use crate::cas::engine;
 use setika_expr::BinaryOp::{Add, Div, Mul, Pow, Sub};
 use setika_expr::Expr;
@@ -61,10 +58,6 @@ fn candidates(
         Built::Conic(ConicDef::Axis { conic, .. }) => on_conic(c, "ConicAxis", *conic)?,
         Built::Conic(ConicDef::Asymptote { conic, .. }) => on_conic(c, "ConicAsymptote", *conic)?,
         Built::Conic(ConicDef::Directrix { conic, .. }) => on_conic(c, "ConicDirectrix", *conic)?,
-        Built::Intersection { a, b, .. } => {
-            let [a, b] = [a, b].map(|id| Some(Expr::symbol(c.get(*id)?.name.clone())));
-            circles_meet(c, &a?, &b?)?
-        }
         Built::Shape(ShapeDef::Centroid { points }) => vec![centroid(&forms(c, points)?)],
         Built::Shape(ShapeDef::CentroidPolygon { polygon }) => {
             vec![polygon_centroid(&corners(c, *polygon)?)?]
@@ -147,7 +140,6 @@ fn candidates(
                     let made = scratch.input_with(args.first()?.clone(), Sliders::Reject).ok()?;
                     on_conic(&scratch, tool, *made.first()?)?
                 }
-                "Intersection" => circles_meet(c, args.first()?, args.get(1)?)?,
                 // `Tyngdepunkt(Mangekant(A, B, C))`: mangekanten står i kallet.
                 "CentroidPolygon" => {
                     let corners = match args.first()? {
@@ -195,33 +187,6 @@ fn on_conic(c: &Construction, tool: &str, conic: ObjectId) -> Option<Vec<Expr>> 
     }
 }
 
-/// Punktene der to sirkler møtes: `M + k·v ± h·v⊥`, der `v` går fra sentrum `M` til det andre,
-/// `k = (d² + r² - s²)/(2d²)` og `h² = r²/d² - k²`. `None` når en av dem ikke er skrevet med tall.
-fn circles_meet(c: &Construction, a: &Expr, b: &Expr) -> Option<Vec<Expr>> {
-    let distance = commands::norwegian(Op::Measure(commands::MeasureOp::Distance));
-    let square = |e: Expr| bin(Pow, e, Expr::int(2));
-    let ((m, r), (n, s)) = (circle_parts(c, a, distance)?, circle_parts(c, b, distance)?);
-    let ((mx, my), (nx, ny)) = (coordinates(&m)?, coordinates(&n)?);
-    if ![&m, &n, &r, &s].into_iter().all(|e| e.free_symbols().is_empty()) {
-        return None;
-    }
-    let (vx, vy) = (bin(Sub, nx, mx.clone()), bin(Sub, ny, my.clone()));
-    let d2 = bin(Add, square(vx.clone()), square(vy.clone()));
-    let r2 = square(r);
-    let k = bin(
-        Div,
-        bin(Sub, bin(Add, d2.clone(), r2.clone()), square(s)),
-        bin(Mul, Expr::int(2), d2.clone()),
-    );
-    let h = Expr::call("sqrt", vec![bin(Sub, bin(Div, r2, d2), square(k.clone()))]);
-    let at = |h: Expr| {
-        let x = bin(Sub, bin(Mul, k.clone(), vx.clone()), bin(Mul, h.clone(), vy.clone()));
-        let y = bin(Add, bin(Mul, k.clone(), vy.clone()), bin(Mul, h, vx.clone()));
-        Expr::Tuple(vec![bin(Add, mx.clone(), x), bin(Add, my.clone(), y)])
-    };
-    Some(vec![at(h.clone()), at(Expr::negate(h))])
-}
-
 /// Det eksakte punktet for `PunktIAvstand(A, 3, π/2)` med et punkt i figuren: vinkelen er lagret
 /// som flyttall, så den leses fra kallet i raden, `call`, og svaret kontrolleres mot figuren.
 pub(super) fn exact_at_distance(
@@ -261,62 +226,6 @@ pub(super) fn only_one(found: impl IntoIterator<Item = Expr>) -> Option<Expr> {
         }
     };
     found.all(|other| same(&other)).then_some(first)
-}
-
-/// Sentrum og kvadratet av radien til sirkelen `object` gjennom tre punkter (`Sirkel(A, B, C)`,
-/// `OmskrevetSirkel`) eller laget med passer, eksakt og kontrollert mot figuren.
-pub(super) fn exact_circle(c: &Construction, object: &GeoObject) -> Option<(Vec<Expr>, Expr)> {
-    let GeoValue::Circle { center, radius } = &object.value else { return None };
-    let (m, squared) = match &object.definition {
-        Built::CircleThreePoints { a, b, c: third } => {
-            let points = forms(c, &[*a, *b, *third])?;
-            let m = circumcenter(&points)?;
-            let squared = distance_squared(&m, &points[0])?;
-            (m, squared)
-        }
-        Built::Shape(ShapeDef::Compass { points: [a, b, m] }) => {
-            let points = forms(c, &[*a, *b, *m])?;
-            (points[2].clone(), distance_squared(&points[0], &points[1])?)
-        }
-        Built::Shape(ShapeDef::CompassSegment { segment, center }) => {
-            let Built::Segment { a, b } = &c.get(*segment)?.definition else { return None };
-            let points = forms(c, &[*a, *b, *center])?;
-            (points[2].clone(), distance_squared(&points[0], &points[1])?)
-        }
-        Built::Inline(def) if matches!(def.tool(), "CircleThreePoints" | "Compass") => {
-            let Some(Expr::List(args)) = object.definition.expr() else { return None };
-            written_circle(c, args, def.tool() == "Compass")?
-        }
-        _ => return None,
-    };
-    // Sirkelsvaret står med → (`circle_answer`), så desimaltall, som kan gi et avrundet svar, gir
-    // tallene i figuren.
-    if setika_cas::has_decimal(&m) || setika_cas::has_decimal(&squared) {
-        return None;
-    }
-    let Expr::Tuple(m) = m else { return None };
-    let close = |e: &Expr, want: f64| close(c, e, want);
-    (close(&m[0], center.x) && close(&m[1], center.y) && close(&squared, radius * radius))
-        .then_some((m, squared))
-}
-
-/// Sentrum og kvadratet av radien til sirkelen gjennom tre punkter skrevet i kallet
-/// (`Sirkel((0, 0), (3, 4), (5, 0))`), eller laget med passer fra dem.
-pub(super) fn written_circle(
-    c: &Construction,
-    args: &[Expr],
-    compass: bool,
-) -> Option<(Expr, Expr)> {
-    let points = args.iter().map(|a| plane_point(c, a)).collect::<Option<Vec<_>>>()?;
-    if !points.iter().all(only_whole_numbers) || points.len() != 3 {
-        return None;
-    }
-    if compass {
-        return Some((points[2].clone(), distance_squared(&points[0], &points[1])?));
-    }
-    let m = circumcenter(&points)?;
-    let squared = distance_squared(&m, &points[0])?;
-    Some((m, squared))
 }
 
 /// Det eksakte tallet figuren måler for `object` (#8 (d)): lengden av et linjestykke
@@ -488,7 +397,7 @@ fn fitted(
 }
 
 /// Er tallet `e` lik `want`, med plass til avrundingen i flyttallene figuren regner med?
-fn close(c: &Construction, e: &Expr, want: f64) -> bool {
+pub(super) fn close(c: &Construction, e: &Expr, want: f64) -> bool {
     c.eval(e).is_ok_and(|got| (got - want).abs() <= 1e-9 * (1.0 + want.abs()))
 }
 
@@ -504,7 +413,7 @@ fn coordinates(p: &Expr) -> Option<(Expr, Expr)> {
 }
 
 /// Kvadratet av avstanden mellom to punkter med like mange koordinater, i planet eller i rommet.
-fn distance_squared(p: &Expr, q: &Expr) -> Option<Expr> {
+pub(super) fn distance_squared(p: &Expr, q: &Expr) -> Option<Expr> {
     let (Expr::Tuple(p), Expr::Tuple(q)) = (p, q) else { return None };
     if p.len() != q.len() || p.len() < 2 {
         return None;
@@ -948,7 +857,7 @@ fn regular_corners(a: (Expr, Expr), b: (Expr, Expr), n: f64) -> Option<Vec<Expr>
     Some(corners)
 }
 
-fn circumcenter(points: &[Expr]) -> Option<Expr> {
+pub(super) fn circumcenter(points: &[Expr]) -> Option<Expr> {
     let [a, b, c] = points else { return None };
     let ((ax, ay), (bx, by), (cx, cy)) = (coordinates(a)?, coordinates(b)?, coordinates(c)?);
     let sub = |u: &Expr, v: &Expr| bin(Sub, u.clone(), v.clone());

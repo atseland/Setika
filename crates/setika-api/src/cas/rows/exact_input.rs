@@ -16,7 +16,7 @@ use std::cell::Cell;
 
 /// `e` med navnene satt inn. `None` når et av dem står for et mål uten eksakt verdi, eller når en
 /// ukjent er igjen: da er svaret tallene i figuren, med ≈.
-pub(super) fn exact_input(c: &Construction, e: &Expr) -> Option<Expr> {
+pub(crate) fn exact_input(c: &Construction, e: &Expr) -> Option<Expr> {
     let lookup = Exact { c, figure: symbolic::lookup(c), measured: Cell::new(false) };
     let e = symbolic::expand(e, &lookup).ok()?;
     (!lookup.measured.get() && e.free_symbols().is_empty()).then_some(e)

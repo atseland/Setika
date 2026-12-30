@@ -1187,48 +1187,9 @@ fn circle_answer(
     }
     let exact = || {
         let square = |e: Expr| Expr::binary(Pow, e, Expr::int(2));
-        // Et punkt skrevet som tallpar, eller et objekt som kan skrives slik.
-        let point = |e: &Expr| match e {
-            Expr::Tuple(items) if items.len() == 2 => Some(items.clone()),
-            Expr::Symbol(s) => match exact_form(c, c.find(s)?)? {
-                Expr::Tuple(items) if items.len() == 2 => Some(items),
-                _ => None,
-            },
-            _ => None,
-        };
-        let object_point = |id: &ObjectId| {
-            let object = c.get(*id)?;
-            match object.definition {
-                // Et fritt punkt står med koordinatene slik de vises (`1.23`), ikke som brøker.
-                Built::FreePoint { x, y } => Some(vec![written(x)?, written(y)?]),
-                _ => point(&Expr::Symbol(object.name.clone())),
-            }
-        };
-        let through = |center: Vec<Expr>, b: Vec<Expr>| {
-            let side = |i: usize| square(Expr::binary(Sub, b[i].clone(), center[i].clone()));
-            let squared = Expr::binary(Add, side(0), side(1));
-            (center, squared)
-        };
-        let (center, square_of_radius) = match &object.definition {
-            Built::CircleCenterPoint { center, through: b } => {
-                through(object_point(center)?, object_point(b)?)
-            }
-            Built::CircleCenterRadius { center, radius } => {
-                (object_point(center)?, square(radius.clone()))
-            }
-            Built::Inline(def)
-                if matches!(def.tool(), "CircleCenterPoint" | "CircleCenterRadius") =>
-            {
-                let Some(Expr::List(args)) = object.definition.expr() else { return None };
-                let center = point(args.first()?)?;
-                match def.tool() {
-                    "CircleCenterPoint" => through(center, point(args.get(1)?)?),
-                    _ => (center, square(args.get(1)?.clone())),
-                }
-            }
-            // Sirkelen gjennom tre punkter og passeren (#8 (d)).
-            _ => super::figure_exact::exact_circle(c, object)?,
-        };
+        let circle = super::circle::of_object(c, object)?;
+        let square_of_radius = circle.radius_squared()?;
+        let Expr::Tuple(center) = circle.center else { return None };
         let [cx, cy] = <[Expr; 2]>::try_from(center).ok()?;
         // Som i en vanlig rad: står det desimaltall i spørsmålet, eller viser raden desimaltall,
         // skrives svaret med desimaler, og med ≈ når et siffer er avrundet bort.

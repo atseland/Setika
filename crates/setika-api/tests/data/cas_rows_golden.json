@@ -10314,7 +10314,7 @@
             "insert": "D = (3, 1)",
             "parts": [
               {
-                "latex": "D \\approx "
+                "latex": "D = "
               },
               {
                 "latex": "(3, 1)",
@@ -10328,8 +10328,8 @@
             ],
             "sign": "gives",
             "value": {
-              "latex": "D \\approx (3, 1)",
-              "text": "D ≈ (3, 1)"
+              "latex": "D = (3, 1)",
+              "text": "D = (3, 1)"
             }
           }
         ],
@@ -10869,7 +10869,7 @@
               "insert": "D = (3, 1)",
               "parts": [
                 {
-                  "latex": "D \\approx "
+                  "latex": "D = "
                 },
                 {
                   "latex": "(3, 1)",
@@ -10883,8 +10883,8 @@
               ],
               "sign": "gives",
               "value": {
-                "latex": "D \\approx (3, 1)",
-                "text": "D ≈ (3, 1)"
+                "latex": "D = (3, 1)",
+                "text": "D = (3, 1)"
               }
             }
           ],
@@ -11557,7 +11557,7 @@
                 "insert": "D = (3, 1)",
                 "parts": [
                   {
-                    "latex": "D \\approx "
+                    "latex": "D = "
                   },
                   {
                     "latex": "(3, 1)",
@@ -11571,8 +11571,8 @@
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "D \\approx (3, 1)",
-                  "text": "D ≈ (3, 1)"
+                  "latex": "D = (3, 1)",
+                  "text": "D = (3, 1)"
                 }
               }
             ],
@@ -12246,7 +12246,7 @@
                 "insert": "D = (3, 1)",
                 "parts": [
                   {
-                    "latex": "D \\approx "
+                    "latex": "D = "
                   },
                   {
                     "latex": "(3, 1)",
@@ -12260,8 +12260,8 @@
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "D \\approx (3, 1)",
-                  "text": "D ≈ (3, 1)"
+                  "latex": "D = (3, 1)",
+                  "text": "D = (3, 1)"
                 }
               }
             ],
@@ -12930,7 +12930,7 @@
                 "insert": "D = (-1, 0.5)",
                 "parts": [
                   {
-                    "latex": "D \\approx "
+                    "latex": "D = "
                   },
                   {
                     "latex": "({-1}, 0.5)",
@@ -12944,8 +12944,8 @@
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "D \\approx ({-1}, 0.5)",
-                  "text": "D ≈ (-1, 0.5)"
+                  "latex": "D = ({-1}, 0.5)",
+                  "text": "D = (-1, 0.5)"
                 }
               }
             ],
@@ -13614,7 +13614,7 @@
                 "insert": "D = (-1, 0.5)",
                 "parts": [
                   {
-                    "latex": "D \\approx "
+                    "latex": "D = "
                   },
                   {
                     "latex": "({-1}, 0.5)",
@@ -13628,8 +13628,8 @@
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "D \\approx ({-1}, 0.5)",
-                  "text": "D ≈ (-1, 0.5)"
+                  "latex": "D = ({-1}, 0.5)",
+                  "text": "D = (-1, 0.5)"
                 }
               }
             ],
@@ -14303,7 +14303,7 @@
                 "insert": "D = (3, 1)",
                 "parts": [
                   {
-                    "latex": "D \\approx "
+                    "latex": "D = "
                   },
                   {
                     "latex": "(3, 1)",
@@ -14317,8 +14317,8 @@
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "D \\approx (3, 1)",
-                  "text": "D ≈ (3, 1)"
+                  "latex": "D = (3, 1)",
+                  "text": "D = (3, 1)"
                 }
               }
             ],
@@ -14987,7 +14987,7 @@
                 "insert": "D = (-1, 0.5)",
                 "parts": [
                   {
-                    "latex": "D \\approx "
+                    "latex": "D = "
                   },
                   {
                     "latex": "({-1}, 0.5)",
@@ -15001,8 +15001,8 @@
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "D \\approx ({-1}, 0.5)",
-                  "text": "D ≈ (-1, 0.5)"
+                  "latex": "D = ({-1}, 0.5)",
+                  "text": "D = (-1, 0.5)"
                 }
               }
             ],
@@ -15676,7 +15676,7 @@
                 "insert": "D = (3, 1)",
                 "parts": [
                   {
-                    "latex": "D \\approx "
+                    "latex": "D = "
                   },
                   {
                     "latex": "(3, 1)",
@@ -15690,8 +15690,8 @@
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "D \\approx (3, 1)",
-                  "text": "D ≈ (3, 1)"
+                  "latex": "D = (3, 1)",
+                  "text": "D = (3, 1)"
                 }
               }
             ],
@@ -16364,7 +16364,7 @@
                 "insert": "D = (3, 1)",
                 "parts": [
                   {
-                    "latex": "D \\approx "
+                    "latex": "D = "
                   },
                   {
                     "latex": "(3, 1)",
@@ -16378,8 +16378,8 @@
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "D \\approx (3, 1)",
-                  "text": "D ≈ (3, 1)"
+                  "latex": "D = (3, 1)",
+                  "text": "D = (3, 1)"
                 }
               }
             ],
@@ -17053,7 +17053,7 @@
                 "insert": "D = (3, 1)",
                 "parts": [
                   {
-                    "latex": "D \\approx "
+                    "latex": "D = "
                   },
                   {
                     "latex": "(3, 1)",
@@ -17067,8 +17067,8 @@
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "D \\approx (3, 1)",
-                  "text": "D ≈ (3, 1)"
+                  "latex": "D = (3, 1)",
+                  "text": "D = (3, 1)"
                 }
               }
             ],

@@ -201,3 +201,17 @@ fn a_system_gives_the_small_coordinate_exactly() {
     let got = shown("Løs({x+y=10^6, x*y=1}; x, y)");
     assert!(got.contains("500000 - 127*sqrt(15500031)"), "{got}");
 }
+
+/// To sirkler, og ellipser med samme akser: kvadratleddene går bort når den ene likningen trekkes
+/// fra den andre, så systemet løses eksakt.
+#[test]
+fn two_circles_and_two_ellipses_are_solved_exactly() {
+    let system = |equations: &str| shown(&format!("Løs({{{equations}}})"));
+    assert_eq!(system("(x-1)^2+(y-1)^2=2, (x-2)^2+y^2=4"), "{{x = 0, y = 0}, {x = 2, y = 2}}");
+    assert_eq!(system("x^2+y^2=1, (x-2)^2+y^2=1"), "{{x = 1, y = 0}}");
+    assert_eq!(system("x^2+y^2=1, (x-5)^2+y^2=1"), "{}");
+    let four = system("x^2+4y^2=4, 4x^2+y^2=4");
+    assert_eq!(four.matches("2*sqrt(5)/5").count(), 8, "{four}");
+    // Sirkler om samme punkt og samme sirkel to ganger har ingen differanse å bygge på.
+    assert!(run("Løs({x^2+y^2=1, 2x^2+2y^2=2})").is_err());
+}
