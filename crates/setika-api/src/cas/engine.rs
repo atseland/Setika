@@ -203,6 +203,42 @@ pub(crate) fn inserted(question: &Expr, definitions: &Definitions) -> Expr {
     with
 }
 
+/// Mister en derivert i definisjonen `written` av `params` et krav funksjonen den er derivert av,
+/// stiller? `computed` er de utregnede bitene, med definisjonsmengden de har fått. Uten parametere
+/// (`g := Deriver(f)`) er variabelen den som står i svaret.
+pub(crate) fn derivative_loses_domain(
+    params: Option<&[String]>,
+    written: &[Piece],
+    computed: &[Piece],
+    definitions: &Definitions,
+) -> bool {
+    let param = match (params, computed) {
+        (Some([param]), _) => param.clone(),
+        (None, [only]) => {
+            let free = only.value.free_symbols();
+            match setika_cas::default_variable(&free) {
+                Ok(var) if free.contains(&var) => var,
+                _ => return false,
+            }
+        }
+        _ => return false,
+    };
+    let scope = Scope::new(definitions);
+    written.iter().zip(computed).any(|(w, c)| {
+        !symbolic::lost_by_derivative(&w.value, &param, c.condition.as_ref(), &scope).is_empty()
+    })
+}
+
+/// Står det en derivert i `definition` som har mistet et krav ([`derivative_loses_domain`])?
+pub(crate) fn loses_by_derivative(definition: &Definition, definitions: &Definitions) -> bool {
+    derivative_loses_domain(
+        definition.params.as_deref(),
+        &definition.pieces,
+        &definition.pieces,
+        definitions,
+    )
+}
+
 /// Desimalformen av et svar skrevet i dokumentets vinkelenhet.
 pub(crate) fn decimal_of(degrees: bool, read: &Expr) -> setika_cas::Result<Expr> {
     angles::decimal(degrees, read, DIGITS)

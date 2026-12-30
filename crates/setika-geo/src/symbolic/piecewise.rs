@@ -1302,7 +1302,9 @@ impl Evaluator<'_> {
         for _ in 0..order {
             walked = open_breakpoints(&walked, param, base)?.into_iter().map(|(_, p)| p).collect();
             for p in &mut walked {
-                p.value = cas::derivative(&p.value, param, 1).map_err(|e| e.message())?;
+                let slope = cas::derivative(&p.value, param, 1).map_err(|e| e.message())?;
+                cas::remember_derivative(&slope, &p.value);
+                p.value = slope;
             }
         }
         let values = [(param.clone(), Expr::symbol(var))];

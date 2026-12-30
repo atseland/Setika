@@ -88,7 +88,10 @@ pub use condition::{
     ALL, ALL_COMPLEX, Assumptions, Sign, SplitAnswer, WHEN, all_unknowns, condition_text,
     display_latex, display_text, has_conditions, join_solutions, solution_groups, split_condition,
 };
-pub use constraint::{computed_scope, derivative_scope, holes, lost_conditions, written_domain};
+pub use constraint::{
+    computed_scope, derivative_scope, derived_mark, derived_since, holes, lost_conditions,
+    remember_derivative, remembering_derivatives, replace_derived, undefined_in, written_domain,
+};
 pub use decimal::{decimalize, has_decimal};
 pub use enclosure::Enclosed;
 pub use error::{CasError, Result};

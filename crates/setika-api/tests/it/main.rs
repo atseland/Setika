@@ -41,6 +41,7 @@ mod curve_labels;
 mod decimals;
 mod deleted_rows;
 mod delivery;
+mod derivative_domain;
 mod derivative_names;
 mod display_noise;
 mod display_order;

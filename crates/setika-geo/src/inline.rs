@@ -149,6 +149,7 @@ pub(crate) fn add_temporary(
         slider: None,
         parents: analysis.parents,
         derived: None,
+        lost: Vec::new(),
         split: None,
         named: false,
         incomplete: false,

@@ -386,6 +386,7 @@ impl Evaluator<'_> {
         // `S'` der `S` er en rekke som bare gjelder på en mengde: den deriverte gjelder der.
         let (body, conditions) = cas::split_conditions(&body);
         let result = cas::derivative(&body, &param, order).map_err(|e| e.message())?;
+        cas::remember_derivative(&result, &body);
         Ok(Some((param, cas::with_conditions(result, conditions))))
     }
 
@@ -402,6 +403,31 @@ impl Evaluator<'_> {
             Some((param, domain)) => self.within(name, &param, &domain, argument),
             None => Ok(()),
         }
+    }
+
+    /// De deriverte som er regnet ut etter `mark`, står i en funksjon av `param` som kalles med
+    /// `argument`. En derivert er bare definert der funksjonen den er derivert av, er: med
+    /// `f(x) := ln(x)` er `f'(-1)` ikke definert, selv om `1/x` er det. Kan det ikke avgjøres,
+    /// følger kravet med til kommandoen kallet står i.
+    fn within_derived(mark: usize, param: &str, argument: &Expr) -> Result<(), Message> {
+        if matches!(argument, Expr::Symbol(s) if s == param) {
+            return Ok(());
+        }
+        let derived = cas::derived_since(mark);
+        let points = match argument {
+            Expr::List(items) => items.as_slice(),
+            one => std::slice::from_ref(one),
+        };
+        for point in points.iter().filter(|p| p.free_symbols().is_empty()) {
+            if derived.iter().any(|(_, function)| cas::undefined_in(function, param, point)) {
+                return Err(undefined_at(param, point));
+            }
+        }
+        let at = [(param.to_owned(), argument.clone())];
+        let placed = |e: &Expr| substitute(e, &at);
+        let pairs = derived.iter().map(|(d, f)| (placed(d), placed(f))).collect();
+        cas::replace_derived(mark, pairs);
+        Ok(())
     }
 
     /// Definisjonsmengden til `f`, som den deriverte `f'` har arvet, og parameteren den er skrevet i.
@@ -659,6 +685,7 @@ impl Evaluator<'_> {
                 && self.is_piecewise(name)
             {
                 let param = self.piecewise_parameter(name, depth)?;
+                let mark = cas::derived_mark();
                 let parts = self.function_pieces(name, &param, keep, depth)?;
                 let inner = Names::from([param.clone()]);
                 let p = self.chosen_piece(
@@ -670,12 +697,18 @@ impl Evaluator<'_> {
                     keep,
                     depth,
                 )?;
+                // Bare biten som gjelder i punktet, stiller krav der.
+                let own = cas::derived_since(mark).into_iter().filter(|(d, _)| *d == p.value);
+                cas::replace_derived(mark, own.collect());
+                Self::within_derived(mark, &param, argument)?;
                 return Ok(substitute(&p.value, &[(param, argument.clone())]));
             }
+            let mark = cas::derived_mark();
             if let [argument] = walked.as_slice()
                 && let Some((param, body)) = self.derivative(name, keep, depth)?
             {
                 self.within_base_domain(name, argument, keep, depth)?;
+                Self::within_derived(mark, &param, argument)?;
                 return Ok(substitute(&body, &[(param, argument.clone())]));
             }
             match self.binding(name, depth)?.map(Binding::callable) {
@@ -693,8 +726,12 @@ impl Evaluator<'_> {
                     } else {
                         self.chosen_piece(name, &params, &pieces, &walked, &inner, keep, depth)?
                     };
+                    let mark = cas::derived_mark();
                     let body = self.walk(&piece.value, &inner, keep, depth + 1)?;
                     let values: Vec<(String, Expr)> = params.into_iter().zip(walked).collect();
+                    if let [(param, argument)] = values.as_slice() {
+                        Self::within_derived(mark, param, argument)?;
+                    }
                     // `f({1, 2, 3})` med `f(x) := 3` er verdien for hvert tall, som når formelen
                     // har `x` i seg.
                     if let [(param, Expr::List(items))] = values.as_slice()
@@ -735,6 +772,7 @@ impl Evaluator<'_> {
                 // argumentet, valgt som i `Løs` (T2-C-1). Er verdien blitt et tall, ganges den
                 // som før; er bokstaven uklar (`a b`), er det ikke et kall.
                 Some(Binding::Value(value)) if walked.len() == 1 => {
+                    let mark = cas::derived_mark();
                     let value = self.walk(&value, &Names::new(), keep, depth + 1)?;
                     let free = value.free_symbols();
                     let argument = walked[0].clone();
@@ -743,6 +781,7 @@ impl Evaluator<'_> {
                     }
                     return match cas::default_variable(&free) {
                         Ok(var) if free.contains(&var) => {
+                            Self::within_derived(mark, &var, &argument)?;
                             Ok(substitute(&value, &[(var, argument)]))
                         }
                         _ => Err(msg!("fn.notFunction", name = name)),

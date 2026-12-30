@@ -494,8 +494,16 @@ fn run_rounded(
         && let Some(d) = own_call
         && d.pieces.iter().any(|p| p.condition.is_some())
     {
-        let result =
-            Expr::Assign { name: name.clone(), params: d.params.clone(), pieces: d.pieces.clone() };
+        let whole = |pieces| Expr::Assign { name: name.clone(), params: d.params.clone(), pieces };
+        let result = whole(d.pieces.clone());
+        // En derivert som mistet et krav, står som skrevet i definisjonen, men vises regnet ut.
+        let result = match engine::loses_by_derivative(d, definitions) {
+            true => match cas.evaluate(mode, &result, definitions) {
+                Ok(Expr::Assign { pieces, .. }) => whole(pieces),
+                _ => result,
+            },
+            false => result,
+        };
         let read = readable(&result);
         return Outcome { used: vec![name.clone()], ..ok(&read, shown(&read), result) };
     }
@@ -904,9 +912,18 @@ fn run_rounded(
             // E85 (1): når forenklingen tok bort et krav, regner en definisjon videre med uttrykket
             // slik det er skrevet (`g(x) := sqrt(x)^2`, så `g(-1)` er ikke -1). Merknaden om kravet
             // er fjernet (D345 B1).
+            // Det samme når en derivert i definisjonen mistet et krav: `g(x) := f'(x)` med
+            // `f(x) := ln(x)` vises som `1/x`, men `g(-1)` er ikke definert.
             let passed = match (&written, passed) {
                 (Expr::Assign { pieces: written, .. }, Expr::Assign { name, params, pieces })
-                    if !lost.is_empty() && params.is_some() && written.len() == pieces.len() =>
+                    if written.len() == pieces.len()
+                        && (params.is_some() && !lost.is_empty()
+                            || engine::derivative_loses_domain(
+                                params.as_deref(),
+                                written,
+                                &pieces,
+                                definitions,
+                            )) =>
                 {
                     let pieces = as_written(written, &pieces);
                     Expr::Assign { name, params, pieces }

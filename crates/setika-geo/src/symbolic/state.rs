@@ -63,6 +63,18 @@ impl StateLookup<'_> {
         };
         let derived = object.derived.is_some();
         let binding = match (object.kind, object.effective_expr()) {
+            // Den deriverte har mistet et krav i svaret: definisjonen regnes ut der den brukes, så
+            // `f'(-1)` med `f(x) := ln(x)` ikke er `1/x` i -1.
+            (
+                ObjectKind::Function | ObjectKind::Curve | ObjectKind::Curve3,
+                Some(Expr::Assign { params: Some(p), .. }),
+            ) if !object.lost.is_empty() && object.value.is_defined() => {
+                let pieces = match object.definition.expr()? {
+                    Expr::Assign { pieces, .. } => pieces.clone(),
+                    value => vec![Piece::plain(value.clone())],
+                };
+                Binding::Function { params: p.clone(), pieces }
+            }
             // Kurvefunksjonene (`r(t) := [x(t), y(t)]`) er funksjoner, selv om de tegnes som kurver.
             (kind, Some(e @ Expr::Assign { params: Some(p), pieces, .. }))
                 if (kind == ObjectKind::Function || e.curve_function().is_some())
@@ -150,6 +162,18 @@ impl Lookup for StateLookup<'_> {
     fn definition(&self, name: &str) -> Option<Expr> {
         self.0.by_name(name).ok()?.definition.expr().cloned()
     }
+}
+
+/// Kravene en derivert i den utregnede funksjonen `object` har mistet ([`lost_by_derivative`]).
+pub(crate) fn lost_in(state: &State, object: &crate::GeoObject) -> Vec<Expr> {
+    let Some(Ok(Expr::Assign { params: Some(params), pieces, .. })) = &object.derived else {
+        return Vec::new();
+    };
+    let ([param], [computed]) = (params.as_slice(), pieces.as_slice()) else { return Vec::new() };
+    let Some(written) = object.definition.expr() else { return Vec::new() };
+    let body = written.assigned_value().unwrap_or(written);
+    let body = if state.degrees { angles::radian_form(body) } else { body.clone() };
+    lost_by_derivative(&body, param, computed.condition.as_ref(), &StateLookup(state))
 }
 
 /// Definisjonene i konstruksjonen, slik den symbolske motoren ser dem.

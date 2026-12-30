@@ -53,7 +53,7 @@ pub(crate) use scan::scan;
 use sequence::Tables;
 pub use sequence::{MAX_INDEX, Sequence};
 pub use state::lookup;
-pub(crate) use state::{AsWritten, FunctionsOnly, StateLookup};
+pub(crate) use state::{AsWritten, FunctionsOnly, StateLookup, lost_in};
 
 use evaluator::Evaluator;
 use families::{
@@ -267,6 +267,62 @@ fn in_own_parameter(value: &Expr, params: Option<&[String]>, lookup: &dyn Lookup
 
 /// Sett inn definisjonene, regn ut kommandoene og forenkle.
 pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
+    cas::remembering_derivatives(|| evaluated(expr, lookup))
+}
+
+/// Kravene en derivert i funksjonen `body` av `param` har mistet: `1/x`, den deriverte av `ln(x)`,
+/// mister `x > 0`. Er det noen, må den som bruker funksjonen, regne med `body` slik den er skrevet.
+/// `domain` er den oppgitte definisjonsmengden.
+pub fn lost_by_derivative(
+    body: &Expr,
+    param: &str,
+    domain: Option<&Expr>,
+    lookup: &dyn Lookup,
+) -> Vec<Expr> {
+    fn derives(e: &Expr, lookup: &dyn Lookup) -> bool {
+        let derivative = match e {
+            Expr::Symbol(name) => derived_parameter(name, lookup).is_some(),
+            Expr::Call { name, .. } => {
+                family(name) == Some(Family::Derivative)
+                    || derived_parameter(name, lookup).is_some()
+            }
+            _ => false,
+        };
+        derivative || e.children().into_iter().any(|c| derives(c, lookup))
+    }
+    if !derives(body, lookup) {
+        return Vec::new();
+    }
+    let derived = cas::remembering_derivatives(|| {
+        let mark = cas::derived_mark();
+        let bound = Names::from([param.to_owned()]);
+        let walked = Evaluator::new(lookup).walk(body, &bound, &Names::new(), 0);
+        walked.map(|_| cas::derived_since(mark)).unwrap_or_default()
+    });
+    // Sammenlignes når de er glemt: ellers leses kravene til funksjonen i den deriverte også.
+    let mut lost = Vec::new();
+    for condition in derived.iter().flat_map(|(d, f)| cas::lost_conditions(f, d, domain)) {
+        if !lost.contains(&condition) {
+            lost.push(condition);
+        }
+    }
+    lost
+}
+
+/// Den utregnede funksjonen `function` slik grafen skal leses, når deriverte i den har mistet
+/// kravene `lost`: `1/x` tegnes bare for `x > 0` når den er den deriverte av `ln(x)`. `None` når
+/// kravene ikke kan skrives som intervaller.
+pub(crate) fn within_lost(function: &Expr, lost: &[Expr], lookup: &dyn Lookup) -> Option<Expr> {
+    let Expr::Assign { name, params: Some(params), pieces } = function else { return None };
+    let pieces = carried(pieces.clone(), lost, Some(params), lookup).ok()?;
+    Some(Expr::Assign {
+        name: name.clone(),
+        params: Some(params.clone()),
+        pieces: somewhere(pieces).ok()?,
+    })
+}
+
+fn evaluated(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
     let mut evaluator = Evaluator::new(lookup);
     // `y'(x) = 2y(x)` i en rad for seg: `y(x)` er den ukjente funksjonen, ikke en koordinat.
     if let Expr::Equation { .. } = expr

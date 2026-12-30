@@ -147,6 +147,8 @@ thread_local! {
     static READING: std::cell::RefCell<Vec<Expr>> = const { std::cell::RefCell::new(Vec::new()) };
     /// Hvor mange kommandoer som er i gang, ytterste først.
     static RUNNING: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Er en utregning i gang som skal huske deriverte utenfor kommandoer også?
+    static REMEMBERING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Kjør en kommando. Svaret huskes som utregnet (ikke skrevet av brukeren) så lenge kommandoen
@@ -172,25 +174,88 @@ fn scope<E>(
     derived_from: Option<&Expr>,
     run: impl FnOnce() -> std::result::Result<Expr, E>,
 ) -> std::result::Result<Expr, E> {
-    let marks = (COMPUTED.with(|c| c.borrow().len()), DERIVED.with(|c| c.borrow().len()));
     let nested = RUNNING.with(|r| r.replace(r.get() + 1)) > 0;
+    // Den ytterste kommandoen ser ikke deriverte som står ved siden av den.
+    let beside = if nested { Vec::new() } else { DERIVED.with(std::cell::RefCell::take) };
+    let marks = (COMPUTED.with(|c| c.borrow().len()), DERIVED.with(|c| c.borrow().len()));
     let result = run();
     RUNNING.with(|r| r.set(r.get() - 1));
     COMPUTED.with(|c| c.borrow_mut().truncate(marks.0));
     // Den samme deriverte regnet ut inni (geo sender `f(x)` videre til motoren som `ln(x)`) beholder
     // funksjonen sin, så betingelsene i den utfoldede funksjonen også følger med.
     let inner = DERIVED.with(|c| c.borrow_mut().split_off(marks.1));
-    if nested && let Ok(answer) = &result {
+    if !nested {
+        DERIVED.with(|c| c.replace(beside));
+    }
+    if let Ok(answer) = &result {
         match derived_from {
-            None => COMPUTED.with(|c| c.borrow_mut().push(answer.clone())),
-            Some(f) => DERIVED.with(|c| {
+            None if nested => COMPUTED.with(|c| c.borrow_mut().push(answer.clone())),
+            Some(f) if nested || REMEMBERING.get() => DERIVED.with(|c| {
                 let mut c = c.borrow_mut();
                 c.extend(inner.into_iter().filter(|(d, _)| d == answer));
-                c.push((answer.clone(), f.clone()));
+                c.push((answer.clone(), f.assigned_value().unwrap_or(f).clone()));
             }),
+            _ => {}
         }
     }
     result
+}
+
+/// Kjør en utregning som husker de deriverte den regner ut ([`derived_since`]), også de som ikke
+/// står i en kommando (`f'(-1)`). De glemmes når utregningen er ferdig.
+pub fn remembering_derivatives<T>(run: impl FnOnce() -> T) -> T {
+    let outer = REMEMBERING.replace(true);
+    let mark = derived_mark();
+    let result = run();
+    DERIVED.with(|c| c.borrow_mut().truncate(mark));
+    REMEMBERING.set(outer);
+    result
+}
+
+/// `derivative` er den deriverte av `function`, regnet ut uten [`derivative_scope`] (`f'(x)`).
+/// Kommandoen den står i, leser betingelsene i begge. Koordinatene i en vektor huskes hver for seg:
+/// en likning mellom vektorer løses koordinat for koordinat.
+pub fn remember_derivative(derivative: &Expr, function: &Expr) {
+    if !REMEMBERING.get() && RUNNING.get() == 0 {
+        return;
+    }
+    let coordinates = derivative.coordinates().unwrap_or_default();
+    DERIVED.with(|c| {
+        c.borrow_mut().extend(
+            std::iter::once(derivative).chain(coordinates).map(|d| (d.clone(), function.clone())),
+        );
+    });
+}
+
+/// Hvor mange deriverte som huskes nå, til [`derived_since`].
+pub fn derived_mark() -> usize {
+    DERIVED.with(|c| c.borrow().len())
+}
+
+/// De deriverte som er husket etter `mark`, med funksjonen de er derivert av.
+pub fn derived_since(mark: usize) -> Vec<(Expr, Expr)> {
+    DERIVED.with(|c| c.borrow().get(mark..).unwrap_or_default().to_vec())
+}
+
+/// De deriverte som er husket etter `mark`, byttes med `pairs`: argumentet er satt inn.
+pub fn replace_derived(mark: usize, pairs: Vec<(Expr, Expr)>) {
+    DERIVED.with(|c| {
+        let mut c = c.borrow_mut();
+        c.truncate(mark);
+        c.extend(pairs);
+    });
+}
+
+/// Er `function` udefinert når `var` er `value`, fordi et krav i uttrykket slik det er skrevet, er
+/// brutt der (`ln(x)` i -1, `(x² - 1)/(x - 1)` i 1)? `false` når det ikke kan avgjøres.
+pub fn undefined_in(function: &Expr, var: &str, value: &Expr) -> bool {
+    crate::budget::run(&[function, value], || {
+        let at = convert::from_expr(value)?;
+        let mut required = Vec::new();
+        as_written(function, var, &mut required);
+        Ok(required.iter().any(|c| c.satisfied(&c.argument().subs(var, &at), true) == Some(false)))
+    })
+    .unwrap_or(false)
 }
 
 /// Finn definisjonsbetingelsene slik uttrykket er skrevet, for dem som avhenger av `var`. Svar

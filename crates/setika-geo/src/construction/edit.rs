@@ -117,6 +117,7 @@ impl Construction {
             slider: None,
             parents: analysis.parents,
             derived: None,
+            lost: Vec::new(),
             split: None,
             named: false,
             incomplete: false,

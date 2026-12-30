@@ -30,6 +30,9 @@ pub struct GeoObject {
     pub(crate) parents: Vec<ObjectId>,
     /// Svaret fra den symbolske motoren, for definisjoner med CAS-kommandoer.
     pub(crate) derived: Option<Result<Expr, Message>>,
+    /// Kravene en derivert i definisjonen har mistet i svaret (`x > 0` for `1/x`, den deriverte av
+    /// `ln(x)`). Svaret vises uten dem (D345), men grafen og utregningene holder seg innenfor.
+    pub(crate) lost: Vec<Expr>,
     /// Funksjonen `f(x) := Hvis(…)` som delt forskrift ([`crate::symbolic::drawn_pieces`]), når den
     /// er skrevet med `Hvis`.
     pub(crate) split: Option<Expr>,
@@ -94,9 +97,15 @@ impl GeoObject {
     /// `Hvis` og kall av delte funksjoner i forskriften skrevet som biter, så grafen, punktene og
     /// kommandoene leser den likt.
     fn split_pieces(&self, state: &State) -> Option<Expr> {
-        let Expr::Assign { name, params: Some(params), pieces } = self.unsplit_expr()? else {
-            return None;
-        };
+        let whole = self.unsplit_expr()?;
+        if !self.lost.is_empty() {
+            return crate::symbolic::within_lost(
+                whole,
+                &self.lost,
+                &crate::symbolic::StateLookup(state),
+            );
+        }
+        let Expr::Assign { name, params: Some(params), pieces } = whole else { return None };
         let split =
             crate::symbolic::drawn_pieces(params, pieces, &crate::symbolic::AsWritten(state));
         (split.len() > 1 || split != *pieces).then(|| Expr::Assign {
@@ -243,6 +252,12 @@ impl State {
             && let Ok(object) = self.get_mut(id)
         {
             object.derived = derived;
+        }
+        if let Some(lost) = self.objects.get(&id).map(|o| crate::symbolic::lost_in(self, o))
+            && self.objects.get(&id).is_some_and(|o| o.lost != lost)
+            && let Ok(object) = self.get_mut(id)
+        {
+            object.lost = lost;
         }
         if let Some(split) = self.objects.get(&id).map(|o| o.split_pieces(self))
             && self.objects.get(&id).is_some_and(|o| o.split != split)

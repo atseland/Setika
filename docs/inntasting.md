@@ -93,6 +93,7 @@ Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden f
     Raden og figuren bruker samme avgjørelse (`symbolic/piecewise.rs::seam_points`, Orkestratorens valg
     2026-12-27).
   - `Deriver(f)` gir en ny delt forskrift, derivert per bit. Knekkpunktene er ikke med, fordi det er elevens jobb å undersøke dem.
+  - Den deriverte er bare definert der funksjonen den er derivert av, er det (følger av D345). Med `f(x) := ln(x)` vises `f'(x)` og `g(x) := f'(x)` som `1/x`, uten merknad, men `f'(-1)` gir `cas.undefinedAt`, `Løs(f'(x) = -1)` har ingen løsning, og grafen tegnes for x > 0. Kravene leses der uttrykket regnes ut (`setika_cas::remember_derivative`), og en definisjon som har mistet et krav, regner videre med uttrykket slik det er skrevet (`lost_by_derivative`).
   - Bestemt `Integral` deles ved knekkpunktene. Ubestemt integral skjøtes med én felles konstant der intervallene henger sammen og funksjonen er kontinuerlig. Hull gir uavhengige konstanter. Ved sprang forklarer en melding hvorfor det ikke finnes en antiderivert gjennom spranget.
   - Grafen tegner hver bit med fylt eller åpen ring i endene.
   - Hull (D345): der uttrykket slik det er skrevet ikke er definert, men grensen finnes og er endelig, tegnes en åpen ring i funksjonens farge (`(x+1)/(x^2-1)` i (−1, −½)), også i PDF-figuren. En pol får ingen ring og ingen asymptote. Hullene finnes symbolsk (`setika_cas::holes`: eksakte nullpunkter i nevnerne, så grensen) med gliderne satt inn, og huskes per uttrykk (agentens forslag).
