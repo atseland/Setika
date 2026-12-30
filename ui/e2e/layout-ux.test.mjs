@@ -281,6 +281,14 @@ describe("Layout og navigasjon", () => {
       lastAtField({ composer, ...rest });
     });
 
+    it("står side om side i et liggende vindu", async () => {
+      await size(800, 600);
+      await t.casType("2 + 3");
+      const { graph, log } = await boxes();
+      assert.ok(log.right <= graph.left + 1, "radene står til venstre for grafikken");
+      assert.ok(graph.bottom - graph.top > 400, "grafikken får hele høyden");
+    });
+
     it("står side om side med telefonen på tvers", async () => {
       await size(844, 390);
       await rows();

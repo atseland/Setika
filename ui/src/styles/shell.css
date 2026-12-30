@@ -462,7 +462,7 @@ header {
   }
 }
 
-/* Smale, lave vinduer (telefon på tvers) står side om side. Grafikken får nesten halvparten, så
+/* Liggende vinduer (telefon på tvers) står side om side. Grafikken får nesten halvparten, så
    knapperaden i den får plass. */
 @media (max-width: 899px) {
   .workspace:not(.stablet) {
