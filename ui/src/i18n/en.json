@@ -645,6 +645,7 @@
   "props.tab.basic": "Basic",
   "props.tab.advanced": "Advanced",
   "props.rejected": "A change in Properties was rejected",
+  "props.needsValue": "Needs a value for {names}.",
   "props.name": "Name",
   "props.definition": "Definition",
   "props.caption": "Caption",

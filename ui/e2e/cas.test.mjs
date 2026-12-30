@@ -374,6 +374,34 @@ describe("CAS og kalkulator i nettleseren", () => {
     );
   });
 
+  it("feilen på en endret rad vises, også når den gamle raden manglet en verdi (D403)", async () => {
+    await t.app("2D");
+    await t.casTypeWithSliders("f(x) := a x");
+    await enter(2, "g(x) := b x");
+    await line(2).getByRole("button", { name: "Lag glider b" }).waitFor();
+    // Glideren hører til rad 1, så navnet er ukjent i rad 2.
+    await field(2).fill("a_r1 + 1");
+    await field(2).press("Enter");
+    await t.casError(2).waitFor();
+    assert.equal(await line(2).locator(".cas-unplotted").count(), 0);
+  });
+
+  it("en definisjon i Egenskaper med en ny bokstav trenger en verdi, den er ikke feil (D403)", async () => {
+    await t.app("2D");
+    await t.casType("f(x) := x^2");
+    const dialog = await t.casProperties(1);
+    const definition = dialog.getByRole("textbox", { name: "Definisjon" });
+    const kept = await definition.inputValue();
+    await definition.fill("a x^2");
+    await definition.press("Tab");
+    await dialog.getByText("Trenger en verdi for a.").waitFor();
+    await definition.fill(kept);
+    await definition.press("Tab");
+    await dialog.getByText("Trenger en verdi for a.").waitFor({ state: "detached" });
+    await dialog.getByRole("button", { name: "Ferdig" }).click();
+    assert.equal((await t.casRows())[0].input, "f(x) := x^2");
+  });
+
   it("en rad med navn som mangler, spør med «Lag glidere» uten at øyet trykkes (S1)", async () => {
     await t.app("2D");
     await enter(1, "q(x) := a x^2 + b");

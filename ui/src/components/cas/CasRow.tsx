@@ -81,8 +81,10 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   };
   const rowError = () => (ctx.error()?.row === row ? ctx.error() : undefined);
   // Øyet på en rad med bokstaver uten verdi: raden er riktig, den mangler bare en verdi å tegne
-  // med. Den får ikke feilkortet, men en rolig linje over «Lag glider» (P2 i UX-auditen).
-  const unplotted = () => missingValues(rowError(), slot().undefinedNames ?? []);
+  // med. Den får ikke feilkortet, men en rolig linje over «Lag glider» (D403). Feilen på en endret rad
+  // gjelder den nye teksten, ikke navnene i den gamle.
+  const unplotted = () =>
+    changed(row) ? [] : missingValues(rowError(), slot().undefinedNames ?? []);
   const failure = () => (unplotted().length > 0 ? undefined : rowError());
   /** Raden har svarlinjen. En figur uten svar, et deloppgavemerke og en rad som er endret, har den ikke. */
   const answered = () =>

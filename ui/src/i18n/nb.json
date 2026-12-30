@@ -645,6 +645,7 @@
   "props.tab.basic": "Grunnleggende",
   "props.tab.advanced": "Avansert",
   "props.rejected": "En endring i Egenskaper ble avvist",
+  "props.needsValue": "Trenger en verdi for {names}.",
   "props.name": "Navn",
   "props.definition": "Definisjon",
   "props.caption": "Bildetekst",
