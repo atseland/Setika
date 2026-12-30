@@ -13,13 +13,11 @@ import { closeRegression } from "../../sheet/regression";
 import {
   app,
   drill,
-  graphicsHideable,
   graphicsShown,
   panels,
   setDrill,
   setPanelWidth,
   sizedSplit,
-  toggleGraphics,
   widthOf,
   type PanelId,
 } from "../../state/layout";
@@ -36,8 +34,6 @@ import ProtocolPanel from "../view/ProtocolPanel";
 import SheetPanel from "../sheet/SheetPanel";
 import RegressionPanel from "../sheet/RegressionPanel";
 import TablePanel from "../sheet/TablePanel";
-import { ariaBool } from "../../shared/aria";
-import { ToolIcon } from "../common/Icon";
 
 // three.js lastes først når 3D-panelet vises.
 const SpaceView = lazy(() => import("../view/SpaceView"));
@@ -90,11 +86,10 @@ function Content(props: { panel: PanelId }) {
   );
 }
 
-/** Panelhodet for panelene som har ett; grafikken og Python har ingen (tittelen er bare for skjermlesere). */
+/** Panelhodet i CAS når Verditabell, Steg for steg eller Regresjon er åpen; ellers er tittelen på et
+    panel bare for skjermlesere. */
 function Header(props: { panel: PanelId }) {
-  const cas = () => props.panel === "cas";
-  // Verditabell og Steg for steg åpnes i stedet for CAS-loggen.
-  const opened = () => (cas() ? drill() : undefined);
+  const opened = drill;
   const title = () => t(`panel.${opened() ?? props.panel}`);
   return (
     <Panelhode
@@ -110,26 +105,11 @@ function Header(props: { panel: PanelId }) {
           : undefined
       }
     >
-      <Show when={["cas", "sheet"].includes(props.panel)}>
-        <AngleBadge />
-      </Show>
-      <Show when={graphicsHideable() && props.panel === "sheet"}>
-        <button
-          type="button"
-          class="ikonknapp"
-          aria-pressed={ariaBool(graphicsShown())}
-          aria-label={t("panel.showGraphics")}
-          title={graphicsShown() ? t("panel.hideGraphics") : t("panel.showGraphics")}
-          onClick={toggleGraphics}
-        >
-          <ToolIcon name="graphics" />
-        </button>
-      </Show>
+      <AngleBadge />
     </Panelhode>
   );
 }
 
-const HEADED: PanelId[] = ["cas", "sheet"];
 /** SpaceView legger visningsmenyen i den felles verktøylinjen. */
 const OWN_HEADER: PanelId[] = ["graphics3d"];
 
@@ -198,7 +178,7 @@ export default function Workspace() {
               aria-label={t(`panel.${panel}`)}
             >
               <Show
-                when={HEADED.includes(panel) && (panel !== "cas" || !!drill())}
+                when={panel === "cas" && !!drill()}
                 fallback={
                   <Show when={!OWN_HEADER.includes(panel)}>
                     <h2 class="visually-hidden">{t(`panel.${panel}`)}</h2>

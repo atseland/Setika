@@ -45,17 +45,17 @@ import { sheetPointer } from "./sheetPointer";
 import { moved, sheetViewport, type SheetDom } from "./sheetViewport";
 import { ariaBool } from "../../shared/aria";
 import { reasonText } from "../../backend/transport";
-import { Glyph } from "../common/Icon";
+import { Glyph, ToolIcon } from "../common/Icon";
+import AngleBadge from "../view/AngleBadge";
+import { graphicsShown, toggleGraphics } from "../../state/layout";
+import { inDegrees } from "../../state/prefs";
 
-const ICON = {
-  // Et boksplott, så «Statistikk» ikke ligner søylene på «Diagram».
-  stats: "M3 12h3M18 12h3M6 7h12v10H6zM12 7v10",
-};
-
-/** Gruppene i verktøylinja, fra venstre. Linja brytes aldri: får ikke alle plass, legges gruppene
- * fra høyre i «⋯» (D339, som verktøylinja i D344). */
-type Group = "file" | ToolGroup | "formulas" | "data";
-const GROUPS: readonly Group[] = ["file", "text", "number", "cell", "formulas", "data"];
+/** Gruppene som legges i «⋯» når linja er for smal, i rekkefølgen de står. Linja brytes aldri
+ * (D339): formateringen foldes bort fra høyre, og «Diagram» og «Statistikk» sist. «Fil» og knappen
+ * for grafikken blir alltid stående. */
+type Group = ToolGroup | "formulas" | "data";
+const GROUPS: readonly Group[] = ["text", "number", "cell", "formulas", "data"];
+const FOLD_ORDER: readonly Group[] = ["formulas", "cell", "number", "text", "data"];
 /** Plassen «⋯» tar: knappen og gruppens luft og skillelinje. */
 const MORE_WIDTH = 46;
 export default function SheetPanel() {
@@ -280,9 +280,10 @@ export default function SheetPanel() {
   );
 
   let toolbar: HTMLDivElement | undefined;
-  const [fits, setFits] = createSignal(GROUPS.length);
+  const [folded, setFolded] = createSignal(0);
+  const isFolded = (g: Group) => FOLD_ORDER.indexOf(g) < folded();
   const more = createPopup({ focus: "button" });
-  /** Hvor mange grupper som får plass: alle legges ut og måles, og de som ikke får plass, flyttes
+  /** Hvor mange grupper som foldes bort: alle legges ut og måles, og de som ikke får plass, flyttes
    * til «⋯». Skjer før skjermen tegnes (ResizeObserver), så linja blinker ikke. */
   function fitTools() {
     const bar = toolbar;
@@ -290,17 +291,16 @@ export default function SheetPanel() {
     const css = getComputedStyle(bar);
     const room =
       bar.clientWidth - Number.parseFloat(css.paddingLeft) - Number.parseFloat(css.paddingRight);
-    setFits(GROUPS.length);
+    setFolded(0);
     flush();
-    const widths = [...bar.querySelectorAll<HTMLElement>(":scope > .sheet-group")].map(
-      (g) => g.offsetWidth,
-    );
-    const total = widths.reduce((sum, w) => sum + w, 0);
-    if (total <= room) return;
-    let used = MORE_WIDTH;
+    const width = (g: Element | null) => (g instanceof HTMLElement ? g.offsetWidth : 0);
+    let used = [...bar.children].reduce((sum, g) => sum + width(g), 0);
+    if (used <= room) return;
+    used += MORE_WIDTH;
     let count = 0;
-    while (count < widths.length && used + widths[count] <= room) used += widths[count++];
-    setFits(count);
+    while (count < FOLD_ORDER.length && used > room)
+      used -= width(bar.querySelector(`:scope > [data-group="${FOLD_ORDER[count++]}"]`));
+    setFolded(count);
     flush();
   }
   onSettled(() => {
@@ -313,28 +313,18 @@ export default function SheetPanel() {
     if (toolbar) watch.observe(toolbar);
     return () => watch.disconnect();
   });
-  createEffect(language, () => fitTools(), { defer: true });
+  // Tekstene og merket for grader endrer bredden på gruppene.
+  createEffect(
+    () => [language(), inDegrees()],
+    () => fitTools(),
+    { defer: true },
+  );
 
   const group = (g: Group) => {
     switch (g) {
-      case "file":
-        return (
-          <div class="sheet-group">
-            <button
-              type="button"
-              class="tekstknapp sheet-file"
-              aria-haspopup="menu"
-              aria-expanded={ariaBool(fileMenu() !== undefined)}
-              onClick={(e) => openFileMenu(e.currentTarget, [importItem(), ...exportItems()])}
-            >
-              {t("sheet.file")}
-              <Glyph small d="m6 9 6 6 6-6" />
-            </button>
-          </div>
-        );
       case "formulas":
         return (
-          <div class="sheet-group">
+          <div class="sheet-group" data-group={g}>
             <button
               type="button"
               class="ikonknapp sheet-tool"
@@ -349,17 +339,15 @@ export default function SheetPanel() {
         );
       case "data":
         return (
-          <div class="sheet-group">
+          <div class="sheet-group" data-group={g}>
             <ChartGallery charts={view.view().charts} />
             <button
               type="button"
-              class="ikonknapp sheet-tool"
-              aria-label={t("sheet.statistics")}
-              title={t("sheet.statistics")}
+              class="tekstknapp sheet-text"
               aria-pressed={ariaBool(statsRequest() !== undefined)}
               onClick={() => void statistics()}
             >
-              <Glyph d={ICON.stats} />
+              {t("sheet.statistics")}
             </button>
           </div>
         );
@@ -380,8 +368,20 @@ export default function SheetPanel() {
         role="toolbar"
         aria-label={t("sheet.toolbar")}
       >
-        <For each={GROUPS.slice(0, fits())}>{(g) => group(g)}</For>
-        <Show when={fits() < GROUPS.length}>
+        <div class="sheet-group">
+          <button
+            type="button"
+            class="tekstknapp sheet-text"
+            aria-haspopup="menu"
+            aria-expanded={ariaBool(fileMenu() !== undefined)}
+            onClick={(e) => openFileMenu(e.currentTarget, [importItem(), ...exportItems()])}
+          >
+            {t("sheet.file")}
+            <Glyph small d="m6 9 6 6 6-6" />
+          </button>
+        </div>
+        <For each={GROUPS.filter((g) => g !== "data" && !isFolded(g))}>{(g) => group(g)}</For>
+        <Show when={folded() > 0}>
           <div class="sheet-group sheet-more">
             <span class="sheet-popup-anker">
               <button
@@ -407,12 +407,26 @@ export default function SheetPanel() {
                   role="group"
                   aria-label={t("sheet.more")}
                 >
-                  <For each={GROUPS.slice(fits())}>{(g) => group(g)}</For>
+                  <For each={GROUPS.filter(isFolded)}>{(g) => group(g)}</For>
                 </div>
               </Show>
             </span>
           </div>
         </Show>
+        <Show when={!isFolded("data")}>{group("data")}</Show>
+        <div class="sheet-group sheet-view">
+          <AngleBadge />
+          <button
+            type="button"
+            class="ikonknapp"
+            aria-pressed={ariaBool(graphicsShown())}
+            aria-label={t("panel.showGraphics")}
+            title={graphicsShown() ? t("panel.hideGraphics") : t("panel.showGraphics")}
+            onClick={toggleGraphics}
+          >
+            <ToolIcon name="graphics" />
+          </button>
+        </div>
       </div>
       <div class="sheet-bar">
         <input

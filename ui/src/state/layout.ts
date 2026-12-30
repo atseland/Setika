@@ -106,7 +106,8 @@ const WIDTHS: Partial<Record<AppId, Partial<Record<PanelId, number>>>> = {
   // Smalere enn i 2D, så 3D-visningen får mest mulig plass.
   threeD: { cas: 440 },
   cas: { cas: 580 },
-  sheet: { sheet: 680 },
+  // Hele verktøylinja får plass på én rad (D339).
+  sheet: { sheet: 750 },
 };
 /** Steg for steg trenger plass til tabellen, så panelet er bredere mens den er åpen. */
 const PROTOCOL_WIDTH = 640;
