@@ -68,11 +68,29 @@ describe("webviewens høyreklikkmeny", () => {
       await found.click();
     };
     const button = (name) => `//button[normalize-space()="${name}"]`;
-    const examining = (on) =>
-      b.waitUntil(
-        () => b.execute((is) => !!document.querySelector(".app.examining #cas-ny") === is, on),
-        { timeout: 30_000, timeoutMsg: `ventet på eksamensmodus ${on ? "på" : "av"}` },
-      );
+    // Ventingen har noen ganger gått ut uten kjent grunn, så feilen sier hva vinduet viste da.
+    const examining = async (on) => {
+      try {
+        await b.waitUntil(
+          () => b.execute((is) => !!document.querySelector(".app.examining #cas-ny") === is, on),
+          { timeout: 30_000 },
+        );
+      } catch (reason) {
+        const seen = await b.execute(() => ({
+          synlighet: document.visibilityState,
+          lasting: document.readyState,
+          app: document.querySelector(".app")?.className ?? null,
+          dialog: document.querySelector("dialog[open]")?.innerText ?? null,
+          varsler: [...document.querySelectorAll("[role=alert], [role=status]")]
+            .map((node) => node.textContent.trim())
+            .filter(Boolean),
+        }));
+        throw new Error(
+          `ventet på eksamensmodus ${on ? "på" : "av"}; vinduet viste ${JSON.stringify(seen)}`,
+          { cause: reason },
+        );
+      }
+    };
     await click('//button[contains(normalize-space(),"Ikke lagret")]');
     await click('//*[@role="menuitem"][starts-with(normalize-space(),"Start eksamensmodus")]');
     await (await b.$("dialog[open] input[inputmode=numeric]")).setValue("1001");
