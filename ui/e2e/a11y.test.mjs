@@ -1359,6 +1359,23 @@ function visualTests() {
             assert.ok(ratio >= (more ? 7 : 4.5), `${name} mot ${back}: ${ratio.toFixed(2)}`);
           }
         }
+        // Tokenene de nye flatene bruker direkte, følger også «Mer kontrast».
+        if (more) {
+          const text = ["blekk", "blekk-dempet", "algebra", "graf", "geometri", "matte", "fysikk"];
+          const now = await tokens([...text, "linje", "kontur", "flate", "papir", "matte-flate"]);
+          for (const back of ["flate", "papir"]) {
+            for (const name of text) {
+              const ratio = contrast(now[name], now[back]);
+              assert.ok(ratio >= 7, `${name} mot ${back}: ${ratio.toFixed(2)}`);
+            }
+            for (const name of ["linje", "kontur"]) {
+              const ratio = contrast(now[name], now[back]);
+              assert.ok(ratio >= 4.5, `${name} mot ${back}: ${ratio.toFixed(2)}`);
+            }
+          }
+          assert.ok(contrast(now.blekk, now["matte-flate"]) >= 7, "teksten på et valgt felt");
+          assert.equal(new Set(objects.map((name) => found[name])).size, objects.length);
+        }
         // Aksene og aksenavnene i 3D tegnes i --axis (blekk, A42); stilarket lastes sammen med 3D-visningen.
         await t.app("3D");
         await t.page.locator(".space canvas").waitFor();

@@ -204,32 +204,63 @@ label:has(> input[type="radio"]) {
   }
 }
 
-/* Høy kontrast. */
+/* Høy kontrast: tokenene fra design/tokens.css. De gamle navnene i styles.css (--ink, --line, --obj-1 …)
+   peker på dem og følger med. Rutenettet settes for seg: det skal være svakere enn kantene. */
 @media (prefers-contrast: more) {
-  :root,
   :root[data-theme="light"] {
-    --ink: #000000;
-    --muted: #1f2937;
-    --line: #4b5563;
-    --surface: #ffffff;
-    --panel: #ffffff;
-    --accent: #064e48;
-    --accent-ink: #ffffff;
-    --accent-soft: #d6ebe8;
-    --danger: #6b3d00;
-    --focus: #7c2d12;
+    --topp: #000000;
+    --topp-tekst: #ffffff;
+    --algebra: #0b3a80;
+    --graf: #4f1d8a;
+    --geometri: #7a2a00;
+    --papir: #ffffff;
+    --blekk: #000000;
+    --blekk-dempet: #1f2937;
+    --primar: #000000;
+    --linje: #4b5563;
+    --kontur: #1f2937;
+    --matte: #064e48;
+    --matte-flate: #d6ebe8;
+    --fysikk: #6b3d00;
+    --fokus: #7c2d12;
+    --kurve-3: #5b1fb0;
+    --kurve-4: #8a0a5c;
+    --kurve-5: #0b2575;
+    --kurve-6: #283005;
     --grid: #9aa4b2;
     --grid-minor: #c8ced8;
-    --axis: #000000;
     --axis-label: #000000;
-    --geo-ink: #000000;
-    --geo-dependent: #1f2937;
-    --obj-1: #07595f;
-    --obj-2: #96290f;
-    --obj-3: #5b1fb0;
-    --obj-4: #5c0451;
-    --obj-5: #0b2575;
-    --obj-6: #283005;
+  }
+
+  :root[data-theme="dark"] {
+    --topp: #000000;
+    --topp-tekst: #ffffff;
+    --topp-valgt: #7ff0e0;
+    --algebra: #b5d4ff;
+    --graf: #dccbff;
+    --geometri: #ffbe99;
+    --papir: #000000;
+    --flate: #000000;
+    --blekk: #ffffff;
+    --blekk-dempet: #e5e9f0;
+    --pa-blekk: #000000;
+    --primar: #7ff0e0;
+    --pa-primar: #000000;
+    --linje: #aab4c3;
+    --kontur: #d5dbe5;
+    --kant-tydelig: var(--kontur);
+    --matte: #7ff0e0;
+    --matte-flate: #0d3b36;
+    --fysikk: #ffc766;
+    --fysikk-flate: #3a2900;
+    --fokus: #ffd166;
+    --kurve-3: #d2ccff;
+    --kurve-4: #ff94c2;
+    --kurve-5: #66bbff;
+    --kurve-6: #c3d11f;
+    --grid: #5b6675;
+    --grid-minor: #333c49;
+    --axis-label: #ffffff;
   }
 
   :focus-visible {
@@ -240,33 +271,6 @@ label:has(> input[type="radio"]) {
   select,
   input {
     border-color: var(--line);
-  }
-}
-
-@media (prefers-contrast: more) {
-  :root[data-theme="dark"] {
-    --ink: #ffffff;
-    --muted: #e5e9f0;
-    --line: #aab4c3;
-    --surface: #000000;
-    --panel: #000000;
-    --accent: #7ff0e0;
-    --accent-ink: #000000;
-    --accent-soft: #0d3b36;
-    --danger: #ffd28a;
-    --focus: #ffd166;
-    --grid: #5b6675;
-    --grid-minor: #333c49;
-    --axis: #ffffff;
-    --axis-label: #ffffff;
-    --geo-ink: #ffffff;
-    --geo-dependent: #e5e9f0;
-    --obj-1: #5ff5d0;
-    --obj-2: #ffc766;
-    --obj-3: #d2ccff;
-    --obj-4: #ff94c2;
-    --obj-5: #66bbff;
-    --obj-6: #c3d11f;
   }
 }
 
