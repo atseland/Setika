@@ -58,6 +58,12 @@ const FIELDS: [keyof DeliveryHeader, Key][] = [
   ["date", "delivery.date"],
 ];
 
+/** Linjene i «Ikke med i PDF-en». */
+const LEFT_OUT = {
+  sheet: "delivery.notIncludedSheet",
+  python: "delivery.notIncludedPython",
+} as const;
+
 type Section = DeliveryTask["sections"][number];
 
 export default function AnswerSheet() {
@@ -96,6 +102,24 @@ export default function AnswerSheet() {
           .map((s) => `${s.letter})`),
       }))
       .filter((task) => task.letters.length);
+  /** Regneark og kode uten bokstav som eleven ikke har krysset av (D204): samme valg som på arket. */
+  const leftOut = () =>
+    (view()?.tasks ?? []).flatMap((task) => [
+      ...(task.hasSheet && !task.attachSheet
+        ? [{ source: task.source, name: task.name, what: "sheet" as const }]
+        : []),
+      ...(task.hasPython && !task.attachPython
+        ? [{ source: task.source, name: task.name, what: "python" as const }]
+        : []),
+    ]);
+  let lastChoice!: HTMLInputElement;
+  let leftOutBox: HTMLDivElement | undefined;
+  /** Valget forsvinner fra lista når det er tatt med: fokus går til naboen, ellers til valget over. */
+  function keepFocus(input: HTMLInputElement) {
+    const all = [...(leftOutBox?.querySelectorAll("input") ?? [])];
+    const at = all.indexOf(input);
+    (all.at(at + 1) ?? (at > 0 ? all[at - 1] : lastChoice)).focus();
+  }
 
   return (
     <div class="answer-sheet">
@@ -103,10 +127,11 @@ export default function AnswerSheet() {
         <h2>{t("delivery.header")}</h2>
         <For each={FIELDS}>
           {([field, key]) => (
-            <label>
-              {t(key)}
+            <label class="felt-gruppe">
+              <span class="etikett">{t(key)}</span>
               <input
                 type="text"
+                class="felt liten-felt"
                 maxlength={MAX_HEADER}
                 value={header()[field]}
                 disabled={!view()}
@@ -123,7 +148,7 @@ export default function AnswerSheet() {
             </p>
           )}
         </Show>
-        <label class="check">
+        <label class="avkryss">
           <input
             type="checkbox"
             checked={view()?.casLogAttached ?? false}
@@ -132,11 +157,12 @@ export default function AnswerSheet() {
           />
           {t("delivery.attachLog")}
         </label>
-        <label class="check">
+        <label class="avkryss">
           <input
             type="checkbox"
             checked={view()?.unansweredHidden ?? false}
             disabled={!view()}
+            ref={lastChoice}
             onChange={(event) => void hideUnanswered(event.currentTarget.checked)}
           />
           {t("delivery.hideUnanswered")}
@@ -159,6 +185,34 @@ export default function AnswerSheet() {
               )}
             </For>
           </p>
+        </Show>
+        <Show when={leftOut().length}>
+          <div
+            class="delivery-left-out"
+            ref={leftOutBox}
+            role="group"
+            aria-labelledby="delivery-left-out"
+          >
+            <h3 class="gruppetittel" id="delivery-left-out">
+              {t("delivery.notIncluded")}
+            </h3>
+            <For each={leftOut()} keyed={(item) => `${item.source}:${item.what}`}>
+              {(item) => (
+                <label class="avkryss">
+                  <input
+                    type="checkbox"
+                    checked={false}
+                    disabled={leavingDocument()}
+                    onChange={(event) => {
+                      keepFocus(event.currentTarget);
+                      void answerApi.attach(item().source, item().what, true);
+                    }}
+                  />
+                  {t(LEFT_OUT[item().what], { name: item().name })}
+                </label>
+              )}
+            </For>
+          </div>
         </Show>
       </section>
       <div class="answer-scroll">

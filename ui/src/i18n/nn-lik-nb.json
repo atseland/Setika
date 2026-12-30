@@ -151,6 +151,7 @@
     "delivery.export": "Eksporter PDF …",
     "delivery.header": "Topptekst",
     "delivery.imageContinue": "Last ned PDF",
+    "delivery.notIncludedPython": "{name}: kode",
     "delivery.output": "Utskrift",
     "delivery.page": "side {n}",
     "delivery.printTitle": "Lagre som PDF",

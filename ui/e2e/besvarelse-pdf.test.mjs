@@ -251,6 +251,25 @@ describe("PDF-sidene", () => {
     check("PDF-en", await pdfPages((pages) => axes(pages.locator(".d-chart svg.sheet-chart-svg"))));
   });
 
+  it("«Ikke med i PDF-en» viser det som mangler, og er samme valg som på arket (D204)", async () => {
+    await t.rpc("sheet_set", { cell: "A1", text: "4" });
+    await t.rpc("python_set_code", { text: "print(42)" });
+    await openSheet();
+    const list = t.page.locator(".delivery-left-out");
+    const onPaper = (name) => sheet().getByRole("checkbox", { name, exact: true });
+    const inList = (name) => list.getByRole("checkbox", { name, exact: true });
+    await inList("Oppgave 1: kode").waitFor();
+    await inList("Oppgave 1: regneark").click();
+    await inList("Oppgave 1: regneark").waitFor({ state: "detached" });
+    assert.equal(await onPaper("Regneark").isChecked(), true);
+    await inList("Oppgave 1: kode").click();
+    await list.waitFor({ state: "detached" });
+    assert.equal(await onPaper("Python-kode").isChecked(), true);
+    await onPaper("Regneark").uncheck();
+    await inList("Oppgave 1: regneark").waitFor();
+    assert.equal(await list.getByRole("checkbox").count(), 1);
+  });
+
   it("en lang rad står hel på flaten, med figuren under, som i PDF-en (#64)", async () => {
     for (const [i, [text, mode]] of [
       ["a)", "exact"],

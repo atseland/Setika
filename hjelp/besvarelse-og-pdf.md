@@ -22,9 +22,11 @@ Rader du har merket ○, og rader med feil, kommer ikke med i selve besvarelsen.
 
 Har oppgaven noe i **Regneark**, står valget **Regneark** under **Ta med i besvarelsen** i **Besvarelse**. Velg det, så kommer cellene med, både verdiene og formlene, sammen med diagrammene i regnearket. Tallene står som i regnearket, avrundet etter hvor bred kolonnen er der.
 
+Har en oppgave regneark eller Python-kode som du ikke har valgt, står det under **Ikke med i PDF-en** til venstre. Kryss av der for å ta det med.
+
 Uten skiller står regnearket øverst i oppgaven, foran deloppgavene. Slik knytter du rader til en deloppgave:
 
-1. I **Regneark**, høyreklikk en celle i den første raden som hører til deloppgaven.
+1. I **Regneark**, høyreklikk en celle i den første raden som hører til deloppgaven. På berøringsskjerm holder du fingeren på cellen.
 2. Velg **Deloppgave over raden**. Skillet over raden får neste ledige bokstav.
 
 **Svar:** Radene fra skillet og ned til neste skille står under deloppgaven i **Besvarelse** og i PDF-en. Et diagram står under deloppgaven til raden diagrammet begynner på. **Fjern skille** på skillet fjerner det igjen.
