@@ -6,11 +6,16 @@ import { pickFromRow, graphTarget, setGraphTarget } from "../../toolbox/workTool
 // «Fra figuren», «Punkter»), svarform, spørsmålet om tolkning og Slett. Radmenyen åpnes med
 // høyreklikk, langt trykk og Shift+F10 (D344 K2). Radfunksjoner fra bølge 1R festes i CasRowExtras
 // (`CasRowBelow`, `CasRowSide`, `casRowMenuItems`).
-import { type Accessor, createMemo, Show } from "solid-js";
+import { type Accessor, createMemo, flush, Show } from "solid-js";
 import { type CasRow as CasRowDto, type FormCycle, type RowForm } from "../../backend/api";
 import { errorText, type Key, t } from "../../i18n";
 import { rowLines } from "../../cas/lists";
-import { createSlidersKey, makeSlidersLabel, SLIDERS_SHORTCUT } from "../../toolbox/sliders";
+import {
+  createSlidersKey,
+  makeSlidersLabel,
+  SLIDERS_SHORTCUT,
+  missingValues,
+} from "../../toolbox/sliders";
 import { linearCas } from "../../cas/linearCas";
 import Clip from "../common/Clip";
 import Formula from "../common/Formula";
@@ -21,12 +26,11 @@ import Note from "./Note";
 import MathField from "../math/MathField";
 import { CasRowBelow, CasRowSide, casRowMenuItems } from "./CasRowExtras";
 import { rowObjectMemo } from "./CasRowObject";
-import { patternOf } from "../../shared/a11y";
+import { patternOf, plainMark } from "../../shared/a11y";
 import PatternBadge from "./PatternBadge";
 import { clearMarks, marked, toggleMark } from "../../state/selection";
 import { type CasCtx } from "./CasController";
 import { ariaBool } from "../../shared/aria";
-import { cssColor } from "../../shared/color";
 import { longPress } from "../../shared/longPress";
 import { Glyph } from "../common/Icon";
 
@@ -40,6 +44,19 @@ const FORM_NEXT: Record<RowForm, Key> = {
   exact: "cas.form.toExact",
   decimal: "cas.form.toDecimal",
   keep: "cas.form.toKeep",
+};
+
+/** «Graf kan ikke vises, a er ikke definert.» (eierens ordlyd, D403). */
+const unplottedText = (figure: boolean, names: string[]) => {
+  const one = names.length === 1;
+  const key: Key = figure
+    ? one
+      ? "cas.unplotted.figure"
+      : "cas.unplotted.figureMany"
+    : one
+      ? "cas.unplotted.graph"
+      : "cas.unplotted.graphMany";
+  return t(key, { names: names.join(", ") });
 };
 
 export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; index: number }) {
@@ -63,7 +80,22 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
     const reason = slot().form?.reason;
     return !!reason && reason.code === slot().note?.code;
   };
-  const failure = () => (ctx.error()?.row === row ? ctx.error() : undefined);
+  const rowError = () => (ctx.error()?.row === row ? ctx.error() : undefined);
+  // Øyet på en rad med bokstaver uten verdi: raden er riktig, den mangler bare en verdi å tegne
+  // med. Den får ikke feilkortet, men en rolig linje over «Lag glider» (D403). Feilen på en endret rad
+  // gjelder den nye teksten, ikke navnene i den gamle.
+  const unplotted = () =>
+    changed(row) ? [] : missingValues(rowError(), slot().undefinedNames ?? []);
+  const failure = () => (unplotted().length > 0 ? undefined : rowError());
+  /** Raden har svarlinjen. En figur uten svar, et deloppgavemerke og en rad som er endret, har den ikke. */
+  const answered = () =>
+    !changed(row) && !subtask() && (!slot().figure || slot().result.length > 0);
+  /** Navnene raden tilbyr glidere for. Glidere lages ikke ved Enter (S1). */
+  const sliderNames = () => {
+    if (changed(row) || failure()) return [];
+    const asks = slot().undefinedNames ?? [];
+    return asks.length > 0 ? asks : unplotted();
+  };
   const correction = () => {
     const source = slot().correction;
     const params = slot().error?.params;
@@ -88,15 +120,22 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
     graphTarget() !== undefined ? graphTarget() === slot().object : current() === row;
   const editing = () => current() === row || changed(row) || failure() !== undefined;
   // Merkene bygges på nytt for hvert steg i en draing; et likt merke skal ikke tegne merket om.
-  const mark = createMemo(() => (slot().shown ? patternOf(slot().object) : undefined), {
-    equals: (a, b) =>
-      a === b ||
-      (!!a &&
-        !!b &&
-        a.shape === b.shape &&
-        a.stroke === b.stroke &&
-        a.dash?.join() === b.dash?.join()),
-  });
+  // En figurrad har alltid et merke, så den kan kobles til figuren uten at objektet har et navn.
+  const mark = createMemo(
+    () => {
+      if (!slot().shown) return undefined;
+      return patternOf(slot().object) ?? (slot().figure ? plainMark(object()) : undefined);
+    },
+    {
+      equals: (a, b) =>
+        a === b ||
+        (!!a &&
+          !!b &&
+          a.shape === b.shape &&
+          a.stroke === b.stroke &&
+          a.dash?.join() === b.dash?.join()),
+    },
+  );
   const latex = () => slot().inputDisplay ?? (slot().inputViewLatex || undefined);
   const isMarked = () => {
     const found = object();
@@ -146,6 +185,23 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
       if (object()) event.preventDefault();
     } else if (!(event.target as Element).closest(".cas-side")) clearMarks();
   }
+  let makeSliders: HTMLButtonElement | undefined;
+  /** Øyet. Mangler grafen en verdi, får knappen som gir den, fokus. */
+  async function toggleShown() {
+    const before = document.activeElement;
+    await show(row, !slot().shown);
+    flush();
+    // Har eleven gått videre imens, beholder de fokuset sitt.
+    if (unplotted().length > 0 && document.activeElement === before) makeSliders?.focus();
+  }
+  /** «Lag glider». Med tastaturet går fokus til glideren, for knappen forsvinner. */
+  async function create(event: MouseEvent & { currentTarget: HTMLElement }) {
+    const line = event.currentTarget.closest("li");
+    const byKey = event.detail === 0;
+    await show(row, true, true);
+    flush();
+    if (byKey) line?.querySelector<HTMLElement>('input[type="range"]')?.focus();
+  }
   // Radmenyen: høyreklikk, og langt trykk på berøringsskjerm (F2).
   function openMenu(event: MouseEvent) {
     if (!casRowMenuItems(ctx, row).length) return;
@@ -169,6 +225,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
           "er-aktiv": chosen(),
           marked: isMarked(),
           "cas-merke": !!subtask(),
+          "uten-svar": !answered(),
         },
       ]}
     >
@@ -202,9 +259,9 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             onPointerDown={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
             onKeyDown={(event) =>
-              createSlidersKey(event, failure(), () => void show(row, true, true))
+              createSlidersKey(event, unplotted(), () => void show(row, true, true))
             }
-            onClick={() => void show(row, !slot().shown)}
+            onClick={() => void toggleShown()}
           >
             <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
@@ -226,13 +283,6 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             run(row, enterMode(row), true);
           }}
         >
-          <Show when={slot().figure && !changed(row)}>
-            <span
-              class="cas-dot"
-              aria-hidden="true"
-              style={object()?.color ? { background: cssColor(object()?.color ?? "") } : undefined}
-            />
-          </Show>
           <Show
             when={editing()}
             fallback={
@@ -278,270 +328,276 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             />
           </Show>
         </form>
-        <Show when={failure()}>
-          {(e) => (
-            <InputError
-              error={e()}
-              id={`cas-error-${row}`}
-              onCorrect={(source) => ctx.rewrite(row, source)}
-              onCreateSliders={() => void show(row, true, true)}
-            />
-          )}
-        </Show>
-        <Show when={changed(row) && !failure()}>
-          <p class="hint">{t("cas.pending")}</p>
-        </Show>
-        {/* Glidere lages ikke ved Enter (S1); raden spør med samme knapp og tast som feilkortet.
-            Skift+Enter i raden, eller i det tomme feltet under, trykker knappen. */}
-        <Show when={!changed(row) && !failure() && (slot().undefinedNames ?? []).length > 0}>
-          <p class="feil-handlinger cas-make-sliders">
-            <button
-              type="button"
-              class="tekstknapp kant chip"
-              title={t("algebra.makeSlidersKey")}
-              aria-keyshortcuts={SLIDERS_SHORTCUT}
-              onClick={() => void show(row, true, true)}
-            >
-              {makeSlidersLabel(slot().undefinedNames ?? [])}
-            </button>{" "}
-            <span class="hint">{t("algebra.makeSlidersKey")}</span>
-          </p>
-        </Show>
-        <Show when={subtask()}>
-          {/* Samme bokstav står alt over i loggen: radene under hører også til den. */}
-          <Show when={slot().note}>
-            {(note) => <Note class="hint cas-subtask-again" note={note()} />}
-          </Show>
-        </Show>
-        <Show when={!changed(row) && !subtask()}>
-          <Show when={!slot().figure || slot().result.length > 0}>
-            <div class="svar" data-answer>
-              <Show when={slot().result.length > 0}>
-                <Clip>
-                  {/* `<output>` er en statusregion; svaret leses av kunngjøringen («Rad 1: …»),
+        {/* Svaret er rad 2 i rutenettet, så øyet står på linje med det (alternativ A, P3). */}
+        <Show when={answered()}>
+          <div class="svar" data-answer>
+            <Show when={slot().result.length > 0}>
+              <Clip>
+                {/* `<output>` er en statusregion; svaret leses av kunngjøringen («Rad 1: …»),
                     så regionen er slått av, ellers leste NVDA svaret to ganger (#118). */}
-                  <output class="mat" aria-live="off">
-                    <Show
-                      when={linearCas()}
-                      fallback={
-                        <ResultLines lines={rowLines(slot())} wrap={!oneLine()} bare pick />
-                      }
-                    >
-                      <span class="kode" style={{ "white-space": oneLine() ? "pre" : "pre-wrap" }}>
-                        <ResultLines lines={rowLines(slot())} bare pick linear />
-                      </span>
-                    </Show>
-                  </output>
-                </Clip>
-              </Show>
-              {/* Hvordan inntastingen ble tolket; står i DOM-rekkefølge etter svaret. En figurrad
-                svarer med likningen sin og er verken definisjon eller likning. */}
-              <Show when={!slot().figure}>
-                <Show
-                  when={slot().interpretation}
-                  fallback={
-                    <Show when={slot().defines || slot().equation}>
-                      <span class={["cas-tag", { definisjon: !!slot().defines }]}>
-                        {slot().defines ? t("cas.tag.definition") : t("cas.tag.equation")}
-                      </span>
-                    </Show>
-                  }
-                >
-                  {(found) => (
-                    <Show
-                      when={found().reading !== "ask"}
-                      fallback={<span class="cas-tag uklart">{t("cas.tag.unclear")}</span>}
-                    >
-                      <button
-                        type="button"
-                        class={[
-                          "cas-tag cas-tag-valg",
-                          { definisjon: found().reading === "definition" },
-                        ]}
-                        aria-haspopup="menu"
-                        aria-expanded={ariaBool(reading()?.row === row)}
-                        aria-label={t("cas.tag.change", {
-                          tag: t(
-                            found().reading === "definition"
-                              ? "cas.tag.definition"
-                              : "cas.tag.equation",
-                          ),
-                        })}
-                        onPointerDown={(e) => e.preventDefault()}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={(e) => {
-                          const box = e.currentTarget.getBoundingClientRect();
-                          setReading({
-                            x: box.left,
-                            y: box.bottom + 4,
-                            row,
-                            opener: e.currentTarget,
-                          });
-                        }}
-                      >
-                        {found().reading === "definition"
-                          ? t("cas.tag.definition")
-                          : t("cas.tag.equation")}
-                        <Glyph small d="m6 9 6 6 6-6" />
-                      </button>
-                    </Show>
-                  )}
-                </Show>
-              </Show>
-              {/* Formen svaret står i (= ≈ ✓); et klikk gir neste form (D337). Grå når formen ikke
-                kan byttes, rav når svaret bare finnes tilnærmet. */}
-              <Show when={slot().form}>
-                {(form) => (
-                  <button
-                    type="button"
-                    class={["ikonknapp cas-form", { tilnaermet: form().approximate }]}
-                    data-form={form().now}
-                    aria-disabled={ariaBool(!form().next)}
-                    aria-label={t("cas.form.label", { row, hint: formHint(form()) })}
-                    data-tips={formHint(form())}
-                    onPointerDown={(e) => e.preventDefault()}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => {
-                      if (form().next) void cycle(row);
-                    }}
+                <output class="mat" aria-live="off">
+                  <Show
+                    when={linearCas()}
+                    fallback={<ResultLines lines={rowLines(slot())} wrap={!oneLine()} bare pick />}
                   >
-                    <span aria-hidden="true">{FORM_SIGN[form().now]}</span>
-                  </button>
+                    <span class="kode" style={{ "white-space": oneLine() ? "pre" : "pre-wrap" }}>
+                      <ResultLines lines={rowLines(slot())} bare pick linear />
+                    </span>
+                  </Show>
+                </output>
+              </Clip>
+            </Show>
+            {/* Hvordan inntastingen ble tolket; står i DOM-rekkefølge etter svaret. En figurrad
+                svarer med likningen sin og er verken definisjon eller likning. */}
+            <Show when={!slot().figure}>
+              <Show
+                when={slot().interpretation}
+                fallback={
+                  <Show when={slot().defines || slot().equation}>
+                    <span class={["cas-tag", { definisjon: !!slot().defines }]}>
+                      {slot().defines ? t("cas.tag.definition") : t("cas.tag.equation")}
+                    </span>
+                  </Show>
+                }
+              >
+                {(found) => (
+                  <Show
+                    when={found().reading !== "ask"}
+                    fallback={<span class="cas-tag uklart">{t("cas.tag.unclear")}</span>}
+                  >
+                    <button
+                      type="button"
+                      class={[
+                        "cas-tag cas-tag-valg",
+                        { definisjon: found().reading === "definition" },
+                      ]}
+                      aria-haspopup="menu"
+                      aria-expanded={ariaBool(reading()?.row === row)}
+                      aria-label={t("cas.tag.change", {
+                        tag: t(
+                          found().reading === "definition"
+                            ? "cas.tag.definition"
+                            : "cas.tag.equation",
+                        ),
+                      })}
+                      onPointerDown={(e) => e.preventDefault()}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={(e) => {
+                        const box = e.currentTarget.getBoundingClientRect();
+                        setReading({
+                          x: box.left,
+                          y: box.bottom + 4,
+                          row,
+                          opener: e.currentTarget,
+                        });
+                      }}
+                    >
+                      {found().reading === "definition"
+                        ? t("cas.tag.definition")
+                        : t("cas.tag.equation")}
+                      <Glyph small d="m6 9 6 6 6-6" />
+                    </button>
+                  </Show>
                 )}
               </Show>
-            </div>
-          </Show>
-          <Show when={slot().interpretation?.reading === "ask" && slot().interpretation}>
-            {(asked) => (
-              <div
-                class="cas-ask"
-                role="group"
-                aria-label={t("cas.ask.label")}
-                onPointerDown={(e) => e.preventDefault()}
-                onMouseDown={(e) => e.preventDefault()}
-              >
-                <span class="hint">{t("cas.ask.label")}</span>
+            </Show>
+            {/* Formen svaret står i (= ≈ ✓); et klikk gir neste form (D337). Grå når formen ikke
+                kan byttes, rav når svaret bare finnes tilnærmet. */}
+            <Show when={slot().form}>
+              {(form) => (
                 <button
                   type="button"
-                  class="tekstknapp kant"
-                  onClick={() => void interpret(row, "definition")}
-                >
-                  {t("cas.ask.define", { text: slot().input.trim() })}
-                </button>
-                <button
-                  type="button"
-                  class="tekstknapp kant"
-                  onClick={() => void interpret(row, "equation")}
-                >
-                  {t("cas.ask.equation", { variable: asked().variable })}
-                </button>
-              </div>
-            )}
-          </Show>
-          <Show when={slot().decimalSuggestion}>
-            {(source) => (
-              <DecimalSuggestion
-                pairDecimal={slot().pairDecimal}
-                source={source()}
-                onAccept={(text) => ctx.rewrite(row, text, slot().mode)}
-              />
-            )}
-          </Show>
-          <Show when={slot().fromFigure}>
-            {(figure) => <Note class="hint cas-figure" note={figure()} />}
-          </Show>
-          <Show when={slot().scientificNote}>
-            {(note) => <Note class="hint cas-figure" note={note()} />}
-          </Show>
-          <Show when={slot().newPoints}>
-            {(points) => <Note class="hint cas-figure cas-new-points" note={points()} />}
-          </Show>
-          <Show when={slot().error}>
-            {(e) => (
-              // Feilen leses av kunngjøreren (Enter, piltastene, V6), ikke en gang til av raden (K3).
-              <p class="error">{errorText(e())}</p>
-            )}
-          </Show>
-          {/* `Utvid(x(g(x)))` (G4) og `Løs(x^2 = 4, x)` (#54): knappen bytter bare kallet med
-              forslaget i feilen. */}
-          <Show when={correction()}>
-            {(fix) => (
-              <p class="feil-handlinger">
-                <button
-                  type="button"
-                  class="tekstknapp kant chip"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => ctx.rewrite(row, fix().source, slot().mode)}
-                >
-                  {slot().error?.code === "parse.coordinateName"
-                    ? t("input.writeAsSurface", { surface: fix().suggestion })
-                    : t("input.correctDecimal", { number: fix().suggestion })}
-                </button>
-              </p>
-            )}
-          </Show>
-          {/* Ett navn har én definisjon (R-a): feilen og påstanden peker til raden som definerer. */}
-          <Show when={!slot().error && !noteInHint() && slot().note}>
-            {(note) => (
-              <Note
-                class={
-                  slot().definedIn
-                    ? "hint cas-figure cas-defined-above"
-                    : "hint cas-figure cas-note"
-                }
-                note={note()}
-              />
-            )}
-          </Show>
-          <Show when={slot().definedIn}>
-            {(at) => (
-              <>
-                <button
-                  type="button"
-                  class="tekstknapp kant cas-go-to"
+                  class={["ikonknapp cas-form", { tilnaermet: form().approximate }]}
+                  data-form={form().now}
+                  aria-disabled={ariaBool(!form().next)}
+                  aria-label={t("cas.form.label", { row, hint: formHint(form()) })}
+                  data-tips={formHint(form())}
                   onPointerDown={(e) => e.preventDefault()}
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => focusRow(at())}
+                  onClick={() => {
+                    if (form().next) void cycle(row);
+                  }}
                 >
-                  {t("cas.goToRow", { row: at() })}
+                  <span aria-hidden="true">{FORM_SIGN[form().now]}</span>
                 </button>
-              </>
+              )}
+            </Show>
+          </div>
+        </Show>
+        <div class="cas-under">
+          <Show when={failure()}>
+            {(e) => (
+              <InputError
+                error={e()}
+                id={`cas-error-${row}`}
+                onCorrect={(source) => ctx.rewrite(row, source)}
+              />
             )}
           </Show>
-          {/* `=` svarer ikke sann eller usann (Q13): den nektede raden kan bli en sjekk med `==`. */}
-          <Show when={slot().canCheck}>
-            <button
-              type="button"
-              class="tekstknapp kant cas-check"
-              onPointerDown={(e) => e.preventDefault()}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => void check(row, slot().input)}
-            >
-              {t("cas.checkInstead", { text: slot().input.trim() })}
-            </button>
+          <Show when={changed(row) && !failure()}>
+            <p class="hint">{t("cas.pending")}</p>
           </Show>
-          {/* Raden hører til den andre flaten: flytt den, eller regn ut det motoren foreslår. */}
-          <Show when={slot().offer}>
-            {(offer) => (
+          {/* Raden er riktig uten verdi for bokstavene, så dette er et tilbud, ikke en feil. Skift+Enter
+            i raden, eller i det tomme feltet under, trykker knappen. */}
+          <Show when={sliderNames().length > 0}>
+            <div class="cas-make-sliders">
+              <Show when={unplotted().length > 0}>
+                <p id={`cas-unplotted-${row}`} class="cas-unplotted">
+                  {unplottedText(!!slot().figure, unplotted())}
+                </p>
+              </Show>
+              <button
+                ref={(el) => (makeSliders = el)}
+                type="button"
+                class="tekstknapp kant"
+                title={t("algebra.makeSlidersKey")}
+                aria-keyshortcuts={SLIDERS_SHORTCUT}
+                aria-describedby={unplotted().length > 0 ? `cas-unplotted-${row}` : undefined}
+                onClick={(event) => void create(event)}
+              >
+                {makeSlidersLabel(sliderNames())}
+              </button>
+            </div>
+          </Show>
+          <Show when={subtask()}>
+            {/* Samme bokstav står alt over i loggen: radene under hører også til den. */}
+            <Show when={slot().note}>
+              {(note) => <Note class="hint cas-subtask-again" note={note()} />}
+            </Show>
+          </Show>
+          <Show when={!changed(row) && !subtask()}>
+            <Show when={slot().interpretation?.reading === "ask" && slot().interpretation}>
+              {(asked) => (
+                <div
+                  class="cas-ask"
+                  role="group"
+                  aria-label={t("cas.ask.label")}
+                  onPointerDown={(e) => e.preventDefault()}
+                  onMouseDown={(e) => e.preventDefault()}
+                >
+                  <span class="hint">{t("cas.ask.label")}</span>
+                  <button
+                    type="button"
+                    class="tekstknapp kant"
+                    onClick={() => void interpret(row, "definition")}
+                  >
+                    {t("cas.ask.define", { text: slot().input.trim() })}
+                  </button>
+                  <button
+                    type="button"
+                    class="tekstknapp kant"
+                    onClick={() => void interpret(row, "equation")}
+                  >
+                    {t("cas.ask.equation", { variable: asked().variable })}
+                  </button>
+                </div>
+              )}
+            </Show>
+            <Show when={slot().decimalSuggestion}>
+              {(source) => (
+                <DecimalSuggestion
+                  pairDecimal={slot().pairDecimal}
+                  source={source()}
+                  onAccept={(text) => ctx.rewrite(row, text, slot().mode)}
+                />
+              )}
+            </Show>
+            <Show when={slot().fromFigure}>
+              {(figure) => <Note class="hint cas-figure" note={figure()} />}
+            </Show>
+            <Show when={slot().scientificNote}>
+              {(note) => <Note class="hint cas-figure" note={note()} />}
+            </Show>
+            <Show when={slot().newPoints}>
+              {(points) => <Note class="hint cas-figure cas-new-points" note={points()} />}
+            </Show>
+            <Show when={slot().error}>
+              {(e) => (
+                // Feilen leses av kunngjøreren (Enter, piltastene, V6), ikke en gang til av raden (K3).
+                <p class="error">{errorText(e())}</p>
+              )}
+            </Show>
+            {/* `Utvid(x(g(x)))` (G4) og `Løs(x^2 = 4, x)` (#54): knappen bytter bare kallet med
+              forslaget i feilen. */}
+            <Show when={correction()}>
+              {(fix) => (
+                <p class="feil-handlinger">
+                  <button
+                    type="button"
+                    class="tekstknapp kant chip"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => ctx.rewrite(row, fix().source, slot().mode)}
+                  >
+                    {slot().error?.code === "parse.coordinateName"
+                      ? t("input.writeAsSurface", { surface: fix().suggestion })
+                      : t("input.correctDecimal", { number: fix().suggestion })}
+                  </button>
+                </p>
+              )}
+            </Show>
+            {/* Ett navn har én definisjon (R-a): feilen og påstanden peker til raden som definerer. */}
+            <Show when={!slot().error && !noteInHint() && slot().note}>
+              {(note) => (
+                <Note
+                  class={
+                    slot().definedIn
+                      ? "hint cas-figure cas-defined-above"
+                      : "hint cas-figure cas-note"
+                  }
+                  note={note()}
+                />
+              )}
+            </Show>
+            <Show when={slot().definedIn}>
+              {(at) => (
+                <>
+                  <button
+                    type="button"
+                    class="tekstknapp kant cas-go-to"
+                    onPointerDown={(e) => e.preventDefault()}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => focusRow(at())}
+                  >
+                    {t("cas.goToRow", { row: at() })}
+                  </button>
+                </>
+              )}
+            </Show>
+            {/* `=` svarer ikke sann eller usann (Q13): den nektede raden kan bli en sjekk med `==`. */}
+            <Show when={slot().canCheck}>
               <button
                 type="button"
-                class="tekstknapp kant cas-offer"
+                class="tekstknapp kant cas-check"
                 onPointerDown={(e) => e.preventDefault()}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  const o = offer();
-                  if (o.type === "moveToSpace") void ctx.moveToSpace(row);
-                  else ctx.rewrite(row, o.text);
-                }}
+                onClick={() => void check(row, slot().input)}
               >
-                {offer().type === "moveToSpace"
-                  ? t("cas.offer.moveToSpace")
-                  : t("cas.offer.rewrite", { text: (offer() as { text: string }).text })}
+                {t("cas.checkInstead", { text: slot().input.trim() })}
               </button>
-            )}
+            </Show>
+            {/* Raden hører til den andre flaten: flytt den, eller regn ut det motoren foreslår. */}
+            <Show when={slot().offer}>
+              {(offer) => (
+                <button
+                  type="button"
+                  class="tekstknapp kant cas-offer"
+                  onPointerDown={(e) => e.preventDefault()}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    const o = offer();
+                    if (o.type === "moveToSpace") void ctx.moveToSpace(row);
+                    else ctx.rewrite(row, o.text);
+                  }}
+                >
+                  {offer().type === "moveToSpace"
+                    ? t("cas.offer.moveToSpace")
+                    : t("cas.offer.rewrite", { text: (offer() as { text: string }).text })}
+                </button>
+              )}
+            </Show>
+            <CasRowBelow ctx={ctx} row={row} slot={slot} />
           </Show>
-          <CasRowBelow ctx={ctx} row={row} slot={slot} />
-        </Show>
+        </div>
       </div>
       <div class="cas-side">
         {/* Slett er synlig på alle lagrede rader (brukerens valg 2026-12-08, etter lærerinnspill). */}

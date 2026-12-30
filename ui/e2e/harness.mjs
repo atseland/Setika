@@ -773,7 +773,9 @@ export async function start({ args = [], editorClock = false } = {}) {
     const eye = casEye(row);
     if ((await eye.getAttribute("aria-pressed")) !== String(shown)) await press(eye);
     await until(
-      async () => (await casRows())[row - 1]?.shown === shown || (await casError(row).count()) > 0,
+      async () =>
+        (await casRows())[row - 1]?.shown === shown ||
+        (await casError(row).or(casLine(row).locator(".cas-unplotted")).count()) > 0,
       `at rad ${row} ${shown ? "vises" : "skjules"}`,
     );
   }

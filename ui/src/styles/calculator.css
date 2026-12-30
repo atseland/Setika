@@ -227,3 +227,31 @@
   flex: 0 0 auto;
   max-width: 44ch;
 }
+
+/* Uten svar trenger ikke historikken plass i tillegg til tomtilstanden. */
+.kalk > .kalk-tom + .kalk-historikk.liste {
+  min-height: 0;
+}
+
+/* Smal skjerm (D405): valgene øverst står tettere. Med tastaturet åpent viker kalkulatorens egne taster
+   og tomtilstanden, ellers havnet feltet under tastaturet. */
+.workspace.stablet .kalk-topp {
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.workspace.stablet .kalk-topp .segment button {
+  padding: 0 8px;
+  font-size: 15px;
+}
+
+.workspace.stablet > .panel-calculator:has(> .keyboard) :is(.kalk-tom, .kalk-tastatur) {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  /* Ti taster i bredden ga under 30 px per tast, og tegnene lå over hverandre. */
+  .kalk-funksjoner {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}

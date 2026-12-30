@@ -177,15 +177,8 @@ label:has(> input[type="radio"]) {
 
   .app {
     height: auto;
-    min-height: 100vh;
-  }
-
-  .key-row {
-    flex-wrap: wrap;
-  }
-
-  .key {
-    min-width: 32px;
+    /* dvh: på telefon regner vh med plassen under adressefeltet, og feltet nederst ble skjult. */
+    min-height: 100dvh;
   }
 
   dialog {

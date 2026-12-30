@@ -400,7 +400,7 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     await shot("A4-verktoy");
   });
 
-  it("A5: mønstermerket ved øyet: størrelse og om det er klikkbart", async () => {
+  it("A5: mønstermerket i venstre kant: størrelse og om det er klikkbart", async () => {
     // Begge punktene ligger nær origo, så de er synlige også i et lavt vindu (1008 × 536 CSS-piksler ved
     // 125 % skalering på 1280 × 800): et punkt utenfor utsnittet gir samme lerret med og uten merker
     // og ventingen nedenfor ble aldri sann (E70).
@@ -428,7 +428,7 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
             badge: [r.width, r.height],
             eye: [e.width, e.height],
             shape: badge.dataset.patternShape,
-            line: !!badge.querySelector("path[stroke-width='3']"),
+            line: !!badge.querySelector("line"),
             dash: badge.dataset.patternDash,
             hitInsideBadge: !!hit && badge.contains(hit),
             insideButton: !!badge.closest("button, a, [role=button], [tabindex]"),

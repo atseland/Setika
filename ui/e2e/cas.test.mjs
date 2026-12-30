@@ -329,15 +329,25 @@ describe("CAS og kalkulator i nettleseren", () => {
       .waitFor();
   });
 
-  it("lager glidere av en CAS-rad bare når knappen i feilen trykkes", async () => {
+  it("øyet på en rad med navn som mangler, sier hva som mangler, og lager glidere bare når knappen trykkes", async () => {
     await t.app("2D");
     await enter(1, "q(x) := a x^2 + b");
     await expect(["q(x) = a*x^2 + b"], "definisjonen");
     await line(1)
       .getByRole("button", { name: /Vis i grafikk/ })
       .click();
-    const button = t.page.locator("#cas-error-1").getByRole("button", { name: "Lag glidere a, b" });
-    await button.waitFor();
+    // Raden er riktig, den mangler bare en verdi å tegne med: ikke feilkortet, men en rolig linje,
+    // og fokus på knappen som gir verdien (D403).
+    await line(1).getByText("Graf kan ikke vises, a, b er ikke definert.").waitFor();
+    assert.equal(await t.casError(1).count(), 0, "feilkortet vises");
+    const button = line(1).getByRole("button", { name: "Lag glidere a, b" });
+    await t.until(() => button.evaluate((el) => el === document.activeElement), "fokus på knappen");
+    assert.equal(
+      await button.evaluate((el) =>
+        document.getElementById(el.getAttribute("aria-describedby"))?.textContent.trim(),
+      ),
+      "Graf kan ikke vises, a, b er ikke definert.",
+    );
     assert.equal((await t.objects()).length, 0);
     await button.click();
     await t.until(
@@ -345,6 +355,51 @@ describe("CAS og kalkulator i nettleseren", () => {
         (await t.objects()).map((o) => o.name).join(",") === "q" && !!(await t.rowSlider("b")),
       "funksjonen og gliderne",
     );
+  });
+
+  it("øyet på en figur med et navn som mangler, sier det samme (D403)", async () => {
+    await t.app("2D");
+    await enter(1, "Sirkel((0, 0), r)");
+    await line(1).getByRole("button", { name: "Lag glider r" }).waitFor();
+    await line(1)
+      .getByRole("button", { name: /Vis i grafikk/ })
+      .click();
+    await line(1).getByText("Figur kan ikke vises, r er ikke definert.").waitFor();
+    assert.equal(await t.casError(1).count(), 0, "feilkortet vises");
+    // Teksten går når raden endres.
+    await field(1).fill("Sirkel((0, 0), 2)");
+    await t.until(
+      async () => (await line(1).locator(".cas-unplotted").count()) === 0,
+      "teksten er borte",
+    );
+  });
+
+  it("feilen på en endret rad vises, også når den gamle raden manglet en verdi (D403)", async () => {
+    await t.app("2D");
+    await t.casTypeWithSliders("f(x) := a x");
+    await enter(2, "g(x) := b x");
+    await line(2).getByRole("button", { name: "Lag glider b" }).waitFor();
+    // Glideren hører til rad 1, så navnet er ukjent i rad 2.
+    await field(2).fill("a_r1 + 1");
+    await field(2).press("Enter");
+    await t.casError(2).waitFor();
+    assert.equal(await line(2).locator(".cas-unplotted").count(), 0);
+  });
+
+  it("en definisjon i Egenskaper med en ny bokstav trenger en verdi, den er ikke feil (D403)", async () => {
+    await t.app("2D");
+    await t.casType("f(x) := x^2");
+    const dialog = await t.casProperties(1);
+    const definition = dialog.getByRole("textbox", { name: "Definisjon" });
+    const kept = await definition.inputValue();
+    await definition.fill("a x^2");
+    await definition.press("Tab");
+    await dialog.getByText("Trenger en verdi for a.").waitFor();
+    await definition.fill(kept);
+    await definition.press("Tab");
+    await dialog.getByText("Trenger en verdi for a.").waitFor({ state: "detached" });
+    await dialog.getByRole("button", { name: "Ferdig" }).click();
+    assert.equal((await t.casRows())[0].input, "f(x) := x^2");
   });
 
   it("en rad med navn som mangler, spør med «Lag glidere» uten at øyet trykkes (S1)", async () => {
@@ -387,7 +442,6 @@ describe("CAS og kalkulator i nettleseren", () => {
     // Enter lager ingen glidere (S1); raden spør med knappen og sier hvilken tast som trykker den.
     assert.equal((await t.objects()).length, 0);
     await line(1).getByRole("button", { name: "Lag glidere a, b" }).waitFor();
-    await line(1).getByText("eller trykk Skift+Enter i feltet").waitFor();
     const box = line(1).getByRole("button", { name: /Vis i grafikk/ });
     // Fra feltet: raden vises, og gliderne lages.
     await field(1).focus();
@@ -404,10 +458,9 @@ describe("CAS og kalkulator i nettleseren", () => {
       async () => (await box.getAttribute("aria-pressed")) === "false",
       "knappen følger angringen",
     );
-    // Fra avkrysningsboksen: øyet spør med feilkortet, og Skift+Enter svarer der.
+    // Fra avkrysningsboksen: øyet sier hva som mangler, og Skift+Enter svarer der.
     await box.click();
-    const alert = t.page.locator("#cas-error-1");
-    await alert.getByText("eller trykk Skift+Enter i feltet").waitFor();
+    await line(1).getByText("Graf kan ikke vises, a, b er ikke definert.").waitFor();
     assert.equal((await t.objects()).length, 0);
     await box.focus();
     await box.press("Shift+Enter");
