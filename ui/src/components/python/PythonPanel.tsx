@@ -967,147 +967,151 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
         onRelabel={(l) => void moveShown(l)}
         disabled={busy() || !loaded()}
       />
-      <div
-        class="python-panel"
-        ref={root}
-        data-phase={phase()}
-        data-runs={runs()}
-        data-rejected={rejected() ? "" : undefined}
-        data-subtask={letter()}
-        data-outdated={runState().outdated ? "" : undefined}
-        data-packages={packages().join(",")}
-        data-warmed={warmed() ? "true" : "false"}
-        data-pyodide={new URL(PYODIDE_URL).pathname}
-        data-layout={settings.layout()}
-        data-full={full() ? "" : undefined}
-        style={{
-          "--split-code": `${settings.split()}`,
-          "--split-output": `${100 - settings.split()}`,
-        }}
-        onKeyDown={onKeyDown}
-      >
-        <div class="kort python-code-card" id={codeSide}>
-          <div class="korthode python-head">
-            <span ref={runButtons}>
-              <PythonRunButtons
-                canRun={!busy() && phase() !== "failed"}
-                canStop={busy()}
-                onRun={() => void run()}
-                onStop={stop}
-              />
-            </span>
-            <span class="python-strip-gap" />
-            <Show when={runState().outdated}>
-              <span class="statuschip python-outdated">{t("python.run.outdated")}</span>
-            </Show>
-            <Show when={rejected()}>
-              <span class="statuschip feil">{t("python.file.rejected")}</span>
-            </Show>
-            <span class="python-file-state visually-hidden">
-              {rejected()
-                ? t("python.file.rejected")
-                : saved()
-                  ? t("python.file.saved")
-                  : t("python.file.backup")}
-            </span>
-            <PythonViewMenu />
-            <PythonFileMenu
-              canOpen={!busy()}
-              onOpen={() => void openProgram()}
-              onExport={exportShown}
-              copy={stale() ? "runAndCopy" : "copy"}
-              canCopy={ranOnce() && !busy() && phase() !== "failed"}
-              onCopy={copySheet}
-              canDelete={!busy() && loaded()}
-              onDelete={() => void deleteShown()}
-            />
-          </div>
-          <div class="python-editor">
-            <Show when={loaded()}>
-              <PythonEditor
-                document={shownDocument()}
-                onChange={onEdit}
-                onRun={() => void run()}
-                errorLine={errorAt()?.line ?? null}
-                errorWord={errorAt()?.word ?? null}
-                completion={{ enabled: settings.completion(), keywords: settings.keywords() }}
-                liveCheck={settings.liveCheck()}
-                wrap={settings.wrap()}
-                onAnnounce={(text) => announcer.say(text)}
-                onPosition={(line, column) => setPosition({ line, column })}
-                onFocusChange={setEditorFocused}
-                ref={(handle) => (editor = handle)}
-              />
-            </Show>
-          </div>
-          <div class="kodefot">
-            <Show when={editorFocused()}>
-              <span class="python-leave-hint" aria-hidden="true">
-                <span class="tast">{t("python.key.esc")}</span>
-                {leaveHint()[1]}
-                <span class="tast">{"Tab"}</span>
-                {leaveHint()[2]}
+      <div class="python-ramme">
+        <div
+          class="python-panel"
+          ref={root}
+          data-phase={phase()}
+          data-runs={runs()}
+          data-rejected={rejected() ? "" : undefined}
+          data-subtask={letter()}
+          data-outdated={runState().outdated ? "" : undefined}
+          data-packages={packages().join(",")}
+          data-warmed={warmed() ? "true" : "false"}
+          data-pyodide={new URL(PYODIDE_URL).pathname}
+          data-layout={settings.layout()}
+          data-full={full() ? "" : undefined}
+          style={{
+            "--split-code": `${settings.split()}`,
+            "--split-output": `${100 - settings.split()}`,
+          }}
+          onKeyDown={onKeyDown}
+        >
+          <div class="kort python-code-card" id={codeSide}>
+            <div class="korthode python-head">
+              <span ref={runButtons}>
+                <PythonRunButtons
+                  canRun={!busy() && phase() !== "failed"}
+                  canStop={busy()}
+                  onRun={() => void run()}
+                  onStop={stop}
+                />
               </span>
-            </Show>
-            <p id="python-editor-hint" class="visually-hidden">
-              {t("python.editorHint")}
-            </p>
-            <span class="python-position">{t("python.position", position())}</span>
+              <span class="python-strip-gap" />
+              <Show when={runState().outdated}>
+                <span class="statuschip python-outdated">{t("python.run.outdated")}</span>
+              </Show>
+              <Show when={rejected()}>
+                <span class="statuschip feil">{t("python.file.rejected")}</span>
+              </Show>
+              <span class="python-file-state visually-hidden">
+                {rejected()
+                  ? t("python.file.rejected")
+                  : saved()
+                    ? t("python.file.saved")
+                    : t("python.file.backup")}
+              </span>
+              <PythonViewMenu />
+              <PythonFileMenu
+                canOpen={!busy()}
+                onOpen={() => void openProgram()}
+                onExport={exportShown}
+                copy={stale() ? "runAndCopy" : "copy"}
+                canCopy={ranOnce() && !busy() && phase() !== "failed"}
+                onCopy={copySheet}
+                canDelete={!busy() && loaded()}
+                onDelete={() => void deleteShown()}
+              />
+            </div>
+            <div class="python-editor">
+              <Show when={loaded()}>
+                <PythonEditor
+                  document={shownDocument()}
+                  onChange={onEdit}
+                  onRun={() => void run()}
+                  errorLine={errorAt()?.line ?? null}
+                  errorWord={errorAt()?.word ?? null}
+                  completion={{ enabled: settings.completion(), keywords: settings.keywords() }}
+                  liveCheck={settings.liveCheck()}
+                  wrap={settings.wrap()}
+                  onAnnounce={(text) => announcer.say(text)}
+                  onPosition={(line, column) => setPosition({ line, column })}
+                  onFocusChange={setEditorFocused}
+                  ref={(handle) => (editor = handle)}
+                />
+              </Show>
+            </div>
+            <div class="kodefot">
+              <Show when={editorFocused()}>
+                <span class="python-leave-hint" aria-hidden="true">
+                  <span class="tast">{t("python.key.esc")}</span>
+                  {leaveHint()[1]}
+                  <span class="tast">{"Tab"}</span>
+                  {leaveHint()[2]}
+                </span>
+              </Show>
+              <p id="python-editor-hint" class="visually-hidden">
+                {t("python.editorHint")}
+              </p>
+              <span class="python-position">{t("python.position", position())}</span>
+            </div>
           </div>
-        </div>
-        <Show when={showSplit()}>
-          <PythonSplitter
-            value={settings.split()}
-            controls={codeSide}
-            full={full()}
-            onChange={settings.setSplit}
-            onToggleFull={() => setFull(!full())}
-          />
-        </Show>
-        <div class="kort python-result-card">
-          <div class="python-strip-wrap">
-            <PythonRunStrip
-              phase={shownPhase()}
-              status={status()}
-              hint={
-                phase() === "running" && elapsed() >= LONG_RUN_S ? t("python.phase.longRun") : null
-              }
-              canClear={!busy() && output.chunks().length > 0}
-              onClear={clearOutput}
+          <Show when={showSplit()}>
+            <PythonSplitter
+              value={settings.split()}
+              controls={codeSide}
+              full={full()}
+              onChange={settings.setSplit}
+              onToggleFull={() => setFull(!full())}
             />
-          </div>
-          <Show when={startFailed()}>
-            <RetryMessage text={t("python.startFailed")} retry={retryStart} />
           </Show>
-          <PythonConsole
-            chunks={output.chunks()}
-            waitingFor={waitingFor()}
-            stale={stale()}
-            empty={!ranOnce()}
-            onAnswer={answer}
-            onGoTo={goToLine}
-            onFix={fixName}
-            onDownload={(name, bytes) => void saveFile(name, bytes)}
-            onCopyFigure={copyFigure}
-            onSaveFigure={(n, png) => void saveFigure(n, png)}
-            onSendFigure={(n, data) => setSending({ n, data })}
-            ref={(el) => (consoleBox = el)}
-          />
-        </div>
-        <Show when={sending()}>
-          {(figure) => (
-            <PythonSendDialog
-              n={figure().n}
-              data={figure().data}
-              onClose={() => setSending(null)}
+          <div class="kort python-result-card">
+            <div class="python-strip-wrap">
+              <PythonRunStrip
+                phase={shownPhase()}
+                status={status()}
+                hint={
+                  phase() === "running" && elapsed() >= LONG_RUN_S
+                    ? t("python.phase.longRun")
+                    : null
+                }
+                canClear={!busy() && output.chunks().length > 0}
+                onClear={clearOutput}
+              />
+            </div>
+            <Show when={startFailed()}>
+              <RetryMessage text={t("python.startFailed")} retry={retryStart} />
+            </Show>
+            <PythonConsole
+              chunks={output.chunks()}
+              waitingFor={waitingFor()}
+              stale={stale()}
+              empty={!ranOnce()}
+              onAnswer={answer}
+              onGoTo={goToLine}
+              onFix={fixName}
+              onDownload={(name, bytes) => void saveFile(name, bytes)}
+              onCopyFigure={copyFigure}
+              onSaveFigure={(n, png) => void saveFigure(n, png)}
+              onSendFigure={(n, data) => setSending({ n, data })}
+              ref={(el) => (consoleBox = el)}
             />
-          )}
-        </Show>
-        <div class="visually-hidden" aria-live="polite">
-          {announcer.politeText()}
-        </div>
-        <div class="visually-hidden" role="alert">
-          {announcer.alertText()}
+          </div>
+          <Show when={sending()}>
+            {(figure) => (
+              <PythonSendDialog
+                n={figure().n}
+                data={figure().data}
+                onClose={() => setSending(null)}
+              />
+            )}
+          </Show>
+          <div class="visually-hidden" aria-live="polite">
+            {announcer.politeText()}
+          </div>
+          <div class="visually-hidden" role="alert">
+            {announcer.alertText()}
+          </div>
         </div>
       </div>
       <Show when={confirming()}>

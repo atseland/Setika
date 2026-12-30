@@ -95,6 +95,38 @@ test("feil leses som varsel, og Gå til linje flytter markøren dit", async () =
   assert.ok(await app.page.locator(".cm-content").evaluate((el) => el === document.activeElement));
 });
 
+test("feil i en fil programmet selv har skrevet, har ingen «Gå til linje» eller rettknapp", async () => {
+  await runCode(
+    'with open("hjelp.py", "w") as f:\n    f.write("radius = 2\\nprint(raduis)\\n")\nimport hjelp',
+  );
+  assert.equal(await phase(), "error");
+  const card = app.page.locator(".python-error");
+  assert.match(await card.innerText(), /Mente du radius\?/);
+  assert.equal(await card.getByRole("button").count(), 0);
+});
+
+test("smalt vindu: kortene stables og er aldri bredere enn panelet", async () => {
+  try {
+    await app.page.setViewportSize({ width: 820, height: 900 });
+    await runCode(
+      'import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.show()\nprint("lang" * 400)',
+    );
+    const boxes = await app.page.evaluate(() =>
+      [".python-panel", ".python-code-card", ".python-result-card", ".python-run"].map((s) => {
+        const { left, right, top } = document.querySelector(s).getBoundingClientRect();
+        return { left, right, top };
+      }),
+    );
+    const [whole, code, result, run] = boxes;
+    for (const box of [code, result, run]) {
+      assert.ok(box.left >= whole.left - 1 && box.right <= whole.right + 1, JSON.stringify(boxes));
+    }
+    assert.ok(result.top > code.top, "resultatet står under koden");
+  } finally {
+    await app.page.setViewportSize({ width: 1440, height: 900 });
+  }
+});
+
 test("vanlige feil får norsk forklaring; ukjente bare Pythons melding", async () => {
   await runCode(
     'alder = input("Alder? ") if False else "15"\nprint("Om ett år: " + int(alder) + 1)',

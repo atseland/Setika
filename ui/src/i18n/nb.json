@@ -1227,7 +1227,6 @@
   "python.turtle.dots": "{n} prikker",
   "python.turtle.texts": "Tekst: {texts}",
   "python.turtle.skip": "Vis ferdig",
-  "python.err.gotoIn": "Gå til linje {line} i {file}",
   "python.err.lineIn": "Linje {line} i {file}:",
   "python.say.errorIn": "Feil på linje {line} i {file}. {title}",
   "python.files.created": "Programmet lagde {name}.",

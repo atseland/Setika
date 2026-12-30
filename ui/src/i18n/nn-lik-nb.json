@@ -397,7 +397,6 @@
     "python.err.attribute.hint": "Sjekk stavemåten.",
     "python.err.generic": "Feil på linje {line}",
     "python.err.goto": "Gå til linje {line}",
-    "python.err.gotoIn": "Gå til linje {line} i {file}",
     "python.err.index.hint": "Den første plassen er 0, og den siste er len(liste) - 1.",
     "python.err.line": "Linje {line}:",
     "python.err.lineIn": "Linje {line} i {file}:",

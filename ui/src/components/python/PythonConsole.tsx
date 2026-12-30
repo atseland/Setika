@@ -25,9 +25,9 @@ export default function PythonConsole(props: {
   /** Ingenting er kjørt ennå. */
   empty: boolean;
   onAnswer: (line: string) => void;
-  onGoTo: (line: number, file?: string) => void;
+  onGoTo: (line: number) => void;
   /** Bytt et feilstavet navn på feillinjen med forslaget. */
-  onFix: (line: number, wrong: string, right: string, file?: string) => void;
+  onFix: (line: number, wrong: string, right: string) => void;
   onDownload: (name: string, bytes: Uint8Array) => void;
   /** Kopier figuren som bilde; gir false hvis utklippstavla ikke var tilgjengelig. */
   onCopyFigure: (n: number, png: ImageSource) => Promise<boolean>;

@@ -9,17 +9,21 @@ import { Glyph } from "../common/Icon";
 
 export default function PythonErrorCard(props: {
   error: PyError;
-  onGoTo: (line: number, file?: string) => void;
+  onGoTo: (line: number) => void;
   /** Bytt det feilstavede navnet med forslaget fra Python på feillinjen. */
-  onFix: (line: number, wrong: string, right: string, file?: string) => void;
+  onFix: (line: number, wrong: string, right: string) => void;
 }) {
   const explanation = () => explain(props.error);
   const title = () => errorTitle(props.error);
   /** «Mente du <radius>?»: teksten før og etter navnet, så navnet kan settes i fet. */
   const mean = () => t("python.err.didYouMean", { name: "\u0001" }).split("\u0001");
+  /** Linjen i programmet i editoren. Feil i en annen fil (en modul programmet selv har skrevet) har
+   * ingen: fila finnes ikke i appen, så det er ikke noe å gå til eller rette der. */
+  const ownLine = () => (props.error.file ? null : props.error.line);
   const fix = () => {
     const found = explanation();
-    const { line, name } = props.error;
+    const { name } = props.error;
+    const line = ownLine();
     return found?.suggestion && name && line
       ? { line, wrong: name, right: found.suggestion }
       : null;
@@ -50,29 +54,23 @@ export default function PythonErrorCard(props: {
           </p>
         )}
       </Show>
-      <Show when={fix() || props.error.line}>
+      <Show when={fix() || ownLine()}>
         <div class="knapperad python-error-actions">
           <Show when={fix()}>
             {(f) => (
               <button
                 type="button"
                 class="tekstknapp kant"
-                onClick={() => props.onFix(f().line, f().wrong, f().right, props.error.file ?? "")}
+                onClick={() => props.onFix(f().line, f().wrong, f().right)}
               >
                 {t("python.err.switchTo")} <span class="mono">{f().right}</span>
               </button>
             )}
           </Show>
-          <Show when={props.error.line}>
+          <Show when={ownLine()}>
             {(line) => (
-              <button
-                type="button"
-                class="tekstknapp kant"
-                onClick={() => props.onGoTo(line(), props.error.file ?? "")}
-              >
-                {props.error.file
-                  ? t("python.err.gotoIn", { line: line(), file: props.error.file })
-                  : t("python.err.goto", { line: line() })}
+              <button type="button" class="tekstknapp kant" onClick={() => props.onGoTo(line())}>
+                {t("python.err.goto", { line: line() })}
               </button>
             )}
           </Show>

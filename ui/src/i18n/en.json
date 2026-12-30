@@ -1227,7 +1227,6 @@
   "python.turtle.dots": "{n} dots",
   "python.turtle.texts": "Text: {texts}",
   "python.turtle.skip": "Show finished",
-  "python.err.gotoIn": "Go to line {line} in {file}",
   "python.err.lineIn": "Line {line} in {file}:",
   "python.say.errorIn": "Error on line {line} in {file}. {title}",
   "python.files.created": "The program created {name}.",
