@@ -448,17 +448,17 @@ describe("Layout og navigasjon", () => {
     await t.language("nb");
     await size(800, 600);
     // Klikkene treffer der de siktes etter at veiledningen har fått sin plass.
-    await t.click(0, 2);
-    await t.click(-2, -1);
+    await t.click(0, 1);
+    await t.click(-1, -1);
     const corners = await t.until(async () => {
       const points = (await t.objects()).filter((o) => o.kind === "point");
       return points.length === 3 && points;
     }, "mangekanten");
     const found = corners.map(coordinates);
     for (const [i, [x, y]] of [
-      [-2, -1],
-      [2, -1],
-      [0, 2],
+      [-1, -1],
+      [1, -1],
+      [0, 1],
     ].entries()) {
       near(found[i][0], x, 0.05);
       near(found[i][1], y, 0.05);
