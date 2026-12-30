@@ -7,6 +7,7 @@ import { loadView } from "../../state/prefs";
 import { fail, followTasks } from "../../state";
 import { forgetLaunchedFile } from "../../backend/transport";
 import Dialog from "../common/Dialog";
+import ConfirmDiscard from "./ConfirmDiscard";
 
 /**
  * Tilbyr sikkerhetskopiene fra økter som ikke ble avsluttet, én om gangen (E26 (1)). Er det åpne
@@ -17,6 +18,8 @@ export default function RecoveryDialog() {
   const [name, setName] = createSignal<string>();
   /** Det åpne arbeidet er ulagret: «Gjenopprett» lagrer det først. */
   const [saveFirst, setSaveFirst] = createSignal(false);
+  /** Forkastingen kan ikke angres, så den må bekreftes, som i webappen (`TabRecoveryDialog`). */
+  const [discarding, setDiscarding] = createSignal(false);
 
   onSettled(() => {
     // En fil systemet ba appen åpne, venter til spørsmålet er besvart: å åpne den fjerner kopien.
@@ -35,6 +38,7 @@ export default function RecoveryDialog() {
   async function answer(accept: boolean) {
     const offered = name();
     setName(undefined);
+    setDiscarding(false);
     try {
       // Avbryter eleven lagringen, står spørsmålet igjen.
       if (accept && saveFirst() && !(await save())) return void setName(offered);
@@ -73,17 +77,21 @@ export default function RecoveryDialog() {
             <p>{t("recovery.saveFirst")}</p>
           </Show>
           <div class="actions">
-            <button type="button" class="leading" onClick={() => void answer(false)}>
-              {t("recovery.discard")}
-            </button>
-            <button
-              type="button"
-              class="tekstknapp primar"
-              autofocus
-              onClick={() => void answer(true)}
+            <ConfirmDiscard
+              label={t("recovery.discard")}
+              asking={discarding()}
+              onAsk={setDiscarding}
+              onDiscard={() => void answer(false)}
             >
-              {saveFirst() ? t("recovery.saveAndRestore") : t("recovery.restore")}
-            </button>
+              <button
+                type="button"
+                class="tekstknapp primar"
+                autofocus
+                onClick={() => void answer(true)}
+              >
+                {saveFirst() ? t("recovery.saveAndRestore") : t("recovery.restore")}
+              </button>
+            </ConfirmDiscard>
           </div>
         </Dialog>
       )}

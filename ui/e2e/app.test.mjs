@@ -355,9 +355,23 @@ describe("Setika i nettleseren", () => {
     await t.reload();
     const ask = t.page.getByRole("dialog", { name: "Gjenopprette arbeid?" });
     await ask.waitFor();
+    // Forkastingen må bekreftes: «Forkast …» sletter ingenting, og «Behold» går tilbake.
+    const start = ask.getByRole("button", { name: "Forkast …", exact: true });
+    const copies = () => readdirSync(data).filter((n) => n.startsWith("autosave-")).length;
+    const before = copies();
+    await start.press("Enter");
+    const keep = ask.getByRole("button", { name: "Behold", exact: true });
+    await t.until(() => keep.evaluate((el) => el === document.activeElement), "fokus på «Behold»");
+    assert.equal(await ask.getByRole("button", { name: "Gjenopprett" }).count(), 0);
+    assert.equal(copies(), before);
+    await keep.press("Enter");
+    await t.until(() => start.evaluate((el) => el === document.activeElement), "fokus tilbake");
+    await start.click();
     await ask.getByRole("button", { name: "Forkast", exact: true }).click();
     await t.idle();
-    await ask.waitFor();
+    // Neste kopi spørres det om fra begynnelsen.
+    await start.waitFor();
+    await start.click();
     await ask.getByRole("button", { name: "Forkast", exact: true }).click();
     await ask.waitFor({ state: "detached" });
     await t.idle();
