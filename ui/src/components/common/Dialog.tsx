@@ -22,6 +22,8 @@ export default function Dialog(props: {
   size?: "ramme";
   /** Ekstra klasse på dialogen, f.eks. for en fast bredde. */
   class?: string;
+  /** Legg dialogen et annet sted enn midt i vinduet; svaret rydder opp når den lukkes. */
+  place?: (dialog: HTMLDialogElement) => () => void;
   children: JSX.Element;
 }) {
   let dialog!: HTMLDialogElement;
@@ -30,6 +32,7 @@ export default function Dialog(props: {
   let closer: HTMLButtonElement | undefined;
   const titleId = createUniqueId();
   onSettled(() => {
+    const unplace = props.place?.(dialog);
     dialog.showModal();
     // Lukkeknappen står først, men fokus skal til dialogens første felt eller knapp, som før.
     // Er det første en lenke, blir fokus på lukkeknappen: Enter skal ikke åpne nettleseren (E129).
@@ -42,6 +45,7 @@ export default function Dialog(props: {
     }
     return () => {
       leaving = true;
+      unplace?.();
       dialog.close();
       // Fokus tilbake dit det var; er elementet borte, til inntastingen.
       if (before instanceof HTMLElement && before.isConnected && before !== document.body) {

@@ -197,6 +197,36 @@
   font-size: 18px;
 }
 
+/* Over CAS-panelet, uten slør når grafikken vises (settings/overCas.ts måler plassen). Uten sløret
+   skiller kanten dialogen fra flaten under. */
+dialog.dialog.dialog-egenskaper[data-uten-slor] {
+  border: 1px solid var(--linje);
+}
+
+dialog.dialog.dialog-egenskaper[data-uten-slor]::backdrop {
+  background: transparent;
+}
+
+dialog.dialog.dialog-egenskaper[data-over-cas] {
+  inset: var(--over-top) auto auto var(--over-left);
+  width: var(--over-bredde);
+  max-height: var(--over-hoyde);
+  margin: 0;
+  container: egenskaper / inline-size;
+}
+
+/* Smalt CAS-panel (3D): fanene får bredde etter teksten, og innholdet mindre innrykk. */
+@container egenskaper (max-width: 460px) {
+  .egenskaper .dialog-tabs.segment [role="tab"] {
+    flex: 1 1 auto;
+  }
+
+  .egenskaper-innhold,
+  .egenskaper-fot {
+    padding-inline: 8px;
+  }
+}
+
 /* Lav flate (tokens.css): Egenskaper er en dialog, og rulleområdet får mer av høyden når luften og
    målene krymper. Klikkmålene følger `mal-min` (36 px som minst). */
 @media (max-height: 680px) {
