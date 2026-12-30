@@ -169,6 +169,23 @@ describe("Layout og navigasjon", () => {
       assert.ok(gap >= -1 && gap <= 12, `${gap} px mellom siste rad og feltet`);
     };
 
+    it("har hele bredden til besvarelsen på telefon, også figuren", async () => {
+      await size(390, 664);
+      await t.typeAll("f(x) := x^2 - 2");
+      await t.page.getByRole("button", { name: "Besvarelse", exact: true }).click();
+      const paper = t.page.locator(".answer-paper");
+      await paper.locator(".d-figure svg").waitFor();
+      const found = await paper.evaluate((e) => ({
+        width: e.clientWidth,
+        over: e.scrollWidth - e.clientWidth,
+        under: e.getBoundingClientRect().top,
+        side: document.querySelector(".delivery-side").getBoundingClientRect().bottom,
+      }));
+      assert.ok(found.width >= 340 && found.over <= 0, JSON.stringify(found));
+      assert.ok(found.under >= found.side, "arket står under valgene");
+      await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
+    });
+
     it("har grafikken øverst og feltet nederst på telefon, og tastaturet under feltet", async () => {
       await size(390, 844);
       await t.casType("1/2 + 1/3");

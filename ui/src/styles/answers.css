@@ -47,6 +47,33 @@
   --fokus: #006b63;
 }
 
+/* Telefon (D405): valgene og arket står under hverandre og ruller sammen. Ved siden av valgene
+   fikk arket bare en stripe. */
+@media (max-width: 639px) {
+  .answer-sheet {
+    flex-direction: column;
+    overflow: hidden auto;
+  }
+
+  .answer-sheet > .delivery-side,
+  .answer-scroll {
+    flex: none;
+    width: auto;
+    overflow: visible;
+  }
+
+  .answer-paper {
+    max-width: calc(100% - 16px);
+    margin: 8px auto;
+    padding: 24px 16px;
+  }
+
+  /* Figuren har fast bredde (`FIGURE_W`) og krympes til arket. */
+  .answer-paper :is(.d-aside, .d-figure) {
+    max-width: 100%;
+  }
+}
+
 .answer-paper .hint {
   color: #4a5160;
   font-size: 10pt;
