@@ -210,6 +210,7 @@ dialog.dialog.dialog-egenskaper[data-uten-slor]::backdrop {
 dialog.dialog.dialog-egenskaper[data-over-cas] {
   inset: var(--over-top) auto auto var(--over-left);
   width: var(--over-bredde);
+  max-width: none;
   max-height: var(--over-hoyde);
   margin: 0;
   container: egenskaper / inline-size;
