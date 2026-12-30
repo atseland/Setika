@@ -2,7 +2,7 @@
 //! definisjonsmengden, lest slik uttrykket er skrevet, før forenklingen kan fjerne den.
 //! `sqrt(-4)^2` er ikke -4, og `1/(1/0)` er ikke 0.
 
-use setika_expr::{BinaryOp, EmptyEnv, Expr, UnaryOp, eval_f64};
+use setika_expr::{BinaryOp, Constant, EmptyEnv, Expr, UnaryOp, eval_f64};
 
 use crate::constraint;
 
@@ -21,17 +21,56 @@ pub fn undefined_here(expr: &Expr) -> Option<Expr> {
         Expr::Binary { op: BinaryOp::Pow | BinaryOp::Div, .. } => true,
         _ => false,
     };
-    if !applies || !expr.free_symbols().is_empty() {
+    if !applies {
         return None;
     }
-    // `sqrt({-1, 2})` regnes ledd for ledd.
+    // `sqrt({-1, t})` regnes ledd for ledd, så `t` hindrer ikke kontrollen av `-1`.
     if expr.children().into_iter().any(contains_list) {
         return match spread(expr) {
             Expr::List(items) => items.iter().find_map(undefined_part),
             _ => None,
         };
     }
+    if !expr.free_symbols().is_empty() {
+        return None;
+    }
     (constraint::breaks_own_condition(expr) || no_number(expr)).then(|| expr.clone())
+}
+
+/// Gjelder et brudd på kravene i `expr` med `values` satt inn? Et uttrykk med `i` regnes med
+/// komplekse tall, og der har `sqrt(-4)` en verdi, men `5/0` har ingen.
+pub(crate) fn applies(expr: &Expr, values: &[(String, Expr)]) -> bool {
+    fn has_i(e: &Expr) -> bool {
+        matches!(e, Expr::Constant(Constant::I)) || e.children().into_iter().any(has_i)
+    }
+    fn put_in(e: &Expr, values: &[(String, Expr)]) -> Expr {
+        match e {
+            Expr::Symbol(s) => {
+                values.iter().find(|(name, _)| name == s).map_or(e, |(_, value)| value).clone()
+            }
+            _ => e.map_children(|c| put_in(c, values)),
+        }
+    }
+    let complex = has_i(expr) || values.iter().any(|(_, v)| has_i(v));
+    !complex || undefined_in_complex(&put_in(expr, values))
+}
+
+/// Er en del av `expr` udefinert også med komplekse tall: `5/0`, `ln(0)` og `0^(-1)`, men ikke
+/// `sqrt(-4)`?
+fn undefined_in_complex(expr: &Expr) -> bool {
+    let zero = |e: &Expr| {
+        crate::simplify(e)
+            .is_ok_and(|e| matches!(&e, Expr::Number(_)) && eval_f64(&e, &EmptyEnv) == Ok(0.0))
+    };
+    let at_zero = match expr {
+        Expr::Binary { op: BinaryOp::Div, .. } => true,
+        Expr::Binary { op: BinaryOp::Pow, .. } | Expr::Call { .. } => {
+            expr.children().into_iter().any(zero)
+        }
+        _ => false,
+    };
+    at_zero && constraint::breaks_own_condition(expr)
+        || computed_parts(expr).into_iter().any(undefined_in_complex)
 }
 
 /// Delene av `expr` som regnes ut. I `Hvis` bare vilkårene som avgjøres og grenen som velges; er
@@ -140,16 +179,16 @@ fn spread(expr: &Expr) -> Expr {
         return expr.clone();
     }
     let put = expr.map_children(spread);
-    let lengths: Vec<usize> = put
+    let lists: Vec<&[Expr]> = put
         .children()
         .into_iter()
         .filter_map(|c| match c {
-            Expr::List(items) if !items.iter().any(contains_list) => Some(items.len()),
+            Expr::List(items) => Some(items.as_slice()),
             _ => None,
         })
         .collect();
-    let Some(&length) = lengths.first() else { return put };
-    if lengths.iter().any(|l| *l != length) {
+    let Some(length) = lists.first().map(|l| l.len()) else { return put };
+    if lists.iter().any(|l| l.len() != length || l.iter().any(contains_list)) {
         return put;
     }
     let item = |i: usize| {
@@ -179,6 +218,7 @@ mod tests {
             ("{1, sqrt(2 - 3)^2}", "sqrt(2 - 3)"),
             ("sqrt({4, -1})^2", "sqrt(-1)"),
             ("1/({1, 2} - 2)", "1/(2 - 2)"),
+            ("sqrt({-4, t})^2 + t", "sqrt(-4)"),
         ] {
             assert_eq!(part(text).as_deref(), Some(want), "{text}");
         }
@@ -196,6 +236,8 @@ mod tests {
             "sqrt(x)^2 + x/x",
             "{{0, 1}, {1, 0}}^(-1)",
             "gcd(10^18, 6)",
+            "{1, 2, 3}/{{1, 2}, {3, 4}}",
+            "{1, 2, 3}/{1, 2}",
         ] {
             assert_eq!(part(text), None, "{text}");
         }

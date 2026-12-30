@@ -738,6 +738,7 @@ fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
         && !crate::has_conditions(first)
         && let at = crate::constraint::undefined_where(first, &pairs, false)
         && let Some(error) = crate::constraint::undefined_message(&at)
+        && crate::undefined::applies(first, &pairs)
     {
         return Err(CasError::InvalidInput(error));
     }

@@ -84,6 +84,18 @@ fn several_variables_lists_and_pieces_are_checked_too() {
         (&["f(x) := Hvis(x < 5, x/x, 7), x < 9", "f(0)"], "ERR x = 0"),
         (&["f(x) := Hvis(x >= 0, x^2/x, 1)", "Løs(f(x) = 0)"], "{}"),
         (&["f(x) := Hvis(x < 5, sqrt(x)^2, 7)", "Løs(f(x) = x)"], "{0 <= x < 5, x = 7}"),
+        // En ukjent ved siden av hindrer ikke kontrollen av tallet.
+        (&["f(x, y) := sqrt(x)^2 + y", "f(-4, t)"], "ERR x = −4"),
+        (&["f(x, y) := sqrt(x)^2 + y", "f(4, t)"], "t + 4"),
+        (&["f(x) := sqrt(x)^2", "f({-4, t})"], "ERR x = −4"),
+        (&["sqrt({-4, t})^2"], "ERR sqrt(−4)"),
+        (&["{1, 2, 3}/{{1, 2}, {3, 4}}"], "ERR cas.listLength"),
+        // Et brudd som stopper utregningen, gjelder bare i grenen som velges.
+        (&["Hvis(1 > 0, 7, Bytt(y = x/x; x, 0))"], "7"),
+        (&["Hvis(1 < 0, 7, Bytt(y = x/x; x, 0))"], "ERR x = 0"),
+        (&["Hvis(t > 0, 7, Bytt(x/x; x, 0))"], "ERR x = 0"),
+        (&["f(x) := ln(x)", "Hvis(1 > 0, 7, f'(-1))"], "7"),
+        (&["f(x) := ln(x)", "Hvis(1 < 0, 7, f'(-1))"], "ERR x = −1"),
     ]);
 }
 
@@ -98,6 +110,11 @@ fn series_substitution_and_graph_points_are_checked_too() {
         (&["Bytt({x^2/x, x + 1}; x, 0)"], "ERR x = 0"),
         (&["Bytt(y < sqrt(x)^2; x, -4)"], "ERR x = −4"),
         (&["Bytt(y = a*sqrt(x)^2; x, 4)"], "y = 4*a"),
+        // Med `i` i uttrykket har `sqrt(-4)` en verdi, men ikke `x/x` i 0.
+        (&["Bytt(y = sqrt(x)^2 + i; x, -4)"], "y = i - 4"),
+        (&["Bytt(sqrt(x)^2 + i; x, -4)"], "i - 4"),
+        (&["Bytt(y = x/x + i; x, 0)"], "ERR x = 0"),
+        (&["Bytt(sqrt(x)^2/(x + 4) + i; x, -4)"], "ERR x = −4"),
         (&["maks(1/(1/0), 9)"], "ERR 1/0"),
         (&["f(x) := 1/(1/x)", "Skjæring(f, x = 0)"], "ERR row.noCrossing"),
         (&["f(x) := 1/ln(x)", "Skjæring(f, x = 0)"], "ERR row.noCrossing"),

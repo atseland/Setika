@@ -59,15 +59,21 @@ pub(super) fn check_here(expr: &Expr) {
 }
 
 /// Kontrollerer formelen `body` med tallene `values` satt inn. En liste er ett tall om gangen.
-/// Med flere variabler sier feilen hvilken som er utenfor, eller alle når de må leses sammen.
+/// Med flere variabler sier feilen hvilken som er utenfor, eller alle når de må leses sammen. En
+/// ukjent (`f(-4, t)`) hindrer ikke kontrollen av tallene.
 pub(super) fn check_at(body: &Expr, values: &[(String, Expr)]) {
-    if !looking() || !values.iter().all(|(_, v)| v.free_symbols().is_empty()) {
+    if !looking() {
         return;
     }
     let check = |values: &[(String, Expr)]| {
+        let numbers: Vec<(String, Expr)> =
+            values.iter().filter(|(_, v)| v.free_symbols().is_empty()).cloned().collect();
+        if numbers.is_empty() {
+            return None;
+        }
         cas::undefined_part(&substitute(body, values))?;
-        let one = cas::undefined_where(body, values, false);
-        cas::undefined_message(if one.is_empty() { values } else { &one })
+        let one = cas::undefined_where(body, &numbers, false);
+        cas::undefined_message(if one.is_empty() { &numbers } else { &one })
     };
     found(match values {
         [(param, Expr::List(items))] => {
@@ -75,6 +81,11 @@ pub(super) fn check_at(body: &Expr, values: &[(String, Expr)]) {
         }
         _ => check(values),
     });
+}
+
+/// Er feilen at et tall ligger utenfor en definisjonsmengde?
+pub(super) fn is_outside(message: &Message) -> bool {
+    matches!(message.code.as_ref(), "cas.undefinedAt" | "cas.outsideDomain" | "cas.undefined")
 }
 
 /// Feilen for et tall uten reell verdi som ikke er satt inn for en variabel.

@@ -611,6 +611,8 @@ impl Evaluator<'_> {
         // I `Hvis` gjelder bruddene bare i det som regnes ut (se etter løkka).
         let choosing = name == "If" && watched::active();
         let mut broken = Vec::new();
+        // Et brudd som stoppet utregningen av en gren (`Bytt(x/x; x, 0)`), til grenen er valgt.
+        let mut stopped: Vec<(usize, Message)> = Vec::new();
         let mut walked = Vec::with_capacity(args.len());
         for arg in args {
             let known = self.restrictions.len();
@@ -623,7 +625,13 @@ impl Evaluator<'_> {
             let value = if choosing {
                 let (value, found) = watched::aside(|| self.walk(arg, bound, keep, depth));
                 broken.push(found);
-                value?
+                match value {
+                    Err(e) if watched::is_outside(&e) => {
+                        stopped.push((walked.len(), e));
+                        arg.clone()
+                    }
+                    other => other?,
+                }
             } else {
                 self.walk(arg, bound, keep, depth)?
             };
@@ -634,7 +642,16 @@ impl Evaluator<'_> {
             walked.push(value);
         }
         if choosing {
-            let first = cas::chosen_arguments(&walked).into_iter().find_map(|i| broken[i].take());
+            let chosen = cas::chosen_arguments(&walked);
+            // Er ingen gren valgt ennå, gjelder feilen: grenen kan bli den som regnes ut.
+            let tests = args.len() / 2;
+            let settled = chosen.last().is_some_and(|i| i % 2 == 1 || *i >= 2 * tests);
+            if let Some((_, error)) =
+                stopped.into_iter().find(|(i, _)| !settled || chosen.contains(i))
+            {
+                return Err(error);
+            }
+            let first = chosen.into_iter().find_map(|i| broken[i].take());
             watched::found(first);
         }
         // `max(f(x), x)` med `f` på et intervall: leddene sammenlignes uten mengden, så det er en
