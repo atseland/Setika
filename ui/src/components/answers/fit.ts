@@ -2,6 +2,8 @@
 // brytes inni et tall. Er en rad eller en celle for bred ved siden av figuren eller diagrammene,
 // står de under; det som ennå er for bredt, krympes.
 
+import { fitGroups } from "../../cas/mathBreak";
+
 const tooWide = (node: HTMLElement) => node.scrollWidth > node.clientWidth + 1;
 
 /** Radene og cellene i en `.d-work` som må ha plass i bredden. */
@@ -60,7 +62,10 @@ export function fitWork(work: HTMLElement) {
     row.style.marginBottom = "";
   }
   for (const table of work.querySelectorAll<HTMLElement>(".d-cells")) table.style.fontSize = "";
+  fitGroups(work);
   stackIfTooWide(work);
+  // Står figuren under, er linjene bredere.
+  if (work.classList.contains("d-stacked")) fitGroups(work);
   for (const row of rows) shrinkRow(row);
   shrinkCells(work);
 }

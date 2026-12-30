@@ -2,7 +2,7 @@ import katex from "katex";
 import { createEffect, createMemo } from "solid-js";
 import { useSpeech } from "../../shared/a11y";
 import { t, type Key } from "../../i18n";
-import { breakLatex } from "../../cas/mathBreak";
+import { breakGroups, breakLatex, endsWithComma, fitGroups } from "../../cas/mathBreak";
 import { markParts } from "../../cas/answerMarks";
 import { numberSets } from "../../cas/numberSets";
 import { joinAccents } from "../../cas/textAccents";
@@ -68,15 +68,13 @@ export default function Formula(props: {
   // skjules for hjelpemidler så formelen ikke leses to ganger. Uten etikett leses MathML-en direkte.
   const html = createMemo(() => {
     // Lettlest-modus skriver «eller» der motoren skriver ∨ (løsninger med flere svar).
-    const latex = appSettings()?.dyslexia
-      ? props.latex.replaceAll("\\lor", `\\text{ ${t("cas.or")} }`)
-      : props.latex;
+    const or = appSettings()?.dyslexia ? `\\text{ ${t("cas.or")} }` : undefined;
     // Flaten som er åpen ved slutten av forrige del av et linjebrudd.
     let open: string | undefined;
     const render = (source: string) => {
       const mathml = numberSets(
         joinAccents(
-          katex.renderToString(source, {
+          katex.renderToString(or ? source.replaceAll("\\lor", or) : source, {
             throwOnError: false,
             output: "mathml",
             macros: { ...MACROS },
@@ -88,16 +86,26 @@ export default function Formula(props: {
       open = after;
       return prefixSigns(marked);
     };
-    const parts = props.wrap ? breakLatex(latex) : [latex];
-    if (parts.length === 1) return render(latex);
-    // En del som begynner med et regnetegn er fortsatt et mellomrom-regnetegn, ikke et fortegn.
-    return parts
-      .map(
-        (part, i) =>
-          // Etter et komma begynner et nytt uttrykk, og der er minus et fortegn.
-          `<span class="math-part">${i === 0 || parts[i - 1].endsWith(",\\;") ? render(part) : render(part).replace(/<mo(?![a-z])/, '<mo form="infix"')}</span>`,
-      )
-      .join("<wbr>");
+    const parts = props.wrap ? breakLatex(props.latex) : [props.latex];
+    if (parts.length === 1) return render(props.latex);
+    const groups = breakGroups(parts);
+    let before: string | undefined;
+    const piece = (part: string) => {
+      const mathml = render(part);
+      // En del som begynner med et regnetegn er fortsatt et mellomrom-regnetegn, ikke et fortegn.
+      // Etter et komma, i et tillegg (`\quad (k ∈ ℤ)`) og etter «eller» skrevet med ord begynner et
+      // nytt uttrykk, og der er minus et fortegn.
+      const fresh =
+        before === undefined ||
+        endsWithComma(before) ||
+        /^\s*\\quad/.test(part) ||
+        (or && /^\s*\\lor/.test(part));
+      before = part;
+      return `<span class="math-part">${fresh ? mathml : mathml.replace(/<mo(?![a-z])/, '<mo form="infix"')}</span>`;
+    };
+    const lines = groups.map((group) => group.map(piece).join("<wbr>"));
+    if (lines.length === 1) return lines[0];
+    return lines.map((line) => `<span class="math-group">${line}</span>`).join("<wbr>");
   });
   // Etiketten kommer etter første tegning (fra minnet eller motoren). Den skjuler MathML-en uten
   // at formelen settes på nytt: det kostet KaTeX og en ny layout av hele CAS-lista per bytte.
@@ -112,6 +120,22 @@ export default function Formula(props: {
       }
     },
   );
+  // En gruppe som alene er bredere enn linja, brytes inni seg; målt på nytt når bredden endres.
+  createEffect(html, () => {
+    if (!box.querySelector(".math-group")) return;
+    let block = box.parentElement;
+    while (block && getComputedStyle(block).display === "inline") block = block.parentElement;
+    if (!block) return;
+    const host = block;
+    let width = -1;
+    const watch = new ResizeObserver(() => {
+      if (host.clientWidth === width) return;
+      width = host.clientWidth;
+      fitGroups(box);
+    });
+    watch.observe(host);
+    return () => watch.disconnect();
+  });
   return (
     <span
       ref={box}

@@ -312,6 +312,39 @@ describe("CAS-radene eier objektene sine", () => {
     await t.until(async () => (await focusRow()) === String(row), "fokus i raden");
   });
 
+  it("et svar med flere løsninger brytes mellom løsningene, ikke mellom navn og verdi", async () => {
+    const row = await t.casType("Løs((x^2 - 3) * (x^2 - 5) = 0)");
+    const splitter = t.page.getByRole("separator", { name: "Bredden på panelet" });
+    await splitter.focus();
+    await t.page.keyboard.press("Home");
+    /** Linjene hver løsning står på, målt i `=`-tegnet og delene rundt. */
+    const groups = () =>
+      t
+        .casLine(row)
+        .locator(".math-group")
+        .evaluateAll((all) =>
+          all.map((group) => {
+            const boxes = [...group.querySelectorAll(".math-part")].map((p) =>
+              p.getBoundingClientRect(),
+            );
+            return {
+              oneLine:
+                Math.max(...boxes.map((b) => b.top)) < Math.min(...boxes.map((b) => b.bottom)),
+              top: Math.round(Math.min(...boxes.map((b) => b.top))),
+            };
+          }),
+        );
+    await t.until(async () => new Set((await groups()).map((g) => g.top)).size > 1, "flere linjer");
+    const found = await groups();
+    assert.equal(found.length, 4);
+    assert.ok(
+      found.every((g) => g.oneLine),
+      JSON.stringify(found),
+    );
+    await splitter.focus();
+    await t.page.keyboard.press("Enter");
+  });
+
   it("langt trykk på øyet eller Slett åpner radmenyen uten å klikke knappen; et kort trykk virker", async () => {
     const row = await t.casType("f(x) := x^2");
     await t.until(async () => (await t.casRows())[row - 1]?.shown, "funksjonen vises");
