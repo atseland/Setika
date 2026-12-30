@@ -171,7 +171,7 @@ export default function App() {
     }
     if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
     const key = event.key.toLowerCase();
-    // Hjelp og hurtigtaster: F1 virker i feltene selv, og ⇧⌘? er Macs tast for den.
+    // Kommandohjelp: F1 virker i feltene selv, og ⇧⌘? er Macs tast for den.
     if (event.metaKey && event.key === "?") {
       event.preventDefault();
       void openHelp();
