@@ -135,6 +135,9 @@
 
 /* Knappene i hjørnet av grafikken: ett kort med en strek mellom innstillingene og zoom. */
 .corner.bottom-right {
+  /* Kolonnen i et smalt og lavt panel (telefon på tvers) kan være høyere enn panelet. */
+  max-height: calc(100% - 20px);
+  overflow-y: auto;
   gap: 2px;
   padding: 4px;
   border-color: var(--linje);

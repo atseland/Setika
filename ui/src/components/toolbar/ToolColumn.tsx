@@ -48,7 +48,7 @@ export default function ToolColumn() {
   // (D344). Bredden linja trenger, avhenger av språket, arbeidsområdet og halen («Grader»), så
   // faste grenser holder ikke. Under 1024 px vindusbredde står kompakt form uansett (D344), også
   // når full form ville fått plass. Linja brytes aldri; får heller ikke kompakt form plass,
-  // klippes den.
+  // rulles den sidelengs (D405).
   const COMPACT_BELOW = 1024;
   const overflows = () => bar.scrollWidth > bar.clientWidth + 1;
   function choose() {

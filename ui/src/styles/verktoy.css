@@ -292,6 +292,9 @@
   flex-wrap: nowrap;
   padding: 4px 8px;
   gap: 2px;
+  /* På telefon får ikke alle gruppene plass: linja rulles sidelengs (D405). */
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .felles .verktoyknapp .ik { width: 26px; height: 26px; }
 .felles .verktoyknapp { font-size: 15px; }
