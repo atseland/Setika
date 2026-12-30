@@ -429,6 +429,7 @@
   "probability.sections": "Sections of the probability panel",
   "probability.section.distributions": "Distributions",
   "probability.section.tests": "Hypothesis test",
+  "probability.testsEmpty": "Fill in the fields on the left. The distribution and the result are shown here.",
   "probability.distribution": "Distribution",
   "probability.group.discrete": "Discrete",
   "probability.group.continuous": "Continuous",

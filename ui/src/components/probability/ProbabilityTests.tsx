@@ -131,7 +131,13 @@ export default function ProbabilityTests() {
   );
 
   const result = () => reply()?.result ?? undefined;
-  const error = () => reply()?.error ?? undefined;
+  /** Ingen felt for testen er fylt ut: da er det ikke noe å si fra om ennå (α er fylt ut fra før). */
+  const untouched = () =>
+    FIELDS[test().kind].every(({ key }) => (test().fields[key] ?? "").trim() === "");
+  const error = () => {
+    const found = reply()?.error ?? undefined;
+    return found && untouched() && found.field !== "alpha" ? undefined : found;
+  };
 
   const save = (patch: Partial<TestSettings>) => {
     setDraft(undefined);
@@ -386,7 +392,15 @@ export default function ProbabilityTests() {
         class={["probability-display", { stale: !result() && reply() !== undefined }]}
         aria-labelledby={titleId}
       >
-        <Show when={result()} fallback={<h2 id={titleId}>{t("probability.section.tests")}</h2>}>
+        <Show
+          when={result()}
+          fallback={
+            <>
+              <h2 id={titleId}>{t("probability.section.tests")}</h2>
+              <p class="hjelp dempet">{t("probability.testsEmpty")}</p>
+            </>
+          }
+        >
           {(r) => (
             <>
               <div class="probability-top">

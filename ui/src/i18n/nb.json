@@ -429,6 +429,7 @@
   "probability.sections": "Deler av sannsynlighetspanelet",
   "probability.section.distributions": "Fordelinger",
   "probability.section.tests": "Hypotesetest",
+  "probability.testsEmpty": "Fyll ut feltene til venstre. Fordelingen og resultatet vises her.",
   "probability.distribution": "Fordeling",
   "probability.group.discrete": "Diskret",
   "probability.group.continuous": "Kontinuerlig",

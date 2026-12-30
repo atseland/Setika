@@ -429,6 +429,7 @@
   "probability.sections": "Delar av sannsynspanelet",
   "probability.section.distributions": "Fordelingar",
   "probability.section.tests": "Hypotesetest",
+  "probability.testsEmpty": "Fyll ut felta til venstre. Fordelinga og resultatet blir viste her.",
   "probability.distribution": "Fordeling",
   "probability.group.discrete": "Diskret",
   "probability.group.continuous": "Kontinuerleg",
