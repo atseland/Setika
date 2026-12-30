@@ -30,6 +30,7 @@ import SettingsTabs from "./SettingsTabs";
 import { serial } from "../../backend/queue";
 import { conicApi } from "../../backend/conicApi";
 import { onPendingEdits } from "../../state/documentScope";
+import { undefinedNames } from "../../toolbox/sliders";
 
 /** Hvor en glider som slås på, legges: øverst til venstre i det synlige utsnittet. */
 function sliderPlace(taken: number): [number, number] {
@@ -85,7 +86,13 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
           // Utkastet beholdes og sendes på nytt ved neste forsøk.
           for (const key of sent) changed.add(key);
           if (sendRange) rangeChanged = true;
-          setProblem(errorText(result));
+          // En definisjon med en ny bokstav er ikke feil, den mangler bare en verdi (D403).
+          const names = undefinedNames(result);
+          setProblem(
+            names.length > 0
+              ? t("props.needsValue", { names: names.join(", ") })
+              : errorText(result),
+          );
           return false;
         }
         setProblem(undefined);

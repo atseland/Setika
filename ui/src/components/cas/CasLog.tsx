@@ -19,10 +19,18 @@ export default function CasLog(props: { ctx: CasCtx }) {
     if (untrack(stacked) && atEnd) list.scrollTop = list.scrollHeight;
   };
   onSettled(() => {
+    let width = 0;
+    let height = 0;
     const scrolled = () => {
+      // Har lista fått ny størrelse, er posisjonen ikke elevens valg; observatøren under retter den.
+      if (list.clientWidth !== width || list.clientHeight !== height) return;
       atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 12;
     };
-    const watch = new ResizeObserver(toEnd);
+    const watch = new ResizeObserver(() => {
+      width = list.clientWidth;
+      height = list.clientHeight;
+      toEnd();
+    });
     watch.observe(list);
     list.addEventListener("scroll", scrolled);
     return () => {

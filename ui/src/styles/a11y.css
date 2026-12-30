@@ -181,14 +181,6 @@ label:has(> input[type="radio"]) {
     min-height: 100dvh;
   }
 
-  .key-row {
-    flex-wrap: wrap;
-  }
-
-  .key {
-    min-width: 32px;
-  }
-
   dialog {
     max-height: calc(100vh - 16px);
     overflow: auto;

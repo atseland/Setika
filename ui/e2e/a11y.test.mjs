@@ -1418,11 +1418,16 @@ function visualTests() {
         );
         assert.ok(over <= 1, `${name}: ${over} px vannrett rulling`);
         const panels = t.page.locator(".workspace > .panel");
+        // To paneler deler høyden eller bredden (D405): grafikken har minst 160 px og panelet med
+        // feltet minst 240. Alene har panelet minst 300.
+        const shared = (await panels.count()) > 1;
         for (let i = 0; i < (await panels.count()); i++) {
           await panels.nth(i).scrollIntoViewIfNeeded();
           const box = await panels.nth(i).boundingBox();
+          const graphics = await panels.nth(i).evaluate((e) => /panel-graphics/.test(e.className));
+          const least = shared ? (graphics ? 160 : 240) : 300;
           assert.ok(
-            box.height >= 300 && box.x >= -1 && box.x + box.width <= width + 1,
+            box.height >= least && box.x >= -1 && box.x + box.width <= width + 1,
             `${name}: panel ${i}`,
           );
         }

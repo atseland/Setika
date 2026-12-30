@@ -447,9 +447,21 @@ header {
   .workspace.stablet:has(> .panel > .keyboard) > :is(.panel-graphics, .panel-graphics3d) {
     display: none;
   }
+
+  /* Plass til feltet og hele tastaturet (294 px) når panelet er alene igjen. */
+  .workspace.stablet > .panel:has(> .keyboard) {
+    min-height: 320px;
+  }
 }
 
-/* Smale, lave vinduer (telefon på tvers) står side om side. Grafikken får nesten halvparten, så
+/* Eksemplene i en tom logg viker for tastaturet, ellers dekker det feltet. */
+@media (max-height: 699px) {
+  .workspace.stablet > .panel:has(> .keyboard) .cas-empty {
+    display: none;
+  }
+}
+
+/* Liggende vinduer (telefon på tvers) står side om side. Grafikken får nesten halvparten, så
    knapperaden i den får plass. */
 @media (max-width: 899px) {
   .workspace:not(.stablet) {

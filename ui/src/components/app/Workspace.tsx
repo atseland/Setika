@@ -154,11 +154,12 @@ export default function Workspace() {
     },
     { defer: true },
   );
-  // På smal skjerm kan grafikken være skjult av tastaturet (shell.css). Et verktøy brukes i grafikken.
+  // På smal skjerm kan grafikken være skjult av tastaturet (shell.css). Et verktøy brukes i grafikken,
+  // og en grafoperasjon (Skjæring) venter på et valg der.
   createEffect(
-    tool,
-    (now) => {
-      if (now !== "move" && untrack(stacked)) setKeyboardOpen(false);
+    () => [tool(), pendingOperation()] as const,
+    ([now, operation]) => {
+      if ((now !== "move" || operation) && untrack(stacked)) setKeyboardOpen(false);
     },
     { defer: true },
   );

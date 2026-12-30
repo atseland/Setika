@@ -214,6 +214,48 @@ describe("Layout og navigasjon", () => {
       assert.ok((await boxes()).graph, "grafikken er framme");
     });
 
+    it("lukker tastaturet når Skjæring venter på et valg i grafikken", async () => {
+      await size(390, 844);
+      await t.casType("f(x) := x^2 - 4");
+      await toggle();
+      await keyboard().waitFor();
+      await t.press(t.page.getByRole("button", { name: "Flere varianter for Graf", exact: true }));
+      await t.page.getByRole("menuitem", { name: "Skjæring", exact: true }).click();
+      await keyboard().waitFor({ state: "detached" });
+      await t.idle();
+      assert.ok((await boxes()).graph, "grafikken er framme");
+    });
+
+    it("har siste rad, hele feltet og hele tastaturet framme når vinduet krymper", async () => {
+      await size(390, 844);
+      await toggle();
+      const panel = () => t.page.locator(".panel-cas").boundingBox();
+      const whole = async (tab) => {
+        await keyboard().getByRole("tab", { name: tab, exact: true }).click();
+        await t.idle();
+        const { composer, keyboard: keys } = await boxes();
+        const { y, height } = await panel();
+        assert.ok(composer.top >= y && composer.bottom <= keys.top + 1, `${tab}: feltet er fritt`);
+        assert.ok(keys.bottom <= y + height + 1, `${tab}: tastaturet er helt innenfor panelet`);
+      };
+      // Tom logg: eksemplene viker for tastaturet.
+      for (const height of [664, 390]) {
+        await size(height === 390 ? 320 : 390, height);
+        for (const tab of ["ABC", "f(x)"]) await whole(tab);
+      }
+      await size(390, 844);
+      await rows();
+      for (const [width, height] of [
+        [390, 664],
+        [375, 553],
+        [320, 390],
+      ]) {
+        await size(width, height);
+        for (const tab of ["ABC", "f(x)"]) await whole(tab);
+        lastAtField(await boxes());
+      }
+    });
+
     it("lar lista stå når eleven har rullet opp", async () => {
       await size(390, 844);
       await rows();
@@ -237,6 +279,14 @@ describe("Layout og navigasjon", () => {
       assert.ok(graph.bottom <= log.top && composer.bottom <= keys.top + 1, "ingenting dekkes");
       assert.ok(Math.abs(keys.bottom - 1180) <= 1);
       lastAtField({ composer, ...rest });
+    });
+
+    it("står side om side i et liggende vindu", async () => {
+      await size(800, 600);
+      await t.casType("2 + 3");
+      const { graph, log } = await boxes();
+      assert.ok(log.right <= graph.left + 1, "radene står til venstre for grafikken");
+      assert.ok(graph.bottom - graph.top > 400, "grafikken får hele høyden");
     });
 
     it("står side om side med telefonen på tvers", async () => {
