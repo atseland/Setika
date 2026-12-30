@@ -62,6 +62,7 @@ mod simplify;
 mod solve;
 mod space_exact;
 mod taylor;
+mod undefined;
 mod upoly;
 mod vector;
 mod verify;
@@ -102,6 +103,7 @@ pub use graph::{
 pub use inequality::solution_intervals;
 pub use long_sum::{EXACT_TERMS, LongSum, longest_chain};
 pub use order::with_display_order;
+pub use undefined::{chosen_arguments, computed_parts, undefined_here, undefined_part};
 
 /// Har et kall siden forrige [`clear_approximation`] regnet noe numerisk fordi motoren ikke fant
 /// eksakt form (et integral uten elementær antiderivert, en grense funnet numerisk)? Merket

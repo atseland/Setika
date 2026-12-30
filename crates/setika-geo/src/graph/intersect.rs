@@ -47,7 +47,12 @@ pub(super) fn find_intersections(
             // linje møter grafen i høyst ett punkt, uansett intervall.
             _ => match written_line(state, other, true) {
                 Some(line) => Some(line),
-                None => return Answer::of(vertical_intersection(&f, l, from, to)),
+                // Ett punkt, ikke en kurve: `1/(1/x)` har ingen verdi i 0.
+                None => {
+                    let env = GeoEnv::strict(state);
+                    let f = |x: f64| g.at(&env, x);
+                    return Answer::of(vertical_intersection(&f, l, from, to));
+                }
             },
         };
         let Some(line) = line else { return Answer::of_none() };

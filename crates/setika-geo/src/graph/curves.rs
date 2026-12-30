@@ -6,7 +6,7 @@ use super::terms;
 use crate::construction::{GeoObject, State};
 use crate::expression::{self, GeoEnv};
 use crate::geom::{self, Point2};
-use crate::{Definition, GeoValue, ObjectId, ObjectKind};
+use crate::{Definition, GeoValue, ObjectId, ObjectKind, symbolic};
 use setika_expr::{BinaryOp, BindVar, Expr, Piece, RelOp, UnaryOp, eval_f64, pieces};
 use setika_num::{Viewport, implicit_curve, sample_function, sample_parametric};
 
@@ -301,6 +301,7 @@ pub(crate) fn ends(state: &State, id: ObjectId, view: &Viewport) -> Vec<GraphEnd
         return Vec::new();
     };
     let env = GeoEnv::new(state);
+    let explicit: [Piece; 1];
     let (var, pieces): (&str, &[Piece]) = match (piecewise(object), object.effective_expr()) {
         (Some(found), _) => found,
         (None, Some(Expr::Assign { params: Some(params), pieces, .. }))
@@ -311,6 +312,14 @@ pub(crate) fn ends(state: &State, id: ObjectId, view: &Viewport) -> Vec<GraphEnd
                 _ => return Vec::new(),
             }
         }
+        // `y = (x - 1)/(x^2 - 1)` er den samme grafen som funksjonen.
+        _ if object.kind == ObjectKind::Equation => match body(object) {
+            Some((graph, var)) => {
+                explicit = [Piece::plain(graph.clone())];
+                (var, &explicit)
+            }
+            None => return Vec::new(),
+        },
         _ => return Vec::new(),
     };
     // Leddene i en følge er punkter, og har ingen ender.
@@ -336,7 +345,7 @@ pub(crate) fn ends(state: &State, id: ObjectId, view: &Viewport) -> Vec<GraphEnd
                 v.is_finite() && (v - limit).abs() <= 1e-3 * limit.abs().max(1.0)
             })
         };
-        holes(&piece.value, var, &env)
+        holes(state, &piece.value, var, &env)
             .into_iter()
             .find(|(h, y)| near(*h) && approaches(*y))
             .map(|(_, y)| (y, false))
@@ -369,7 +378,7 @@ pub(crate) fn ends(state: &State, id: ObjectId, view: &Viewport) -> Vec<GraphEnd
             }
         }
         // Hull inni biten: uttrykket er ikke definert, men grensen finnes (D345).
-        for (x, y) in holes(&piece.value, var, &env) {
+        for (x, y) in holes(state, &piece.value, var, &env) {
             let inside =
                 span.contains(x) && span.finite_ends().iter().all(|(e, _)| (e - x).abs() > 1e-12);
             let end = GraphEnd { x, y, closed: false };
@@ -387,8 +396,9 @@ type Holes = Vec<(f64, f64)>;
 type HoleKey = (String, String, Option<std::time::Duration>);
 
 /// Hullene i grafen til `body` i `var`, med verdiene til gliderne og de andre navnene satt inn.
-/// Regnes symbolsk én gang per uttrykk og huskes, så panorering ikke regner dem på nytt.
-fn holes(body: &Expr, var: &str, env: &GeoEnv<'_>) -> Vec<(f64, f64)> {
+/// Funksjonene som kalles i den, settes inn: `g(x) := 2f(x)` har hullene til `f`. Regnes symbolsk
+/// én gang per uttrykk og huskes, så panorering ikke regner dem på nytt.
+fn holes(state: &State, body: &Expr, var: &str, env: &GeoEnv<'_>) -> Vec<(f64, f64)> {
     use std::cell::RefCell;
     use std::collections::HashMap;
     thread_local! {
@@ -397,13 +407,22 @@ fn holes(body: &Expr, var: &str, env: &GeoEnv<'_>) -> Vec<(f64, f64)> {
         static HOLES: RefCell<HashMap<HoleKey, Holes>> =
             RefCell::new(HashMap::new());
     }
+    // I grader er grensen til `sin(x)/x` i 0 `π/180`, som i grafen.
+    let body = if state.degrees { crate::angles::radian_form(body) } else { body.clone() };
+    let bound = Expr::Assign {
+        name: String::new(),
+        params: Some(vec![var.to_owned()]),
+        pieces: vec![Piece::plain(body)],
+    };
+    let written = symbolic::written_out(&bound, &symbolic::StateLookup(state));
+    let Some(body) = written.assigned_value() else { return Vec::new() };
     let mut values = Vec::new();
     for name in body.free_symbols().into_iter().filter(|n| n != var) {
         let Ok(value) = eval_f64(&Expr::Symbol(name.clone()), env) else { return Vec::new() };
         let Some(number) = setika_expr::Number::decimal(value) else { return Vec::new() };
         values.push((name, Expr::Number(number)));
     }
-    let known = crate::symbolic::substitute(body, &values);
+    let known = symbolic::substitute(body, &values);
     let key = (setika_expr::to_text(&known), var.to_owned(), setika_cas::time_limit());
     if let Some(found) = HOLES.with(|h| h.borrow().get(&key).cloned()) {
         return found;

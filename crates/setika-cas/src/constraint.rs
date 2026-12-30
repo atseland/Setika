@@ -284,12 +284,44 @@ pub fn undefined_where(
     .unwrap_or_default()
 }
 
+/// Bryter tallet `expr` et krav regnearten ytterst i det stiller: en nevner som er 0, et grunntall
+/// eller et argument utenfor definisjonsmengden? Delene inni leses ikke. Fakultet er ikke med:
+/// `(-0.5)!` regnes ut. En forskjell fra grensen som er så liten at fortegnet ikke kan bevises, er
+/// ikke et brudd.
+pub(crate) fn breaks_own_condition(expr: &Expr) -> bool {
+    let broken = |c: &Constraint| {
+        let g = c.argument();
+        c.satisfied(g, true) == Some(false)
+            && (simplify::sign(g).is_some() || numeric::value(g).is_none_or(|v| v.abs() >= 1e-9))
+    };
+    crate::budget::run(&[expr], || {
+        Ok(match expr {
+            Expr::Binary { op: BinaryOp::Div, rhs, .. } => {
+                broken(&Constraint::NonZero(convert::from_expr(rhs)?))
+            }
+            Expr::Binary { op: BinaryOp::Pow, lhs, rhs } => {
+                let make = exponent_needs(&convert::from_expr(rhs)?).and_then(Needs::constraint);
+                match make {
+                    Some(make) => broken(&make(convert::from_expr(lhs)?)),
+                    None => false,
+                }
+            }
+            Expr::Call { name, args } if name != "factorial" => {
+                let args = args.iter().map(convert::from_expr).collect::<Result<Vec<Node>>>()?;
+                function_conditions(name, &args).is_some_and(|c| c.iter().any(broken))
+            }
+            _ => false,
+        })
+    })
+    .unwrap_or(false)
+}
+
 /// Feilen «Ikke definert for x = -1» for verdiene [`undefined_where`] fant.
 pub fn undefined_message(at: &[(String, Expr)]) -> Option<setika_expr::Message> {
     let ((variable, first), rest) = at.split_first()?;
-    let mut value = crate::display_text(first);
+    let mut value = setika_expr::display_text(first);
     for (name, other) in rest {
-        value.push_str(&format!(", {name} = {}", crate::display_text(other)));
+        value.push_str(&format!(", {name} = {}", setika_expr::display_text(other)));
     }
     Some(msg!("cas.undefinedAt", variable = variable, value = value))
 }

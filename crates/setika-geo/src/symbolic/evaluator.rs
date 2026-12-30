@@ -510,6 +510,7 @@ impl Evaluator<'_> {
         if size(&out) > MAX_NODES {
             return Err(too_large());
         }
+        watched::check_here(&out);
         Ok(out)
     }
 
@@ -607,6 +608,9 @@ impl Evaluator<'_> {
         let in_figure = self.lookup.binding(name).is_none()
             && commands::named(name)
                 .any(|r| matches!(r.owner(), Owner::Construction | Owner::Curve));
+        // I `Hvis` gjelder bruddene bare i det som regnes ut (se etter løkka).
+        let choosing = name == "If" && watched::active();
+        let mut broken = Vec::new();
         let mut walked = Vec::with_capacity(args.len());
         for arg in args {
             let known = self.restrictions.len();
@@ -616,12 +620,22 @@ impl Evaluator<'_> {
                 walked.push(arg.clone());
                 continue;
             }
-            let value = self.walk(arg, bound, keep, depth)?;
+            let value = if choosing {
+                let (value, found) = watched::aside(|| self.walk(arg, bound, keep, depth));
+                broken.push(found);
+                value?
+            } else {
+                self.walk(arg, bound, keep, depth)?
+            };
             let graph = value.coordinates().is_none() && value.free_symbols().contains("x");
             if in_figure && (matches!(arg, Expr::Symbol(_)) || graph) {
                 self.restrictions.truncate(known);
             }
             walked.push(value);
+        }
+        if choosing {
+            let first = cas::chosen_arguments(&walked).into_iter().find_map(|i| broken[i].take());
+            watched::found(first);
         }
         // `max(f(x), x)` med `f` på et intervall: leddene sammenlignes uten mengden, så det er en
         // feil, som for `Maks` (review F1).
@@ -762,6 +776,7 @@ impl Evaluator<'_> {
                             },
                         );
                     }
+                    watched::check_at(&body, &values);
                     // Et ledd `a(n)` i funksjonen kan først regnes ut når `n` har fått en verdi.
                     // Det samme gjelder en `Sum` eller et `Produkt` med `n` i grensen.
                     let counted = || argument_is_number(&values) && has_standing_series(&out);
@@ -788,6 +803,7 @@ impl Evaluator<'_> {
                         Ok(var) if free.contains(&var) => {
                             let values = [(var, argument)];
                             Self::within_derived(mark, &values)?;
+                            watched::check_at(&value, &values);
                             Ok(substitute(&value, &values))
                         }
                         _ => Err(msg!("fn.notFunction", name = name)),
@@ -827,7 +843,9 @@ impl Evaluator<'_> {
             graph: None,
         };
         let keep = keep.iter().filter(|k| values.iter().all(|(v, _)| v != *k)).cloned().collect();
-        let out = inner.walk(body, &Names::new(), &keep, depth + 1)?;
+        let (out, broken) = watched::aside(|| inner.walk(body, &Names::new(), &keep, depth + 1));
+        let out = out?;
+        watched::found(broken.and_then(|_| cas::undefined_message(values)));
         self.expansions = inner.expansions;
         // En kommando med samme variabel (`Deriver(x^2)`) svarer med variabelen i.
         cas::simplify(&substitute(&out, values)).map_err(|e| e.message())
@@ -2143,8 +2161,7 @@ impl Evaluator<'_> {
         let mut total = 0;
         for k in 0..count {
             let at = number(from + step * k as f64)?;
-            let term = substitute(&body, &[(var.clone(), at)]);
-            let mut term = self.walk(&term, bound, keep, depth)?;
+            let mut term = self.term_at(&body, &var, at, bound, keep, depth)?;
             // Fordelingene i en lang sum er tall her: motoren kjenner dem ikke, og summen av
             // hundrevis av kall som står, er for stor å regne videre med.
             if count > cas::EXACT_TERMS {
@@ -2168,6 +2185,23 @@ impl Evaluator<'_> {
             Series::Product => cas::reduce(lists::Op::Product, &terms, &[]),
         };
         reduced.map_err(|e| e.message())
+    }
+
+    /// Leddet `body` i en rekke, regnet ut for `var = at`.
+    fn term_at(
+        &mut self,
+        body: &Expr,
+        var: &str,
+        at: Expr,
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Expr, Message> {
+        let value = [(var.to_owned(), at)];
+        let term = substitute(body, &value);
+        let (term, broken) = watched::aside(|| self.walk(&term, bound, keep, depth));
+        watched::found(broken.and_then(|_| cas::undefined_message(&value)));
+        term
     }
 
     /// Leddet i en rekke der leddene ikke telles opp, som uttrykk i løpevariabelen `var`.
@@ -2214,8 +2248,7 @@ impl Evaluator<'_> {
         let mut sum = cas::LongSum::default();
         for k in 0..count {
             let at = number(from + k as f64)?;
-            let term = substitute(body, &[(var.to_owned(), at)]);
-            let term = self.walk(&term, bound, keep, depth)?;
+            let term = self.term_at(body, var, at, bound, keep, depth)?;
             if cas::has_decimal(&term) || eval_f64(&term, &EmptyEnv).is_err() {
                 return Ok(None);
             }

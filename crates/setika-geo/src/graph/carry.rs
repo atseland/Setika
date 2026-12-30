@@ -22,7 +22,8 @@ pub(crate) fn carries(object: &GeoObject) -> bool {
 /// beholdes, så punktet går tilbake når mengden blir stor nok igjen (E21 (4)).
 pub(crate) fn point_at(state: &State, id: ObjectId, x: f64) -> Option<Point2> {
     let g = graph(state, id).filter(|_| carries_id(state, id))?;
-    let env = GeoEnv::new(state);
+    // Ett punkt, ikke en kurve: `1/(1/x)` har ingen verdi i 0.
+    let env = GeoEnv::strict(state);
     // `allowed` har lukkede intervaller; en åpen ende (`x < a` med `x = a`) gir ingen verdi, og
     // punktet legges da like innenfor, som ved projeksjon (G2).
     let inside = allowed(&g, &env).iter().any(|(from, to)| (*from..=*to).contains(&x))
@@ -42,7 +43,7 @@ fn carries_id(state: &State, id: ObjectId) -> bool {
 /// ingen projeksjon, og punktet blir stående.
 pub(crate) fn project(state: &State, id: ObjectId, target: Point2) -> Option<f64> {
     let g = graph(state, id).filter(|_| carries_id(state, id))?;
-    let env = GeoEnv::new(state);
+    let env = GeoEnv::strict(state);
     let x = target.x;
     if !x.is_finite() {
         return None;

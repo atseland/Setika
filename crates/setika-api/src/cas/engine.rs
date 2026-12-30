@@ -76,8 +76,19 @@ struct Remembered {
     approximated: setika_cas::Approximation,
     /// Forbeholdene ved svaret (søk, faktorisering), se [`setika_cas::caveat`].
     caveat: setika_cas::Caveat,
+    /// Et tall i utregningen lå utenfor en definisjonsmengde, se [`symbolic::watched`].
+    outside: Option<Message>,
     /// Når svaret sist ble brukt.
     used: u64,
+}
+
+/// Svaret på en utregning, og det raden trenger å vite om veien dit.
+pub(crate) struct Tracked {
+    pub(crate) answer: Answer,
+    /// Navnene motoren fant definert.
+    pub(crate) names: Vec<String>,
+    /// Feilen for det første tallet utenfor en definisjonsmengde.
+    pub(crate) outside: Option<Message>,
 }
 
 impl Remembered {
@@ -201,6 +212,14 @@ pub(crate) fn inserted(question: &Expr, definitions: &Definitions) -> Expr {
     let with = symbolic::with_functions(question, &scope);
     saw(scope.looked_up.borrow().keys());
     with
+}
+
+/// Bitene i en delt definisjon uten forenkling, se [`symbolic::divided`].
+pub(crate) fn divided(definition: &Expr, definitions: &Definitions) -> Option<Vec<Piece>> {
+    let scope = Scope::new(definitions);
+    let pieces = symbolic::divided(definition, &scope);
+    saw(scope.looked_up.borrow().keys());
+    pieces
 }
 
 /// Mister en derivert i definisjonen `written` av `params` et krav funksjonen den er derivert av,
@@ -399,20 +418,21 @@ impl SymbolicCas {
 
     /// Utfør operasjonen til en CAS-rad; `Err` er en feilmelding til brukeren.
     pub(crate) fn evaluate(&self, mode: CasMode, expr: &Expr, definitions: &Definitions) -> Answer {
-        self.evaluate_tracked(mode, expr, definitions).0
+        self.evaluate_tracked(mode, expr, definitions).answer
     }
 
     /// Som [`Self::evaluate`], og dessuten navnene motoren fant definert i `definitions` mens den
-    /// regnet, også når svaret kommer fra hukommelsen.
+    /// regnet, og feilen for et tall utenfor en definisjonsmengde, også når svaret kommer fra
+    /// hukommelsen.
     pub(crate) fn evaluate_tracked(
         &self,
         mode: CasMode,
         expr: &Expr,
         definitions: &Definitions,
-    ) -> (Answer, Vec<String>) {
+    ) -> Tracked {
         setika_cas::clear_approximation();
         if mode == CasMode::Keep {
-            return (Ok(expr.clone()), Vec::new());
+            return Tracked { answer: Ok(expr.clone()), names: Vec::new(), outside: None };
         }
         let question = format!("{mode:?}|{expr:?}");
         let mut memory = self.memory();
@@ -427,10 +447,16 @@ impl SymbolicCas {
             setika_cas::set_approximation(known.approximated);
             setika_cas::set_caveat(known.caveat);
             saw(known.looked_up.keys());
-            return (known.answer.clone(), found(&known.looked_up, mode, expr, definitions));
+            return Tracked {
+                answer: known.answer.clone(),
+                names: found(&known.looked_up, mode, expr, definitions),
+                outside: known.outside.clone(),
+            };
         }
         let scope = Scope::new(definitions);
-        let answer = setika_cas::with_display_order(expr, || compute(mode, expr, &scope));
+        let (answer, outside) = symbolic::watched(|| {
+            setika_cas::with_display_order(expr, || compute(mode, expr, &scope))
+        });
         let approximated = setika_cas::approximation();
         let caveat = setika_cas::caveat();
         #[cfg(test)]
@@ -442,9 +468,16 @@ impl SymbolicCas {
         let names = found(&looked_up, mode, expr, definitions);
         memory.remember(
             question,
-            Remembered { looked_up, answer: answer.clone(), approximated, caveat, used: now },
+            Remembered {
+                looked_up,
+                answer: answer.clone(),
+                approximated,
+                caveat,
+                outside: outside.clone(),
+                used: now,
+            },
         );
-        (answer, names)
+        Tracked { answer, names, outside }
     }
 }
 

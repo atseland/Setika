@@ -572,7 +572,8 @@ fn run_rounded(
         let note = crate::probability::fraction_note(&expr);
         return Outcome { used, lines, note, ..ok(&read, shown_result, result) };
     }
-    let (answer, mut used) = cas.evaluate_tracked(mode, &expr, definitions);
+    let engine::Tracked { answer, names: mut used, outside } =
+        cas.evaluate_tracked(mode, &expr, definitions);
     // Fordelingene motoren lot stå etter å ha satt inn variabler og funksjoner, regnet ut som
     // desimaltall (L4-C-3).
     let distributions = std::cell::Cell::new(false);
@@ -666,7 +667,7 @@ fn run_rounded(
             // Motorens form (radianer) lagres og sammenlignes; gradformen bare til tilbakelesing.
             let inserted = engine::inserted(&asked, definitions);
             if let Some(message) =
-                super::domain::outside_domain(&asked, &inserted, &result, definitions)
+                super::domain::outside_domain(&asked, &inserted, &result, outside, definitions)
             {
                 return Outcome::failed(message);
             }
@@ -780,14 +781,52 @@ fn run_rounded(
                 false => with_values(&shown_from, &signed),
             };
             // Et navn med en verdi uten definisjon her (en glider i figuren) er ingen ukjent.
-            let lost: Vec<Expr> = lost_domain(&written, &result)
-                .into_iter()
-                .filter(|l| {
+            let lost_in = |written: &Expr, result: &Expr| -> Vec<Expr> {
+                let unknown = |l: &Expr| {
                     l.free_symbols()
                         .iter()
                         .all(|n| !definitions.contains_key(n) && c.find(n).is_none())
-                })
-                .collect();
+                };
+                lost_domain(written, result).into_iter().filter(unknown).collect()
+            };
+            let lost = lost_in(&written, &result);
+            // `f(x) := Hvis(x < 5, x/x, 7)` og `g(x) := f(x)` med en delt `f` er skrevet som én bit,
+            // men regnes ut som flere. En bit som mistet et krav, står uten forenkling.
+            let divided = match (&written, &result) {
+                (
+                    Expr::Assign { pieces: written, .. },
+                    Expr::Assign { name, params: params @ Some(_), pieces },
+                ) if written.len() != pieces.len() => engine::divided(&asked, definitions)
+                    .filter(|own| {
+                        own.len() == pieces.len()
+                            && own.iter().zip(pieces).all(|(o, r)| o.condition == r.condition)
+                    })
+                    .map(|own| {
+                        let one = |p: &Piece| Expr::Assign {
+                            name: name.clone(),
+                            params: params.clone(),
+                            pieces: vec![p.clone()],
+                        };
+                        let kept = own.into_iter().zip(pieces);
+                        kept.map(|(o, r)| (!lost_in(&one(&o), &one(r)).is_empty()).then_some(o))
+                            .collect::<Vec<_>>()
+                    })
+                    .filter(|kept| kept.iter().any(Option::is_some)),
+                _ => None,
+            };
+            let with_own = |computed: Vec<Piece>, own: Vec<Option<Piece>>| -> Vec<Piece> {
+                computed.into_iter().zip(own).map(|(c, o)| o.unwrap_or(c)).collect()
+            };
+            if let (Some(own), Expr::Assign { name, params, pieces }) = (&divided, &read) {
+                let own = own.iter().map(|o| {
+                    o.as_ref().map(|p| Piece::new(readable(&p.value), p.condition.clone()))
+                });
+                read = Expr::Assign {
+                    name: name.clone(),
+                    params: params.clone(),
+                    pieces: with_own(pieces.clone(), own.collect()),
+                };
+            }
             // D345 H1: tok forenklingen bort et krav (en forkorting), vises definisjonen slik den
             // er skrevet: `f(x) := (x + 1)/(x^2 - 1)` svarer `f(x) = (x + 1)/(x^2 - 1)`, ikke
             // `1/(x - 1)`. Det samme når en brøk ble forkortet uten at et krav forsvant:
@@ -914,6 +953,12 @@ fn run_rounded(
             // er fjernet (D345 B1).
             // Det samme når en derivert i definisjonen mistet et krav: `g(x) := f'(x)` med
             // `f(x) := ln(x)` vises som `1/x`, men `g(-1)` er ikke definert.
+            let passed = match (divided, passed) {
+                (Some(own), Expr::Assign { name, params, pieces }) => {
+                    Expr::Assign { name, params, pieces: with_own(pieces, own) }
+                }
+                (_, passed) => passed,
+            };
             let passed = match (&written, passed) {
                 (Expr::Assign { pieces: written, .. }, Expr::Assign { name, params, pieces })
                     if written.len() == pieces.len()

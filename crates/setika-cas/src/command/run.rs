@@ -711,17 +711,6 @@ fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
         }
         _ => return Err(wrong()),
     };
-    // En verdi der uttrykket slik det er skrevet ikke er definert, gir en feil (D345), ikke verdien av
-    // det forenklede uttrykket. En likning eller en løsning har egne vilkår.
-    let value = !matches!(first, Expr::Equation { .. } | Expr::Relation { .. } | Expr::List(_))
-        && !crate::has_conditions(first);
-    if value
-        && let at = crate::constraint::undefined_where(first, &pairs, false)
-        && let Some(error) = crate::constraint::undefined_message(&at)
-    {
-        return Err(CasError::InvalidInput(error));
-    }
-    let substituted = crate::substitute_all(first, &pairs)?;
     // Røttene av en løsningsmengde kan falle sammen når en parameter får en verdi
     // (`x = -2 ∨ x = -2` for `x^2 + b x + 4 = 0` med b = 4): hver rot står én gang (E33).
     // Bare alternative løsninger av samme ukjente slås sammen (`condition::solution_groups`, med
@@ -743,6 +732,16 @@ fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
         }
         _ => false,
     };
+    // En verdi der uttrykket slik det er skrevet ikke er definert, gir en feil (D345), ikke verdien av
+    // det forenklede uttrykket. En løsningsmengde og et svar med vilkår har egne regler.
+    if !solutions(first)
+        && !crate::has_conditions(first)
+        && let at = crate::constraint::undefined_where(first, &pairs, false)
+        && let Some(error) = crate::constraint::undefined_message(&at)
+    {
+        return Err(CasError::InvalidInput(error));
+    }
+    let substituted = crate::substitute_all(first, &pairs)?;
     let all_values = |e: &Expr| crate::condition::all_unknowns(e).is_some_and(|a| a.len() == 1);
     // Grenen der alle verdier løser likningen (`x ∈ ℝ når a = 0 og b = 0`), som gjelder etter
     // `Bytt`, rommer de andre røttene: den står alene (E35).

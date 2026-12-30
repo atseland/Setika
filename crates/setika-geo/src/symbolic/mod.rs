@@ -39,6 +39,7 @@ mod piecewise;
 mod scan;
 mod sequence;
 mod state;
+mod watched;
 mod whole;
 
 pub(crate) use evaluator::undefined_at;
@@ -54,6 +55,7 @@ use sequence::Tables;
 pub use sequence::{MAX_INDEX, Sequence};
 pub use state::lookup;
 pub(crate) use state::{AsWritten, FunctionsOnly, StateLookup, lost_in};
+pub use watched::{outside_domain, watched};
 
 use evaluator::Evaluator;
 use families::{
@@ -717,6 +719,26 @@ fn unfold(expr: &Expr, lookup: &dyn Lookup, variables: usize, bound: &Names, dep
     }
     let out = expr.map_children(|e| unfold(e, lookup, variables, bound, depth));
     if size(&out) <= MAX_NODES { out } else { expr.clone() }
+}
+
+/// Bitene i definisjonen `expr` av én variabel når forskriften er delt (`Hvis(x < 5, x/x, 7)`, eller
+/// `f(x)` med en delt `f`), med definisjonene satt inn og uten forenkling, så kravene i hver bit kan
+/// leses. `None` når forskriften ikke er delt.
+pub fn divided(expr: &Expr, lookup: &dyn Lookup) -> Option<Vec<Piece>> {
+    let Expr::Assign { params: Some(params), pieces, .. } = expr else { return None };
+    let ([param], [Piece { value, condition }]) = (params.as_slice(), pieces.as_slice()) else {
+        return None;
+    };
+    let bound = Names::from([param.clone()]);
+    let lifted = Evaluator::new(lookup).lift(value, &bound, &Names::new(), 0).ok()??;
+    if lifted.var != *param {
+        return None;
+    }
+    let within = |p: Piece| {
+        let common = piecewise::both(condition.clone(), p.condition, param)?;
+        Some(Piece::new(p.value, common))
+    };
+    Some(lifted.pieces.into_iter().filter_map(within).collect())
 }
 
 /// `f(x) := Hvis(vilkår, a, b)` som den delte forskriften `a, vilkår; b, motsatt vilkår`, og

@@ -7,29 +7,31 @@
 
 use std::collections::BTreeSet;
 
-use crate::cas::engine::{self, Definitions};
+use crate::cas::engine::Definitions;
 use setika_expr::commands::{self, CasOp, Op, Owner};
-use setika_expr::{BinaryOp, Constant, EmptyEnv, Expr, Message, UnaryOp, eval_f64, msg};
+use setika_expr::{Constant, Expr, Message, msg};
+use setika_geo::symbolic;
 
 /// Feilen for en rad der et tall ligger utenfor definisjonsmengden, eller `None`. `asked` er raden
 /// slik den ble skrevet (med kommandoen fra knappen), `inserted` den samme med definisjonene satt
-/// inn, og `result` svaret.
+/// inn, `result` svaret og `found` bruddet motoren fant mens tallene ble satt inn
+/// ([`symbolic::watched`]).
 pub(super) fn outside_domain(
     asked: &Expr,
     inserted: &Expr,
     result: &Expr,
+    found: Option<Message>,
     definitions: &Definitions,
 ) -> Option<Message> {
     let mut seen = BTreeSet::new();
     if complex(asked) || uses_complex(inserted, bound(inserted), definitions, &mut seen) {
         return None;
     }
-    // `f(-4)` med `f(x) := sqrt(x)`: meldingen sier hvor, som for et brudd (D345).
-    if let Some(message) = user_call(asked, definitions) {
-        return Some(message);
+    if found.is_some() {
+        return found;
     }
-    if let Some(at) = outside(inserted).or_else(|| outside(result)) {
-        return Some(msg!("cas.outsideDomain", expr = setika_expr::display_text(at)));
+    if let Some(at) = setika_cas::undefined_part(result) {
+        return Some(symbolic::outside_domain(&at));
     }
     has_i(result).then(|| msg!("cas.notReal"))
 }
@@ -102,111 +104,6 @@ fn called(expr: &Expr) -> Vec<String> {
 }
 
 fn has_i(expr: &Expr) -> bool {
-    matches!(expr, Expr::Constant(Constant::I)) || visited(expr).into_iter().any(has_i)
-}
-
-/// Barna sjekken går gjennom. I `Hvis` bare vilkårene som regnes ut og grenen som velges; er et
-/// vilkår ukjent, avvises ingen gren (`Hvis(1 > 0, 2, sqrt(-1))` er 2).
-fn visited(expr: &Expr) -> Vec<&Expr> {
-    let Expr::Call { name, args } = expr else { return expr.children() };
-    if !is_if(name) {
-        return expr.children();
-    }
-    let (pairs, rest) = args.as_chunks::<2>();
-    let mut out = Vec::new();
-    for [test, value] in pairs {
-        out.push(test);
-        // Avgjort eksakt, som motoren gjør (`sin(π) > 0` er usann).
-        match setika_cas::decide(test) {
-            Some(true) => {
-                out.push(value);
-                return out;
-            }
-            Some(false) => {}
-            None => return out,
-        }
-    }
-    out.extend(rest);
-    out
-}
-
-fn is_if(name: &str) -> bool {
-    name == "If"
-}
-
-/// Det innerste kallet eller den innerste potensen av endelige tall som ikke har en reell verdi:
-/// `sqrt(-4)`, `ln(-1)`, `asin(2)`, `(-4)^(1/2)`. Kommandoer har ingen tallverdi og tas ikke med,
-/// heller ikke uttrykk der et ledd alt er uendelig (`∞ - ∞` er en grense, ikke et kall).
-fn outside(expr: &Expr) -> Option<&Expr> {
-    if let Some(inner) = visited(expr).into_iter().find_map(outside) {
-        return Some(inner);
-    }
-    let applies = match expr {
-        Expr::Call { name, .. } => !is_if(name),
-        Expr::Binary { op: BinaryOp::Pow, .. } => true,
-        _ => false,
-    };
-    if !applies || !expr.free_symbols().is_empty() {
-        return None;
-    }
-    let finite =
-        expr.children().into_iter().all(|c| eval_f64(c, &EmptyEnv).is_ok_and(f64::is_finite));
-    let nan = |e: &Expr| eval_f64(e, &EmptyEnv).is_ok_and(f64::is_nan);
-    // Heltallsfunksjonene har ingen verdi med flyttall over 2^53, men motoren regner dem eksakt
-    // (`gcd(10^18, 6)`).
-    let counted = || {
-        matches!(expr, Expr::Call { name, .. } if setika_expr::combinatorics::is_whole(name))
-            && setika_cas::simplify(expr).is_ok_and(|e| rational(&e))
-    };
-    (finite && nan(expr) && nan(&exact_arguments(expr)) && !counted()).then_some(expr)
-}
-
-/// Uttrykket med argumentene regnet eksakt, så en avrundingsrest ikke gir et brudd: `-sin(π)` er
-/// `-1.2·10⁻¹⁶` med flyttall, men eksakt 0. Et argument motoren ikke gjør til et rasjonalt tall,
-/// settes lik grensen det ligger en avrundingsrest fra. Grensene er `0` (`sqrt`, `ln`, potenser)
-/// og `±1` (`asin`, `acos`); motorens eksakte svar avgjør da, og et komplekst svar gir fortsatt
-/// `cas.notReal`.
-fn exact_arguments(expr: &Expr) -> Expr {
-    expr.map_children(|c| match setika_cas::simplify(c) {
-        Ok(exact) if rational(&exact) => exact,
-        _ => match eval_f64(c, &EmptyEnv) {
-            Ok(v) if v.round().abs() <= 1.0 && (v - v.round()).abs() <= 1e-12 => {
-                Expr::int(v.round() as i64)
-            }
-            _ => c.clone(),
-        },
-    })
-}
-
-/// Et tall regnet med de fire regneartene, uten røtter, konstanter og funksjoner.
-fn rational(expr: &Expr) -> bool {
-    match expr {
-        Expr::Number(_) => true,
-        Expr::Unary { op: UnaryOp::Neg, expr } => rational(expr),
-        Expr::Binary {
-            op: BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul | BinaryOp::Div,
-            lhs,
-            rhs,
-        } => rational(lhs) && rational(rhs),
-        _ => false,
-    }
-}
-
-/// Det innerste kallet `f(a)` til en funksjon fra dokumentet med én variabel og et tall som
-/// argument, der funksjonen ikke har en reell verdi: «Ikke definert for x = -4.»
-fn user_call(expr: &Expr, definitions: &Definitions) -> Option<Message> {
-    if let Some(inner) = visited(expr).into_iter().find_map(|c| user_call(c, definitions)) {
-        return Some(inner);
-    }
-    let Expr::Call { name, args } = expr else { return None };
-    let [argument] = args.as_slice() else { return None };
-    let definition = definitions.get(name)?;
-    let [param] = definition.params.as_deref()? else { return None };
-    if !argument.free_symbols().is_empty() {
-        return None;
-    }
-    let value = engine::inserted(expr, definitions);
-    outside(&value).map(|_| {
-        msg!("cas.undefinedAt", variable = param, value = setika_expr::display_text(argument))
-    })
+    matches!(expr, Expr::Constant(Constant::I))
+        || setika_cas::computed_parts(expr).into_iter().any(has_i)
 }

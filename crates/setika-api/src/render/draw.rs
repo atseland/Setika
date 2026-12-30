@@ -609,7 +609,7 @@ impl Painter<'_> {
         }
         // Endene av definisjonsmengden eller bitene: fylt ring der funksjonen har verdien, åpen
         // der grafen bare nærmer seg.
-        if object.kind == ObjectKind::Function {
+        if matches!(object.kind, ObjectKind::Function | ObjectKind::Equation) {
             let ring = Style { point_size: END_RING_PX, dash: None, ..style.clone() };
             for end in c.graph_ends(object.id, &numeric(&vp)) {
                 let pos = [end.x, end.y];
