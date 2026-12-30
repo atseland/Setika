@@ -1,5 +1,5 @@
 // Plassen til Egenskaper: over CAS-panelet og uten slør, så grafen synes mens eleven endrer.
-// Plassen måles der panelet faktisk står (til venstre, eller nederst i smale vinduer).
+// Plassen måles der panelet faktisk står (til venstre, eller under grafikken på smal skjerm (D405)).
 
 /** Avstanden fra dialogen til kanten av panelet. */
 const GAP = 8;
@@ -7,6 +7,8 @@ const WIDTH = 520;
 /** Er panelet mindre enn dette, får ikke fanene og «Ferdig» plass, og dialogen midtstilles. */
 const MIN_WIDTH = 360;
 const MIN_HEIGHT = 320;
+/** Lavere enn dette får dialogen tettere form, så rulleområdet beholder plassen. */
+const LOW = 480;
 
 /** Den synlige delen av elementet i vinduet, eller `undefined` når det ikke vises. */
 function shown(selector: string) {
@@ -29,6 +31,7 @@ export function placeOverCas(dialog: HTMLDialogElement): () => void {
     const height = (cas?.height ?? 0) - 2 * GAP;
     const fits = cas !== undefined && width >= MIN_WIDTH && height >= MIN_HEIGHT;
     dialog.toggleAttribute("data-over-cas", fits);
+    dialog.toggleAttribute("data-lav", fits && height < LOW);
     if (!fits) return;
     dialog.style.setProperty("--over-left", `${cas.left + (cas.width - width) / 2}px`);
     dialog.style.setProperty("--over-top", `${cas.top + GAP}px`);

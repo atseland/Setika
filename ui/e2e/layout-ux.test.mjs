@@ -569,6 +569,7 @@ describe("Layout og navigasjon", () => {
           dialog: box("dialog.dialog-egenskaper"),
           cas: box("#panel-cas"),
           done: box(".egenskaper-fot button"),
+          scroll: document.querySelector(".egenskaper-innhold").clientHeight,
           clear: getComputedStyle(dialog, "::backdrop").backgroundColor === "rgba(0, 0, 0, 0)",
           modal: dialog.matches(":modal"),
         };
@@ -579,6 +580,8 @@ describe("Layout og navigasjon", () => {
       for (const [width, height] of [
         [1440, 900],
         [1100, 600],
+        [820, 900],
+        [390, 844],
       ]) {
         await t.page.setViewportSize({ width, height });
         await t.casProperties(1);
@@ -586,6 +589,7 @@ describe("Layout og navigasjon", () => {
         assert.ok(now.modal && now.clear, "modal, uten slør");
         assert.ok(inside(now.dialog, now.cas), `utenfor CAS-panelet: ${JSON.stringify(now)}`);
         assert.ok(inside(now.done, now.dialog), `«Ferdig» synes ikke: ${JSON.stringify(now)}`);
+        assert.ok(now.scroll >= 140, `rulleområdet er ${now.scroll} px`);
         await t.page.keyboard.press("Escape");
         await t.closed(t.page.locator("dialog.dialog-egenskaper"));
       }

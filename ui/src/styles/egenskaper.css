@@ -253,18 +253,23 @@ dialog.dialog.dialog-egenskaper[data-over-cas] {
   .egenskaper-fot {
     padding: 8px 16px;
   }
-  /* Over CAS-panelet er høyden enda mindre. Formelen står i feltet Definisjon, så rulleområdet får
-     plassen dens. */
-  dialog.dialog.dialog-egenskaper[data-over-cas] {
-    padding-block: 12px;
-    gap: 4px;
-  }
+}
 
-  [data-over-cas] .panel-body.egenskaper > .mat {
-    display: none;
-  }
+/* Lav plass over CAS-panelet (lavt vindu, eller smal skjerm der panelet står under grafikken).
+   Formelen står i feltet Definisjon, så rulleområdet får plassen dens. */
+dialog.dialog.dialog-egenskaper[data-lav] {
+  padding: 12px 20px;
+  gap: 4px;
+}
 
-  [data-over-cas] .egenskaper-skjema {
-    gap: 8px;
-  }
+[data-lav] .panel-body.egenskaper > .mat {
+  display: none;
+}
+
+[data-lav] .egenskaper-skjema {
+  gap: 8px;
+}
+
+[data-lav] .egenskaper-fot {
+  padding-block: 8px;
 }
