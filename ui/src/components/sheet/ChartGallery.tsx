@@ -10,6 +10,7 @@ import { fail } from "../../state";
 import { chartIndex, edit, rangeName, selection, setChartIndex, sheetApi } from "../../sheet/sheet";
 import SheetChart from "./SheetChart";
 import { Glyph } from "../common/Icon";
+import { pageZoom } from "../../shared/zoom";
 
 /** Teksten under navnet på et grått kort. */
 const UNFIT = {
@@ -53,11 +54,20 @@ export default function ChartGallery(props: { charts: readonly ChartView[] }) {
   const [gallery, setGallery] = createSignal<Gallery>();
   let opener: HTMLButtonElement | undefined;
   let panel: HTMLDivElement | undefined;
+  /** Panelet klipper det som går under kanten, så i lave vinduer ruller galleriet selv. */
+  const fit = () => {
+    const card = panel?.closest(".panel");
+    if (!panel || !card) return;
+    const zoom = pageZoom();
+    const room = card.getBoundingClientRect().bottom - panel.getBoundingClientRect().top;
+    panel.style.maxHeight = `${Math.max(120, room / zoom - 8)}px`;
+  };
   // Kortene kommer etter svaret fra motoren, etter at `createPopup` har prøvd å flytte fokus. Står
   // fokus fortsatt på knappen (åpnet med tastaturet), går det til første kort som kan brukes.
   const arrived = (reply: Gallery) => {
     setGallery(reply);
     flush();
+    fit();
     if (popup.open() && opener && document.activeElement === opener)
       panel?.querySelector<HTMLElement>(USABLE)?.focus();
   };

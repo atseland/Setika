@@ -1003,6 +1003,27 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.page.locator(".sheet-chart").first().waitFor();
   });
 
+  it("galleriet ruller i et lavt vindu, så alle kortene kan nås", async () => {
+    await paste("A1", "Transport\tAntall\nBuss\t12\nBil\t7\nSykkel\t5");
+    const before = t.page.viewportSize();
+    try {
+      await t.page.setViewportSize({ width: 844, height: 390 });
+      await goTo("A1:B4");
+      await t.page.getByRole("button", { name: "Diagram", exact: true }).click();
+      await card("histogram").waitFor();
+      await card("histogram").scrollIntoViewIfNeeded();
+      // Det siste kortet treffes der det står, også nederst, ikke bare i DOM-en.
+      const hit = await card("histogram").evaluate((n) => {
+        const box = n.getBoundingClientRect();
+        return n.contains(document.elementFromPoint(box.left + box.width / 2, box.bottom - 6));
+      });
+      assert.ok(hit, "histogramkortet er klippet");
+      await t.page.keyboard.press("Escape");
+    } finally {
+      await t.page.setViewportSize(before);
+    }
+  });
+
   it("tittel og akser skrives rett på diagrammet, og typen byttes fra galleriet (D339)", async () => {
     await paste("A1", "År\tElever\n2020\t1200\n2021\t1500");
     await makeChart("A1:B3", "column");

@@ -497,6 +497,7 @@ dialog.dialog:has(.stats) .dialog-subtitle {
   left: 12px;
   width: min(460px, calc(100% - 24px));
   padding: 8px;
+  overflow-y: auto;
 }
 
 .sheet-gallery .hint {

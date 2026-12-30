@@ -32,6 +32,7 @@ import Icon from "../common/Icon";
 import { track } from "../../backend/transport";
 import { newest } from "../../backend/queue";
 import { ariaBool } from "../../shared/aria";
+import { pageZoom } from "../../shared/zoom";
 
 /** Så lenge det skrives uten opphold hentes ingenting; Enter rett etter siste tegn sender inn. */
 const PAUSE_MS = 90;
@@ -283,10 +284,12 @@ const canvas = document.createElement("canvas").getContext("2d");
 
 /** Under markøren når det er plass, ellers over feltet. Et hint alene legges helst over. */
 function place(input: TextTarget, from: number, listed: boolean): Place {
-  const box = input.getBoundingClientRect();
+  const zoom = pageZoom();
+  const at = input.getBoundingClientRect();
+  const box = { left: at.left / zoom, top: at.top / zoom, bottom: at.bottom / zoom };
   if (isMathField(input)) {
     const caret = caretBox(input);
-    return around(box, caret ? caret.left : box.left, listed);
+    return around(box, caret ? caret.left / zoom : box.left, listed);
   }
   const style = getComputedStyle(input);
   let offset = 0;
@@ -295,18 +298,20 @@ function place(input: TextTarget, from: number, listed: boolean): Place {
     offset = canvas.measureText(input.value.slice(0, from)).width;
   }
   const edge = parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
-  const wanted = box.left + Math.min(Math.max(0, edge + offset - input.scrollLeft), box.width);
+  const wanted =
+    box.left + Math.min(Math.max(0, edge + offset - input.scrollLeft), at.width / zoom);
   return around(box, wanted, listed);
 }
 
-function around(box: DOMRect, wanted: number, listed: boolean): Place {
-  const left = Math.max(8, Math.min(wanted, window.innerWidth - WIDTH - 8));
-  const below = window.innerHeight - box.bottom - 12;
+function around(box: { top: number; bottom: number }, wanted: number, listed: boolean): Place {
+  const [width, height] = [window.innerWidth / pageZoom(), window.innerHeight / pageZoom()];
+  const left = Math.max(8, Math.min(wanted, width - WIDTH - 8));
+  const below = height - box.bottom - 12;
   const above = box.top - 12;
   const under = listed ? below >= ROOM || below >= above : above < 90;
   return under
     ? { left, top: box.bottom + 4, height: below }
-    : { left, bottom: window.innerHeight - box.top + 4, height: above };
+    : { left, bottom: height - box.top + 4, height: above };
 }
 
 function Signature(props: { hint: SignatureHint }) {

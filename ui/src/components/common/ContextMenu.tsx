@@ -4,6 +4,7 @@ import { arrowNav } from "../../shared/focus";
 import { ariaBool } from "../../shared/aria";
 import { itemAt } from "../../shared/arrays";
 import { watchDismiss } from "../../shared/popup";
+import { pageZoom } from "../../shared/zoom";
 
 export interface MenuItem {
   label: string;
@@ -59,7 +60,7 @@ export default function ContextMenu(props: {
   function place({ x, y }: { x: number; y: number }) {
     // Med større skrift er siden forstørret (i nettleseren), og da regnes vinduet og klikkstedet
     // om til sidens egne piksler.
-    const zoom = Number(document.documentElement.style.zoom) || 1;
+    const zoom = pageZoom();
     const [width, height] = [window.innerWidth / zoom, window.innerHeight / zoom];
     menu.style.maxHeight = `${height - 8}px`;
     menu.style.left = `${Math.max(4, Math.min(x / zoom, width - menu.offsetWidth - 4))}px`;

@@ -205,6 +205,8 @@ export default function AnswerSheet() {
                     disabled={leavingDocument()}
                     onChange={(event) => {
                       keepFocus(event.currentTarget);
+                      // Raden forsvinner når innholdet er med. Feiler det, skal boksen fortsatt være tom.
+                      event.currentTarget.checked = false;
                       void answerApi.attach(item().source, item().what, true);
                     }}
                   />

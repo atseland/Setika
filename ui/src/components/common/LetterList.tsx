@@ -18,6 +18,7 @@ import {
   startIndex,
   type Entry,
 } from "./letters";
+import { pageZoom } from "../../shared/zoom";
 
 const letterOf = (entry: Entry) => (entry.kind === "letter" ? entry.letter : undefined);
 
@@ -90,7 +91,7 @@ export default function LetterList(props: LetterListProps) {
 
   function place() {
     // Med større skrift er siden forstørret, og da regnes vinduet og knappen om til sidens piksler.
-    const zoom = Number(document.documentElement.style.zoom) || 1;
+    const zoom = pageZoom();
     const box = props.anchor.getBoundingClientRect();
     const [top, bottom, left] = [box.top / zoom, box.bottom / zoom, box.left / zoom];
     const [width, height] = [window.innerWidth / zoom, window.innerHeight / zoom];

@@ -3,6 +3,7 @@
 // hover, og med en gang ved tastaturfokus. Det står i `body` med fast plass, så en flate med
 // `overflow: hidden` (verktøylinja) ikke kutter det. Native `title` viser seg ikke ved fokus, og
 // ikke alltid i appens webvisning.
+import { pageZoom } from "./zoom";
 
 const DELAY = 500;
 
@@ -32,7 +33,7 @@ export function watchTips(root: HTMLElement): () => void {
   };
   const place = (el: HTMLElement) => {
     // Med større skrift er siden forstørret, og da regnes målene om til sidens egne piksler.
-    const zoom = Number(document.documentElement.style.zoom) || 1;
+    const zoom = pageZoom();
     const box = el.getBoundingClientRect();
     tip.textContent = el.dataset.tips ?? "";
     tip.hidden = false;

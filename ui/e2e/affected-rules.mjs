@@ -40,6 +40,9 @@ export const rules = [
   // Hurtigtastene i Fil-menyen, Hjem, Python og svarene.
   // Langt trykk åpner menyen i CAS-radene og i regnearket.
   [/^ui\/src\/shared\/longPress\.ts$/, "cas-rows sheet"],
+  // Flater som plasseres etter et mål, også når webappen forstørrer siden.
+  [/^ui\/src\/shared\/(zoom|tips)\.ts$/, "autocomplete layout-ux sheet cas-subtasks"],
+  [/LetterList/, "cas-subtasks klikk-svar"],
   [/^ui\/src\/shared\/shortcuts\.ts$/, "app files tasks python-files tekstsvar"],
   // Deler som ikke lar seg laste, og grensesnittet som stopper (F12).
   [

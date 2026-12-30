@@ -259,6 +259,16 @@ describe("PDF-sidene", () => {
     const onPaper = (name) => sheet().getByRole("checkbox", { name, exact: true });
     const inList = (name) => list.getByRole("checkbox", { name, exact: true });
     await inList("Oppgave 1: kode").waitFor();
+    // Blir valget ikke lagret, er boksen fortsatt tom, for innholdet er fortsatt utelatt.
+    const refuse = async (route) =>
+      JSON.parse(route.request().postData() ?? "{}").command === "answer_attachments"
+        ? route.fulfill({ json: { error: "lagringen feilet" } })
+        : route.fallback();
+    await t.page.route("**/rpc", refuse);
+    await inList("Oppgave 1: regneark").click();
+    await t.idle();
+    await t.page.unroute("**/rpc", refuse);
+    assert.equal(await inList("Oppgave 1: regneark").isChecked(), false);
     await inList("Oppgave 1: regneark").click();
     await inList("Oppgave 1: regneark").waitFor({ state: "detached" });
     assert.equal(await onPaper("Regneark").isChecked(), true);

@@ -9,6 +9,7 @@ import { t } from "../../i18n";
 import { ariaBool } from "../../shared/aria";
 import { watchDismiss } from "../../shared/popup";
 import type { RegressionModel } from "../../sheet/regression";
+import { pageZoom } from "../../shared/zoom";
 
 /** Det panelet vet om én modell. */
 export interface ModelRow {
@@ -133,7 +134,7 @@ export default function ModelPicker(props: {
 
   /** Lista under knappen, eller over når det er bedre plass der. */
   function place() {
-    const zoom = Number(document.documentElement.style.zoom) || 1;
+    const zoom = pageZoom();
     const box = button.getBoundingClientRect();
     const [top, bottom, left] = [box.top / zoom, box.bottom / zoom, box.left / zoom];
     const height = window.innerHeight / zoom;

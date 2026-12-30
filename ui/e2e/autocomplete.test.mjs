@@ -77,6 +77,26 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await shape(input(), "Bytt(□;□)");
   });
 
+  it("listen står ved feltet når webappen forstørrer siden til 200 %", async () => {
+    const zoom = (factor) =>
+      t.page.evaluate((f) => {
+        document.documentElement.style.zoom = f;
+      }, factor);
+    try {
+      await zoom("2");
+      await suggest(input(), "Lø");
+      const [found, field] = [
+        await t.page.locator(".completion").boundingBox(),
+        await input().boundingBox(),
+      ];
+      assert.ok(found.y >= 0, JSON.stringify(found));
+      const gap = field.y - (found.y + found.height);
+      assert.ok(gap >= 0 && gap < 60, `${gap} px mellom listen og feltet`);
+    } finally {
+      await zoom("");
+    }
+  });
+
   it("foreslår Løs, setter inn signaturen, og Tab går til neste plassholder", async () => {
     await suggest(input(), "Lø");
     const first = options().first();
