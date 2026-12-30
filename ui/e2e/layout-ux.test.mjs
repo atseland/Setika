@@ -610,8 +610,8 @@ describe("Layout og navigasjon", () => {
       };
     });
   for (const [width, height, rows, scroll] of [
-    [1008, 536, 6, 280],
-    [1093, 614, 7, 340],
+    [1008, 536, 6, 240],
+    [1093, 614, 7, 300],
   ]) {
     it(`er brukbar ved ${width} × ${height} CSS-piksler (Windows-skalering)`, async () => {
       await size(width, height);
