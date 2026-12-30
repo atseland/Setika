@@ -218,16 +218,21 @@ describe("gjenoppretting med flere kopier i den ekte appen", () => {
   });
 
   it("tilbyr neste kopi etter «Forkast», og rydder dem bort", { timeout: 180_000 }, async () => {
+    const discard = async () => {
+      await (await button("Forkast …")).click();
+      await (await button("Forkast")).waitForDisplayed();
+      await (await button("Forkast")).click();
+    };
     await crashWithTwoCopies();
 
     await start(true);
     await (await ask()).waitForDisplayed({ timeout: 30_000 });
-    await (await button("Forkast")).click();
+    await discard();
     await until(
       "neste kopi tilbys",
-      async () => copies().length === 1 && (await button("Forkast")).isExisting(),
+      async () => copies().length === 1 && (await button("Forkast …")).isExisting(),
     );
-    await (await button("Forkast")).click();
+    await discard();
     await until("kopiene er borte", () => copies().length === 0);
     await b.pause(500);
     assert.equal(await (await ask()).isExisting(), false);

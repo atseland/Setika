@@ -1571,6 +1571,10 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
   // så et nytt stopp før neste kopi gir ikke dialogen eller lukkeadvarselen tilbake.
   it("gir ikke dialogen tilbake når motoren stopper igjen etter at kopien er forkastet", async () => {
     const dialog = await unreadableCopyThenCrash();
+    // «Forkast kopien …» spør først, og «Behold» går tilbake til valgene.
+    await dialog.getByRole("button", { name: "Forkast kopien …", exact: true }).click();
+    await dialog.getByRole("button", { name: "Forkast", exact: true }).waitFor();
+    await dialog.getByRole("button", { name: "Behold", exact: true }).click();
     await dialog.getByRole("button", { name: "Last ned kopien", exact: true }).click();
     await dialog.getByText("Ble filen lagret?").waitFor();
     await dialog.getByRole("button", { name: "Ja, filen er lagret", exact: true }).click();
