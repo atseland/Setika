@@ -207,6 +207,22 @@ math {
   padding-block: 0.2em;
 }
 
+/* Én løsning i et svar holdes på én linje; `.math-loose` settes når den alene er for bred
+   (`fitGroups`). */
+.math-group:not(.math-loose) {
+  white-space: nowrap;
+}
+
+/* `<wbr>` gir et brudd også med `nowrap`. */
+.math-group:not(.math-loose) wbr {
+  display: none;
+}
+
+/* En gruppe som må brytes, begynner på en ny linje, så `∨ x` ikke blir stående igjen på den forrige. */
+.math-group ~ .math-loose {
+  display: block;
+}
+
 .chip {
   white-space: nowrap;
 }

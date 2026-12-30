@@ -31,6 +31,7 @@ import PatternBadge from "./PatternBadge";
 import { clearMarks, marked, toggleMark } from "../../state/selection";
 import { type CasCtx } from "./CasController";
 import { ariaBool } from "../../shared/aria";
+import { longPress } from "../../shared/longPress";
 import { Glyph } from "../common/Icon";
 
 const FORM_SIGN: Record<RowForm, string> = { exact: "=", decimal: "≈", keep: "✓" };
@@ -201,62 +202,21 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
     flush();
     if (byKey) line?.querySelector<HTMLElement>('input[type="range"]')?.focus();
   }
-  // Radmenyen: høyreklikk, og langt trykk på berøringsskjerm (F2). WebKit på iPad sender ikke
-  // `contextmenu` ved langt trykk, så trykket måles selv.
+  // Radmenyen: høyreklikk, og langt trykk på berøringsskjerm (F2).
   function openMenu(event: MouseEvent) {
     if (!casRowMenuItems(ctx, row).length) return;
     event.preventDefault();
     ctx.openRowMenu(row, event.clientX, event.clientY);
   }
-  let press: { id: number; x: number; y: number; timer: number } | undefined;
-  const LONG_PRESS_MS = 500;
-  // Klikket som følger et fullført langt trykk, er bare slutten på trykket: det skal ikke også
-  // utløse knappen under fingeren (øyet, Slett).
-  let swallowClick = false;
-  const endPress = () => {
-    if (press) clearTimeout(press.timer);
-    press = undefined;
-  };
-  function touchDown(event: PointerEvent) {
-    swallowClick = false;
-    if (event.pointerType !== "touch") return;
-    endPress();
-    const { pointerId: id, clientX: x, clientY: y } = event;
-    press = {
-      id,
-      x,
-      y,
-      timer: window.setTimeout(() => {
-        press = undefined;
-        swallowClick = true;
-        ctx.openRowMenu(row, x, y);
-      }, LONG_PRESS_MS),
-    };
-  }
-  function touchMove(event: PointerEvent) {
-    if (
-      press?.id === event.pointerId &&
-      Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10
-    )
-      endPress();
-  }
-  function swallow(event: MouseEvent) {
-    if (!swallowClick) return;
-    swallowClick = false;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  }
   return (
     <li
       ref={(el) => {
-        el.addEventListener("click", swallow, true);
+        // Først, så klikket etter et langt trykk ikke når `markClick`.
+        longPress(el, (at) => ctx.openRowMenu(row, at.clientX, at.clientY));
         el.addEventListener("click", markClick, true);
         el.addEventListener("mousedown", markPress, true);
         // I capture-fasen: mattefeltet tar ellers høyreklikket selv.
         el.addEventListener("contextmenu", openMenu, true);
-        el.addEventListener("pointerdown", touchDown);
-        el.addEventListener("pointermove", touchMove);
-        for (const end of ["pointerup", "pointercancel"]) el.addEventListener(end, endPress);
       }}
       class={[
         "cas-row casrad",

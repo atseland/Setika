@@ -31,6 +31,7 @@ import { t } from "../../i18n";
 import { answerPicture } from "../../space/snapshot";
 import { answerImageUrl, pythonImageUrl } from "../../answers/pythonImages";
 import { printing } from "../../answers/delivery";
+import { fitGroups } from "../../cas/mathBreak";
 import { keepTogether } from "../../answers/paginate";
 import { answerLines } from "../../answers/answerText";
 import { AnswerPieces, Picture, PythonCode, PythonRun, RowView, SheetPart } from "./AnswerParts";
@@ -281,7 +282,10 @@ function fitWidth(node: HTMLElement) {
     fitWork(work);
   // Rader utenfor en `.d-work` (CAS-loggen som vedlegg).
   for (const row of node.querySelectorAll<HTMLElement>(".d-row"))
-    if (!row.closest(".d-work")) shrinkRow(row);
+    if (!row.closest(".d-work")) {
+      fitGroups(row);
+      shrinkRow(row);
+    }
   // En formel i et tekstsvar brytes ikke; er den bredere enn linja, krympes den som en rad.
   const answers = node.matches(".d-answer") ? [node] : node.querySelectorAll(".d-answer");
   for (const answer of answers) {

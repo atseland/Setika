@@ -4,6 +4,7 @@ import ChartFrame from "./ChartFrame";
 import RenameSubtask from "./RenameSubtask";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { errorText, t } from "../../i18n";
+import { longPress } from "../../shared/longPress";
 import { leftWithWindow } from "../../shared/windowFocus";
 import { cellName, COLS, columnName, edit, ROWS, selection, sheetApi } from "../../sheet/sheet";
 import type { sheetClipboard } from "./sheetClipboard";
@@ -36,6 +37,14 @@ export default function SheetGrid(props: {
       height: `${view.rowHeight()}px`,
     };
   };
+  // Menyen: høyreklikk, og langt trykk på berøringsskjerm.
+  function headerMenu(rows: boolean, index: number, at: { clientX: number; clientY: number }) {
+    pointer.selectHeader(rows, index, false);
+    props.onMenu({ x: at.clientX, y: at.clientY });
+  }
+  function cellMenu(event: MouseEvent) {
+    if (pointer.menuPress(event)) props.onMenu({ x: event.clientX, y: event.clientY });
+  }
   // #67: skrivemåten som får plass i kolonnen; samme måling som besvarelsen (#132).
   const fitter = numberFitter();
   const visibleEditor = () => {
@@ -57,6 +66,7 @@ export default function SheetGrid(props: {
           <For keyed={false} each={view.colList()}>
             {(col) => (
               <div
+                ref={(el) => longPress(el, (at) => headerMenu(false, col(), at), ".sheet-resize")}
                 role="columnheader"
                 class={[
                   "sheet-head",
@@ -69,8 +79,7 @@ export default function SheetGrid(props: {
                 }}
                 onContextMenu={(e) => {
                   e.preventDefault();
-                  pointer.selectHeader(false, col(), false);
-                  props.onMenu({ x: e.clientX, y: e.clientY });
+                  headerMenu(false, col(), e);
                 }}
               >
                 {columnName(col())}
@@ -91,6 +100,7 @@ export default function SheetGrid(props: {
           <For keyed={false} each={view.rowList()}>
             {(row) => (
               <div
+                ref={(el) => longPress(el, (at) => headerMenu(true, row(), at))}
                 // Radnummeret leses fra radens egen overskrift.
                 aria-hidden="true"
                 class={[
@@ -104,8 +114,7 @@ export default function SheetGrid(props: {
                 }}
                 onContextMenu={(e) => {
                   e.preventDefault();
-                  pointer.selectHeader(true, row(), false);
-                  props.onMenu({ x: e.clientX, y: e.clientY });
+                  headerMenu(true, row(), e);
                 }}
               >
                 {row() + 1}
@@ -116,7 +125,14 @@ export default function SheetGrid(props: {
       </div>
       <div ref={dom.body} class="sheet-body" onScroll={view.scrolled}>
         <div
-          ref={dom.content}
+          ref={(el) => {
+            dom.content = el;
+            longPress(
+              el,
+              (at) => cellMenu(new MouseEvent("contextmenu", at)),
+              ".sheet-divider, .sheet-chart, .sheet-fill, .sheet-editor.editing",
+            );
+          }}
           class="sheet-content"
           style={{ width: `${view.offsets()[COLS]}px`, height: `${view.rowTop(ROWS)}px` }}
           onPointerDown={pointer.pointerDown}
@@ -126,7 +142,7 @@ export default function SheetGrid(props: {
           onDblClick={pointer.doubleClick}
           onContextMenu={(e) => {
             e.preventDefault();
-            props.onMenu({ x: e.clientX, y: e.clientY });
+            cellMenu(e);
           }}
         >
           <For keyed={false} each={view.rowList()}>

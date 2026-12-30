@@ -338,7 +338,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
 
   it("verktøylinja står på én rad, og det som ikke får plass, ligger i «⋯» (D339)", async () => {
     await open();
-    const bar = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
+    const bar = t.page.locator(".sheet-tools");
     const more = bar.getByRole("button", { name: "Flere verktøy", exact: true });
     const splitter = t.page.getByRole("separator", { name: "Bredden på panelet" });
     /** Gruppene står på samme linje, og ingenting stikker ut av linja. */
@@ -349,28 +349,79 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
       });
     await splitter.focus();
     await t.page.keyboard.press("Enter");
-    assert.equal(Number(await splitter.getAttribute("aria-valuenow")), 680);
-    await t.until(oneRow, "én rad ved 680 px");
-    assert.equal(await more.count(), 0, "alt får plass ved 680 px");
-    await bar.getByRole("button", { name: "Statistikk", exact: true }).waitFor();
-    // Smalere panel: gruppene fra høyre flyttes til «⋯», og linja brytes ikke.
+    assert.equal(Number(await splitter.getAttribute("aria-valuenow")), 750);
+    await t.until(oneRow, "én rad ved 750 px");
+    assert.equal(await more.count(), 0, "alt får plass ved 750 px");
+    const button = (scope, name) => scope.getByRole("button", { name, exact: true });
+    // Smalere panel: formateringen flyttes til «⋯» før Diagram, Statistikk og grafikknappen.
     await splitter.focus();
-    await t.page.keyboard.press("Shift+ArrowLeft");
-    await t.page.keyboard.press("Shift+ArrowLeft");
-    assert.equal(Number(await splitter.getAttribute("aria-valuenow")), 520);
+    for (let i = 0; i < 3; i++) await t.page.keyboard.press("Shift+ArrowLeft");
+    assert.equal(Number(await splitter.getAttribute("aria-valuenow")), 510);
     await more.waitFor();
-    await t.until(oneRow, "én rad ved 520 px");
-    assert.equal(await bar.getByRole("button", { name: "Fil", exact: true }).isVisible(), true);
-    await more.click();
+    await t.until(oneRow, "én rad ved 510 px");
+    for (const name of ["Fil", "Diagram", "Statistikk", "Vis grafikken"])
+      assert.equal(await button(bar, name).isVisible(), true, `${name} ved 510 px`);
     const menu = t.page.locator(".sheet-more-menu");
-    await menu.getByRole("button", { name: "Statistikk", exact: true }).waitFor();
-    await menu.getByRole("button", { name: "Diagram", exact: true }).waitFor();
+    await more.click();
+    await button(menu, "Vis formler").waitFor();
+    assert.equal(await button(menu, "Statistikk").count(), 0);
+    await t.page.keyboard.press("Escape");
+    await menu.waitFor({ state: "detached" });
+    // Det smaleste panelet: også Diagram og Statistikk ligger i «⋯».
+    await splitter.focus();
+    await t.page.keyboard.press("Home");
+    await t.until(oneRow, "én rad i det smaleste panelet");
+    assert.equal(await button(bar, "Vis grafikken").isVisible(), true);
+    await more.click();
+    await button(menu, "Statistikk").waitFor();
+    await button(menu, "Diagram").waitFor();
     await t.page.keyboard.press("Escape");
     await menu.waitFor({ state: "detached" });
     await splitter.focus();
     await t.page.keyboard.press("Enter");
     await more.waitFor({ state: "detached" });
-    await t.until(oneRow, "én rad igjen ved 680 px");
+    await t.until(oneRow, "én rad igjen ved 750 px");
+    // Merket for grader kommer til mens linja står der, og tar plass fra formateringen.
+    const settings = (await t.rpc("view_state")).settings;
+    await t.rpc("set_settings", { settings: { ...settings, angleUnit: "degrees" } });
+    await t.reload();
+    await t.page.locator(".sheet-tools .angle-badge").waitFor();
+    await t.until(oneRow, "én rad med merket for grader");
+    // Et språkbytte måler linja på nytt mens grupper er foldet bort.
+    for (const language of ["en", "nb"]) {
+      await t.language(language);
+      await t.until(oneRow, `én rad med merket for grader på ${language}`);
+    }
+    assert.equal(await button(bar, "Vis grafikken").isVisible(), true);
+  });
+
+  it("langt trykk åpner menyen og beholder markeringen; en finger som flytter seg, gjør det ikke", async () => {
+    await open();
+    // Ekte berøring: rutenettet fanger pekeren, og det går ikke med et laget `PointerEvent`.
+    const cdp = await t.page.context().newCDPSession(t.page);
+    const send = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+    /** Fingeren ned på cellen, eventuelt flyttet `dx` px, og opp etter 650 ms. */
+    const touch = async (name, dx = 0) => {
+      const box = await cell(name).boundingBox();
+      const at = { x: box.x + 10, y: box.y + 10 };
+      await send("touchStart", [at]);
+      if (dx) await send("touchMove", [{ ...at, x: at.x + dx }]);
+      await t.page.waitForTimeout(650);
+      await send("touchEnd", []);
+    };
+    const popup = t.page.getByRole("menu");
+    await goTo("A1:B3");
+    await touch("A2");
+    await popup.waitFor();
+    assert.equal(await address().inputValue(), "A1:B3");
+    await t.page.keyboard.press("Escape");
+    await popup.waitFor({ state: "detached" });
+    await touch("A2", 40);
+    await t.idle();
+    assert.equal(await popup.count(), 0, "menyen åpnet mens fingeren flyttet seg");
+    await touch("D4");
+    await popup.waitFor();
+    assert.equal(await address().inputValue(), "D4");
   });
 
   it("E44 åpning uten celleinnhold lager ikke et angresteg for skillet", async () => {

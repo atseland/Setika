@@ -97,7 +97,7 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 
 ## Avviklet – skal ikke bygges
 
-- «Tilpass oppsett». Hver fane er et ferdig oppsett, og grafikken vises eller skjules med en knapp i panelhodet i CAS og Regneark.
+- «Tilpass oppsett». Hver fane er et ferdig oppsett, og grafikken vises eller skjules med en knapp i panelhodet i CAS og i verktøylinja i Regneark.
 - «Grafikk 2» og visninger side om side som eleven setter sammen selv.
 - Venstre sidemeny (rail) og faner inne i sidepanelet.
 - Utforsk-panelet og egne arbeidsområder for Graf og Geometri (brukerens valg 2026-12-09: én flate, CAS-loggen eier objektene).

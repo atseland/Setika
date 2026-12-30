@@ -119,15 +119,13 @@ export default function ChartGallery(props: { charts: readonly ChartView[] }) {
           popup.setButton(el);
         }}
         type="button"
-        class="ikonknapp sheet-tool sheet-chart-button"
-        aria-label={t("sheet.chart")}
-        title={t("sheet.chart")}
+        class="tekstknapp sheet-text"
         aria-haspopup="true"
         aria-expanded={ariaBool(popup.open())}
         aria-controls={popup.open() ? popup.panelId : undefined}
         onClick={popup.toggle}
       >
-        <Glyph d="M5 19v-7M10 19V6M15 19v-5M19 19v-9M3 19.5h18" />
+        {t("sheet.chart")}
         <Glyph small d="m6 9 6 6 6-6" />
       </button>
       <Show when={popup.open()}>

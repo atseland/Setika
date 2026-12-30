@@ -84,7 +84,12 @@ export default function SheetTools(props: {
   return (
     <>
       <Show when={props.group === "text"}>
-        <div class="sheet-group" role="group" aria-label={t("sheet.groupText")}>
+        <div
+          class="sheet-group"
+          data-group={props.group}
+          role="group"
+          aria-label={t("sheet.groupText")}
+        >
           <Tool label={t("sheet.bold")} pressed={!!props.active?.bold} onClick={props.bold}>
             <b aria-hidden="true" class="sheet-glyph" data-glyph={t("sheet.boldLetter")} />
           </Tool>
@@ -100,7 +105,12 @@ export default function SheetTools(props: {
         </div>
       </Show>
       <Show when={props.group === "number"}>
-        <div class="sheet-group" role="group" aria-label={t("sheet.groupNumber")}>
+        <div
+          class="sheet-group"
+          data-group={props.group}
+          role="group"
+          aria-label={t("sheet.groupNumber")}
+        >
           <Tool
             label={t("sheet.percent")}
             pressed={!!props.active?.percent}
@@ -136,7 +146,12 @@ export default function SheetTools(props: {
         </div>
       </Show>
       <Show when={props.group === "cell"}>
-        <div class="sheet-group" role="group" aria-label={t("sheet.groupCell")}>
+        <div
+          class="sheet-group"
+          data-group={props.group}
+          role="group"
+          aria-label={t("sheet.groupCell")}
+        >
           <Tool
             label={t("sheet.border")}
             pressed={!!props.active?.border}

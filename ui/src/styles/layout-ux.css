@@ -176,6 +176,17 @@
   min-width: 0;
 }
 
+/* I et smalt panel går lappen («Definisjon») og svarformen ned på neste linje, så svaret får bredden.
+   42 px er svarformknappen med luft: en rad uten lapp brytes ikke. */
+.cas-row .svar {
+  flex-wrap: wrap;
+}
+
+.cas-row .svar > .clip {
+  flex-basis: 0;
+  min-width: min(150px, 100% - 42px);
+}
+
 .clip .math {
   display: inline-block;
   vertical-align: middle;

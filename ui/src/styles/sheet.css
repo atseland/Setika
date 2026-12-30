@@ -1,6 +1,6 @@
 /* Regnearket og statistikkdialogen, i designsystemets tokens. */
 .sheet-tools {
-  padding: 8px 12px;
+  padding: 8px;
   border-radius: 0;
 }
 
@@ -362,46 +362,63 @@ dialog.dialog:has(.stats) .dialog-subtitle {
   border-right: 0;
 }
 
-/* Tettere enn ellers i appen, som verktøylinja i et regneark: 36 px bred, høyden følger `mal-min`,
-   så linja får plass på én rad i panelets standardbredde (680 px). */
+/* Tettere enn ellers i appen, som verktøylinja i et regneark: 32 px bred, høyden følger `mal-min`,
+   så linja får plass på én rad i panelets standardbredde (750 px). */
 .sheet-tools .ikonknapp.sheet-tool {
   width: auto;
-  min-width: 36px;
+  min-width: 32px;
   height: var(--mal-min, 36px);
-  padding-inline: 4px;
+  padding-inline: 2px;
 }
 
-.sheet-tools .ikonknapp.sheet-chart-button {
-  grid-auto-flow: column;
-  gap: 0;
-}
-
-.sheet-tools .tekstknapp.sheet-file {
+.sheet-tools .tekstknapp.sheet-text {
   gap: 4px;
   padding-inline: 8px;
+  font-size: 15px;
 }
 
-.sheet-group.sheet-more {
-  border-right: 0;
+/* Knappen for grafikken står helt til høyre, ved siden av grafikken den gjelder. */
+.sheet-group.sheet-view {
+  gap: 4px;
+  margin-left: auto;
+  padding-right: 0;
+}
+
+.sheet-view .angle-badge-lang {
+  display: none;
+}
+
+.sheet-view .angle-badge-kort {
+  display: inline;
+}
+
+/* «⋯»-menyen står under linja, ikke under knappen, så den aldri går ut av et smalt panel. */
+.sheet-more > .sheet-popup-anker {
+  position: static;
 }
 
 .sheet-more-menu {
   position: absolute;
   top: calc(100% + 4px);
-  right: 0;
+  left: 12px;
   z-index: 20;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   width: max-content;
-  max-width: 320px;
+  max-width: min(320px, calc(100% - 24px));
   padding: 4px;
 }
 
+/* Er også «Diagram» her, er panelet smalere enn galleriet, som da får hele bredden. */
+.sheet-more-menu:has(.sheet-gallery-anker) {
+  width: calc(100% - 24px);
+  max-width: none;
+}
+
 .sheet-more-menu .sheet-gallery {
-  left: auto;
-  right: 0;
-  width: min(460px, 90vw);
+  left: 0;
+  width: 100%;
 }
 
 /* Tegnet står i data-glyph og tegnes med CSS, så knappens navn bare er aria-label
@@ -652,7 +669,7 @@ dialog.dialog:has(.stats) .dialog-subtitle {
    rader av rutenettet står synlige (verktøylinja, navneboksen og formellinjen). */
 @media (max-height: 680px) {
   .sheet-tools {
-    padding: 6px 12px;
+    padding: 6px 8px;
   }
 
   .sheet-bar {
