@@ -2,7 +2,7 @@
 //! definisjonsmengden, lest slik uttrykket er skrevet, før forenklingen kan fjerne den.
 //! `sqrt(-4)^2` er ikke -4, og `1/(1/0)` er ikke 0.
 
-use setika_expr::{BinaryOp, Constant, EmptyEnv, Expr, UnaryOp, eval_f64};
+use setika_expr::{BinaryOp, Constant, EmptyEnv, Expr, eval_f64};
 
 use crate::constraint;
 
@@ -34,7 +34,7 @@ pub fn undefined_here(expr: &Expr) -> Option<Expr> {
     if !expr.free_symbols().is_empty() {
         return None;
     }
-    (constraint::breaks_own_condition(expr) || no_number(expr)).then(|| expr.clone())
+    constraint::breaks_own_condition(expr).then(|| expr.clone())
 }
 
 /// Gjelder et brudd på kravene i `expr` med `values` satt inn? Et uttrykk med `i` regnes med
@@ -108,53 +108,6 @@ fn is_if(name: &str) -> bool {
     name == "If"
 }
 
-/// Har kallet eller potensen ingen verdi med flyttall, selv om argumentene er endelige tall?
-fn no_number(expr: &Expr) -> bool {
-    if matches!(expr, Expr::Binary { op: BinaryOp::Div, .. }) {
-        return false;
-    }
-    let finite =
-        expr.children().into_iter().all(|c| eval_f64(c, &EmptyEnv).is_ok_and(f64::is_finite));
-    let nan = |e: &Expr| eval_f64(e, &EmptyEnv).is_ok_and(f64::is_nan);
-    // Heltallsfunksjonene har ingen verdi med flyttall over 2^53, men motoren regner dem eksakt
-    // (`gcd(10^18, 6)`).
-    let counted = || {
-        matches!(expr, Expr::Call { name, .. } if setika_expr::combinatorics::is_whole(name))
-            && crate::simplify(expr).is_ok_and(|e| rational(&e))
-    };
-    finite && nan(expr) && nan(&exact_arguments(expr)) && !counted()
-}
-
-/// Uttrykket med argumentene regnet eksakt, så en avrundingsrest ikke gir et brudd: `-sin(π)` er
-/// `-1.2·10⁻¹⁶` med flyttall, men eksakt 0. Et argument motoren ikke gjør til et rasjonalt tall,
-/// settes lik grensen det ligger en avrundingsrest fra. Grensene er `0` (`sqrt`, `ln`, potenser)
-/// og `±1` (`asin`, `acos`).
-fn exact_arguments(expr: &Expr) -> Expr {
-    expr.map_children(|c| match crate::simplify(c) {
-        Ok(exact) if rational(&exact) => exact,
-        _ => match eval_f64(c, &EmptyEnv) {
-            Ok(v) if v.round().abs() <= 1.0 && (v - v.round()).abs() <= 1e-12 => {
-                Expr::int(v.round() as i64)
-            }
-            _ => c.clone(),
-        },
-    })
-}
-
-/// Et tall regnet med de fire regneartene, uten røtter, konstanter og funksjoner.
-fn rational(expr: &Expr) -> bool {
-    match expr {
-        Expr::Number(_) => true,
-        Expr::Unary { op: UnaryOp::Neg, expr } => rational(expr),
-        Expr::Binary {
-            op: BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul | BinaryOp::Div,
-            lhs,
-            rhs,
-        } => rational(lhs) && rational(rhs),
-        _ => false,
-    }
-}
-
 fn contains_list(expr: &Expr) -> bool {
     matches!(expr, Expr::List(_)) || expr.children().into_iter().any(contains_list)
 }
@@ -219,6 +172,10 @@ mod tests {
             ("sqrt({4, -1})^2", "sqrt(-1)"),
             ("1/({1, 2} - 2)", "1/(2 - 2)"),
             ("sqrt({-4, t})^2 + t", "sqrt(-4)"),
+            ("0*gcd(1/2, 6)", "gcd(1/2, 6)"),
+            ("0*nCr(5, 0.3)", "nCr(5, 0.3)"),
+            ("0*nCr(-2, 1)", "nCr(-2, 1)"),
+            ("0*atan2(0, 0)", "atan2(0, 0)"),
         ] {
             assert_eq!(part(text).as_deref(), Some(want), "{text}");
         }
@@ -236,6 +193,8 @@ mod tests {
             "sqrt(x)^2 + x/x",
             "{{0, 1}, {1, 0}}^(-1)",
             "gcd(10^18, 6)",
+            "nCr(5, 7)",
+            "(-8)^(1/101)",
             "{1, 2, 3}/{{1, 2}, {3, 4}}",
             "{1, 2, 3}/{1, 2}",
         ] {

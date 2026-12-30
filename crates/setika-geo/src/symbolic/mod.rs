@@ -55,7 +55,7 @@ use sequence::Tables;
 pub use sequence::{MAX_INDEX, Sequence};
 pub use state::lookup;
 pub(crate) use state::{AsWritten, FunctionsOnly, StateLookup, lost_in};
-pub use watched::{outside_domain, watched};
+pub use watched::watched;
 
 use evaluator::Evaluator;
 use families::{

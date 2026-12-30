@@ -89,6 +89,6 @@ pub(super) fn is_outside(message: &Message) -> bool {
 }
 
 /// Feilen for et tall uten reell verdi som ikke er satt inn for en variabel.
-pub fn outside_domain(at: &Expr) -> Message {
+fn outside_domain(at: &Expr) -> Message {
     msg!("cas.outsideDomain", expr = setika_expr::display_text(at))
 }

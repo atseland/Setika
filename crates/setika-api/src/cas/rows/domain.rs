@@ -10,12 +10,11 @@ use std::collections::BTreeSet;
 use crate::cas::engine::Definitions;
 use setika_expr::commands::{self, CasOp, Op, Owner};
 use setika_expr::{Constant, Expr, Message, msg};
-use setika_geo::symbolic;
 
 /// Feilen for en rad der et tall ligger utenfor definisjonsmengden, eller `None`. `asked` er raden
 /// slik den ble skrevet (med kommandoen fra knappen), `inserted` den samme med definisjonene satt
 /// inn, `result` svaret og `found` bruddet motoren fant mens tallene ble satt inn
-/// ([`symbolic::watched`]).
+/// ([`setika_geo::symbolic::watched`]).
 pub(super) fn outside_domain(
     asked: &Expr,
     inserted: &Expr,
@@ -29,9 +28,6 @@ pub(super) fn outside_domain(
     }
     if found.is_some() {
         return found;
-    }
-    if let Some(at) = setika_cas::undefined_part(result) {
-        return Some(symbolic::outside_domain(&at));
     }
     has_i(result).then(|| msg!("cas.notReal"))
 }

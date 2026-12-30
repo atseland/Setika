@@ -308,7 +308,10 @@ pub(crate) fn breaks_own_condition(expr: &Expr) -> bool {
             }
             Expr::Call { name, args } if name != "factorial" => {
                 let args = args.iter().map(convert::from_expr).collect::<Result<Vec<Node>>>()?;
-                function_conditions(name, &args).is_some_and(|c| c.iter().any(broken))
+                match function_conditions(name, &args) {
+                    Some(conditions) => conditions.iter().any(broken),
+                    None => outside_numbers(name, &args),
+                }
             }
             _ => false,
         })
@@ -715,6 +718,21 @@ pub(crate) fn function_conditions(name: &str, args: &[Node]) -> Option<Vec<Const
         _ => return None,
     }
     Some(out)
+}
+
+/// Ligger tallene utenfor definisjonsmengden til en funksjon som ikke har den som ulikheter i
+/// [`function_conditions`]: `gcd` og `nCr` tar hele tall, og `atan2(0, 0)` har ingen retning? Et
+/// argument motoren ikke kan avgjøre (en avrundingsrest fra et helt tall), er ikke et brudd.
+fn outside_numbers(name: &str, args: &[Node]) -> bool {
+    let whole = |u: &Node| match u.as_num() {
+        Some(r) => r.is_integer(),
+        None => numeric::value(u).is_none_or(|v| (v - v.round()).abs() < 1e-9),
+    };
+    match (name, args) {
+        ("atan2", [y, x]) => simplify::is_zero(y) && simplify::is_zero(x),
+        ("nCr" | "binom" | "nPr", [n, _]) if n.as_num().is_some_and(Signed::is_negative) => true,
+        _ => setika_expr::combinatorics::is_whole(name) && !args.iter().all(whole),
+    }
 }
 
 /// Betingelsene for at uttrykket i kanonisk form er et reelt tall. Feil når de ikke kan skrives
