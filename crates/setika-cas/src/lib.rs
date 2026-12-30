@@ -90,7 +90,8 @@ pub use condition::{
 };
 pub use constraint::{
     computed_scope, derivative_scope, derived_mark, derived_since, holes, lost_conditions,
-    remember_derivative, remembering_derivatives, replace_derived, undefined_in, written_domain,
+    remember_derivative, remembering_derivatives, replace_derived, undefined_message,
+    undefined_where, written_domain,
 };
 pub use decimal::{decimalize, has_decimal};
 pub use enclosure::Enclosed;

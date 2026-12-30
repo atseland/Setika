@@ -986,4 +986,16 @@ fn a_tiny_written_coordinate_is_not_shown_as_zero() {
         let said = &s.a11y_describe(&[o.id], setika_api::Language::Nb)[0];
         assert_eq!(said.contains("minus 11"), expected.contains("-11"), "{made}: {said}");
     }
+    // I rommet også.
+    for (made, expected) in [
+        ("A := (1000, 10^-11, 1)", "(1000, 1·10^-11, 1)"),
+        ("v := [1000, 10^-11, 1]", "[1000, 1·10^-11, 1]"),
+        ("B := (cos(90°), 1, 2)", "(0, 1, 2)"),
+    ] {
+        let mut s = Session::new();
+        s.set_surface(SurfaceKind::Space);
+        put_at(&mut s, 1, made);
+        let o = s.objects().into_iter().next().expect("objekt");
+        assert_eq!(o.decimal_value.map(|v| v.text).as_deref(), Some(expected), "{made}");
+    }
 }

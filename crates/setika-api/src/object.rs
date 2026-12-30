@@ -267,6 +267,15 @@ fn value_dto(object: &GeoObject) -> Option<ValueDto> {
         GeoValue::Polygon(points) => {
             setika_geo::geom::polygon_area(points).map(|area| Value::Number(area).dto())
         }
+        GeoValue::Space(setika_geo::SpaceValue::Point(p)) => {
+            let parts = coordinates(object, [p.x, p.y, p.z]).map(Value::Number);
+            Some(Value::Tuple(parts.to_vec()).dto())
+        }
+        GeoValue::Space(setika_geo::SpaceValue::Vector { start, end }) => {
+            let d = *end - *start;
+            let parts = coordinates(object, [d.x, d.y, d.z]).map(Value::Number);
+            Some(Value::Vector(parts.to_vec()).dto())
+        }
         value @ GeoValue::Space(_) => {
             let typed = matches!(
                 &object.definition,

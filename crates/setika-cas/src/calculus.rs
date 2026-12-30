@@ -936,7 +936,7 @@ pub(crate) fn only_side(conditions: &[Constraint], x: &str, a: &Node) -> Option<
 }
 
 /// Er en av betingelsene brutt rett over (`above`) eller rett under tallet `a`? Er argumentet 0 i `a`
-/// (`ln(x)` i 0), avgjør fortegnet etter `x = a ± 1/t`. `false` når det ikke kan avgjøres.
+/// (`ln(x)` i 0) eller uten verdi der (`ln(1/x)` i 0), avgjør fortegnet etter `x = a ± 1/t`. `false` når det ikke kan avgjøres.
 fn undefined_beside(conditions: &[Constraint], x: &str, a: &Node, above: bool) -> bool {
     if a.has_symbols() {
         return false;
@@ -946,7 +946,7 @@ fn undefined_beside(conditions: &[Constraint], x: &str, a: &Node, above: bool) -
     conditions.iter().filter(needs).any(|c| {
         let g = c.argument();
         match simplify::sign(&g.subs(x, a)) {
-            Some(0) => {
+            Some(0) | None => {
                 let step = node::pow(node::sym(x), node::n(-1));
                 let step = if above { step } else { node::neg(step) };
                 let g = g.subs(x, &node::add(vec![a.clone(), step]));

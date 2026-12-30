@@ -1303,7 +1303,11 @@ impl Evaluator<'_> {
             walked = open_breakpoints(&walked, param, base)?.into_iter().map(|(_, p)| p).collect();
             for p in &mut walked {
                 let slope = cas::derivative(&p.value, param, 1).map_err(|e| e.message())?;
-                cas::remember_derivative(&slope, &p.value);
+                // Et krav mengden til biten alt sikrer, huskes ikke: `ln(x)` for x > 0 og `ln(-x)` for
+                // x < 0 har samme deriverte, og ville ellers fått hverandres krav.
+                if !cas::lost_conditions(&p.value, &slope, p.condition.as_ref()).is_empty() {
+                    cas::remember_derivative(&slope, &p.value);
+                }
                 p.value = slope;
             }
         }

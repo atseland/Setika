@@ -186,3 +186,59 @@ fn limits_and_substitution_stay_where_the_function_is_defined() {
         (&[f, "Bytt(f'(x); x, a)"], "1/a"),
     ]);
 }
+
+/// To biter med samme deriverte får ikke hverandres krav.
+#[test]
+fn pieces_with_the_same_derivative_keep_their_own_requirements() {
+    let f = "f(x) := ln(x), x > 0; ln(-x), x < 0";
+    check(&[
+        (&[f, "f'(2)"], "1/2"),
+        (&[f, "f'(-2)"], "-1/2"),
+        (&[f, "f''(-2)"], "-1/4"),
+        (&[f, "f'(0)"], UNDEFINED),
+        (&[f, "Løs(f'(x) = -1)"], "x = -1"),
+        (&[f, "Grense(f'(x); x, -2)"], "-1/2"),
+        (&[f, "Bytt(f'(x); x, -2)"], "-1/2"),
+        (&["f(x) := ln(x), x < 1; x^2, x >= 1", "Bytt(f'(x); x, -1)"], UNDEFINED),
+    ]);
+}
+
+#[test]
+fn several_values_are_checked_together() {
+    let f = "f(x) := ln(x)";
+    check(&[
+        (&[f, "g(x, a) := f'(x) + a", "g(-1, 2)"], UNDEFINED),
+        (&[f, "g(x, a) := f'(x) + a", "g(2, 2)"], "5/2"),
+        (&[f, "g(x, a) := f'(x + a)", "g(-1, 0)"], UNDEFINED),
+        (&[f, "g(x, a) := f'(x + a)", "g(-1, 3)"], "1/2"),
+        (&["Bytt(sqrt(x + y)^2; x = -1, y = 0)"], UNDEFINED),
+        (&["Bytt(sqrt(x + y)^2; x = -1, y = 2)"], "1"),
+        (&[f, "Bytt(f'(x + y); x = -1, y = 0)"], UNDEFINED),
+    ]);
+}
+
+#[test]
+fn a_pole_in_the_requirement_and_a_variable_exponent_are_read_in_the_point() {
+    let f = "f(x) := ln(1/x)";
+    check(&[
+        (&[f, "Grense(f'(x); x, 0, -)"], "ERR cas.limitNoDomain"),
+        (&[f, "Grense(f'(x); x, 0)"], "-∞"),
+        // `x^x` har en verdi i -2, men ingen derivert der.
+        (&["Bytt(x^x; x, -2)"], "1/4"),
+        (&["f(x) := x^x", "f'(-2)"], UNDEFINED),
+    ]);
+}
+
+/// `e^x` er den deriverte av alle: kravene leses én gang per funksjon, ikke i alle rekkefølger.
+#[test]
+fn many_functions_with_the_same_derivative_are_read_once() {
+    let names = ["f", "g", "h", "p", "q", "r", "s", "t", "u"];
+    let mut rows: Vec<String> =
+        names.iter().enumerate().map(|(i, n)| format!("{n}(x) := e^x + {}", i + 1)).collect();
+    let sum: Vec<String> = names.iter().map(|n| format!("{n}'(x)")).collect();
+    rows.push(format!("Løs({} = 9)", sum.join(" + ")));
+    let rows: Vec<&str> = rows.iter().map(String::as_str).collect();
+    let start = std::time::Instant::now();
+    assert_eq!(run_rows(&rows), "x = 0");
+    assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
+}

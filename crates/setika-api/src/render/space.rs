@@ -531,14 +531,6 @@ pub(crate) fn shows_all_digits(value: &GeoValue, text: &str) -> bool {
 pub(crate) fn value_text(value: &GeoValue, typed: bool) -> Option<ValueDto> {
     let GeoValue::Space(value) = value else { return None };
     Some(match value {
-        SpaceValue::Point(p) => tuple(*p).dto(),
-        SpaceValue::Vector { start, end } => {
-            let d = *end - *start;
-            Value::Vector(
-                tidy_coordinates([d.x, d.y, d.z]).into_iter().map(Value::Number).collect(),
-            )
-            .dto()
-        }
         SpaceValue::Segment { a, b } => Value::Number(a.distance(*b)).dto(),
         SpaceValue::Line(l) => {
             // Retningen er en vektor og skrives med klammer, slik raden selv skrives.
@@ -578,7 +570,11 @@ pub(crate) fn value_text(value: &GeoValue, typed: bool) -> Option<ValueDto> {
         }
         SpaceValue::Polygon(points) => Value::Number(setika_geo::space_polygon_area(points)?).dto(),
         SpaceValue::Solid(s) => Value::Number(s.volume()).dto(),
-        SpaceValue::Surface | SpaceValue::Curve => return None,
+        // Punkt og vektor viser objektet selv (`object::value_dto`).
+        SpaceValue::Point(_)
+        | SpaceValue::Vector { .. }
+        | SpaceValue::Surface
+        | SpaceValue::Curve => return None,
     })
 }
 

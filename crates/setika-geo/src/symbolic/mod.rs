@@ -270,12 +270,12 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
     cas::remembering_derivatives(|| evaluated(expr, lookup))
 }
 
-/// Kravene en derivert i funksjonen `body` av `param` har mistet: `1/x`, den deriverte av `ln(x)`,
+/// Kravene en derivert i funksjonen `body` av `params` har mistet: `1/x`, den deriverte av `ln(x)`,
 /// mister `x > 0`. Er det noen, må den som bruker funksjonen, regne med `body` slik den er skrevet.
 /// `domain` er den oppgitte definisjonsmengden.
 pub fn lost_by_derivative(
     body: &Expr,
-    param: &str,
+    params: &[String],
     domain: Option<&Expr>,
     lookup: &dyn Lookup,
 ) -> Vec<Expr> {
@@ -295,7 +295,7 @@ pub fn lost_by_derivative(
     }
     let derived = cas::remembering_derivatives(|| {
         let mark = cas::derived_mark();
-        let bound = Names::from([param.to_owned()]);
+        let bound: Names = params.iter().cloned().collect();
         let walked = Evaluator::new(lookup).walk(body, &bound, &Names::new(), 0);
         walked.map(|_| cas::derived_since(mark)).unwrap_or_default()
     });
@@ -314,6 +314,9 @@ pub fn lost_by_derivative(
 /// kravene ikke kan skrives som intervaller.
 pub(crate) fn within_lost(function: &Expr, lost: &[Expr], lookup: &dyn Lookup) -> Option<Expr> {
     let Expr::Assign { name, params: Some(params), pieces } = function else { return None };
+    if params.len() != 1 {
+        return None;
+    }
     let pieces = carried(pieces.clone(), lost, Some(params), lookup).ok()?;
     Some(Expr::Assign {
         name: name.clone(),

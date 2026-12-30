@@ -142,7 +142,10 @@ fn merge_logs(map: &mut BTreeMap<Node, BigRational>) {
         let (base, value) = match (name.as_str(), args.as_slice()) {
             ("ln", [x]) => (e(), x),
             ("lg", [x]) => (n(10), x),
-            ("log", [base, x]) => (base.clone(), x),
+            // Et grunntall med en variabel er kanskje ikke gyldig: `log(-x² - 1, 2)` finnes ikke.
+            ("log", [base, x]) if base.as_num().is_some_and(Signed::is_positive) => {
+                (base.clone(), x)
+            }
             _ => return None,
         };
         let value = value.as_num().filter(|v| v.is_positive())?;

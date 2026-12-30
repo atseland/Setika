@@ -431,13 +431,19 @@ export async function openTab(profile: string | null = null): Promise<Opened> {
     if (staleCopy) markStale(mine);
     if (!event.persisted && !mark(mine, true)) void remove(keysOf(mine)).catch(console.warn);
   });
+  let again: AbortController | null = null;
   addEventListener("pageshow", (event) => {
     if (!event.persisted) return;
     mark(mine, false);
     returned();
-    // Nettleseren kan ha sluppet låsen mens siden lå i hurtigbufferen. Holder siden den fortsatt,
-    // får ikke dette kallet den, og alt er som før.
-    void hold(mine);
+    // Nettleseren kan ha sluppet låsen mens siden lå i hurtigbufferen. Forespørselen står i kø: har
+    // siden låsen fortsatt, eller låner en annen fane den mens den rydder (`sweep`), får siden den
+    // når den blir ledig. En forespørsel som fortsatt venter fra forrige gang, erstattes.
+    again?.abort();
+    again = new AbortController();
+    navigator.locks
+      .request(LOCK_PREFIX + mine, { signal: again.signal }, () => new Promise<void>(() => {}))
+      .catch(() => {});
   });
   const { orphans: found, removed } = await sweep(mine);
   setInterval(() => void sweepClosed(mine).catch(console.warn), SWEEP_EVERY_MS);

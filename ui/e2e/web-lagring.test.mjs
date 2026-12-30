@@ -836,9 +836,6 @@ describe("Webappen husker dokumentet per fane", {
         dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
       });
     assert.equal(await holders(), 1);
-    // Har siden låsen fortsatt, er alt som før.
-    await back();
-    assert.equal(await holders(), 1);
     await page.evaluate(() =>
       navigator.locks.request(
         `setika-tab-${sessionStorage.getItem("setika.tab")}`,
@@ -847,8 +844,27 @@ describe("Webappen husker dokumentet per fane", {
       ),
     );
     assert.equal(await holders(), 0, "låsen er borte");
+    // En annen fane som rydder, kan låne låsen akkurat da (`sweep`): siden får den etterpå.
+    await page.evaluate(
+      () =>
+        new Promise((borrowed) => {
+          const name = `setika-tab-${sessionStorage.getItem("setika.tab")}`;
+          const borrowing = navigator.locks.request(name, () => {
+            borrowed();
+            return new Promise((end) => (window.endLoan = end));
+          });
+          window.giveBack = () => {
+            window.endLoan();
+            return borrowing;
+          };
+        }),
+    );
     await back();
+    await page.evaluate(() => window.giveBack());
     await until(async () => (await holders()) === 1, "at siden har låsen igjen");
+    // Har siden låsen fortsatt, er alt som før.
+    await back();
+    assert.equal(await holders(), 1);
   });
 
   // Nettleserens egen kvote, ikke en `put` som later som (#28): kopien går ikke inn, eleven får vite

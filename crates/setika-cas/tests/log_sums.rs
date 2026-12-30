@@ -28,7 +28,14 @@ fn logs_that_add_up_to_a_number_are_worked_out() {
 
 #[test]
 fn other_logs_stay_as_written() {
-    for input in ["ln(2) + ln(3)", "lg(3) + lg(7)", "lg(20) + ln(5)", "lg(5) + 2*lg(20)"] {
+    // Med en variabel i grunntallet er det ikke sikkert at logaritmen finnes.
+    for input in [
+        "log(x, 6) - log(x, 2) - log(x, 3)",
+        "ln(2) + ln(3)",
+        "lg(3) + lg(7)",
+        "lg(20) + ln(5)",
+        "lg(5) + 2*lg(20)",
+    ] {
         assert_eq!(shown(input), input);
     }
 }

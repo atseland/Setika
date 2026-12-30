@@ -246,22 +246,64 @@ pub fn replace_derived(mark: usize, pairs: Vec<(Expr, Expr)>) {
     });
 }
 
-/// Er `function` udefinert når `var` er `value`, fordi et krav i uttrykket slik det er skrevet, er
-/// brutt der (`ln(x)` i -1, `(x² - 1)/(x - 1)` i 1)? `false` når det ikke kan avgjøres.
-pub fn undefined_in(function: &Expr, var: &str, value: &Expr) -> bool {
-    crate::budget::run(&[function, value], || {
-        let at = convert::from_expr(value)?;
+/// Verdiene i `values` som gjør uttrykket udefinert, fordi et krav i det slik det er skrevet, er
+/// brutt der (`ln(x)` i -1, `(x² - 1)/(x - 1)` i 1): den ene når den er nok, ellers alle tallene
+/// sammen (`ln(x + y)` i -1 og 0). Tom når det ikke kan avgjøres. Er `derived` sant, er det den
+/// deriverte av `function` som får verdiene: `x^x` har en verdi i -2, men ingen derivert.
+pub fn undefined_where(
+    function: &Expr,
+    values: &[(String, Expr)],
+    derived: bool,
+) -> Vec<(String, Expr)> {
+    crate::budget::run(&[function], || {
         let mut required = Vec::new();
-        as_written(function, var, &mut required);
-        Ok(required.iter().any(|c| c.satisfied(&c.argument().subs(var, &at), true) == Some(false)))
+        for (var, _) in values {
+            collect(function, var, (!derived).then_some(values), &mut required);
+        }
+        let at = values
+            .iter()
+            .map(|(_, value)| convert::from_expr(value))
+            .collect::<Result<Vec<Node>>>()?;
+        let broken = |set: &[usize]| {
+            required.iter().any(|c| {
+                let g = set
+                    .iter()
+                    .fold(c.argument().clone(), |g, &i| g.subs(values[i].0.as_str(), &at[i]));
+                c.satisfied(&g, true) == Some(false)
+            })
+        };
+        if let Some(one) = (0..values.len()).find(|&i| broken(&[i])) {
+            return Ok(vec![values[one].clone()]);
+        }
+        let numbers: Vec<usize> = (0..values.len()).filter(|&i| !at[i].has_symbols()).collect();
+        if numbers.len() > 1 && broken(&numbers) {
+            return Ok(numbers.into_iter().map(|i| values[i].clone()).collect());
+        }
+        Ok(Vec::new())
     })
-    .unwrap_or(false)
+    .unwrap_or_default()
+}
+
+/// Feilen «Ikke definert for x = -1» for verdiene [`undefined_where`] fant.
+pub fn undefined_message(at: &[(String, Expr)]) -> Option<setika_expr::Message> {
+    let ((variable, first), rest) = at.split_first()?;
+    let mut value = crate::display_text(first);
+    for (name, other) in rest {
+        value.push_str(&format!(", {name} = {}", crate::display_text(other)));
+    }
+    Some(msg!("cas.undefinedAt", variable = variable, value = value))
 }
 
 /// Finn definisjonsbetingelsene slik uttrykket er skrevet, for dem som avhenger av `var`. Svar
 /// fra kommandoer inni oppgaven hoppes over: nevneren i antideriverten `(12m − cos 6m + 1)/m` er
 /// ikke et unntak fra definisjonsmengden til `∫₀⁶ (sin(m x) + 2) dx = 12`.
 pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
+    collect(expr, var, None, out);
+}
+
+/// Som [`as_written`]. Med `values` leses kravene i ett punkt: en variabel eksponent får verdien sin
+/// først, så `x^x` i -2 er `x^(-2)`.
+fn collect(expr: &Expr, var: &str, values: Option<&[(String, Expr)]>, out: &mut Vec<Constraint>) {
     if COMPUTED.with(|c| c.borrow().contains(expr)) {
         return;
     }
@@ -271,13 +313,17 @@ pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
         let c = c.borrow();
         c.iter().filter(|(d, _)| d == expr).map(|(_, f)| f.clone()).collect()
     });
+    // De huskes til den ytterste er lest: med `e^x + 1`, `e^x + 2`, … står `e^x` i dem alle.
+    let outermost = READING.with(|r| r.borrow().is_empty());
     for function in functions {
         if READING.with(|r| r.borrow().contains(&function)) {
             continue;
         }
         READING.with(|r| r.borrow_mut().push(function.clone()));
-        as_written(&function, var, out);
-        READING.with(|r| r.borrow_mut().pop());
+        collect(&function, var, None, out);
+    }
+    if outermost {
+        READING.with(|r| r.borrow_mut().clear());
     }
     let add = |out: &mut Vec<Constraint>, e: &Expr, make: fn(Node) -> Constraint| {
         if e.free_symbols().contains(var)
@@ -289,7 +335,15 @@ pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
     match expr {
         Expr::Binary { op: BinaryOp::Div, rhs, .. } => add(out, rhs, Constraint::NonZero),
         Expr::Binary { op: BinaryOp::Pow, lhs, rhs } => {
-            match convert::from_expr(rhs).ok().as_ref().and_then(exponent_needs) {
+            let exponent = convert::from_expr(rhs).ok().map(|k| {
+                values.unwrap_or_default().iter().fold(k, |k, (name, value)| {
+                    match convert::from_expr(value) {
+                        Ok(value) if !value.has_symbols() => k.subs(name.as_str(), &value),
+                        _ => k,
+                    }
+                })
+            });
+            match exponent.as_ref().and_then(exponent_needs) {
                 Some(needs) => {
                     if let Some(make) = needs.constraint() {
                         add(out, lhs, make);
@@ -320,7 +374,7 @@ pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
         _ => {}
     }
     for c in expr.children() {
-        as_written(c, var, out);
+        collect(c, var, values, out);
     }
 }
 

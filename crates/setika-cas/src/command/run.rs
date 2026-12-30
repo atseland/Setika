@@ -716,11 +716,10 @@ fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let value = !matches!(first, Expr::Equation { .. } | Expr::Relation { .. } | Expr::List(_))
         && !crate::has_conditions(first);
     if value
-        && let Some((var, at)) =
-            pairs.iter().find(|(var, at)| crate::constraint::undefined_in(first, var, at))
+        && let at = crate::constraint::undefined_where(first, &pairs, false)
+        && let Some(error) = crate::constraint::undefined_message(&at)
     {
-        let at = crate::display_text(at);
-        return Err(CasError::InvalidInput(msg!("cas.undefinedAt", variable = var, value = at)));
+        return Err(CasError::InvalidInput(error));
     }
     let substituted = crate::substitute_all(first, &pairs)?;
     // Røttene av en løsningsmengde kan falle sammen når en parameter får en verdi
