@@ -657,21 +657,40 @@ describe("Layout og navigasjon", () => {
         };
       });
     const inside = (a, b) => a.l >= b.l - 1 && a.r <= b.r + 1 && a.t >= b.t - 1 && a.b <= b.b + 1;
+    /** Forstørringen webappen setter med større tekst. */
+    const zoom = (factor) =>
+      t.page.evaluate((f) => {
+        document.documentElement.style.zoom = f === 1 ? "" : String(f);
+      }, factor);
     await t.type("f(x) = x^2");
     try {
-      for (const [width, height] of [
+      for (const [width, height, factor = 1] of [
         [1440, 900],
         [1100, 600],
         [820, 900],
         [390, 844],
+        [1920, 1080, 2],
       ]) {
         await t.page.setViewportSize({ width, height });
+        await zoom(factor);
         await t.casProperties(1);
         const now = await places();
         assert.ok(now.modal && now.clear, "modal, uten slør");
         assert.ok(inside(now.dialog, now.cas), `utenfor CAS-panelet: ${JSON.stringify(now)}`);
         assert.ok(inside(now.done, now.dialog), `«Ferdig» synes ikke: ${JSON.stringify(now)}`);
         assert.ok(now.scroll >= 140, `rulleområdet er ${now.scroll} px`);
+        await t.page.keyboard.press("Escape");
+        await t.closed(t.page.locator("dialog.dialog-egenskaper"));
+      }
+      await zoom(1);
+      // På telefon, der panelet er for lavt til dialogen, er fanene hele og ligger ikke over hverandre.
+      for (const width of [390, 320]) {
+        await t.page.setViewportSize({ width, height: 640 });
+        await t.casProperties(1);
+        const over = await t.page
+          .locator("dialog.dialog-egenskaper [role=tab]")
+          .evaluateAll((tabs) => tabs.filter((e) => e.scrollWidth > e.clientWidth).length);
+        assert.equal(over, 0, `faner som er bredere enn plassen ved ${width} px`);
         await t.page.keyboard.press("Escape");
         await t.closed(t.page.locator("dialog.dialog-egenskaper"));
       }
@@ -692,6 +711,7 @@ describe("Layout og navigasjon", () => {
       const space = await places();
       assert.ok(space.clear && inside(space.dialog, space.cas), JSON.stringify(space));
     } finally {
+      await zoom(1);
       await t.page.setViewportSize({ width: 1440, height: 900 });
     }
   });

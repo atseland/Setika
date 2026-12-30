@@ -213,19 +213,10 @@ dialog.dialog.dialog-egenskaper[data-over-cas] {
   max-width: none;
   max-height: var(--over-hoyde);
   margin: 0;
-  container: egenskaper / inline-size;
 }
 
-/* Smalt CAS-panel (3D): fanene får bredde etter teksten, og innholdet mindre innrykk. */
-@container egenskaper (max-width: 460px) {
-  .egenskaper .dialog-tabs.segment [role="tab"] {
-    flex: 1 1 auto;
-  }
-
-  .egenskaper-innhold,
-  .egenskaper-fot {
-    padding-inline: 8px;
-  }
+dialog.dialog.dialog-egenskaper {
+  container: egenskaper / inline-size;
 }
 
 /* Lav flate (tokens.css): Egenskaper er en dialog, og rulleområdet får mer av høyden når luften og
@@ -256,7 +247,8 @@ dialog.dialog.dialog-egenskaper[data-over-cas] {
   }
 }
 
-/* Lav plass over CAS-panelet (lavt vindu, eller smal skjerm der panelet står under grafikken).
+/* Lav plass over CAS-panelet (lavt vindu, eller smal skjerm der panelet står under grafikken), eller i
+   hele vinduet (telefon på tvers, stor tekst i webappen).
    Formelen står i feltet Definisjon, så rulleområdet får plassen dens. */
 dialog.dialog.dialog-egenskaper[data-lav] {
   padding: 12px 20px;
@@ -273,4 +265,21 @@ dialog.dialog.dialog-egenskaper[data-lav] {
 
 [data-lav] .egenskaper-fot {
   padding-block: 8px;
+}
+
+/* Smalt CAS-panel (3D) og telefon: fanene får bredde etter teksten, og bryter når
+   de ikke får plass på én linje. Innholdet får mindre innrykk. */
+@container egenskaper (max-width: 460px) {
+  .egenskaper .dialog-tabs.segment {
+    flex-wrap: wrap;
+  }
+
+  .egenskaper .dialog-tabs.segment [role="tab"] {
+    flex: 1 1 auto;
+  }
+
+  .egenskaper-innhold,
+  .egenskaper-fot {
+    padding-inline: 8px;
+  }
 }
