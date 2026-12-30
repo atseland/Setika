@@ -38,6 +38,8 @@ export const rules = [
     "klikk-svar",
   ],
   // Hurtigtastene i Fil-menyen, Hjem, Python og svarene.
+  // Langt trykk åpner menyen i CAS-radene og i regnearket.
+  [/^ui\/src\/shared\/longPress\.ts$/, "cas-rows sheet"],
   [/^ui\/src\/shared\/shortcuts\.ts$/, "app files tasks python-files tekstsvar"],
   // Deler som ikke lar seg laste, og grensesnittet som stopper (F12).
   [

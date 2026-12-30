@@ -31,8 +31,11 @@ export function sheetPointer(
   /** Merkingen utfyllingen vil gi. */
   const [fillTo, setFillTo] = createSignal<Selection>();
   let drag: Drag | undefined;
+  /** Merkingen før fingeren ble satt ned: et langt trykk i den gjelder hele, som et høyreklikk. */
+  let held: Selection | undefined;
 
   function pointerDown(event: PointerEvent) {
+    held = event.pointerType === "touch" ? selection() : undefined;
     if (event.target === dom.sink && cell.editing()) return;
     const at = view.positionOf(event);
     const current = cell.editing();
@@ -105,6 +108,21 @@ export function sheetPointer(
     release();
   }
 
+  /** Menyen skal åpnes i cellene: avslutter draget trykket startet. Gir `false` når trykket satte inn
+   * en cellereferanse i formelen eleven skriver. */
+  function menuPress(event: MouseEvent): boolean {
+    if (drag?.type === "reference") return false;
+    if (held) {
+      const at = view.positionOf(event);
+      const b = bounds(held);
+      const inside = at.col >= b.left && at.col <= b.right && at.row >= b.top && at.row <= b.bottom;
+      setSelection(inside ? held : { active: at, end: at });
+      held = undefined;
+    }
+    release();
+    return true;
+  }
+
   /** Pekeren er sluppet eller mistet. */
   function release() {
     drag = undefined;
@@ -165,6 +183,7 @@ export function sheetPointer(
     pointerMove,
     pointerUp,
     release,
+    menuPress,
     doubleClick,
     startFill,
     selectHeader,

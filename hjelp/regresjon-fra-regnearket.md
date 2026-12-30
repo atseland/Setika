@@ -10,7 +10,7 @@ Du trenger dataene som to kolonner: x-verdiene i den ene og y-verdiene i den and
 
 1. Velg **Regneark** i toppfeltet, og skriv x-verdiene i kolonne A og y-verdiene i kolonne B, ett tall per celle.
 2. Marker cellene i begge kolonnene. Du kan klikke på overskriften til kolonne A og skift-klikke på overskriften til kolonne B.
-3. Høyreklikk i markeringen og velg **Statistikk og regresjon**. Med tastaturet åpner `Shift+F10` den samme menyen.
+3. Høyreklikk i markeringen og velg **Statistikk og regresjon**. Med tastaturet åpner `Shift+F10` den samme menyen, og på berøringsskjerm holder du fingeren i markeringen.
 4. Velg **Regresjon …** nederst i dialogen.
 5. Velg en modell i lista. Lista viser forklaringsgraden for hver modell, og grafikken viser kurven sammen med punktene.
 6. Velg **Velg denne modellen**.
