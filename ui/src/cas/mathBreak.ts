@@ -129,10 +129,17 @@ export function breakGroups(parts: string[]): string[][] {
   return groups;
 }
 
-/** Bredden innholdet i blokken `node` står i. */
-function lineWidth(node: Element): number {
+/** Blokken som bestemmer linjebredden rundt `node`. En `inline-block` (`.math`) hoppes over: den vokser
+    med innholdet, så det som er for bredt, ville alltid fått plass i den. */
+export function lineBlock(node: Element): HTMLElement | null {
   let block = node.parentElement;
-  while (block && getComputedStyle(block).display === "inline") block = block.parentElement;
+  while (block && getComputedStyle(block).display.startsWith("inline")) block = block.parentElement;
+  return block;
+}
+
+/** Bredden på linja `node` står i. */
+function lineWidth(node: Element): number {
+  const block = lineBlock(node);
   if (!block) return 0;
   const css = getComputedStyle(block);
   return (

@@ -341,6 +341,11 @@ describe("CAS-radene eier objektene sine", () => {
       found.every((g) => g.oneLine),
       JSON.stringify(found),
     );
+    // En løsning som alene er bredere enn raden, brytes inni seg i stedet for å bli klippet.
+    const wide = await t.casType("Løs(sin(x) = 1/2; x)");
+    const answer = t.casLine(wide).locator("output");
+    await t.until(() => answer.evaluate((e) => e.querySelector(".math-loose") !== null), "brudd");
+    assert.equal(await answer.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), true, "klippet");
     await splitter.focus();
     await t.page.keyboard.press("Enter");
   });

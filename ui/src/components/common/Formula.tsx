@@ -2,7 +2,7 @@ import katex from "katex";
 import { createEffect, createMemo } from "solid-js";
 import { useSpeech } from "../../shared/a11y";
 import { t, type Key } from "../../i18n";
-import { breakGroups, breakLatex, endsWithComma, fitGroups } from "../../cas/mathBreak";
+import { breakGroups, breakLatex, endsWithComma, fitGroups, lineBlock } from "../../cas/mathBreak";
 import { markParts } from "../../cas/answerMarks";
 import { numberSets } from "../../cas/numberSets";
 import { joinAccents } from "../../cas/textAccents";
@@ -123,10 +123,8 @@ export default function Formula(props: {
   // En gruppe som alene er bredere enn linja, brytes inni seg; målt på nytt når bredden endres.
   createEffect(html, () => {
     if (!box.querySelector(".math-group")) return;
-    let block = box.parentElement;
-    while (block && getComputedStyle(block).display === "inline") block = block.parentElement;
-    if (!block) return;
-    const host = block;
+    const host = lineBlock(box);
+    if (!host) return;
     let width = -1;
     const watch = new ResizeObserver(() => {
       if (host.clientWidth === width) return;
