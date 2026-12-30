@@ -310,14 +310,18 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
             </svg>
             {t("sheet.stats.copy")}
           </button>
+          <button
+            type="button"
+            class={["tekstknapp", paired ? "kant" : "primar"]}
+            onClick={() => props.onClose()}
+          >
+            {t("common.close")}
+          </button>
           <Show when={paired}>
-            <button type="button" class="tekstknapp kant" onClick={() => void toRegression()}>
+            <button type="button" class="tekstknapp primar" onClick={() => void toRegression()}>
               {t("cas.next.regression")}
             </button>
           </Show>
-          <button type="button" class="tekstknapp primar" onClick={() => props.onClose()}>
-            {t("common.close")}
-          </button>
         </div>
       </div>
     </Dialog>
