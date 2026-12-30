@@ -48,7 +48,6 @@ import { reasonText } from "../../backend/transport";
 import { Glyph, ToolIcon } from "../common/Icon";
 import AngleBadge from "../view/AngleBadge";
 import { graphicsShown, toggleGraphics } from "../../state/layout";
-import { inDegrees } from "../../state/prefs";
 
 /** Gruppene som legges i «⋯» når linja er for smal, i rekkefølgen de står. Linja brytes aldri
  * (D339): formateringen foldes bort fra høyre, og «Diagram» og «Statistikk» sist. «Fil» og knappen
@@ -293,9 +292,10 @@ export default function SheetPanel() {
       bar.clientWidth - Number.parseFloat(css.paddingLeft) - Number.parseFloat(css.paddingRight);
     setFolded(0);
     flush();
-    const width = (g: Element | null) => (g instanceof HTMLElement ? g.offsetWidth : 0);
+    if (bar.scrollWidth <= bar.clientWidth) return;
+    // `offsetWidth` er avrundet, så hver gruppe regnes 1 px bredere.
+    const width = (g: Element | null) => (g instanceof HTMLElement ? g.offsetWidth + 1 : 0);
     let used = [...bar.children].reduce((sum, g) => sum + width(g), 0);
-    if (used <= room) return;
     used += MORE_WIDTH;
     let count = 0;
     while (count < FOLD_ORDER.length && used > room)
@@ -304,21 +304,24 @@ export default function SheetPanel() {
     flush();
   }
   onSettled(() => {
-    let width = -1;
+    const bar = toolbar;
+    if (!bar) return;
+    // Gruppen til høyre blir bredere når merket for grader kommer.
+    const right = bar.querySelector<HTMLElement>(".sheet-view");
+    let measured = "";
     const watch = new ResizeObserver(() => {
-      if (!toolbar || toolbar.clientWidth === width) return;
-      width = toolbar.clientWidth;
+      const now = `${bar.clientWidth} ${right?.offsetWidth ?? 0}`;
+      if (now === measured) return;
+      measured = now;
       fitTools();
     });
-    if (toolbar) watch.observe(toolbar);
+    watch.observe(bar);
+    if (right) watch.observe(right);
     return () => watch.disconnect();
   });
-  // Tekstene og merket for grader endrer bredden på gruppene.
-  createEffect(
-    () => [language(), inDegrees()],
-    () => fitTools(),
-    { defer: true },
-  );
+  // Tekstene endrer bredden på gruppene. Målingen venter til effekten er ferdig: inne i den tegner
+  // ikke `flush` gruppene ut igjen, og den foldede linja ville blitt målt.
+  createEffect(language, () => queueMicrotask(fitTools), { defer: true });
 
   const group = (g: Group) => {
     switch (g) {

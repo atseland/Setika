@@ -338,7 +338,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
 
   it("verktøylinja står på én rad, og det som ikke får plass, ligger i «⋯» (D339)", async () => {
     await open();
-    const bar = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
+    const bar = t.page.locator(".sheet-tools");
     const more = bar.getByRole("button", { name: "Flere verktøy", exact: true });
     const splitter = t.page.getByRole("separator", { name: "Bredden på panelet" });
     /** Gruppene står på samme linje, og ingenting stikker ut av linja. */
@@ -381,6 +381,18 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.page.keyboard.press("Enter");
     await more.waitFor({ state: "detached" });
     await t.until(oneRow, "én rad igjen ved 750 px");
+    // Merket for grader kommer til mens linja står der, og tar plass fra formateringen.
+    const settings = (await t.rpc("view_state")).settings;
+    await t.rpc("set_settings", { settings: { ...settings, angleUnit: "degrees" } });
+    await t.reload();
+    await t.page.locator(".sheet-tools .angle-badge").waitFor();
+    await t.until(oneRow, "én rad med merket for grader");
+    // Et språkbytte måler linja på nytt mens grupper er foldet bort.
+    for (const language of ["en", "nb"]) {
+      await t.language(language);
+      await t.until(oneRow, `én rad med merket for grader på ${language}`);
+    }
+    assert.equal(await button(bar, "Vis grafikken").isVisible(), true);
   });
 
   it("langt trykk åpner menyen og beholder markeringen; en finger som flytter seg, gjør det ikke", async () => {
