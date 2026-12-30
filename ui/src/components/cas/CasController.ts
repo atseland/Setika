@@ -49,7 +49,7 @@ import { booleanValue } from "../../cas/lists";
 import { type MenuItem } from "../common/ContextMenu";
 import { type SourcedFailure } from "../math/InputError";
 import { serial } from "../../backend/queue";
-import { createSlidersKey } from "../../toolbox/sliders";
+import { createSlidersKey, missingValues } from "../../toolbox/sliders";
 import { casRowKeys, casRowMenuItems } from "./CasRowExtras";
 import { rowObject } from "./CasRowObject";
 import { SIGNS } from "./ResultLines";
@@ -1201,7 +1201,10 @@ export function createCasController(): CasCtx {
     if (
       createSlidersKey(
         event,
-        error()?.row === row ? error() : undefined,
+        missingValues(
+          error()?.row === row ? error() : undefined,
+          itemAt(casRows(), row - 1)?.undefinedNames ?? [],
+        ),
         () => void show(row, true, true),
       )
     ) {

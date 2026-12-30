@@ -20,18 +20,8 @@ export default function CasComposer(props: { ctx: CasCtx }) {
   let chip: HTMLButtonElement | undefined;
   // «I bruk» i CAS er merkene i CAS 2D og 3D sammen (C1), ikke Python eller regnearket.
   const used = () => subtasks().cas;
-  const {
-    composer,
-    composerFailure,
-    text,
-    setDraft,
-    run,
-    enterMode,
-    keys,
-    setActive,
-    current,
-    show,
-  } = ctx;
+  const { composer, composerFailure, text, setDraft, run, enterMode, keys, setActive, current } =
+    ctx;
   return (
     <>
       <Show when={ctx.subtaskList()}>
@@ -136,7 +126,6 @@ export default function CasComposer(props: { ctx: CasCtx }) {
               error={e()}
               id={`cas-error-${composer()}`}
               onCorrect={(source) => ctx.rewrite(composer(), source)}
-              onCreateSliders={() => void show(composer(), true, true)}
             />
           )}
         </Show>

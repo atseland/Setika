@@ -126,7 +126,7 @@ Beskrivelsene lages i `crates/setika-api/src/a11y.rs` og `a11y/speech.rs` (komma
   kontrolleres ikke.
 - **Innstillinger → Generelt → Skill objekter med mønster og form**: kurver og linjer får strek etter
   fargen, punktene får hvert sitt merke etter tur (punkter har ingen palettfarge), i 2D og 3D.
-  Merket vises ved øyet i CAS-raden. Mønsteret erstatter motorens egen strek på kurver; en strek
+  Merket står i venstre kant av CAS-raden (D404). Mønsteret erstatter motorens egen strek på kurver; en strek
   valgt i egenskapene på andre objekter står. Eier: `patternOf` i `ui/src/shared/a11y.ts`.
 - Utvalgte stolper og areal i sannsynlighetsvisningen har skravur (og stolpene kontur).
 - «Mer kontrast» i systemet gir et høykontrasttema.

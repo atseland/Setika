@@ -1,37 +1,40 @@
-// Merket til et objekt i grafikken (strek eller punktmerke), vist ved øyet i CAS-raden, så raden kan
-// kobles til figuren uten farge. Merket kommer fra `patternOf` (shared/a11y.ts), samme som tegningen bruker.
+// Merket til objektet i grafikken, i venstre kant av CAS-raden, så raden kan kobles til figuren:
+// en loddrett strek i objektets farge med samme strektype som i grafen, eller punktmerket på linje
+// med svaret. Merket kommer fra `patternOf` (shared/a11y.ts), samme som tegningen bruker.
 import { Show } from "solid-js";
 import { type PatternMark } from "../../shared/a11y";
+import { cssColor } from "../../shared/color";
 
 export default function PatternBadge(props: { mark: PatternMark; color?: string }) {
-  const stroke = () => (props.color?.startsWith("--") ? `var(${props.color})` : "currentColor");
+  const color = () => (props.color ? cssColor(props.color) : "currentColor");
   const dash = () => props.mark.dash?.join(" ");
   return (
-    <svg
-      class="ik pattern-badge"
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      data-pattern-dash={dash() ?? "solid"}
-      data-pattern-shape={props.mark.shape}
-      style={{ color: stroke() }}
+    <Show
+      when={props.mark.stroke}
+      fallback={
+        <svg
+          class="pattern-badge punkt"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          data-pattern-dash={dash() ?? "solid"}
+          data-pattern-shape={props.mark.shape}
+          style={{ color: color() }}
+        >
+          <Shape shape={props.mark.shape} />
+        </svg>
+      }
     >
-      {/* En strek (også heltrukken) er en linje; bare punkter er figurer. */}
-      <Show
-        when={!props.mark.stroke}
-        fallback={
-          <path
-            d="M2 12H22"
-            stroke-dasharray={dash()}
-            vector-effect="non-scaling-stroke"
-            stroke-width="3"
-            fill="none"
-            stroke="currentColor"
-          />
-        }
+      {/* Uten `viewBox`: streken er så høy som raden, og stiplingen har samme mål som i grafen. */}
+      <svg
+        class="pattern-badge strek"
+        aria-hidden="true"
+        data-pattern-dash={dash() ?? "solid"}
+        data-pattern-shape={props.mark.shape}
+        style={{ color: color() }}
       >
-        <Shape shape={props.mark.shape} />
-      </Show>
-    </svg>
+        <line x1="50%" y1="0" x2="50%" y2="100%" stroke-dasharray={dash()} />
+      </svg>
+    </Show>
   );
 }
 

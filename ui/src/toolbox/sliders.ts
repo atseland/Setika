@@ -10,6 +10,17 @@ export function undefinedNames(error: EngineError): string[] {
   return Array.isArray(names) ? names.filter((n): n is string => typeof n === "string") : [];
 }
 
+/**
+ * Navnene som mangler en verdi når øyet ikke kunne vise raden, som tilbyr glidere for `offered`.
+ * Kommandoene (`Sirkel((0, 0), r)`) sier «Ukjent navn», kurvene `geo.undefinedName`.
+ */
+export function missingValues(error: EngineError | undefined, offered: string[]): string[] {
+  if (!error) return [];
+  const names = undefinedNames(error);
+  if (names.length > 0) return names;
+  return error.code === "unknownName" ? offered : [];
+}
+
 /** Teksten på knappen: «Lag glidere a, b». */
 export const makeSlidersLabel = (names: string[]) =>
   t(names.length === 1 ? "algebra.makeSlider" : "algebra.makeSliders", { names: names.join(", ") });
@@ -18,17 +29,17 @@ export const makeSlidersLabel = (names: string[]) =>
 export const SLIDERS_SHORTCUT = "Shift+Enter";
 
 /**
- * Skift+Enter i et felt der feilen med knappen «Lag glidere» vises, gjør det knappen gjør.
- * Uten en slik feil (eller med andre taster samtidig) gjør tasten det Enter gjør, så `false`.
+ * Skift+Enter i et felt der raden mangler verdier for `names`, gjør det «Lag glidere» gjør.
+ * Uten slike navn (eller med andre taster samtidig) gjør tasten det Enter gjør, så `false`.
  */
 export function createSlidersKey(
   event: KeyboardEvent,
-  error: EngineError | undefined,
+  names: string[],
   create: () => void,
 ): boolean {
   if (event.key !== "Enter" || !event.shiftKey || event.isComposing) return false;
   if (event.ctrlKey || event.metaKey || event.altKey) return false;
-  if (!error || undefinedNames(error).length === 0) return false;
+  if (names.length === 0) return false;
   // Uten dette sender skjemaet inntastingen en gang til.
   event.preventDefault();
   create();

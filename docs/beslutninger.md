@@ -2,7 +2,7 @@
 
 Fila sier hva eieren har bestemt om hvordan Setika skal oppføre seg. Et valg som står her, er tatt, og bare eieren kan endre det. Søk her før du spør.
 Endres et valg, skrives raden om i samme commit som endringen. Det legges ingen ny rad med «ERSTATTER», og historikken står i git.
-Et nytt valg får neste ledige D-nummer, nå D403. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
+Et nytt valg får neste ledige D-nummer, nå D405. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
 Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begynner med `e6019582:`, er en fil eller linje slik den var på den commiten (`git show e6019582:docs/…`); fila er slettet eller skrevet om siden. Sier kildene forskjellige ting om et valg, tas motstriden med eieren.
 
 ## Produkt og teknikk
@@ -366,6 +366,8 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | D281 | 2026-12-08 | Filmenyen har to knapper (filknapp med status og åpning), brukerens oppsett. | e6019582:docs/review/2026-12-13/beta/runde1/kryss-claude-om-gpt.md:59 | Ordlyden i kilden er uklar. |
 | D282 | ? | Lete Sans Math er standard matematikkskrift og STIX Two Math alternativ; valget i Innstillinger → Lesing og syn følger appen på tvers av dokumenter. | docs/design/system/matematikk.md:3; docs/design/system/components/CASrad/README.md:7; docs/design/system/README.md:7 |  |
 | D283 | ? | Ikonfarger per verktøyfamilie: petrol for Flytt, blått for Algebra/Løs/Analyse, lilla for Graf, brent oransje for geometri. | docs/design/system/components/Verktoykolonne/README.md:19 |  |
+| D403 | 2026-12-30 | En bokstav uten verdi er ikke en feil. Etter Enter viser raden svaret og knappen «Lag glider a» under det, ingenting mer. Trykker eleven på øyet, får knappen fokus, og over den står «Graf kan ikke vises, a er ikke definert.» på en egen, rolig linje. Feilkortet for skrivefeil har ikon og melding på samme linje og gjentar ikke det som står i feltet; kilden vises bare når feilen gjelder et sted midt i teksten. | samtalen 2026-12-30 | At en figurrad sier «Figur kan ikke vises, …», er agentens forslag. |
+| D404 | 2026-12-30 | Venstre kolonne i CAS-raden (alternativ A): inntasting og svar står på hver sin linje, nummeret på linje med inntastingen og øyet på linje med svaret, på samme loddrette akse. Fargemerket står i venstre kant: en strek i objektets farge med samme strektype som i grafen, eller punktmerket på linje med svaret. Pekeren over øyet gir ingen ramme. | samtalen 2026-12-30 | At en vist figurrad har merket også når «Skill objekter med mønster og form» er av, er agentens forslag. |
 
 ### Universell utforming
 

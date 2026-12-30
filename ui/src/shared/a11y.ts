@@ -5,7 +5,7 @@ import { createEffect, createMemo, createRoot, createSignal, type Accessor } fro
 import type { DrawItem, DrawList, ViewId, Viewport } from "../backend/api";
 import { inMotion } from "../state/calm";
 import { OBJECT_PALETTE } from "../generated/contract";
-import type { ObjectKind } from "../generated/dto";
+import type { ObjectDto, ObjectKind } from "../generated/dto";
 import { onNewDocument } from "../state/documentScope";
 import { objects } from "../state";
 import { language, t } from "../i18n";
@@ -393,6 +393,14 @@ export function patternOf(id: number | null | undefined): PatternMark | undefine
   const planned = marks().get(id);
   return planned && (drawn().get(id) ?? planned);
 }
+
+/** Merket til et objekt uten mønster: en heltrukken strek, eller en prikk for et punkt. */
+export const plainMark = (object: ObjectDto | undefined): PatternMark | undefined =>
+  object && {
+    dash: null,
+    shape: "dot",
+    stroke: object.kind !== "point" && object.kind !== "point3",
+  };
 
 /**
  * `patternOf` som en ren funksjon over merkene nå. Leses i en effekts beregning, så en visning som

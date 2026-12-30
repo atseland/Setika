@@ -67,8 +67,8 @@ describe("Setika i nettleseren", () => {
     await button.waitFor();
     assert.equal(await field.inputValue(), "");
     assert.equal((await t.objects()).length, 0);
-    // Tasten står ved knappen, og knappen forteller om den.
-    await t.casLine(1).getByText("eller trykk Skift+Enter i feltet").waitFor();
+    // Tasten står i hintet på knappen.
+    assert.equal(await button.getAttribute("title"), "Skift+Enter i feltet");
     assert.equal(await button.getAttribute("aria-keyshortcuts"), "Shift+Enter");
     // Skift+Enter i det tomme feltet under lager gliderne uten at markøren forlater det.
     await field.press("Shift+Enter");
@@ -94,13 +94,19 @@ describe("Setika i nettleseren", () => {
     await field.press("Enter");
     const button = makeSliders(1, "Lag glidere a, b");
     await button.waitFor();
-    // Pil opp går til raden, og knappen er det neste Tab når.
+    // Pil opp går til raden. Knappen står under svaret, så Tab når den etter knappene i svarlinjen.
     await field.press("ArrowUp");
     await t.until(() => t.casField(1).evaluate((el) => el === document.activeElement), "raden");
-    await t.page.keyboard.press("Tab");
-    assert.equal(await button.evaluate((el) => el === document.activeElement), true);
+    const reached = () => button.evaluate((el) => el === document.activeElement);
+    for (let i = 0; i < 3 && !(await reached()); i++) await t.page.keyboard.press("Tab");
+    assert.equal(await reached(), true);
     await t.page.keyboard.press("Enter");
     await t.until(async () => !!(await t.rowSlider("b")), "knappen laget gliderne");
+    // Knappen forsvinner, så fokus går til den første glideren og ikke til ingenting.
+    await t.until(
+      () => t.page.evaluate(() => document.activeElement?.type === "range"),
+      "fokus på glideren",
+    );
   });
 
   it("Skift+Enter virker ikke etter at teksten er endret, og gjelder den nye raden", async () => {
@@ -159,7 +165,7 @@ describe("Setika i nettleseren", () => {
     await t.idle();
     // Uten en rad som spør, er Skift+Enter vanlig Enter.
     await edit.press("Shift+Enter");
-    await t.casLine(1).getByText("eller trykk Skift+Enter i feltet").waitFor();
+    await makeSliders(1, "Lag glidere a, b").waitFor();
     assert.deepEqual(await t.objects(), []);
     await edit.press("Shift+Enter");
     await t.until(

@@ -9,7 +9,7 @@
   - flere kurver får egne strektyper, aldri bare ny farge; fargene er `kurve-3` til `kurve-6`
 - **Navn:** hver kurve har navnet sitt (*f*, *g*) i kursiv `matte` ved enden, i samme farge som kurven og på en liten `flate`-lapp.
 - **Punkter:** fylte sirkler i `blekk` med `flate`-kant (`crates/setika-api/src/render/draw.rs`). Navnet (*A*, *B*) følger valgt matematikkskrift i kursiv (`.g-punkt-h`).
-- **Merket i CAS-loggen** (`.pattern-badge` ved øyet på raden) viser det samme som tegnes: en kort strek med samme strektype, et punkt eller en liten flate.
+- **Merket i CAS-loggen** (`.pattern-badge` i venstre kant av raden) viser det samme som tegnes: en loddrett strek med samme strektype, eller punktmerket.
 
 ## 3D
 

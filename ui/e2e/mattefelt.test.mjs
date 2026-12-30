@@ -133,10 +133,11 @@ describe("mattefeltet i CAS", () => {
     assert.match(await t.field().inputValue(), /^a\s*[*·]\s*b$/);
   });
 
-  it("en ufullstendig tekst med `^` står hel i feltet og stemmer med feilen (S-4)", async () => {
+  it("en ufullstendig tekst med `^` står hel i feltet, også med feilen over (S-4)", async () => {
     await t.casOpen();
     // Tekst motoren ikke kan gjøre om til LaTeX, vises som tekst i feltet. `\^` ble lest som en
-    // aksent og slukte resten: feltet viste «Løs(x^» mens feilen sa «Løs(x^2 =».
+    // aksent og slukte resten: feltet viste «Løs(x^». Feilen gjentar ikke teksten (D403), så feltet
+    // er det eneste stedet den står.
     await t.casSet(1, "Løs(x^2 = ");
     const shown = async () => {
       await t.page.evaluate(
@@ -152,8 +153,7 @@ describe("mattefeltet i CAS", () => {
     assert.match((await shown()).ascii, /Løs\(x\^2=/);
     await t.page.keyboard.press("Enter");
     await t.idle();
-    const error = await t.casError(1).innerText();
-    assert.match(error, /Løs\(x\^2 =/);
+    assert.equal((await t.casError(1).innerText()).trim(), "Uttrykket er ikke fullført.");
     const after = await shown();
     assert.match(after.ascii, /Løs\(x\^2=/);
     assert.equal(after.text.trim(), "Løs(x^2 =");
@@ -169,30 +169,31 @@ describe("mattefeltet i CAS", () => {
     await t.idle();
     assert.equal(await t.casError(1).count(), 1);
     assert.equal((await t.casRows()).length, 0);
-    // Kildelinja viser det eleven skrev (feltets innhold som formel), ikke forrige lesbare tekst (#102).
-    const source = () =>
-      t.casError(1).locator("code annotation[encoding='application/x-tex']").textContent();
-    assert.equal(await source(), "5+2^{(3}");
+    // Kortet gjentar ikke det som står i feltet (D403), og viser aldri forrige lesbare tekst (#102).
+    assert.equal(await t.casError(1).locator("code").count(), 0);
   });
 
-  it("kildelinja under lesefeilen viser det eleven skrev, også i en lagret rad (#102)", async () => {
+  it("lesefeilen forsvinner når eleven redigerer, og viser aldri den forrige teksten, også i en lagret rad (#102)", async () => {
     await t.casOpen();
-    const source = (row) =>
-      t.casError(row).locator("code annotation[encoding='application/x-tex']").textContent();
+    /** Kortet står, uten kildelinje: det eleven skrev, står i feltet (D403). */
+    const card = async (row) => {
+      assert.equal(await t.casError(row).count(), 1, `kortet på rad ${row}`);
+      assert.equal(await t.casError(row).locator("code").count(), 0, "kildelinje i kortet");
+    };
     await t.field().focus();
     for (const key of ["g", "(", "t", ")", ":", "=", "t", "^", "(", "Delete", "2", "t"])
       await t.page.keyboard.press(key);
     await t.idle();
     await t.page.keyboard.press("Enter");
     await t.idle();
-    assert.equal(await source(1), "g(t):=t^{(2t}");
-    // Eleven skriver videre uten å lukke: kortet forsvinner, og Enter viser den nye kilden.
+    await card(1);
+    // Eleven skriver videre uten å lukke: kortet forsvinner, og Enter viser det igjen.
     await t.page.keyboard.press("4");
     await t.idle();
     assert.equal(await t.casError(1).count(), 0, "kortet står etter redigeringen");
     await t.page.keyboard.press("Enter");
     await t.idle();
-    assert.equal(await source(1), "g(t):=t^{(2t4}");
+    await card(1);
     // Eleven retter: feilen forsvinner, og raden regnes ut.
     await t.page.keyboard.press(")");
     await t.idle();
@@ -208,7 +209,7 @@ describe("mattefeltet i CAS", () => {
     await t.idle();
     await t.page.keyboard.press("Enter");
     await t.idle();
-    assert.equal(await source(2), "2+3^{(4}");
+    await card(2);
     await t.page.keyboard.press("5");
     await t.idle();
     assert.equal(
@@ -218,7 +219,7 @@ describe("mattefeltet i CAS", () => {
     );
     await t.page.keyboard.press("Enter");
     await t.idle();
-    assert.equal(await source(2), "2+3^{(45}");
+    await card(2);
   });
 
   it("en lesefeil gjelder ikke lenger når programmet setter ny tekst i feltet (#68)", async () => {
