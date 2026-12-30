@@ -268,6 +268,20 @@ describe("Layout og navigasjon", () => {
       assert.equal(await log.evaluate((e) => e.scrollTop), 0);
     });
 
+    it("klipper ikke et kort svar ved siden av «Definisjon» i det smaleste vinduet", async () => {
+      await size(320, 640);
+      await t.casType("f(x) := x^3 - 3x");
+      await t.idle();
+      const line = t.page.locator(".cas-row .svar").first();
+      assert.equal(await line.locator(".clip").getAttribute("data-more"), "false");
+      const [tag, form] = [
+        await line.locator(".cas-tag").boundingBox(),
+        await line.locator(".cas-form").boundingBox(),
+      ];
+      assert.ok(tag.x + tag.width <= form.x, "merket står til venstre for svarformknappen");
+      assert.ok(Math.abs(tag.y + tag.height / 2 - form.y - form.height / 2) <= 2, "på samme linje");
+    });
+
     it("viser grafikken, radene og tastaturet samtidig på nettbrett på høykant", async () => {
       await size(820, 1180);
       await rows();
@@ -404,8 +418,9 @@ describe("Layout og navigasjon", () => {
       pill.x >= card.x && pill.x + pill.width <= card.x + card.width + 0.5,
       JSON.stringify({ pill, card }),
     );
-    await t.click(-2, -1);
-    await t.click(2, -1);
+    await t.click(-1, -1);
+    // Til venstre for knappene i hjørnet.
+    await t.click(1, -1);
     await guide.getByText("2 valgt").waitFor();
     // Framdriften flytter ikke figuren midt i en konstruksjon.
     const after = await surface();

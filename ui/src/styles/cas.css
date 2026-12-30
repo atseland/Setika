@@ -273,9 +273,14 @@
   color: var(--blekk);
 }
 
-/* Lappen (Definisjon, Likning) står rett til venstre for knappen. */
+/* Lappen (Definisjon, Likning) står rett til venstre for knappen og holder av plassen til den
+   (32 px og luft), så de to går ned på neste linje sammen i et smalt panel. */
+.cas-row .cas-tag:has(+ .cas-form) {
+  margin-right: 42px;
+}
+
 .cas-row .cas-tag + .cas-form {
-  margin-left: 0;
+  margin-left: -42px;
 }
 
 .cas-row .cas-form:hover {
