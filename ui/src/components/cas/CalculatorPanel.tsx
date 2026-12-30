@@ -102,6 +102,8 @@ export default function CalculatorPanel() {
   const [stop, setStop] = createSignal("f0", { ownedWrite: true });
   /** Hvor langt tilbake i historikken piltastene har bladd. */
   let back = 0;
+  /** Det som sto i feltet da bladingen begynte; det kommer tilbake nederst i historikken. */
+  let draft = "";
   let busy = false;
   onSettled(fetchHistory);
   /** Et nytt svar rulles fram når det er tegnet; i Solid 2 er listen ikke tegnet rett etter `setHistory`. */
@@ -150,8 +152,11 @@ export default function CalculatorPanel() {
 
   function recall(step: number) {
     const all = history();
-    back = Math.max(0, Math.min(all.length, back + step));
-    replace(back === 0 ? "" : all[all.length - back].source);
+    const next = Math.max(0, Math.min(all.length, back + step));
+    if (next === back) return;
+    if (back === 0) draft = input();
+    back = next;
+    replace(back === 0 ? draft : all[all.length - back].source);
   }
 
   function keys(event: KeyboardEvent) {
@@ -170,7 +175,9 @@ export default function CalculatorPanel() {
   }
 
   function typed(value: string) {
+    // Det som skrives nå, er utkastet: bladingen begynner på nytt derfra.
     // En regneoperasjon først fortsetter fra forrige svar.
+    back = 0;
     setInput(history().length > 0 && /^[+*/^·×÷]$/.test(value) ? `ans${value}` : value);
     setError(undefined);
   }

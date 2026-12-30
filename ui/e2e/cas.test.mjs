@@ -569,6 +569,21 @@ describe("CAS og kalkulator i nettleseren", () => {
     await press("ArrowUp");
     assert.equal(await input.inputValue(), "ans*12");
     await press("Escape");
+    // Utkastet kommer tilbake nederst, og Pil ned uten blading rører det ikke.
+    await input.fill("5+");
+    await press("ArrowDown");
+    assert.equal(await input.inputValue(), "5+");
+    await press("ArrowUp");
+    await press("ArrowUp");
+    await press("ArrowDown");
+    await press("ArrowDown");
+    assert.equal(await input.inputValue(), "5+");
+    // En endret, hentet regning er det eleven skriver nå.
+    await press("ArrowUp");
+    await input.pressSequentially("+1");
+    await press("ArrowDown");
+    assert.equal(await input.inputValue(), "sin(30) + nCr(5, 2) + 3!+1");
+    await press("Escape");
     await press("Control+Enter");
     await t.page.getByRole("button", { name: "Desimaltall", exact: true, pressed: true }).waitFor();
 
