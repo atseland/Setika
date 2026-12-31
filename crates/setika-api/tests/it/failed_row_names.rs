@@ -355,3 +355,68 @@ fn an_undecided_if_without_a_name_leaves_no_graph() {
         assert_eq!(with_object(&s), whole, "{:?}", shown(&s));
     }
 }
+
+/// #275: `Areal(m)` er skrevet riktig når feilen er i `m := Mangekant(A, B, x)`: raden sier at `m`
+/// mangler, ikke at kommandoen er brukt feil. Det gjelder alle kommandoer som tar en figur.
+#[test]
+fn a_command_on_a_name_from_a_failed_row_says_the_name_is_missing() {
+    let above = [
+        "A := (0, 0)",
+        "B := (2, 0)",
+        "m := Mangekant(A, B, x)",
+        "l := Linje(A, 3)",
+        "s := Linjestykke(A, x)",
+    ];
+    for (text, name) in [
+        ("Areal(m)", "m"),
+        ("Omkrets(m)", "m"),
+        ("Hjørne(m, 1)", "m"),
+        ("Areal(m) + 1", "m"),
+        ("q := Areal(m)", "m"),
+        ("n := Speil(m, y = 1)", "m"),
+        ("Tangent(A, m)", "m"),
+        ("Midtpunkt(s)", "s"),
+        ("Lengde(s)", "s"),
+        ("Avstand(A, l)", "l"),
+        ("Normal(A, l)", "l"),
+        ("Skjæring(l, y = 1)", "l"),
+    ] {
+        let mut s = ten_digits();
+        for (i, row) in above.iter().enumerate() {
+            write(&mut s, i + 1, row);
+        }
+        let _ = s.cas_eval(6, text, CasMode::Exact);
+        let row = serde_json::to_value(&s.cas_rows()[5]).unwrap();
+        assert_eq!(row["error"]["code"], "unknownName", "{text}");
+        assert_eq!(row["error"]["params"]["name"], name, "{text}");
+    }
+    // Feilen i raden selv står.
+    let mut s = ten_digits();
+    write(&mut s, 1, "A := (0, 0)");
+    write(&mut s, 2, "Mangekant(A, (2, 0), x)");
+    write(&mut s, 3, "Areal(A)");
+    assert_eq!(shown(&s)[1..], ["ERR cas.usageHelp", "ERR geo.arguments"]);
+}
+
+#[test]
+fn a_measure_follows_the_failed_row_when_it_is_mended() {
+    let mut s = ten_digits();
+    for (i, text) in ["A := (0, 0)", "B := (2, 0)", "m := Mangekant(A, B, x)"].iter().enumerate() {
+        write(&mut s, i + 1, text);
+    }
+    write(&mut s, 4, "Areal(m)");
+    let area = |s: &Session| shown(s)[3].clone();
+    assert_eq!(area(&s), "ERR unknownName");
+    write(&mut s, 3, "m := Mangekant(A, B, (0, 3))");
+    assert_eq!(area(&s), "3");
+    write(&mut s, 3, "m := Mangekant(A, B, x)");
+    assert_eq!(area(&s), "ERR unknownName");
+    s.undo();
+    assert_eq!(area(&s), "3");
+    s.redo();
+    assert_eq!(area(&s), "ERR unknownName");
+    write(&mut s, 3, "m := 5");
+    assert_eq!(area(&s), "ERR geo.arguments");
+    assert!(s.cas_delete(3));
+    assert_eq!(shown(&s)[2], "ERR unknownName");
+}

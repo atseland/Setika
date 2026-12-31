@@ -288,8 +288,8 @@ impl Walk<'_> {
             work.row_carried.keep_in(result);
         }
         let outcome = self.pass_on(saved, sequence.as_ref(), outcome, work);
-        let outcome = self.late_errors(&expr, outcome, work);
         let outcome = self.line_in_space(saved, &expr, outcome);
+        let outcome = self.late_errors(&expr, &asked, outcome, work);
         // `f(x) = 2` med f definert over raden er en likning i x; raden sier hvor f er
         // definert. (`a = 5` med a definert er nektet og alt en feil.)
         let outcome = match (&work.statement, outcome.error.is_none()) {
@@ -417,10 +417,55 @@ impl Walk<'_> {
             };
             trace.equation.clone()
         });
+        let asked = self.figures_by_name(asked, definitions);
         // Med en ukjent bokstav i punktet eller kurven tegnes ingen tangent: raden viser alle.
         let drawn =
             c.dimension() == Dimension::Plane && self.names(definitions, |n| n.all_known(&asked));
         (if drawn { one_tangent(asked) } else { asked }, without)
+    }
+
+    /// Raden `$n` når svaret er en figur laget med en kommando (`Linjestykke(A, B)`).
+    fn figure_above(&self, name: &str) -> Option<&Arc<Trace>> {
+        let trace = self.traces.get(placeholder(name)?.checked_sub(1)?)?;
+        let made = trace.result.as_ref()?;
+        draws(made.assigned_value().unwrap_or(made)).then_some(trace)
+    }
+
+    /// `asked` med navnet på figuren for `$n` der motoren skal regne med den, så `$n` er det samme
+    /// som navnet (#275): lengden av linjestykket, likningen til planet. En kommando for figurer og
+    /// en rad som gir figuren et navn (`m := $4`), får figuren selv, og det gjør også en figur
+    /// navnet ikke gir noen verdi for (en mangekant): se [`Self::unusable_row`].
+    fn figures_by_name(&self, asked: Expr, definitions: &Definitions) -> Expr {
+        if asked.assigned_value().is_some_and(|v| matches!(v, Expr::Symbol(_))) {
+            return asked;
+        }
+        rewrite(&asked, &|e| match e {
+            Expr::Call { name, .. } if takes_figures(name) => Some(e.clone()),
+            Expr::Symbol(row) => {
+                let object = self.figure_above(row)?.saved.object(self.c)?;
+                // `Skjæring(l, c)` med to punkter: navnet er bare det ene.
+                if !self.start.companions.get(placeholder(row)?.checked_sub(1)?)?.is_empty() {
+                    return None;
+                }
+                let [piece] = definitions.get(&object.name)?.pieces.as_slice() else { return None };
+                (!draws(&piece.value)).then(|| Expr::symbol(object.name.clone()))
+            }
+            _ => None,
+        })
+    }
+
+    /// Raden `$n` i `asked` når den er en figur motoren ikke kan regne med (`$4 + 1` for en
+    /// mangekant). Uten feilen ville `$4` alene stått uten svar (#275, D376).
+    fn unusable_row(&self, asked: &Expr) -> Option<setika_expr::Message> {
+        fn first(e: &Expr, figure: &dyn Fn(&str) -> bool) -> Option<usize> {
+            match e {
+                Expr::Symbol(name) => placeholder(name).filter(|_| figure(name)),
+                Expr::Call { name, .. } if takes_figures(name) => None,
+                _ => e.children().into_iter().find_map(|e| first(e, figure)),
+            }
+        }
+        let row = first(asked, &|name| self.figure_above(name).is_some())?;
+        Some(msg!("fn.unusable", name = format!("${row}")))
     }
 
     /// Glidernavnene uttrykket bærer, og navnene som ikke kan holdes atskilt ([`carried::of_row`]).
@@ -552,6 +597,11 @@ impl Walk<'_> {
         work: &mut Work,
     ) -> Outcome {
         let c = self.c;
+        if let Some(full) = full.filter(|_| outcome.error.is_some())
+            && let Some(message) = self.names(definitions, |n| n.failed(full))
+        {
+            return Outcome::failed(message);
+        }
         let unclear = outcome
             .error
             .as_ref()
@@ -670,7 +720,7 @@ impl Walk<'_> {
     }
 
     /// Feilene som først er kjent når raden er regnet og navnet er gitt videre.
-    fn late_errors(&self, expr: &Expr, outcome: Outcome, work: &Work) -> Outcome {
+    fn late_errors(&self, expr: &Expr, asked: &Expr, outcome: Outcome, work: &Work) -> Outcome {
         let c = self.c;
         // En celle uten et tall går foran motorens feil, som bare kjenner navnet på listen.
         let without_number = names_in(expr)
@@ -683,6 +733,14 @@ impl Walk<'_> {
         };
         // #176: et navn som står for noe motoren ikke regner med (`m = Mangekant(…)`,
         // `x(N)` med `N` for alle løsningene): motorens feil sier ikke hva som er galt.
+        let unusable = match &outcome.error {
+            Some(e) => !work.is_figure && FIGURE_AS_VALUE.contains(&e.code.as_str()),
+            // `$4` alene: motoren gjentar kallet, og raden ville stått uten svar.
+            None => matches!(asked, Expr::Symbol(_)) && outcome.result.as_ref().is_some_and(draws),
+        };
+        if unusable && let Some(message) = self.unusable_row(asked) {
+            return Outcome::failed(message);
+        }
         match (&outcome.error, work.is_figure) {
             (Some(error), false) => match name_error(expr, error, &self.sequential, c) {
                 Some(message) => Outcome::failed(message),
@@ -695,6 +753,28 @@ impl Walk<'_> {
             _ => outcome,
         }
     }
+}
+
+/// Motorens feil når en figur står der den trenger en verdi.
+const FIGURE_AS_VALUE: &[&str] =
+    &["cas.notPoint", "cas.notList", "cas.notVector", "cas.notRelation"];
+
+/// Tar kommandoen `name` figurer (`Areal`, `Skjæring`, `Speil`)?
+fn takes_figures(name: &str) -> bool {
+    use commands::Owner;
+    commands::named(name)
+        .any(|r| !matches!(r.owner(), Owner::Cas) || matches!(r.op, Op::Cas(CasOp::Tangent)))
+}
+
+/// Et kall som tegner noe, og som motoren lar stå (`Mangekant(A, B, C)`, `Polylinje(A, B)`).
+fn draws(e: &Expr) -> bool {
+    use commands::Owner::{Construction, Curve, Path, Space, Surface, Text};
+    let Expr::Call { name, .. } = e else { return false };
+    e.vector_items().is_none()
+        && commands::named(name).any(|r| {
+            matches!(r.owner(), Construction | Curve | Path | Space | Surface | Text)
+                || matches!(r.op, Op::Cas(CasOp::Tangent))
+        })
 }
 
 /// Parametrene til en funksjonsdefinisjon; tom for andre rader.

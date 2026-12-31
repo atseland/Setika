@@ -2,8 +2,8 @@
 //! raden som lager figuren, viste, eller en feil. Et linjestykke er lengden sin, en sirkel og en
 //! linje er likningen, og en mangekant eller stråle kan ikke regnes med.
 
-use crate::common::{answer, code, put, put_at, ten_digits};
-use setika_api::Session;
+use crate::common::{answer, code, put, put_at, ten_digits, ten_digits_on};
+use setika_api::{Session, SurfaceKind};
 
 fn rows(texts: &[&str]) -> Session {
     let mut s = ten_digits();
@@ -132,7 +132,7 @@ fn the_length_follows_a_slider_and_a_segment_in_space_is_its_length() {
     assert_eq!(answer(&s.cas_rows()[4]), "1 + sqrt(10)");
 
     let mut s = Session::new();
-    s.set_surface(setika_api::SurfaceKind::Space);
+    s.set_surface(SurfaceKind::Space);
     put(&mut s, "s = Linjestykke((0, 0, 0), (1, 2, 2))");
     assert_eq!(answer_of(&mut s, "s + 1"), "4");
 }
@@ -166,7 +166,7 @@ fn an_approximate_length_makes_every_row_that_uses_it_approximate() {
     assert_ne!(answer_of(&mut s, "10^11*h"), "124904577240");
 
     let mut s = Session::new();
-    s.set_surface(setika_api::SurfaceKind::Space);
+    s.set_surface(SurfaceKind::Space);
     put(&mut s, "s = Linjestykke((0, 0, 0), (0.5, 1, 0))");
     let row = put(&mut s, "10^11*s");
     assert!(!equals(&row).contains(&true), "{row:?}");
@@ -319,7 +319,7 @@ fn an_angle_just_below_a_right_angle_is_not_exact() {
 /// utsnittet valgte (`2v`). Får funksjonen endelig mange toppunkter, eier raden målet igjen.
 #[test]
 fn a_refused_measure_makes_no_object() {
-    let mut s = crate::common::session_on(setika_api::SurfaceKind::Plane);
+    let mut s = crate::common::session_on(SurfaceKind::Plane);
     let f = put(&mut s, "f(x) := sin(x)").row;
     put(&mut s, "T = Toppunkt(f)");
     put(&mut s, "P := (0, 0)");
@@ -623,7 +623,7 @@ fn a_turned_vector_can_be_used_below() {
     let mut s = rows(&["Roter([2, 1], (0, 0), 90°)"]);
     assert_eq!(told(&mut s, "u"), "= [-1, 2]");
     assert_eq!(told(&mut s, "abs(u)"), "= sqrt(5)");
-    let mut s = crate::common::session_on(setika_api::SurfaceKind::Plane);
+    let mut s = crate::common::session_on(SurfaceKind::Plane);
     assert_eq!(told(&mut s, "Y := Roter([2, 1], (0, 0), 30°)"), "→ [sqrt(3) - 1/2, 1 + sqrt(3)/2]");
     assert_eq!(told(&mut s, "Y"), "= [sqrt(3) - 1/2, 1 + sqrt(3)/2]");
     assert_eq!(told(&mut s, "Roter([2, 1], (0, 0), 30°)"), "→ u = [sqrt(3) - 1/2, 1 + sqrt(3)/2]");
@@ -792,4 +792,120 @@ fn the_slope_of_a_tangent_in_decimals_is_one_number() {
     let mut s = Session::default();
     put(&mut s, "f(x) := x + e^x");
     assert_eq!(answer(&put(&mut s, "Tangent(0.7, f)")), "l: y = 3.014*x + 0.604");
+}
+
+/// Svaret på hver rad, eller koden på feilen.
+fn seen(s: &Session) -> Vec<String> {
+    let rows = s.cas_rows();
+    let answer = |r: &setika_api::CasRowDto| match (code(r), &r.output) {
+        (Some(error), _) => format!("ERR {error}"),
+        (None, output) => output.as_ref().map(|o| o.text.clone()).unwrap_or_default(),
+    };
+    rows.iter().map(answer).collect()
+}
+
+/// #275: `$n` til en figur er det samme som navnet på figuren, eller en feil som sier det. Før sto
+/// raden tom, og `$4 + 1` snakket om et punkt.
+#[test]
+fn a_reference_to_a_figure_is_what_its_name_is() {
+    let points = &["A := (0, 0)", "B := (3, 4)", "C := (0, 4)"][..];
+    let named = [
+        "Linjestykke(A, B)",
+        "Sirkelbue(A, C, (4, 0))",
+        "Linje(A, B)",
+        "Sirkel(A, 2)",
+        "Vinkel(A, B, C)",
+        "Polylinje(A, B, C)",
+        "Linjestykke((0, 0), (sqrt(2), sin(1)))",
+    ];
+    for figure in named {
+        let mut s = rows(points);
+        put(&mut s, figure);
+        let id = s.cas_rows()[3].object.unwrap();
+        let name = s.object(id).unwrap().name.unwrap();
+        for (by_row, by_name) in [
+            ("$4".to_owned(), name.clone()),
+            ("$4 + 1".to_owned(), format!("{name} + 1")),
+            ("f(x) := $4*x".to_owned(), format!("f(x) := {name}*x")),
+        ] {
+            let shown = |text: &str| {
+                let mut s = rows(points);
+                put(&mut s, figure);
+                let row = put(&mut s, text);
+                let signs: Vec<_> = row.result.iter().map(|l| l.sign).collect();
+                (seen(&s).pop(), signs, row.shown)
+            };
+            assert_eq!(shown(&by_row), shown(&by_name), "{by_row} for {figure}");
+        }
+    }
+    for figure in ["Mangekant(A, B, C)", "Stråle(A, B)", "Sektor(A, C, (4, 0))", "Ellipse(A, B, 6)"]
+    {
+        let mut s = rows(points);
+        for text in [figure, "$4", "$4 + 1", "$4 == 3", "m := $4", "$8", "Areal($4)"] {
+            put(&mut s, text);
+        }
+        let seen = seen(&s);
+        for row in [5, 6, 7, 9] {
+            assert_eq!(seen[row - 1], "ERR fn.unusable", "rad {row} for {figure}");
+        }
+        assert!(s.cas_rows()[7].object.is_some(), "m := $4 for {figure}");
+    }
+    // To punkter: `$1` er ikke det ene av dem.
+    let s = rows(&["Skjæring(x = 0, x^2 + y^2 = 4)", "$1"]);
+    assert_eq!(seen(&s)[1], "ERR fn.unusable");
+}
+
+/// #275: også når figuren endres, skjules, byttes ut, slettes og kommer tilbake.
+#[test]
+fn a_reference_to_a_figure_follows_the_row() {
+    let mut s = rows(&["A := (0, 0)", "B := (3, 4)", "Linjestykke(A, B)"]);
+    for text in ["$3", "$3 + 1", "f(x) := $3*x", "Sirkel(A, $3)", "f(2)"] {
+        put(&mut s, text);
+    }
+    let below = |s: &Session| seen(s)[3..].to_vec();
+    let five = ["5", "6", "f(x) = 5*x", "c: x^2 + y^2 = 25", "10"];
+    let ten = ["10", "11", "f(x) = 10*x", "c: x^2 + y^2 = 100", "20"];
+    assert_eq!(below(&s), five);
+    put_at(&mut s, 2, "B := (6, 8)");
+    assert_eq!(below(&s), ten);
+    s.cas_show(3, false);
+    assert_eq!(below(&s), ten);
+    s.cas_show(3, true);
+    put_at(&mut s, 3, "Stråle(A, B)");
+    assert_eq!(below(&s)[..2], ["ERR fn.unusable", "ERR fn.unusable"]);
+    put_at(&mut s, 3, "0");
+    assert_eq!(below(&s)[..3], ["0", "1", "f(x) = 0*x"]);
+    s.undo();
+    s.undo();
+    assert_eq!(below(&s), ten);
+    s.redo();
+    assert_eq!(below(&s)[0], "ERR fn.unusable");
+    s.undo();
+    assert!(s.cas_delete(3));
+    assert_eq!(seen(&s)[2..4], ["ERR cas.rowDeleted", "ERR cas.rowDeleted"]);
+    s.undo();
+    assert_eq!(below(&s), ten);
+}
+
+#[test]
+fn a_reference_to_a_figure_in_space_is_what_its_name_is() {
+    let mut s = ten_digits_on(SurfaceKind::Space);
+    let sphere = "x^2 + y^2 + z^2 = 4";
+    for (figure, alone, plus_one) in [
+        ("Kule((0, 0, 0), 2)", sphere, "ERR cas.notRelation"),
+        ("Plan((0, 0, 0), (1, 0, 0), (0, 1, 0))", "z = 0", "ERR cas.notRelation"),
+        ("Linjestykke((0, 0, 0), (1, 2, 2))", "3", "4"),
+        ("Sylinder((0, 0, 0), (0, 0, 2), 1)", "ERR fn.unusable", "ERR fn.unusable"),
+        ("Kjegle((0, 0, 0), (0, 0, 2), 1)", "ERR fn.unusable", "ERR fn.unusable"),
+        ("Mangekant((0, 0, 0), (1, 0, 0), (0, 1, 0))", "ERR fn.unusable", "ERR fn.unusable"),
+    ] {
+        put_at(&mut s, 1, figure);
+        put_at(&mut s, 2, "$1");
+        put_at(&mut s, 3, "$1 + 1");
+        assert_eq!(seen(&s)[1..], [alone, plus_one], "{figure}");
+    }
+    // Navnet figuren har gitt legemet, står ikke som et svar.
+    put_at(&mut s, 1, "Sylinder((0, 0, 0), (0, 0, 2), 1)");
+    put_at(&mut s, 2, "figur1");
+    assert_eq!(seen(&s)[1], "ERR fn.unusable");
 }

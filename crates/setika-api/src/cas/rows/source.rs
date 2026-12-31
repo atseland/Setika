@@ -7,7 +7,7 @@ use super::figure_numbers::with_numbers;
 use super::locals::{Locals, advance, defines, is_number_value};
 use super::parse::parse_row;
 use super::reading::{name_taken, statement_of};
-use super::references::{rewrite, substitute};
+use super::references::{placeholder, rewrite, substitute};
 use super::row::Row;
 use super::surface::names_in;
 use super::sync::complex_point;
@@ -18,6 +18,7 @@ use setika_expr::msg;
 use setika_expr::{BinaryOp, Expr, Message};
 use setika_geo::symbolic;
 use setika_geo::{Construction, Dimension, GeoError, ObjectKind};
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 
 /// En definisjon fra en tidligere rad, satt inn i raden som vises.
@@ -576,7 +577,8 @@ impl Walk {
         let seen = Seen { locals: &self.locals, curve: &|name| self.curve(name) };
         let at_point = tangent_at_point(&expr, rows, index + 1, c, true, &seen);
         let asked = at_point.as_ref().map_or(&expr, |(written, _)| written);
-        let full = substitute(asked, |i| self.built.get(i)?.as_ref()).map(|full| match full {
+        let asked = lengths_by_name(asked, rows, c);
+        let full = substitute(&asked, |i| self.built.get(i)?.as_ref()).map(|full| match full {
             Expr::Assign { name, params, pieces } => {
                 // Parametrene skygger for definisjoner med samme navn.
                 let hidden = |n: &str| params.iter().flatten().any(|p| p == n);
@@ -677,6 +679,27 @@ impl Walk {
             self.sources.insert(name.to_owned(), Source { named: None, function: Some(function) });
         }
         self.built.push(full);
+    }
+}
+
+/// `asked` med navnet på linjestykket eller buen for `$n`, så grafen til `f(x) := $4*x` og
+/// `Sirkel(A, $4)` følger lengden som når navnet står der (#275). En rad som bare gir figuren et navn
+/// (`n := $4`), får figuren selv.
+fn lengths_by_name<'e>(asked: &'e Expr, rows: &[Row], c: &Construction) -> Cow<'e, Expr> {
+    if asked.assigned_value().is_some_and(|v| matches!(v, Expr::Symbol(_))) {
+        return Cow::Borrowed(asked);
+    }
+    let length = |e: &Expr| {
+        let Expr::Symbol(name) = e else { return None };
+        let row = rows.get(placeholder(name)?.checked_sub(1)?)?;
+        let object = c.get(row.shown_id()?)?;
+        matches!(object.kind, ObjectKind::Segment | ObjectKind::Segment3 | ObjectKind::Arc)
+            .then(|| Expr::symbol(object.name.clone()))
+    };
+    let refers = asked.free_symbols().iter().any(|n| placeholder(n).is_some());
+    match refers {
+        true => Cow::Owned(rewrite(asked, &length)),
+        false => Cow::Borrowed(asked),
     }
 }
 

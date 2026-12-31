@@ -279,7 +279,11 @@ Orkestratorens valg:
   `fn.unusable`, også en sektor, selv om raden som lager den, viser arealet; appen velger aldri areal eller omkrets for eleven (D368), og `Areal(m)` står
   som før. `x(N)` der `N` står for alle løsningene (en periodisk funksjon), gir
   `cas.coordinateOfSolutions`, aldri punktet utsnittet valgte. Verdien kommer fra
-  `figure_answer.rs::name_value`, feilene fra `name_error`.
+  `figure_answer.rs::name_value`, feilene fra `name_error`. `$n` til en rad med en figur er det
+  samme som navnet på figuren (`calculate.rs::figures_by_name`), også i grafen til `f(x) := $4*x`;
+  har figuren ingen verdi, eller flere punkter, står «$4» i `fn.unusable` (#275, agentens forslag).
+  Feilet raden som definerer navnet, får kommandoen som bruker det (`Areal(m)`), `unknownName` med
+  navnet, ikke `cas.usageHelp`: feilen står i raden over.
 - **Sletting:** slettes raden til et punkt eller en funksjon (C5, orkestratorens valg 2026-12-09), går
   objektet og alt som bygger på det, og radene som viser noe av det. Slettes et tall (`a := 2`, også når det
   er vist som glider, D384), står radene som bruker det, og gir det de ville gitt i et dokument uten

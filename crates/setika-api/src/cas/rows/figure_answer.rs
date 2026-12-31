@@ -1060,7 +1060,8 @@ pub(super) fn unusable_name(
 ) -> Option<Message> {
     let Expr::Symbol(name) = expr else { return None };
     let object = c.get(c.find(name)?)?;
-    (matches!(object.kind, ObjectKind::Ray | ObjectKind::Polygon | ObjectKind::Sector)
+    use ObjectKind::{Polygon, Polygon3, Ray, Sector, Solid};
+    (matches!(object.kind, Ray | Polygon | Sector | Polygon3 | Solid)
         && !definitions.contains_key(name))
     .then(|| setika_expr::msg!("fn.unusable", name = name))
 }
