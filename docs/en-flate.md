@@ -72,7 +72,7 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   `a := 2` under `f(x) := a x^2`), står det skjult og hører fortsatt til raden, så øyet viser det
   igjen og en lagret fil åpnes uten ekstra rad (`sync.rs::set_shown_with`). Øyet følger om
   objektet er synlig, for alle slags objekter: et objekt skjult i Egenskaper har øyet av, og øyet
-  viser det igjen (`compute.rs`, `shown`; agentens valg, S30).
+  viser det igjen (`present.rs`, `shown`; agentens valg, S30).
 - **Rader under ser ikke radens glidere**: `a + 1` og `Løs(f'(x) = 0; x)` står symbolsk.
   Unntaket er en rad som bygger på funksjonen og er en funksjonsdefinisjon (`g(x) := f(x) + 1`,
   `d(x) := f'(x)`, også via en annen funksjon; #124), et tall (`b := f(2)`, `f(2)`, `f'(1)`) eller
@@ -95,7 +95,7 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   med samme navn, gir raden `cas.sliderNameTwice` når navnet ikke står igjen i det symbolske
   svaret (`Løs(f(1) - g(1) = x)` ville gitt `x = 0`); et svar med navnet står (review S20). Ved a = 0 gir `Ekstremalpunkt(f)` `{}`.
   For de andre gjelder bare visningen: det raden gir videre (`$n`, `g(2)`), er symbolsk (`values_scope` i
-  `cas/rows/compute.rs`); radene under et vist tall (`b + 1`) viser tallet gjennom navnet, mens
+  `cas/rows/slider_values.rs`); radene under et vist tall (`b + 1`) viser tallet gjennom navnet, mens
   `$n` står med navnene. Eier to rader hver sin `a`, viser `h(x) := f(x) + g(x)` og `f(1) + g(2)`
   hver sin verdi, og en `a` raden skriver selv, er et fritt navn (`m(x) := f(x) + a` gir `2x + a`).
   Det symbolske svaret slår de to a-ene sammen (`f(1) - g(1)` blir 0), så et tall eller et punkt
@@ -223,7 +223,7 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   (`Skjæring(f, g, n)`, `Tangent(P, c, n)`, `RegulærMangekant(A, B, n)`,
   `GrafSkjæring(f, g, 1, -5, b)`, `Hjørne(p, n)`) tar et fast tall, også når punktet er skrevet inn
   i kallet (`Tangent((5, 5), c, n)`): et tall fra figuren der gir `geo.argumentFixed` i stedet for
-  et ekko (`fixed_argument` i `cas/rows/compute.rs`). Et tall skrevet i CAS og ikke vist
+  et ekko (`fixed_argument` i `cas/rows/figure_trial.rs`). Et tall skrevet i CAS og ikke vist
   (`a := 2`) settes inn i raden og virker på begge slags plasser som før.
 
 ## Rader, navn og likhetstegn
@@ -240,12 +240,12 @@ Orkestratorens valg:
   `N = (-1, 0)` først og de andre punktene med neste ledige navn under. `N` under gir punktet,
   som `D = Skjæring(f, g)` (#105), og et punkt funnet numerisk står med ≈ også i
   definisjonsraden (#175). Viser raden det eksakte punktet, regner radene under med det, også for
-  punktene uten navn i raden (`x(E)` gir `π/2`, `rows/compute.rs::give_exact_points`). Variabelen er funksjonens egen (`f(t)` gir `t = -2`), og
+  punktene uten navn i raden (`x(E)` gir `π/2`, `rows/row_points.rs::give_exact_points`). Variabelen er funksjonens egen (`f(t)` gir `t = -2`), og
   `N = Nullpunkt(f, 1)` gir punktet raden viser, også når det er valgt i utsnittet (en periodisk
   funksjon), som `Skjæring` (#105). Er punktet skjult i Egenskaper, står det ikke i
   raden, og navnet får svaret slik raden viser det. En familie (`x = k·π`), ingen løsning, et uttrykk uten punkter
   (`Nullpunkt(x^2 - 9)`) og 3D gir navnet svaret slik raden viser det; uten nummer bindes navnet
-  aldri til et punkt utsnittet har valgt (`rows/compute.rs::root_point`). `Toppunkt`, `Bunnpunkt`,
+  aldri til et punkt utsnittet har valgt (`rows/row_points.rs::root_point`). `Toppunkt`, `Bunnpunkt`,
   `Vendepunkt` og `Terrassepunkt` følger samme regel, også uten navn, med nummer
   (`Toppunkt(f, 2)`) og der de før skilte seg fra `Ekstremalpunkt` (Orkestratorens valg
   2026-12-27): et uttrykk eller en variabel som argument tegner ingenting, en familie gir punktene

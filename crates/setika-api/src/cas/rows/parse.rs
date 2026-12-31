@@ -272,7 +272,7 @@ fn vertical_line_equation(expr: &Expr) -> Option<&str> {
 /// kan ikke grafikken).
 /// Punktene og linjen står med navn i formen, så funksjonen regnes på nytt når de flyttes.
 /// Linjen kan være et linjeobjekt eller `Linje(…)` gjennom to punkter, før eller etter punktet.
-/// En loddrett linje er ingen funksjon (`row.verticalLine`, se `compute::vertical_line_function`).
+/// En loddrett linje er ingen funksjon (`row.verticalLine`, se `calculate::vertical_line_function`).
 /// `None` for alt annet, også i rommet og når navnene ikke er punkter og linjer.
 fn line_function(expr: &Expr, c: &Construction) -> Option<Expr> {
     use setika_expr::BinaryOp::{Add, Div, Mul, Sub};
