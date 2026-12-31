@@ -157,7 +157,8 @@ Typene står i `ui/src/generated/dto.ts` og
 
 Inn: `PythonSeries { series: PythonSeriesItem[], view?: Bounds }`, der `PythonSeriesItem { name,
 kind: "line" | "points", points: [x, y][] }`. `name` er `label=` fra matplotlib eller tom; `line` er
-en linje med strek, `points` er `scatter` og linjer uten strek (`'o'`, `errorbar(fmt='o')`, `stem`);
+en linje med strek, `points` er `scatter` og linjer uten strek (`'o'`, `errorbar(fmt='o')`, `stem`),
+med bare punktene `markevery` viser. Et boksplott sendes ikke;
 `view` er plottets `xlim`/`ylim`. Ut: `PythonSent { created, updated, thinned: { name, from, to }[],
 ids, view }`. Bygges som `Expr` (ingen tekst limes sammen) og er ett
 angresteg (`construction.transaction`); ved feil er ingenting endret.

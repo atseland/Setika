@@ -9,7 +9,7 @@ import type { EditorState, Extension } from "@codemirror/state";
 import { EditorSelection } from "@codemirror/state";
 import { type Command, EditorView, keymap } from "@codemirror/view";
 import { t } from "../../i18n";
-import { wordMistake } from "./pythonErrors";
+import { indentFollowsError, wordMistake } from "./pythonErrors";
 
 type Ruff = typeof import("@astral-sh/ruff-wasm-web");
 interface RuffDiagnostic {
@@ -104,7 +104,15 @@ async function check(view: EditorView): Promise<readonly Diagnostic[]> {
   const cursorLine = state.doc.lineAt(state.selection.main.head).number;
   const found: Diagnostic[] = [];
   const explained = new Set<number>();
-  for (const d of ruff.check(state.doc.toString())) {
+  const text = state.doc.toString();
+  const all = ruff.check(text);
+  const indented = (d: RuffDiagnostic) =>
+    d.code === "invalid-syntax" && /^Unexpected indentation/i.test(d.message);
+  const errors = new Set(
+    all.filter((d) => d.code === "invalid-syntax" && !indented(d)).map((d) => d.start_location.row),
+  );
+  for (const d of all) {
+    if (indented(d) && indentFollowsError(d.start_location.row, text.split("\n"), errors)) continue;
     let from = position(state, d.start_location);
     let to = position(state, d.end_location);
     // Feil som strekker seg til linjen under (for eksempel «mangler kolon»), hører til linjen de begynner på.

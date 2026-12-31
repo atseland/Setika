@@ -80,6 +80,65 @@ test("feilstreker og stolper: bare målepunktene er en serie", () => {
   assert.deepEqual(stem.sent, ["points 3"]);
 });
 
+test("navnet på feilstreker og stolper følger med til forklaringen og sendingen", () => {
+  for (const code of [
+    'plt.errorbar([1, 2], [2, 5], yerr=0.5, label="Måling")',
+    'plt.errorbar([1, 2], [2, 5], yerr=0.5, fmt="o", capsize=3, label="Måling")',
+    'plt.stem([1, 2], [2, 5], label="Måling")',
+  ]) {
+    const { axis } = draw(code);
+    assert.deepEqual(axis.labels, ["Måling"], code);
+    assert.deepEqual(
+      figures[0][1].series.map((s) => s.name),
+      ["Måling"],
+      code,
+    );
+  }
+  draw("plt.errorbar([1, 2], [2, 5], yerr=0.5)");
+  assert.equal(figures[0][1].series[0].name, "");
+});
+
+test("et boksplott er ikke kurver, og et markert område er ikke en søyle", () => {
+  const box = draw("plt.boxplot([[1, 2, 3, 4, 20], [2, 3, 4]])");
+  assert.deepEqual([box.axis.boxes, box.axis.curves, box.axis.points], [2, 0, 0]);
+  assert.deepEqual([box.sent, box.readable], [[], null]);
+  const filled = draw("plt.boxplot([1, 2, 3, 4], patch_artist=True)\nplt.plot([1, 2], [1, 2])");
+  assert.deepEqual([filled.axis.boxes, filled.axis.curves, filled.sent], [1, 1, ["line 2"]]);
+  const span = draw("plt.bar([1, 2], [3, 4])\nplt.axvspan(1, 2)\nplt.axhspan(1, 2)");
+  assert.deepEqual([span.axis.bars, span.axis.spans, span.axis.boxes], [2, 2, 0]);
+});
+
+test("markevery uten strek: bare punktene som vises, telles og sendes", () => {
+  const dots = (every, more = "") =>
+    draw(`plt.plot(range(5), [2, 5, 3, 7, 1], "o", markevery=${every})${more}`);
+  for (const [every, n] of [
+    ["2", 3],
+    ["(1, 2)", 2],
+    ["[0, 3]", 2],
+    ["slice(1, 4)", 3],
+    ["[True, False, False, False, True]", 2],
+  ]) {
+    const { axis, sent } = dots(every);
+    assert.deepEqual([axis.points, sent], [n, [`points ${n}`]], every);
+  }
+  // Et desimaltall er avstanden mellom merkene, regnet i figuren.
+  const spaced = draw('plt.plot(range(1, 101), range(1, 101), "o", markevery=0.2)');
+  assert.ok(spaced.axis.points > 1 && spaced.axis.points < 20, String(spaced.axis.points));
+  assert.deepEqual(spaced.sent, [`points ${spaced.axis.points}`]);
+  // Tomme verdier vises ikke.
+  const gap = draw('plt.plot([1, 2, 3], [2, np.nan, 3], "o")');
+  assert.deepEqual([gap.axis.points, gap.sent], [2, ["points 2"]]);
+  dots("(1, 2)");
+  assert.deepEqual(figures[0][1].series[0].points, [
+    [1, 5],
+    [3, 7],
+  ]);
+  // Med strek er alle punktene med i kurven.
+  assert.deepEqual(draw('plt.plot([1, 2, 3], [2, 5, 3], "o-", markevery=2)').sent, ["line 3"]);
+  // Tekst på aksen kan ikke til grafikken, heller ikke med markevery.
+  assert.deepEqual(draw('plt.plot(["a", "b"], [2, 5], "o", markevery=2)').sent, []);
+});
+
 test("Lettlest viser originalen når noe i figuren ikke kan tegnes på nytt", () => {
   const plot = "plt.plot([1, 2, 3], [2, 5, 3])\n";
   for (const code of [
@@ -108,6 +167,19 @@ test("Lettlest viser originalen når noe i figuren ikke kan tegnes på nytt", ()
     'plt.annotate("", xy=(2, 5), xytext=(1, 2), arrowprops={"arrowstyle": "->"})',
     'plt.legend(["Oslo"], title="Temperatur (°C)")',
     'plt.figlegend(["Oslo"], title="Temperatur (°C)")',
+    // Matteskrift og dreid tekst.
+    'plt.title("$x^2$")',
+    'plt.title(r"Pris (\\$)")',
+    'plt.xlabel("$x$")',
+    'plt.ylabel("$y$")',
+    'plt.legend(["$x^2$"])',
+    'plt.text(1.5, 3, "$a$")',
+    'plt.text(1.5, 3, "her", rotation=30)',
+    'plt.xticks([1, 2], ["$\\\\pi$", "b"])',
+    'plt.xticks([1, 2], ["$x^2$", "b"])',
+    "plt.xticks(rotation=45)",
+    'plt.ylabel("y", rotation=0)',
+    "plt.plot([1, 2], [3e6, 5e6])\nplt.ticklabel_format(useMathText=True)",
   ])
     assert.equal(draw(plot + code).readable, null, code);
 });
@@ -145,6 +217,9 @@ test("Lettlest holder svært små tall fra hverandre", () => {
 
 test("Lettlest tegner fortsatt kurver, punkter, søyler, kaker, tekst, rutenett og to y-akser", () => {
   for (const code of [
+    'plt.plot([1, 2], [1, 2])\nplt.title("Pris ($)")\nplt.ylabel("kr")',
+    'plt.plot([1, 200], [1, 2])\nplt.xscale("log")',
+    'plt.plot([1, 3], [1, 2])\nplt.xscale("log")',
     'plt.plot([1, 2], [1, 2], label="f")\nplt.legend()\nplt.grid()\nplt.title("t")',
     'plt.plot([1, 2], [1, 2])\nplt.text(1.5, 1.5, "her")\nplt.xlabel("x")',
     "plt.scatter([1, 2], [3, 4])",

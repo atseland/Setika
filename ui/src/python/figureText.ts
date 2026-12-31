@@ -15,7 +15,9 @@ const COUNTS: [keyof FigureDescription["axes"][number], Key, Key][] = [
   ["points", "python.alt.point", "python.alt.points"],
   ["bars", "python.alt.bar", "python.alt.bars"],
   ["wedges", "python.alt.wedge", "python.alt.wedges"],
+  ["boxes", "python.alt.box", "python.alt.boxes"],
   ["guides", "python.alt.guide", "python.alt.guides"],
+  ["spans", "python.alt.span", "python.alt.spans"],
 ];
 
 function axesText(ax: FigureDescription["axes"][number]): string {
