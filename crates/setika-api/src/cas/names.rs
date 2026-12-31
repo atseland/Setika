@@ -1095,8 +1095,15 @@ fn object_line(
         }
         return vec![line];
     }
-    // Bygger objektet på et punkt funnet numerisk, er tallene flyttall (#52).
-    let sign = match rows::found_numerically(c, o.id) {
+    // Bygger objektet på et punkt funnet numerisk, er tallene flyttall (#52). En linje gjennom
+    // skrevne punkter (`Linje((0, 0), (1.0000000000001, 1))`) er avrundet når den eksakte likningen er
+    // en annen enn den som står (#267).
+    let shown = value.text.strip_prefix(&format!("{}: ", o.name)).unwrap_or(&value.text);
+    let other = match rows::exact_line(c, o, cas) {
+        Some(exact) => !result::same_value(&exact, shown),
+        None => o.kind == ObjectKind::Line && rows::built_on_long_numbers(c, o.id),
+    };
+    let sign = match other || rows::found_numerically(c, o.id) {
         true => ResultSign::Approx,
         false => ResultSign::Gives,
     };

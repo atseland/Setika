@@ -408,8 +408,15 @@ fn fold_numbers(product: Expr, digits: u8) -> Result<Expr> {
             .reduce(|a, b| Expr::binary(BinaryOp::Mul, a, b))
             .map_or(Ok(Expr::int(1)), |p| approximate(&p, digits))?,
     };
-    let mut out = vec![value];
+    // Et tall som ble rundet til 1, står ikke (#267). `1*10^5` er standardform.
+    let one = Expr::int(1);
+    let negative = value == Expr::negate(one.clone());
+    let unit = (negative || value == one) && !rest.iter().any(is_power_of_ten);
+    let mut out = if unit { Vec::new() } else { vec![value] };
     out.extend(rest);
+    if negative && unit {
+        out[0] = Expr::negate(out[0].clone());
+    }
     Ok(out.into_iter().reduce(|a, b| Expr::binary(BinaryOp::Mul, a, b)).unwrap_or(product))
 }
 

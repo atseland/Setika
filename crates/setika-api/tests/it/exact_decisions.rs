@@ -422,14 +422,81 @@ fn equations_with_counting_are_solved_exactly() {
     check(&[
         ("Løs(nCr(n, 2) = n*(n-1)/2; n)", "cas.holdsWhereCounted"),
         ("Løs(nPr(n, 2) = n^2 - n; n)", "cas.holdsWhereCounted"),
-        ("Løs(nCr(n, 2) = n*(n-1)/2 + 1; n)", "{}"),
+        ("Løs(nCr(n, 2) = n*(n-1)/2 + 1; n)", "= {}"),
         ("Løs(nCr(n, 2) = 10; n)", "n = 5"),
-        ("Løs(nCr(n, 2) = 11; n)", "{}"),
+        ("Løs(nCr(n, 2) = 11; n)", "= {}"),
         ("Løs(nCr(n, 2) = 0; n)", "n = 0 ∨ n = 1"),
         ("Løs(nPr(n, 2) = 20; n)", "n = 5"),
         ("Løs(nCr(n + 1, 2) = 10; n)", "n = 4"),
         ("Løs(nCr(n, 2) = 2n; n)", "n = 0 ∨ n = 5"),
-        ("Løs(nCr(n, 2) = 10, 0 <= n <= 4; n)", "{}"),
+        ("Løs(nCr(n, 2) = 10, 0 <= n <= 4; n)", "= {}"),
         ("Løs(nCr(n, 2)/n = 2; n)", "n = 5"),
+    ]);
+}
+
+/// Koeffisienter som bare finnes avrundet, er tilnærmet også når alle sifrene vises, og tallene
+/// sammenlignes slik de vises (#267).
+#[test]
+fn rounded_regressions_are_not_called_equal() {
+    let mut s = Session::new();
+    let mut settings = s.settings().clone();
+    settings.rounding =
+        setika_doc::Rounding { mode: setika_doc::RoundingMode::Decimals, digits: 12 };
+    s.set_settings(settings);
+    let mut last = |rows: &str| {
+        for i in (1..=s.cas_rows().len()).rev() {
+            s.cas_delete(i);
+        }
+        run(&mut s, rows)
+    };
+    let thirds = "f := RegLin({(0, 1/3), (1, 11/6), (2, 10/3)})";
+    assert_eq!(last(thirds), "f ≈ 1.5*x + 0.333333333333");
+    assert_eq!(last(&format!("{thirds} ;; f")), "≈ 1.5*x + 0.333333333333");
+    assert_eq!(last(&format!("{thirds} ;; f(1) == 11/6")), "≈ true");
+    // Nøyaktig 0.6 og 0.1, også uten at linjen går gjennom punktene.
+    let exact = "f := RegLin({(0, 0), (1, 1), (2, 1), (3, 2)})";
+    assert_eq!(last(exact), "f = 0.6*x + 0.1");
+    assert_eq!(last(&format!("{exact} ;; f(1)")), "= 0.7");
+    assert_eq!(last(&format!("{exact} ;; f(1) == 0.7")), "true");
+    assert_eq!(last("f := RegPoly({(0, 0), (1, 1), (2, 4)}; 2)"), "f = x^2");
+    // R² er 27/28.
+    let data = "{(1, 1), (2, 3), (3, 4)}";
+    let r = format!("Forklaringsgrad({data}; RegLin({data}))");
+    assert_eq!(last(&format!("{r} == 27/28")), "≈ true");
+    assert_eq!(last(&format!("r := {r} ;; r == 27/28")), "≈ true");
+    assert_eq!(last(&format!("{r} == 26/27")), "≈ false");
+    assert_eq!(last("Numerisk(1/3) == 1/3"), "≈ true");
+    assert_eq!(last("Numerisk(1/3; 3) == 1/3"), "≈ false");
+}
+
+/// En koeffisient som er rundet til 1, skrives ikke (#267).
+#[test]
+fn a_factor_rounded_to_one_is_left_out() {
+    check(&[
+        ("1.00000000001*x", "≈ x"),
+        ("-1.00000000001*x", "≈ -x"),
+        ("y = 1.00000000001x", "≈ l: y = x"),
+        ("y = 2 - 1.00000000001x", "≈ l: y = 2 - x"),
+        ("g := 1.00000000001x", "≈ g = x"),
+        ("1.00000000001*2^x", "≈ 2^x"),
+        ("x/1.00000000001", "≈ x"),
+        ("2*1.00000000001*x", "≈ 2*x"),
+        ("f(x) := 1.00000000001x ;; f(1) == 1", "false"),
+        ("1.5*x", "= 1.5*x"),
+    ]);
+}
+
+/// En linje der sifrene i punktene faller bort, er tilnærmet (#267).
+#[test]
+fn a_line_that_loses_digits_is_approximate() {
+    check(&[
+        ("Linje((0, 0), (1.0000000000001, 1))", "≈ l: y = x"),
+        ("Linje((0, 0), (1.00000000001, 2))", "≈ l: y = 2x"),
+        ("A := (1.0000000000001, 1) ;; Linje((0, 0), A)", "≈ l: y = x"),
+        ("Linje((1.0000000000001, 0), (1.0000000000001, 1))", "≈ l: x = 1"),
+        ("Midtnormal((0, 0), (1.0000000000001, 1))", "≈ l: y = -x + 1"),
+        ("Linje((0, 0), (0.1, 0.3))", "l: y = 3x"),
+        ("Linje((0, 0), (3, 1))", "l: y = x/3"),
+        ("Linje((0, 0), (sqrt(2), 1))", "l: y = sqrt(2)*x/2"),
     ]);
 }

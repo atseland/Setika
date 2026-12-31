@@ -675,6 +675,13 @@ fn run_rounded(
     outcome.approximate = approximate
         || (decided.is_none() && (rounded_by_command || (rounded && !named_comparison)));
     outcome.exact = exact.filter(|_| decided.is_none());
+    // Koeffisientene i `f := RegLin(…)` er avrundet også når alle sifrene vises.
+    if rounded_by_command
+        && read.assigned_value().is_some_and(|value| !value.free_symbols().is_empty())
+        && let Some(line) = outcome.lines.first_mut()
+    {
+        result::approximate_name(line, &read);
+    }
     // Navnet på en sammenligning (`t := Normalfordeling(…) > 0.5`) avgjøres i radene under.
     outcome.digits_only = origin.distributions && decided.is_none();
     if let Some(note) = crate::solve_note::caveat(solve, caveat, approximate) {
@@ -696,8 +703,13 @@ fn run_rounded(
                 boolean_rounded: rounded_truth,
                 ..truth_outcome(truth, outcome)
             };
-            // En fordeling finnes bare som sifre, så den sammenlignes med dem, som i en rad under.
-            if origin.distributions { decided.on_inexact() } else { decided }
+            // En fordeling finnes bare som sifre, så den sammenlignes med dem, som i en rad under. Det
+            // samme gjelder et avrundet tall, men ikke når `Numerisk` står om hele spørsmålet.
+            if origin.distributions || rounded_by_command && numeric_of.is_none() {
+                decided.on_inexact()
+            } else {
+                decided
+            }
         }
         None => outcome,
     }
@@ -796,7 +808,10 @@ impl Sign {
 /// standardform.
 pub(super) fn approximated(lines: &mut [ResultLine]) {
     for line in lines {
-        line.sign = ResultSign::Approx;
+        // `f ≈ 1.235*x` har tegnet i svaret ([`result::approximate_name`]).
+        if line.sign != ResultSign::Gives || !line.value.text.contains(" ≈ ") {
+            line.sign = ResultSign::Approx;
+        }
         let value = format::rounded_whole_in_powers(&line.value, engine::DIGITS);
         result::set_value(line, value);
     }
