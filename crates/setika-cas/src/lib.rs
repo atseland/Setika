@@ -151,7 +151,7 @@ pub use ode::{OdeNames, ode_names};
 pub use partial::partial_fractions;
 pub use reduce::{balanced, exact_order, reduce, sort_exact};
 pub use series::{product, sum};
-pub use solve::{Domain, Solution, default_variable, solve_assuming};
+pub use solve::{Domain, Solution, default_variable, loses_count, solve_assuming};
 pub use space_exact::command as space_measure;
 pub use space_exact::{plane_line, plane_line_beside};
 pub use vector::{

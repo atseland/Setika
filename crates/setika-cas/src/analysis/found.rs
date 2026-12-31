@@ -67,7 +67,7 @@ pub(crate) fn roots_found(
             found = analysis::roots(&f, var, range, &domain);
         }
         // Et numerisk søk uten treff er ikke et bevis for at det ikke finnes nullpunkter.
-        match (found, range) {
+        let found = match (found, range) {
             (Ok(list), Some((a, b)))
                 if list.is_empty() && !solve::proves_no_roots(body, var, (a, b)) =>
             {
@@ -78,6 +78,7 @@ pub(crate) fn roots_found(
                 Err(solve::nothing_found(a, b))
             }
             (found, _) => found,
-        }
+        };
+        solve::counted_roots(body, var, found?)
     })
 }

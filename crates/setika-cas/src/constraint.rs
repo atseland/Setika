@@ -265,12 +265,13 @@ pub fn undefined_where(
             .map(|(_, value)| convert::from_expr(value))
             .collect::<Result<Vec<Node>>>()?;
         let broken = |set: &[usize]| {
+            let chosen: Vec<_> = set.iter().map(|&i| values[i].clone()).collect();
             required.iter().any(|c| {
                 let g = set
                     .iter()
                     .fold(c.argument().clone(), |g, &i| g.subs(values[i].0.as_str(), &at[i]));
                 c.satisfied(&g, true) == Some(false)
-            })
+            }) || crate::solve::uncountable(function, &chosen)
         };
         if let Some(one) = (0..values.len()).find(|&i| broken(&[i])) {
             return Ok(vec![values[one].clone()]);

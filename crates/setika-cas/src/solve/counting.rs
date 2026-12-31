@@ -169,6 +169,30 @@ pub(crate) fn counted(written: &Expr, found: Vec<Solution>) -> Result<Vec<Soluti
     Ok(kept)
 }
 
+/// Nullpunktene til `written`, prøvd som i [`counted`].
+pub(crate) fn counted_roots(written: &Expr, var: &str, found: Vec<Root>) -> Result<Vec<Root>> {
+    Counted::of(written, var)?.admits(found, var).ok_or(CasError::CannotSolve)
+}
+
+/// Gir `values` et tall `written` ikke kan telle, som 5/2 i `nCr(n, 2)`?
+pub(crate) fn uncountable(written: &Expr, values: &[(String, Expr)]) -> bool {
+    let mut counted = Counted::default();
+    values.iter().all(|(var, _)| counted.collect(written, var).is_ok())
+        && matches!(counted.holds(values), Ok(Some(false)))
+}
+
+/// Krever `written` hele tall et sted `answer` ikke gjør det? `nCr(n, 2) - nCr(n, 2) + n` er bare
+/// definert for hele tall, men forenkles til `n`.
+pub fn loses_count(written: &Expr, answer: &Expr) -> bool {
+    written.free_symbols().iter().any(|var| {
+        let (Ok(before), Ok(after)) = (Counted::of(written, var), Counted::of(answer, var)) else {
+            return false;
+        };
+        let missing = |a: &[Node], b: &[Node]| a.iter().any(|n| !b.contains(n));
+        missing(&before.from, &after.from) || missing(&before.chosen, &after.chosen)
+    })
+}
+
 fn has_or(e: &Expr) -> bool {
     matches!(e, Expr::Binary { op: BinaryOp::Or, .. }) || e.children().into_iter().any(has_or)
 }

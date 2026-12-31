@@ -75,3 +75,53 @@ fn a_copy_is_the_answer_not_the_written_sum() {
     let CasResult::Ok { row } = session.cas_eval(3, "#2", CasMode::Exact) else { panic!("rad 3") };
     assert_eq!(serde_json::to_value(row).unwrap()["input"], "(n*(n + 1))");
 }
+
+/// #274: kravet om hele tall står i definisjonen selv om leddet som stiller det, forkortes bort. Det
+/// gjelder i `Løs`, `Nullpunkt`, verdien i et tall og `Bytt`, som når uttrykket er skrevet rett inn.
+#[test]
+fn a_cancelled_count_still_needs_whole_numbers() {
+    let half = "f(n) := nCr(n, 2) - nCr(n, 2) + n - 5/2";
+    for (rows, expected) in [
+        (&[half, "Løs(f(n) = 0)"][..], "{}"),
+        (&[half, "Løs(f(x) = 0; x)"], "{}"),
+        (&[half, "Nullpunkt(f)"], "{}"),
+        (&[half, "f(5/2)"], "ERR cas.undefinedAt"),
+        (&[half, "f(-1)"], "ERR cas.undefinedAt"),
+        (&[half, "f(0)"], "-5/2"),
+        (&[half, "Løs(f(n) + 1/2 = 0)"], "n = 2"),
+        (&[half, "g(x) := f(x) + 1/2", "Løs(g(x) = 0)"], "x = 2"),
+        (&[half, "g(x) := f(x) + 1", "Løs(g(x) = 0)"], "{}"),
+        (&[half, "Bytt(f(n); n, 5/2)"], "ERR cas.undefinedAt"),
+        (&["Nullpunkt(nCr(x, 2) - nCr(x, 2) + x - 5/2)"], "{}"),
+        (&["Nullpunkt(nCr(x, 2) - nCr(x, 2) + x - 2)"], "x = 2"),
+        (&["Nullpunkt(gcd(x, 2) - gcd(x, 2) + x - 5/2)"], "{}"),
+        (&["Nullpunkt(nCr(x, 2) - 6)"], "x = 4"),
+        (&["Bytt(nCr(x, 2) - nCr(x, 2) + x; x, 5/2)"], "ERR cas.undefinedAt"),
+        (&["Bytt(nCr(x, 2) - nCr(x, 2) + x; x, 3)"], "3"),
+        // Tallet som telles, er `2n`, og det er helt for `n = 5/2`.
+        (&["f(n) := nCr(2n, 2) - nCr(2n, 2) + n - 5/2", "Løs(f(n) = 0)"], "n = 5/2"),
+        (&["f(n, k) := nCr(n, k) - nCr(n, k) + n", "f(5/2, 1)"], "ERR cas.undefinedAt"),
+        (&["f(n, k) := nCr(n, k) - nCr(n, k) + n", "f(5, 1)"], "5"),
+        (&["f(n) := nCr(n, 2) - nCr(n, 2)", "Løs(f(n) = 0)"], "ERR cas.holdsWhereCounted"),
+    ] {
+        assert_eq!(last(rows), expected, "{rows:?}");
+    }
+}
+
+/// Kravet følger definisjonen når raden endres.
+#[test]
+fn an_edited_definition_drops_the_count() {
+    let mut session = Session::new();
+    let mut run = |row: usize, text: &str| {
+        let CasResult::Ok { row } = session.cas_eval(row, text, CasMode::Exact) else {
+            panic!("{text}: kunne ikke leses")
+        };
+        serde_json::to_value(row).unwrap()["output"]["text"].as_str().unwrap_or("-").to_owned()
+    };
+    run(1, "f(n) := nCr(n, 2) - nCr(n, 2) + n - 5/2");
+    assert_eq!(run(2, "Løs(f(n) = 0)"), "{}");
+    run(1, "f(n) := n - 5/2");
+    assert_eq!(run(2, "Løs(f(n) = 0)"), "n = 5/2");
+    run(1, "f(n) := nPr(n, 1) - nPr(n, 1) + n - 5/2");
+    assert_eq!(run(2, "Løs(f(n) = 0)"), "{}");
+}
