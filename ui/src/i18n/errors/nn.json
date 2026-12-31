@@ -128,6 +128,7 @@
   "error.cas.inequalitySteps": "Ulikskapar med avrunding, forteikn eller rest er ikkje støtta enno.",
   "error.cas.expectedInequality": "Venta ein ulikskap.",
   "error.cas.holdsOnInterval": "Likninga gjeld på eit heilt intervall (mellom anna frå {from} til {to}), så løysingane kan ikkje listast opp.",
+  "error.cas.holdsWhereCounted": "Likninga stemmer for alle verdiar av {name} der begge sidene er definerte. nCr og nPr er definerte for heile tal frå 0.",
   "error.cas.integralImprecise": "Klarte ikkje å rekne ut integralet nøyaktig nok numerisk. Integranden kan vere ueigentleg, eller vanskeleg å rekne ut i flyttal.",
   "error.cas.improperUnknown": "Kan ikkje rekne ut det ueigentlege integralet: fann inga eksakt grense, og numerisk integrasjon støttar ikkje uendelege grenser. Det kan godt konvergere. Sjekk om integralet konvergerer, til dømes ved å samanlikne med eit integral du kjenner.",
   "error.cas.finiteBounds": "Grensene i intervallet må vere endelege tal.",

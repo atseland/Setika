@@ -128,6 +128,7 @@
   "error.cas.inequalitySteps": "Inequalities with rounding, sign or remainder are not supported yet.",
   "error.cas.expectedInequality": "Expected an inequality.",
   "error.cas.holdsOnInterval": "The equation holds on a whole interval (including from {from} to {to}), so the solutions cannot be listed.",
+  "error.cas.holdsWhereCounted": "The equation holds for every value of {name} where both sides are defined. nCr and nPr are defined for whole numbers from 0.",
   "error.cas.integralImprecise": "The integral could not be computed accurately enough numerically. The integrand may be improper, or hard to evaluate in floating point.",
   "error.cas.improperUnknown": "The improper integral cannot be computed: no exact limit was found, and numerical integration does not support infinite bounds. It may well converge. Check whether the integral converges, for example by comparing it with an integral you know.",
   "error.cas.finiteBounds": "The bounds of the interval must be finite numbers.",

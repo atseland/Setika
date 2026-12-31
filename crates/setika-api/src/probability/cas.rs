@@ -7,6 +7,7 @@ use setika_num::{DistributionCommand, distribution_command};
 
 use super::model;
 use crate::CasMode;
+use crate::cas::engine;
 
 fn uses_distribution(expr: &Expr) -> bool {
     matches!(expr, Expr::Call { name, args }
@@ -69,19 +70,15 @@ pub(crate) fn cas_value(
     {
         return Some(Err(msg!("prob.commandArity", name = command)));
     }
-    if !uses_distribution(target) {
+    // En sammenligning avgjøres av motoren, med tallene fra [`computed_in_answer`]; som tall ville
+    // den blitt 1 eller 0 (#267).
+    if !uses_distribution(target) || engine::is_statement(target) {
         return None;
     }
     // Binomisk og hypergeometrisk med tall som argumenter gir en kort brøk når den finnes, men
     // ikke i numerisk modus.
     if mode == CasMode::Exact
-        && let Expr::Call { name: command, args } = target
-        && let Some(found) = distribution_command(command)
-        && found.accepts(args.len())
-        && !args.iter().any(setika_cas::has_decimal)
-        && let Some(simple) =
-            args.iter().map(|a| setika_cas::simplify(a).ok()).collect::<Option<Vec<_>>>()
-        && let Some(exact) = found.exact(&simple)
+        && let Some(exact) = exact_value(target)
     {
         return Some(Ok(match name {
             Some(name) => Expr::assign(name.clone(), None, exact),
@@ -116,6 +113,28 @@ pub(crate) fn cas_value(
         Some(name) => Expr::assign(name.clone(), None, number),
         None => number,
     }))
+}
+
+/// Brøken en fordelingskommando med eksakte tall gir, når den er kort nok.
+fn exact_value(call: &Expr) -> Option<Expr> {
+    let Expr::Call { name, args } = call else { return None };
+    let found = distribution_command(name).filter(|d| d.accepts(args.len()))?;
+    if args.iter().any(setika_cas::has_decimal) {
+        return None;
+    }
+    let simple: Vec<Expr> =
+        args.iter().map(|a| setika_cas::simplify(a).ok()).collect::<Option<_>>()?;
+    found.exact(&simple)
+}
+
+/// Sammenligningen `answer` med brøken satt inn for fordelingene som har en, så
+/// `Binomisk(3, 1/3, 1) == 4/9` er avgjort eksakt. Andre svar er uendret.
+pub(crate) fn exact_in_comparison(answer: Expr) -> Expr {
+    fn go(e: &Expr) -> Expr {
+        exact_value(e).unwrap_or_else(|| e.map_children(go))
+    }
+    let statement = engine::is_statement(answer.assigned_value().unwrap_or(&answer));
+    if statement && uses_distribution(&answer) { go(&answer) } else { answer }
 }
 
 /// Verdien av en sum der en kumulativ fordeling trekkes fra 1 (`1 - Binomisk(60, 0.5, 59, sann)`)
@@ -373,6 +392,8 @@ pub(crate) fn computed_in_answer(answer: &Expr, c: &Construction) -> Option<Resu
             Expr::List(items) => {
                 items.into_iter().map(|i| reduced(i, c)).collect::<Result<_, _>>().map(Expr::List)
             }
+            // Sidene i en sammenligning, ikke sannheten som 1 eller 0.
+            e if engine::is_statement(&e) => e.try_map_children(|side| reduced(side.clone(), c)),
             // Med flere siffer enn et flyttall har, regnes det eksakt, så `1 - p` ikke blir 0. Går
             // ikke det, er flyttallet ikke noe svar: der er sannsynligheten nøyaktig 1.
             e if long_decimal(&e) => {

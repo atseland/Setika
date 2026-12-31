@@ -388,3 +388,48 @@ fn a_field_reads_the_whole_number() {
     assert_eq!(probability("10^16 + 0.5 - 10^16"), half);
     assert_eq!(probability("10^16 + 2 - 10^16"), None);
 }
+
+/// En sammenligning med en fordeling er sann eller usann, ikke 1 eller 0, og avgjøres med brøken når
+/// den finnes (#267).
+#[test]
+fn a_comparison_with_a_distribution_is_a_truth() {
+    check(&[
+        ("Normalfordeling(0, 1, 1) > 0.5", "≈ true"),
+        ("0.5 < Normalfordeling(0, 1, 1)", "≈ true"),
+        ("2*Normalfordeling(0, 1, 1) < 0.5", "≈ false"),
+        ("0.1 < Normalfordeling(0, 1, 1) < 0.9", "≈ true"),
+        ("Normalfordeling(0, 1, 1) > 0.5 og 1 < 0", "≈ false"),
+        ("Normalfordeling(0, 1, 1) > Normalfordeling(0, 1, 2)", "≈ false"),
+        ("Normalfordeling(0, 1, 1) > 0.5 ;; $1", "≈ true"),
+        ("t := Normalfordeling(0, 1, 1) > 0.5 ;; t", "≈ true"),
+        ("p := Normalfordeling(0, 1, 1) ;; 0.1 < p < 0.9", "≈ true"),
+        // Likhet leses med sifrene som vises, ulikhet med alle.
+        ("Normalfordeling(0, 1, 1) == 0.8413447461", "≈ true"),
+        ("Normalfordeling(0, 1, 1) != 0.8413447461", "≈ false"),
+        ("Normalfordeling(0, 1, 1) == 0.84", "≈ false"),
+        ("Binomisk(60, 0.5, 59, sann) < 1", "≈ true"),
+        ("1 - Binomisk(60, 0.5, 59, sann) > 0", "≈ true"),
+        ("Binomisk(3, 1/3, 1) == 4/9", "true"),
+        ("Binomisk(3, 1/3, 1) > 4/9", "false"),
+        ("f(p) := Binomisk(3, p, 1) ;; f(1/3) == 4/9", "true"),
+        ("Normalfordeling(0, -1, 1) > 0.5", "prob.sigmaPositive"),
+    ]);
+}
+
+/// `nCr(n, 2)` er et polynom i `n`, så likningen løses eksakt i de hele tallene (#267).
+#[test]
+fn equations_with_counting_are_solved_exactly() {
+    check(&[
+        ("Løs(nCr(n, 2) = n*(n-1)/2; n)", "cas.holdsWhereCounted"),
+        ("Løs(nPr(n, 2) = n^2 - n; n)", "cas.holdsWhereCounted"),
+        ("Løs(nCr(n, 2) = n*(n-1)/2 + 1; n)", "{}"),
+        ("Løs(nCr(n, 2) = 10; n)", "n = 5"),
+        ("Løs(nCr(n, 2) = 11; n)", "{}"),
+        ("Løs(nCr(n, 2) = 0; n)", "n = 0 ∨ n = 1"),
+        ("Løs(nPr(n, 2) = 20; n)", "n = 5"),
+        ("Løs(nCr(n + 1, 2) = 10; n)", "n = 4"),
+        ("Løs(nCr(n, 2) = 2n; n)", "n = 0 ∨ n = 5"),
+        ("Løs(nCr(n, 2) = 10, 0 <= n <= 4; n)", "{}"),
+        ("Løs(nCr(n, 2)/n = 2; n)", "n = 5"),
+    ]);
+}
