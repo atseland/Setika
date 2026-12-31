@@ -1291,13 +1291,11 @@ fn measure_form(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
         && let [Expr::Symbol(s)] = args
         && let Some(segment) = c.find(s).and_then(|id| c.get(id))
         && segment.kind == ObjectKind::Segment
+        && let Built::Segment { a, b } = &segment.definition
+        && let (Some(a), Some(b)) = (exact_form(c, *a), exact_form(c, *b))
     {
-        if let Built::Segment { a, b } = &segment.definition
-            && let (Some(a), Some(b)) = (exact_form(c, *a), exact_form(c, *b))
-        {
-            let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
-            return Some(Expr::call(distance, vec![a, b]));
-        }
+        let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
+        return Some(Expr::call(distance, vec![a, b]));
     }
     if let Some(exact) = plane_measure(name, args, c) {
         return Some(exact);

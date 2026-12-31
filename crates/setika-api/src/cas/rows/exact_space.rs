@@ -476,7 +476,7 @@ fn upright(
     }
     // Høyden står vinkelrett på grunnflaten, i en pyramide over gjennomsnittet av hjørnene.
     let k = exact(&Expr::binary(Div, number(last)?, length(&normal)?))?;
-    let up = exact_triple(&normal.clone().map(|n| bin(Mul, &k, &n)))?;
+    let up = exact_triple(&normal.map(|n| bin(Mul, &k, &n)))?;
     if !pyramid {
         return Some(Solid::Prism { base, up });
     }

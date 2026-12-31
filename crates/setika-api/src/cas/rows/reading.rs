@@ -269,7 +269,7 @@ fn unknown_object(name: &str, args: &[Expr], c: &Construction) -> Vec<(String, b
     for (i, arg) in args.iter().enumerate() {
         match arg {
             _ if fixed_at(i) && !plane(arg) => {
-                names.extend(arg.free_symbols().into_iter().map(|n| (n, true)))
+                names.extend(arg.free_symbols().into_iter().map(|n| (n, true)));
             }
             // En plass som følger en glider (#185): andre navn kan bli glidere (D364), men `x`, `y`,
             // `z` og `t` er variabler og ingen tall.
