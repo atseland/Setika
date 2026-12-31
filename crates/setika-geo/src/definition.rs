@@ -444,6 +444,20 @@ impl Definition {
         }
     }
 
+    /// Koordinatene til et fritt punkt: også et punkt som er skrevet med flere sifre enn et flyttall
+    /// har, og derfor står som uttrykk.
+    pub fn free_point(&self) -> Option<[f64; 2]> {
+        match self {
+            Definition::FreePoint { x, y } => Some([*x, *y]),
+            Definition::Expression(Expr::Tuple(items)) => {
+                let [x, y] = items.as_slice() else { return None };
+                let value = crate::construction::literal_value;
+                Some([value(x)?, value(y)?])
+            }
+            _ => None,
+        }
+    }
+
     /// Objektene definisjonen viser til med id (ikke navnene inne i uttrykk).
     pub fn object_parents(&self) -> Vec<ObjectId> {
         use Definition::*;

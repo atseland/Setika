@@ -1161,6 +1161,12 @@ pub(crate) fn check_number_call(
             Some(table) => table.map(Clone::clone).to_vec(),
             None => vec![operand(args, |a| is_list(a, &lookup))],
         };
+        // En funksjon alene er ikke en liste med ett ledd.
+        if let [Expr::Symbol(f)] = args
+            && state.by_name(f).is_ok_and(|o| o.kind == ObjectKind::Function)
+        {
+            return Err(GeoError::InvalidExpression(msg!("list.summaryFunction", name = name)));
+        }
         for (i, list) in lists.iter().enumerate() {
             check_list(state, list, parents)?;
             // `Antall` teller ledd av alle slag, men frekvensene er tall.

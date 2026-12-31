@@ -161,6 +161,8 @@ pub(crate) fn nonzero(n: &Node, a: &Assumptions) -> bool {
         Node::Sym(s) => a.has(s, &[Sign::NonZero]),
         Node::Mul(f) => f.iter().all(|x| nonzero(x, a)),
         Node::Pow(b, x) => x.as_num().is_some() && nonzero(b, a),
+        // Gammafunksjonen har ingen nullpunkter.
+        Node::Func(name, _) => name == "factorial",
         _ => false,
     }
 }

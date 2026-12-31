@@ -13,7 +13,7 @@ use setika_expr::{Expr, eval_f64};
 
 use crate::construction::{GeoObject, State};
 use crate::expression::{self, GeoEnv};
-use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind};
+use crate::{Construction, GeoError, ObjectId, ObjectKind};
 
 /// Hvordan fargen regnes ut. Kanalene er tall fra 0 til 1.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -220,7 +220,7 @@ impl Construction {
                 let [target, value] = args else { return Err(wrong(name, expected(), args.len())) };
                 let id = self.named_object(name, target)?;
                 let object = self.state.get(id)?;
-                if matches!(object.definition, Definition::FreePoint { .. }) {
+                if object.definition.free_point().is_some() {
                     let Expr::Tuple(items) = value else { return Err(wrong(name, expected(), 2)) };
                     let [x, y] = items.as_slice() else { return Err(wrong(name, expected(), 2)) };
                     let (x, y) = (self.eval(x)?, self.eval(y)?);

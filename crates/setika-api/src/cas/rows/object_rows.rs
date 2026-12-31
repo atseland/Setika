@@ -13,7 +13,7 @@ use setika_expr::{Expr, ParseContext, parse_with};
 use setika_expr::{to_latex, to_text};
 use setika_geo::Sliders;
 use setika_geo::spreadsheet::Relocation;
-use setika_geo::{Construction, Definition as Built, GeoError, ObjectId, ObjectKind};
+use setika_geo::{Construction, GeoError, ObjectId, ObjectKind};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Verdien i `navn = verdi` eller `navn := verdi`.
@@ -395,8 +395,7 @@ pub(crate) fn give_up_name(
 
 /// Et fritt punkt i planet eller i rommet (`(1, 2, 3)`, laget med punktverktøyet i 3D).
 fn is_free_point(c: &Construction, id: ObjectId) -> bool {
-    c.get(id).is_some_and(|o| matches!(o.definition, Built::FreePoint { .. }))
-        || c.is_free_point3(id)
+    c.get(id).is_some_and(|o| o.definition.free_point().is_some()) || c.is_free_point3(id)
 }
 
 /// De frie punktene objektet er laget av.
@@ -686,7 +685,7 @@ pub(crate) fn adopt(
     let round = |v: f64| crate::format::pixel_coordinate(v, units_per_px);
     let near = 0.5 / 10f64.powi(crate::format::pixel_decimals(units_per_px).into());
     for &id in created {
-        if let Some(Built::FreePoint { x, y }) = c.get(id).map(|o| o.definition.clone()) {
+        if let Some([x, y]) = c.get(id).and_then(|o| o.definition.free_point()) {
             c.drag_point(id, round(x), round(y))?;
         }
     }

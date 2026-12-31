@@ -5,7 +5,7 @@ use setika_expr::msg;
 use std::cell::Cell;
 
 use num_rational::BigRational;
-use num_traits::{Signed, ToPrimitive, Zero};
+use num_traits::{One, Signed, ToPrimitive, Zero};
 
 use crate::arith;
 use crate::calculus::{self, differentiate};

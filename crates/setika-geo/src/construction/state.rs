@@ -125,10 +125,9 @@ impl GeoObject {
         !self.style.look.fixed
             && (matches!(
                 self.definition,
-                Definition::FreePoint { .. }
-                    | Definition::PointAtDistance { .. }
-                    | Definition::PointOnImplicit { .. }
+                Definition::PointAtDistance { .. } | Definition::PointOnImplicit { .. }
             )
+                || self.definition.free_point().is_some()
                 // Også et punkt på en skrevet kurve dras langs den.
                 || self.definition.is_point_on_object())
     }
@@ -336,12 +335,16 @@ pub(super) fn default_style(kind: ObjectKind, definition: &Definition) -> Style 
 }
 
 fn is_free(def: &Definition) -> bool {
-    matches!(def, Definition::FreePoint { .. } | Definition::PointOnImplicit { .. })
+    matches!(def, Definition::PointOnImplicit { .. })
+        || def.free_point().is_some()
         || def.is_point_on_object()
         || crate::space::is_free_point(def)
 }
 
 /// Fjern tilordningshodet fra `navn = verdi`, og gjør et tallpar (`(1, -2)`) til et fritt punkt.
+/// Et tall med flere sifre enn et flyttall har (`1.00000000000000001`), står som det er skrevet,
+/// så det som bygges på punktet, regnes med det tallet (#225). Punktet er like fritt
+/// ([`Definition::free_point`]).
 pub(crate) fn normalize(definition: Definition) -> Definition {
     let Definition::Expression(mut expr) = definition else { return definition };
     if let Expr::Assign { params: None, mut pieces, .. } = expr {
@@ -349,11 +352,18 @@ pub(crate) fn normalize(definition: Definition) -> Definition {
     }
     if let Expr::Tuple(items) = &expr
         && let [x, y] = items.as_slice()
-        && let (Some(x), Some(y)) = (literal_value(x), literal_value(y))
+        && let (Some(a), Some(b)) = (literal_value(x), literal_value(y))
+        && same_number(x, a)
+        && same_number(y, b)
     {
-        return Definition::FreePoint { x, y };
+        return Definition::FreePoint { x: a, y: b };
     }
     Definition::Expression(expr)
+}
+
+/// Om tallet `written` er nøyaktig det [`literal`] skriver for `value`.
+pub(crate) fn same_number(written: &Expr, value: f64) -> bool {
+    literal(value).is_ok_and(|v| v == *written || setika_cas::same_value(written, &v))
 }
 
 pub(crate) fn literal_value(expr: &Expr) -> Option<f64> {

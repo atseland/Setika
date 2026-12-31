@@ -34,6 +34,12 @@ pub trait Env {
     fn strict(&self) -> bool {
         false
     }
+    /// Verdien til et konstant uttrykk regnet med så mange siffer at den er riktig også der
+    /// flyttallene mister sifrene (`(10^15 + sqrt(2)) - 10^15`), med definisjonene av navnene.
+    /// `None` når miljøet ikke kan det, eller det ikke er avgjort om verdien er 0.
+    fn precise(&self, _expr: &Expr) -> Option<f64> {
+        None
+    }
 }
 
 /// Et svar som er så mye mindre enn tallene det er regnet av, er avrundingsrest. To ulike tall med
@@ -111,6 +117,32 @@ impl std::fmt::Display for EvalError {
 }
 
 impl std::error::Error for EvalError {}
+
+/// Tallet et uttrykk eleven har skrevet, står for (en radius, en koordinat, et felt): som [`eval_f64`],
+/// men der flyttallene mister sifrene i en differanse (`10^16 + 1 - 10^16`), er det
+/// [`Env::precise`] som gir tallet. Grafene regner uten.
+pub fn eval_number(expr: &Expr, env: &dyn Env) -> Result<f64, EvalError> {
+    fn loses_digits(e: &Expr, env: &dyn Env) -> bool {
+        let thin = match e {
+            Expr::Binary { op: op @ (BinaryOp::Add | BinaryOp::Sub), lhs, rhs } => {
+                match (eval_f64(lhs, env), eval_f64(rhs, env)) {
+                    (Ok(a), Ok(b)) => {
+                        let sum = if *op == BinaryOp::Add { a + b } else { a - b };
+                        sum.abs() <= crate::polynomial::THIN * (a.abs() + b.abs()) && a != 0.0
+                    }
+                    _ => false,
+                }
+            }
+            _ => false,
+        };
+        thin || e.children().into_iter().any(|child| loses_digits(child, env))
+    }
+    let value = eval_f64(expr, env)?;
+    if !loses_digits(expr, env) {
+        return Ok(value);
+    }
+    Ok(env.precise(expr).filter(|v| v.is_finite()).unwrap_or(value))
+}
 
 /// Regner ut et uttrykk som et reelt tall. Udefinerte verdier (f.eks. `sqrt(-1)`, `1/0`) gir
 /// `Ok(NaN)`/`Ok(±inf)` – bare strukturelle feil gir `Err`. Sannhetsverdier er 1.0/0.0, og NaN

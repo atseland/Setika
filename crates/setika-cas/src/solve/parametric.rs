@@ -555,6 +555,13 @@ fn everywhere(
     }
     let mut written = Vec::new();
     constraint::as_written(expr, var, &mut written);
+    // `n!` er aldri 0, og `n ≥ 1` sier det `n ≥ 0` sier.
+    let none = Assumptions::new();
+    written.retain(|c| !c.proven(&none));
+    let written = match domain {
+        Domain::Real => condition::settle(written.clone()).unwrap_or(written),
+        Domain::Complex => written,
+    };
     let mut conditions: Vec<Expr> = Vec::new();
     for c in written {
         let Constraint::NonZero(n) = c else {

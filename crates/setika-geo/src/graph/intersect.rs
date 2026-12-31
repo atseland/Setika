@@ -806,9 +806,7 @@ fn long_numbers(e: &Expr, value: Point2) -> Option<[Expr; 2]> {
     }
     let Expr::Tuple(items) = e else { return None };
     let [x, y] = items.as_slice() else { return None };
-    let rounded = |e: &Expr, v: f64| {
-        crate::construction::literal(v).is_ok_and(|v| !setika_cas::same_value(e, &v))
-    };
+    let rounded = |e: &Expr, v: f64| !crate::construction::same_number(e, v);
     (number(x) && number(y) && (rounded(x, value.x) || rounded(y, value.y)))
         .then(|| [x.clone(), y.clone()])
 }
@@ -978,39 +976,60 @@ fn literal_point(p: Point2) -> Option<[Expr; 2]> {
     (short(p.x) && short(p.y)).then(|| Some([num(p.x)?, num(p.y)?])).flatten()
 }
 
-/// Parabelen fra brennpunktet `F` og styrelinjen gjennom `O` med retning `u`, som
-/// `|u|²·((x − Fx)² + (y − Fy)²) − (uy·(x − Ox) − ux·(y − Oy))²`. Som i [`focal_equation`]
+/// Parabelen fra brennpunktet `F` og styrelinjen `a·x + b·y + c = 0`, som
+/// `(a² + b²)·((x − Fx)² + (y − Fy)²) − (a·x + b·y + c)²`. Linjen tas slik den er skrevet
+/// (`y = -1.00000000000000001`), og ellers fra tallene i figuren når de er korte. Som i [`focal_equation`]
 /// mister koeffisientene i flyttall ellers et berøringspunkt (`Parabel((0.1, 0.2), y = 0)` mot
 /// `y = 0.1` fant ikke toppunktet).
 fn directrix_equation(state: &State, conic: &GeoObject, roots: bool) -> Option<Expr> {
     use crate::ConicDef as C;
-    let (focus, line) = match &conic.definition {
+    let mut scratch = state.draft();
+    let (focus, directrix) = match &conic.definition {
         Definition::Conic(C::Parabola { focus, directrix }) => {
-            (exact_object(state, *focus, roots)?, state.objects.get(directrix)?.value.as_linear()?)
+            (exact_object(state, *focus, roots)?, *directrix)
         }
         Definition::Inline(d) if d.tool() == "ParabolaFocus" => {
             let [focus, directrix] = d.arguments() else { return None };
-            let line = crate::inline::argument_value(state, directrix)?.1.as_linear()?;
-            (exact_argument(state, focus, roots)?, line)
+            (exact_argument(state, focus, roots)?, argument_id(&mut scratch, directrix)?)
         }
         _ => return None,
     };
-    let (o, u) = (line.origin, line.dir);
-    if ![o.x, o.y, u.x, u.y].into_iter().all(short) {
-        return None;
-    }
-    let num = |n| crate::construction::literal(n).ok();
     let (add, sub, mul) = (
         |a, b| Expr::binary(BinaryOp::Add, a, b),
         |a, b| Expr::binary(BinaryOp::Sub, a, b),
         |a, b| Expr::binary(BinaryOp::Mul, a, b),
     );
-    let (x, y) = (|| Expr::symbol("x"), || Expr::symbol("y"));
+    let (x, y) = (Expr::symbol("x"), Expr::symbol("y"));
+    let [a, b, c] = line_coefficients(&scratch, directrix)?;
     let [fx, fy] = focus;
-    let length = add(square(num(u.x)?), square(num(u.y)?));
-    let apart = add(square(sub(x(), fx)), square(sub(y(), fy)));
-    let across = sub(mul(num(u.y)?, sub(x(), num(o.x)?)), mul(num(u.x)?, sub(y(), num(o.y)?)));
+    let length = add(square(a.clone()), square(b.clone()));
+    let apart = add(square(sub(x.clone(), fx)), square(sub(y.clone(), fy)));
+    let across = add(add(mul(a, x), mul(b, y)), c);
     Some(sub(mul(length, apart), square(across)))
+}
+
+/// `[a, b, c]` i `a·x + b·y + c = 0` for linjen `id`: fra likningen slik den er skrevet, og ellers
+/// fra tallene i figuren når de kan være skrevet av eleven ([`short`]).
+fn line_coefficients(state: &State, id: ObjectId) -> Option<[Expr; 3]> {
+    let line = state.objects.get(&id)?.value.as_linear()?;
+    let sub = |a, b| Expr::binary(BinaryOp::Sub, a, b);
+    let mul = |a, b| Expr::binary(BinaryOp::Mul, a, b);
+    if let Some(e) = exact_equation(state, id) {
+        let at = |x, y| {
+            setika_cas::simplify(&replace_y(&replace_symbol(&e, "x", &Expr::int(x)), &Expr::int(y)))
+        };
+        if let (Ok(c), Ok(a), Ok(b)) = (at(0, 0), at(1, 0), at(0, 1)) {
+            return Some([sub(a, c.clone()), sub(b, c.clone()), c]);
+        }
+    }
+    let (o, u) = (line.origin, line.dir);
+    if ![o.x, o.y, u.x, u.y].into_iter().all(short) {
+        return None;
+    }
+    let num = |n| crate::construction::literal(n).ok();
+    let (a, b) = (num(u.y)?, Expr::negate(num(u.x)?));
+    let c = sub(mul(num(u.x)?, num(o.y)?), mul(num(u.y)?, num(o.x)?));
+    Some([a, b, c])
 }
 
 /// Om likningen bygd fra definisjonen går gjennom kjeglesnittet slik det er regnet.

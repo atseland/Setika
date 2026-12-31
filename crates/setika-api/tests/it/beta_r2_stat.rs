@@ -185,8 +185,8 @@ fn degree_functions_with_decimals_keep_their_argument() {
 fn r_squared_of_a_named_list_without_a_model_is_an_error() {
     let pk = "pk:={(1,2),(2,3.9),(3,6.1),(4,8)}";
     assert_eq!(exact(&[pk, "R2(pk)"]), "ERR fit.input");
-    assert_eq!(exact(&[pk, "R2(RegLin(pk))"]), "equals 0.999118511263");
-    assert_eq!(exact(&[pk, "f(x):=RegLin(pk)", "R2(pk; f)"]), "equals 0.999118511263");
+    assert_eq!(exact(&[pk, "R2(RegLin(pk))"]), "approx 0.999118511263");
+    assert_eq!(exact(&[pk, "f(x):=RegLin(pk)", "R2(pk; f)"]), "approx 0.999118511263");
 }
 
 /// L4-C-5: `Histogram` i CAS gir meldingen om formene, og grenser som ikke stiger eller negative
