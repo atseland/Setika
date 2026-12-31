@@ -289,6 +289,20 @@ fn the_size_of_a_circle_keeps_the_requirements_of_the_radius() {
     assert_eq!(answers(&s), ["", "π"]);
 }
 
+/// Codex-funnet på S73 (F3): `x` alene er grafen `y = x`, ikke et navn som mangler.
+#[test]
+fn x_alone_is_a_graph_in_tangent() {
+    for (row, answer) in [("Tangent(x, a)", "y = x"), ("Tangent(a, x)", "y = x")] {
+        assert_eq!(shown(&after(&[], row)), answer, "{row}");
+    }
+    assert_eq!(missing(&after(&[], "Tangent(2, q)")), unknown("q"));
+    let mut s = rows(&["Tangent(x, a)"]);
+    put_at(&mut s, 1, "Tangent(2, q)");
+    assert!(s.cas_rows()[0].error.is_some());
+    assert!(s.undo());
+    assert_eq!(shown(&s.cas_rows()[0]), "y = x");
+}
+
 /// `Filtrer` måler avstanden fra hvert punkt i lista.
 #[test]
 fn a_list_of_points_is_filtered_by_distance() {
