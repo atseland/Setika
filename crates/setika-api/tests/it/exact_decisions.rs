@@ -537,6 +537,106 @@ fn a_probability_beyond_the_floats_is_not_zero_or_one() {
     ]);
 }
 
+/// En sannsynlighet nærmere 0 eller 1 enn `10^-1000` har ingen sifre å regne med: den vises og
+/// sammenlignes, men et svar som trenger sifrene, er en feil (#274).
+#[test]
+fn a_probability_without_digits_is_never_replaced_by_a_number() {
+    let p = "p := Normalfordeling(0, 1, -80) ;; q := Normalfordeling(0, 1, -90) ;; ";
+    let one = "p := Normalfordeling(0, 1, 80) ;; ";
+    let named = |rows: &[(&str, &str)], before: &str| -> Vec<(String, String)> {
+        rows.iter().map(|(row, said)| (format!("{before}{row}"), (*said).to_owned())).collect()
+    };
+    let mut cases = named(
+        &[
+            ("p/q", "prob.beyondDigits"),
+            ("p - q", "≈ 0"),
+            ("p - q > 0", "≈ true"),
+            ("p > q", "≈ true"),
+            ("p < q", "≈ false"),
+            ("p == q", "≈ false"),
+            ("p == p", "≈ true"),
+            ("p - p", "= 0"),
+            ("p/p", "= 1"),
+            ("0*p", "= 0"),
+            ("2p", "≈ 0"),
+            ("r := 2p ;; r > p", "≈ true"),
+            ("r := 2p ;; r/p", "= 2"),
+            ("$1/$2", "prob.beyondDigits"),
+            ("$1 > $2", "≈ true"),
+            ("p + 1/2", "≈ 0.5"),
+            ("p < 0.05", "≈ true"),
+            ("p > 0 og q > 0", "≈ true"),
+            ("t := p > 0 ;; t", "≈ true"),
+            ("p*10^2000", "prob.beyondDigits"),
+            ("1/p", "prob.beyondDigits"),
+            ("ln(p)", "prob.beyondDigits"),
+            ("Løs(x = p)", "prob.beyondDigits"),
+            ("{p, 2}", "≈ {0, 2}"),
+            ("Numerisk(p)", "≈ 0"),
+            ("Numerisk(p/q)", "prob.beyondDigits"),
+            ("Numerisk(p > 0)", "≈ true"),
+            ("Numerisk(p > 0 og p >= 1)", "≈ false"),
+        ],
+        p,
+    );
+    cases.extend(named(
+        &[
+            ("1 - p", "≈ 0"),
+            ("1 - p > 0", "≈ true"),
+            ("p == 1", "≈ false"),
+            ("p >= 1", "≈ false"),
+            ("p^2", "≈ 1"),
+            ("1 - p^10 > 0", "≈ true"),
+            ("p < Normalfordeling(0, 1, 90)", "≈ true"),
+            ("1 - p == Normalfordeling(0, 1, -80)", "prob.beyondDigits"),
+        ],
+        one,
+    ));
+    let cases: Vec<(&str, &str)> = cases.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+    check(&cases);
+    check(&[
+        ("Normalfordeling(0, 1, -80)/Normalfordeling(0, 1, -90)", "prob.beyondDigits"),
+        ("f(z) := Normalfordeling(0, 1, z) ;; f(-80)/f(-81)", "prob.beyondDigits"),
+        ("f(z) := Normalfordeling(0, 1, z) ;; f(-80) > f(-81)", "≈ true"),
+        ("Binomisk(10000, 0.5, 0)/Binomisk(10001, 0.5, 0)", "prob.beyondDigits"),
+        ("Poisson(5000, 0) > Poisson(5001, 0)", "≈ true"),
+        ("Normalfordeling(0, 1, -40) > Normalfordeling(0, 1, -80)", "≈ true"),
+        // Flyttallet har ikke alle sifrene i et så stort tall.
+        ("Normalfordeling(0, 1, 1)*10^5", "≈ 84134.47461"),
+        ("Normalfordeling(0, 1, 1)*10^17", "≈ 84134474606854300.0"),
+        ("Binomisk(10, 0.5, 3, sann)*10^15", "= 171875000000000"),
+    ]);
+}
+
+/// Raden under følger når halen redigeres, slettes, hentes tilbake, lagres og åpnes.
+#[test]
+fn a_row_on_a_probability_without_digits_follows_it() {
+    let mut host = setika_api::Host::new(None);
+    let s = &mut host.session;
+    run(s, "p := Normalfordeling(0, 1, -80) ;; q := Normalfordeling(0, 1, -90) ;; p/q ;; p > q");
+    let shown = |s: &Session, i: usize| said(&to_value(&s.cas_rows()[i]).unwrap());
+    let both = |s: &Session| (shown(s, 2), shown(s, 3));
+    let far = ("prob.beyondDigits".to_owned(), "≈ true".to_owned());
+    assert_eq!(both(s), far);
+    put_at(s, 2, "q := Normalfordeling(0, 1, 0)");
+    assert_eq!(both(s), ("≈ 0".to_owned(), "≈ false".to_owned()));
+    put_at(s, 2, "q := 0");
+    assert_ne!(shown(s, 2), "≈ 0");
+    assert_eq!(shown(s, 3), "≈ true");
+    assert!(s.undo());
+    assert!(s.undo());
+    assert_eq!(both(s), far);
+    assert!(s.redo());
+    assert_eq!(shown(s, 2), "≈ 0");
+    assert!(s.undo());
+    let path = std::env::temp_dir().join(format!("setika-haler-{}.set", std::process::id()));
+    host.save_to(path.clone()).unwrap();
+    let mut other = setika_api::Host::new(None);
+    other.open(path.clone()).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(both(&other.session), far);
+}
+
 /// Løsningen av en ulikhet står likt på raden med navn og der navnet hentes (#271).
 #[test]
 fn a_named_solution_reads_like_the_fetched_one() {

@@ -883,6 +883,7 @@
   "error.prob.unknownDistribution": "Ukjent fordeling.",
   "error.prob.number": "Skriv et tall.",
   "error.prob.bounds": "Nedre grense må være mindre enn eller lik øvre grense.",
+  "error.prob.beyondDigits": "Sannsynligheten er nærmere 0 eller 1 enn 10^-1000, og appen har ikke sifre nok til å regne videre med den.",
   "error.prob.noBound": "Fant ingen grense for sannsynligheten.",
   "error.prob.probabilityRange": "Sannsynligheten må være større enn 0 og mindre enn 1.",
   "error.prob.label.mean": "gjennomsnittet",

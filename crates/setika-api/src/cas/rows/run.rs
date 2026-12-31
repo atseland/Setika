@@ -294,6 +294,8 @@ pub(super) fn miscounted(
             && commands::named(found.0).any(|c| c.owner() != commands::Owner::View)
             && e.vector_items().is_none()
             && e.free_symbols().is_empty()
+            // En sannsynlighet for nær 0 eller 1 til å skrives ut, er svaret ([`beside_whole`]).
+            && setika_num::distribution_command(found.0).is_none_or(|d| !d.accepts(found.1))
         {
             return Some(found);
         }
@@ -499,10 +501,14 @@ fn run_rounded(
             Err(message) => return Outcome::failed(message),
         };
         // Fordelingene regnes mot objektene, ikke av motoren.
-        let used = expr.free_symbols().into_iter().filter(|n| c.find(n).is_some()).collect();
+        let used: Vec<String> =
+            expr.free_symbols().into_iter().filter(|n| c.find(n).is_some()).collect();
+        let note = crate::probability::fraction_note(&expr);
+        if let Some(outcome) = beside_whole(mode, c, &result, &used) {
+            return Outcome { note, ..outcome };
+        }
         let read = readable(&result, c);
         let (output, lines) = distribution_lines(mode, &read, c.degrees());
-        let note = crate::probability::fraction_note(&expr);
         let answered = Outcome::answered(mode, c, &read, output, result);
         let digits = lines.iter().any(|line| line.sign == ResultSign::Approx);
         let own = if digits { Basis::Digits } else { Basis::Exact };
@@ -529,6 +535,9 @@ fn run_rounded(
         // Navnene motoren slo opp før den ga opp, følger med (Codex F1).
         Err(message) => return Outcome { used, ..Outcome::engine(unvalued_slider(message, c)) },
     };
+    if let Some(outcome) = beside_whole(mode, c, &answer, &used) {
+        return outcome;
+    }
     let asked = engine::with_command(mode, &expr);
     let solve = crate::solve_note::operation(&asked);
     let carried = match mode {
@@ -579,7 +588,7 @@ fn run_rounded(
     // `Numerisk(x)` uten siffer viser `x` med dokumentets siffer; med siffer står de.
     let numeric_of = match &expr {
         Expr::Call { args, .. } if args.len() == 1 && engine::calls(&expr, CasOp::Numeric) => {
-            cas.evaluate(CasMode::Exact, &args[0], definitions).ok()
+            cas.evaluate(CasMode::Exact, &args[0], definitions).and_then(computed).ok()
         }
         _ => None,
     };
@@ -762,14 +771,31 @@ impl Statement<'_> {
     }
 }
 
+/// Svaret når `result` har en sannsynlighet så nær 0 eller 1 at bare det kan vises
+/// (`Normalfordeling(0, 1, -80)` er `≈ 0`). Radene under får kallet, ikke tallet som vises.
+fn beside_whole(
+    mode: CasMode,
+    c: &Construction,
+    result: &Expr,
+    used: &[String],
+) -> Option<Outcome> {
+    let read = readable(&crate::probability::far_tail_shown(result, c)?, c);
+    let (output, mut lines) = distribution_lines(mode, &read, c.degrees());
+    for line in &mut lines {
+        line.sign = ResultSign::Approx;
+    }
+    let answered = Outcome::answered(mode, c, &read, output, result.clone());
+    Some(Outcome { used: used.to_vec(), lines, own: Basis::Digits, ..answered })
+}
+
 /// Utsagnet i raden: verdien i en definisjon, og det `Numerisk` står om.
 fn asked_statement(expr: &Expr) -> &Expr {
     match expr {
         Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(expr),
-        Expr::Call { args, .. } if args.len() == 1 && engine::calls(expr, CasOp::Numeric) => {
-            asked_statement(&args[0])
-        }
-        _ => expr,
+        _ => match engine::numeric_of(expr) {
+            inner if inner == expr => expr,
+            inner => asked_statement(inner),
+        },
     }
 }
 

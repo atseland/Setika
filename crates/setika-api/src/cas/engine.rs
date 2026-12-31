@@ -201,6 +201,14 @@ pub(crate) fn calls(expr: &Expr, op: CasOp) -> bool {
         if commands::find_any_case(Owner::Cas, name).is_some_and(|c| c.op == Op::Cas(op)))
 }
 
+/// Det `Numerisk(…)` står om, ellers uttrykket selv.
+pub(crate) fn numeric_of(expr: &Expr) -> &Expr {
+    match expr {
+        Expr::Call { args, .. } if args.len() == 1 && calls(expr, CasOp::Numeric) => &args[0],
+        _ => expr,
+    }
+}
+
 /// Er uttrykket et utsagn, som er sant eller usant når det ikke har ukjente?
 pub(crate) fn is_statement(expr: &Expr) -> bool {
     matches!(

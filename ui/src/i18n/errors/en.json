@@ -883,6 +883,7 @@
   "error.prob.unknownDistribution": "Unknown distribution.",
   "error.prob.number": "Write a number.",
   "error.prob.bounds": "The lower bound must be less than or equal to the upper bound.",
+  "error.prob.beyondDigits": "The probability is closer to 0 or 1 than 10^-1000, and the app does not have enough digits to calculate with it.",
   "error.prob.noBound": "No bound was found for the probability.",
   "error.prob.probabilityRange": "The probability must be greater than 0 and less than 1.",
   "error.prob.label.mean": "the mean",
