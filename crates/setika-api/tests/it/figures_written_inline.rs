@@ -120,7 +120,7 @@ fn a_tangent_written_inline_answers_as_with_a_name() {
     let note = |s: &Session| s.cas_rows()[2].note.clone().map(|n| n.code);
     assert_eq!(note(&s).as_deref(), Some("geo.invalidExpression"));
     put_at(&mut s, 2, "Q := (1, 1)");
-    assert_eq!((note(&s), lines(&s.cas_rows()[2])), (None, "= A = (0.5, 0)".to_owned()));
+    assert_eq!((note(&s), lines(&s.cas_rows()[2])), (None, "= A = (1/2, 0)".to_owned()));
 
     let mut s = rows(&[CIRCLE[0], CIRCLE[1], "Stigning(Tangent(P, c))"]);
     put_at(&mut s, 2, "P := (7, 1)");

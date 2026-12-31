@@ -573,9 +573,38 @@ fn written_curve(cx: &Ctx, e: &Expr) -> Option<Vec<Part>> {
     })
 }
 
+/// Likningen til linjen `call` står for, når motoren regner den ut eksakt fra definisjonene, og om noe
+/// av det den bygger på er skrevet med desimaltall. Merket for et tilnærmet svar gjelder bare denne
+/// utregningen.
+pub(crate) fn exact_graph_line(c: &Construction, call: &Expr) -> Option<(Expr, bool)> {
+    let lookup = symbolic::lookup(c);
+    let cx = Ctx { c, lookup: &lookup };
+    let outside = (setika_cas::approximation(), setika_cas::caveat());
+    setika_cas::clear_approximation();
+    let line = read(&cx, call);
+    let exact = setika_cas::approximation() == setika_cas::Approximation::Exact
+        && !setika_cas::caveat().searched;
+    setika_cas::set_approximation(outside.0);
+    setika_cas::set_caveat(outside.1);
+    let line = line.filter(|line| exact && matches!(line, Expr::Equation { .. }))?;
+    let decimals = |arg: &Expr| match arg {
+        Expr::Symbol(f) if c.find(f).and_then(|id| c.get(id)).is_some_and(is_function) => {
+            let graph = written_curve(&cx, &Expr::call(f.clone(), vec![Expr::symbol("x")]));
+            graph.is_none_or(|parts| parts.iter().any(|p| setika_cas::has_decimal(&p.equation)))
+        }
+        arg => read(&cx, arg).is_none_or(|arg| setika_cas::has_decimal(&arg)),
+    };
+    let decimal = call.children().into_iter().any(decimals);
+    Some((line, decimal))
+}
+
+fn is_function(o: &GeoObject) -> bool {
+    o.kind == ObjectKind::Function
+}
+
 fn object_curve(cx: &Ctx, o: &GeoObject) -> Option<Vec<Part>> {
     let x = Expr::symbol("x");
-    if o.kind == ObjectKind::Function {
+    if is_function(o) {
         let mut parts = written_curve(cx, &Expr::call(o.name.clone(), vec![x]))?;
         if let [Part { domain: domain @ None, .. }] = parts.as_mut_slice() {
             *domain = domain_of(cx, &o.name);

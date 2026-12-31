@@ -71,6 +71,7 @@ mod g5_decimals;
 mod g7_series;
 mod geometry_answers;
 mod graph_holes;
+mod graph_tangents;
 mod if_in_cas;
 mod inherited_domain;
 mod language;

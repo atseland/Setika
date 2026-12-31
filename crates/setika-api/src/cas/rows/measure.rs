@@ -850,8 +850,8 @@ fn exact_line_within(
     Some(if decimal { from_decimals(&equation) } else { equation })
 }
 
-/// Den eksakte likningen til en tangent fra et punkt til en sirkel eller et kjeglesnitt, som
-/// motoren regner fra likningen til kurven. Nummeret er det samme i figuren og i motoren, og
+/// Den eksakte likningen til en tangent til en graf, eller fra et punkt til en sirkel eller et
+/// kjeglesnitt, som motoren regner fra likningen til kurven. Nummeret er det samme i figuren og i motoren, og
 /// likningen gjelder bare når den er linjen i figuren ([`crate::cas::names::exact_line`]).
 pub(crate) fn exact_tangent(
     c: &Construction,
@@ -861,7 +861,9 @@ pub(crate) fn exact_tangent(
     if matches!(&object.definition, Built::Inline(def) if def.tool() == "Tangent") {
         return written_tangent(c, object, cas);
     }
-    let &Built::Tangent { point, circle, index } = &object.definition else { return None };
+    let &Built::Tangent { point, circle, index } = &object.definition else {
+        return graph_tangent(c, object);
+    };
     let curve = c.get(circle)?;
     let equation = match super::circle::of_object(c, curve) {
         Some(circle) => circle.with_values(c)?.equation()?,
@@ -877,6 +879,29 @@ pub(crate) fn exact_tangent(
     let line = answer.ok().filter(|_| exact)?;
     crate::cas::names::exact_line(std::slice::from_ref(&line), object)?;
     Some(if written { from_decimals(&line) } else { line })
+}
+
+/// Tangenten til grafen til en funksjon (`Tangent(1, f)`, `Tangent(Q, f, 2)`). Punktet leses eksakt,
+/// også når det er konstruert; er bare flyttallene kjent, har linjen ingen eksakt likning.
+fn graph_tangent(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> {
+    let definition = c.definition_expr(object.id).ok()?;
+    let call = super::value_of(&definition, &object.name).unwrap_or(&definition);
+    if !engine::calls(call, CasOp::Tangent) {
+        return None;
+    }
+    let point = |e: &Expr| match e {
+        Expr::Symbol(name) => {
+            c.find(name).and_then(|id| c.get(id)).is_some_and(|o| o.kind == ObjectKind::Point)
+        }
+        e => matches!(e, Expr::Tuple(_)),
+    };
+    let call = call.try_map_children(|arg| match point(arg) {
+        true => plane_point(c, arg).ok_or(()),
+        false => Ok(arg.clone()),
+    });
+    let (line, decimal) = crate::cas::points::exact_graph_line(c, &call.ok()?)?;
+    crate::cas::names::exact_line(std::slice::from_ref(&line), object)?;
+    Some(if decimal { from_decimals(&line) } else { line })
 }
 
 /// Tangenten med punktet eller kurven skrevet rett inn (`Tangent((3, 4), c)`): de lages på en kopi av
