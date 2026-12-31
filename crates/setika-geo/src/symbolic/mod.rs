@@ -906,7 +906,9 @@ fn joined(mut parts: Intervals) -> Option<Intervals> {
     for part in parts {
         if let Some(last) = out.last_mut()
             && let (Some(end), Some(start)) = (&last.upper, &part.lower)
-            && at(&last.upper, f64::INFINITY)? == at(&part.lower, f64::NEG_INFINITY)?
+            && at(&last.upper, f64::INFINITY)?
+                .partial_cmp(&at(&part.lower, f64::NEG_INFINITY)?)
+                .is_some_and(std::cmp::Ordering::is_eq)
             && (end.closed || start.closed)
         {
             last.upper = part.upper;

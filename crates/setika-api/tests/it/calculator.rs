@@ -272,3 +272,52 @@ fn a_long_answer_is_shown_as_a_decimal() {
     let short = answer(&s, "Trapesmetoden(sin(x); 0, 2, 4)", &[]);
     assert!(short.result[0].value.text.contains("sin"), "{:?}", short.result);
 }
+
+/// #257, #255: en kommando for figuren har ikke noe svar her, og ble gjentatt med `=`.
+#[test]
+fn a_figure_command_without_an_answer_says_why() {
+    let s = Session::new();
+    let missing = |name: &str| ("unknownName".to_owned(), format!("Ukjent navn «{name}»."));
+    for (input, name) in [
+        ("Avstand(A, B)", "A"),
+        ("Avstand((1, 2), B)", "B"),
+        ("2*Avstand((1, 2), B) + 1", "B"),
+        ("Linje(A, B)", "A"),
+        ("Areal(q)", "q"),
+        ("Volum(K)", "K"),
+        ("Kule(B, 2)", "B"),
+        ("Sirkel((0, 0), r)", "r"),
+        ("Skjæring(A, B)", "A"),
+        ("Snitt(tom)", "tom"),
+        ("Antall(tom, tom)", "tom"),
+        ("Snitt(tom, 3)", "tom"),
+    ] {
+        assert_eq!(refused(&s, input, &[]), missing(name), "{input}");
+    }
+    for input in [
+        "Skjæring(x^2, x + 2)",
+        "Skjæring(y = x, y = 2)",
+        "Linje((0, 0), (1, 2))",
+        "Kule(x, 2)",
+        "{Skjæring(x^2, x + 2), 1}",
+    ] {
+        assert_eq!(refused(&s, input, &[]).0, "calc.figureCommand", "{input}");
+    }
+    for (input, expected) in [
+        ("Avstand((1, 2), (4, 6))", "5"),
+        ("Areal(Sirkel((0, 0), 2))", "4*π"),
+        ("Avstand((1, 2), (4, 6)) + a", "a + 5"),
+        ("[1, a]", "[1, a]"),
+        ("2*ab", "parse"),
+    ] {
+        match s.calculate(input, &[]) {
+            CalcResult::Ok { answer } => assert_eq!(answer.exact.text, expected),
+            CalcResult::Error { error, .. } => {
+                assert!(error.code.starts_with(expected), "{input}: {}", error.code);
+            }
+        }
+    }
+    // Svaret fra før kan stå i kommandoen.
+    let earlier = [answer(&s, "3", &[]).reuse];
+    assert_eq!(answer(&s, "Avstand((0, 0), (ans, 4))", &earlier).exact.text, "5");
+}

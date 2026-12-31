@@ -271,7 +271,7 @@ fn intersection_points(
     kinds: &[ObjectKind],
 ) -> Result<Vec<Definition>, GeoError> {
     let found: Vec<Definition> = if !kinds.iter().all(|k| k.is_intersectable()) {
-        c.graph_solutions(GraphKind::Intersections, &[a, b])?
+        c.graph_solutions(GraphKind::Intersections, &[a, b]).map_err(GeoError::of_crossing)?
     } else if kinds.contains(&ObjectKind::Conic) {
         curve_crossings(c, a, b).into_iter().map(|(definition, _)| definition).collect()
     } else {
@@ -280,7 +280,7 @@ fn intersection_points(
         return Ok((0..count).map(|index| Definition::Intersection { a, b, index }).collect());
     };
     if found.is_empty() {
-        return Err(GeoError::InvalidDefinition(msg!("geo.noIntersectionPoints")));
+        return Err(GeoError::InvalidDefinition(msg!("row.noCrossing")));
     }
     Ok(found)
 }

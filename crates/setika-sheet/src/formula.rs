@@ -304,7 +304,10 @@ fn as_excel(expr: Expr) -> Expr {
         Expr::Binary { op, lhs, rhs } => Expr::Binary { op, lhs: boxed(lhs), rhs: boxed(rhs) },
         Expr::Call { name, args } => {
             let mut args: Vec<Expr> = each(args);
-            if name == SheetOp::If.expression_name() && !args.is_empty() && args.len().is_multiple_of(2) {
+            if name == SheetOp::If.expression_name()
+                && !args.is_empty()
+                && args.len().is_multiple_of(2)
+            {
                 args.push(Expr::int(0));
             }
             Expr::Call { name, args }

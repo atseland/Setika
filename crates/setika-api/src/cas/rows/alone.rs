@@ -2,14 +2,17 @@
 //! så de to flatene gir samme svar, tegn (`=`, `≈`) og feil. Eier ikke det som hører til dokumentet
 //! (figuren, `$n`, glidere og navnene i radene over); det gjør `compute`.
 
+use super::figure_answer::FIGURE_ERRORS;
 use super::locals::{Locals, unknown_command};
-use super::reading::single_equation;
-use super::run::{approximated, as_typed, decided, interval_union, miscounted, run, truth_outcome};
+use super::reading::{UNKNOWNS, single_equation};
+use super::run::{
+    Outcome, approximated, as_typed, decided, interval_union, miscounted, run, truth_outcome,
+};
 use super::written_form::plain_definition;
 use crate::cas::degree_answer;
 use crate::cas::engine::{self, Definitions, SymbolicCas, shown};
 use crate::{CasMode, ResultLine, ValueDto};
-use setika_expr::commands::CasOp;
+use setika_expr::commands::{self, CasOp, Owner};
 use setika_expr::{Expr, Message, msg};
 use setika_geo::{Construction, angles};
 
@@ -73,6 +76,9 @@ pub(crate) fn alone(
         outcome = truth_outcome(truth, outcome);
         outcome.boolean = Some(truth);
     }
+    if let Some(message) = figure_command(written, &outcome, definitions) {
+        return Err(message);
+    }
     if let Some(error) = outcome.error {
         return Err(error.into());
     }
@@ -110,4 +116,46 @@ pub(crate) fn alone(
         boolean: outcome.boolean,
         note: outcome.note,
     })
+}
+
+/// En kommando for figuren som motoren ikke regnet ut (`Avstand(A, B)`, `Skjæring(x^2, x + 2)`). En
+/// CAS-rad svarer da med objektet i figuren; her finnes ingen, så svaret er hva som mangler: navnet,
+/// eller en rad å skrive kommandoen i.
+fn figure_command(written: &Expr, outcome: &Outcome, definitions: &Definitions) -> Option<Message> {
+    let call = match (&outcome.error, &outcome.result) {
+        (Some(error), _) if !FIGURE_ERRORS.contains(&&*error.code) => return None,
+        (Some(_), _) => figure_call(written)?,
+        (None, result) => figure_call(result.as_ref()?)?,
+    };
+    let unknown = call.free_symbols().into_iter().find(|n| {
+        !UNKNOWNS.contains(&n.as_str()) && n != "t" && !definitions.contains_key(n.as_str())
+    });
+    if let Some(name) = unknown {
+        return Some(msg!("unknownName", name = name));
+    }
+    let Expr::Call { name, .. } = call else { return None };
+    // Et mål med argumenter det ikke tar (`Avstand((0, 2), x > 1)`), er en feil også i CAS.
+    let measure = commands::named(name).any(|c| c.owner() == Owner::Measure);
+    (!measure || outcome.error.is_none()).then(|| msg!("calc.figureCommand", name = name.as_str()))
+}
+
+/// Det første kallet i `e` til en kommando som lager eller måler et objekt i figuren.
+fn figure_call(e: &Expr) -> Option<&Expr> {
+    let figure = |owner| {
+        use Owner::{Action, Construction, Curve, Measure, Path, Space, Surface, Text, Vector};
+        matches!(
+            owner,
+            Action | Construction | Curve | Measure | Path | Space | Surface | Text | Vector
+        )
+    };
+    match e {
+        Expr::Call { name, .. }
+            if e.vector_items().is_none()
+                && commands::named(name).any(|c| figure(c.owner()))
+                && !commands::named(name).any(|c| c.owner() == Owner::Cas) =>
+        {
+            Some(e)
+        }
+        _ => e.children().into_iter().find_map(figure_call),
+    }
 }

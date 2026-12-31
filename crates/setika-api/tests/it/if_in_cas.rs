@@ -84,8 +84,8 @@ fn a_function_with_if_is_a_piecewise_function() {
         ] {
             let answer = |definition: &str| {
                 let mut s = crate::common::session_on(setika_api::SurfaceKind::Plane);
-                crate::common::put(&mut s, &format!("f(x) := {definition}"));
-                let r = crate::common::put(&mut s, ask);
+                put(&mut s, &format!("f(x) := {definition}"));
+                let r = put(&mut s, ask);
                 (r.result.iter().map(|l| l.value.text.clone()).collect::<Vec<_>>(), r.status)
             };
             assert_eq!(answer(with_if), answer(pieces), "{with_if}: {ask}");

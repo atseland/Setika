@@ -218,6 +218,31 @@ fn check_unit_functions(src: &str, tokens: &[Token]) -> Result<(), ParseError> {
     Ok(())
 }
 
+/// Er ordet i `tokens[start..end]` alene et argument i en kommando for lister (`Antall(tom, 3)`)?
+fn names_a_list(tokens: &[Token], start: usize, end: usize) -> bool {
+    let ends = |t: &Token| matches!(t.tok, Tok::Comma | Tok::Semi | Tok::RParen);
+    if !tokens.get(end).is_some_and(ends) {
+        return false;
+    }
+    let mut depth = 0;
+    for (i, token) in tokens[..start].iter().enumerate().rev() {
+        match token.tok {
+            Tok::RParen => depth += 1,
+            Tok::LParen if depth > 0 => depth -= 1,
+            Tok::LParen => {
+                return i.checked_sub(1).is_some_and(|i| {
+                    matches!(&tokens[i].tok, Tok::Name { name, .. } if crate::commands::named(name)
+                        .any(|c| c.owner() == crate::commands::Owner::List))
+                });
+            }
+            Tok::Comma | Tok::Semi => {}
+            _ if i + 1 == start => return false,
+            _ => {}
+        }
+    }
+    false
+}
+
 fn check_products(src: &str, tokens: &[Token], ctx: &ParseContext) -> Result<(), ParseError> {
     let solved = solved_variables(src, tokens);
     for (i, pair) in tokens.windows(2).enumerate() {
@@ -315,6 +340,9 @@ fn check_products(src: &str, tokens: &[Token], ctx: &ParseContext) -> Result<(),
             msg!("parse.units")
         } else if name.contains(char::is_whitespace) {
             msg!("parse.spacedProduct", name = name, suggestion = suggestion)
+        } else if !known && parts.len() > 2 && names_a_list(tokens, start, end) {
+            // `Snitt(tom)`: ordet er navnet på en liste som mangler (#255), ikke produktet `t*o*m`.
+            msg!("unknownName", name = name)
         } else {
             msg!("parse.product", name = name, suggestion = suggestion)
         };
