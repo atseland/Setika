@@ -4,6 +4,7 @@
 
 pub(crate) mod above;
 mod alone;
+mod calculate;
 mod carried;
 pub(crate) mod circle;
 pub(crate) mod compute;
@@ -27,6 +28,7 @@ mod object_rows;
 pub(crate) mod parameter_line;
 mod parse;
 mod point_rows;
+mod present;
 mod reading;
 mod references;
 mod removal;
