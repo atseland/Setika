@@ -240,6 +240,28 @@ fn the_angle_tool_takes_two_lines() {
     assert_eq!(text, "α = Vinkel(l, m)");
 }
 
+/// #251: `Vinkel` regner ikke vinkelen mellom to linjestykker, så det andre klikket tar det ikke.
+/// En linje går bra, i begge rekkefølger.
+#[test]
+fn the_angle_tool_leaves_a_second_segment() {
+    let mut c = Construction::new();
+    let s1 = run(&mut c, Tool::Segment, &[(0.0, 0.0), (4.0, 4.0)])[2];
+    let s2 = run(&mut c, Tool::Segment, &[(0.0, -2.0), (4.0, -2.0)])[2];
+    let u = run(&mut c, Tool::Vector, &[(6.0, 0.0), (6.0, 3.0)])[2];
+    let l = run(&mut c, Tool::Line, &[(0.0, -5.0), (4.0, -5.0)])[2];
+    for (first, other) in [(s1, s2), (s1, u), (u, s1)] {
+        let mut s = ToolSession::new(Tool::Angle);
+        assert_eq!(s.click(&mut c, Click::on(first, 2.0, 2.0)).unwrap(), ToolOutcome::Pending);
+        assert_eq!(s.click(&mut c, Click::on(other, 1.0, -2.0)).unwrap(), ToolOutcome::Ignored);
+        let angle = created(s.click(&mut c, Click::on(l, 3.0, -5.0)))[0];
+        assert_eq!(c.get(angle).unwrap().kind, ObjectKind::Angle);
+    }
+    let mut s = ToolSession::new(Tool::Angle);
+    s.click(&mut c, Click::on(l, 3.0, -5.0)).unwrap();
+    let angle = created(s.click(&mut c, Click::on(s1, 2.0, 2.0)))[0];
+    assert_near(number(&c, angle), std::f64::consts::FRAC_PI_4);
+}
+
 /// D344: «Vinkel» under Mål tar to vektorer, i begge rekkefølger, og gir vinkelen mellom dem.
 #[test]
 fn the_angle_tool_takes_two_vectors() {

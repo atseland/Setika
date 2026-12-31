@@ -478,8 +478,8 @@ fn tangents_to_implicit_curves_through_a_point() {
             &["Tangent((2, 0), x^2 + y^2 = 1)"],
             "y = sqrt(3)*x/3 - 2*sqrt(3)/3 ∨ y = 2*sqrt(3)/3 - sqrt(3)*x/3",
         ),
-        (&["Tangent((0, 3), x^2 - y^2 = 1)"], "y = sqrt(10)*x + 3 ∨ y = 3 - sqrt(10)*x"),
-        (&["Tangent((5, 5), x^2 + y^2 = 25)"], "{y = 5, x = 5}"),
+        (&["Tangent((0, 3), x^2 - y^2 = 1)"], "y = 3 - sqrt(10)*x ∨ y = sqrt(10)*x + 3"),
+        (&["Tangent((5, 5), x^2 + y^2 = 25)"], "{x = 5, y = 5}"),
         // U2: en sirkel skrevet som `Sirkel(…)` svarer som likningen.
         (&["Tangent((0, 0), Sirkel((0, 0), 1))"], "ERR cas.noTangentFromPoint"),
         (&["c := Sirkel((0, 0), 1)", "Tangent((0, 0), c)"], "ERR cas.noTangentFromPoint"),
@@ -535,8 +535,8 @@ fn named_tangents_from_the_figure_are_exact() {
         lines[..3],
         [
             "Gives y = sqrt(3)*x/3 - 2*sqrt(3)/3 ∨ y = 2*sqrt(3)/3 - sqrt(3)*x/3",
-            "Gives l: y = 2*sqrt(3)/3 - sqrt(3)*x/3",
-            "Approx l: y = -0.5773502692x + 1.154700538",
+            "Gives l: y = sqrt(3)*x/3 - 2*sqrt(3)/3",
+            "Approx l: y = 0.5773502692x - 1.154700538",
         ],
         "{lines:?}"
     );

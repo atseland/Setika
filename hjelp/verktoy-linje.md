@@ -58,11 +58,11 @@ c = Sirkel(M, 2)
 Q = (0, 4)
 → Q = (0, 4)
 Tangent(Q, c)
-→ y = sqrt(3)*x + 4 ∨ y = 4 - sqrt(3)*x
-→ p: y = sqrt(3)*x + 4
-≈ p: y = 1.732x + 4
-→ q: y = 4 - sqrt(3)*x
-≈ q: y = -1.732x + 4
+→ y = 4 - sqrt(3)*x ∨ y = sqrt(3)*x + 4
+→ p: y = 4 - sqrt(3)*x
+≈ p: y = -1.732x + 4
+→ q: y = sqrt(3)*x + 4
+≈ q: y = 1.732x + 4
 ```
 
 Tangenten til en graf står i veiledningen [Tegn en tangent](tangent.md).

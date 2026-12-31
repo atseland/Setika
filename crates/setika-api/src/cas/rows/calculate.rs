@@ -401,7 +401,7 @@ impl Walk<'_> {
             };
             trace.equation.clone()
         });
-        (asked, without)
+        (one_tangent(asked), without)
     }
 
     /// Glidernavnene uttrykket bærer, og navnene som ikke kan holdes atskilt ([`carried::of_row`]).
@@ -714,6 +714,31 @@ fn is_vector_name(name: &str, definitions: &Definitions, c: &Construction) -> bo
             .find(name)
             .and_then(|id| c.get(id))
             .is_some_and(|o| matches!(o.kind, ObjectKind::Vector | ObjectKind::Vector3)),
+    }
+}
+
+/// `t := Tangent(P, c)` er den første tangenten. Et navn er én linje, som i figuren, der de andre
+/// får hvert sitt navn; ellers ville `t` vært begge i motoren og én av dem i `Stigning(t)` (#251).
+/// Går det bare én tangent, er den nummer 1. En funksjon (`t(x) := Tangent(P, f)`) tegnes ikke når
+/// tangentene er flere, så raden viser alle.
+fn one_tangent(asked: Expr) -> Expr {
+    let first = |value: &Expr| match value {
+        Expr::Call { name, args } if args.len() == 2 && engine::calls(value, CasOp::Tangent) => {
+            let args = args.iter().cloned().chain([Expr::int(1)]).collect();
+            Some(Expr::Call { name: name.clone(), args })
+        }
+        _ => None,
+    };
+    match asked {
+        Expr::Assign { params: None, mut pieces, name } => {
+            if let [piece] = pieces.as_mut_slice()
+                && let Some(value) = first(&piece.value)
+            {
+                piece.value = value;
+            }
+            Expr::Assign { params: None, pieces, name }
+        }
+        other => other,
     }
 }
 

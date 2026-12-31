@@ -232,3 +232,84 @@ fn points_on_an_implicit_curve_follow_the_line() {
     let [(_, x, y)] = visible(&s)[..] else { panic!("{:?}", visible(&s)) };
     assert!((x - 1.0).abs() < 1e-6 && (y + 1.0).abs() < 1e-6, "{x} {y}");
 }
+
+/// Linjene figuren viser, med stigningen.
+fn slopes(s: &Session) -> Vec<(String, f64)> {
+    s.construction()
+        .objects()
+        .filter_map(|o| match &o.value {
+            GeoValue::Line(l) => {
+                let d = l.linear().dir;
+                Some((o.name.clone(), (d.y / d.x * 1e4).round() / 1e4 + 0.0))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn line(name: &str, slope: f64) -> (String, f64) {
+    (name.to_owned(), slope)
+}
+
+/// #251: `t := Tangent(P, c)` er én av tangentene, den samme i raden, i figuren og i det som bygger
+/// på `t`, og den andre har sitt eget navn.
+#[test]
+fn a_named_tangent_is_one_line() {
+    for (curve, p, first, slope) in [
+        ("c := Sirkel((0, 0), 1)", "(3, 0)", "t: y = sqrt(2)*x/4 - 3*sqrt(2)/4", 0.3536),
+        ("c: x^2 + y^2 = 1", "(0, 3)", "t: y = 3 - 2*sqrt(2)*x", -2.8284),
+        ("c: x^2/4 + y^2 = 1", "(3, 0)", "t: y = sqrt(5)*x/5 - 3*sqrt(5)/5", 0.4472),
+        ("c := Sirkel((0, 0), 1)", "(-3, 0)", "t: y = sqrt(2)*x/4 + 3*sqrt(2)/4", 0.3536),
+    ] {
+        for sign in [":=", "=", ":"] {
+            let mut s = rows(&[&format!("P := {p}"), curve]);
+            let named = put(&mut s, &format!("t {sign} Tangent(P, c)"));
+            assert_eq!(named.result[0].value.text, first, "{p}");
+            assert_eq!(slopes(&s), [line("t", slope), line("l", -slope)], "{p}");
+            let right = put(&mut s, "Høyreside(t)");
+            assert_eq!(format!("t: y = {}", right.result[0].value.text), first, "{p}");
+            put(&mut s, "Skjæring(t, c)");
+            assert_eq!(visible(&s).len(), 1, "{p}");
+        }
+    }
+    let mut s = rows(&["P := (3, 0)", "c := Sirkel((0, 0), 1)", "t := Tangent(P, c, 1)"]);
+    assert_eq!(slopes(&s), [line("t", 0.3536)]);
+    assert!(shown(&s.cas_rows()[2]).starts_with("t: y = sqrt(2)*x/4 - "));
+    put_at(&mut s, 3, "t := Tangent(P, c, 2)");
+    assert_eq!(slopes(&s), [line("t", -0.3536)]);
+    assert!(shown(&s.cas_rows()[2]).contains("- sqrt(2)*x/4"));
+    // Uten navn viser raden begge, i den samme rekkefølgen som navnene.
+    let s = rows(&["P := (3, 0)", "c := Sirkel((0, 0), 1)", "Tangent(P, c)"]);
+    assert_eq!(slopes(&s), [line("l", 0.3536), line("m", -0.3536)]);
+}
+
+/// #251: tangenten med navnet er den samme mens punktet flyttes rundt, også over aksen, og raden
+/// følger når de to blir én eller ingen.
+#[test]
+fn a_named_tangent_follows_the_point() {
+    let mut s = rows(&["P := (3, 0)", "c := Sirkel((0, 0), 1)", "t := Tangent(P, c)"]);
+    let slope = |s: &Session| slopes(s)[0].1;
+    for y in ["-0.01", "0.01"] {
+        put_at(&mut s, 1, &format!("P := (3, {y})"));
+        assert!((slope(&s) - 0.3536).abs() < 0.01, "{y}");
+    }
+    put_at(&mut s, 1, "P := (0, 1)");
+    assert_eq!(slopes(&s), [line("t", 0.0)]);
+    assert_eq!(shown(&s.cas_rows()[2]), "t: y = 1");
+    put_at(&mut s, 1, "P := (0, 0)");
+    assert_eq!(slopes(&s), []);
+    assert!(s.undo());
+    assert_eq!(slopes(&s), [line("t", 0.0)]);
+    put_at(&mut s, 1, "P := (3, 0)");
+    assert_eq!(slopes(&s), [line("t", 0.3536), line("l", -0.3536)]);
+}
+
+/// Tangentene til en graf har stigende røringspunkt, og `t` er den første.
+#[test]
+fn a_named_tangent_to_a_graph() {
+    let mut s = rows(&["f(x) := x^2", "t := Tangent((0, -1), f)"]);
+    assert_eq!(shown(&s.cas_rows()[1]), "t: y = -2*x - 1 | l: y = 2*x - 1");
+    assert_eq!(shown(&put(&mut s, "Stigning(t)")), "-2");
+    assert_eq!(shown(&put(&mut s, "Skjæring(t, f)")), "A = (-1, 1)");
+    assert_eq!(shown(&put(&mut s, "u := Tangent(1, f)")), "u: y = 2*x - 1");
+}

@@ -439,19 +439,21 @@ pub(crate) fn is_on(conic: &Conic, p: Point2) -> bool {
     conic.distance(p).is_some_and(|d| d <= 1e-8 * (1.0 + p.norm()))
 }
 
-/// Tangent nr. `index` (0 eller 1) fra `p`. Ligger `p` på kurven, er det bare tangent 0.
-pub(crate) fn tangent(conic: &Conic, p: Point2, index: usize) -> Option<Line> {
+/// Berøringspunktet og tangenten nr. `index` (0 eller 1) fra `p`. Ligger `p` på kurven, er det bare
+/// tangent 0.
+pub(crate) fn tangent(conic: &Conic, p: Point2, index: usize) -> Option<(Point2, Line)> {
     if !proper(conic) {
         return None;
     }
     let polar = polar(conic, p)?;
     if is_on(conic, p) {
-        return (index == 0).then(|| Line::new(p, polar.dir)).flatten();
+        return (index == 0).then(|| Some((p, Line::new(p, polar.dir)?))).flatten();
     }
     let touch = linear_conic(polar.linear(), conic);
     // Berøringspunktene ligger langs polarlinjen; én berøring alene kan ikke forekomme utenfor
     // kurven, bortsett fra fra et punkt på en asymptote.
-    Line::through(p, (*touch.get(index)?)?)
+    let touch = (*touch.get(index)?)?;
+    Some((touch, Line::through(p, touch)?))
 }
 
 /// Kjeglesnittet gjennom fem punkter. `None` når punktene ikke bestemmer det entydig.

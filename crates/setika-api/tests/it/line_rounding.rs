@@ -21,8 +21,8 @@ fn a_tangent_to_an_ellipse_is_rounded_as_other_decimal_answers() {
     assert_eq!(
         decimal,
         [
-            &(ResultSign::Approx, "l: y = 0.223x + 2.109".to_owned()),
-            &(ResultSign::Approx, "m: y = 3.206x - 9.823".to_owned())
+            &(ResultSign::Approx, "l: y = 3.206x - 9.823".to_owned()),
+            &(ResultSign::Approx, "m: y = 0.223x + 2.109".to_owned())
         ],
         "{got:?}"
     );
