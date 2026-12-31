@@ -170,9 +170,9 @@ fn a_side_another_row_uses_keeps_its_name() {
     }
 }
 
-/// Navnet, definisjonen og fargen til alt i figuren, og svarene i radene. Siden fra `A` til `D` er den
+/// Navnet, definisjonen og synligheten til alt i figuren, og svarene i radene. Siden fra `A` til `D` er den
 /// samme som fra `D` til `A`.
-fn drawn(s: &Session) -> (Vec<(Option<String>, String, bool)>, Vec<String>) {
+fn drawn(s: &Session) -> Vec<String> {
     let ends = |o: &ObjectDto| match o.text.split_once("Linjestykke(") {
         Some((name, ends)) => {
             let mut ends: Vec<&str> = ends.trim_end_matches(')').split(", ").collect();
@@ -181,15 +181,15 @@ fn drawn(s: &Session) -> (Vec<(Option<String>, String, bool)>, Vec<String>) {
         }
         None => o.text.clone(),
     };
-    let mut objects: Vec<_> =
-        s.objects().iter().map(|o| (o.name.clone(), ends(o), o.visible)).collect();
-    objects.sort();
-    let answer = |r: &CasRowDto| format!("{:?} {:?}", r.output, r.error);
-    (objects, s.cas_rows().iter().map(answer).collect())
+    let object = |o: &ObjectDto| format!("{:?} {} {}", o.name, ends(o), o.visible);
+    let mut seen: Vec<String> = s.objects().iter().map(object).collect();
+    seen.sort();
+    seen.extend(s.cas_rows().iter().map(|r| format!("{:?} {:?}", r.output, r.error)));
+    seen
 }
 
 /// To mangekanter deler en side, som er tegnet én gang. Skrives den ene om, står siden til den andre,
-/// med navnet et nytt dokument gir den. Slettes eller skjules den ene, står siden også (#276).
+/// med navnet et nytt dokument gir den. Slettes den ene, står siden også (#276).
 #[test]
 fn a_shared_side_stays_with_the_other_polygon() {
     const T: &str = "t := Mangekant(A, B, C)";

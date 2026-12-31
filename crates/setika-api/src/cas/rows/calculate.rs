@@ -477,7 +477,12 @@ impl Walk<'_> {
             };
             trace.equation.clone()
         });
+        let conics: Vec<String> =
+            asked.free_symbols().into_iter().filter(|n| self.decimal_conic(n).is_some()).collect();
         let mut question = self.with_figures(asked, without);
+        let left = question.asked.free_symbols();
+        work.only_measured =
+            conics.iter().filter(|n| !left.contains(*n)).filter_map(|n| placeholder(n)).collect();
         let definitions = question.without.as_ref().unwrap_or(&self.sequential);
         // Med en ukjent bokstav i punktet eller kurven tegnes ingen tangent: raden viser alle.
         let drawn = c.dimension() == Dimension::Plane
@@ -534,15 +539,24 @@ impl Walk<'_> {
         );
         let figures = figures.into_inner();
         let itself = |row: &str| {
+            if let Some(conic) = self.decimal_conic(row) {
+                return Some(conic);
+            }
             let made = self.figure_above(row).filter(|_| figures.contains_key(row))?;
             let made = made.result.as_ref()?;
             Some(made.assigned_value().unwrap_or(made).clone())
         };
-        let asked = match figures.is_empty() {
-            true => asked,
-            false => at_places(&asked, &|_| None, &itself),
-        };
+        let asked = at_places(&asked, &|_| None, &itself);
         Question { asked, named, figures, without }
+    }
+
+    /// Kjeglesnittet med navn rad `$n` lager, slik det er skrevet, når likningen bare finnes med
+    /// desimaltall: `Areal($1)` måler figuren og er like eksakt som `Areal(k)` (#276).
+    pub(super) fn decimal_conic(&self, row: &str) -> Option<Expr> {
+        let trace = self.traces.get(placeholder(row)?.checked_sub(1)?).filter(|t| t.inexact)?;
+        let object = trace.saved.object(self.c).filter(|o| o.kind == ObjectKind::Conic)?;
+        let written = self.c.definition_expr(object.id).ok()?;
+        Some(written.assigned_value().unwrap_or(&written).clone())
     }
 
     /// Raden `$n` i `asked` når den er en figur motoren ikke kan regne med (`$4 + 1` for en

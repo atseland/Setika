@@ -21,7 +21,7 @@ use crate::cas::engine::{self};
 use crate::cas::engine::{Definition, Definitions, SymbolicCas};
 use setika_doc::AnswerForm;
 use setika_expr::Expr;
-use setika_geo::{Construction, ObjectId};
+use setika_geo::{Construction, ObjectId, ObjectKind};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -355,7 +355,8 @@ impl<'a> Walk<'a> {
             Some(message) => Outcome::failed(message),
             None => outcome,
         };
-        let (_, refs) = super::references::placeholders(&saved.input);
+        let (_, mut refs) = super::references::placeholders(&saved.input);
+        refs.retain(|n| !work.only_measured.contains(n));
         let built_on_inexact = self.built_on_inexact(&refs, &outcome.used);
         outcome = outcome.on_inexact(&|leaf| self.basis(&refs, leaf));
         let mut shown = self.shown(saved, &mut work, &mut outcome);
@@ -429,15 +430,27 @@ impl<'a> Walk<'a> {
     fn uses(&self, refs: &[usize], used: &[String], rule: impl Fn(&Trace) -> bool) -> bool {
         refs.iter()
             .any(|n| n.checked_sub(1).and_then(|i| self.traces.get(i)).is_some_and(|t| rule(t)))
-            || used.iter().any(|name| given_by_row(&self.traces, name).is_some_and(&rule))
+            || used
+                .iter()
+                .filter(|name| !self.only_measured(name))
+                .any(|name| given_by_row(&self.traces, name).is_some_and(&rule))
+    }
+
+    /// Er kjeglesnittet `name` bare målt i raden (`Areal(k)`), uten at motoren har lest likningen?
+    /// Målet regnes av det kjeglesnittet er skrevet med, og er like eksakt om likningen bare finnes
+    /// med desimaltall (#276).
+    fn only_measured(&self, name: &str) -> bool {
+        let object = self.c.find(name).and_then(|id| self.c.get(id));
+        object.is_some_and(|o| o.kind == ObjectKind::Conic) && !engine::looked_up(name)
     }
 
     /// Det et delutsagn i en sammenligning bygger på, og sannheten når det er et navn eller `$n` som
     /// alt er avgjort i raden sin. `refs` er alle radene raden viser til.
     fn basis(&self, refs: &[usize], leaf: &Leaf) -> (Basis, Option<bool>) {
-        let refs = leaf.refs(refs);
-        let used = [leaf.used(), &self.figure_names(refs)].concat();
-        let basis = self.built_on(refs, &used);
+        let refs: Vec<usize> =
+            leaf.refs(refs).iter().filter(|n| refs.contains(n)).copied().collect();
+        let used = [leaf.used(), &self.figure_names(&refs)].concat();
+        let basis = self.built_on(&refs, &used);
         let row = leaf.name().and_then(|name| match placeholder(name) {
             Some(n) => self.traces.get(n.checked_sub(1)?).map(AsRef::as_ref),
             None => given_by_row(&self.traces, name),
@@ -465,11 +478,12 @@ impl<'a> Walk<'a> {
                 c.find(name).is_some_and(|id| super::measure::found_numerically(c, id))
                     // Et figurnavn med tilnærmet lengde eller likning (#176). En linje en rad har
                     // gitt videre, er merket i raden (`t = Tangent(1, f)` er eksakt).
-                    || super::name_is_approximate(
-                        c,
-                        name,
-                        given_by_row(&self.traces, name).is_some(),
-                    )
+                    || !self.only_measured(name)
+                        && super::name_is_approximate(
+                            c,
+                            name,
+                            given_by_row(&self.traces, name).is_some(),
+                        )
             })
     }
 

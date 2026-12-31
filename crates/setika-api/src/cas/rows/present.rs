@@ -89,6 +89,8 @@ pub(super) struct Work {
     pub(super) solutions: bool,
     /// Likningen raden er skrevet som, når den er en linje (D402).
     pub(super) row_equation: Option<Expr>,
+    /// Radene `$n` i spørsmålet som er kjeglesnitt raden bare måler ([`Walk::decimal_conic`]).
+    pub(super) only_measured: Vec<usize>,
     pub(super) angle: bool,
     /// Raden slik den er skrevet, til kjeglesnittets svar (T36).
     pub(super) row_expr: Option<Expr>,
@@ -138,6 +140,7 @@ impl Work {
             solved: None,
             solutions: false,
             row_equation: None,
+            only_measured: Vec::new(),
             angle: false,
             row_expr: None,
             movable: false,

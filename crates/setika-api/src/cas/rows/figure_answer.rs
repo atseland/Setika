@@ -1189,7 +1189,8 @@ pub(super) fn named_conic(
         return Some((shown, sign, Some(expr)));
     }
     let written = c.definition_expr(object.id).ok();
-    let (shown, sign) = match (object.kind, written.as_ref()) {
+    let equation = written.as_ref().map(|e| e.assigned_value().unwrap_or(e));
+    let (shown, sign) = match (object.kind, equation) {
         // Et plan skrevet som likning står slik det er skrevet.
         (ObjectKind::Plane, Some(Expr::Equation { .. })) => return None,
         (ObjectKind::Surface, _) => sphere_form(object, c)?,

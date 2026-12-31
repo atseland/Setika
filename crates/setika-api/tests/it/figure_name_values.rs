@@ -96,6 +96,41 @@ fn a_conic_is_its_equation_as_the_row_shows_it() {
     assert_eq!(answer_of(&mut s, "m := k"), "m: x^2/25 + y^2/16 = 1");
 }
 
+/// #276: målene regnes av det ellipsen er skrevet med, så de er eksakte også når likningen bare finnes
+/// med desimaltall. Raden som regner med likningen, er tilnærmet.
+#[test]
+fn a_measure_of_a_conic_is_exact_when_the_equation_is_not() {
+    use setika_api::ResultSign::Approx;
+    for figure in ["k := Ellipse((0, 0), (3, 1), (4, 4))", "Ellipse((0, 0), (3, 1), (4, 4))"] {
+        let mut s = rows(&[figure]);
+        let name = s.construction().objects().last().unwrap().name.clone();
+        assert_eq!(s.cas_rows()[0].result[0].sign, Approx);
+        for text in ["Areal(#)", "Areal(#) > 10", "a := Areal(#)", "Areal(#)*x"] {
+            for by in [&*name, "$1"] {
+                let row = put(&mut s, &text.replace('#', by));
+                assert_ne!(row.result[0].sign, Approx, "{text} {by} {figure}");
+                s.undo();
+            }
+        }
+        for text in ["#", "Bytt(#; x, 0)", "VenstreSide(#)", "Areal(#) + HøyreSide(#)"] {
+            for by in [&*name, "$1"] {
+                let row = put(&mut s, &text.replace('#', by));
+                assert_eq!(row.result[0].sign, Approx, "{text} {by} {figure}");
+                s.undo();
+            }
+        }
+    }
+    // Målet av en ellipse som blir eksakt, og tilbake.
+    let mut s = rows(&["b := 4", "k := Ellipse((0, 0), (3, 1), (4, b))", "Areal(k)", "Areal($2)"]);
+    let area = |s: &Session| s.cas_rows()[2..].iter().map(|r| r.result[0].sign).collect::<Vec<_>>();
+    let exact = area(&s);
+    assert!(!exact.contains(&Approx));
+    put_at(&mut s, 2, "k := Ellipse((0, 0), (4, 0), (4, 3))");
+    assert_eq!(seen(&s)[2..], ["8*sqrt(3)*π"; 2]);
+    s.undo();
+    assert_eq!(area(&s), exact);
+}
+
 #[test]
 fn the_name_of_a_conic_follows_the_row_and_its_form() {
     let mut s =
