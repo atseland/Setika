@@ -893,6 +893,55 @@ fn a_hidden_point_still_has_coordinates() {
     }
 }
 
+/// #275: også når raden får punktet eller vektoren fra `$n`, et navn eller regning. Skjules raden
+/// etter at `x(A)` er skrevet, og byttes `$1` til et tall og tilbake, leser `x(A)` det raden er nå.
+#[test]
+fn a_hidden_row_with_a_point_from_a_row_has_coordinates() {
+    for (surface, rows, uses, answer) in [
+        (Plane, &["(1, 2)", "A := $1"][..], "x(A)", "1"),
+        (Plane, &["[1, 2]", "v := $1"], "y(v)", "2"),
+        (Plane, &["[1, 2]", "v := -$1/2 + [1, 1]"], "y(v)", "0"),
+        (Plane, &["B := (1, 2)", "C := B"], "y(C)", "2"),
+        (Plane, &["f(x) := x^2", "Skjæring(f, y = 2x)", "P := $2"], "x(P)", "0"),
+        (Space, &["(1, 2, 3)", "A := $1"], "z(A)", "3"),
+        (Space, &["u := [1, 0, 0]", "v := [0, 1, 0]", "w := u × v"], "z(w)", "1"),
+        (Space, &["u := [0, 0, 2]", "w := Enhetsvektor(u)"], "z(w)", "1"),
+        (Space, &["P := (1, 2, 3)", "v := [0, 1, 0]", "Q := P + v"], "y(Q)", "3"),
+    ] {
+        let below = rows.len() + 1;
+        let shown = |s: &Session| {
+            let row = &s.cas_rows()[below - 1];
+            row.output.as_ref().map(|o| o.text.clone())
+        };
+        for hidden_first in [true, false] {
+            let mut s = ten_digits_on(surface);
+            write(&mut s, rows);
+            if hidden_first {
+                s.cas_show(rows.len(), false);
+            }
+            let result = s.cas_eval(below, uses, CasMode::Exact);
+            assert!(matches!(result, CasResult::Ok { .. }), "{rows:?}, så {uses}");
+            s.cas_show(rows.len(), false);
+            assert_eq!(shown(&s).as_deref(), Some(answer), "{rows:?}");
+            assert_eq!(shown(&reopened(&s, surface)).as_deref(), Some(answer), "{rows:?}");
+        }
+    }
+    let mut s = ten_digits_on(Plane);
+    write(&mut s, &["(1, 2)", "A := $1", "x(A)"]);
+    s.cas_show(2, false);
+    let answer = |s: &Session| s.cas_rows()[2].output.as_ref().map(|o| o.text.clone());
+    for (text, wanted) in [("(3, 4)", Some("3")), ("5", None), ("[6, 7]", Some("6"))] {
+        let _ = s.cas_eval(1, text, CasMode::Exact);
+        assert_eq!(answer(&s).as_deref(), wanted, "{text}");
+    }
+    s.undo();
+    assert_eq!(answer(&s), None);
+    s.redo();
+    assert_eq!(answer(&s).as_deref(), Some("6"));
+    s.cas_delete(1);
+    assert!(s.cas_rows().iter().all(|r| r.error.is_some()));
+}
+
 /// En rad eleven har skjult, forblir skjult når den skrives om, og figuren bak byttes med raden.
 #[test]
 fn a_hidden_row_rewritten_to_something_else_leaves_no_object() {

@@ -356,6 +356,8 @@ impl Walk<'_> {
                 let holds = holding(expr, &self.locals);
                 (name.to_owned(), function, sequence.is_some(), holds)
             });
+        work.shape = super::locals::shape(saved, expr, &self.locals)
+            .filter(|_| work.redefined.is_none() && !fails_as_written(saved, expr, c));
         work.sliders = used_sliders(saved, expr, c, &self.locals);
         // Et produkt av to vektorer står med gangetegn: skalarproduktet (T10).
         let vectors = expr

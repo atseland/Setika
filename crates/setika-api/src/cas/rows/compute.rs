@@ -234,7 +234,7 @@ impl<'a> Walk<'a> {
     fn mark(&mut self, index: usize, saved: &Row, letter: char) {
         let row = index + 1;
         let first = *self.markers.entry(letter).or_insert(row);
-        self.locals.pass(row, None);
+        self.locals.pass(row, None, None);
         self.out.push(Arc::new(marker_row(row, saved, letter, first)));
         self.traces.push(Arc::new(Trace::marker(saved)));
         self.redone.push(false);
@@ -276,7 +276,7 @@ impl<'a> Walk<'a> {
                 None => self.sequential.remove(name),
             };
         }
-        self.pass_names(row, trace.passed.as_ref());
+        self.pass_names(row, trace.passed.as_ref(), trace.shape);
         self.pass_points(row, trace);
         self.listed_points.extend(trace.listed.iter().copied());
         self.out.push(Arc::clone(dto));
@@ -286,8 +286,13 @@ impl<'a> Walk<'a> {
     }
 
     /// Radene under ser navnet raden definerer, og objektene den eier (R-b).
-    fn pass_names(&mut self, row: usize, passed: Option<&(String, bool, bool, Holds)>) {
-        self.locals.pass(row, passed.map(|(name, f, s, h)| (name.as_str(), *f, *s, *h)));
+    fn pass_names(
+        &mut self,
+        row: usize,
+        passed: Option<&(String, bool, bool, Holds)>,
+        shape: Option<Holds>,
+    ) {
+        self.locals.pass(row, passed.map(|(name, f, s, h)| (name.as_str(), *f, *s, *h)), shape);
         for name in self.locals.owned_by(row) {
             if !self.sequential.contains_key(name)
                 && let Some(d) = owned_definition(self.c, name, &self.figure_definitions)
@@ -322,7 +327,7 @@ impl<'a> Walk<'a> {
         if corrected {
             self.corrected_from.get_or_insert(row);
         }
-        self.pass_names(row, work.passed.as_ref());
+        self.pass_names(row, work.passed.as_ref(), work.shape);
         let tried = match outcome.error.is_none() {
             true => {
                 // Nederste rad: det den ser av radene over, er kjent, så prøven tolker dem ikke
@@ -402,6 +407,7 @@ impl<'a> Walk<'a> {
             valued: work.passed.as_ref().and_then(|(name, ..)| self.valued.get(name)).cloned(),
             carried: work.row_carried,
             passed: work.passed,
+            shape: work.shape,
             candidate: work.candidate,
             after: work.after,
             listed,

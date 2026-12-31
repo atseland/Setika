@@ -76,6 +76,8 @@ pub(super) struct Work {
     pub(super) can_check: bool,
     /// Navnet raden definerer for radene under ([`Trace::passed`]).
     pub(super) passed: Option<(String, bool, bool, Holds)>,
+    /// Punktet eller vektoren `$n` til raden er ([`super::locals::shape`]).
+    pub(super) shape: Option<Holds>,
     /// #48: raden ville definert et navn uten merket `Row::refused` ([`Trace::candidate`]).
     pub(super) candidate: bool,
     /// Raden slik den er skrevet, når den har en rekke med bokstav i grensen (E33).
@@ -127,6 +129,7 @@ impl Work {
             statement: None,
             can_check: false,
             passed: None,
+            shape: None,
             candidate: false,
             counted_form: None,
             question: None,

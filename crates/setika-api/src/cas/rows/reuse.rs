@@ -59,6 +59,8 @@ pub(super) struct Trace {
     /// Navnet raden definerer for radene under, om det er en funksjon, om det er en følge og om
     /// det holder et uttrykk ([`holding`]).
     pub(super) passed: Option<(String, bool, bool, Holds)>,
+    /// Punktet eller vektoren `$n` til raden er ([`super::locals::shape`]).
+    pub(super) shape: Option<Holds>,
     /// #48: raden definerer et navn slik teksten står, uten merket `Row::refused`: ikke definert
     /// over (R-a) og ingen feil teksten alene gir. Feiler den i utregningen med en av
     /// `memo.rs::REFUSING`, avvises definisjonen.
@@ -104,6 +106,7 @@ impl Trace {
             equation: None,
             marks: BTreeSet::new(),
             passed: None,
+            shape: None,
             candidate: false,
             after: None,
             valued: None,

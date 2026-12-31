@@ -36,6 +36,8 @@ pub(crate) struct Locals {
     /// Det en rad tolkes med: `figure` under og `names` over, lagt til etter hvert som radene
     /// gjennomgås.
     pub(super) context: ParseContext,
+    /// Radene (fra 1) der `$n` er et punkt eller en vektor ([`shape`]).
+    shapes: HashMap<usize, Holds>,
 }
 
 impl Locals {
@@ -48,6 +50,7 @@ impl Locals {
             && self.below == other.below
             && self.figure == other.figure
             && self.context == other.context
+            && self.shapes == other.shapes
     }
 
     /// Som [`Locals::sees_the_same`], men uten om navnene holder et uttrykk (`context`): etter
@@ -185,7 +188,24 @@ impl Locals {
     /// for radene under. `defined` er `None` for en rad som ikke definerer noe, og for en som feiler
     /// på R-a. Den er navnet, om det er en funksjon, om det er en følge og hva det holder
     /// ([`holding`]).
-    pub(super) fn pass(&mut self, row: usize, defined: Option<(&str, bool, bool, Holds)>) {
+    /// `shape` er det `$n` til raden er, når det er et punkt eller en vektor.
+    pub(super) fn pass(
+        &mut self,
+        row: usize,
+        defined: Option<(&str, bool, bool, Holds)>,
+        shape: Option<Holds>,
+    ) {
+        let owned_shape = || {
+            let name = self.owned_by(row).first()?;
+            match (self.figure.is_vector(name), self.figure.is_point(name)) {
+                (true, _) => Some(Holds::Vector),
+                (_, true) => Some(Holds::Point),
+                _ => None,
+            }
+        };
+        if let Some(shape) = shape.or_else(owned_shape) {
+            self.shapes.insert(row, shape);
+        }
         if let Some((name, function, sequence, holding)) = defined {
             self.names.insert(name.to_owned(), function);
             // Siste definisjon gjelder, som i `names`.
@@ -264,21 +284,8 @@ pub(super) enum Holds {
 pub(super) fn holding(expr: &Expr, locals: &Locals) -> Holds {
     let Expr::Assign { params: None, pieces, .. } = expr else { return Holds::Value };
     let [piece] = pieces.as_slice() else { return Holds::Value };
-    match &piece.value {
-        Expr::Tuple(items) if matches!(items.len(), 2 | 3) => return Holds::Point,
-        value if value.vector_items().is_some_and(|v| matches!(v.len(), 2 | 3)) => {
-            return Holds::Vector;
-        }
-        Expr::Call { name, args } if args.len() == 2 => {
-            let is = |op: &dyn Fn(&commands::Op) -> bool| commands::named(name).any(|r| op(&r.op));
-            if is(&|op| *op == commands::Op::Vector(commands::VectorOp::Position)) {
-                return Holds::Vector;
-            }
-            if is(&|op| matches!(op, commands::Op::Construction { tag: "Midpoint", .. })) {
-                return Holds::Point;
-            }
-        }
-        _ => {}
+    if let Some(shape) = shape_of(&piece.value, locals) {
+        return shape;
     }
     let plain = !matches!(
         piece.value,
@@ -296,6 +303,64 @@ pub(super) fn holding(expr: &Expr, locals: &Locals) -> Holds {
         && !is_number(&piece.value, locals)
         && !is_figure(&piece.value);
     if expression { Holds::Expression } else { Holds::Value }
+}
+
+/// Punktet eller vektoren svaret på raden er, når teksten sier det ([`shape_of`]).
+pub(super) fn shape(saved: &Row, expr: &Expr, locals: &Locals) -> Option<Holds> {
+    let value = match expr {
+        Expr::Assign { params: None, pieces, .. } => match pieces.as_slice() {
+            [piece] if piece.condition.is_none() => &piece.value,
+            _ => return None,
+        },
+        Expr::Assign { .. } => return None,
+        other => other,
+    };
+    shape_of(value, locals).filter(|_| engine::command_of(saved.mode).is_none())
+}
+
+/// Er `value` et punkt eller en vektor, lest som tekst: skrevet med koordinatene, `$n` og navn som
+/// er det (#275), og regning med dem? To punkter er bare en sum inne i `(A + B)/2`.
+fn shape_of(value: &Expr, locals: &Locals) -> Option<Holds> {
+    use setika_expr::BinaryOp as Op2;
+    if let Some(items) = value.vector_items() {
+        return matches!(items.len(), 2 | 3).then_some(Holds::Vector);
+    }
+    match value {
+        Expr::Tuple(items) => matches!(items.len(), 2 | 3).then_some(Holds::Point),
+        Expr::Symbol(name) => match super::references::placeholder(name) {
+            Some(row) => locals.shapes.get(&row).copied(),
+            None if locals.context.is_vector(name) => Some(Holds::Vector),
+            None => locals.context.is_point(name).then_some(Holds::Point),
+        },
+        Expr::Unary { op: setika_expr::UnaryOp::Neg, expr } => shape_of(expr, locals),
+        Expr::Binary { op, lhs, rhs } => match (op, shape_of(lhs, locals), shape_of(rhs, locals)) {
+            (Op2::Add, Some(a), Some(b)) => {
+                let vectors = a == Holds::Vector && b == Holds::Vector;
+                Some(if vectors { Holds::Vector } else { Holds::Point })
+            }
+            (Op2::Sub, Some(a), Some(b)) => Some(if a == b { Holds::Vector } else { Holds::Point }),
+            (Op2::Cross, Some(Holds::Vector), Some(Holds::Vector)) => Some(Holds::Vector),
+            (Op2::Mul, Some(shape), None)
+            | (Op2::Mul, None, Some(shape))
+            | (Op2::Div, Some(shape), None) => Some(shape),
+            _ => None,
+        },
+        Expr::Call { name, args } => {
+            use commands::{MeasureOp, Op, VectorOp as V};
+            let is = |op: &dyn Fn(&Op) -> bool| commands::named(name).any(|r| op(&r.op));
+            let vector = is(&|op| match op {
+                Op::Vector(V::Position) => args.len() == 2,
+                Op::Vector(V::Unit | V::Projection) | Op::Measure(MeasureOp::Cross) => true,
+                _ => false,
+            });
+            if vector {
+                return Some(Holds::Vector);
+            }
+            let middle = |op: &Op| matches!(op, Op::Construction { tag: "Midpoint", .. });
+            (args.len() == 2 && is(&middle)).then_some(Holds::Point)
+        }
+        _ => None,
+    }
 }
 
 /// Er `value` et kall som lager en figur (`Linje(A, B)`, `Kule(M, r)`)? En figur er ingen funksjon,
@@ -384,7 +449,10 @@ pub(super) fn advance(
         let sequence = sequences::classify(&saved.input, saved.mode, e).is_some();
         Some((name, function, sequence, holding(e, locals)))
     });
-    locals.pass(row, defined);
+    let shape = expr
+        .filter(|e| redefined.is_none() && !fails_as_written(saved, e, c))
+        .and_then(|e| shape(saved, e, locals));
+    locals.pass(row, defined, shape);
     redefined
 }
 
