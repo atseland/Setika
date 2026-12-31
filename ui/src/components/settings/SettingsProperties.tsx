@@ -17,7 +17,7 @@ import {
 import { api, type ObjectPatch } from "../../backend/api";
 import { errorText, t, type Key } from "../../i18n";
 import { prefsApi, type ObjectProps } from "../../backend/prefsApi";
-import { change, fail, objects } from "../../state";
+import { calmRevision, change, fail, objects } from "../../state";
 import { currentSurface, onSurface } from "../../backend/transport";
 import { cameras, sizes, viewportOf } from "../../state/viewstate";
 import DecimalInput from "../math/DecimalInput";
@@ -461,6 +461,22 @@ export function propertiesTitle(ids: number[]) {
   return name ? t("props.title", { text: name }) : t("props.titleObject");
 }
 
+/** Definisjonen øverst. Den hentes på nytt når objektet endres, så den ikke blir stående gammel. */
+function Heading(props: { found: ObjectProps }) {
+  const id = untrack(() => props.found.id);
+  const definition = createDeferred<string>(
+    (previous) => {
+      calmRevision();
+      return prefsApi.objectProps([id]).then(
+        (all) => all[0]?.definition ?? previous,
+        (reason) => (fail(reason), previous),
+      );
+    },
+    { loadingValue: untrack(() => props.found.definition) },
+  );
+  return <Show when={definition()}>{(formula) => <p class="mat">{formula()}</p>}</Show>;
+}
+
 export default function SettingsProperties(props: { ids: number[]; onClose: () => void }) {
   const found = createDeferred<ObjectProps[] | undefined>(
     () =>
@@ -477,8 +493,8 @@ export default function SettingsProperties(props: { ids: number[]; onClose: () =
     <Show when={found()?.length ? found() : undefined}>
       {(list) => (
         <div class="panel-body egenskaper" role="region" aria-label={propertiesTitle(props.ids)}>
-          <Show when={list().length === 1 && list()[0]?.definition}>
-            {(formula) => <p class="mat">{formula()}</p>}
+          <Show when={list().length === 1}>
+            <Heading found={list()[0]} />
           </Show>
           <Form found={list()} onClose={props.onClose} />
         </div>
