@@ -15,6 +15,16 @@ use setika_geo::{Construction, Definition as Built, ObjectId, ObjectKind};
 use setika_geo::{angles, symbolic};
 use std::cell::RefCell;
 
+/// Målene som er satt inn i en rad.
+#[derive(Default)]
+pub(super) struct Measures {
+    /// Navnene på objektene som ble målt.
+    pub names: Vec<String>,
+    /// Er et av målene tallet i figuren, et flyttall, og ikke regnet av det objektene er skrevet
+    /// med? Da er et svar som ser eksakt ut (`785398163397/10^12`), bare en avrunding.
+    pub from_figure: bool,
+}
+
 /// Målefunksjoner (`x(A)`, `Distance(A, B)`) regnes ut mot konstruksjonen før motoren får se
 /// uttrykket.
 pub(crate) fn measured(expr: &Expr, c: &Construction, definitions: &Definitions) -> Expr {
@@ -26,7 +36,7 @@ pub(super) fn measured_from(
     expr: &Expr,
     c: &Construction,
     definitions: &Definitions,
-    used: &RefCell<Vec<String>>,
+    used: &RefCell<Measures>,
 ) -> Expr {
     let items = setika_geo::item_variables(expr);
     rewrite(expr, &|e| {
@@ -95,7 +105,7 @@ pub(super) fn measured_from(
             return (value != *e).then_some(value);
         }
         let value = measured_value(name, args, c, definitions, used)?;
-        used.borrow_mut().extend(args.iter().filter_map(|a| match a {
+        used.borrow_mut().names.extend(args.iter().filter_map(|a| match a {
             Expr::Symbol(s) => Some(s.clone()),
             _ => None,
         }));
@@ -110,10 +120,11 @@ fn measured_value(
     args: &[Expr],
     c: &Construction,
     definitions: &Definitions,
-    used: &RefCell<Vec<String>>,
+    used: &RefCell<Measures>,
 ) -> Option<Expr> {
     let Some(exact) = exact_measure(name, args, c) else {
         let call = Expr::call(name, args.to_vec());
+        used.borrow_mut().from_figure = true;
         return Some(kept_decimals(name, args, c, symbolic::number(c.eval(&call).ok()?).ok()?));
     };
     // Koordinatene ble hentet etter at selve CAS-raden ble gjort om til radianer.
@@ -236,7 +247,7 @@ pub(super) fn exact_points_inserted(
     expr: &Expr,
     c: &Construction,
     definitions: &Definitions,
-    used: &RefCell<Vec<String>>,
+    used: &RefCell<Measures>,
 ) -> Expr {
     // `Filtrer(l; x(Z) > 0, Z)`: `Z` er leddet, ikke punktet med samme navn.
     let items = setika_geo::item_variables(expr);
@@ -277,7 +288,7 @@ pub(super) fn exact_points_inserted(
         if inserted.is_empty() {
             return None;
         }
-        used.borrow_mut().extend(inserted);
+        used.borrow_mut().names.extend(inserted);
         match (coordinate, args.as_slice()) {
             (Some(i), [Expr::Tuple(items)]) => items.get(i).cloned(),
             _ => Some(Expr::call(name, args)),
@@ -512,7 +523,7 @@ fn constructed_point(c: &Construction, object: &setika_geo::GeoObject) -> Option
 /// Punktet `point`, regnet ut fra desimaltall, med hele tall skrevet som desimaltall med samme
 /// tekst (`7`): det står likt, men regelen om desimalsvar ([`in_written_form`]) følger det videre
 /// i kjeden, så `Midtpunkt(M, A)` gir `(0.5, 3.5)` og ikke `(1/2, 7/2)`.
-pub(super) fn from_decimals(point: &Expr) -> Expr {
+pub(crate) fn from_decimals(point: &Expr) -> Expr {
     use setika_expr::Number;
     let written = |text: &String| match text.parse::<f64>() {
         Ok(value) => Expr::Number(Number::Decimal { value, text: text.clone() }),
@@ -522,6 +533,12 @@ pub(super) fn from_decimals(point: &Expr) -> Expr {
         Expr::Number(Number::Integer(text)) => written(text),
         Expr::Number(Number::Rational { num, den }) => {
             Expr::binary(setika_expr::BinaryOp::Div, written(num), written(den))
+        }
+        // Eksponenten er et helt tall, ikke et mål: `x^2` er fortsatt et polynom.
+        Expr::Binary { op: setika_expr::BinaryOp::Pow, lhs, rhs }
+            if matches!(&**rhs, Expr::Number(Number::Integer(_))) =>
+        {
+            Expr::binary(setika_expr::BinaryOp::Pow, from_decimals(lhs), (**rhs).clone())
         }
         other => other.map_children(from_decimals),
     }
@@ -1614,7 +1631,7 @@ pub(super) fn regression_row_named(expr: Expr, name_of: impl Fn(usize) -> Option
 /// `Forklaringsgrad(f)` med `f` en regresjon i figuren (`f := RegLin(l)`): forklaringsgraden mot
 /// dataene modellen ble laget av, regnet som `Forklaringsgrad(RegLin(l))`. Uten dette sto raden
 /// uten svar, som en figurrad (E50). Navnene på regresjonene legges i `used`.
-pub(super) fn regression_asked(expr: &Expr, c: &Construction, used: &RefCell<Vec<String>>) -> Expr {
+pub(super) fn regression_asked(expr: &Expr, c: &Construction, used: &RefCell<Measures>) -> Expr {
     rewrite(expr, &|e| {
         let Expr::Call { name, args } = e else { return None };
         let [Expr::Symbol(s)] = args.as_slice() else { return None };
@@ -1624,7 +1641,7 @@ pub(super) fn regression_asked(expr: &Expr, c: &Construction, used: &RefCell<Vec
         c.regression_r_squared(id)?;
         let definition = c.get(id)?.definition.expr()?;
         let model = definition.assigned_value().unwrap_or(definition).clone();
-        used.borrow_mut().push(s.clone());
+        used.borrow_mut().names.push(s.clone());
         Some(Expr::call(name, vec![model]))
     })
 }

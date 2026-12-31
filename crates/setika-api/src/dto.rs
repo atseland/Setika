@@ -807,12 +807,16 @@ pub struct CalcReuse {
     pub text: String,
     /// Svaret er tilnærmet, så det som bygger på det, får `≈`.
     pub approximate: bool,
+    /// `text` er det eksakte svaret på et regnestykke med desimaltall (`3/14` for `1.5/7`), så det
+    /// som bygger på det, skrives også med desimaler.
+    #[serde(default)]
+    pub from_decimals: bool,
 }
 
 impl From<&str> for CalcReuse {
     /// Et svar som ikke er tilnærmet.
     fn from(text: &str) -> Self {
-        CalcReuse { text: text.to_owned(), approximate: false }
+        CalcReuse { text: text.to_owned(), ..CalcReuse::default() }
     }
 }
 

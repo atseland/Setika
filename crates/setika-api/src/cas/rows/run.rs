@@ -3,8 +3,8 @@
 
 use super::corners::measured_fault;
 use super::measure::{
-    bare_r_squared, distribution_lines, exact_points_inserted, measured_from, measures_solutions,
-    regression_asked, wrong_list_arity,
+    Measures, bare_r_squared, distribution_lines, exact_points_inserted, measured_from,
+    measures_solutions, regression_asked, wrong_list_arity,
 };
 use super::references::{MAX_NODES, rewrite, size};
 use crate::cas::engine::{self, shown};
@@ -36,6 +36,14 @@ fn passed_digits(written: &Expr) -> u8 {
         _ => 0,
     };
     written.children().into_iter().map(passed_digits).fold(own.max(PASSED_DIGITS), u8::max)
+}
+
+/// Lengste eksakte svar en rad med desimaltall gir videre, i tegn. En kjede av slike rader (en
+/// iterasjon med desimaltall) dobler ellers sifrene for hver rad.
+const LONGEST_PASSED: usize = 400;
+
+fn short_enough(exact: &Expr) -> bool {
+    setika_expr::to_text(exact).len() <= LONGEST_PASSED
 }
 
 thread_local! {
@@ -559,7 +567,7 @@ fn run_rounded(
         }),
         false => expr,
     };
-    let measured_names = || measures.take();
+    let Measures { names: measured_names, from_figure } = measures.into_inner();
     if let Some(result) = crate::probability::cas_value(mode, &expr, c) {
         let result = match result {
             Ok(result) => result,
@@ -612,7 +620,7 @@ fn run_rounded(
     };
     // Et mål står i `expr` med tallene det er regnet av, desimaltall bare når de er det.
     let by_value = used.clone();
-    used.extend(measured_names());
+    used.extend(measured_names);
     // Brukerens valg 2026-12-07: en rad med desimaltall, direkte eller via en definisjon, har
     // praktiske tall som svaret skal skrives med desimaler. Det samme gjelder når motoren selv
     // har regnet en del numerisk, så en desimalbrøk aldri står som eksakt.
@@ -937,11 +945,20 @@ fn run_rounded(
                     !setika_cas::has_decimal(exact) && setika_cas::same_value(exact, &result)
                 })
                 && !result::digits_lost(&result);
-            // E35 (1): radene under regner videre med det eksakte svaret med 15 gjeldende siffer,
-            // ikke med de ti som vises; de får `≈` fordi verdien fortsatt er et desimaltall. Har
-            // eleven skrevet et tall med flere siffer, følger alle med (#207): `f(x)` under skal
-            // være den samme funksjonen som figuren tegner.
+            // Radene under regner videre med det eksakte svaret, merket som desimaltall så de også
+            // skriver svaret slik (D45): `1.5/7` og så `$1*7` er nøyaktig 1.5 (eierens valg
+            // 2026-12-31). Bygger svaret på et tilnærmet tall, følger 15 gjeldende siffer med, ikke
+            // bare de ti som vises (E35 (1)). Har eleven skrevet et tall med flere siffer, følger
+            // alle med (#207): `f(x)` under skal være den samme funksjonen som figuren tegner.
+            let computed = approximate || rounded_by_command || distributions.get() || from_figure;
+            let exact = exact_answer
+                .clone()
+                .filter(|e| !computed && !setika_cas::has_decimal(e) && short_enough(e));
             let passed = carried
+                .or_else(|| {
+                    let exact = exact.as_ref().filter(|_| mode == CasMode::Exact && rounded)?;
+                    Some(super::measure::from_decimals(exact))
+                })
                 .or_else(|| {
                     exact_answer.as_ref().filter(|_| mode == CasMode::Exact && rounded).and_then(
                         |exact| setika_cas::decimalize(exact, passed_digits(&written)).ok(),
@@ -977,14 +994,7 @@ fn run_rounded(
             };
             let mut outcome = Outcome { note, used, ..ok(&read, value, passed) };
             outcome.approximate = approximate || rounded || rounded_by_command;
-            let computed = approximate || rounded_by_command || distributions.get();
-            outcome.exact = exact_answer.clone().filter(|e| {
-                let rounded_name = |n: &String| {
-                    let pieces = definitions.get(n).map(|d| d.pieces.as_slice());
-                    pieces.unwrap_or_default().iter().any(|p| setika_cas::has_decimal(&p.value))
-                };
-                !computed && !setika_cas::has_decimal(e) && !by_value.iter().any(rounded_name)
-            });
+            outcome.exact = exact;
             if let Some(note) = crate::solve_note::caveat(solve, caveat, approximate) {
                 outcome.note = Some(note);
             }

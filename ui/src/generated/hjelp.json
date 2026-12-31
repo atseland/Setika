@@ -15083,6 +15083,38 @@
         [
           {
             "flipped": null,
+            "input": "k := 1.5/7",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "k \\approx 0.214",
+                  "sign": "→",
+                  "text": "k ≈ 0.214"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "7k",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "1.5",
+                  "sign": "=",
+                  "text": "1.5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
             "input": "Løs(x^x = 5)",
             "shown": {
               "answer": [

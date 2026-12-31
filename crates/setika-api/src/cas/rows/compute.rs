@@ -1193,6 +1193,7 @@ pub(super) fn pass(
                             {
                                 out.approximate |=
                                     out.lines.iter().any(|l| l.sign == ResultSign::Approx);
+                                out.exact = None;
                                 out.result = Some(named_value(full, point));
                             }
                             out
@@ -1611,20 +1612,21 @@ pub(super) fn pass(
         reads.extend(figure.iter().cloned());
         reads.extend(seen.finish());
 
-        let approximate = outcome.approximate
-            || refs.iter().any(|n| {
-                n.checked_sub(1).and_then(|i| traces.get(i)).is_some_and(|t| t.approximate)
-            })
+        let built_on_inexact = refs
+            .iter()
+            .any(|n| n.checked_sub(1).and_then(|i| traces.get(i)).is_some_and(|t| t.inexact))
             || outcome
                 .used
                 .iter()
-                .any(|name| given_by_row(&traces, name).is_some_and(|t| t.approximate))
+                .any(|name| given_by_row(&traces, name).is_some_and(|t| t.inexact))
             || outcome.used.iter().filter(|name| !exact_points.contains(*name)).any(|name| {
                 c.find(name).is_some_and(|id| super::measure::found_numerically(c, id))
                     // Et figurnavn med tilnærmet lengde eller likning (#176). En linje en rad har
                     // gitt videre, er merket i raden (`t = Tangent(1, f)` er eksakt).
                     || super::name_is_approximate(c, name, given_by_row(&traces, name).is_some())
             });
+        let approximate = outcome.approximate || built_on_inexact;
+        let inexact = built_on_inexact || outcome.approximate && outcome.exact.is_none();
         // Numerisk modus gir det eksakte svaret videre og merkes ikke; der er et heltall eksakt.
         if approximate {
             super::run::approximated(&mut lines);
@@ -1642,6 +1644,7 @@ pub(super) fn pass(
             && (form == AnswerForm::Decimal) != saved.flipped;
         let trace = Trace {
             approximate,
+            inexact,
             angle,
             set_to_decimal: saved.mode == CasMode::Numeric || set_to_decimal || points_as_decimals,
             long_exact,

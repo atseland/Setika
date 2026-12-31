@@ -589,6 +589,11 @@ export interface CalcReuse {
   text: string;
   /** Svaret er tilnærmet, så det som bygger på det, får `≈`. */
   approximate: boolean;
+  /**
+   * `text` er det eksakte svaret på et regnestykke med desimaltall (`3/14` for `1.5/7`), så det
+   * som bygger på det, skrives også med desimaler.
+   */
+  fromDecimals: boolean;
 }
 
 /** Et svar fra kalkulatoren skrevet på språket `language`. */

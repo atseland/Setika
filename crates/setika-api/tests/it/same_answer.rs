@@ -105,6 +105,12 @@ const CHAINS: &[&[&str]] = &[
     &["2>3", "#"],
     &["Løs(x^2 = 2)", "#"],
     &["-4", "ln(#)"],
+    // Et avrundet svar med desimaltall regnes videre med eksakt (eierens valg 2026-12-31).
+    &["1.5/7", "#", "#+1", "2*#"],
+    &["1.5/7", "#*7"],
+    &["0.1/3", "#*3", "#+1"],
+    &["sqrt(2)*0.1", "#^2"],
+    &["sin(0.3)", "asin(#)"],
 ];
 
 fn host(degrees: bool) -> Host {
@@ -220,4 +226,28 @@ fn an_empty_list_is_the_same_as_decimals() {
     assert_ne!(answer["row"]["form"]["next"], "decimal", "{}", answer["row"]["form"]);
     let answer = rpc(&mut host, "calc_run", json!({ "text": "E = {}" }));
     assert_eq!(answer["answer"]["decimalResult"][0]["value"]["text"], "E = {}");
+}
+
+/// Det som ikke vises av et avrundet svar, går ikke tapt i raden under, og et eksakt tall får ikke
+/// `≈` fordi raden over var avrundet. Svaret skrives fortsatt med desimaler (D45).
+#[test]
+fn a_rounded_answer_is_exact_in_the_row_below() {
+    for (chain, want) in [
+        (&["1.5/7", "#*7"][..], "= 1.5"),
+        (&["0.1/3", "#*3"], "= 0.1"),
+        (&["sqrt(2)*0.1", "#^2"], "= 0.02"),
+        (&["1.5/7", "#"], "≈ 0.214"),
+        (&["Numerisk(1/3; 2)", "#*3"], "≈ 0.99"),
+    ] {
+        let mut host = host(false);
+        let (mut row, mut calculator) = (String::new(), String::new());
+        for (i, text) in chain.iter().enumerate() {
+            row = in_row(&mut host, i + 1, &text.replace('#', &format!("${i}")));
+            calculator = in_calculator(&mut host, &text.replace('#', "ans"));
+        }
+        for told in [row, calculator] {
+            let told = told.trim().replace("equals", "=").replace("approx", "≈").replace('"', "");
+            assert_eq!(told, want, "{chain:?}");
+        }
+    }
 }

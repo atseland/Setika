@@ -57,6 +57,15 @@ Skriver du et desimaltall, er svaret et desimaltall. Er det avrundet, er det til
 = 3.5
 ```
 
+Bruker du et avrundet svar videre i en ny rad, regner Setika med det eksakte svaret, ikke med desimalene som vises:
+
+```cas
+k := 1.5/7
+→ k ≈ 0.214
+7k
+= 1.5
+```
+
 Skriv brøk i stedet for desimaltall hvis du vil ha et eksakt svar.
 
 ## Antall desimaler

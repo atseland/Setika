@@ -506,6 +506,7 @@ pub(super) fn figure_outcome(
             outcome.lines = ran.lines;
             outcome.decimal = ran.decimal;
             outcome.approximate |= ran.approximate || approximate;
+            outcome.exact = ran.exact.filter(|_| !approximate);
         }
     } else if let Some(o) = object.filter(|o| {
         matches!(
@@ -603,6 +604,7 @@ pub(super) fn figure_outcome(
         // (rettingsrunde R2). Radene under regner med tallet (E93) og arver `≈`.
         let number = setika_expr::Number::decimal(v).map(Expr::Number);
         outcome.approximate = true;
+        outcome.exact = None;
         outcome.result = match (full, number) {
             (Expr::Assign { name, params: None, .. }, Some(n)) => {
                 Some(Expr::assign(name.clone(), None, n))
@@ -626,6 +628,7 @@ pub(super) fn figure_outcome(
     {
         outcome.result = Some(named_value(full, value));
         outcome.approximate |= approximate;
+        outcome.exact = outcome.exact.filter(|_| !approximate);
     }
     // E138 (c), #197: figuren laget objektet uten verdi (`Kjeglesnitt` gjennom fem punkter der fire
     // ligger på en linje, `Vinkel((1, 0), A, A)`): raden sier det, ikke et stille ekko. Skjæringene

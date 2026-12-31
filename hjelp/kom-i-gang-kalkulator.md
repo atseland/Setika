@@ -13,7 +13,7 @@ commands: Løs
 1. Skriv regnestykket i feltet **Regnestykke** nederst, eller trykk på tastene over feltet.
 2. Trykk `Enter`. `Ctrl+Enter` (`⌘+Enter` på Mac) gir desimaltall.
 
-Svaret står over feltet. Med **Eksakt** valgt øverst står det eksakte svaret først og desimaltallet under. Har det eksakte svaret mer enn ti ledd, står bare desimaltallet. Med **Desimaltall** valgt står bare desimaltallet. Et avrundet svar har `≈`, også når du regner videre med det.
+Svaret står over feltet. Med **Eksakt** valgt øverst står det eksakte svaret først og desimaltallet under. Har det eksakte svaret mer enn ti ledd, står bare desimaltallet. Med **Desimaltall** valgt står bare desimaltallet. Et avrundet svar har `≈`. Bruker du det videre, regner Setika med det eksakte svaret når det finnes.
 
 ## Bruk tidligere svar
 

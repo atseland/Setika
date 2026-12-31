@@ -16,7 +16,11 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 /// for å regnes ut igjen ([`Reuse`]).
 #[derive(Clone)]
 pub(super) struct Trace {
+    /// Raden viser et avrundet eller tilnærmet svar.
     pub(super) approximate: bool,
+    /// Verdien raden gir videre, er selv tilnærmet, så radene som bruker den, får `≈`. Et avrundet
+    /// svar med en eksakt verdi (`1.5/7`) er ikke det.
+    pub(super) inexact: bool,
     /// Svaret er en vinkel i Grader overalt og vises med gradtegn (E146); `$n` og navnet raden
     /// definerer, er da også vinkler.
     pub(super) angle: bool,
@@ -74,6 +78,7 @@ impl Trace {
     pub(super) fn marker(saved: &Row) -> Trace {
         Trace {
             approximate: false,
+            inexact: false,
             angle: false,
             set_to_decimal: false,
             long_exact: false,

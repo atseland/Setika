@@ -46,10 +46,11 @@ fn rounded_answers_stay_approximate() {
         (&["Numerisk(2^64)", "2*$1"][..], "approx"),
         (&["Numerisk(2^60) + 1"][..], "approx"),
         (&["Numerisk(20!)", "$1 - 20!"][..], "approx"),
-        (&["a := 1/3 + 0.5", "6a"][..], "approx"),
         // Uendret: et desimaltall som er eksakt, og regning uten avrunding.
         (&["a := 0.1", "3a"][..], "equals"),
         (&["a := 1.5", "a*2"][..], "equals"),
+        // D45: raden viser et avrundet svar, men gir den eksakte verdien videre.
+        (&["a := 1/3 + 0.5", "6a"][..], "equals"),
         (&["Numerisk(1/4)", "4*$1"][..], "equals"),
         (&["2^64", "$1 + 1"][..], "equals"),
     ]
@@ -63,15 +64,16 @@ fn rounded_answers_stay_approximate() {
     assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
 }
 
-/// E35 (1), (6) og (7): et avrundet svar gis videre med 15 gjeldende siffer, ikke med de ti som
-/// vises, og et heltall med sifre som ikke kan stemme står på standardform.
+/// E35 (1), (6) og (7), D45: et avrundet svar gis videre eksakt når det er regnet av eksakte tall,
+/// og ellers med 15 gjeldende siffer, ikke med de ti som vises. Et heltall med sifre som ikke kan
+/// stemme, står på standardform.
 #[test]
 fn rounded_answers_are_used_with_their_digits() {
     let failures: Vec<String> = [
         (&["N := 8*10^9*1.01^100", "N/8"][..], "approx 2704813829"),
-        (&["N := 8*10^9*1.01^100", "N - 21638510640"][..], "approx -4.6278"),
+        (&["N := 8*10^9*1.01^100", "N - 21638510640"][..], "approx -4.627791254"),
         (&["8*10^9*1.01^100", "$1/8"][..], "approx 2704813829"),
-        (&["N := 8*10^9*1.01^100", "round(N)"][..], "approx 21638510635"),
+        (&["N := 8*10^9*1.01^100", "round(N)"][..], "equals 21638510635"),
         (&["N := 8*10^9*1.01^100", "N^2"][..], "approx 4.682251425*10^20"),
         (&["Numerisk(2/3*10^20; 15)", "$1"][..], "approx 6.666666667*10^19"),
     ]

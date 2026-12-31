@@ -589,6 +589,9 @@ fn segments_in_space_alone_do_not_give_the_smaller_angle() {
     // Med en hel linje er vinkelen den minste mellom retningene.
     put(&mut s, "l := Linje(A, C)");
     assert_eq!(run(&mut s, "Vinkel(s, l)"), "β = 45°");
+    // Vinkelen er målt i figuren som et flyttall: radene under regner aldri med den som eksakt.
+    let below = put(&mut s, "4*β - pi");
+    assert_eq!(below.result[0].sign, setika_api::ResultSign::Approx, "{below:?}");
 }
 
 /// E61 (1): avstanden fra en kuleflate til et plan eller en annen kuleflate, eksakt, og 0 når de

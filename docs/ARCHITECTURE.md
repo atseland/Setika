@@ -1103,8 +1103,10 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   desimalkoeffisienter er praktiske oppgaver med målte tall). Står et desimaltall i raden, eller
   i en definisjon raden bruker, skrives svaret med desimaler (`setika_cas::decimalize`, kalt i
   `setika_api::cas::rows::run`) og får tegnet `≈` når verdien er avrundet. Heltall,
-  heltallseksponenter og røtter står som de er; `Deriver(0.5x^2, x)` gir `x`. Definisjonen en rad
-  lager lagres i desimalform, så regelen følger den videre. Et mål (`Avstand(A, l)`, `Areal(c)`)
+  heltallseksponenter og røtter står som de er; `Deriver(0.5x^2, x)` gir `x`. Det raden gir videre
+  (`$n`, `ans` og navnet den definerer), er den eksakte verdien med tallene merket som desimaltall
+  (`from_decimals`), så regelen følger den videre uten at sifre går tapt: `1.5/7` og så `$1*7` gir
+  `= 1.5`. `≈` arves bare fra en verdi som selv er tilnærmet (`Trace::inexact`). Et mål (`Avstand(A, l)`, `Areal(c)`)
   gjør det samme når noe det er tatt av, er skrevet med desimaltall. En koordinat av et konstruert
   punkt (`x(M)`) følger tallene den er regnet av: midtpunktet mellom (2, 2) og (-1, 0.5) har
   x = 1/2 og y = 1.25 (agentens forslag; navngitte punkter svarte slik fra før). Rader uten

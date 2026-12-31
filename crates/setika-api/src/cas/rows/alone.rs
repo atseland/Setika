@@ -39,6 +39,9 @@ pub(crate) struct Alone {
     pub read: Expr,
     /// `read` er tilnærmet: det som bygger på det, får `≈`.
     pub approximate: bool,
+    /// `read` er det eksakte svaret på et regnestykke med desimaltall: det som bygger på det,
+    /// skrives også med desimaler (D45).
+    pub from_decimals: bool,
     /// En sammenligning som er avgjort.
     pub boolean: Option<bool>,
     pub note: Option<Message>,
@@ -96,7 +99,8 @@ pub(crate) fn alone(
     // Løsningen av en ulikhet regnes videre med slik den vises: intervaller med ∨ mellom.
     let solved = matches!(crate::solve_note::operation(asked), Some(CasOp::Solve));
     let read = interval_union(&read).filter(|_| solved).unwrap_or(read);
-    let shown = if exact.is_some() { shown(&read) } else { output };
+    let from_decimals = exact.is_some();
+    let shown = if from_decimals { shown(&read) } else { output };
     Ok(Alone {
         lines: outcome.lines,
         decimal: outcome.decimal,
@@ -104,6 +108,7 @@ pub(crate) fn alone(
         shown,
         read,
         approximate,
+        from_decimals,
         boolean: outcome.boolean,
         note: outcome.note,
     })
