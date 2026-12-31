@@ -254,7 +254,27 @@ pub(super) fn holding(expr: &Expr, locals: &Locals) -> bool {
             | Expr::Assign { .. }
             | Expr::Text(_)
     );
-    piece.condition.is_none() && plain && !is_number(&piece.value, locals)
+    piece.condition.is_none()
+        && plain
+        && !is_number(&piece.value, locals)
+        && !is_figure(&piece.value)
+}
+
+/// Er `value` et kall som lager en figur (`Linje(A, B)`, `Kule(M, r)`)? En figur er ingen funksjon,
+/// så `l(2)` er feil uansett hvordan linjen er laget, som for `l: y = 2x + 1` (#252). En kurve har
+/// en parameter, og en speiling, rotasjon, forskyvning eller skalering kan være grafen til en
+/// funksjon.
+fn is_figure(value: &Expr) -> bool {
+    let Expr::Call { name, .. } = value else { return false };
+    let mut rows = commands::named(name).peekable();
+    rows.peek().is_some()
+        && rows.all(|r| match r.op {
+            commands::Op::Construction { tag, .. } => {
+                !matches!(tag, "Reflect" | "Rotate" | "Translate" | "Dilate")
+            }
+            commands::Op::Space(_) => true,
+            _ => false,
+        })
 }
 
 /// Er `value`, regnet ut, et tall? Da er et navn som holder det, et produkt foran en parentes,

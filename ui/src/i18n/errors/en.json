@@ -451,7 +451,6 @@
   "error.space.polygonArea": "The polygon has no area.",
   "error.space.baseCorners": "The base has no vertices.",
   "error.space.edge": "The edge length must be positive.",
-  "error.space.noHeight": "The solid has no height above its base.",
   "error.space.height": "The solid must have a height greater than zero.",
   "error.space.radius": "The radius must be positive.",
   "error.space.parameterRange": "The parameter range must go from a smaller to a larger value.",

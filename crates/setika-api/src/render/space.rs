@@ -455,8 +455,19 @@ fn plain(text: String) -> ValueDto {
 }
 
 /// Likningen til et plan eller en kule, og om tallene i den står uten avrunding. Svaret til en
-/// CAS-rad som viser objektet (R3), slik en sirkel svarer med likningen sin.
-pub(crate) fn equation(value: &GeoValue) -> Option<(ValueDto, bool)> {
+/// CAS-rad som viser objektet (R3), slik en sirkel svarer med likningen sin. Den er eksakt når
+/// figuren har en eksakt form uten desimaltall ([`crate::cas::rows::exact_equation`]).
+/// `decimal`: raden viser desimaltall.
+pub(crate) fn equation(
+    c: &setika_geo::Construction,
+    o: &setika_geo::GeoObject,
+    decimal: bool,
+) -> Option<(ValueDto, bool)> {
+    if !decimal && let Some((exact, false)) = crate::cas::rows::exact_equation(c, o) {
+        let text = setika_expr::to_text(&exact).replace('*', "");
+        return Some((ValueDto { text, latex: setika_expr::to_latex(&exact) }, true));
+    }
+    let value = &o.value;
     let GeoValue::Space(space) = value else { return None };
     let numbers: Vec<f64> = match space {
         SpaceValue::Plane(p) => reduced([p.normal.x, p.normal.y, p.normal.z, p.d]).to_vec(),
@@ -478,7 +489,7 @@ pub(crate) fn exact_circle_text(
     c: &setika_geo::Construction,
     o: &setika_geo::GeoObject,
 ) -> Option<ValueDto> {
-    let (center, radius) = crate::cas::rows::space_circle_exact(c, o)?;
+    let (center, radius) = crate::cas::rows::exact_space_circle(c, o)?;
     let (text, latex) = (setika_expr::to_text, setika_expr::to_latex);
     Some(ValueDto {
         text: format!("M = {}, r = {}", text(&center), text(&radius)),
@@ -488,12 +499,8 @@ pub(crate) fn exact_circle_text(
 
 /// Linjen i rommet med det eksakte punktet og den eksakte retningen
 /// ([`crate::cas::rows::exact_space_line`]).
-fn exact_line_text(
-    c: &setika_geo::Construction,
-    o: &setika_geo::GeoObject,
-    cas: &crate::cas::engine::SymbolicCas,
-) -> Option<ValueDto> {
-    let (point, direction) = crate::cas::rows::exact_space_line(c, o, cas)?;
+fn exact_line_text(c: &setika_geo::Construction, o: &setika_geo::GeoObject) -> Option<ValueDto> {
+    let (point, direction) = crate::cas::rows::exact_space_line(c, o)?;
     let (text, latex) = (setika_expr::to_text, setika_expr::to_latex);
     Some(ValueDto {
         text: format!("{} + t·{}", text(&point), text(&direction)),
@@ -505,9 +512,8 @@ fn exact_line_text(
 pub(crate) fn exact_text(
     c: &setika_geo::Construction,
     o: &setika_geo::GeoObject,
-    cas: &crate::cas::engine::SymbolicCas,
 ) -> Option<ValueDto> {
-    exact_circle_text(c, o).or_else(|| exact_line_text(c, o, cas))
+    exact_circle_text(c, o).or_else(|| exact_line_text(c, o))
 }
 
 /// Står tallene i linjen eller sirkelen `value` uten avrunding i `text`? Ellers er det som vises,

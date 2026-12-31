@@ -451,7 +451,6 @@
   "error.space.polygonArea": "Mangekanten har ikke noe areal.",
   "error.space.baseCorners": "Grunnflaten mangler hjørner.",
   "error.space.edge": "Sidekanten må være positiv.",
-  "error.space.noHeight": "Figuren har ingen høyde over grunnflaten.",
   "error.space.height": "Figuren må ha en høyde større enn null.",
   "error.space.radius": "Radien må være positiv.",
   "error.space.parameterRange": "Parameterområdet må gå fra en mindre til en større verdi.",

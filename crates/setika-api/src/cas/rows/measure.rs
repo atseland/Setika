@@ -887,98 +887,6 @@ pub(crate) fn decimal_equation(exact: &Expr) -> Option<Expr> {
     Some(Expr::equation(side(lhs)?, side(rhs)?))
 }
 
-/// Som [`only_whole_numbers`], men røtter av slike tall (`sqrt(2)`) er også eksakte: en kule med
-/// radius `sqrt(2)` er skrevet inn hele veien (E61 (2)).
-fn only_exact_numbers(e: &Expr) -> bool {
-    fn plain(e: &Expr) -> bool {
-        match e {
-            Expr::Number(n) => matches!(n, setika_expr::Number::Integer(_)),
-            Expr::Tuple(items) => items.iter().all(plain),
-            Expr::Unary { expr, .. } => plain(expr),
-            Expr::Binary { lhs, rhs, .. } => plain(lhs) && plain(rhs),
-            Expr::Call { name, args } if name == "sqrt" => args.iter().all(plain),
-            _ => false,
-        }
-    }
-    let equation =
-        |e: &Expr| matches!(e, Expr::Equation { lhs, rhs } if plain_side(lhs) && plain_side(rhs));
-    match e {
-        Expr::Call { name, args } if name != "sqrt" => args.iter().all(|a| plain(a) || equation(a)),
-        other => plain(other) || equation(other),
-    }
-}
-
-/// En side av en likning i rommet: tall, røtter og `x`, `y`, `z`.
-fn plain_side(e: &Expr) -> bool {
-    match e {
-        Expr::Symbol(s) => matches!(s.as_str(), "x" | "y" | "z"),
-        Expr::Number(n) => matches!(n, setika_expr::Number::Integer(_)),
-        Expr::Unary { expr, .. } => plain_side(expr),
-        Expr::Binary { lhs, rhs, .. } => plain_side(lhs) && plain_side(rhs),
-        Expr::Call { name, args } if name == "sqrt" => args.iter().all(plain_side),
-        _ => false,
-    }
-}
-
-/// Sirkelen der et plan skjærer en kule, eksakt: sentrum og radius (E61 (2)). Sentrum er kulens
-/// sentrum projisert på planet, og radien `sqrt(R² - d²)` med `d` avstanden fra sentrum til planet.
-/// `None` når noe er desimaltall eller konstruert, eller svaret ikke stemmer med figuren.
-pub(crate) fn space_circle_exact(
-    c: &Construction,
-    object: &setika_geo::GeoObject,
-) -> Option<(Expr, Expr)> {
-    use setika_expr::BinaryOp::{Add, Div, Mul, Pow, Sub};
-    let setika_geo::GeoValue::Space(setika_geo::SpaceValue::Circle(target)) = &object.value else {
-        return None;
-    };
-    let Built::Expression(Expr::Call { name, args }) = &object.definition else { return None };
-    let intersect = commands::named(name).any(|r| {
-        matches!(r.op, Op::Space(SpaceOp::Intersect) | Op::Construction { tag: "Intersection", .. })
-    });
-    let [a, b] = args.as_slice() else { return None };
-    if !intersect {
-        return None;
-    }
-    let (a, b) = (space_form(c, a, 8)?, space_form(c, b, 8)?);
-    if !(only_exact_numbers(&a) && only_exact_numbers(&b)) {
-        return None;
-    }
-    let ((center, radius), plane) = match (sphere_parts(&a), sphere_parts(&b)) {
-        (Some(s), None) => (s, b),
-        (None, Some(s)) => (s, a),
-        _ => return None,
-    };
-    let (f, normal) = plane_function(&plane)?;
-    let Expr::Tuple(m) = &center else { return None };
-    let bin = |op, x: Expr, y: Expr| Expr::binary(op, x, y);
-    let at_center = rewrite(&f, &|node| match node {
-        Expr::Symbol(s) => ["x", "y", "z"].iter().position(|v| v == s).map(|i| m[i].clone()),
-        _ => None,
-    });
-    let length =
-        normal.iter().map(|n| bin(Pow, n.clone(), Expr::int(2))).reduce(|a, b| bin(Add, a, b))?;
-    let t = bin(Div, at_center.clone(), length.clone());
-    let point: Vec<Expr> = m
-        .iter()
-        .zip(&normal)
-        .map(|(m, n)| {
-            setika_cas::simplify(&bin(Sub, m.clone(), bin(Mul, t.clone(), n.clone()))).ok()
-        })
-        .collect::<Option<_>>()?;
-    let squared = bin(
-        Sub,
-        bin(Pow, radius, Expr::int(2)),
-        bin(Div, bin(Pow, at_center, Expr::int(2)), length),
-    );
-    let r = setika_cas::simplify(&Expr::call("sqrt", vec![squared])).ok()?;
-    let close = |e: &Expr, want: f64| {
-        c.eval(e).is_ok_and(|got| (got - want).abs() <= 1e-9 * (1.0 + want.abs()))
-    };
-    let want = [target.center.x, target.center.y, target.center.z];
-    (point.iter().zip(want).all(|(e, w)| close(e, w)) && close(&r, target.radius))
-        .then_some((Expr::Tuple(point), r))
-}
-
 /// Det eksakte svaret for et punkt i planet (midtpunkt, sentrum) eller en linje gjennom to
 /// punkter: tallparet, eller likningen `y = ax + b`. `None` når noe det bygger på, ikke har
 /// eksakt form, eller når desimaltall gir et avrundet svar eller en linje (da står tallene i
@@ -988,13 +896,20 @@ pub(crate) fn plane_exact_value(
     object: &setika_geo::GeoObject,
     cas: &engine::SymbolicCas,
 ) -> Option<Expr> {
-    if !matches!(object.kind, ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Line) {
+    if !matches!(
+        object.kind,
+        ObjectKind::Point
+            | ObjectKind::Point3
+            | ObjectKind::Vector3
+            | ObjectKind::Circle3
+            | ObjectKind::Line
+    ) {
         return None;
     }
-    if object.kind == ObjectKind::Point3
-        && let Some(point) = sphere_crossing(c, object)
+    if matches!(object.kind, ObjectKind::Point3 | ObjectKind::Vector3 | ObjectKind::Circle3)
+        && let Some(point) = super::exact_space::exact_coordinates(c, object)
     {
-        return cas.simplify(&point);
+        return Some(point);
     }
     if let Some(exact) = beside_exact(c, object) {
         return Some(exact);
@@ -1015,84 +930,6 @@ pub(crate) fn plane_exact_value(
         point => cas.simplify(point)?,
     };
     in_written_form(&form, exact)
-}
-
-/// Et skjæringspunkt mellom en linje og en kule som er skrevet inn med hele tall og brøker, som
-/// uttrykk motoren regner eksakt med (E61 (2)): `P + t·v` der `t` løser `|P + t·v - M|² = r²`.
-/// Av de to røttene velges den som gir punktet i figuren.
-fn sphere_crossing(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> {
-    use setika_expr::BinaryOp::{Add, Div, Mul, Sub};
-    let Built::Expression(Expr::Call { name, args }) = &object.definition else { return None };
-    let intersect = commands::named(name).any(|r| {
-        matches!(r.op, Op::Space(SpaceOp::Intersect) | Op::Construction { tag: "Intersection", .. })
-    });
-    let (a, b) = match args.as_slice() {
-        [a, b] | [a, b, _] if intersect => (space_form(c, a, 8)?, space_form(c, b, 8)?),
-        _ => return None,
-    };
-    if !(only_exact_numbers(&a) && only_exact_numbers(&b)) {
-        return None;
-    }
-    let line = |e: &Expr| match e {
-        Expr::Call { name, args }
-            if commands::named(name).any(|r| r.op == Op::Space(SpaceOp::Line)) =>
-        {
-            match args.as_slice() {
-                [Expr::Tuple(p), Expr::Tuple(q)] if p.len() == 3 && q.len() == 3 => Some((
-                    p.clone(),
-                    p.iter()
-                        .zip(q)
-                        .map(|(p, q)| Expr::binary(Sub, q.clone(), p.clone()))
-                        .collect::<Vec<_>>(),
-                )),
-                _ => None,
-            }
-        }
-        _ => None,
-    };
-    let ((Some(l), Some(s), _, _) | (_, _, Some(l), Some(s))) =
-        (line(&a), sphere_parts(&b), line(&b), sphere_parts(&a))
-    else {
-        return None;
-    };
-    let ((p, v), (center, radius)) = (l, s);
-    let Expr::Tuple(m) = center else { return None };
-    let bin = |op, x: Expr, y: Expr| Expr::binary(op, x, y);
-    let dot = |x: &[Expr], y: &[Expr]| {
-        x.iter().zip(y).map(|(x, y)| bin(Mul, x.clone(), y.clone())).reduce(|s, t| bin(Add, s, t))
-    };
-    let w: Vec<Expr> = p.iter().zip(&m).map(|(p, m)| bin(Sub, p.clone(), m.clone())).collect();
-    let qa = dot(&v, &v)?;
-    let qb = bin(Mul, Expr::int(2), dot(&v, &w)?);
-    let qc = bin(Sub, dot(&w, &w)?, bin(Mul, radius.clone(), radius));
-    let disc = bin(
-        Sub,
-        bin(Mul, qb.clone(), qb.clone()),
-        bin(Mul, Expr::int(4), bin(Mul, qa.clone(), qc)),
-    );
-    let root = Expr::call("sqrt", vec![disc]);
-    let neg_b = Expr::unary(setika_expr::UnaryOp::Neg, qb);
-    let setika_geo::GeoValue::Space(setika_geo::SpaceValue::Point(target)) = &object.value else {
-        return None;
-    };
-    // Begge røttene kan passe med tallene når punktene ligger tett i forhold til koordinatene; da
-    // må de være samme punkt.
-    super::figure_exact::only_one(
-        [bin(Sub, neg_b.clone(), root.clone()), bin(Add, neg_b, root)].into_iter().filter_map(
-            |top| {
-                let t = bin(Div, top, bin(Mul, Expr::int(2), qa.clone()));
-                let point: Vec<Expr> = p
-                    .iter()
-                    .zip(&v)
-                    .map(|(p, v)| bin(Add, p.clone(), bin(Mul, t.clone(), v.clone())))
-                    .collect();
-                let near = point.iter().zip([target.x, target.y, target.z]).all(|(e, want)| {
-                    c.eval(e).is_ok_and(|got| (got - want).abs() <= 1e-9 * (1.0 + want.abs()))
-                });
-                near.then_some(Expr::Tuple(point))
-            },
-        ),
-    )
 }
 
 fn written_space_point(arg: &Expr) -> bool {
@@ -1243,7 +1080,7 @@ pub(super) fn plane_function(plane: &Expr) -> Option<(Expr, Vec<Expr>)> {
 
 /// Sentrum og radius til en kule i rommet, skrevet som `Kule(M, r)` eller som likning i `x`, `y`
 /// og `z`.
-fn sphere_parts(form: &Expr) -> Option<(Expr, Expr)> {
+pub(super) fn sphere_parts(form: &Expr) -> Option<(Expr, Expr)> {
     let sphere = written_sphere(form)
         || matches!(form, Expr::Equation { .. } if form.free_symbols().iter().any(|n| n == "z"));
     if !sphere {
@@ -1262,15 +1099,14 @@ fn sphere_parts(form: &Expr) -> Option<(Expr, Expr)> {
 /// Avstanden fra en kuleflate til et plan eller en annen kuleflate (E61 (1)): 0 når de møtes,
 /// ellers avstanden mellom sentrene eller fra sentrum til planet, minus radiene. Hvilket tilfelle
 /// det er, avgjøres av tallene i figuren; svaret regnes eksakt.
-fn sphere_gap(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
+fn sphere_gap(name: &str, args: &[Expr], forms: &[Expr], c: &Construction) -> Option<Expr> {
     use setika_expr::BinaryOp::{Add, Pow, Sub};
-    let [a, b] = args else { return None };
+    let [a, b] = forms else { return None };
     let value = |e: &Expr| c.eval(e).ok().filter(|v| v.is_finite());
     let gap = value(&Expr::call(name, args.to_vec()))?;
-    let (a, b) = (space_form(c, a, 8)?, space_form(c, b, 8)?);
-    let (sphere, other) = match (sphere_parts(&a), sphere_parts(&b)) {
-        (Some(s), _) => (s, b),
-        (_, Some(s)) => (s, a),
+    let (sphere, other) = match (sphere_parts(a), sphere_parts(b)) {
+        (Some(s), _) => (s, b.clone()),
+        (_, Some(s)) => (s, a.clone()),
         _ => return None,
     };
     let sub = |x: Expr, y: Expr| Expr::binary(Sub, x, y);
@@ -1375,25 +1211,36 @@ fn measure_form(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
         return Some(item.clone());
     }
     if is(MeasureOp::Distance)
-        && let Some(exact) = point_to_circle(name, args, c).or_else(|| sphere_gap(name, args, c))
+        && let Some(exact) = point_to_circle(name, args, c)
     {
         return Some(exact);
     }
     if let Some(forms) =
         args.iter().map(|a| space_form(c, a, 8).map(vector_between)).collect::<Option<Vec<_>>>()
+        && let Some(exact) = measure_of_forms(name, args, &forms, c)
     {
-        if let Ok(Some(exact)) = setika_cas::space_measure(name, &forms) {
-            return Some(exact);
+        return Some(exact);
+    }
+    // Det samme målt på figurene regnet ut til tall: en skjæring, en vektor som `2*v` eller et
+    // plan gjennom punkter har også en eksakt form ([`super::exact_space`]).
+    if c.dimension() == setika_geo::Dimension::Space {
+        if let Some(shapes) =
+            args.iter().map(|a| super::exact_space::space_shape(c, a)).collect::<Option<Vec<_>>>()
+        {
+            if let Some(i) = ["x", "y", "z"].iter().position(|n| *n == name)
+                && let [shape] = shapes.as_slice()
+            {
+                return shape.coordinates()?.get(i).cloned();
+            }
+            if let Some(exact) = measure_of_forms(name, args, &shapes, c) {
+                return Some(exact);
+            }
         }
-        if let [form] = forms.as_slice()
-            && let Some(exact) = polygon_measure(name, form)
+        if is(MeasureOp::Distance)
+            && let [a, b] = args
+            && let Some(exact) = super::exact_space::point_to_segment(c, a, b)
         {
             return Some(exact);
-        }
-        // Vinkelen mellom to vektorer regner motoren selv.
-        let vector = |f: &Expr| f.vector_items().is_some_and(|v| v.len() == 3);
-        if is(MeasureOp::Angle) && forms.iter().all(vector) {
-            return Some(Expr::call(name, forms));
         }
     }
     if let [arg] = args
@@ -1405,7 +1252,7 @@ fn measure_form(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
     if is(MeasureOp::Length)
         && let [Expr::Symbol(s)] = args
         && let Some(segment) = c.find(s).and_then(|id| c.get(id))
-        && matches!(segment.kind, ObjectKind::Segment | ObjectKind::Segment3)
+        && segment.kind == ObjectKind::Segment
     {
         if let Built::Segment { a, b } = &segment.definition
             && let (Some(a), Some(b)) = (exact_form(c, *a), exact_form(c, *b))
@@ -1434,7 +1281,7 @@ fn measure_form(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
                     _ => None,
                 })
             }
-            pair @ Expr::Tuple(items) if items.len() == 2 => Some(pair.clone()),
+            point @ Expr::Tuple(items) if matches!(items.len(), 2 | 3) => Some(point.clone()),
             // `Omkrets(Mangekant((0, 0), (1, 0), (0, 1)))`: hjørnene er skrevet inn (#106).
             Expr::Call { name, args }
                 if commands::named(name).any(|r| r.op == Op::Space(SpaceOp::Polygon))
@@ -1463,6 +1310,32 @@ fn measure_form(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
     }
 }
 
+/// Målet av figurer i rommet skrevet ut med tall: avstander og vinkler motoren kjenner, avstanden
+/// fra en kuleflate, og areal og omkrets av en mangekant.
+fn measure_of_forms(name: &str, args: &[Expr], forms: &[Expr], c: &Construction) -> Option<Expr> {
+    let is = |op: MeasureOp| commands::named(name).any(|row| row.op == Op::Measure(op));
+    if is(MeasureOp::Distance)
+        && let Some(gap) = sphere_gap(name, args, forms, c)
+    {
+        return Some(gap);
+    }
+    if let Ok(Some(exact)) = setika_cas::space_measure(name, forms) {
+        return Some(exact);
+    }
+    if let [form] = forms
+        && let Some(exact) = polygon_measure(name, form)
+    {
+        return Some(exact);
+    }
+    // Avstanden mellom to punkter regner motoren selv.
+    if is(MeasureOp::Distance) && matches!(forms, [Expr::Tuple(_), Expr::Tuple(_)]) {
+        return Some(Expr::call(name, forms.to_vec()));
+    }
+    // Vinkelen mellom to vektorer regner motoren selv.
+    let vector = |f: &Expr| f.vector_items().is_some_and(|v| v.len() == 3);
+    (is(MeasureOp::Angle) && forms.iter().all(vector)).then(|| Expr::call(name, forms.to_vec()))
+}
+
 /// Arealet av en mangekant skrevet med hjørnene, som motoren regner selv, og omkretsen som summen
 /// av sidene.
 fn polygon_measure(name: &str, polygon: &Expr) -> Option<Expr> {
@@ -1488,106 +1361,60 @@ fn polygon_measure(name: &str, polygon: &Expr) -> Option<Expr> {
     sides.reduce(|sum, side| Expr::binary(setika_expr::BinaryOp::Add, sum, side))
 }
 
-/// Volumet av legemet `object` med π, som `Volum(object)` gir det (#8 (d)). `None` for andre
-/// objekter og legemer uten en slik form.
-pub(super) fn exact_volume(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> {
-    let volume = commands::norwegian(Op::Measure(MeasureOp::Volume));
-    round_measure(volume, &Expr::symbol(object.name.clone()), c)
-}
-
-/// Areal og omkrets av en sirkel, og volum og overflate av en kule, sylinder eller kjegle, eksakt
-/// med π (#8 (d)): `π·r²`, `2π·r`, `4/3·π·r³` og så videre. Svaret gjelder bare når det stemmer med
-/// tallet figuren måler, så et legeme formelen ikke passer for, står med tallet og ≈.
+/// Areal, omkrets og radius av en sirkel, og størrelsene til en figur i rommet
+/// ([`super::exact_space::space_size`]), eksakt, med π (#8 (d)): `π·r²`, `2π·r`, `4/3·π·r³` og så
+/// videre. Svaret gjelder bare når det stemmer med tallet figuren måler, så et legeme formelen
+/// ikke passer for, står med tallet og ≈.
 fn round_measure(name: &str, arg: &Expr, c: &Construction) -> Option<Expr> {
-    use setika_expr::BinaryOp::{Add, Div, Mul, Pow, Sub};
+    use setika_expr::BinaryOp::{Mul, Pow};
     let is = |op: MeasureOp| commands::named(name).any(|row| row.op == Op::Measure(op));
     let target = c.eval(&Expr::call(name, vec![arg.clone()])).ok().filter(|v| v.is_finite())?;
+    let measured =
+        |e: &Expr| c.eval(e).is_ok_and(|v| (v - target).abs() <= 1e-9 * (1.0 + target.abs()));
+    let space = c.dimension() == setika_geo::Dimension::Space;
+    let sizes = [
+        MeasureOp::Volume,
+        MeasureOp::SurfaceArea,
+        MeasureOp::Length,
+        MeasureOp::Radius,
+        MeasureOp::Area,
+        MeasureOp::Perimeter,
+    ];
+    if space
+        && let Some(op) = sizes.into_iter().find(|op| is(*op))
+        && let Some(size) = super::exact_space::space_size(c, op, arg)
+    {
+        return Some(size).filter(measured);
+    }
+    if !(is(MeasureOp::Area) || is(MeasureOp::Perimeter) || is(MeasureOp::Radius)) {
+        return None;
+    }
     let bin = |op, a: Expr, b: Expr| Expr::binary(op, a, b);
     let pi = || Expr::Constant(setika_expr::Constant::Pi);
-    let power = |e: &Expr, n: i64| bin(Pow, e.clone(), Expr::int(n));
     let times = |k: Expr, e: Expr| bin(Mul, k, e);
-    let candidate = if is(MeasureOp::Area) || is(MeasureOp::Perimeter) || is(MeasureOp::Radius) {
-        let id = match arg {
-            Expr::Symbol(s) => c.find(s),
-            _ => None,
-        };
-        let round = id
-            .and_then(|id| c.get(id))
-            .is_some_and(|o| matches!(o.kind, ObjectKind::Circle | ObjectKind::Conic));
-        if !(round || written_circle(arg)) {
-            return None;
-        }
-        let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
-        let Some((_, r)) = circle_parts(c, arg, distance) else {
-            // Arealet av en ellipse er π·a·b.
+    let id = match arg {
+        Expr::Symbol(s) => c.find(s),
+        _ => None,
+    };
+    let round = id
+        .and_then(|id| c.get(id))
+        .is_some_and(|o| matches!(o.kind, ObjectKind::Circle | ObjectKind::Conic));
+    if !(round || written_circle(arg)) {
+        return None;
+    }
+    let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
+    let candidate = match circle_parts(c, arg, distance) {
+        Some((_, r)) if is(MeasureOp::Radius) => r,
+        Some((_, r)) if is(MeasureOp::Area) => times(pi(), bin(Pow, r, Expr::int(2))),
+        Some((_, r)) => times(times(Expr::int(2), pi()), r),
+        // Arealet av en ellipse er π·a·b.
+        None => {
             let area = is(MeasureOp::Area).then(|| super::figure_exact::ellipse_axes(c, id?));
             let (a, b) = area??;
-            return Some(times(times(pi(), a), b)).filter(|e| {
-                c.eval(e).is_ok_and(|v| (v - target).abs() <= 1e-9 * (1.0 + target.abs()))
-            });
-        };
-        if is(MeasureOp::Radius) {
-            r
-        } else if is(MeasureOp::Area) {
-            times(pi(), power(&r, 2))
-        } else {
-            times(times(Expr::int(2), pi()), r)
+            times(times(pi(), a), b)
         }
-    } else if is(MeasureOp::Volume) || is(MeasureOp::SurfaceArea) {
-        let form = space_form(c, arg, 8)?;
-        if !only_exact_numbers(&form) {
-            return None;
-        }
-        let volume = is(MeasureOp::Volume);
-        if let Some((_, r)) = sphere_parts(&form) {
-            if volume {
-                times(bin(Div, times(Expr::int(4), pi()), Expr::int(3)), power(&r, 3))
-            } else {
-                times(times(Expr::int(4), pi()), power(&r, 2))
-            }
-        } else {
-            let Expr::Call { name: solid, args } = &form else { return None };
-            // `Kube(M, 2)`: siden er skrevet inn.
-            if volume
-                && commands::named(solid).any(|r| r.op == Op::Space(SpaceOp::Cube))
-                && let [Expr::Tuple(_), side] = args.as_slice()
-            {
-                let candidate = power(side, 3);
-                return c
-                    .eval(&candidate)
-                    .is_ok_and(|v| (v - target).abs() <= 1e-9 * (1.0 + target.abs()))
-                    .then_some(candidate);
-            }
-            let [Expr::Tuple(a), Expr::Tuple(b), r] = args.as_slice() else { return None };
-            if a.len() != 3 || b.len() != 3 {
-                return None;
-            }
-            let cylinder = commands::named(solid).any(|r| r.op == Op::Space(SpaceOp::Cylinder));
-            let cone = commands::named(solid).any(|r| r.op == Op::Space(SpaceOp::Cone));
-            let squares = a.iter().zip(b).map(|(p, q)| power(&bin(Sub, q.clone(), p.clone()), 2));
-            let h = Expr::call("sqrt", vec![squares.reduce(|x, y| bin(Add, x, y))?]);
-            let base = times(pi(), power(r, 2));
-            match (cylinder, cone, volume) {
-                (true, _, true) => times(base, h),
-                (true, _, false) => bin(
-                    Add,
-                    times(Expr::int(2), base),
-                    times(times(times(Expr::int(2), pi()), r.clone()), h),
-                ),
-                (_, true, true) => bin(Div, times(base, h), Expr::int(3)),
-                (_, true, false) => {
-                    let side = Expr::call("sqrt", vec![bin(Add, power(r, 2), power(&h, 2))]);
-                    bin(Add, base, times(times(pi(), r.clone()), side))
-                }
-                _ => return None,
-            }
-        }
-    } else {
-        return None;
     };
-    c.eval(&candidate)
-        .is_ok_and(|v| (v - target).abs() <= 1e-9 * (1.0 + target.abs()))
-        .then_some(candidate)
+    Some(candidate).filter(measured)
 }
 
 /// `Forklaringsgrad($1)` der rad 1 definerer regresjonen `f`: spørsmålet gjelder `f`. `$1` alene

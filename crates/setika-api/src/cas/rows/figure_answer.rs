@@ -461,7 +461,7 @@ pub(super) fn figure_outcome(
         outcome.lines = vec![result::line(sign, equation.clone())];
         outcome.output = Some(equation);
     } else if let Some((equation, exact)) =
-        object.and_then(|o| crate::render::space::equation(&o.value))
+        object.and_then(|o| crate::render::space::equation(c, o, decimal))
     {
         // Et plan eller en kule svarer med likningen, som sirkelen (R3).
         let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
@@ -782,7 +782,7 @@ pub(super) fn exactly(call: &Expr, cas: &SymbolicCas) -> Option<Expr> {
 }
 
 /// Som [`exactly`], også når tallene er skrevet med desimaler, så lenge motoren ikke har rundet av.
-fn unrounded(call: &Expr, cas: &SymbolicCas) -> Option<Expr> {
+pub(super) fn unrounded(call: &Expr, cas: &SymbolicCas) -> Option<Expr> {
     let (approx, caveat) = (setika_cas::approximation(), setika_cas::caveat());
     setika_cas::clear_approximation();
     let answer = cas.evaluate(CasMode::Exact, call, &Definitions::new());

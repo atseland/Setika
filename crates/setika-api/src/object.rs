@@ -19,7 +19,7 @@ pub(crate) fn kind(object: &GeoObject) -> ObjectKind {
         Kind::Line if matches!(object.definition, Definition::Expression(_)) => {
             ObjectKind::Equation
         }
-        other => type_of(other),
+        _ => type_of(object.shown_kind()),
     }
 }
 
@@ -451,8 +451,8 @@ pub(crate) fn dto_with(
         // Standardformen er den eksakte visningen.
         // Sirkelen der et skrevet plan skjærer en skrevet kule (E61 (2)), og en linje i rommet
         // gjennom punkter med eksakt form.
-        None if matches!(object.kind, Kind::Circle3 | Kind::Line3)
-            && let Some(exact) = crate::render::space::exact_text(c, object, cas) =>
+        None if matches!(object.shown_kind(), Kind::Circle3 | Kind::Line3)
+            && let Some(exact) = crate::render::space::exact_text(c, object) =>
         {
             (Some(exact), decimal_value(object))
         }

@@ -9,11 +9,11 @@
 //! `None` (og desimaltall med ≈), aldri et galt `=`. Eier ikke visningen av svaret.
 
 use super::exact_input::exact_input;
-use super::measure::{exact_form, in_written_form, only_written_numbers, plane_point, space_form};
+use super::measure::{exact_form, in_written_form, only_written_numbers, plane_point};
 use crate::cas::engine;
 use setika_expr::BinaryOp::{Add, Div, Mul, Pow, Sub};
 use setika_expr::Expr;
-use setika_expr::commands::{self, Op};
+use setika_expr::commands::{self, MeasureOp, Op};
 use setika_geo::{
     ConicDef, Construction, Definition as Built, GeoObject, GeoValue, ObjectId, ObjectKind,
     ShapeDef, Sliders,
@@ -229,15 +229,20 @@ pub(super) fn only_one(found: impl IntoIterator<Item = Expr>) -> Option<Expr> {
 }
 
 /// Det eksakte tallet figuren måler for `object` (#8 (d)): lengden av et linjestykke
-/// (`Linjestykke(A, B)`, `Medianlinje(A, B, C)`) og en halvsirkel, og volumet av en kule, sylinder
-/// eller kjegle. Bare når alt er skrevet med tall, og kontrollert mot figuren.
+/// (`Linjestykke(A, B)`, `Medianlinje(A, B, C)`) og en halvsirkel, og volumet av et legeme. Bare når alt er skrevet med tall, og kontrollert mot figuren.
 pub(crate) fn exact_number(
     c: &Construction,
     object: &GeoObject,
     cas: &engine::SymbolicCas,
 ) -> Option<Expr> {
-    if let GeoValue::Space(setika_geo::SpaceValue::Solid(_)) = &object.value {
-        return cas.simplify(&super::measure::exact_volume(c, object)?);
+    if let GeoValue::Space(value) = &object.value {
+        let op = match value {
+            setika_geo::SpaceValue::Segment { .. } => MeasureOp::Length,
+            _ => MeasureOp::Volume,
+        };
+        let call = vec![Expr::symbol(object.name.clone())];
+        let form = super::measure::exact_measure(commands::norwegian(Op::Measure(op)), &call, c)?;
+        return in_written_form(&form, cas.simplify(&form)?);
     }
     let (p, q, figure) = match (&object.definition, &object.value) {
         (Built::Segment { a, b }, GeoValue::Segment { start, end }) => {
@@ -268,19 +273,6 @@ pub(crate) fn exact_number(
         (Built::Shape(ShapeDef::Semicircle { points }), GeoValue::Arc(arc)) => {
             let points = forms(c, points)?;
             (points[0].clone(), points[1].clone(), arc.length())
-        }
-        // `Linjestykke((0, 0, 0), (3, 4, 0))` i rommet: endepunktene er skrevet inn.
-        (
-            Built::Expression(Expr::Call { name, args }),
-            GeoValue::Space(setika_geo::SpaceValue::Segment { a, b }),
-        ) if commands::named(name).any(|r| r.op == Op::Space(commands::SpaceOp::Segment)) => {
-            let point = |e: &Expr| {
-                space_form(c, e, 8).filter(|p| {
-                    matches!(p, Expr::Tuple(items) if items.len() == 3) && only_written_numbers(p)
-                })
-            };
-            let [p, q] = args.as_slice() else { return None };
-            (point(p)?, point(q)?, a.distance(*b))
         }
         _ => return None,
     };

@@ -256,10 +256,21 @@ fn unknown_object(name: &str, args: &[Expr], c: &Construction) -> Vec<(String, b
             && !follows(i)
             && every(i, |at, _| matches!(at, Some(Param::Number | Param::Count | Param::Index)))
     };
+    // `Skjæring(p, q, z = 0)`: det tredje planet står der planet har løsningsnummeret.
+    let plane = |arg: &Expr| {
+        c.dimension() == setika_geo::Dimension::Space
+            && match arg {
+                Expr::Equation { .. } => true,
+                Expr::Call { name, args } => space_command(name, args.len()).is_some(),
+                _ => false,
+            }
+    };
     let mut names = Vec::new();
     for (i, arg) in args.iter().enumerate() {
         match arg {
-            _ if fixed_at(i) => names.extend(arg.free_symbols().into_iter().map(|n| (n, true))),
+            _ if fixed_at(i) && !plane(arg) => {
+                names.extend(arg.free_symbols().into_iter().map(|n| (n, true)))
+            }
             // En plass som følger en glider (#185): andre navn kan bli glidere (D364), men `x`, `y`,
             // `z` og `t` er variabler og ingen tall.
             _ if action.is_none() && only_constructions && follows(i) => names.extend(

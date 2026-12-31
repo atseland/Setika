@@ -359,11 +359,11 @@ fn offer_both_forms(dto: &mut CasRowDto, saved: &Row, decimal_first: bool, two_f
 
 /// Har punktet eller linjen i rommet en eksakt verdi som skrives annerledes med desimaltall?
 fn has_two_forms(c: &Construction, cas: &SymbolicCas, o: &GeoObject, found: &Found) -> bool {
-    if matches!(o.kind, ObjectKind::Line3 | ObjectKind::Circle3) {
-        return space::exact_text(c, o, cas)
+    if matches!(o.shown_kind(), ObjectKind::Line3 | ObjectKind::Circle3) {
+        return space::exact_text(c, o)
             .is_some_and(|exact| object::decimal_value(o).is_some_and(|d| d.text != exact.text));
     }
-    matches!(o.kind, ObjectKind::Point | ObjectKind::Point3)
+    matches!(o.shown_kind(), ObjectKind::Point | ObjectKind::Point3)
         && exact_value(c, cas, o, found).is_some_and(|(value, _)| {
             rows::decimal_form(value.clone()).is_none_or(|d| to_text(&d) != to_text(&value))
         })
@@ -549,9 +549,9 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
     // Har raden flere punkter (`F = Brennpunkt(d)`, `P = Skjæring(k, l)` i rommet), står navnet
     // også foran det første, så hver linje sier hvilket punkt den er (#206). Ett skjæringspunkt i
     // rommet står også med navnet, som i planet (D399).
-    let crossing = main.kind == ObjectKind::Point3 && points::made_by_command(c, main);
+    let crossing = main.shown_kind() == ObjectKind::Point3 && points::made_by_command(c, main);
     if (!named.is_empty() || crossing)
-        && matches!(main.kind, ObjectKind::Point | ObjectKind::Point3)
+        && matches!(main.shown_kind(), ObjectKind::Point | ObjectKind::Point3)
         && dto.defines.as_deref() == Some(main.name.as_str())
         && named.iter().all(|o| o.id != main.id)
     {
@@ -867,7 +867,7 @@ fn answers_value(c: &Construction, o: &GeoObject, text: &str) -> bool {
         };
     };
     let statement = matches!(expr, Expr::Equation { .. } | Expr::Relation { .. });
-    match o.kind {
+    match o.shown_kind() {
         ObjectKind::Point | ObjectKind::Point3 => matches!(expr, Expr::Tuple(_)),
         ObjectKind::Vector | ObjectKind::Vector3 => expr.vector_items().is_some(),
         ObjectKind::Plane
@@ -1003,7 +1003,7 @@ fn object_lines(
     o: &GeoObject,
     decimal_first: bool,
 ) -> Vec<ResultLine> {
-    if let Some(line) = space_line(c, cas, o, decimal_first) {
+    if let Some(line) = space_line(c, o, decimal_first) {
         return vec![line];
     }
     let shown = object::dto(c, o, cas);
@@ -1051,7 +1051,7 @@ fn object_line(
     o: &GeoObject,
     decimal_first: bool,
 ) -> Vec<ResultLine> {
-    if let Some(line) = angle_line(c, cas, o).or_else(|| space_line(c, cas, o, decimal_first)) {
+    if let Some(line) = angle_line(c, cas, o).or_else(|| space_line(c, o, decimal_first)) {
         return vec![line];
     }
     let value = object_value(c, cas, o, decimal_first);
@@ -1105,16 +1105,11 @@ fn object_line(
 
 /// Svarlinjen til en linje eller sirkel i rommet: eksakt når den har en eksakt form, ellers med
 /// svarrundingen, og ≈ når siffer er falt bort (D374). `None` for andre objekter.
-fn space_line(
-    c: &Construction,
-    cas: &SymbolicCas,
-    o: &GeoObject,
-    decimal_first: bool,
-) -> Option<ResultLine> {
-    if !matches!(o.kind, ObjectKind::Line3 | ObjectKind::Circle3) {
+fn space_line(c: &Construction, o: &GeoObject, decimal_first: bool) -> Option<ResultLine> {
+    if !matches!(o.shown_kind(), ObjectKind::Line3 | ObjectKind::Circle3) {
         return None;
     }
-    let exact = if decimal_first { None } else { space::exact_text(c, o, cas) };
+    let exact = if decimal_first { None } else { space::exact_text(c, o) };
     let (mut value, sign) = match exact {
         Some(exact) => (exact, ResultSign::Gives),
         None => {
@@ -1183,10 +1178,15 @@ fn angle_line(c: &Construction, cas: &SymbolicCas, o: &GeoObject) -> Option<Resu
     Some(result::line(sign, prefixed(c, o, &value)))
 }
 
-/// Arealet av en mangekant slik `Areal(p)` gir det, når det er eksakt.
+/// Arealet av en mangekant eller volumet av et legeme slik `Areal(p)` og `Volum(p)` gir det, når det
+/// er eksakt.
 fn exact_area(c: &Construction, o: &GeoObject, figure: f64, cas: &SymbolicCas) -> Option<Expr> {
-    matches!(o.kind, ObjectKind::Polygon | ObjectKind::Polygon3).then_some(())?;
-    let area = commands::norwegian(Op::Measure(MeasureOp::Area));
+    let op = match o.kind {
+        ObjectKind::Polygon | ObjectKind::Polygon3 => MeasureOp::Area,
+        ObjectKind::Solid => MeasureOp::Volume,
+        _ => return None,
+    };
+    let area = commands::norwegian(Op::Measure(op));
     let call = Expr::call(area, vec![Expr::symbol(o.name.clone())]);
     rows::exact_measure(c, &call, figure, cas, &Definitions::new())
 }
