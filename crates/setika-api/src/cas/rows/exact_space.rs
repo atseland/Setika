@@ -299,13 +299,11 @@ impl Reader<'_> {
         }
     }
 
-    /// Et plan eller en kule gitt ved likningen sin.
-    fn equation(&self, e: &Expr) -> Option<Thing> {
-        // Tallene i likningen, med navnene satt inn; `x`, `y` og `z` står.
+    /// Tallene i likningen, med navnene satt inn; `x`, `y` og `z` står.
+    fn numbers_in(&self, equation: &Expr) -> Option<Expr> {
         let failed = Cell::new(false);
-        let axis = |s: &str| ["x", "y", "z"].contains(&s);
-        let form = rewrite(e, &|node| match node {
-            Expr::Symbol(s) if !axis(s) => {
+        let form = rewrite(equation, &|node| match node {
+            Expr::Symbol(s) if !["x", "y", "z"].contains(&s.as_str()) => {
                 let value = match self.calculated(node) {
                     Some(Thing::Number(n)) => Some(n),
                     _ => None,
@@ -315,9 +313,13 @@ impl Reader<'_> {
             }
             _ => None,
         });
-        if failed.get() {
-            return None;
-        }
+        (!failed.get()).then_some(form)
+    }
+
+    /// Et plan eller en kule gitt ved likningen sin.
+    fn equation(&self, e: &Expr) -> Option<Thing> {
+        let form = self.numbers_in(e)?;
+        let axis = |s: &str| ["x", "y", "z"].contains(&s);
         let thing = if let Some((f, normal)) = plane_function(&form) {
             let at_origin = rewrite(&f, &|node| match node {
                 Expr::Symbol(s) => axis(s).then(|| Expr::int(0)),
@@ -894,4 +896,58 @@ pub(crate) fn exact_equation(c: &Construction, object: &GeoObject) -> Option<(Ex
         _ => return None,
     };
     same.then_some((equation, reader.decimal.get()))
+}
+
+/// En kulelikning figuren ikke tegner som kule: uten løsninger (`x^2 + y^2 + z^2 = -1`), eller et
+/// punkt (`x^2 + y^2 + z^2 + 2x = -1`), med likningen på standardform.
+pub(super) enum Degenerate {
+    Empty,
+    Point(Expr),
+}
+
+pub(super) fn degenerate_sphere(c: &Construction, object: &GeoObject) -> Option<Degenerate> {
+    if !matches!(object.value, GeoValue::Space(SpaceValue::Surface)) {
+        return None;
+    }
+    let equation = Reader::new(c).numbers_in(object.definition.expr()?)?;
+    let (center, squared) = center_and_squared_radius(&equation)?;
+    match eval_f64(&squared, &EmptyEnv).ok()? {
+        v if v < 0.0 => Some(Degenerate::Empty),
+        _ if is_zero(&squared)? && !setika_cas::has_decimal(&equation) => {
+            Some(Degenerate::Point(sphere_equation(&center, &Expr::int(0))?))
+        }
+        _ => None,
+    }
+}
+
+/// Sentrum og `r²` når likningen er `(x - a)² + (y - b)² + (z - c)² = r²` ganget ut, også når den er negativ.
+fn center_and_squared_radius(equation: &Expr) -> Option<(Triple, Expr)> {
+    const AXES: [&str; 3] = ["x", "y", "z"];
+    let Expr::Equation { lhs, rhs } = equation else { return None };
+    let f = Expr::binary(Sub, (**lhs).clone(), (**rhs).clone());
+    let derived = |e: &Expr, axis| setika_cas::derivative(e, axis, 1).ok();
+    let at = |e: &Expr, point: &[Expr; 3]| {
+        exact(&rewrite(e, &|node| match node {
+            Expr::Symbol(s) => AXES.iter().position(|a| a == s).map(|i| point[i].clone()),
+            _ => None,
+        }))
+    };
+    let origin = [Expr::int(0), Expr::int(0), Expr::int(0)];
+    let slopes = [derived(&f, "x")?, derived(&f, "y")?, derived(&f, "z")?];
+    // Alle de andre ordens leddene er like, og ingen er blandet.
+    let twice = exact(&derived(&slopes[0], "x")?)?;
+    for (i, slope) in slopes.iter().enumerate() {
+        for (j, axis) in AXES.into_iter().enumerate() {
+            let second = exact(&derived(slope, axis)?)?;
+            let expected = if i == j { twice.clone() } else { Expr::int(0) };
+            is_zero(&bin(Sub, &second, &expected))?.then_some(())?;
+        }
+    }
+    if !twice.free_symbols().is_empty() || is_zero(&twice)? {
+        return None;
+    }
+    let along = |i: usize| exact(&Expr::negate(bin(Div, &at(&slopes[i], &origin)?, &twice)));
+    let center = [along(0)?, along(1)?, along(2)?];
+    let squared = exact(&bin(Div, &bin(Mul, &Expr::int(-2), &at(&f, &center)?), &twice))?;
+    Some((center, squared))
 }

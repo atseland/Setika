@@ -13808,7 +13808,7 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\mathrm{plan1}: 6x + 3y + 2z = 6",
+                  "latex": "\\mathrm{plan1}: 6 x + 3 y + 2 z = 6",
                   "sign": "→",
                   "text": "plan1: 6x + 3y + 2z = 6"
                 }
@@ -20064,7 +20064,7 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\mathrm{plan1}: 6x + 3y + 2z = 6",
+                  "latex": "\\mathrm{plan1}: 6 x + 3 y + 2 z = 6",
                   "sign": "→",
                   "text": "plan1: 6x + 3y + 2z = 6"
                 }

@@ -53,6 +53,7 @@ pub(crate) use curve_points::{
     curve_point, follow_ranges, is_curve_function, place_slider, slider_ranges,
 };
 pub(crate) use exact_input::exact_input;
+use exact_space::{Degenerate, degenerate_sphere};
 pub(crate) use exact_space::{exact_equation, exact_space_circle, exact_space_line};
 pub(crate) use field::{RowNumber, field_number, row_number, write_last_argument};
 pub(crate) use figure_answer::{

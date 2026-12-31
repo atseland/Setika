@@ -130,3 +130,40 @@ fn a_tangent_plane_touches_in_a_point() {
     eval(&mut s, 2, "h := 2");
     assert_eq!(shown(&s), "C = (0, 0, 2)");
 }
+
+/// En kulelikning står på standardform, som sirkelen i planet, og uten løsninger er den tom.
+#[test]
+fn a_typed_sphere_keeps_the_standard_form() {
+    space(&[
+        ("(x-1)^2 + (y+2)^2 + z^2 = 7", "→ flate1: (x - 1)^2 + (y + 2)^2 + z^2 = 7"),
+        ("x^2 - 2x + y^2 + z^2 = 9", "→ flate1: (x - 1)^2 + y^2 + z^2 = 10"),
+        ("k: (x-1)^2 + y^2 + z^2 = 7", "→ k: (x - 1)^2 + y^2 + z^2 = 7"),
+        ("k: x^2 + y^2 + z^2 = -1", "→ k: ∅"),
+        ("k: x^2 + y^2 + z^2 + 2x = -1", "→ k: (x + 1)^2 + y^2 + z^2 = 0 | [cas.undrawnSolutions]"),
+        // Ikke kuler.
+        ("k: x^2 + y^2 - z^2 = -1", "→ k: x^2 + y^2 - z^2 = -1"),
+    ]);
+    // Rettes likningen, følger svaret.
+    let mut s = space_session();
+    assert_eq!(eval(&mut s, 1, "k: x^2 + y^2 + z^2 = -1"), "k: ∅");
+    assert_eq!(eval(&mut s, 1, "k: x^2 + y^2 + z^2 = 4"), "k: x^2 + y^2 + z^2 = 4");
+    assert_eq!(eval(&mut s, 2, "Volum(k)"), "32*π/3");
+}
+
+/// Navnet på et plan eller en kule viser likningen, som en linje og en sirkel i planet.
+#[test]
+fn the_name_of_a_plane_or_a_sphere_shows_the_equation() {
+    space(&[
+        ("p := Plan((1, 0, 0), (0, 1/2, 0), (0, 0, 1)) ;; p", "→ x + 2y + z = 1"),
+        ("K := Kule((1/3, 0, 0), 2) ;; K", "→ (x - 1/3)^2 + y^2 + z^2 = 4"),
+        ("k: (x-1)^2 + y^2 + z^2 = 7 ;; k", "→ (x - 1)^2 + y^2 + z^2 = 7"),
+        ("q: x + 2y = 4 ;; q", "→ x + 2*y = 4"),
+    ]);
+    let mut s = space_session();
+    eval(&mut s, 1, "p := Plan((1, 0, 0), (0, 1, 0), (0, 0, 1))");
+    assert_eq!(eval(&mut s, 2, "Løs({p, y = 0, z = 0}; x, y, z)"), "x = 1, y = 0, z = 0");
+    assert_eq!(eval(&mut s, 3, "p + 1"), "!cas.notRelation");
+    // En sirkel i rommet har ikke én likning.
+    eval(&mut s, 4, "C := Skjæring(Kule((0, 0, 0), 2), z = 1)");
+    assert_eq!(eval(&mut s, 5, "C"), "!fn.unusable");
+}

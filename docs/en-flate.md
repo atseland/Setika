@@ -471,7 +471,8 @@ Orkestratorens valg:
   raden uten endring holder den slettet; skriver eleven raden om, er `$1` det eleven skrev nå.
   Låst av `deleted_rows.rs`.
 - **Figurer i rommet svarer med og uten navn (D399):** en kule og et plan svarer med likningen
-  (`space::equation`), en linje med `l = (1, 0, 0) + t·[-1, 2, 0]`, en sirkel med sentrum og
+  (`space::equation`), også når kula er skrevet som likning og når raden bare er navnet; en
+  kulelikning uten løsninger er `∅`, som i planet. En linje svarer med `l = (1, 0, 0) + t·[-1, 2, 0]`, en sirkel med sentrum og
   radius, en mangekant med arealet og et legeme med volumet. Raden med navn (`T := Pyramide(…)`)
   viser det samme som raden uten, med elevens navn foran. `≈` når tallene er avrundet. Et
   skjæringspunkt (`P := Skjæring(l, p)`) er et punkt radene under regner med. Agentens forslag:
