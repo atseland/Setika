@@ -576,6 +576,14 @@ fn a_probability_without_digits_is_never_replaced_by_a_number() {
             ("Numerisk(p/q)", "prob.beyondDigits"),
             ("Numerisk(p > 0)", "≈ true"),
             ("Numerisk(p > 0 og p >= 1)", "≈ false"),
+            // Tallet ved siden av er også utenfor flyttallene (#277).
+            ("p > 10^(-1500)", "≈ true"),
+            ("10^(-1500) > p", "≈ false"),
+            ("p < 10^(-1300)", "≈ true"),
+            ("p > -10^(-1500)", "≈ true"),
+            ("p > sqrt(2)*10^(-1500)", "≈ true"),
+            ("p*10^(-1500) > 0", "≈ true"),
+            ("p - 10^(-1500)", "prob.beyondDigits"),
         ],
         p,
     );
@@ -588,6 +596,8 @@ fn a_probability_without_digits_is_never_replaced_by_a_number() {
             ("p^2", "≈ 1"),
             ("1 - p^10 > 0", "≈ true"),
             ("p < Normalfordeling(0, 1, 90)", "≈ true"),
+            ("p < 1 - 10^(-1500)", "≈ true"),
+            ("p > 1 - 10^(-1300)", "≈ true"),
             ("1 - p == Normalfordeling(0, 1, -80)", "prob.beyondDigits"),
         ],
         one,

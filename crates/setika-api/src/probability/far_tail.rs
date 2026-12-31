@@ -42,12 +42,46 @@ impl Gap {
     }
 
     fn times(self, factor: &Expr) -> Option<Gap> {
-        let factor = eval_f64(factor, &EmptyEnv).ok().filter(|f| f.is_finite() && *f != 0.0)?;
-        Some(Gap {
-            positive: self.positive == (factor > 0.0),
-            log: self.log + factor.abs().log10(),
-        })
+        let factor = Gap::of(factor)?;
+        Some(Gap { positive: self.positive == factor.positive, log: self.log + factor.log })
     }
+
+    /// Et kjent tall som ikke er 0, som avstand fra 0.
+    fn of(number: &Expr) -> Option<Gap> {
+        let is = |op| {
+            setika_cas::decide(&Expr::relation(op, number.clone(), Expr::int(0))) == Some(true)
+        };
+        let positive = is(RelOp::Gt);
+        (positive || is(RelOp::Lt)).then_some(())?;
+        Some(Gap { positive, log: log_size(number)? })
+    }
+}
+
+/// Titallslogaritmen til absoluttverdien av `e`, også når tallet er utenfor flyttallene
+/// (`10^(-1500)`).
+fn log_size(e: &Expr) -> Option<f64> {
+    let number = eval_f64(e, &EmptyEnv).ok().filter(|v| v.is_normal());
+    if let Some(number) = number {
+        return Some(number.abs().log10());
+    }
+    match e {
+        Expr::Number(Number::Integer(digits)) => log_digits(digits),
+        Expr::Number(Number::Rational { num, den }) => Some(log_digits(num)? - log_digits(den)?),
+        Expr::Unary { op: UnaryOp::Neg, expr } => log_size(expr),
+        Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => Some(log_size(lhs)? + log_size(rhs)?),
+        Expr::Binary { op: BinaryOp::Div, lhs, rhs } => Some(log_size(lhs)? - log_size(rhs)?),
+        Expr::Binary { op: BinaryOp::Pow, lhs, rhs } => {
+            Some(log_size(lhs)? * eval_f64(rhs, &EmptyEnv).ok()?)
+        }
+        _ => None,
+    }
+}
+
+/// Titallslogaritmen til et helt tall skrevet med `digits`.
+fn log_digits(digits: &str) -> Option<f64> {
+    let digits = digits.trim_start_matches('-');
+    let (first, rest) = digits.split_at_checked(17).unwrap_or((digits, ""));
+    Some(first.parse::<f64>().ok()?.log10() + rest.len() as f64)
 }
 
 /// `whole` pluss avstanden, når den ikke er 0.
@@ -97,18 +131,26 @@ impl Beside {
         self.gap.is_none_or(|g| g.log <= -f64::from(MOST_PLACES)).then_some(self)
     }
 
+    /// Tallet som vises: `whole` når avstanden er borte i avrundingen. `10^(-1500)` ved siden av en
+    /// større sannsynlighet er ikke svaret.
+    fn shown(self) -> Option<Expr> {
+        let hidden = match self.gap {
+            Some(gap) if !is_zero(&self.whole) => gap.log < log_size(&self.whole)? - 15.0,
+            _ => true,
+        };
+        hidden.then_some(self.whole)
+    }
+
     /// Fortegnet til tallet.
     fn sign(&self) -> Option<i64> {
-        let whole = |op| {
-            setika_cas::decide(&Expr::relation(op, self.whole.clone(), Expr::int(0))) == Some(true)
+        let gap = match (is_zero(&self.whole), self.gap) {
+            (true, None) => return Some(0),
+            (true, Some(gap)) => gap,
+            // Et tall som `10^(-1500)` kan selv være mindre enn avstanden.
+            (false, Some(gap)) => Gap::of(&self.whole)?.plus(gap)?,
+            (false, None) => Gap::of(&self.whole)?,
         };
-        match (is_zero(&self.whole), self.gap) {
-            (true, None) => Some(0),
-            (true, Some(gap)) => Some(if gap.positive { 1 } else { -1 }),
-            _ if whole(RelOp::Gt) => Some(1),
-            _ if whole(RelOp::Lt) => Some(-1),
-            _ => None,
-        }
+        Some(if gap.positive { 1 } else { -1 })
     }
 }
 
@@ -206,7 +248,7 @@ pub(super) fn settled(answer: &Expr, c: &Construction) -> Result<Expr, Message> 
     if !has_far_tail(&short, c) {
         return Ok(short);
     }
-    value(&short, c).map(|_| short).ok_or_else(unknown)
+    value(&short, c).and_then(Beside::shown).map(|_| short).ok_or_else(unknown)
 }
 
 /// Tallet som desimaltall når det ikke er helt: avstanden gjør det tilnærmet uansett.
@@ -226,7 +268,7 @@ pub(crate) fn far_tail_shown(answer: &Expr, c: &Construction) -> Option<Expr> {
             Expr::List(_) | Expr::Tuple(_) | Expr::Assign { .. } => {
                 e.map_children(|child| go(child, c))
             }
-            _ => value(e, c).map_or_else(|| e.clone(), |v| in_decimals(v.whole)),
+            _ => value(e, c).and_then(Beside::shown).map_or_else(|| e.clone(), in_decimals),
         }
     }
     has_far_tail(answer, c).then(|| go(answer, c))
