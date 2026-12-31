@@ -2,6 +2,7 @@
 //! så de to flatene gir samme svar, tegn (`=`, `≈`) og feil. Eier ikke det som hører til dokumentet
 //! (figuren, `$n`, glidere og navnene i radene over); det gjør `compute`.
 
+use super::comparison::Basis;
 use super::figure_answer::FIGURE_ERRORS;
 use super::locals::{Locals, unknown_command};
 use super::missing_names::Names;
@@ -76,8 +77,14 @@ pub(crate) fn alone(
     });
     let outcome = miscounted(outcome, written, definitions, || false);
     let built_on_inexact = outcome.used.iter().any(|name| inexact(name));
-    let on_digits = outcome.used.iter().any(|name| digits_only(name));
-    let mut outcome = if built_on_inexact || on_digits { outcome.on_inexact() } else { outcome };
+    let mut outcome = outcome.on_inexact(&|leaf| {
+        let basis = match leaf.used() {
+            used if used.iter().any(|name| inexact(name)) => Basis::Rounded,
+            used if used.iter().any(|name| digits_only(name)) => Basis::Digits,
+            _ => Basis::Exact,
+        };
+        (basis, None)
+    });
     if let Some(message) = figure_command(written, &outcome, definitions) {
         return Err(message);
     }

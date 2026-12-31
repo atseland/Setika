@@ -7,6 +7,7 @@ mod alone;
 mod calculate;
 mod carried;
 pub(crate) mod circle;
+mod comparison;
 pub(crate) mod compute;
 mod corners;
 mod curve_points;

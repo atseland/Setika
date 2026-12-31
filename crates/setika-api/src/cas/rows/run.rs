@@ -1,6 +1,7 @@
 //! Utregningen av én rad mot motoren (`run`) og svaret den gir (`Outcome`), med sann/usann, følger og
 //! definisjoner. Eier ikke gjennomgangen av alle radene (`compute`) og ikke målingene mot figuren (`measure`).
 
+use super::comparison::{Basis, Checked, Computed, Leaf};
 use super::corners::measured_fault;
 use super::measure::{
     Measures, bare_r_squared, distribution_lines, exact_points_inserted, measured_from,
@@ -22,7 +23,7 @@ use crate::{ResultLine, ResultSign, ValueDto};
 use setika_expr::Message;
 use setika_expr::commands::{self, CasOp, MeasureOp, Op};
 use setika_expr::msg;
-use setika_expr::{BinaryOp, Expr, Number, RelOp, UnaryOp};
+use setika_expr::{BinaryOp, Expr, Number, UnaryOp};
 use setika_geo::Construction;
 use setika_geo::angles;
 use std::cell::RefCell;
@@ -111,11 +112,13 @@ pub(super) struct Outcome {
     pub(super) long: bool,
     /// Sammenligningen er avgjort til sann eller usann.
     pub(super) boolean: Option<bool>,
-    /// Sammenligningen avgjort med tallene rundet av som i visningen. Gjelder når et av dem er
-    /// tilnærmet ([`Outcome::on_inexact`]).
-    pub(super) boolean_rounded: Option<bool>,
-    /// Svaret er en fordeling regnet ut med flyttall: tallet finnes bare som sifre.
-    pub(super) digits_only: bool,
+    /// Sammenligningen, også den et navn står for (`t := p > 0.5`), delutsagn for delutsagn:
+    /// tallene som bare finnes som sifre, leses som i visningen ([`Outcome::on_inexact`]).
+    pub(super) checked: Option<Checked>,
+    /// Det sammenligningen er avgjort til når noe i den er tilnærmet, også for et navn.
+    pub(super) settled: Option<bool>,
+    /// Det tallet i svaret selv bygger på: en fordeling finnes bare som sifre.
+    pub(super) own: Basis,
     pub(super) note: Option<Message>,
     /// Navnene som ble slått opp i dokumentets definisjoner (og målt mot objekter) for svaret.
     pub(super) used: Vec<String>,
@@ -145,8 +148,9 @@ impl Outcome {
             error: None,
             result: Some(result),
             boolean: None,
-            boolean_rounded: None,
-            digits_only: false,
+            checked: None,
+            settled: None,
+            own: Basis::Exact,
             approximate: false,
             note: None,
             used: Vec::new(),
@@ -155,15 +159,21 @@ impl Outcome {
         }
     }
 
-    /// Svaret når raden bygger på et tilnærmet tall: sifrene bak det som vises, er ikke til å stole
-    /// på, så en sammenligning avgjøres med de avrundede tallene.
-    pub(super) fn on_inexact(self) -> Self {
-        match self.boolean_rounded {
-            Some(truth) if self.boolean != Some(truth) => {
+    /// Svaret når noe i sammenligningen er tilnærmet: sifrene bak det som vises, er da ikke til å
+    /// stole på. `basis` sier hva navnene og radene et delutsagn leser, bygger på.
+    pub(super) fn on_inexact(mut self, basis: &dyn Fn(&Leaf) -> (Basis, Option<bool>)) -> Self {
+        let Some(checked) = &self.checked else { return self };
+        let (truth, on) = checked.truth(basis);
+        if on == Basis::Exact {
+            return self;
+        }
+        self.settled = Some(truth);
+        match self.boolean {
+            None => self,
+            Some(before) if before == truth => Outcome { approximate: true, ..self },
+            Some(_) => {
                 Outcome { boolean: Some(truth), approximate: true, ..truth_outcome(truth, self) }
             }
-            Some(_) => Outcome { approximate: true, ..self },
-            None => self,
         }
     }
 
@@ -177,8 +187,9 @@ impl Outcome {
             decimal: None,
             long: false,
             boolean: None,
-            boolean_rounded: None,
-            digits_only: false,
+            checked: None,
+            settled: None,
+            own: Basis::Exact,
             approximate: false,
             note: None,
             used: Vec::new(),
@@ -203,8 +214,9 @@ impl Outcome {
             decimal: None,
             long: false,
             boolean: None,
-            boolean_rounded: None,
-            digits_only: false,
+            checked: None,
+            settled: None,
+            own: Basis::Exact,
             approximate: false,
             note: None,
             used: Vec::new(),
@@ -479,7 +491,8 @@ fn run_rounded(
         },
         false => expr,
     };
-    let (expr, measures) = with_measures(&expr, c, definitions);
+    let unmeasured = expr;
+    let (expr, measures) = with_measures(&unmeasured, c, definitions);
     if let Some(result) = crate::probability::cas_value(mode, &expr, c) {
         let result = match result {
             Ok(result) => result,
@@ -491,23 +504,18 @@ fn run_rounded(
         let (output, lines) = distribution_lines(mode, &read, c.degrees());
         let note = crate::probability::fraction_note(&expr);
         let answered = Outcome::answered(mode, c, &read, output, result);
-        let digits_only = lines.iter().any(|line| line.sign == ResultSign::Approx);
-        return Outcome { used, lines, note, digits_only, ..answered };
+        let digits = lines.iter().any(|line| line.sign == ResultSign::Approx);
+        let own = if digits { Basis::Digits } else { Basis::Exact };
+        return Outcome { used, lines, note, own, ..answered };
     }
     let engine::Tracked { answer, names: mut used, outside } =
         cas.evaluate_tracked(mode, &expr, definitions);
-    // Fordelingene motoren lot stå etter å ha satt inn variabler og funksjoner, regnet ut som
-    // desimaltall (L4-C-3).
     let distributions = std::cell::Cell::new(false);
     let computed = |a: Expr| {
-        let a = crate::probability::exact_in_comparison(a);
-        match crate::probability::computed_in_answer(&a, c) {
-            Some(found) => {
-                distributions.set(true);
-                found
-            }
-            None => Ok(a),
-        }
+        let mut found = distributions.get();
+        let computed = with_distributions(a, c, &mut found);
+        distributions.set(found);
+        computed
     };
     let answer = answer.and_then(computed);
     // Leses før neste kall til motoren nullstiller det (E20a, E20b).
@@ -529,6 +537,15 @@ fn run_rounded(
         }
         _ => (approximate || matches!(solve, Some(CasOp::Solve | CasOp::ComplexSolve)))
             .then(|| answer.clone()),
+    };
+    // Det tallene i en sammenligning bygger på. I numerisk modus gjelder det eksakte svaret, og når
+    // `Numerisk` står om hele spørsmålet, det den står om.
+    let basis = match mode {
+        CasMode::Numeric => basis_of(distributions.get()),
+        _ if rounded_by_command => Basis::Rounded,
+        _ if approximate => Basis::Computed,
+        _ if distributions.get() => Basis::Digits,
+        _ => Basis::Exact,
     };
     let origin = Origin {
         written_decimals,
@@ -627,26 +644,22 @@ fn run_rounded(
         }
         _ => value,
     };
+    // Tallene som sammenlignes, er de eksakte, ikke de som er rundet av til visning: `sqrt(2)` er
+    // verken 1.414 eller 1.4142135623730951 (#255).
+    let compared = carried.as_ref().or(exact_answer.as_ref()).unwrap_or(&result);
+    let compared = numeric_of.as_ref().unwrap_or(compared);
     let decided = match predicate {
         true => predicate_truth(&result),
-        false => {
-            // Tallene som sammenlignes, er de eksakte, ikke de som er rundet av til visning:
-            // `sqrt(2)` er verken 1.414 eller 1.4142135623730951 (#255).
-            let compared = carried.as_ref().or(exact_answer.as_ref()).unwrap_or(&result);
-            let compared = numeric_of.as_ref().unwrap_or(compared);
-            decided(mode, compared_question(&expr, definitions), compared)
-        }
+        false => decided(mode, compared_question(&expr, definitions), compared),
     };
-    let rounded_truth = decided.and_then(|_| {
-        let question = compared_question(&expr, definitions);
-        let compared = exact_answer.as_ref().unwrap_or(&result);
-        let logic = matches!(compared, Expr::Unary { .. } | Expr::Binary { .. });
-        let result = match origin.distributions || logic {
-            true => rounded_sides(compared, !origin.distributions),
-            false => result.clone(),
-        };
-        self::decided(mode, question, &result)
+    let named = named_value(&expr).filter(|value| engine::is_statement(value));
+    let checked = (decided.is_some() && !predicate || named.is_some()).then(|| {
+        let answer = asked_statement(compared).clone();
+        let own = if numeric_of.is_some() { Basis::Exact } else { basis };
+        let statement = Statement { expr: &unmeasured, c, cas, definitions };
+        statement.checked(Computed { answer, own, used: used.clone() })
     });
+    let checked = checked.flatten();
     let hides_exact =
         exact_answer.as_ref().is_some_and(|exact| !setika_cas::same_value(exact, &result));
     // Et vist desimalsvar som er avrundet, har alltid `≈`, også når raden under arver det eksakte
@@ -687,7 +700,7 @@ fn run_rounded(
         result::approximate_name(line, &read);
     }
     // Navnet på en sammenligning (`t := Normalfordeling(…) > 0.5`) avgjøres i radene under.
-    outcome.digits_only = origin.distributions && decided.is_none();
+    outcome.own = if decided.is_none() { basis } else { Basis::Exact };
     if let Some(note) = crate::solve_note::caveat(solve, caveat, approximate) {
         outcome.note = Some(note);
     }
@@ -701,21 +714,85 @@ fn run_rounded(
         sign.put_on(line);
     }
     match decided {
-        Some(truth) => {
-            let decided = Outcome {
-                boolean: Some(truth),
-                boolean_rounded: rounded_truth,
-                ..truth_outcome(truth, outcome)
-            };
-            // En fordeling finnes bare som sifre, så den sammenlignes med dem, som i en rad under. Det
-            // samme gjelder et avrundet tall, men ikke når `Numerisk` står om hele spørsmålet.
-            if origin.distributions || rounded_by_command && numeric_of.is_none() {
-                decided.on_inexact()
-            } else {
-                decided
-            }
+        Some(truth) => Outcome { boolean: Some(truth), checked, ..truth_outcome(truth, outcome) },
+        None => Outcome { checked, ..outcome },
+    }
+}
+
+/// Utsagnet raden spør om eller gir navn til, slik det er skrevet. Et navn alene står for det det
+/// er definert som.
+struct Statement<'a> {
+    /// Raden før målene i figuren er satt inn.
+    expr: &'a Expr,
+    c: &'a Construction,
+    cas: &'a SymbolicCas,
+    definitions: &'a Definitions,
+}
+
+impl Statement<'_> {
+    /// Utsagnet avgjort, delutsagn for delutsagn. `whole` er hele utsagnet regnet ut.
+    fn checked(&self, whole: Computed) -> Option<Checked> {
+        // Et navn alene står for det det er definert som, og kan alt være avgjort i raden sin.
+        let name = matches!(self.expr, Expr::Symbol(_)).then(|| self.expr.clone());
+        let written = name.or_else(|| {
+            REFERENCES.with_borrow(|r| {
+                let (written, values) = r.as_ref()?;
+                (super::references::filled(written, values) == *self.expr).then(|| written.clone())
+            })
+        });
+        let written = written.as_ref().map(|w| asked_statement(w));
+        let question = asked_statement(self.expr);
+        let logic = matches!(question, Expr::Unary { .. } | Expr::Binary { .. });
+        let parts = logic.then(|| Checked::new(question, written, &|e| self.computed(e))).flatten();
+        let truth = setika_cas::decide(&whole.answer)?;
+        parts
+            .filter(|parts| parts.exact() == truth)
+            .or_else(|| Checked::whole(question, written, whole))
+    }
+
+    /// Delutsagnet `part` regnet ut av motoren.
+    fn computed(&self, part: &Expr) -> Option<Computed> {
+        let (part, measures) = with_measures(part, self.c, self.definitions);
+        let engine::Tracked { answer, names: mut used, .. } =
+            self.cas.evaluate_tracked(CasMode::Exact, &part, self.definitions);
+        used.extend(measures.names);
+        let mut distributions = false;
+        let answer = with_distributions(answer.ok()?, self.c, &mut distributions).ok()?;
+        Some(Computed { answer, own: basis_of(distributions), used })
+    }
+}
+
+/// Utsagnet i raden: verdien i en definisjon, og det `Numerisk` står om.
+fn asked_statement(expr: &Expr) -> &Expr {
+    match expr {
+        Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(expr),
+        Expr::Call { args, .. } if args.len() == 1 && engine::calls(expr, CasOp::Numeric) => {
+            asked_statement(&args[0])
         }
-        None => outcome,
+        _ => expr,
+    }
+}
+
+/// Hva tallene i det motoren regnet ut sist, bygger på.
+fn basis_of(distributions: bool) -> Basis {
+    match (setika_cas::approximation(), distributions) {
+        (setika_cas::Approximation::Exact, false) => Basis::Exact,
+        (setika_cas::Approximation::Exact, true) => Basis::Digits,
+        (setika_cas::Approximation::Numeric, _) => Basis::Computed,
+        (setika_cas::Approximation::Rounded, _) => Basis::Rounded,
+    }
+}
+
+/// Svaret `answer` med fordelingene motoren lot stå etter å ha satt inn variabler og funksjoner,
+/// regnet ut som desimaltall (L4-C-3). `found` blir sann når det var noen.
+fn with_distributions(answer: Expr, c: &Construction, found: &mut bool) -> Result<Expr, Message> {
+    let answer = crate::probability::exact_in_comparison(answer);
+    match crate::probability::computed_in_answer(&answer, c) {
+        Some(computed) => {
+            *found = true;
+            computed
+        }
+        None => Ok(answer),
     }
 }
 
@@ -903,21 +980,6 @@ pub(super) fn decided(mode: CasMode, question: &Expr, result: &Expr) -> Option<b
         return None;
     }
     setika_cas::decide(result)
-}
-
-/// Sammenligningene i `statement` med tallene rundet av som i visningen, også inne i `og` og
-/// `eller`. Med `inequalities` usann beholder ulikhetene alle sifrene: `p < 1` skal ikke bli usann
-/// fordi `p` vises som 1.
-fn rounded_sides(statement: &Expr, inequalities: bool) -> Expr {
-    let round = |e: &Expr| setika_cas::numeric(e, engine::DIGITS).unwrap_or_else(|_| e.clone());
-    match statement {
-        Expr::Equation { .. } | Expr::Relation { op: RelOp::Ne, .. } => {
-            statement.map_children(round)
-        }
-        Expr::Relation { .. } if inequalities => statement.map_children(round),
-        e if engine::is_statement(e) => e.map_children(|e| rounded_sides(e, inequalities)),
-        e => e.clone(),
-    }
 }
 
 /// Er raden et ja/nei-spørsmål til figuren (`ErVinkelrett(u, v)`, `p = ErParallell(g, h)`)?
