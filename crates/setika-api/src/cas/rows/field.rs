@@ -12,7 +12,7 @@ use super::row::Row;
 use super::source::graphics_source;
 use crate::CasMode;
 use crate::format::field_value;
-use setika_expr::Expr;
+use setika_expr::{Expr, to_text};
 use setika_geo::{Construction, GeoError, ObjectId};
 
 /// Et felt med navn fra radene.
@@ -72,6 +72,21 @@ pub(crate) fn row_definition(c: &Construction, id: ObjectId, text: &str) -> Opti
     }
     let source = graphics_source(&rows, row, c).ok()?;
     (source != written).then_some(RowNumber { written, source })
+}
+
+/// Definisjonen av objektet `id` slik raden som viser det, skriver den, når raden henter tall fra
+/// andre rader (`A = (k, 1)` med `k := 3`): Egenskaper viser den, så det eleven ikke endrer, fortsatt
+/// følger raden (#276). `None` når objektet har den samme definisjonen selv.
+pub(crate) fn written_definition(c: &Construction, id: ObjectId) -> Option<String> {
+    let rows = crate::storage::document::rows(c);
+    let row = rows.iter().find(|r| r.graphics == Some(id))?;
+    let written = row_definition(c, id, &row.input)?.written;
+    let written = match (written, c.definition_expr(id).ok()?) {
+        (value @ (Expr::Assign { .. } | Expr::Equation { .. }), _) => value,
+        (value, Expr::Assign { name, params, .. }) => Expr::assign(name, params, value),
+        (value, _) => value,
+    };
+    Some(to_text(&written))
 }
 
 /// Feilen `error` for definisjonen `expr` i Egenskaper: et tall som mangler (`r` i `Sirkel(M, r)`),

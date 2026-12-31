@@ -1,28 +1,70 @@
 //! Rader som er frie punkter eller punkter på et objekt: punktene følger raden (`follow_points`, `PointRow`) og tallformen
 //! `a = 5` (`number_form`).
 
-use super::object_rows::{object_row_input, value_of};
+use super::object_rows::{object_row_input, value_of, written_row_input};
 use super::row::Row;
 use setika_expr::Expr;
 use setika_expr::to_text;
-use setika_geo::{Construction, Definition as Built, ObjectId};
+use setika_geo::{Construction, Definition as Built, GeoObject, ObjectId};
+use std::collections::BTreeMap;
+
+/// Punktene eleven drar, med tallene de hadde før draingen. Tom når noe annet er endret (en glider,
+/// en farge).
+#[derive(Default)]
+pub(crate) struct Dragged(BTreeMap<ObjectId, Vec<f64>>);
+
+impl Dragged {
+    /// Punktene som flyttes når `id` dras, slik de står nå.
+    pub(crate) fn before(c: &Construction, id: ObjectId) -> Dragged {
+        let numbers = |id: ObjectId| Some((id, numbers_of(c, c.get(id)?)?));
+        Dragged(c.moved_with(id).into_iter().filter_map(numbers).collect())
+    }
+}
 
 /// Radene som viser et fritt punkt, et punkt på et objekt eller en glider, får verdien objektet har nå, så radene etter
 /// regnes med den. Gir den første raden (fra 1) som er endret. En rad uten navn (`(1, 2)`) følger
-/// objektet etter id og beholder formen uten navn (M6).
-pub(crate) fn follow_points(c: &Construction, rows: &mut [Row]) -> Option<usize> {
+/// objektet etter id og beholder formen uten navn (M6). En rad som henter et tall fra en annen rad
+/// (`(k, 2)` med `k := 2`), skrives bare om når eleven drar punktet selv, ellers følger den raden
+/// (#276).
+pub(crate) fn follow_points(
+    c: &Construction,
+    rows: &mut [Row],
+    dragged: &Dragged,
+) -> Option<usize> {
     let mut changed = None;
     for (index, row) in rows.iter_mut().enumerate() {
         let Some(point) = PointRow::of(c, row) else { continue };
-        if point.holds() {
+        let before = dragged.0.get(&point.id);
+        if point.holds(before) {
             continue;
         }
-        if let Some(text) = point.text(c) {
+        if let Some(text) = point.text(c, before) {
             row.input = text;
             changed.get_or_insert(index + 1);
         }
     }
     changed
+}
+
+/// Tallene et fritt punkt, et punkt på et objekt eller en glider har nå.
+fn numbers_of(c: &Construction, object: &GeoObject) -> Option<Vec<f64>> {
+    Some(match object.definition {
+        _ if let Some([x, y]) = object.definition.free_point() => vec![x, y],
+        _ if c.is_free_point3(object.id) => match &object.value {
+            setika_geo::GeoValue::Space(setika_geo::SpaceValue::Point(p)) => vec![p.x, p.y, p.z],
+            _ => return None,
+        },
+        _ if object.slider.is_some() => vec![object.value.as_number()?],
+        // Et punkt på et objekt (`PunktPå(c, t)`, `PunktPå(k, x, y)`, `PunktPå(y = x + 1, t)`)
+        // skriver parameteren, ikke koordinatene (E111).
+        // I radianer for en vinkel, uansett vinkelenhet (E114).
+        // Retningen i `PunktIAvstand(P, r, v)` er punktets parameter (E117).
+        Built::PointOnObject { .. } | Built::PointAtDistance { .. } | Built::Inline(_) => {
+            vec![c.point_parameter(object.id)?]
+        }
+        Built::PointOnImplicit { x, y, .. } => vec![x, y],
+        _ => return None,
+    })
 }
 
 /// En rad som viser et fritt punkt eller en glider med verdien skrevet ut (`P = (1, 2)`, `(1, 2)`,
@@ -35,6 +77,8 @@ pub(crate) struct PointRow {
     equals: bool,
     /// Verdiene raden skriver (`None` for det som ikke er et tall).
     written: Vec<Option<f64>>,
+    /// Koordinatene slik de står i raden, når den skriver dem. Tom for et punkt på et objekt.
+    coordinates: Vec<Expr>,
     /// Verdiene objektet har nå.
     now: Vec<f64>,
 }
@@ -42,25 +86,7 @@ pub(crate) struct PointRow {
 impl PointRow {
     pub(crate) fn of(c: &Construction, row: &Row) -> Option<PointRow> {
         let object = row.object(c)?;
-        let now = match object.definition {
-            _ if let Some([x, y]) = object.definition.free_point() => vec![x, y],
-            _ if c.is_free_point3(object.id) => match &object.value {
-                setika_geo::GeoValue::Space(setika_geo::SpaceValue::Point(p)) => {
-                    vec![p.x, p.y, p.z]
-                }
-                _ => return None,
-            },
-            _ if object.slider.is_some() => vec![object.value.as_number()?],
-            // Et punkt på et objekt (`PunktPå(c, t)`, `PunktPå(k, x, y)`, `PunktPå(y = x + 1, t)`)
-            // skriver parameteren, ikke koordinatene (E111).
-            // I radianer for en vinkel, uansett vinkelenhet (E114).
-            // Retningen i `PunktIAvstand(P, r, v)` er punktets parameter (E117).
-            Built::PointOnObject { .. } | Built::PointAtDistance { .. } | Built::Inline(_) => {
-                vec![c.point_parameter(object.id)?]
-            }
-            Built::PointOnImplicit { x, y, .. } => vec![x, y],
-            _ => return None,
-        };
+        let now = numbers_of(c, object)?;
         let written = setika_expr::parse(&row.input).ok()?;
         let named = matches!(written, Expr::Assign { .. } | Expr::Equation { .. });
         // `P = …` og `P := …` tolkes likt; bare teksten viser tegnet.
@@ -71,6 +97,10 @@ impl PointRow {
             None => return None,
         };
         let at = |e: &Expr| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok();
+        let coordinates = match (&object.definition, value) {
+            (Built::FreePoint { .. } | Built::Expression(_), Expr::Tuple(items)) => items.clone(),
+            _ => Vec::new(),
+        };
         let written = match (&object.definition, value) {
             (
                 Built::PointOnObject { .. }
@@ -79,8 +109,7 @@ impl PointRow {
                 | Built::Inline(_),
                 Expr::Call { args, .. },
             ) => {
-                // Bare tall følger punktet: en parameter fra en glider (`PunktPå(c, a)`) eller en
-                // rad uten parameter står som eleven skrev den.
+                // En rad uten parameter står som eleven skrev den.
                 // Den skrevne parameteren leses slik tolkningen leser den: `30` er 30° i
                 // gradmodus på en sirkel (E114).
                 let read = |e: &Expr| match object.definition {
@@ -92,18 +121,16 @@ impl PointRow {
                     Built::PointAtDistance { .. } => 2,
                     _ => 1,
                 };
-                let parameters =
-                    args.get(from..)?.iter().map(read).collect::<Option<Vec<f64>>>()?;
+                let parameters = args.get(from..)?.iter().map(read).collect::<Vec<_>>();
                 match (&object.definition, parameters.as_slice()) {
                     // `PunktPå(k, 2)` på en implisitt kurve: raden står for ankeret `x = 2` gir.
                     // Er punktet dratt, skrives ankeret med begge koordinatene (S1).
-                    (Built::PointOnImplicit { object: curve, .. }, &[x]) => {
+                    (Built::PointOnImplicit { object: curve, .. }, &[Some(x)]) => {
                         let anchor = c.implicit_anchor_at_x(*curve, x)?;
                         vec![Some(anchor.x), Some(anchor.y)]
                     }
-                    _ if parameters.len() == now.len() => {
-                        parameters.into_iter().map(Some).collect()
-                    }
+                    (Built::PointOnImplicit { .. }, &[None]) => vec![None, None],
+                    _ if parameters.len() == now.len() => parameters,
                     _ => return None,
                 }
             }
@@ -117,15 +144,18 @@ impl PointRow {
             (_, Expr::Tuple(items)) => items.iter().map(at).collect(),
             (_, other) => vec![at(other)],
         };
-        Some(PointRow { id: object.id, named, equals, written, now })
+        Some(PointRow { id: object.id, named, equals, written, coordinates, now })
     }
 
-    /// Skriver raden verdien objektet har nå?
-    fn holds(&self) -> bool {
-        let same =
-            |w: &Option<f64>, v: f64| w.is_some_and(|w| (w - v).abs() <= 1e-12 * v.abs().max(1.0));
+    /// Står raden for verdien objektet har nå? Et tall fra en annen rad gjør det til eleven drar
+    /// punktet fra tallene det hadde (`before`).
+    fn holds(&self, before: Option<&Vec<f64>>) -> bool {
+        let same = |w: f64, v: f64| (w - v).abs() <= 1e-12 * v.abs().max(1.0);
+        if self.written.len() == self.now.len() && self.written.iter().any(Option::is_none) {
+            return before.is_none_or(|before| *before == self.now);
+        }
         self.written.len() == self.now.len()
-            && self.written.iter().zip(&self.now).all(|(w, &v)| same(w, v))
+            && self.written.iter().zip(&self.now).all(|(w, &v)| w.is_some_and(|w| same(w, v)))
     }
 
     /// `P := …` skrevet med `=` når raden var skrevet slik (E115).
@@ -138,17 +168,30 @@ impl PointRow {
         }
     }
 
-    /// Raden med verdien objektet har nå, i samme form (med eller uten navn).
-    pub(crate) fn text(&self, c: &Construction) -> Option<String> {
-        let text = match self.named {
-            true => object_row_input(c, self.id).map(|text| self.with_sign(c, text)),
-            false => {
-                let name = &c.get(self.id)?.name;
-                c.definition_expr(self.id)
-                    .map(|expr| to_text(value_of(&expr, name).unwrap_or(&expr)))
+    /// Raden med verdien objektet har nå, i samme form (med eller uten navn). En koordinat eleven
+    /// ikke har flyttet fra `before`, står som den er skrevet (`k` i `(k, 2)` flyttet loddrett).
+    fn text(&self, c: &Construction, before: Option<&Vec<f64>>) -> Option<String> {
+        let name = &c.get(self.id)?.name;
+        let mut now = c.definition_expr(self.id).ok()?;
+        now = value_of(&now, name).cloned().unwrap_or(now);
+        let mut kept = false;
+        if let (Expr::Tuple(items), Some(before)) = (&mut now, before) {
+            for (at, item) in items.iter_mut().enumerate() {
+                if let (Some(None), Some(written)) =
+                    (self.written.get(at), self.coordinates.get(at))
+                    && before.get(at) == self.now.get(at)
+                {
+                    item.clone_from(written);
+                    kept = true;
+                }
             }
-        };
-        text.ok()
+        }
+        match (self.named, kept) {
+            (true, true) => written_row_input(c, self.id, &now).ok(),
+            (true, false) => object_row_input(c, self.id).ok(),
+            (false, _) => return Some(to_text(&now)),
+        }
+        .map(|text| self.with_sign(c, text))
     }
 }
 

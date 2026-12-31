@@ -375,6 +375,12 @@ Orkestratorens valg:
     skrives med `°` i begge vinkelenhetene, så et bytte av enhet aldri flytter et punkt eleven har
     plassert (E114; stedfortrederens forslag 2026-12-17, ikke eierens valg; se ARCHITECTURE.md
     under «Én vinkelenhet per dokument»).
+    Bare det eleven endret, skrives i raden (#276): `A := (k, 2)` står med `k` når farge, størrelse,
+    etikett eller synlighet endres, når et annet objekt dras, og når `k` får en ny verdi. Dras `A`
+    selv, får den tallene, men en koordinat som ikke flyttet seg, beholder navnet (`(k, -1)`,
+    agentens forslag). Egenskaper viser definisjonen med navnene fra raden (`written_definition` i
+    `cas/rows/field.rs`), så det eleven ikke rører der, også følger raden (`Dragged` og
+    `follow_points` i `cas/rows/point_rows.rs`).
   - R-d: følger (`a(1) := 1`, `a(n) := …`) er én definisjon. Python og regneark som kjøres på nytt,
     oppdaterer sine egne objekter og er ingen ny definisjon.
   - `a = 5` uten `:=`: er a definert over, er raden nektet og gir ingen påstand (Q13:

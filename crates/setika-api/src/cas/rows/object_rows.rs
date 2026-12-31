@@ -126,7 +126,11 @@ pub(crate) fn missing_from_below(
 }
 
 /// [`object_row_input`] med definisjonen slik den er skrevet (`expr`).
-fn written_row_input(c: &Construction, id: ObjectId, expr: &Expr) -> Result<String, GeoError> {
+pub(super) fn written_row_input(
+    c: &Construction,
+    id: ObjectId,
+    expr: &Expr,
+) -> Result<String, GeoError> {
     let name = c.get(id).map(|o| o.name.clone()).ok_or(GeoError::UnknownObject(id))?;
     Ok(match expr {
         Expr::Assign { name: n, params, pieces } if *n == name && pieces.len() == 1 => {
