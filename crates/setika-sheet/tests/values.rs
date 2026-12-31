@@ -158,3 +158,25 @@ fn a_cell_as_a_number_outside_the_sheet() {
     assert!(s.reference_value(at("B7")).unwrap().is_nan());
     assert!(matches!(s.value(at("A3")), Value::Error(_)));
 }
+
+/// Et vilkår uten tegn er hele teksten, som i Excel: et mellomrom er ikke den tomme teksten.
+#[test]
+fn spaces_in_a_criterion_are_part_of_the_text() {
+    let data = [("A1", "x"), ("A3", "= \" \""), ("A4", "=\"\"")];
+    let count = |c: &str| shown(&format!("=AntallHvis(A1:A4; {c})"), &data);
+    assert_eq!(count("\" \""), "1");
+    assert_eq!(count("\"\""), "2", "den tomme cellen og den tomme teksten");
+    assert_eq!(count("\" x\""), "0");
+    assert_eq!(count("\"x\""), "1");
+    assert_eq!(count("\"≠ x\""), "3");
+}
+
+/// En tom celle er lik en celle med den tomme teksten, ikke bare teksten skrevet i formelen.
+#[test]
+fn an_empty_cell_equals_a_cell_with_the_empty_text() {
+    let data = [("A1", "=\"\""), ("A3", "0")];
+    assert_eq!(shown("=Hvis(A1=A2; 1; 0)", &data), "1");
+    assert_eq!(shown("=Hvis(A2=A1; 1; 0)", &data), "1");
+    assert_eq!(shown("=Hvis(A2=A3; 1; 0)", &data), "1");
+    assert_eq!(shown("=Hvis(A1=A3; 1; 0)", &data), "0");
+}

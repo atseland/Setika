@@ -194,6 +194,7 @@ impl Writer<'_> {
                 BinaryOp::Pow => {
                     (format!("{}^{}", self.within(lhs, Atom)?, self.within(rhs, Atom)?), Power)
                 }
+                BinaryOp::And | BinaryOp::Or if self.fails(lhs) || self.fails(rhs) => return None,
                 BinaryOp::And => call("AND", &self.conditions(&[lhs, rhs])?),
                 BinaryOp::Or => call("OR", &self.conditions(&[lhs, rhs])?),
                 BinaryOp::Cross => return None,
@@ -201,6 +202,12 @@ impl Writer<'_> {
             Expr::Call { name, args } => self.call(name, args)?,
             _ => return None,
         })
+    }
+
+    /// Har uttrykket ikke noe svar nå? `A1=0 eller 1/A1>5` er sann i arket når A1 er 0, for den ene
+    /// siden avgjør, mens `OR` regner ut begge og gir en feil.
+    fn fails(&self, e: &Expr) -> bool {
+        eval_f64(e, &self.scope).is_ok_and(f64::is_nan)
     }
 
     /// Excel har ikke odde røtter av negative tall som potens (`(-8)^(1/3)`), og ikke `0^0`.
@@ -315,7 +322,7 @@ impl Writer<'_> {
                 let (comparison, rest) = functions::split_criterion(text);
                 match crate::number::parse_percent(rest) {
                     Some(v) => criterion_text(comparison, Err(v)),
-                    None if rest.is_empty() => quoted(text.trim())?,
+                    None if rest.is_empty() => quoted(text.trim_start())?,
                     // `*`, `?` og `~` er jokertegn i Excel.
                     None => {
                         let literal: String = rest
@@ -382,6 +389,16 @@ mod tests {
         sheet.set(at("D1"), input, &EmptyEnv);
         assert!(sheet.value(at("D1")).number().is_some(), "{input}: {:?}", sheet.value(at("D1")));
         sheet.excel_formula(at("D1"))
+    }
+
+    /// `OR` regner ut begge sidene, mens arket bruker den som avgjør. Når den andre ikke har noe
+    /// svar nå, er formlene ulike, og verdien skrives i stedet.
+    #[test]
+    fn a_condition_with_a_side_without_an_answer_is_not_written() {
+        assert_eq!(excel("=Hvis(B9=0 eller 1/B9>5; 1; 0)"), None);
+        assert_eq!(excel("=Hvis(B9<>0 og 1/B9>5; 1; 0)"), None);
+        let written = excel("=Hvis(A1=0 eller 1/A1>5; 1; 0)");
+        assert_eq!(written.as_deref(), Some("IF(OR(A1=0,1/A1>5),1,0)"));
     }
 
     /// Skrivemåtene Excel ikke har, og leddene der Excel har en annen rekkefølge.
