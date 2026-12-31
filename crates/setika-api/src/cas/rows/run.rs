@@ -12,6 +12,7 @@ use super::origin::{
     without_marks,
 };
 use super::references::{MAX_NODES, rewrite, size};
+use super::surface::names_in;
 use super::written_form::{Question, WrittenForm, plain_definition};
 use crate::cas::engine::{self, shown};
 use crate::cas::engine::{Definition, Definitions, SymbolicCas};
@@ -771,6 +772,104 @@ impl Statement<'_> {
         let answer = with_distributions(answer.ok()?, self.c, &mut distributions).ok()?;
         Some(Computed { answer, own: basis_of(distributions), used })
     }
+}
+
+/// `expr` med vilkårene i `Hvis` avgjort, og det de leste.
+pub(super) struct Conditions {
+    pub(super) expr: Expr,
+    used: Vec<String>,
+    /// Et vilkår er avgjort med sifrene som vises: tallene bak er ikke kjent som like.
+    rounded: bool,
+}
+
+impl Conditions {
+    /// Vilkårene i `Hvis` avgjort med samme regel som en sammenligning i en egen rad, så
+    /// `Hvis(p == 0.84, 1, 2)` følger svaret på `p == 0.84`. `None` når tallene er eksakte: da er
+    /// motorens svar det samme. `basis` er som i [`Outcome::on_inexact`].
+    pub(super) fn of(
+        expr: &Expr,
+        c: &Construction,
+        cas: &SymbolicCas,
+        definitions: &Definitions,
+        basis: &dyn Fn(&Leaf) -> (Basis, Option<bool>),
+    ) -> Option<Conditions> {
+        let found = RefCell::new((Vec::new(), false, false));
+        let decided = |test: &Expr| {
+            let statement = Statement { expr: test, c, cas, definitions };
+            let checked = statement.checked(statement.computed(test)?)?;
+            let (truth, on) = checked.truth(basis);
+            let mut found = found.borrow_mut();
+            checked.read(&mut found.0);
+            found.1 |= on != Basis::Exact && (truth != checked.exact() || checked.meets());
+            found.2 |= on != Basis::Exact;
+            Some(truth)
+        };
+        let expr = has_condition(expr).then(|| decide_conditions(expr, &decided))?;
+        let (used, rounded, inexact) = found.into_inner();
+        inexact.then_some(Conditions { expr, used, rounded })
+    }
+
+    /// Svaret `outcome` på [`Self::expr`], med det vilkårene bygger på.
+    pub(super) fn put_on(self, mut outcome: Outcome) -> Outcome {
+        outcome.used.extend(self.used);
+        outcome.approximate |= self.rounded && outcome.error.is_none();
+        outcome
+    }
+}
+
+/// Definisjonen `source` for figuren med vilkårene som leser en fordeling, avgjort som i raden, så
+/// `Sirkel((0, 0), Hvis(p == 0.84, 1, 2))` tegner det raden svarer (#277). Figuren regner med
+/// flyttall, og ville ellers svart på sin måte. Et vilkår som leser noe i figuren, står, så figuren
+/// følger det.
+pub(super) fn with_decided_conditions(source: Expr, c: &Construction) -> Expr {
+    let distribution = |e: &Expr| super::figure_numbers::has_distribution(e);
+    if !has_condition(&source) || !distribution(&source) {
+        return source;
+    }
+    let (cas, definitions) = (SymbolicCas::default(), Definitions::default());
+    decide_conditions(&source, &|test| {
+        let own = names_in(test).iter().all(|name| c.find(name).is_none());
+        if !own || !distribution(test) {
+            return None;
+        }
+        let test = if c.degrees() { angles::radian_form(test) } else { test.clone() };
+        let statement = Statement { expr: &test, c, cas: &cas, definitions: &definitions };
+        let checked = statement.checked(statement.computed(&test)?)?;
+        Some(checked.truth(&|_| (Basis::Exact, None)).0)
+    })
+}
+
+/// `e` med vilkårene `decided` avgjør, byttet ut med et som er sant eller usant.
+fn decide_conditions(e: &Expr, decided: &dyn Fn(&Expr) -> Option<bool>) -> Expr {
+    let test = |test: &Expr| {
+        let op = if decided(test)? { setika_expr::RelOp::Lt } else { setika_expr::RelOp::Gt };
+        Some(Expr::relation(op, Expr::int(0), Expr::int(1)))
+    };
+    match e {
+        Expr::Call { name, args } if name == "If" && args.len() >= 2 => {
+            let tests = args.len() - args.len() % 2;
+            let args = args.iter().enumerate().map(|(i, arg)| {
+                let known = (i < tests && i % 2 == 0).then(|| test(arg)).flatten();
+                known.unwrap_or_else(|| decide_conditions(arg, decided))
+            });
+            Expr::call(name.clone(), args.collect())
+        }
+        Expr::Assign { name, params, pieces } => {
+            let pieces = pieces.iter().map(|p| setika_expr::Piece {
+                value: decide_conditions(&p.value, decided),
+                condition: p.condition.as_ref().map(|c| test(c).unwrap_or_else(|| c.clone())),
+            });
+            Expr::Assign { name: name.clone(), params: params.clone(), pieces: pieces.collect() }
+        }
+        e => e.map_children(|child| decide_conditions(child, decided)),
+    }
+}
+
+/// Har `e` et vilkår i seg: `Hvis`, eller en delt definisjon?
+fn has_condition(e: &Expr) -> bool {
+    matches!(e, Expr::Call { name, .. } if name == "If")
+        || matches!(e, Expr::Assign { pieces, .. } if pieces.iter().any(|p| p.condition.is_some()))
+        || e.children().into_iter().any(has_condition)
 }
 
 /// Svaret når `result` har en sannsynlighet så nær 0 eller 1 at bare det kan vises

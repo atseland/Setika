@@ -125,14 +125,22 @@ fn numbers_in(e: &Expr, c: &Construction, degrees: bool) -> Expr {
 /// `e` med fordelingene som tall, regnet i figuren: motoren kjenner dem ikke, og med en glider i
 /// seg (`Binomisk(3, p, 1)`) står de som kall i definisjonen.
 pub(super) fn distributions(e: Expr, c: &Construction) -> Expr {
-    let distribution =
-        |name: &str| commands::named(name).any(|r| matches!(r.op, Op::Distribution { .. }));
     rewrite(&e, &|e| match e {
-        Expr::Call { name, .. } if distribution(name) => {
+        Expr::Call { name, .. } if is_distribution(name) => {
             Number::decimal(c.eval(e).ok()?).map(Expr::Number)
         }
         _ => None,
     })
+}
+
+/// Leser `e` en fordeling?
+pub(super) fn has_distribution(e: &Expr) -> bool {
+    matches!(e, Expr::Call { name, .. } if is_distribution(name))
+        || e.children().into_iter().any(has_distribution)
+}
+
+fn is_distribution(name: &str) -> bool {
+    commands::named(name).any(|r| matches!(r.op, Op::Distribution { .. }))
 }
 
 /// Er `name` en kommando som gir et tall uten å lese figuren (`Integral`, `Snitt`, `Binomisk`), eller

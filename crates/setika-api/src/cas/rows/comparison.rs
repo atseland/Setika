@@ -35,6 +35,8 @@ pub(super) enum Checked {
 pub(super) struct Leaf {
     /// Sann eller usann med tallene fra hver [`Basis`].
     truths: [bool; 4],
+    /// To tall er funnet like, noe tilnærmede tall aldri kan vise helt.
+    meets: bool,
     /// Det som er tilnærmet i det som er skrevet i utsagnet selv.
     own: Basis,
     /// Navnene utsagnet leser.
@@ -97,6 +99,27 @@ impl Checked {
         self.truth(&|_| (Basis::Exact, None)).0
     }
 
+    /// Er to tall i utsagnet funnet like?
+    pub(super) fn meets(&self) -> bool {
+        match self {
+            Checked::Not(inner) => inner.meets(),
+            Checked::Both(_, left, right) => left.meets() || right.meets(),
+            Checked::One(leaf) => leaf.meets,
+        }
+    }
+
+    /// Navnene utsagnet leser, lagt til i `names`.
+    pub(super) fn read(&self, names: &mut Vec<String>) {
+        match self {
+            Checked::Not(inner) => inner.read(names),
+            Checked::Both(_, left, right) => {
+                left.read(names);
+                right.read(names);
+            }
+            Checked::One(leaf) => names.extend(leaf.used.iter().cloned()),
+        }
+    }
+
     /// Sann eller usann, og hva utsagnet bygger på. `basis` gir det for navnene og radene et
     /// delutsagn leser, og sannheten når delutsagnet er et navn som alt er avgjort.
     pub(super) fn truth(&self, basis: &dyn Fn(&Leaf) -> (Basis, Option<bool>)) -> (bool, Basis) {
@@ -143,7 +166,12 @@ fn leaf(question: &Expr, written: Option<&Expr>, found: Computed) -> Option<Chec
         _ => None,
     };
     let truths = [exact, with(Basis::Digits), with(Basis::Computed), with(Basis::Rounded)];
-    Some(Checked::One(Leaf { truths, own, used, refs, name }))
+    let meets = match answer {
+        Expr::Equation { .. } => truths.contains(&true),
+        Expr::Relation { op: RelOp::Ne, .. } => truths.contains(&false),
+        _ => false,
+    };
+    Some(Checked::One(Leaf { truths, meets, own, used, refs, name }))
 }
 
 /// Sammenligningene i `statement` med tallene rundet av for et tall av slaget `basis`, også inne i

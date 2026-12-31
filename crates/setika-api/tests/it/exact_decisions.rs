@@ -760,3 +760,62 @@ fn a_name_for_a_name_keeps_the_truth() {
         ("b := q ;; b", "= q"),
     ]);
 }
+
+/// #277: vilkåret i `Hvis` avgjøres med samme regel som sammenligningen i en egen rad, og svaret er
+/// tilnærmet når den sier at to tall er like.
+#[test]
+fn a_condition_follows_the_comparison_in_its_own_row() {
+    let p = "p := Normalfordeling(0, 1, 1) ;; ";
+    let far = "p := Normalfordeling(0, 1, -80) ;; ";
+    let cases: Vec<(String, &str)> = [
+        (p, "Hvis(p == 0.8413447461, 1, 2)", "≈ 1"),
+        (p, "Hvis(p != 0.8413447461, 1, 2)", "≈ 2"),
+        (p, "Hvis(p == 0.84, 1, 2)", "= 2"),
+        (p, "Hvis(p < 0.8413447461, 1, 2)", "= 1"),
+        (p, "Hvis(p > 0.5, 1, 2)", "= 1"),
+        (p, "Hvis(p == 0.8413447461 og p > 0, 1, 2)", "≈ 1"),
+        (p, "Hvis(p < 0.5, 1, p == 0.8413447461, 2, 3)", "≈ 2"),
+        (p, "Hvis(p == 0.8413447461, 1)", "≈ 1"),
+        (p, "Hvis($1 == 0.8413447461, 1, 2)", "≈ 1"),
+        (p, "t := p == 0.8413447461 ;; Hvis(t, 1, 2)", "≈ 1"),
+        (p, "h := Hvis(p == 0.8413447461, 1, 2) ;; h + 1", "≈ 2"),
+        (p, "f(x) := Hvis(p == 0.8413447461, x, 2x) ;; f(3)", "≈ 3"),
+        (p, "3*Hvis(p == 0.8413447461, 1, 2)", "≈ 3"),
+        ("", "Hvis(Normalfordeling(0, 1, 1) == 0.8413447461, 1, 2)", "≈ 1"),
+        (far, "Hvis(p > 0, 1, 2)", "= 1"),
+        (far, "Hvis(p == 0, 1/p, 3)", "= 3"),
+        (far, "Hvis(p > 10^(-1500), 1, 2)", "= 1"),
+        // Eksakte tall avgjøres som før.
+        ("a := 0.5 ;; ", "Hvis(a == 1/2, 1, 2)", "= 1"),
+        ("q := sqrt(2) ;; ", "Hvis(q == 1.414213562, 1, 2)", "= 2"),
+    ]
+    .into_iter()
+    .map(|(above, row, said)| (format!("{above}{row}"), said))
+    .collect();
+    let cases: Vec<(&str, &str)> =
+        cases.iter().map(|(rows, said)| (rows.as_str(), *said)).collect();
+    check(&cases);
+    // Grafen er den samme funksjonen som raden viser.
+    let mut s = ten_digits();
+    run(&mut s, &format!("{p}f(x) := Hvis(p == 0.8413447461, x, 2x)"));
+    let at = |s: &Session, call: &str| {
+        s.construction().eval(&setika_expr::parse(call).unwrap()).expect("et tall")
+    };
+    assert_eq!(at(&s, "f(3)"), 3.0);
+    // Figurene også, og når tallet i vilkåret skrives om.
+    let circles = [(p, "p == 0.8413447461", 1.0), (p, "p == 0.84", 2.0), (far, "p > 0", 1.0)];
+    for (above, test, radius) in circles {
+        let direct = format!("{above}k: Sirkel((0, 0), Hvis({test}, 1, 2))");
+        let named = format!("{above}h := Hvis({test}, 1, 2) ;; k: Sirkel((0, 0), h)");
+        for rows in [direct, named] {
+            let mut s = ten_digits();
+            run(&mut s, &rows);
+            assert_eq!(at(&s, "Radius(k)"), radius, "{rows}");
+        }
+    }
+    let row = s.cas_rows().len();
+    put_at(&mut s, row, "f(x) := Hvis(p == 0.84, x, 2x)");
+    assert_eq!(at(&s, "f(3)"), 6.0);
+    s.undo();
+    assert_eq!(at(&s, "f(3)"), 3.0);
+}

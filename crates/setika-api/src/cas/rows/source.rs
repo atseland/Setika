@@ -9,6 +9,7 @@ use super::parse::parse_row;
 use super::reading::{name_taken, statement_of};
 use super::references::{placeholder, rewrite, substitute};
 use super::row::Row;
+use super::run::with_decided_conditions;
 use super::surface::names_in;
 use super::sync::complex_point;
 use crate::cas::engine::{self, Definitions};
@@ -644,7 +645,7 @@ impl Walk {
             {
                 answer = Ok(point);
             }
-            answer = answer.map(|e| with_numbers(e, c));
+            answer = answer.map(|e| with_numbers(with_decided_conditions(e, c), c));
             // Bare grafen følger raden sine glidere; svaret og radene under har `a` fritt (G1).
             if let Ok(shown) = &answer {
                 answer =

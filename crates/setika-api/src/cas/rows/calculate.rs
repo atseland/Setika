@@ -28,7 +28,9 @@ use super::references::{
 };
 use super::reuse::{Trace, reads_cells};
 use super::row::Row;
-use super::run::{Outcome, as_typed, define, define_sequence, run, solutions_of, with_references};
+use super::run::{
+    Conditions, Outcome, as_typed, define, define_sequence, run, solutions_of, with_references,
+};
 use super::slider_values::owner_values;
 use super::source::curve_above;
 use super::surface::{can_move, is_space_row, names_in, room_error};
@@ -576,18 +578,26 @@ impl Walk<'_> {
         typed: bool,
         definitions: &Definitions,
     ) -> Outcome {
+        let refs = placeholders(&q.saved.input).1;
+        let conditions =
+            Conditions::of(expr, self.c, self.cas, definitions, &|leaf| self.basis(&refs, leaf));
+        let decided = conditions.as_ref().map_or(expr, |c| &c.expr).clone();
         let answer = || {
             crate::cas::degree_answer::asking(q.angle, || {
                 as_typed(typed, || {
                     solutions_of(q.solved.as_ref(), || {
-                        run(q.saved.mode, expr.clone(), self.c, self.cas, definitions)
+                        run(q.saved.mode, decided.clone(), self.c, self.cas, definitions)
                     })
                 })
             })
         };
-        match q.values.is_empty() {
+        let outcome = match q.values.is_empty() {
             true => answer(),
             false => with_references(q.written, q.values, answer),
+        };
+        match conditions {
+            Some(conditions) => conditions.put_on(outcome),
+            None => outcome,
         }
     }
 
