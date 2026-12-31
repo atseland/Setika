@@ -10,6 +10,7 @@ mod carried;
 pub(crate) mod circle;
 mod comparison;
 pub(crate) mod compute;
+mod conditions;
 mod corners;
 mod curve_points;
 mod domain;

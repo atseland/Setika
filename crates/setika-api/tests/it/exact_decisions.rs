@@ -857,3 +857,61 @@ fn parallel_lines_are_decided_by_the_numbers_as_written() {
     s.undo();
     assert_eq!(last(&s), "false");
 }
+
+/// #278: et vilkår i `Hvis` leser parameteren og løpevariabelen som egne navn, også når navnet er
+/// definert utenfor.
+#[test]
+fn a_condition_never_reads_an_outer_name_for_a_local_one() {
+    let p = "p := Normalfordeling(0, 1, 1) ;; ";
+    let f = format!("{p}f(p) := Hvis(p > 0, p, -p) ;; ");
+    let cases = [
+        (format!("{f}f(-2)"), "= 2"),
+        (format!("{f}f({{-2, 0, 2}})"), "= {2, 0, 2}"),
+        (format!("{f}Løs(f(p) = 2; p)"), "p = -2 ∨ p = 2"),
+        (format!("{p}Bytt(Hvis(p > 0, 1, 2); p = -3)"), "= 2"),
+        (format!("{p}Sum(Hvis(p > 2, p, 0); p, 1, 5)"), "= 12"),
+        (format!("{p}Integral(Hvis(p > 2, 1, 0); p, 0, 5)"), "= 3"),
+        (format!("{p}Løs(Hvis(p > 2, p, 0) = 3; p)"), "p = 3"),
+    ];
+    let cases: Vec<(&str, &str)> = cases.iter().map(|(rows, say)| (rows.as_str(), *say)).collect();
+    check(&cases);
+    // Også når navnet defineres, skrives om og slettes etterpå.
+    let mut s = ten_digits();
+    run(&mut s, "p := 1 ;; f(p) := Hvis(p > 0, p, -p) ;; f(-2)");
+    let last = |s: &Session| said(&to_value(s.cas_rows().last().unwrap()).unwrap());
+    put_at(&mut s, 1, "p := Normalfordeling(0, 1, 1)");
+    assert_eq!(last(&s), "= 2");
+    s.undo();
+    assert_eq!(last(&s), "= 2");
+}
+
+/// #278: en verdi satt inn i en funksjon gir samme svar som sammenligningen i en egen rad, også i
+/// figuren, og en fordeling rett i vilkåret er ikke hele tallinja.
+#[test]
+fn a_value_put_into_a_function_is_decided_like_the_comparison() {
+    let p = "p := Normalfordeling(0, 1, 1) ;; ";
+    let f = format!("{p}f(x) := Hvis(x == p, 1, 2) ;; ");
+    let direct = "f(x) := Hvis(x == Normalfordeling(0, 1, 1), 1, 2) ;; ";
+    let cases = [
+        (format!("{p}0.8413447461 == p"), "≈ true"),
+        (format!("{f}f(0.8413447461)"), "≈ 1"),
+        (format!("{f}f(0.8413447461) + 1"), "≈ 2"),
+        (format!("{f}f({{0.8413447461, 1}})"), "≈ {1, 2}"),
+        (format!("{f}Bytt(f(x); x = 0.8413447461)"), "≈ 1"),
+        (format!("{f}g(x) := f(x) + 1 ;; g(0.8413447461)"), "≈ 2"),
+        (format!("{f}f(0.84)"), "= 2"),
+        (format!("{f}f(0)"), "= 2"),
+        (format!("{direct}f(3)"), "= 2"),
+        (format!("{direct}f(0.8413447461)"), "≈ 1"),
+    ];
+    let cases: Vec<(&str, &str)> = cases.iter().map(|(rows, say)| (rows.as_str(), *say)).collect();
+    check(&cases);
+    let mut s = ten_digits();
+    run(&mut s, &format!("{f}k: Sirkel((0, 0), f(0.8413447461))"));
+    let radius = |s: &Session| {
+        s.construction().eval(&setika_expr::parse("Radius(k)").unwrap()).expect("et tall")
+    };
+    assert_eq!(radius(&s), 1.0);
+    put_at(&mut s, 3, "k: Sirkel((0, 0), f(0.84))");
+    assert_eq!(radius(&s), 2.0);
+}

@@ -42,6 +42,7 @@ mod state;
 mod watched;
 mod whole;
 
+pub use evaluator::substitution_pairs;
 pub(crate) use evaluator::undefined_at;
 pub(crate) use families::calls_engine;
 pub use families::contains;
@@ -926,17 +927,19 @@ fn joined(mut parts: Intervals) -> Option<Intervals> {
     Some(out)
 }
 
-/// Endene av et intervall fra løsningen av en ulikhet.
+/// Endene av et intervall fra løsningen av en ulikhet. `None` når en ende ikke kan regnes ut her
+/// (`x == Normalfordeling(0, 1, 1)`): en slik ende er ikke det samme som ingen grense.
 fn as_bounds(interval: &Expr) -> Option<setika_expr::domain::Bounds> {
     use setika_expr::domain::{Bound, Bounds};
     let Expr::Interval { start, end, start_closed, end_closed } = interval else { return None };
-    let bound = |value: &Expr, closed: bool| {
-        let finite = eval_f64(value, &EmptyEnv).is_ok_and(f64::is_finite);
-        finite.then(|| Bound { value: value.clone(), closed })
+    let bound = |value: &Expr, closed: bool| match eval_f64(value, &EmptyEnv) {
+        Ok(v) if v.is_finite() => Some(Some(Bound { value: value.clone(), closed })),
+        Ok(v) if v.is_infinite() => Some(None),
+        _ => None,
     };
     Some(Bounds {
-        lower: bound(start, *start_closed),
-        upper: bound(end, *end_closed),
+        lower: bound(start, *start_closed)?,
+        upper: bound(end, *end_closed)?,
         ..Bounds::default()
     })
 }

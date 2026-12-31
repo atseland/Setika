@@ -304,6 +304,17 @@ pub(crate) fn shown_pieces(pieces: &[Piece]) -> Cow<'_, [Piece]> {
     Cow::Owned(out)
 }
 
+/// Bitene med vilkårene som et utsagn om én verdi: `x = 1` for `1 <= x <= 1`, og `x ≠ 2` for bitene
+/// på hver side av 2.
+pub fn statement_pieces(pieces: &[Piece]) -> Vec<Piece> {
+    let shown = shown_pieces(pieces);
+    let one = |p: &Piece| match p.condition.as_ref().and_then(single_point) {
+        Some((x, at)) => Piece::new(p.value.clone(), Some(Expr::equation(x.clone(), at.clone()))),
+        None => p.clone(),
+    };
+    shown.iter().map(one).collect()
+}
+
 /// `x ≠ a` når `under` gjelder for `x < a` og `over` for `x > a`.
 fn beside(under: &Piece, over: &Piece) -> Option<Expr> {
     match (under.condition.as_ref()?, over.condition.as_ref()?) {

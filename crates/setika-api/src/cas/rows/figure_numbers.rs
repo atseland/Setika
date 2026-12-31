@@ -71,7 +71,7 @@ fn read_by(e: &Expr) -> BTreeSet<String> {
 }
 
 /// Funksjonene i figuren `expr` leser, også gjennom hverandre og som derivert (`f'(2)`).
-fn functions(c: &Construction, expr: &Expr) -> Definitions {
+pub(super) fn functions(c: &Construction, expr: &Expr) -> Definitions {
     let mut found = BTreeSet::new();
     let mut todo: Vec<String> = read_by(expr).into_iter().collect();
     while let Some(name) = todo.pop() {

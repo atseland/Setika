@@ -459,7 +459,7 @@ impl<'a> Walk<'a> {
     }
 
     /// Det svakeste av det radene `refs` og navnene `used` står for, bygger på.
-    fn built_on(&self, refs: &[usize], used: &[String]) -> Basis {
+    pub(super) fn built_on(&self, refs: &[usize], used: &[String]) -> Basis {
         let below = [Basis::Rounded, Basis::Computed, Basis::Digits];
         let row = below.into_iter().find(|b| self.uses(refs, used, |t| t.basis == *b));
         let row = row.unwrap_or_default();

@@ -4,6 +4,7 @@
 
 use super::carried::{self, Carried};
 use super::compute::{Walk, carries, given_by_row};
+use super::conditions::Conditions;
 use super::curve_points::{Seen, tangent_at_point};
 use super::figure_answer::{
     FIGURE_ERRORS, answered_by_cas, figure_outcome, figure_row, name_error, unusable_name,
@@ -29,9 +30,7 @@ use super::references::{
 };
 use super::reuse::{Trace, reads_cells};
 use super::row::Row;
-use super::run::{
-    Conditions, Outcome, as_typed, define, define_sequence, run, solutions_of, with_references,
-};
+use super::run::{Outcome, as_typed, define, define_sequence, run, solutions_of, with_references};
 use super::slider_values::owner_values;
 use super::source::curve_above;
 use super::surface::{can_move, is_space_row, names_in, room_error};
@@ -655,8 +654,14 @@ impl Walk<'_> {
         definitions: &Definitions,
     ) -> Outcome {
         let refs = placeholders(&q.saved.input).1;
-        let conditions =
-            Conditions::of(expr, self.c, self.cas, definitions, &|leaf| self.basis(&refs, leaf));
+        let conditions = Conditions::of(
+            expr,
+            self.c,
+            self.cas,
+            definitions,
+            &|leaf| self.basis(&refs, leaf),
+            &|functions| self.built_on(&[], functions),
+        );
         let decided = conditions.as_ref().map_or(expr, |c| &c.expr).clone();
         let answer = || {
             crate::cas::degree_answer::asking(q.angle, || {
