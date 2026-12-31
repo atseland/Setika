@@ -29,7 +29,7 @@ const COORDINATE_BITS: u64 = 150;
 
 fn sum(terms: &[BigInt], digits: Digits) -> BigInt {
     let sum: BigInt = terms.iter().sum();
-    let largest = terms.iter().map(|t| t.bits()).max().unwrap_or(0);
+    let largest = terms.iter().map(BigInt::bits).max().unwrap_or(0);
     let gone = matches!(digits, Digits::Rounded) && sum.bits() + ZERO_BITS < largest;
     if gone { BigInt::zero() } else { sum }
 }

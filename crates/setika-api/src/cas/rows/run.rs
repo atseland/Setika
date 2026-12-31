@@ -100,6 +100,8 @@ pub(super) struct Outcome {
     /// Sammenligningen avgjort med tallene rundet av som i visningen. Gjelder når et av dem er
     /// tilnærmet ([`Outcome::on_inexact`]).
     pub(super) boolean_rounded: Option<bool>,
+    /// Svaret er en fordeling regnet ut med flyttall: tallet finnes bare som sifre.
+    pub(super) digits_only: bool,
     pub(super) note: Option<Message>,
     /// Navnene som ble slått opp i dokumentets definisjoner (og målt mot objekter) for svaret.
     pub(super) used: Vec<String>,
@@ -130,6 +132,7 @@ impl Outcome {
             result: Some(result),
             boolean: None,
             boolean_rounded: None,
+            digits_only: false,
             approximate: false,
             note: None,
             used: Vec::new(),
@@ -143,9 +146,10 @@ impl Outcome {
     pub(super) fn on_inexact(self) -> Self {
         match self.boolean_rounded {
             Some(truth) if self.boolean != Some(truth) => {
-                Outcome { boolean: Some(truth), ..truth_outcome(truth, self) }
+                Outcome { boolean: Some(truth), approximate: true, ..truth_outcome(truth, self) }
             }
-            _ => self,
+            Some(_) => Outcome { approximate: true, ..self },
+            None => self,
         }
     }
 
@@ -160,6 +164,7 @@ impl Outcome {
             long: false,
             boolean: None,
             boolean_rounded: None,
+            digits_only: false,
             approximate: false,
             note: None,
             used: Vec::new(),
@@ -185,6 +190,7 @@ impl Outcome {
             long: false,
             boolean: None,
             boolean_rounded: None,
+            digits_only: false,
             approximate: false,
             note: None,
             used: Vec::new(),
@@ -467,8 +473,8 @@ fn run_rounded(
         let (output, lines) = distribution_lines(mode, &read, c.degrees());
         let note = crate::probability::fraction_note(&expr);
         let answered = Outcome::answered(mode, c, &read, output, result);
-        let approximate = lines.iter().any(|line| line.sign == ResultSign::Approx);
-        return Outcome { used, lines, note, approximate, ..answered };
+        let digits_only = lines.iter().any(|line| line.sign == ResultSign::Approx);
+        return Outcome { used, lines, note, digits_only, ..answered };
     }
     let engine::Tracked { answer, names: mut used, outside } =
         cas.evaluate_tracked(mode, &expr, definitions);

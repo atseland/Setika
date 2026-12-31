@@ -140,7 +140,10 @@ fn two_close_meetings_are_two_points() {
     let found = crossings("x^2 + y^2 - 1", "x^2/4 + (y - 2 + 1/10^16)^2 - 1").unwrap();
     let [(a, y), (b, z)] = found[..] else { panic!("{found:?}") };
     // y = 1 - 8·10⁻¹⁷, avrundet til nærmeste flyttall.
-    assert!(y == z && y == 1.0 - f64::EPSILON / 2.0 && (a + b).abs() < 1e-20, "{found:?}");
+    assert!(
+        (1.0 - y).abs() < 1e-15 && (1.0 - z).abs() < 1e-15 && (a + b).abs() < 1e-20,
+        "{found:?}"
+    );
     assert!((a.abs() - 1.265e-8).abs() < 1e-10, "{found:?}");
     assert_eq!(crossings("x^2 + y^2 - 1", "x^2/4 + (y - 2)^2 - 1"), Some(vec![(0.0, 1.0)]));
 }

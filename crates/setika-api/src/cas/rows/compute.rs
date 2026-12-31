@@ -350,7 +350,7 @@ impl<'a> Walk<'a> {
         };
         let (_, refs) = super::references::placeholders(&saved.input);
         let built_on_inexact = self.built_on_inexact(&refs, &outcome.used);
-        if built_on_inexact {
+        if built_on_inexact || self.uses(&refs, &outcome.used, |t| t.digits_only) {
             outcome = outcome.on_inexact();
         }
         let mut shown = self.shown(saved, &mut work, &mut outcome);
@@ -361,6 +361,7 @@ impl<'a> Walk<'a> {
         work.reads.extend(work.figure.iter().cloned());
         work.reads.extend(seen.finish());
         let approximate = outcome.approximate || built_on_inexact;
+        let outcome_digits = outcome.digits_only;
         let inexact = built_on_inexact || outcome.approximate && outcome.exact.is_none();
         // Numerisk modus gir det eksakte svaret videre og merkes ikke; der er et heltall eksakt.
         if approximate {
@@ -381,6 +382,7 @@ impl<'a> Walk<'a> {
         let trace = Trace {
             approximate,
             inexact,
+            digits_only: outcome_digits,
             angle: work.angle,
             set_to_decimal: shown.set_to_decimal,
             long_exact: shown.long_exact,
@@ -410,12 +412,17 @@ impl<'a> Walk<'a> {
         Some(())
     }
 
+    /// Gjelder `rule` en av radene svaret bygger på?
+    fn uses(&self, refs: &[usize], used: &[String], rule: impl Fn(&Trace) -> bool) -> bool {
+        refs.iter()
+            .any(|n| n.checked_sub(1).and_then(|i| self.traces.get(i)).is_some_and(|t| rule(t)))
+            || used.iter().any(|name| given_by_row(&self.traces, name).is_some_and(&rule))
+    }
+
     /// Bygger svaret på en verdi som selv er tilnærmet, fra en rad over eller fra figuren?
     fn built_on_inexact(&self, refs: &[usize], used: &[String]) -> bool {
         let c = self.c;
-        refs.iter()
-            .any(|n| n.checked_sub(1).and_then(|i| self.traces.get(i)).is_some_and(|t| t.inexact))
-            || used.iter().any(|name| given_by_row(&self.traces, name).is_some_and(|t| t.inexact))
+        self.uses(refs, used, |t| t.inexact)
             || used.iter().filter(|name| !self.exact_points.contains(*name)).any(|name| {
                 c.find(name).is_some_and(|id| super::measure::found_numerically(c, id))
                     // Et figurnavn med tilnærmet lengde eller likning (#176). En linje en rad har

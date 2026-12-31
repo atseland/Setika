@@ -17,12 +17,12 @@ egenverdien så liten at flyttallene ikke kan skille den fra null, blir det inge
 
 Nær en berøring, en asymptote eller to parallelle linjer kan ikke flyttallene avgjøre om kurvene
 møtes, eller hvor. Da avgjør likningene slik de er skrevet, regnet i eksakte brøker
-(`setika_cas::exact_crossings`): `y = 1.0000000000000001` møter ikke `x^2 + 4y^2 = 4`. Det gjelder
-linjer, sirkler og en linje mot et kjeglesnitt, også `Linje(A, B)` gjennom punkter med skrevne
-koordinater. For to andre kjeglesnitt regnes punktene i flyttall, men et punkt der de ser ut til å
-berøre hverandre, tas bort når likningene viser at de går klar (`setika_cas::conic_meetings`). Det
-krever at minst ett er en ellipse eller sirkel, og at koeffisientene er rasjonale. To møtepunkter så
-tett at flyttallene ser ett, vises fortsatt som ett. Figurer uten kjent likning har bare flyttallene.
+(`setika_cas::exact_crossings`): `y = 1.0000000000000001` møter ikke `x^2 + 4y^2 = 4`, og to
+møtepunkter får hver sitt punkt samme hvor tett de ligger. Det gjelder linjer, sirkler og to
+kjeglesnitt av alle slag, også `Linje(A, B)`, `Sirkel(A, r)` og `Parabel(F, y = 1)` med navngitte
+punkter. Med røtter, π eller logaritmer i koeffisientene regnes det med 1000 biter. Kan heller ikke
+det skille en berøring fra to tette punkter, kommer punktet fra flyttallene, og raden sier at det er
+funnet numerisk (`cas.searchedPoints`). Figurer uten kjent likning har bare flyttallene.
 
 Likningen kan få et navn med kolon, `k: x^2/16 + y^2/4 = 1`, og navnet brukes i kommandoer:
 `Skjæring(k, y = x/2 + 1)`. Argumenter kan skrives rett inn i alle kommandoer i planet:

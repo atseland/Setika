@@ -45,13 +45,15 @@ pub(crate) struct Alone {
     pub note: Option<Message>,
 }
 
-/// Regn ut `question` med `definitions`; `inexact` sier om navnet står for et tilnærmet tall.
+/// Regn ut `question` med `definitions`; `inexact` sier om navnet står for et tilnærmet tall, og
+/// `digits_only` om det står for et tall som bare finnes som sifre (en fordeling).
 pub(crate) fn alone(
     question: &Question,
     c: &Construction,
     cas: &SymbolicCas,
     definitions: &Definitions,
     inexact: &dyn Fn(&str) -> bool,
+    digits_only: &dyn Fn(&str) -> bool,
 ) -> Result<Alone, Message> {
     let Question { text, written, asked, angle } = *question;
     let locals = Locals::start(&[], c);
@@ -65,7 +67,8 @@ pub(crate) fn alone(
     });
     let outcome = miscounted(outcome, written, definitions, || false);
     let built_on_inexact = outcome.used.iter().any(|name| inexact(name));
-    let mut outcome = if built_on_inexact { outcome.on_inexact() } else { outcome };
+    let on_digits = outcome.used.iter().any(|name| digits_only(name));
+    let mut outcome = if built_on_inexact || on_digits { outcome.on_inexact() } else { outcome };
     if let Some(error) = outcome.error {
         return Err(error.into());
     }
