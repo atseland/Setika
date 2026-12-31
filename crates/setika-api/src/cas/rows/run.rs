@@ -652,7 +652,9 @@ fn run_rounded(
         true => predicate_truth(&result),
         false => decided(mode, compared_question(&expr, definitions), compared),
     };
-    let named = named_value(&expr).filter(|value| engine::is_statement(value));
+    // `u := t` er det samme utsagnet som `t`, og arver sannheten det alt har (#275).
+    let named = named_value(&expr)
+        .filter(|value| engine::is_statement(value) || matches!(value, Expr::Symbol(_)));
     let checked = (decided.is_some() && !predicate || named.is_some()).then(|| {
         let answer = asked_statement(compared).clone();
         let own = if numeric_of.is_some() { Basis::Exact } else { basis };
@@ -733,7 +735,8 @@ impl Statement<'_> {
     /// Utsagnet avgjort, delutsagn for delutsagn. `whole` er hele utsagnet regnet ut.
     fn checked(&self, whole: Computed) -> Option<Checked> {
         // Et navn alene står for det det er definert som, og kan alt være avgjort i raden sin.
-        let name = matches!(self.expr, Expr::Symbol(_)).then(|| self.expr.clone());
+        let question = asked_statement(self.expr);
+        let name = matches!(question, Expr::Symbol(_)).then(|| question.clone());
         let written = name.or_else(|| {
             REFERENCES.with_borrow(|r| {
                 let (written, values) = r.as_ref()?;
@@ -741,7 +744,6 @@ impl Statement<'_> {
             })
         });
         let written = written.as_ref().map(asked_statement);
-        let question = asked_statement(self.expr);
         let logic = matches!(question, Expr::Unary { .. } | Expr::Binary { .. });
         let parts = logic.then(|| Checked::new(question, written, &|e| self.computed(e))).flatten();
         let truth = setika_cas::decide(&whole.answer)?;
