@@ -60,6 +60,7 @@ mod explicit_sliders;
 mod extreme_points;
 mod failed_row_names;
 mod figure_exact;
+mod figure_messages;
 mod figure_name_values;
 mod file_compat;
 mod files;

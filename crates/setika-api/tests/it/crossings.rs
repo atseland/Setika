@@ -304,6 +304,25 @@ fn a_named_tangent_follows_the_point() {
     assert_eq!(slopes(&s), [line("t", 0.3536), line("l", -0.3536)]);
 }
 
+/// #251: stigningen til tangenten og punktet der den berører kurven, er eksakte.
+#[test]
+fn a_named_tangent_is_exact_in_the_rows_below() {
+    for (curve, slope, touch) in [
+        ("c := Sirkel((0, 0), 1)", "sqrt(2)/4", "A = (1/3, -2*sqrt(2)/3)"),
+        ("c: x^2 + y^2 = 1", "sqrt(2)/4", "A = (1/3, -2*sqrt(2)/3)"),
+        ("c: x^2/4 + y^2 = 1", "sqrt(5)/5", "A = (4/3, -sqrt(5)/3)"),
+    ] {
+        let mut s = rows(&["P := (3, 0)", curve, "t := Tangent(P, c)"]);
+        assert_eq!(shown(&put(&mut s, "Stigning(t)")), slope, "{curve}");
+        let point = put(&mut s, "Skjæring(t, c)");
+        assert_eq!(point.result[0].value.text, touch, "{curve}");
+    }
+    // Uten navn har begge linjene den eksakte likningen.
+    let s = rows(&["P := (3, 0)", "c := Sirkel((0, 0), 1)", "Tangent(P, c)"]);
+    let text = shown(&s.cas_rows()[2]);
+    assert!(text.starts_with("y = sqrt(2)*x/4 - 3*sqrt(2)/4 ∨ y = 3*sqrt(2)/4 - sqrt(2)*x/4"));
+}
+
 /// Tangentene til en graf har stigende røringspunkt, og `t` er den første.
 #[test]
 fn a_named_tangent_to_a_graph() {

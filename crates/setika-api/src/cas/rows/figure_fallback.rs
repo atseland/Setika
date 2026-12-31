@@ -14,7 +14,7 @@ use super::figure_notes::{
 };
 use super::parameter_line::ParameterLine;
 use super::present::Work;
-use super::reading::known_name;
+use super::reading::{known_name, slider_places};
 use super::row::Row;
 use super::row_points::{filled_in, numbered_point, root_point};
 use super::run::{Outcome, run};
@@ -142,6 +142,7 @@ impl Walk<'_> {
         } else if unbuilt
             && outcome.error.is_none()
             && !written_as_parameter_line(parameter, &outcome)
+            && !self.waits_for_number(full)
             && let Some(message) = self.names(definitions, |n| n.missing(full))
         {
             Outcome::failed(message)
@@ -153,6 +154,12 @@ impl Walk<'_> {
             work.points = PointAnswer::read(full, outcome.result.as_ref(), c.degrees());
             root_point(saved, full, outcome, c, cas, definitions)
         }
+    }
+
+    /// Mangler kallet bare et tall som kan bli en glider (`Kurve(t, t^2, t, 0, s)`, D364)?
+    fn waits_for_number(&self, full: &Expr) -> bool {
+        let value = full.assigned_value().unwrap_or(full);
+        !slider_places(value, &|n| known_name(n, self.c, &self.locals), self.c).is_empty()
     }
 
     /// Linjene for punktene som finnes fra før, med desimaltallene knappen bytter til, som i raden

@@ -348,9 +348,9 @@ fn a_figure_without_a_value_says_it_is_undefined() {
     assert!(s.cas_rows().iter().all(|r| r.error.is_none()));
 }
 
-/// E151: to kuler har ingen skjæringskommando i rommet. Raden sto uten svar og uten melding.
+/// E151: Setika lager ikke sirkelen to kuler har felles. Raden sto uten svar og uten melding.
 #[test]
-fn two_spheres_say_the_command_does_not_fit() {
+fn two_spheres_have_a_message() {
     use crate::common::session_on;
     use setika_api::SurfaceKind;
     let mut s = session_on(SurfaceKind::Space);
@@ -359,7 +359,7 @@ fn two_spheres_say_the_command_does_not_fit() {
     let _ = s.cas_eval(3, "Skjæring(k, j)", CasMode::Exact);
     let r = &s.cas_rows()[2];
     let error = r.error.as_ref().map(|e| e.code.as_str());
-    assert_eq!(error, Some("geo.invalidDefinition"), "{:?}", r.error);
+    assert_eq!(error, Some("space.twoSpheres"), "{:?}", r.error);
 }
 
 /// E141: en innebygd funksjon uten argument er ikke en graf. Radiusen i `Sirkel(M, r)` kan bli en
