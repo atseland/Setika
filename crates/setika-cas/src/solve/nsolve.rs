@@ -104,7 +104,7 @@ pub(crate) fn numeric_roots(
         }
         Some(_) => return invalid(msg!("cas.invalidInterval")),
         None => {
-            let (mut found, endless) = global_roots(&f, &conditions, var);
+            let (mut found, endless, _) = global_roots(&f, &conditions, var);
             add_edge_roots(&mut found, &f, &conditions, var, (f64::NEG_INFINITY, f64::INFINITY));
             found.retain(|x| !in_hole(&conditions, var, *x) && allowed(*x));
             let difference = convert::difference(expr)?;

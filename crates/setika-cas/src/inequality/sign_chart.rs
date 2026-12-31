@@ -39,15 +39,7 @@ fn collect(
                 return unsupported(msg!("cas.manyIntervals"));
             }
             // Finner søket ingenting, vet vi ikke om det finnes fortegnsskifter.
-            let (Some(first), Some(last)) = (found.first(), found.last()) else {
-                return Err(CasError::CannotSolve);
-            };
-            if numeric::has_trig(f, var) && first.abs().max(last.abs()) > 40.0 {
-                return Err(CasError::CannotSolve);
-            }
-            if numeric::changes_far_out(&at, *first, -1.0)
-                || numeric::changes_far_out(&at, *last, 1.0)
-            {
+            if found.is_empty() || solve::roots_beyond(f, var, &at, &found, special) {
                 return Err(CasError::CannotSolve);
             }
             // Grensene kommer fra søket og er ikke bevist fullstendige (E20a).

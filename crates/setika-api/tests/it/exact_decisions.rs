@@ -1464,3 +1464,16 @@ fn a_fetched_simplification_is_the_answer_shown() {
         ("f(x) := (x + 1)/(x^2 - 1) ;; f(-1)", "cas.undefinedAt"),
     ]);
 }
+
+/// En pol mellom den ytterste roten og det søket så, er ikke tegn til flere røtter (#282).
+#[test]
+fn a_pole_outside_the_roots_does_not_stop_the_search() {
+    check(&[
+        ("Nullpunkt(3/x - 3e^(-x) - x)", "x ≈ 1.401713388"),
+        (
+            "f(x) := 1/(x - 2) - 1/(x + 3) + e^(-x) ;; Nullpunkt(f)",
+            "A ≈ (-2.946936563, 0) | B ≈ (0.1525745461, 0)",
+        ),
+        ("Løs(3/x - x^2 - 2e^(-x) > 0)", "≈ 0 < x < 1.318969746"),
+    ]);
+}

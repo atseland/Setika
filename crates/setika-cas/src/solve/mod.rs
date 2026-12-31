@@ -48,7 +48,7 @@ pub(crate) use assuming::{as_equations, chosen_unknowns, is_inequality, unknown}
 use candidates::*;
 pub(crate) use candidates::{
     Test, add_edge_roots, add_factor_roots, boundaries, equation, equation_between,
-    has_unreal_constant, in_hole, is_unreal, satisfies,
+    has_unreal_constant, in_hole, is_unreal, roots_beyond, satisfies,
 };
 pub(crate) use cases::condition_cases;
 use cases::{Level, cases};
