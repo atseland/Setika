@@ -530,7 +530,9 @@ typescript-eslint ikke støtter; Biome formaterer bare
     `cas/rows/field.rs` som en ny rad nederst, så tall fra radene (`a := 2`) kan stå der (D400).
     Definisjon i Egenskaper leses som raden objektet har, med radene over den, og raden beholder navnene. Raden
     verktøyet lager, skriver navnet (`Sirkel(A, a)`); Sannsynlighet beholder teksten i feltet. Et tall
-    bare CAS-en kan regne ut, og et antall hjørner fra figuren (#185), står i raden som tallet.
+    bare CAS-en kan regne ut, og et antall hjørner fra figuren (#185), står i raden som tallet. Trenger en figur
+    et slikt tall (`Sirkel(P, s)` med `s := Integral(…)`), gir `cas/rows/figure_numbers.rs` det, likt i rader,
+    felt og verktøy (#255).
     Regnearket bruker det ikke.
 
 Dette finnes ett sted og skal ikke kopieres:
