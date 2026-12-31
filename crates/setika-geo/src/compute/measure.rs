@@ -64,12 +64,25 @@ pub fn slope(v: &GeoValue) -> Option<f64> {
     (d.x.abs() > geom::EPS * 1e-3).then(|| d.y / d.x)
 }
 
+/// Figurene avstanden fra et punkt kan måles til. For en mangekant og en bue er den til det som er
+/// tegnet, som for en sirkel.
+fn drawn(k: K) -> bool {
+    k.is_straight() || matches!(k, K::Circle | K::Conic | K::Polygon | K::Arc | K::Sector)
+}
+
+/// Om avstanden mellom figurer av de to slagene finnes: et punkt og et punkt, eller et punkt og
+/// noe tegnet (E64 (6)).
+pub(crate) fn has_distance(a: K, b: K) -> bool {
+    let other = |k: K| k == K::Point || drawn(k);
+    (a == K::Point && other(b)) || (b == K::Point && other(a))
+}
+
 pub(super) fn distance_kind(state: &State, a: ObjectId, b: ObjectId) -> Result<K, GeoError> {
     let (ka, kb) = (state.get(a)?.kind, state.get(b)?.kind);
     if ka == K::Point {
-        need(state, b, |k| k == K::Point || k.is_straight())?;
+        need(state, b, |k| k == K::Point || drawn(k))?;
     } else {
-        need(state, a, K::is_straight)?;
+        need(state, a, drawn)?;
         need_point(state, b)?;
     }
     debug_assert!(ka == K::Point || kb == K::Point);

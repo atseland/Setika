@@ -230,3 +230,156 @@ fn three_planes_meet_in_a_point_or_a_line() {
     eval(&mut s, 1, "a := 1");
     assert_eq!(eval(&mut s, 3, "P"), "(1, 2, 0)");
 }
+
+/// En dreid, speilet, forskjøvet eller skalert figur er eksakt når figuren den er laget av er det,
+/// og `cos` og `sin` av vinkelen er det (#251).
+#[test]
+fn moved_figures_are_exact() {
+    let c = "c := Sirkel((1, 2), 3)";
+    let l = "l := Linje((0, 1), (1, 3))";
+    plane(&[
+        ("Roter([3, 4], (0, 0), 90°)", "→ u = [-4, 3]"),
+        ("Roter([3, 4], (1, 1), 45°)", "→ u = [-sqrt(2)/2, 7*sqrt(2)/2]"),
+        ("Speil([3, 4], x = 0)", "→ u = [-3, 4]"),
+        ("Skaler([3, 4], (0, 0), 1/3)", "→ u = [1, 4/3]"),
+        ("Skaler([3, 4], (0, 0), 0)", "→ u = [0, 0]"),
+        (&format!("{c} ;; d := Roter(c, (0, 0), 90°)"), "→ (x + 2)^2 + (y - 1)^2 = 9"),
+        (&format!("{c} ;; d := Roter(c, (0, 0), 90°) ;; Sentrum(d)"), "→ A = (-2, 1)"),
+        (&format!("{c} ;; d := Roter(c, (0, 0), 90°) ;; Areal(d)"), "= 9*π"),
+        (&format!("{c} ;; d := Skaler(c, (0, 0), 1/3)"), "→ (x - 1/3)^2 + (y - 2/3)^2 = 1"),
+        (&format!("{c} ;; d := Speil(c, y = x)"), "→ (x - 2)^2 + (y - 1)^2 = 9"),
+        (&format!("{c} ;; d := Forskyv(c, [1/2, 0])"), "→ (x - 3/2)^2 + (y - 2)^2 = 9"),
+        (&format!("{l} ;; m := Roter(l, (0, 0), 90°)"), "→ y = -x/2 - 1/2"),
+        (&format!("{l} ;; m := Roter(l, (0, 0), 90°) ;; Stigning(m)"), "= -1/2"),
+        (
+            "s := Linjestykke((0, 0), (1, 2)) ;; t := Roter(s, (0, 0), 90°) ;; Lengde(t)",
+            "= sqrt(5)",
+        ),
+        (
+            "s := Linjestykke((0, 0), (1, 2)) ;; t := Skaler(s, (0, 0), 1/2) ;; Midtpunkt(t)",
+            "→ A = (1/4, 1/2)",
+        ),
+        (
+            "T := Mangekant((0, 0), (1, 0), (0, 1)) ;; U := Roter(T, (0, 0), 45°) ;; Areal(U)",
+            "= 1/2",
+        ),
+        // Desimaltall i figuren gir desimaltall i svaret (D45).
+        ("Roter([0.5, 1], (0, 0), 90°)", "→ u = [-1, 0.5]"),
+    ]);
+    // Et tall uten gradtegn er radianer i et nytt dokument.
+    let mut s = Session::new();
+    assert_eq!(eval(&mut s, 1, "u := Roter([3, 4], (0, 0), π/2)"), "[-4, 3]");
+    eval(&mut s, 2, "c := Sirkel((1, 2), 3)");
+    eval(&mut s, 3, "d := Roter(c, (0, 0), π/2)");
+    assert_eq!(eval(&mut s, 4, "Sentrum(d)"), "A = (-2, 1)");
+    // Med grader i dokumentet er et tall uten ° også grader, og det figuren bygger på, kan endres.
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.angle_unit = setika_doc::AngleUnit::Degrees;
+    s.set_settings(settings);
+    eval(&mut s, 1, "v := [2, 0]");
+    assert_eq!(eval(&mut s, 2, "w := Roter(v, (0, 0), 30)"), "[sqrt(3), 1]");
+    eval(&mut s, 1, "v := [0, 0]");
+    assert_eq!(eval(&mut s, 3, "w"), "[0, 0]");
+    assert!(s.undo() && s.undo());
+    assert_eq!(eval(&mut s, 3, "w"), "[sqrt(3), 1]");
+}
+
+#[test]
+fn measures_in_the_plane_are_exact() {
+    plane(&[
+        ("v := [1/2, 1/3] ;; Skalarprodukt(v, v)", "= 13/36"),
+        ("v := [1/2, 1/3] ;; Lengde(v)", "= sqrt(13)/6"),
+        ("Stigning(Linjestykke((0, 0), (3, 1)))", "= 1/3"),
+        ("s := Linjestykke((0, 0), (3, 1)) ;; Stigning(s)", "= 1/3"),
+        ("Stigning(Stråle((0, 0), (3, 2)))", "= 2/3"),
+        ("Stigning(Linjestykke((0, 0), (0.5, 1)))", "= 2"),
+        (
+            "f(x) := x^2 ;; P := PunktPå(f, 1) ;; Linjestykke(P, (3, 2))",
+            "→ a = sqrt(5) | → a ≈ 2.236067977",
+        ),
+        ("A := (1, 2) ;; v := [1, 3] ;; Sirkel(A + v, 2)", "→ c: (x - 2)^2 + (y - 5)^2 = 4"),
+    ]);
+}
+
+/// En bue er lengden sin og en sektor arealet, eksakt når vinkelen er en brøkdel av π. Radien er
+/// ikke 2, så lengden og arealet er ulike tall.
+#[test]
+fn arcs_and_sectors_are_exact() {
+    plane(&[
+        ("b := Sirkelbue((0, 0), (3, 0), (0, 1)) ;; Lengde(b)", "= 3*π/2"),
+        ("Sirkelbue((0, 0), (3, 0), (0, 1))", "→ c = 3*π/2 | → c ≈ 4.71238898"),
+        ("Sektor((0, 0), (3, 0), (0, 1))", "→ sektor1 = 9*π/4 | → sektor1 ≈ 7.068583471"),
+        ("S := Sektor((0, 0), (3, 0), (0, 1)) ;; Areal(S)", "= 9*π/4"),
+        ("S := Sektor((0, 0), (3, 0), (0, 1)) ;; Omkrets(S)", "= 6 + 3*π/2"),
+        // Tre kvarte omdreininger.
+        ("Sirkelbue((0, 0), (1, 0), (0, -1))", "→ c = 3*π/2 | → c ≈ 4.71238898"),
+        ("Sirkelbue((0, 0), (1, 0), (1, 3))", "→ c ≈ 1.249045772"),
+        // Midtpunktet av en bue ligger på buen; sentrum er sentrum.
+        ("Midtpunkt(Halvsirkel((0, 0), (2, 0)))", "→ A = (1, 1)"),
+        ("b := Sirkelbue((0, 0), (1, 0), (0, 1)) ;; Midtpunkt(b)", "→ A = (sqrt(2)/2, sqrt(2)/2)"),
+        ("b := Halvsirkel((0, 0), (2, 0)) ;; Sentrum(b)", "→ A = (1, 0)"),
+    ]);
+}
+
+/// Avstanden til en mangekant, en bue og en sektor er den til figuren slik den er tegnet, som for en
+/// sirkel, i begge rekkefølger.
+#[test]
+fn distances_to_drawn_figures_are_exact() {
+    let t = "T := Mangekant((0, 0), (1, 0), (0, 1))";
+    let b = "b := Halvsirkel((0, 0), (2, 0))";
+    plane(&[
+        (&format!("{t} ;; Avstand((3, 0), T)"), "= 2"),
+        (&format!("{t} ;; Avstand(T, (3, 3))"), "= 5*sqrt(2)/2"),
+        (&format!("{t} ;; Avstand((1/4, 1/4), T)"), "= 1/4"),
+        (&format!("{t} ;; Avstand((0, 0), T)"), "= 0"),
+        (&format!("{b} ;; Avstand((0, 3), b)"), "= sqrt(10) - 1"),
+        // Buen har bare den øvre halvdelen: det nærmeste punktet er en ende.
+        (&format!("{b} ;; Avstand((1, -1), b)"), "= sqrt(2)"),
+        ("Avstand((0, 0), Linjestykke((1, 0), (2, 0)))", "= 1"),
+    ]);
+    let mut s = Session::new();
+    eval(&mut s, 1, t);
+    assert_eq!(eval(&mut s, 2, "d := Avstand((3, 0), T)"), "d = 2");
+    eval(&mut s, 1, "T := Mangekant((0, 0), (2, 0), (0, 1))");
+    assert_eq!(eval(&mut s, 3, "d"), "1");
+}
+
+/// Kjeglesnittet gjennom fem punkter regnes eksakt, uten rester som `-5.55·10^-17` (#251).
+#[test]
+fn a_conic_through_five_points_has_no_residue() {
+    let circle = "w := Kjeglesnitt((1, 0), (0, 1), (-1, 0), (0, -1), (3/5, 4/5))";
+    let ellipse = "w := Kjeglesnitt((2, 0), (-2, 0), (0, 1), (0, -1), (6/5, 4/5))";
+    plane(&[
+        (&format!("{circle} ;; Sentrum(w)"), "→ A = (0, 0)"),
+        (&format!("{ellipse} ;; Sentrum(w)"), "→ A = (0, 0)"),
+        (&format!("{ellipse} ;; Brennpunkt(w)"), "→ A = (-sqrt(3), 0) | → B = (sqrt(3), 0)"),
+        (&format!("{ellipse} ;; Akse(w)"), "→ l: y = 0 | → m: x = 0"),
+    ]);
+}
+
+/// Punkter og vektorer med ulikt antall koordinater kan ikke være like.
+#[test]
+fn an_equation_of_unequal_sizes_is_an_error() {
+    space(&[
+        ("(1, 2, 3) = (1, 2)", "!cas.vectorDimension"),
+        ("[1, 2] = [1, 2, 3]", "!cas.vectorDimension"),
+        ("(1, 2, 3) = (1, 2, 3)", "→ (1, 2, 3) = (1, 2, 3)"),
+    ]);
+}
+
+/// Planet har ikke noe søk etter punktene der en parameterkurve møter en linje: feilen sier hva
+/// eleven kan gjøre.
+#[test]
+fn a_curve_in_the_plane_is_not_intersected() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "r(t) := (t, t^2)");
+    assert_eq!(eval(&mut s, 2, "Skjæring(r, y = 3)"), "!geo.curveIntersection");
+    assert_eq!(eval(&mut s, 3, "Løs(y(r(t)) = 4)"), "t = -2 ∨ t = 2");
+    let mut s = space_session();
+    assert_eq!(
+        eval(&mut s, 1, "Q := Skjæring(Kurve((t, t^2, t), t, 0, 3), z = 1)"),
+        "Q = (1, 1, 1)"
+    );
+    assert_eq!(eval(&mut s, 2, "x(Q)"), "1");
+}

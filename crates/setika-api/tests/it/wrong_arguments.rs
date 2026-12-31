@@ -80,7 +80,7 @@ fn an_argument_of_the_wrong_kind_gives_the_usage() {
         (&["Radius(c)"], "ERR unknownName"),
         (&["Lengde(u)"], "ERR unknownName"),
         // Gyldige former regner som før.
-        (&["u = Vektor((1, 2))", "Lengde(u)"], "2.236067978"),
+        (&["u = Vektor((1, 2))", "Lengde(u)"], "sqrt(5)"),
         (&["Lengde([3, 4])"], "5"),
         (&["c = Sirkel((0, 0), 2)", "Radius(c)"], "2"),
         (&["A = (1, 2)", "x(A)"], "1"),

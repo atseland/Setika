@@ -2,6 +2,7 @@
 //! og eksakt form for punkter og mangekanter. Eier ikke utregningen av raden (`run`).
 
 use super::circle::Circle;
+use super::exact_plane;
 use super::origin::from_decimals;
 use super::references::rewrite;
 use crate::CasMode;
@@ -529,6 +530,9 @@ pub(crate) fn plane_point(c: &Construction, e: &Expr) -> Option<Expr> {
             point @ Expr::Tuple(_) => Some(point),
             _ => None,
         },
+        // `A + v`: punktet er regnet ut fra de eksakte navnene.
+        Expr::Binary { .. } | Expr::Unary { .. } => exact_plane::computed(c, e)
+            .filter(|p| matches!(p, Expr::Tuple(items) if items.len() == 2)),
         _ => None,
     }
 }
@@ -609,6 +613,16 @@ fn bisector_form(a: &Expr, b: &Expr) -> Option<Expr> {
     Some(Expr::call(commands::norwegian(Op::Space(SpaceOp::Line)), vec![Expr::Tuple(m), other]))
 }
 
+/// `PunktPå(f, a)` på grafen til funksjonen `graph`: `(a, f(a))`. En annen kurve har ingen
+/// koordinat med tallet, og punktet står med tallene i figuren. Tallet er lagret som flyttall; er
+/// det ikke helt, er det et desimaltall (D45).
+fn point_on_graph(c: &Construction, graph: ObjectId, x: f64) -> Option<Expr> {
+    let graph = c.get(graph).filter(|o| o.kind == ObjectKind::Function)?;
+    let x = super::figure_answer::written(x)?;
+    let y = Expr::call(graph.name.clone(), vec![x.clone()]);
+    Some(Expr::Tuple(vec![x, super::exact_input::exact_input(c, &y)?]))
+}
+
 /// Sentrum i sirkelen eller midtpunktet på linjestykket `id`, som uttrykk.
 fn center_form(c: &Construction, id: ObjectId) -> Option<Expr> {
     let object = c.get(id)?;
@@ -618,22 +632,13 @@ fn center_form(c: &Construction, id: ObjectId) -> Option<Expr> {
     }
     match &object.definition {
         Built::Segment { a, b } => midpoint_form(&named(a)?, &named(b)?),
-        Built::Inline(def) => {
-            let Some(Expr::List(args)) = object.definition.expr() else { return None };
-            match def.tool() {
-                "Segment" => {
-                    midpoint_form(&plane_point(c, args.first()?)?, &plane_point(c, args.get(1)?)?)
-                }
-                _ => None,
-            }
-        }
         // En sirkel eller et kjeglesnitt skrevet som likning: motoren finner sentrum.
         Built::Expression(equation @ Expr::Equation { .. }) => {
             let center = commands::of(commands::Owner::Construction)
                 .find(|r| matches!(r.op, Op::Construction { tag: "Center", .. }))?;
             setika_cas::space_measure(center.name(), std::slice::from_ref(equation)).ok().flatten()
         }
-        _ => None,
+        _ => exact_plane::center(exact_plane::shape_of(c, object)?),
     }
 }
 
@@ -645,6 +650,15 @@ fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> 
         Some(Expr::call(commands::norwegian(Op::Space(SpaceOp::Line)), vec![a.clone(), b.clone()]))
     };
     match &object.definition {
+        // En linje eller en mangekant som er speilet, rotert, forskjøvet eller forstørret.
+        definition
+            if exact_plane::moves(definition)
+                && matches!(object.kind, ObjectKind::Line | ObjectKind::Polygon) =>
+        {
+            exact_plane::value_form(exact_plane::shape_of(c, object)?)
+        }
+        // `PunktPå(f, 1)`: punktet på grafen med den `x`-verdien.
+        Built::PointOnObject { object: graph, param } => point_on_graph(c, *graph, *param),
         Built::Midpoint { a, b } => midpoint_form(&exact_form(c, *a)?, &exact_form(c, *b)?),
         Built::Center { object } => center_form(c, *object),
         Built::LineThrough { a, b } => line(&exact_form(c, *a)?, &exact_form(c, *b)?),
@@ -883,7 +897,8 @@ pub(super) fn in_written_form(form: &Expr, exact: Expr) -> Option<Expr> {
 /// Det eksakte punktet eller tallet `exact` skrevet med desimaler, når ingen siffer er avrundet
 /// bort. `None` for en linje, og når desimalene er avrundet.
 pub(crate) fn decimal_form(exact: Expr) -> Option<Expr> {
-    if matches!(exact, Expr::Equation { .. } | Expr::Call { .. }) {
+    let call = matches!(exact, Expr::Call { .. }) && exact.vector_items().is_none();
+    if call || matches!(exact, Expr::Equation { .. }) {
         return None;
     }
     let decimal = setika_cas::decimalize(&exact, engine::DIGITS).ok()?;
@@ -913,6 +928,7 @@ pub(crate) fn plane_exact_value(
             | ObjectKind::Point3
             | ObjectKind::Vector3
             | ObjectKind::Circle3
+            | ObjectKind::Vector
             | ObjectKind::Line
     ) {
         return None;
@@ -1046,6 +1062,13 @@ pub(super) fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Opti
             super::circle::of_call(c, name, args).map(parts)
         }
         Expr::Equation { .. } => of_equation(arg),
+        // `Skaler(c, (0, 0), 2)` skrevet i kallet.
+        Expr::Call { .. } if c.dimension() == setika_geo::Dimension::Plane => {
+            match exact_plane::shape(c, arg)? {
+                exact_plane::Shape::Circle(circle) => Some(parts(circle)),
+                _ => None,
+            }
+        }
         Expr::Symbol(name) => {
             let object = c.get(c.find(name)?)?;
             if !matches!(object.kind, ObjectKind::Circle | ObjectKind::Conic) {
@@ -1053,6 +1076,10 @@ pub(super) fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Opti
             }
             match &object.definition {
                 Built::Expression(equation @ Expr::Equation { .. }) => of_equation(equation),
+                // En sirkel gjennom fem punkter.
+                _ if object.kind == ObjectKind::Conic => {
+                    of_equation(&Expr::equation(c.exact_conic_equation(object.id)?, Expr::int(0)))
+                }
                 _ => super::circle::of_object(c, object).map(parts),
             }
         }
@@ -1271,7 +1298,9 @@ fn measure_form(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
             let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
             return Some(Expr::call(distance, vec![a, b]));
         }
-        return super::figure_exact::exact_number(c, segment, &engine::SymbolicCas::default());
+    }
+    if let Some(exact) = plane_measure(name, args, c) {
+        return Some(exact);
     }
     if is(MeasureOp::Angle)
         && let [a, b] = args
@@ -1319,6 +1348,64 @@ fn measure_form(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
         [polygon] => polygon_measure(name, polygon),
         _ => None,
     }
+}
+
+/// Målet av figurer i planet, fra de eksakte delene deres ([`exact_plane`]): lengder, stigningstall,
+/// skalarprodukt, areal, omkrets og avstanden fra et punkt. Figurene kan ha navn, stå i kallet eller
+/// være laget av en annen kommando.
+fn plane_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
+    use exact_plane::Shape as S;
+    use exact_plane::tuple;
+    if c.dimension() == setika_geo::Dimension::Space {
+        return None;
+    }
+    let is = |op: MeasureOp| commands::named(name).any(|row| row.op == Op::Measure(op));
+    let measures = [
+        MeasureOp::Length,
+        MeasureOp::Slope,
+        MeasureOp::Dot,
+        MeasureOp::Area,
+        MeasureOp::Perimeter,
+        MeasureOp::Distance,
+    ];
+    // Figuren finner formen, men sier også hva som har et slikt mål.
+    let op = measures.into_iter().find(|op| is(*op))?;
+    let figure = c.eval(&Expr::call(name, args.to_vec())).ok()?;
+    let shapes = args.iter().map(|a| exact_plane::shape(c, a)).collect::<Option<Vec<_>>>()?;
+    let distance = |p, q| {
+        let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
+        Expr::call(distance, vec![tuple(p), tuple(q)])
+    };
+    let measure = match (op, shapes.as_slice()) {
+        (MeasureOp::Length, [S::Segment(p, q)]) => Some(distance(p.clone(), q.clone())),
+        (MeasureOp::Length, [S::Vector(v)]) => {
+            Some(distance((Expr::int(0), Expr::int(0)), v.clone()))
+        }
+        (MeasureOp::Length, [S::Arc(arc)]) => arc.length(),
+        (MeasureOp::Perimeter, [S::Arc(arc)]) => arc.perimeter(),
+        (MeasureOp::Area, [S::Arc(arc)]) => arc.area(),
+        (MeasureOp::Slope, [S::Vector(v)]) => {
+            let line = S::Line((Expr::int(0), Expr::int(0)), v.clone());
+            setika_cas::space_measure(name, &[exact_plane::value_form(line)?]).ok().flatten()
+        }
+        (MeasureOp::Slope, [S::Line(p, q) | S::Segment(p, q) | S::Ray(p, q)]) => {
+            let line = S::Line(p.clone(), q.clone());
+            setika_cas::space_measure(name, &[exact_plane::value_form(line)?]).ok().flatten()
+        }
+        (MeasureOp::Dot, [u @ S::Vector(_), v @ S::Vector(_)]) => {
+            let form = |v: &S| exact_plane::value_form(v.clone());
+            Some(Expr::call(name, vec![form(u)?, form(v)?]))
+        }
+        (MeasureOp::Area | MeasureOp::Perimeter, [polygon @ S::Polygon(_)]) => {
+            polygon_measure(name, &exact_plane::value_form(polygon.clone())?)
+        }
+        (MeasureOp::Distance, [S::Point(p), other] | [other, S::Point(p)]) => {
+            exact_plane::distance(c, p, other, figure)
+        }
+        _ => None,
+    }?;
+    // Figuren måler det samme med flyttall; er tallene ulike, er formen ikke målet.
+    super::figure_exact::close(c, &measure, figure).then_some(measure)
 }
 
 /// Målet av figurer i rommet skrevet ut med tall: avstander og vinkler motoren kjenner, avstanden
@@ -1410,7 +1497,7 @@ fn round_measure(name: &str, arg: &Expr, c: &Construction) -> Option<Expr> {
     let round = id
         .and_then(|id| c.get(id))
         .is_some_and(|o| matches!(o.kind, ObjectKind::Circle | ObjectKind::Conic));
-    if !(round || written_circle(arg)) {
+    if !(round || matches!(arg, Expr::Call { .. })) {
         return None;
     }
     let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));

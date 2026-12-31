@@ -72,6 +72,7 @@ fn shape_variant(s: &S) -> &'static str {
     match s {
         S::Centroid { .. } => "Centroid",
         S::CentroidPolygon { .. } => "CentroidPolygon",
+        S::ArcMiddle { .. } => "ArcMiddle",
         S::Median { .. } => "Median",
         S::Circumcenter { .. } => "Circumcenter",
         S::Incenter { .. } => "Incenter",

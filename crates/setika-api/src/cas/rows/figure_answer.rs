@@ -511,7 +511,7 @@ pub(super) fn figure_outcome(
         }
     } else if let Some(o) = object.filter(|o| {
         matches!(
-            o.kind,
+            o.shown_kind(),
             ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Vector | ObjectKind::Vector3
         ) && o.value.is_defined()
     }) && let Some(value) = crate::object::decimal_value(o)

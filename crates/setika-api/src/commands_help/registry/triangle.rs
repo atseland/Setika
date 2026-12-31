@@ -107,7 +107,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Sirkelbogen frå det første punktet gjennom det andre til det tredje.",
             "The circular arc from the first point through the second to the third.",
         ],
-        &[with(ABC, "BueGjennom(A, B, C)").gives("→ c ≈ 10.537")],
+        &[with(ABC, "BueGjennom(A, B, C)").gives("→ c = 3*sqrt(5)*π/2\n→ c ≈ 10.537")],
     ),
     command(
         Category::Geometry,
@@ -118,7 +118,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Sektoren med bogen frå det første punktet gjennom det andre til det tredje.",
             "The sector whose arc runs from the first point through the second to the third.",
         ],
-        &[with(ABC, "SektorGjennom(A, B, C)").gives("→ sektor1 ≈ 11.781")],
+        &[with(ABC, "SektorGjennom(A, B, C)").gives("→ sektor1 = 15*π/4\n→ sektor1 ≈ 11.781")],
     ),
     command(
         Category::Geometry,

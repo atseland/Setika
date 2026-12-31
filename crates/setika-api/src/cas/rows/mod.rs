@@ -12,6 +12,7 @@ mod corners;
 mod curve_points;
 mod domain;
 mod exact_input;
+mod exact_plane;
 mod exact_space;
 mod field;
 mod figure_answer;
@@ -94,6 +95,6 @@ pub(crate) use surface::fits_surface;
 #[cfg(test)]
 pub(crate) use sync::REDEFINED;
 pub(crate) use sync::{
-    drawable, drawn_kinds, drop_undrawn, set_shown, show_on_enter, sync, sync_references,
-    sync_removed, sync_rewritten, sync_waiting, waiting, withdraw,
+    drawable, drawn_kinds, drop_undrawn, set_shown, show_on_enter, sync,
+    sync_references, sync_removed, sync_rewritten, sync_waiting, waiting, withdraw,
 };

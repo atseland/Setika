@@ -111,7 +111,8 @@ pub(crate) fn ranged_length(tag: &str) -> Option<usize> {
 }
 
 /// Variantnavnene i [`crate::ShapeDef`].
-const SHAPE_TAGS: [&str; 13] = [
+const SHAPE_TAGS: [&str; 14] = [
+    "ArcMiddle",
     "Centroid",
     "CentroidPolygon",
     "TriangleMedian",
@@ -1055,6 +1056,10 @@ fn explain(
         {
             return GeoError::InvalidDefinition(msg!("sequence.needsFunction", command = name));
         }
+        // Skjæringen med en vektorfunksjon i planet finnes bare for parameteren.
+        GeoError::WrongType { found: ObjectKind::Curve, .. } if intersects(name) => {
+            return GeoError::Symbolic(msg!("geo.curveIntersection"));
+        }
         GeoError::WrongType { name: object, found } => {
             if written.contains_key(object) || state.by_name(object).is_err() {
                 found.description()
@@ -1644,6 +1649,7 @@ mod tests {
             [
                 S::Centroid { points: three },
                 S::CentroidPolygon { polygon: a },
+                S::ArcMiddle { arc: a },
                 S::Median { points: three },
                 S::Circumcenter { points: three },
                 S::Incenter { points: three },
