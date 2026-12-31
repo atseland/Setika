@@ -99,11 +99,7 @@ impl Measurement for Hook {
         }
         match (self, kinds) {
             (Hook::X | Hook::Y | Hook::Z, [k]) => matches!(k, K::Point | K::Vector),
-            // Fra et punkt til et punkt, en rett linje, en sirkel eller et kjeglesnitt (E64 (6)).
-            (Hook::Distance, [a, b]) => {
-                let other = |k: &K| matches!(k, K::Point | K::Circle | K::Conic) || k.is_straight();
-                (*a == K::Point && other(b)) || (*b == K::Point && other(a))
-            }
+            (Hook::Distance, [a, b]) => measure::has_distance(*a, *b),
             (Hook::Angle, [a, b, c]) => [a, b, c].iter().all(|k| **k == K::Point),
             // Vinkelen mellom to linjer (L3-C-7), eller mellom en linje og noe annet med retning.
             // Et punkt står for posisjonsvektoren sin, og hører bare sammen med punkter og vektorer.

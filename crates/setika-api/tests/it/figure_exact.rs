@@ -144,9 +144,11 @@ fn a_measured_length_has_its_exact_form_first_and_approx_when_rounded() {
     assert!(half.len() == 2 && half[1].starts_with("→ c ≈ 7.02"), "{half:?}");
     // En hel lengde står med →, uten ≈-linje.
     assert_eq!(with(&["A = (0, 0)"], "Linjestykke(A, (3, 4))"), ["→ a = 5"]);
-    // En bue uten eksakt form står med ≈, ikke med → på det avrundede tallet.
-    let arc = with(&points, "Sirkelbue(A, B, C)");
-    assert!(arc.len() == 1 && arc[0].starts_with("→ c ≈ 3.51"), "{arc:?}");
+    assert_eq!(with(&points, "Sirkelbue(A, B, (-2, 4))"), ["→ c = sqrt(5)*π", "→ c ≈ 7.025"]);
+    // En bue uten eksakt form står med ≈, ikke med → på det avrundede tallet, og ikke med `atan`,
+    // som gir et annet tall i grader.
+    let arc = with(&points, "Sirkelbue(A, B, (3, 4))");
+    assert!(arc.len() == 1 && arc[0].starts_with("→ c ≈ 2.07"), "{arc:?}");
     assert_eq!(
         lines(&["A = (0, 0)", "B = (1, 1)", "s := Linjestykke(A, B)", "Lengde(s)"]),
         ["= sqrt(2)"]
@@ -299,7 +301,7 @@ fn a_written_decimal_is_an_exact_number() {
 }
 
 /// Aksepunktene til et kjeglesnitt skrevet som likning uten `xy`-ledd er eksakte, også for en
-/// parabel og med desimaltall. Et dreid kjeglesnitt har ingen eksakt form og gir ≈.
+/// parabel, med desimaltall og for et dreid kjeglesnitt med pene akser.
 #[test]
 fn the_vertices_of_a_conic_given_by_an_equation_are_exact() {
     let cases: [(&str, &[&str]); 4] = [
@@ -318,7 +320,15 @@ fn the_vertices_of_a_conic_given_by_an_equation_are_exact() {
         assert_eq!(with(&[conic], "Aksepunkt(d)"), want, "{conic}");
     }
     let turned = with(&["d: x^2 + x*y + y^2 = 3"], "Aksepunkt(d)");
-    assert!(turned.iter().all(|l| approx(l)), "{turned:?}");
+    assert_eq!(
+        turned,
+        [
+            "→ A = (-sqrt(3), sqrt(3))",
+            "→ B = (sqrt(3), -sqrt(3))",
+            "→ C = (-1, -1)",
+            "→ D = (1, 1)"
+        ]
+    );
 }
 
 /// Innsenter, hjørnene i en regulær mangekant, brennpunktet og toppunktet i en parabel, aksepunktene
@@ -792,7 +802,7 @@ fn a_figure_point_shown_as_decimals_by_choice_is_not_only_a_decimal() {
     // Punktet har begge former og bytter med knappen (D383), så det trengs ingen begrunnelse.
     let chosen = form_of(&["Tyngdepunkt((0, 0), (4, 0), (1, 3))"], true);
     assert_eq!(chosen, (false, None));
-    // Et skjult punkt har ingen punktlinje å bytte: da sier hintet at desimaltall er valgt.
+    // Et skjult punkt står med det samme svaret og bytter form på samme måte (#258).
     let mut s = Session::new();
     let mut settings = s.settings();
     settings.answer_form = setika_doc::AnswerForm::Decimal;
@@ -801,7 +811,7 @@ fn a_figure_point_shown_as_decimals_by_choice_is_not_only_a_decimal() {
     let id = s.construction().find("A").expect("punktet").0;
     s.update_objects(&[id], &ObjectPatch { visible: Some(false), ..Default::default() });
     let form = s.cas_rows()[0].form.clone().expect("svarformen");
-    assert_eq!(form.reason.map(|r| r.code).as_deref(), Some("cas.decimalByChoice"));
+    assert_eq!((form.approximate, form.reason.map(|r| r.code)), (false, None));
     // Roten er funnet numerisk og er nøyaktig -1, så punktet står med `→` (D374); begrunnelsen
     // sier fortsatt at den er funnet numerisk.
     let searched = ["f(x) := x + e^(x + 1)", "Skjæring(f, y = 0)"];

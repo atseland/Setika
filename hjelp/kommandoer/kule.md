@@ -4,7 +4,7 @@ kommando: Kule
 
 ## Svaret
 
-Lager kuleflaten i 3D-grafikk, og svarlinja viser likningen, for eksempel $kule1: x^2 + y^2 + (z - 1)^2 = 4$.
+Lager kuleflaten i 3D-grafikk, og svarlinja viser likningen, for eksempel $kule1: x^2 + y^2 + (z - 1)^2 = 4$. Radien kan være et linjestykke med navn.
 
 ## Begrensninger
 

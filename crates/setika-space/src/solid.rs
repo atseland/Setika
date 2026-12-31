@@ -7,7 +7,7 @@ use std::f64::consts::PI;
 use serde::{Deserialize, Serialize};
 
 use crate::geom::{area_vector, mean};
-use crate::{EPS, Point3, Polygon3, SpaceError, Vec3};
+use crate::{Point3, Polygon3, SpaceError, Vec3};
 
 /// Et lukket polyeder. Hver sideflate er en liste av hjørneindekser mot klokka sett utenfra.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -147,13 +147,14 @@ fn base_normal(base: &[Point3]) -> Result<Vec3, SpaceError> {
     Ok(polygon.plane()?.unit_normal())
 }
 
-/// Grunnflaten med omløp mot klokka sett fra siden `toward` peker mot.
+/// Grunnflaten med omløp mot klokka sett fra siden `toward` peker mot. Ligger toppen i planet til
+/// grunnflaten, er legemet flatt og har volumet 0.
 fn oriented_base(base: &[Point3], toward: Vec3) -> Result<Vec<Point3>, SpaceError> {
     let normal = base_normal(base)?;
-    let height = normal.dot(toward);
-    if !toward.is_finite() || height.abs() <= EPS * (1.0 + toward.length()) {
-        return Err(SpaceError::Degenerate(msg!("space.noHeight")));
+    if !toward.is_finite() {
+        return Err(SpaceError::Degenerate(msg!("space.height")));
     }
+    let height = normal.dot(toward);
     let mut out = base.to_vec();
     if height < 0.0 {
         out.reverse();

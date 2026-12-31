@@ -52,11 +52,11 @@ fn check(kind: SurfaceKind, cases: &[(&str, &str)]) {
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
 }
 
-fn plane(cases: &[(&str, &str)]) {
+pub(crate) fn plane(cases: &[(&str, &str)]) {
     check(SurfaceKind::Plane, cases);
 }
 
-fn space(cases: &[(&str, &str)]) {
+pub(crate) fn space(cases: &[(&str, &str)]) {
     check(SurfaceKind::Space, cases);
 }
 
@@ -392,7 +392,7 @@ fn written_measures_stay_exact() {
     ]);
     space(&[(
         "Skjæring(Plan((3, 0, 0), (0, 3, 0), (0, 0, 3)), z = 0)",
-        "→ l = (1.5, 1.5, 0) + t·[1, -1, 0]",
+        "→ l = (3/2, 3/2, 0) + t·[1, -1, 0]",
     )]);
 }
 

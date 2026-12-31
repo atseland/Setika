@@ -80,7 +80,7 @@ Merket «agentens forslag» der brukeren ikke har valgt. Brukeren har ikke innve
   koordinater. I rommet gir `z(x, y) := uttrykk` (og `z(x)`, `z(y)`) rett-knappen «Skriv som flate:
   z = uttrykk», som bytter hele raden (`cas/rows/parse.rs::surface_form`).
 - I 3D tegnes en funksjon som gir en trippel (`r(t) := (t, t^2, 3t)`) som romkurve; skalare
-  funksjoner tegnes ikke. `Tangent(1, x^2)` og `Nullpunkt(f)` nektes i 3D (2D-objekter).
+  funksjoner tegnes ikke. `Tangent(1, x^2)` og `Nullpunkt(f)` svarer i raden uten å tegne noe.
 - Verditabell finnes bare i 2D.
 - Utvalget tømmes ved flatebytte; uferdige CAS-utkast huskes per flate.
 - Hvert kall fra grensesnittet bærer flaten sin (`surface`), så rekkefølgen mellom køene ikke

@@ -219,7 +219,7 @@ fn describe_value(
 ) -> String {
     let t = |nb, nn, en| lang.pick(nb, nn, en);
     let name = &o.name;
-    let head = format!("{} {name}", noun(o.kind, o.slider.is_some(), lang));
+    let head = format!("{} {name}", noun(o.shown_kind(), o.slider.is_some(), lang));
     let at = t("i", "i", "at");
     let from = t("fra", "frå", "from");
     let to = t("til", "til", "to");
@@ -329,7 +329,7 @@ fn describe_value(
         }
         GeoValue::Function => {
             let spoken = c.definition_expr(o.id).map_or_else(|_| name.clone(), |e| speak(&e, lang));
-            let mut out = format!("{} {spoken}", noun(o.kind, false, lang));
+            let mut out = format!("{} {spoken}", noun(o.shown_kind(), false, lang));
             if let Some(range) = range {
                 out.push_str(&features(c, o, range, lang));
             }
@@ -573,7 +573,11 @@ impl Session {
             .filter(|o| objects.iter().any(|found| found.id == o.id.0))
             .take(LISTED)
             .map(|o| {
-                format!("{} {}", noun(o.kind, o.slider.is_some(), lang), display.name(&o.name))
+                format!(
+                    "{} {}",
+                    noun(o.shown_kind(), o.slider.is_some(), lang),
+                    display.name(&o.name)
+                )
             })
             .collect();
         if objects.len() > LISTED {

@@ -99,11 +99,18 @@ feil om argumentene som i planet (`space/command.rs` `centre_name`).
 
 `Avstand` med en kule måler til kuleflaten: punkt `|d − r|`, linje og plan 0 når de treffer kulen,
 og mellom to kuler 0 når flatene møtes, ellers avstanden mellom flatene (også når den ene ligger
-inni den andre). Er kulen skrevet inn (`Kule(…)` eller kulelikning) med hele tall og brøker, er
-svaret eksakt (`cas/rows/measure.rs`). `Skjæring(linje, kule)` med skrevne hele tall og brøker gir
-eksakte punkter. En linje og en sirkel i rommet vises med det eksakte punktet, retningen og radien når
-alt de er laget av, har en eksakt form (`cas/rows/exact_space_line.rs`, `space_circle_exact`), ellers
-med svarrundingen og ≈.
+inni den andre).
+
+`Skjæring` mellom en kule og et tangentplan er punktet de har felles. Objektet er en sirkel (`Circle3`) som viser et
+punkt så lenge planet tangerer (`GeoObject::shown_kind`); flyttes planet, er det en sirkel igjen.
+
+### Eksakte svar i rommet
+
+Figuren regner med flyttall. `cas/rows/exact_space.rs` leser den samme figuren på nytt med eksakte tall: et punkt, en
+linje, et plan, en kule, en sirkel, en mangekant eller et legeme er tallene det er bygd av, enten det har navn, er
+skrevet rett inn i kallet eller er laget av en annen kommando. Koordinater, likninger, avstander og størrelser regnes av
+denne formen, og svaret er eksakt bare når det også stemmer med figuren. Kan noe av det ikke regnes eksakt, står
+svaret med svarrundingen og ≈. Skriv ikke en egen eksakt regel for ett par av figurer; gi figuren en form her.
 
 ### Parameterframstilling
 

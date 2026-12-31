@@ -12266,7 +12266,7 @@
       "description": "Sirkelbuen fra det første punktet gjennom det andre til det tredje.",
       "examples": [
         {
-          "answer": "→ c ≈ 10.537",
+          "answer": "→ c = 3*sqrt(5)*π/2\n→ c ≈ 10.537",
           "fields": [
             "cas"
           ],
@@ -12279,6 +12279,11 @@
           ],
           "shown": {
             "answer": [
+              {
+                "latex": "c = \\frac{3 \\sqrt{5} \\pi}{2}",
+                "sign": "→",
+                "text": "c = 3*sqrt(5)*π/2"
+              },
               {
                 "latex": "c \\approx 10.537",
                 "sign": "→",
@@ -12311,7 +12316,7 @@
       "description": "Sektoren med buen fra det første punktet gjennom det andre til det tredje.",
       "examples": [
         {
-          "answer": "→ sektor1 ≈ 11.781",
+          "answer": "→ sektor1 = 15*π/4\n→ sektor1 ≈ 11.781",
           "fields": [
             "cas"
           ],
@@ -12324,6 +12329,11 @@
           ],
           "shown": {
             "answer": [
+              {
+                "latex": "\\mathrm{sektor1} = \\frac{15 \\pi}{4}",
+                "sign": "→",
+                "text": "sektor1 = 15*π/4"
+              },
               {
                 "latex": "\\mathrm{sektor1} \\approx 11.781",
                 "sign": "→",
@@ -13808,7 +13818,7 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\mathrm{plan1}: 6x + 3y + 2z = 6",
+                  "latex": "\\mathrm{plan1}: 6 x + 3 y + 2 z = 6",
                   "sign": "→",
                   "text": "plan1: 6x + 3y + 2z = 6"
                 }
@@ -15596,7 +15606,7 @@
             "input": "Midtpunkt(A)",
             "shown": {
               "answer": [],
-              "error": "«Midtpunkt» forventer to punkter, et linjestykke eller en sirkel, fikk «A», som er et punkt.",
+              "error": "«Midtpunkt» forventer to punkter, et linjestykke, en sirkel eller en bue, fikk «A», som er et punkt.",
               "note": null
             }
           },
@@ -20116,7 +20126,7 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\mathrm{plan1}: 6x + 3y + 2z = 6",
+                  "latex": "\\mathrm{plan1}: 6 x + 3 y + 2 z = 6",
                   "sign": "→",
                   "text": "plan1: 6x + 3y + 2z = 6"
                 }

@@ -7,9 +7,9 @@ use std::collections::BTreeSet;
 use setika_expr::commands::{self, Op, Owner, SpaceOp};
 use setika_expr::{Expr, eval_f64, eval_number};
 use setika_space::{
-    Circle3, Cone, Cylinder, Line3, LineLine, LinePlane, LineSphere, Plane, PlanePlane,
-    PlaneSphere, Point3, Polygon3, Polyhedron, Regular, SpaceError, Sphere, Vec3, line_line,
-    line_plane, line_sphere, plane_plane, plane_sphere,
+    Cone, Cylinder, Line3, LineLine, LinePlane, LineSphere, Plane, PlanePlane, PlaneSphere, Point3,
+    Polygon3, Polyhedron, Regular, SpaceError, Sphere, Vec3, line_line, line_plane, line_sphere,
+    plane_plane, plane_sphere,
 };
 
 use super::value::{self, Solid, SpaceValue, Straight};
@@ -168,9 +168,43 @@ fn type_of(state: &State, arg: &Expr) -> Ty {
             Some(kind) => ty_of_kind(kind),
             None => Ty::Number,
         },
-        Expr::Call { .. } => inner(state, arg).map_or(Ty::Number, |(.., kind)| ty_of_kind(kind)),
-        _ => Ty::Number,
+        Expr::Call { .. } if let Some((.., kind)) = inner(state, arg) => ty_of_kind(kind),
+        // En kurve skrevet rett inn (`Kurve((t, t^2, t), t, 0, 3)`).
+        Expr::Call { .. } if super::shaped_kind(state, arg) == Some(K::Curve3) => Ty::Curve,
+        // Et regnestykke med punkter og vektorer (`2*v`, `A + v`) er punktet eller vektoren det gir.
+        _ => match crate::vectors::check(state, arg) {
+            Some(Ok(Checked { kind: K::Point | K::Point3, .. })) => Ty::Point,
+            Some(Ok(Checked { kind: K::Vector | K::Vector3, .. })) => Ty::Vector,
+            _ => Ty::Number,
+        },
     }
+}
+
+/// Er argumentet et linjestykke?
+fn is_segment(state: &State, arg: &Expr) -> bool {
+    use ObjectKind as K;
+    let kind = match arg {
+        Expr::Symbol(name) => state.by_name(name).ok().map(|o| o.kind),
+        _ => inner(state, arg).map(|(.., kind)| kind),
+    };
+    matches!(kind, Some(K::Segment | K::Segment3))
+}
+
+/// Typene av argumentene slik kommandoen leser dem: der den tar en lengde (radien, høyden,
+/// sidekanten), står et linjestykke for lengden sin, som i `Sirkel(P, s)` i planet.
+fn read_types(state: &State, cmd: Cmd, args: &[Expr]) -> Vec<Ty> {
+    let mut tys = types(state, args);
+    let takes_length = matches!(
+        cmd,
+        Cmd::Sphere | Cmd::Prism | Cmd::Pyramid | Cmd::Platonic(_) | Cmd::Cylinder | Cmd::Cone
+    );
+    if let (true, Some(arg), Some(ty)) = (takes_length, args.last(), tys.last_mut())
+        && *ty == Ty::Straight
+        && is_segment(state, arg)
+    {
+        *ty = Ty::Number;
+    }
+    tys
 }
 
 /// Kommandoen et kall inne i en annen romkommando står for, og typen den gir. Der hører også de
@@ -178,7 +212,7 @@ fn type_of(state: &State, arg: &Expr) -> Ty {
 fn inner<'a>(state: &State, arg: &'a Expr) -> Option<(Cmd, &'a [Expr], ObjectKind)> {
     let Expr::Call { name, args } = arg else { return None };
     let cmd = lookup(name)?;
-    let kind = signature(cmd, &types(state, args))?;
+    let kind = signature(cmd, &read_types(state, cmd, args))?;
     Some((cmd, args, kind))
 }
 
@@ -255,6 +289,7 @@ fn signature(cmd: Cmd, tys: &[Ty]) -> Option<ObjectKind> {
             | [T::Plane | T::Surface, T::Curve, T::Number],
         ) => K::Point3,
         (Cmd::Intersect, [T::Plane, T::Plane]) => K::Line3,
+        (Cmd::Intersect, [T::Plane, T::Plane, T::Plane]) => K::Point3,
         (Cmd::Intersect, [T::Plane, T::Sphere] | [T::Sphere, T::Plane]) => K::Circle3,
         (Cmd::Intersect, [T::Straight, T::Sphere, T::Number]) => K::Point3,
         (Cmd::Intersect, [T::Sphere, T::Straight, T::Number]) => K::Point3,
@@ -364,8 +399,10 @@ fn param_hits(
 
 fn curve_hits(a: &Args<'_>) -> Option<Vec<Point3>> {
     let i = usize::from(type_of(a.state, &a.args[0]) != Ty::Curve);
-    let Expr::Symbol(name) = &a.args[i] else { return None };
-    let expr = a.state.by_name(name).ok()?.effective_expr()?;
+    let expr = match &a.args[i] {
+        Expr::Symbol(name) => a.state.by_name(name).ok()?.effective_expr()?,
+        written => written,
+    };
     let env = GeoEnv::new(a.state);
     let Kind3::ParametricCurve { components, param, range } = super::kind3(a.state, expr, &env)?
     else {
@@ -484,9 +521,12 @@ pub(super) fn check(state: &State, cmd: Cmd, args: &[Expr]) -> Result<Checked, G
         if let Some(nested) = match arg {
             Expr::Call { name, args } => inner(state, arg)
                 .map(|(cmd, args, _)| check(state, cmd, args))
-                .or_else(|| find(state, name, args).map(|cmd| check(state, cmd, args))),
+                .or_else(|| find(state, name, args).map(|cmd| check(state, cmd, args)))
+                .or_else(|| (*ty == Ty::Curve).then(|| super::check(state, arg))?)
+                .or_else(|| crate::vectors::check(state, arg)),
             Expr::Equation { .. } => super::check(state, arg),
-            _ => None,
+            Expr::Symbol(_) | Expr::Tuple(_) => None,
+            _ => crate::vectors::check(state, arg),
         } {
             parents.extend(nested?.parents);
             continue;
@@ -507,8 +547,8 @@ pub(super) fn check(state: &State, cmd: Cmd, args: &[Expr]) -> Result<Checked, G
             (other, _) => expression::walk(state, other, &[], &mut parents)?,
         }
     }
-    let kind =
-        signature(cmd, &tys).ok_or(GeoError::InvalidDefinition(msg!("space.commandMismatch")))?;
+    let kind = signature(cmd, &read_types(state, cmd, args))
+        .ok_or(GeoError::InvalidDefinition(msg!("space.commandMismatch")))?;
     Ok(Checked { kind, parents: parents.into_iter().collect() })
 }
 
@@ -524,8 +564,7 @@ impl Args<'_> {
     fn object(&self, i: usize) -> Option<&GeoValue> {
         match self.args.get(i)? {
             Expr::Symbol(name) => self.state.by_name(name).ok().map(|o| &o.value),
-            Expr::Call { .. } | Expr::Equation { .. } => self.nested.get(i)?.as_ref(),
-            _ => None,
+            _ => self.nested.get(i)?.as_ref(),
         }
     }
 
@@ -540,7 +579,12 @@ impl Args<'_> {
         (0..to).map(|i| self.point(i)).collect()
     }
 
+    /// Tallet, eller lengden når argumentet er et linjestykke.
     fn number(&self, i: usize) -> Option<f64> {
+        if let Some(Straight { line, min, max }) = self.object(i).and_then(value::straight) {
+            let length = line.at(max).distance(line.at(min));
+            return length.is_finite().then_some(length);
+        }
         eval_number(self.args.get(i)?, &GeoEnv::new(self.state)).ok().filter(|v| v.is_finite())
     }
 
@@ -614,10 +658,11 @@ fn arguments<'a>(state: &'a State, args: &'a [Expr]) -> Args<'a> {
                 let kind = super::shaped_kind(state, a)?;
                 super::evaluate(state, kind, a).map(GeoValue::Space)
             }
-            _ => {
-                let (cmd, args, _) = inner(state, a)?;
-                evaluate(state, cmd, args).map(GeoValue::Space)
-            }
+            Expr::Symbol(_) | Expr::Tuple(_) => None,
+            _ => match inner(state, a) {
+                Some((cmd, args, _)) => evaluate(state, cmd, args).map(GeoValue::Space),
+                None => crate::vectors::value(state, a),
+            },
         })
         .collect();
     Args { state, args, nested }
@@ -660,16 +705,29 @@ fn intersect(a: &Args<'_>, tys: &[Ty]) -> Option<SpaceValue> {
             PlanePlane::Line(line) => Some(SpaceValue::Line(line)),
             _ => None,
         },
+        [T::Plane, T::Plane, T::Plane] => {
+            // To av planene som ikke er parallelle, og det tredje.
+            let planes = [a.plane(0)?, a.plane(1)?, a.plane(2)?];
+            let (line, third) =
+                [(0, 1, 2), (0, 2, 1), (1, 2, 0)].into_iter().find_map(|(i, j, k)| {
+                    match plane_plane(&planes[i], &planes[j]) {
+                        PlanePlane::Line(line) => Some((line, &planes[k])),
+                        _ => None,
+                    }
+                })?;
+            match line_plane(&line, third) {
+                LinePlane::Point { point, .. } => Some(SpaceValue::Point(point)),
+                // Planene har en hel linje felles.
+                LinePlane::Contained => Some(SpaceValue::Line(line)),
+                LinePlane::Parallel => None,
+            }
+        }
         [T::Plane, T::Sphere] | [T::Sphere, T::Plane] => {
             let (p, s) = if tys[0] == T::Plane { (0, 1) } else { (1, 0) };
-            let plane = a.plane(p)?;
-            match plane_sphere(&plane, &a.sphere(s)?) {
+            match plane_sphere(&a.plane(p)?, &a.sphere(s)?) {
                 PlaneSphere::Circle(c) => Some(SpaceValue::Circle(c)),
-                PlaneSphere::Tangent(center) => Some(SpaceValue::Circle(Circle3 {
-                    center,
-                    normal: plane.unit_normal(),
-                    radius: 0.0,
-                })),
+                // Et tangentplan har ett punkt felles med kula.
+                PlaneSphere::Tangent(point) => Some(SpaceValue::Point(point)),
                 PlaneSphere::Miss => None,
             }
         }
@@ -692,7 +750,7 @@ fn intersect(a: &Args<'_>, tys: &[Ty]) -> Option<SpaceValue> {
 /// Verdien av en 3D-kommando, `None` når den er udefinert for disse verdiene.
 pub(super) fn evaluate(state: &State, cmd: Cmd, args: &[Expr]) -> Option<SpaceValue> {
     use Ty as T;
-    let tys = types(state, args);
+    let tys = read_types(state, cmd, args);
     signature(cmd, &tys)?;
     let a = arguments(state, args);
     Some(match cmd {

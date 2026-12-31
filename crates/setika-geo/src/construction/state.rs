@@ -48,6 +48,19 @@ pub struct GeoObject {
 }
 
 impl GeoObject {
+    /// Slaget figuren viser nå. Snittet mellom en kule og et tangentplan er ett punkt, også når
+    /// objektet er laget som en sirkel, som igjen blir en sirkel når planet flyttes.
+    pub fn shown_kind(&self) -> ObjectKind {
+        match (self.kind, &self.value) {
+            (ObjectKind::Circle3, GeoValue::Space(crate::SpaceValue::Point(_))) => {
+                ObjectKind::Point3
+            }
+            // Tre plan møtes i et punkt, eller har en linje felles.
+            (ObjectKind::Point3, GeoValue::Space(crate::SpaceValue::Line(_))) => ObjectKind::Line3,
+            (kind, _) => kind,
+        }
+    }
+
     /// Glideren en CAS-rad eier (`a_r1`, se [`Construction::add_hidden_slider`]): navnet er ikke
     /// eleven sitt å skrive, heller ikke når den flytter et punkt på en kurve. De andre
     /// hjelpeobjektene har ingen glider.

@@ -189,8 +189,10 @@ fn prisms_and_pyramids() {
     let below = Polyhedron::pyramid(&square(3.0), v(0.0, 0.0, -2.0)).unwrap();
     close(below.volume(), 6.0, 1e-12);
     check_outward(&below);
-    assert!(Polyhedron::pyramid(&square(3.0), v(1.0, 1.0, 0.0)).is_err());
-    assert!(Polyhedron::prism(&square(3.0), v(1.0, 0.0, 0.0)).is_err());
+    // Ligger toppen i planet til grunnflaten, er legemet flatt og volumet null.
+    close(Polyhedron::pyramid(&square(3.0), v(1.0, 1.0, 0.0)).unwrap().volume(), 0.0, 1e-12);
+    close(Polyhedron::prism(&square(3.0), v(1.0, 0.0, 0.0)).unwrap().volume(), 0.0, 1e-12);
+    assert!(Polyhedron::pyramid(&square(3.0), v(1.0, 1.0, f64::NAN)).is_err());
     // L-formet grunnflate.
     let l = [[0.0, 0.0], [2.0, 0.0], [2.0, 1.0], [1.0, 1.0], [1.0, 2.0], [0.0, 2.0]]
         .map(|[x, y]| v(x, y, 0.0));

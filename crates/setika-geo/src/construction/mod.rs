@@ -271,9 +271,13 @@ impl Construction {
             crate::Definition::Expression(e) => match e.assigned_value().unwrap_or(e) {
                 Expr::Call { args, .. } => match args.as_slice() {
                     [Expr::Symbol(_), Expr::Symbol(_)] => pair(&self.state, object.parents()),
-                    [a, b] => {
-                        let value = |arg| crate::inline::argument_value(&self.state, arg);
-                        matches!((value(a), value(b)), (Some((_, a)), Some((_, b))) if coinciding(&a, &b))
+                    // Tre plan faller sammen når alle er det samme planet.
+                    [first, rest @ ..] if matches!(rest.len(), 1 | 2) => {
+                        let value =
+                            |arg| crate::inline::argument_value(&self.state, arg).map(|(_, v)| v);
+                        value(first).is_some_and(|a| {
+                            rest.iter().all(|b| value(b).is_some_and(|b| coinciding(&a, &b)))
+                        })
                     }
                     _ => false,
                 },

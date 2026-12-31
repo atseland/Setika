@@ -147,7 +147,7 @@ fn equals(row: &setika_api::CasRowDto) -> Vec<bool> {
 #[test]
 fn an_approximate_length_makes_every_row_that_uses_it_approximate() {
     let cases: [&[&str]; 3] = [
-        &["h = Sirkelbue((0, 0), (1, 0), (0, 1))"],
+        &["h = Sirkelbue((0, 0), (1, 0), (1, 3))"],
         &["A = (0.5, 0)", "B = (0, 1)", "s = Linjestykke(A, B)"],
         &["f(x) := 2^x", "g(x) := 3x - 2", "Skjæring(f, g)", "h = Linjestykke(A, B)"],
     ];
@@ -162,8 +162,8 @@ fn an_approximate_length_makes_every_row_that_uses_it_approximate() {
         }
     }
     // Hele lengden er bundet, ikke de tolv sifrene: 10^11*h er ikke et heltall.
-    let mut s = rows(&["h = Sirkelbue((0, 0), (1, 0), (0, 1))"]);
-    assert_ne!(answer_of(&mut s, "10^11*h"), "157079632679");
+    let mut s = rows(&["h = Sirkelbue((0, 0), (1, 0), (1, 3))"]);
+    assert_ne!(answer_of(&mut s, "10^11*h"), "124904577240");
 
     let mut s = Session::new();
     s.set_surface(setika_api::SurfaceKind::Space);
@@ -609,23 +609,30 @@ fn a_point_without_an_exact_form_can_be_used_below() {
     assert_eq!(told(&mut s, "abs(K)"), "≈ 3.16227766");
 }
 
-/// G11: en dreid vektor er vektoren raden viser, og svarer med svarrundingen.
+/// G11: en dreid vektor er vektoren raden viser: eksakt når `cos` og `sin` av vinkelen er det
+/// (#251), ellers med svarrundingen.
 #[test]
 fn a_turned_vector_can_be_used_below() {
     let turned = ["u = [2, 1]", "Z := Roter(u, (0, 0), 90°)"];
     for (text, answer) in
-        [("Z", "≈ [-1, 2]"), ("Z + u", "→ v ≈ [1, 3]"), ("abs(Z)", "≈ 2.236067977"), ("Z*u", "≈ 0")]
+        [("Z", "= [-1, 2]"), ("Z + u", "→ v = [1, 3]"), ("abs(Z)", "= sqrt(5)"), ("Z*u", "= 0")]
     {
         assert_eq!(told(&mut rows(&turned), text), answer, "{text}");
     }
-    // Også vektoren uten navn i raden er tilnærmet, selv om tallene er hele.
+    // Også vektoren uten navn i raden.
     let mut s = rows(&["Roter([2, 1], (0, 0), 90°)"]);
-    assert_eq!(told(&mut s, "u"), "≈ [-1, 2]");
-    assert_eq!(told(&mut s, "abs(u)"), "≈ 2.236067977");
+    assert_eq!(told(&mut s, "u"), "= [-1, 2]");
+    assert_eq!(told(&mut s, "abs(u)"), "= sqrt(5)");
     let mut s = crate::common::session_on(setika_api::SurfaceKind::Plane);
-    assert_eq!(told(&mut s, "Y := Roter([2, 1], (0, 0), 30°)"), "≈ [1.232, 1.866]");
-    assert_eq!(told(&mut s, "Y"), "≈ [1.232, 1.866]");
-    assert_eq!(told(&mut s, "Roter([2, 1], (0, 0), 30°)"), "→ u ≈ [1.232, 1.866]");
+    assert_eq!(told(&mut s, "Y := Roter([2, 1], (0, 0), 30°)"), "→ [sqrt(3) - 1/2, 1 + sqrt(3)/2]");
+    assert_eq!(told(&mut s, "Y"), "= [sqrt(3) - 1/2, 1 + sqrt(3)/2]");
+    assert_eq!(told(&mut s, "Roter([2, 1], (0, 0), 30°)"), "→ u = [sqrt(3) - 1/2, 1 + sqrt(3)/2]");
+    // En vinkel uten eksakt cos og sin gir svarrundingen når dokumentet har grader.
+    let mut settings = s.settings();
+    settings.angle_unit = setika_doc::AngleUnit::Degrees;
+    s.set_settings(settings);
+    assert_eq!(told(&mut s, "Z := Roter([2, 1], (0, 0), 40°)"), "≈ [0.889, 2.052]");
+    assert_eq!(told(&mut s, "Z"), "≈ [0.889, 2.052]");
 }
 
 /// Vektoren fra en rad uten navn er regnet fra eksakte navn, så radene under får ikke ≈.
@@ -650,16 +657,16 @@ fn a_vector_from_an_unnamed_row_is_exact_below() {
     assert_eq!(told(&mut s, "u"), "≈ [0.04285714286, 0.1428571429]");
     let mut s = rows(&["w = [0.5, 1]", "w/2"]);
     assert_eq!(told(&mut s, "u"), "= [0.25, 0.5]");
-    // Den dreide vektoren er bare funnet i figuren, og det er også det som er regnet fra den.
+    // Den dreide vektoren er eksakt, og det er også det som er regnet fra den.
     let mut s = rows(&["w = [3, 4]", "Z = Roter(w, (0, 0), 90°)", "2Z"]);
-    assert_eq!(told(&mut s, "abs(u)"), "≈ 10");
+    assert_eq!(told(&mut s, "abs(u)"), "= 10");
 }
 
 /// G4: et punkt på en bue er punktet, ikke kallet med buelengden satt inn for buen.
 #[test]
 fn a_point_on_an_arc_is_a_point() {
     for (command, answer) in
-        [("PunktPå(b, 0.5)", "(2, 2)"), ("Midtpunkt(b)", "(2, 0)"), ("Sentrum(b)", "(2, 0)")]
+        [("PunktPå(b, 0.5)", "(2, 2)"), ("Midtpunkt(b)", "(2, 2)"), ("Sentrum(b)", "(2, 0)")]
     {
         let mut s = rows(&["b = Halvsirkel((0, 0), (4, 0))"]);
         assert_eq!(told(&mut s, command), format!("→ A = {answer}"), "{command}");
@@ -677,8 +684,8 @@ fn the_distance_to_a_segment_can_be_used_in_arithmetic() {
     assert_eq!(told(&mut s, "2*Avstand(s, (5, 0))"), "= 8");
     assert_eq!(told(&mut s, "Avstand(s, (5, 0)) + 1"), "= 5");
     assert_eq!(told(&mut s, "2*Avstand(s, (-3, -4))"), "= 10");
-    assert_eq!(told(&mut s, "2*Avstand(s, (9, 0))"), "≈ 14.4222051");
-    assert_eq!(told(&mut s, "2*Avstand(r, (1, 0))"), "≈ 1.414213562");
+    assert_eq!(told(&mut s, "2*Avstand(s, (9, 0))"), "= 4*sqrt(13)");
+    assert_eq!(told(&mut s, "2*Avstand(r, (1, 0))"), "= sqrt(2)");
 }
 
 /// En koordinat regnet fra hele tall er eksakt, også når den andre koordinaten er et desimaltall, med

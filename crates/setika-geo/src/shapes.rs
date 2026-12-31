@@ -19,6 +19,10 @@ pub enum ShapeDef {
     CentroidPolygon {
         polygon: ObjectId,
     },
+    /// Punktet midt på buen.
+    ArcMiddle {
+        arc: ObjectId,
+    },
     /// Medianen fra det første hjørnet til midten av motstående side.
     Median {
         points: [ObjectId; 3],
@@ -220,6 +224,7 @@ impl ShapeDef {
             | S::SectorThrough { points }
             | S::Compass { points } => points.to_vec(),
             S::CentroidPolygon { polygon } => vec![*polygon],
+            S::ArcMiddle { arc } => vec![*arc],
             S::Semicircle { points } => points.to_vec(),
             S::CompassSegment { segment, center } => vec![*segment, *center],
         }
@@ -231,6 +236,7 @@ impl ShapeDef {
         match self {
             S::Centroid { .. } => "Centroid",
             S::CentroidPolygon { .. } => "CentroidPolygon",
+            S::ArcMiddle { .. } => "ArcMiddle",
             S::Median { .. } => "TriangleMedian",
             S::Circumcenter { .. } => "Circumcenter",
             S::Incenter { .. } => "Incenter",
@@ -252,6 +258,7 @@ impl ShapeDef {
         Some(match tag {
             "Centroid" => S::Centroid { points: three()? },
             "CentroidPolygon" => S::CentroidPolygon { polygon: *o.first()? },
+            "ArcMiddle" => S::ArcMiddle { arc: *o.first()? },
             "TriangleMedian" => S::Median { points: three()? },
             "Circumcenter" => S::Circumcenter { points: three()? },
             "Incenter" => S::Incenter { points: three()? },
@@ -282,6 +289,7 @@ pub(crate) fn analyze(state: &State, def: &ShapeDef) -> Result<ObjectKind, GeoEr
     };
     match def {
         S::CentroidPolygon { polygon } => need(*polygon, K::Polygon)?,
+        S::ArcMiddle { arc } => need(*arc, K::Arc)?,
         S::CompassSegment { segment, center } => {
             need(*segment, K::Segment)?;
             need(*center, K::Point)?;
@@ -295,6 +303,7 @@ pub(crate) fn analyze(state: &State, def: &ShapeDef) -> Result<ObjectKind, GeoEr
     Ok(match def {
         S::Centroid { .. }
         | S::CentroidPolygon { .. }
+        | S::ArcMiddle { .. }
         | S::Circumcenter { .. }
         | S::Incenter { .. } => K::Point,
         S::Median { .. } => K::Segment,
@@ -315,6 +324,10 @@ pub(crate) fn evaluate(state: &State, def: &ShapeDef) -> Option<GeoValue> {
             let (a, b, c) = triple(points)?;
             GeoValue::Point((a + b + c) * (1.0 / 3.0))
         }
+        S::ArcMiddle { arc } => match value(arc)? {
+            GeoValue::Arc(arc) => GeoValue::Point(arc.at(0.5)),
+            _ => return None,
+        },
         S::CentroidPolygon { polygon } => {
             GeoValue::Point(polygon_centroid(value(polygon)?.as_polygon()?)?)
         }
