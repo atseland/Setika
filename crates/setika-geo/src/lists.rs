@@ -660,8 +660,48 @@ fn filter_variable(
     }
 }
 
-/// Vilkåret med leddet satt inn. For punkter gir `x`, `y`, `x(P)` og `y(P)` koordinatene.
-fn applied(condition: &Expr, var: &str, item: &Expr, datum: Datum) -> Result<Expr, Message> {
+/// Avstanden `name(args)` fra punktet `item`, der `var` står for det, regnet eksakt av motoren (#248).
+/// Et annet punkt i kallet kan være et navn. `None` for andre kall.
+fn distance_from(
+    source: &dyn Source,
+    name: &str,
+    args: &[Expr],
+    var: &str,
+    item: &Expr,
+) -> Option<Expr> {
+    let distance =
+        commands::named(name).any(|r| r.op == Command::Measure(commands::MeasureOp::Distance));
+    let is_item = |a: &Expr| matches!(a, Expr::Symbol(s) if s == var);
+    if !distance || !args.iter().any(is_item) {
+        return None;
+    }
+    let written = |a: &Expr| match a {
+        a if is_item(a) && matches!(item, Expr::Tuple(_)) => Some(item.clone()),
+        Expr::Symbol(_) => match source.datum(if is_item(a) { item } else { a }) {
+            Datum::Point(x, y) => {
+                Some(Expr::Tuple(vec![symbolic::number(x).ok()?, symbolic::number(y).ok()?]))
+            }
+            _ => None,
+        },
+        other => Some(other.clone()),
+    };
+    let args: Vec<Expr> = args.iter().map(written).collect::<Option<_>>()?;
+    // Mellom to punkter regner motoren avstanden selv.
+    match args.as_slice() {
+        [Expr::Tuple(_), Expr::Tuple(_)] => cas::lower_vectors(&Expr::call(name, args)).ok(),
+        _ => cas::space_measure(name, &args).ok().flatten(),
+    }
+}
+
+/// Vilkåret med leddet satt inn. For punkter gir `x`, `y`, `x(P)` og `y(P)` koordinatene, og
+/// `Avstand(P, …)` avstanden.
+fn applied(
+    source: &dyn Source,
+    condition: &Expr,
+    var: &str,
+    item: &Expr,
+    datum: Datum,
+) -> Result<Expr, Message> {
     let point = match datum {
         Datum::Point(x, y) => Some((symbolic::number(x)?, symbolic::number(y)?)),
         _ => None,
@@ -671,6 +711,9 @@ fn applied(condition: &Expr, var: &str, item: &Expr, datum: Datum) -> Result<Exp
         _ => None,
     };
     let test = symbolic::rewrite(condition, &|e| match (e, &point) {
+        (Expr::Call { name, args }, _) if args.len() == 2 && matches!(item, Expr::Tuple(_)) => {
+            distance_from(source, name, args, var, item)
+        }
         (Expr::Call { name, args }, Some((x, y))) if matches!(args.as_slice(), [Expr::Symbol(s)] if s == var) => {
             match name.as_str() {
                 "x" => Some(x.clone()),
@@ -773,7 +816,7 @@ fn filter(
     })?;
     let mut out = Vec::new();
     for item in list {
-        let test = applied(condition, &var, &item, source.datum(&item))?;
+        let test = applied(source, condition, &var, &item, source.datum(&item))?;
         match holds(source, &test) {
             Holds::Yes => out.push(item),
             Holds::No => {}
@@ -997,8 +1040,14 @@ fn check_call(
             let var = filter_variable(&args[1], args.get(2), &|n| state.by_name(n).is_ok())
                 .map_err(GeoError::Symbolic)?;
             // Vilkåret prøves med et tall der leddet skal stå.
-            let probe = applied(&args[1], &var, &Expr::int(1), Datum::Point(1.0, 1.0))
-                .map_err(GeoError::Symbolic)?;
+            let probe = applied(
+                &Objects(state),
+                &args[1],
+                &var,
+                &Expr::Tuple(vec![Expr::int(1), Expr::int(1)]),
+                Datum::Point(1.0, 1.0),
+            )
+            .map_err(GeoError::Symbolic)?;
             let probe = symbolic::rewrite(&probe, &|e| {
                 matches!(e, Expr::Symbol(s) if *s == var).then(|| Expr::int(1))
             });

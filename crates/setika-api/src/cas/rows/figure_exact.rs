@@ -10,7 +10,9 @@
 
 use super::exact_input::exact_input;
 use super::exact_plane::{self, Shape};
-use super::measure::{exact_form, in_written_form, only_written_numbers, plane_point};
+use super::measure::{
+    exact_form, in_written_form, only_written_numbers, plane_point, written_numbers_or_roots,
+};
 use crate::cas::engine;
 use setika_expr::BinaryOp::{Add, Div, Mul, Pow, Sub};
 use setika_expr::Expr;
@@ -509,7 +511,7 @@ fn equation_line(e: &Expr) -> Option<[Expr; 3]> {
     }
     let at = |x: i64, y: i64| put(&put(&left, "x", x), "y", y);
     let (zero, one_x, one_y) = (at(0, 0), at(1, 0), at(0, 1));
-    if ![&zero, &one_x, &one_y].into_iter().all(only_written_numbers) {
+    if ![&zero, &one_x, &one_y].into_iter().all(written_numbers_or_roots) {
         return None;
     }
     Some([bin(Sub, one_x, zero.clone()), bin(Sub, one_y, zero.clone()), Expr::negate(zero)])

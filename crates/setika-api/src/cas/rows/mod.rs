@@ -26,6 +26,7 @@ mod groups;
 pub(crate) mod locals;
 mod measure;
 mod memo;
+mod missing_names;
 mod object_rows;
 mod origin;
 pub(crate) mod parameter_line;
@@ -70,7 +71,7 @@ pub(crate) use groups::{Groups, companion_number, companions};
 pub(crate) use locals::{Locals, locals_after};
 pub(crate) use measure::{
     built_on_decimals, built_on_long_numbers, decimal_equation, decimal_form, exact_line,
-    found_numerically, is_point_or_vector, measured, plane_exact_value, plane_point,
+    exact_tangent, found_numerically, is_point_or_vector, measured, plane_exact_value, plane_point,
 };
 #[cfg(test)]
 pub(crate) use memo::evaluate_fresh;

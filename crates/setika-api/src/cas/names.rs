@@ -504,8 +504,10 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
     // Likningene i motorens eksakte svar (`Tangent(A, c)` gir begge tangentene): en linje figuren
     // har regnet ut med flyttall, står med den av dem den ligger på (E100).
     let exact_lines = if decimal_first { Vec::new() } else { answer_equations(dto) };
-    let lines_of = |o: &GeoObject| match exact_line(&exact_lines, o) {
-        Some(equation) => exact_first(c, cas, o, decimal_first, equation, None),
+    let tangent = |o: &GeoObject| rows::exact_tangent(c, o, cas).filter(|_| !decimal_first);
+    let lines_of = |o: &GeoObject| match exact_line(&exact_lines, o).cloned().or_else(|| tangent(o))
+    {
+        Some(equation) => exact_first(c, cas, o, decimal_first, &equation, None),
         None => point_lines(c, cas, o, decimal_first, &exact),
     };
     // Punktene sier alt svaret sier, og står i stedet for det (D383).
@@ -812,7 +814,7 @@ fn answer_equations(dto: &CasRowDto) -> Vec<Expr> {
 /// begge punktene linja er gitt ved oppfyller den, målt mot hvor fort likningen endrer seg bort
 /// fra linja. Retningen sjekkes uten koordinatenes størrelse, så to tangenter langt ute ikke
 /// treffer samme likning (C6), og bare ett entydig treff gir likningen.
-fn exact_line<'e>(equations: &'e [Expr], o: &GeoObject) -> Option<&'e Expr> {
+pub(super) fn exact_line<'e>(equations: &'e [Expr], o: &GeoObject) -> Option<&'e Expr> {
     let setika_geo::GeoValue::Line(line) = &o.value else { return None };
     let l = line.linear();
     let along = l.dir.unit()?;

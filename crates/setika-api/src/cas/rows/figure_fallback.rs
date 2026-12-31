@@ -113,6 +113,12 @@ impl Walk<'_> {
             && let Some(name) = unknown_in_echo(full, &outcome, &|n| known_name(n, c, &self.locals))
         {
             Outcome::failed(msg!("unknownName", name = name))
+        } else if unbuilt
+            && outcome.error.is_none()
+            && !written_as_parameter_line(parameter, &outcome)
+            && let Some(message) = self.names(definitions, |n| n.missing(full))
+        {
+            Outcome::failed(message)
         } else if defines_by_cases(full, &outcome) {
             work.kept_definition = true;
             as_definition(run(CasMode::Keep, full.clone(), c, cas, definitions))
