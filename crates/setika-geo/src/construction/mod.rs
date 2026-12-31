@@ -477,7 +477,9 @@ fn command_head(text: &str) -> Option<&str> {
     (is_call && is_valid_name(name)).then_some(name)
 }
 
+mod at_end;
 mod coincide;
+pub(crate) use at_end::{meets_curve, on_line};
 pub(crate) use coincide::{alongside, coefficients, reach, shared};
 mod drag;
 mod history;

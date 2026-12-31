@@ -80,12 +80,7 @@ pub(crate) fn numeric_roots(
             add_factor_roots(&mut found, &difference, &f, &conditions, var, (a, b))?;
             add_edge_roots(&mut found, &f, &conditions, var, (a, b));
             found.retain(|x| !in_hole(&conditions, var, *x) && allowed(*x));
-            for v in edge::recover(&difference, var, &conditions, (a, b)) {
-                if !found.iter().any(|x| (*x - v).abs() <= 4. * f64::EPSILON * v.abs()) {
-                    found.push(v);
-                }
-            }
-            found.sort_by(f64::total_cmp);
+            edge::add_recovered(&mut found, &difference, var, &conditions, (a, b));
             // En rot tett ved en pol kan være fjernet av hulltesten. Sett den
             // bare tilbake når en eksakt løsning bekrefter at den ligger i mengden.
             if found.is_empty()
@@ -112,12 +107,8 @@ pub(crate) fn numeric_roots(
             let (mut found, endless) = global_roots(&f, &conditions, var);
             add_edge_roots(&mut found, &f, &conditions, var, (f64::NEG_INFINITY, f64::INFINITY));
             found.retain(|x| !in_hole(&conditions, var, *x) && allowed(*x));
-            for v in edge::recover(&convert::difference(expr)?, var, &conditions, SEARCHED) {
-                if !found.iter().any(|x| (*x - v).abs() <= 4. * f64::EPSILON * v.abs()) {
-                    found.push(v);
-                }
-            }
-            found.sort_by(f64::total_cmp);
+            let difference = convert::difference(expr)?;
+            edge::add_recovered(&mut found, &difference, var, &conditions, SEARCHED);
             if endless {
                 return unsupported(msg!("cas.verySolutions"));
             }

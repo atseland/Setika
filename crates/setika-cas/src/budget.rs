@@ -187,6 +187,16 @@ pub(crate) fn unmarked<T>(probe: impl FnOnce() -> T) -> T {
     out
 }
 
+/// Svaret fra `job`, og om lista i det kom fra et søk. Forbeholdet blir med i svaret som ellers.
+pub(crate) fn searching<T>(job: impl FnOnce() -> T) -> (T, bool) {
+    let before = peek_caveat();
+    set_caveat(Caveat::default());
+    let out = job();
+    let own = peek_caveat();
+    set_caveat(before.or(own));
+    (out, own.searched)
+}
+
 /// Gir søkene det de fant selv om de ikke ser alt, mens `job` kjører. For grafen, som viser punktene
 /// og sier fra, i stedet for å gi en feil. Kommandoene gir fortsatt feilen.
 pub(crate) fn best_effort<T>(job: impl FnOnce() -> T) -> T {

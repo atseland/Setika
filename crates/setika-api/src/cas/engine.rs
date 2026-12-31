@@ -262,23 +262,10 @@ pub(crate) fn derivative_loses_domain(
     computed: &[Piece],
     definitions: &Definitions,
 ) -> bool {
-    let params = match (params, written, computed) {
-        (Some(params), ..) => params.to_vec(),
-        (None, [from], [only]) => {
-            let mut free = only.value.free_symbols();
-            if free.is_empty() {
-                free = from.value.free_symbols();
-            }
-            match setika_cas::default_variable(&free) {
-                Ok(var) if free.contains(&var) => vec![var],
-                _ => return false,
-            }
-        }
-        _ => return false,
-    };
+    let params = params.unwrap_or_default();
     let scope = Scope::new(definitions);
     written.iter().zip(computed).any(|(w, c)| {
-        !symbolic::lost_by_derivative(&w.value, &params, c.condition.as_ref(), &scope).is_empty()
+        !symbolic::lost_by_command(&w.value, params, c.condition.as_ref(), &scope).is_empty()
     })
 }
 

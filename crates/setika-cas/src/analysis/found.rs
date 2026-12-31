@@ -55,22 +55,28 @@ pub(crate) fn roots_found(
         {
             return Err(CasError::Unsupported(msg!("cas.zeroOnInterval", from = from, to = to)));
         }
-        let mut found = analysis::roots(&f, var, range, &domain);
+        let (mut found, mut searched) =
+            budget::searching(|| analysis::roots(&f, var, range, &domain));
         // Med en oppgitt definisjonsmengde løses likningen først eksakt, og mengden fjerner
         // løsningene utenfor. Går det ikke, letes det numerisk i mengden.
         let mut range = range;
+        let unsettled = searched && found.as_ref().is_ok_and(Vec::is_empty);
         if range.is_none()
-            && is_open_ended(&found)
+            && (is_open_ended(&found) || unsettled)
             && let Some(inside) = given_ends(expr, var).and_then(|e| e.range())
         {
             range = Some(inside);
-            found = analysis::roots(&f, var, range, &domain);
+            (found, searched) = budget::searching(|| analysis::roots(&f, var, range, &domain));
         }
         // Et numerisk søk uten treff er ikke et bevis for at det ikke finnes nullpunkter.
         let found = match (found, range) {
             (Ok(list), Some((a, b)))
                 if list.is_empty() && !solve::proves_no_roots(body, var, (a, b)) =>
             {
+                Err(solve::nothing_found(a, b))
+            }
+            (Ok(list), None) if list.is_empty() && searched => {
+                let (a, b) = solve::SEARCHED;
                 Err(solve::nothing_found(a, b))
             }
             (Err(CasError::CannotSolve), None) if solve::search_is_empty(body, var) => {

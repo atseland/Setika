@@ -607,7 +607,10 @@ impl Evaluator<'_> {
                 return self.regression(command, args, bound, keep, depth);
             }
             Some(Reading::Series(kind)) if self.lookup.binding(name).is_none() => {
-                return self.series(kind, name, args, bound, keep, depth);
+                // Hvert ledd må finnes, så summen beholder kravene leddene stiller (#282).
+                return cas::command_scope(name, None, || {
+                    self.series(kind, name, args, bound, keep, depth)
+                });
             }
             Some(Reading::Command(Family::Between)) if self.lookup.binding(name).is_none() => {
                 if let Some((integral, args)) = between(name, args) {
@@ -932,18 +935,8 @@ impl Evaluator<'_> {
                 return Ok(Expr::unary(UnaryOp::Factorial, n));
             }
         }
-        // Den deriverte beholder betingelsene sine i det som løses (KR12, G3), og et integral og en
-        // grense beholder dem motoren leste i argumentene (#281).
-        let run = || self.run_command(kind, name, args, bound, keep, depth);
-        match args.first() {
-            Some(function) if cas::command_op(name) == Some(CasOp::Derivative) => {
-                cas::derivative_scope(function, run)
-            }
-            _ if matches!(kind, Family::Integral | Family::Between | Family::Limit) => {
-                cas::inherited_scope(None, run)
-            }
-            _ => cas::computed_scope(run),
-        }
+        // Svaret beholder kravene motoren leste i argumentene (KR12, G3 og #281).
+        cas::command_scope(name, None, || self.run_command(kind, name, args, bound, keep, depth))
     }
 
     /// `written` med verdiene til navnene i rekkegrensene satt inn: `m*n` med `m := 12` blir
@@ -1778,13 +1771,13 @@ impl Evaluator<'_> {
             && let [_, Expr::Assign { pieces, .. }] = ready.as_slice()
             && pieces.len() > 1
         {
-            return cas::computed_scope(|| self.piecewise_tangent(name, &ready));
+            return cas::command_scope(name, None, || self.piecewise_tangent(name, &ready));
         }
         if let Some(Expr::Assign { pieces, .. }) = ready.first()
             && pieces.len() > 1
             && self.graph.is_none()
         {
-            return cas::computed_scope(|| self.piecewise_command(name, &ready));
+            return cas::command_scope(name, None, || self.piecewise_command(name, &ready));
         }
         // Grafen spør etter skjøtene i en delt funksjon for seg; bitene spørres hver for seg.
         if let Some(query) = &mut self.graph
@@ -2267,7 +2260,10 @@ impl Evaluator<'_> {
                 other => *other == Expr::Constant(Constant::Infinity),
             });
             match closed_form(&term, &Expr::symbol(var.clone()), &limits[0], &limits[1]) {
-                Ok(closed) => return Ok(closed),
+                Ok(closed) => {
+                    cas::remember_answer(&closed, name, &series_call(&term, &var, &limits));
+                    return Ok(closed);
+                }
                 Err(e) if infinite => return Err(e.message()),
                 Err(_) => self.restrictions.truncate(before),
             }
@@ -2304,6 +2300,9 @@ impl Evaluator<'_> {
         {
             return Ok(sum);
         }
+        let mark = self.restrictions.len();
+        let open = watched::aside(|| self.walk(&body, bound, &inner, depth)).0.ok();
+        self.restrictions.truncate(mark);
         let mut terms = Vec::with_capacity(count);
         let mut total = 0;
         for k in 0..count {
@@ -2333,7 +2332,11 @@ impl Evaluator<'_> {
             Series::Sum => cas::reduce(lists::Op::Sum, &terms, &[]),
             Series::Product => cas::reduce(lists::Op::Product, &terms, &[]),
         };
-        reduced.map_err(|e| e.message())
+        let reduced = reduced.map_err(|e| e.message())?;
+        if let Some(open) = open {
+            cas::remember_answer(&reduced, name, &series_call(&open, &var, &limits));
+        }
+        Ok(reduced)
     }
 
     /// Leddet `body` i en rekke, regnet ut for `var = at`.
@@ -2405,6 +2408,11 @@ impl Evaluator<'_> {
         }
         sum.finish(None).map(Some).map_err(|e| e.message())
     }
+}
+
+/// Argumentene til en rekke: leddet, løpevariabelen og grensene.
+fn series_call(term: &Expr, var: &str, limits: &[Expr]) -> Vec<Expr> {
+    [term.clone(), Expr::symbol(var)].into_iter().chain(limits.iter().cloned()).collect()
 }
 
 /// Står det en rekke eller et produkt som ikke er regnet ut, i uttrykket?

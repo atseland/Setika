@@ -10,7 +10,7 @@ mod run;
 pub use counts::counted_names;
 pub use run::curve_is_second as tangent_curve_is_second;
 use run::run;
-pub(crate) use run::{curve_body, implicit_curve, implicit_position};
+pub(crate) use run::{curve_body, implicit_curve, implicit_position, substitution_pairs};
 
 use crate::angle;
 use crate::condition::Assumptions;
@@ -673,6 +673,13 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
                     Some(vars) => vars,
                     None => crate::solve::chosen_unknowns(counts::problem(&args[0])),
                 });
+            // Et integral med vilkår (`x^2/2 når x ≥ 0`) inni en derivasjon: vilkårene følger svaret.
+            let mut limits = Vec::new();
+            if let (Command::Derivative, Some(body)) = (command(op), args.first_mut())
+                && !matches!(body, Expr::Assign { .. } | Expr::Equation { .. } | Expr::List(_))
+            {
+                (*body, limits) = crate::split_conditions(body);
+            }
             // Likningen slik den står, til kontrollen av røttene i `NLøs`.
             let equation = count.as_ref().map(|_| counts::problem(&args[0]).clone());
             // `2·(−3)^(n−1) = −54`: et negativt grunntall er bare definert for hele eksponenter, så
@@ -724,26 +731,20 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
                 (None, _) => result,
             };
             let result = crate::with_conditions(result, given);
+            let result = crate::with_conditions(result, limits);
             match mode {
                 Mode::Exact => Ok(result),
                 Mode::Numeric { digits } => decimal::approximate(&result, digits),
             }
         })
     };
-    match (command(op), args.first()) {
-        (Command::Derivative, Some(function)) => crate::constraint::derivative_scope(function, run),
-        (command @ (Command::Integral | Command::Limit), Some(first)) => {
-            let inherited = conditions_of(command, first, &args[1..]);
-            crate::constraint::inherited_scope(inherited.as_ref(), run)
-        }
-        _ => crate::constraint::computed_scope(run),
-    }
+    crate::constraint::command_scope(name, Some(args), run)
 }
 
-/// Betingelsene svaret på `Integral(…)` eller `Grense(…)` arver ([`crate::constraint::inherited`]).
-fn conditions_of(command: Command, first: &Expr, rest: &[Expr]) -> Option<Expr> {
+/// Uttrykket, variabelen og grensene i et integral, eller i en grense når `limit` er sann.
+pub(crate) fn over_variable(args: &[Expr], limit: bool) -> Option<(Expr, String, &[Expr])> {
+    let (first, rest) = args.split_first()?;
     let (f, hint) = function(first).ok()?;
-    let limit = matches!(command, Command::Limit);
     let rest = match rest {
         [rest @ .., Expr::Text(_)] => rest,
         rest => rest,
@@ -754,7 +755,7 @@ fn conditions_of(command: Command, first: &Expr, rest: &[Expr]) -> Option<Expr> 
         ([v, bounds @ ..], false) if bounds.len() == 2 => (symbol(v)?.to_owned(), bounds),
         _ => (variable_of(&f, hint).ok()?, rest),
     };
-    crate::constraint::inherited(&f, &var, bounds, !limit)
+    Some((f, var, bounds))
 }
 
 /// Hvor `eval_graph` leter: hele tallinja, et valgt intervall, eller et utsnitt (der funksjonen

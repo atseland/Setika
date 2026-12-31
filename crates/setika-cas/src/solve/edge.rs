@@ -10,6 +10,11 @@ impl Band {
     fn outward(lo: f64, hi: f64) -> Option<Self> {
         (lo.is_finite() && hi.is_finite()).then(|| Self(lo.next_down(), hi.next_up()))
     }
+    /// Med rom for avrundingen i en funksjon fra standardbiblioteket.
+    fn rounded(lo: f64, hi: f64) -> Option<Self> {
+        let pad = 16. * f64::EPSILON * lo.abs().max(hi.abs());
+        Self::outward(lo - pad, hi + pad)
+    }
     fn product(self, r: Self) -> Option<Self> {
         let p = [self.0 * r.0, self.0 * r.1, self.1 * r.0, self.1 * r.1];
         Self::outward(
@@ -43,6 +48,22 @@ fn interval(n: &Node, var: &str, x: Band) -> Option<Band> {
             Band::outward(s.0 + v.0, s.1 + v.1)
         }),
         Node::Mul(a) => a.iter().try_fold(Band(1., 1.), |s, t| s.product(eval(t)?)),
+        Node::Const(Cn::E) => Band::outward(std::f64::consts::E, std::f64::consts::E),
+        Node::Const(Cn::Pi) => Band::outward(std::f64::consts::PI, std::f64::consts::PI),
+        Node::Pow(b, e) if **b == Node::Const(Cn::E) => {
+            let Band(l, h) = eval(e)?;
+            Band::rounded(l.exp(), h.exp())
+        }
+        // Voksende for en positiv eksponent, avtakende for en negativ.
+        Node::Pow(b, e) if e.as_num().is_some_and(|k| !k.is_integer()) => {
+            let k = e.as_num()?.to_f64()?;
+            let Band(l, h) = eval(b)?;
+            if l <= 0. {
+                return None;
+            }
+            let (p, q) = (l.powf(k), h.powf(k));
+            Band::rounded(p.min(q), p.max(q))
+        }
         Node::Pow(b, e) if e.as_num()?.is_integer() => {
             let k = e.as_num()?.to_i32()?;
             if k.unsigned_abs() > 12 {
@@ -62,9 +83,7 @@ fn interval(n: &Node, var: &str, x: Band) -> Option<Band> {
             if l <= 0. {
                 return None;
             }
-            let (a, b) = (l.ln(), h.ln());
-            let pad = 16. * f64::EPSILON * a.abs().max(b.abs()).max(1.);
-            Band::outward(a - pad, b + pad)
+            Band::rounded(l.ln(), h.ln())
         }
         _ => None,
     }
@@ -101,13 +120,47 @@ fn isolate(f: &Node, var: &str, mut l: f64, mut h: f64) -> Option<f64> {
     (h - l <= 1e-10 * l.abs()).then(|| l.midpoint(h))
 }
 
-pub(crate) fn recover(
+/// En rot tett ved en grense for definisjonsmengden.
+struct EdgeRoot {
+    at: f64,
+    edge: f64,
+    /// Avstanden fra grensen, med fortegn. Den har alle sifrene også når `at` nesten er grensen.
+    away: f64,
+}
+
+impl EdgeRoot {
+    /// Er `x` den samme roten, funnet av et søk?
+    fn is(&self, x: f64) -> bool {
+        (x - self.at).abs() <= 4. * f64::EPSILON * self.at.abs()
+            || ((x - self.edge) - self.away).abs() <= 1e-3 * self.away.abs()
+    }
+}
+
+/// Hvor mange ganger lengre avstand hvert intervall fra grensen dekker.
+const STEP: f64 = 1e3;
+
+/// Så langt fra grensen letes det, i forhold til størrelsen på den. Lenger ute ser det vanlige søket
+/// røttene, og de slipper gjennom kontrollen av kravene.
+const NEAR: f64 = 1e-4;
+
+/// Legg til røttene tett ved grensene som søket ikke fant.
+pub(super) fn add_recovered(
+    found: &mut Vec<f64>,
     f: &Node,
     var: &str,
     conditions: &[Constraint],
-    (a, b): (f64, f64),
-) -> Vec<f64> {
-    let mut out = Vec::new();
+    range: (f64, f64),
+) {
+    for root in recover(f, var, conditions, range) {
+        if !found.iter().any(|x| root.is(*x)) {
+            found.push(root.at);
+        }
+    }
+    found.sort_by(f64::total_cmp);
+}
+
+fn recover(f: &Node, var: &str, conditions: &[Constraint], (a, b): (f64, f64)) -> Vec<EdgeRoot> {
+    let mut out: Vec<EdgeRoot> = Vec::new();
     if conditions.is_empty() || conditions.len() > 12 || f.size() > 100 {
         return out;
     }
@@ -157,7 +210,7 @@ pub(crate) fn recover(
             let Some(center) = edge.to_f64().filter(|x| x.is_finite()) else {
                 continue;
             };
-            let radius = 2e-12 * center.abs() + 2e-13;
+            let radius = NEAR * center.abs().max(1.0);
             if center + radius < a || center - radius > b {
                 continue;
             }
@@ -180,19 +233,26 @@ pub(crate) fn recover(
             let Ok(local) = shift(f) else {
                 continue;
             };
-            let gap = if center == 0.0 {
-                radius * 1e-15
-            } else {
-                (center.next_up() - center).max(radius * 1e-18)
+            // Nærmere enn dette er roten grensen selv i flyttall. Fortegnet der er det grensen gir:
+            // er det et annet lenger ute, ligger det en rot imellom.
+            let gap = if center == 0.0 { 1e-300 } else { center.next_up() - center };
+            let steps =
+                std::iter::successors(Some(gap), |t| Some(t * STEP).filter(|t| *t < radius));
+            let steps: Vec<f64> = steps.chain([radius]).collect();
+            let bands = steps.windows(2).flat_map(|w| [(-w[1], -w[0]), (w[0], w[1])]);
+            let shifted_conditions: Vec<(&Constraint, Node)> = match conditions
+                .iter()
+                .map(|c| Ok((c, shift(c.argument())?)))
+                .collect::<Result<_>>()
+            {
+                Ok(shifted) => shifted,
+                Err(_) => continue,
             };
-            for (lo, hi) in [(-radius, -gap), (gap, radius)] {
+            for (lo, hi) in bands {
                 let (l, h) = (lo.max(a - center), hi.min(b - center));
                 if l >= h
-                    || !conditions.iter().all(|condition| {
-                        let Ok(g) = shift(condition.argument()) else {
-                            return false;
-                        };
-                        let Some(band) = interval(&g, var, Band(l, h)) else {
+                    || !shifted_conditions.iter().all(|(condition, g)| {
+                        let Some(band) = interval(g, var, Band(l, h)) else {
                             return false;
                         };
                         match condition {
@@ -213,13 +273,13 @@ pub(crate) fn recover(
                         .iter()
                         .all(|c| Fun::new(c.argument(), var).is_ok_and(|g| c.admits(g.at(v))))
                 {
-                    out.push(v);
+                    out.push(EdgeRoot { at: v, edge: center, away: t });
                 }
             }
         }
     }
-    out.sort_by(f64::total_cmp);
-    out.dedup();
+    out.sort_by(|p, q| p.at.total_cmp(&q.at));
+    out.dedup_by(|p, q| p.at.total_cmp(&q.at).is_eq());
     out
 }
 
@@ -234,10 +294,9 @@ pub(crate) fn supplement(
         return;
     }
     let before = list.len();
-    for v in recover(f, var, conditions, range) {
-        if !list.iter().any(|r| {
-            numeric::value(&r.value).is_some_and(|x| (x - v).abs() <= 4. * f64::EPSILON * v.abs())
-        }) && let Some(root) = Root::approximate(v)
+    for found in recover(f, var, conditions, range) {
+        if !list.iter().any(|r| numeric::value(&r.value).is_some_and(|x| found.is(x)))
+            && let Some(root) = Root::approximate(found.at)
         {
             list.push(root);
         }

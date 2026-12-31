@@ -188,12 +188,21 @@ fn solve_rows(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Re
     // Den eksakte veien har sitt eget budsjett: går det tomt (`TooLarge`), har det numeriske søket
     // fortsatt sitt.
     set_only_searched(false);
-    let exact = if command == Command::Solve {
-        crate::budget::outside(|| {
-            crate::budget::run(&[first], || solve_exact(command, first, rest, wrong))
-        })
-    } else {
-        solve_exact(command, first, rest, wrong)
+    let (exact, searched) = crate::budget::searching(|| {
+        if command == Command::Solve {
+            crate::budget::outside(|| {
+                crate::budget::run(&[first], || solve_exact(command, first, rest, wrong))
+            })
+        } else {
+            solve_exact(command, first, rest, wrong)
+        }
+    });
+    // Et søk uten treff viser ikke at likningen ikke har løsninger.
+    let exact = match exact {
+        Ok(Expr::List(found)) if command == Command::Solve && searched && found.is_empty() => {
+            Err(CasError::CannotSolve)
+        }
+        other => other,
     };
     // Er svaret bare tall funnet ved søk, er det ikke bevist: det grundigere numeriske søket får
     // sjekke det (en rot like ved en pol kan ellers skrives som selve polen). Gir det ikke svar,
@@ -403,12 +412,21 @@ fn lift_conditions(e: &Expr) -> (Expr, Vec<Expr>) {
     (out, found)
 }
 
+/// En ulikhet, eller flere på rad (`-1/2 ≤ x ≤ 3`).
+fn is_inequality(e: &Expr) -> bool {
+    match e {
+        Expr::Relation { .. } => true,
+        Expr::Binary { op: BinaryOp::And, lhs, rhs } => is_inequality(lhs) && is_inequality(rhs),
+        _ => false,
+    }
+}
+
 fn lift(e: &Expr, found: &mut Vec<Expr>) -> Expr {
     if let Expr::Call { name, args } = e
         && name == crate::condition::WHEN
         && let Some((value, conds)) = args.split_first()
         && !conds.is_empty()
-        && conds.iter().all(|c| matches!(c, Expr::Relation { .. }))
+        && conds.iter().all(is_inequality)
     {
         found.extend(conds.iter().cloned());
         return lift(value, found);
@@ -581,7 +599,8 @@ fn within(
 /// ved en ende. Et treff har tolv sifre, så roten `2π` ble `6.28318530718 > 2π` og falt ut av
 /// `x <= 2π`, og `π/2` ble `1.57079632679 < π/2` og ble med i `x < π/2`. Derfor spørres enden selv:
 /// - Er den en løsning, er treffet enden, og hører med når intervallet er lukket der.
-/// - Er den bevist ikke en løsning, er treffet en rot innenfor: søket gikk bare i intervallet.
+/// - Er den bevist ikke en løsning, også fordi likningen er udefinert der (`ln(x - 2)` i 2), er treffet
+///   en rot innenfor: søket gikk bare i intervallet.
 /// - Kan det ikke avgjøres, teller et treff som er enden i alle sifre, som enden.
 fn at_end(v: f64, ends: &[Bound], var: &str, equation: &Expr) -> Option<bool> {
     // En dobbel rot finnes bare med halvparten av sifrene.
@@ -604,9 +623,19 @@ fn at_end(v: f64, ends: &[Bound], var: &str, equation: &Expr) -> Option<bool> {
             Some(true) => Some(end.closed),
             _ if distance > ROUNDED => None,
             Some(false) => Some(true),
+            None if undefined_at(&zero, var, &end.value) => Some(true),
             None => Some(end.closed),
         }
     })
+}
+
+/// Bryter `at` et krav likningen stiller (`ln(x - 2)` i 2)?
+fn undefined_at(equation: &Expr, var: &str, at: &Expr) -> bool {
+    let Ok(at) = crate::convert::from_expr(at) else { return false };
+    let mut demands = Vec::new();
+    crate::constraint::as_written(equation, var, &mut demands);
+    let at = [(var.to_owned(), at)];
+    demands.iter().any(|c| !c.allows(&at, true))
 }
 
 fn derivative(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
@@ -645,7 +674,8 @@ pub(super) fn fundamental_theorem(args: &[Expr]) -> Option<Result<Expr>> {
         _ => return None,
     };
     let moves = |e: &Expr| e.free_symbols().contains(&var);
-    if *t == var || (!moves(a) && !moves(b)) || body.free_symbols().contains(&var) {
+    // Er integrasjonsvariabelen den samme (`Integral(ln(x); x, 1, x)`), er den i `body` bundet.
+    if (!moves(a) && !moves(b)) || (*t != var && moves(body)) {
         return None;
     }
     let term = |bound: &Expr| -> Result<Option<Expr>> {
@@ -687,30 +717,30 @@ fn integral(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     }
 }
 
-fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
-    let pairs: Vec<(String, Expr)> = match rest {
+/// Navnene og verdiene i `Bytt(uttrykk; x = 3, y = 2)` og `Bytt(uttrykk; x, 3)`.
+pub(crate) fn substitution_pairs(rest: &[Expr]) -> Option<Vec<(String, Expr)>> {
+    let items = match rest {
+        [] => return None,
         [v, value] if symbol(v).is_some() => {
-            vec![(symbol(v).ok_or_else(wrong)?.to_owned(), value.clone())]
+            return Some(vec![(symbol(v)?.to_owned(), value.clone())]);
         }
-        [_, ..] => {
-            let items = match rest {
-                [Expr::List(v)] => v.as_slice(),
-                other => other,
-            };
-            items
-                .iter()
-                .map(|e| match e {
-                    Expr::Equation { lhs, rhs } => Some((symbol(lhs)?.to_owned(), (**rhs).clone())),
-                    Expr::Assign { name, params: None, pieces } => {
-                        Some((name.clone(), pieces[0].value.clone()))
-                    }
-                    _ => None,
-                })
-                .collect::<Option<_>>()
-                .ok_or_else(wrong)?
-        }
-        _ => return Err(wrong()),
+        [Expr::List(items)] => items.as_slice(),
+        other => other,
     };
+    items
+        .iter()
+        .map(|e| match e {
+            Expr::Equation { lhs, rhs } => Some((symbol(lhs)?.to_owned(), (**rhs).clone())),
+            Expr::Assign { name, params: None, pieces } => {
+                Some((name.clone(), pieces[0].value.clone()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
+    let pairs = substitution_pairs(rest).ok_or_else(wrong)?;
     // Røttene av en løsningsmengde kan falle sammen når en parameter får en verdi
     // (`x = -2 ∨ x = -2` for `x^2 + b x + 4 = 0` med b = 4): hver rot står én gang (E33).
     // Bare alternative løsninger av samme ukjente slås sammen (`condition::solution_groups`, med

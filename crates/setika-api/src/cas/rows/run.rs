@@ -13,7 +13,7 @@ use super::origin::{
     without_marks,
 };
 use super::references::{MAX_NODES, rewrite, size};
-use super::written_form::{Question, WrittenForm, plain_definition, with_domains};
+use super::written_form::{Question, WrittenForm, plain_definition};
 use crate::cas::engine::{self, shown};
 use crate::cas::engine::{Definition, Definitions, SymbolicCas};
 use crate::cas::sequences;
@@ -530,7 +530,6 @@ fn run_rounded(
     };
     let unmeasured = expr;
     let (expr, measures) = with_measures(&unmeasured, c, definitions);
-    let expr = with_domains(&expr, cas, definitions);
     if let Some(result) = crate::probability::cas_value(mode, &expr, c) {
         let result = match result {
             Ok(result) => result,

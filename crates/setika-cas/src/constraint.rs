@@ -5,7 +5,8 @@
 //! kan fjerne dem), [`domain`] av kanonisk form. Begge bruker [`function_conditions`].
 
 use num_integer::Integer;
-use num_traits::Signed;
+use num_traits::{Signed, ToPrimitive};
+use setika_expr::commands::CasOp;
 use setika_expr::{BinaryOp, Expr, RelOp, UnaryOp, msg};
 
 use crate::condition::Assumptions;
@@ -30,6 +31,26 @@ impl Constraint {
         match self {
             Constraint::NonZero(n) | Constraint::Positive(n) | Constraint::NonNegative(n) => n,
         }
+    }
+
+    /// Kravet med verdiene satt inn samtidig, forenklet. `None` når det ikke lenger er et krav til en
+    /// bokstav, eller argumentet ikke har en verdi der.
+    fn replaced(&self, values: &[(String, Node)]) -> Option<Constraint> {
+        let temporary = crate::placeholder::simultaneous;
+        let mut g = self.argument().clone();
+        for (i, (var, _)) in values.iter().enumerate() {
+            g = g.subs(var, &node::sym(&temporary(i)));
+        }
+        for (i, (_, value)) in values.iter().enumerate() {
+            g = g.subs(&temporary(i), value);
+        }
+        let g = simplify::simplify(&g).ok()?;
+        let without_value = |n: &Node| matches!(n, Node::Undefined | Node::Const(Cn::I));
+        (g.has_symbols() && !g.any(&without_value)).then_some(match self {
+            Constraint::NonZero(_) => Constraint::NonZero(g),
+            Constraint::Positive(_) => Constraint::Positive(g),
+            Constraint::NonNegative(_) => Constraint::NonNegative(g),
+        })
     }
 
     pub(crate) fn subs(&self, var: &str, value: &Node) -> Constraint {
@@ -140,8 +161,8 @@ pub(crate) fn broken_between(conditions: &[Constraint], var: &str, low: f64, hig
 thread_local! {
     /// Svarene fra kommandoer inni det som løses (`Integral(…)` i `Løs(Integral(…) = 12; m)`).
     static COMPUTED: std::cell::RefCell<Vec<Expr>> = const { std::cell::RefCell::new(Vec::new()) };
-    /// Deriverte inni det som løses, med funksjonen de er derivert av (`(1/x, ln(x))`), og integraler
-    /// og grenser med betingelsene de har arvet ([`inherited`]).
+    /// Svar fra kommandoer inni det som løses, med et uttrykk som stiller kravene de bærer
+    /// ([`demands`]): `1/x` fra `Deriver(ln(x))` med `ln(x)`.
     static DERIVED: std::cell::RefCell<Vec<(Expr, Expr)>> =
         const { std::cell::RefCell::new(Vec::new()) };
     /// Funksjonene fra [`DERIVED`] som [`as_written`] leser nå.
@@ -150,70 +171,269 @@ thread_local! {
     static RUNNING: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// Er en utregning i gang som skal huske deriverte utenfor kommandoer også?
     static REMEMBERING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Kommandoen som sist ble ferdig, og hvor i [`DERIVED`] det den husket begynner.
+    static FINISHED: std::cell::Cell<Option<(CasOp, usize)>> = const { std::cell::Cell::new(None) };
 }
 
-/// Kjør en kommando. Svaret huskes som utregnet (ikke skrevet av brukeren) så lenge kommandoen
-/// utenfor er i gang; [`as_written`] leser ikke betingelser ut av det.
-pub fn computed_scope<E>(
+/// Kjør kommandoen `name`. Svaret huskes som utregnet (ikke skrevet av brukeren) så lenge kommandoen
+/// utenfor er i gang, og [`as_written`] leser ikke betingelser ut av det, bare dem svaret bærer med seg
+/// fra argumentene `args` ([`demands`]): `Løs(Deriver(x² ln x) = 0)` skal ikke gi `x = 0`, og
+/// `Løs(Integral(sqrt(x)^2) = 1/2)` ikke `x = -1` (KR12, G3 og #281). `None` når kommandoen regnes ut
+/// av en kommando inni, som har lest argumentene.
+pub fn command_scope<E>(
+    name: &str,
+    args: Option<&[Expr]>,
     run: impl FnOnce() -> std::result::Result<Expr, E>,
 ) -> std::result::Result<Expr, E> {
-    scope(Source::Computed, run)
-}
-
-/// Hva svaret på en kommando arver av uttrykket den fikk.
-enum Source<'a> {
-    /// Ingenting: betingelsene i svaret er ikke skrevet av brukeren.
-    Computed,
-    /// Den deriverte av funksjonen: betingelsene i begge.
-    Derivative(&'a Expr),
-    /// Bare betingelsene som er samlet i uttrykket ([`inherited`]), ikke dem i svaret.
-    Inherited(Option<&'a Expr>),
-}
-
-/// Kjør `Integral(…)` eller `Grense(…)`. Svaret er bare definert der betingelsene i `conditions`
-/// ([`inherited`]) holder: `Integral(sqrt(x)^2)` er `x^2/2` bare for `x ≥ 0` (#281). `None` når de
-/// leses av kommandoen som kjøres inni.
-pub fn inherited_scope<E>(
-    conditions: Option<&Expr>,
-    run: impl FnOnce() -> std::result::Result<Expr, E>,
-) -> std::result::Result<Expr, E> {
-    scope(Source::Inherited(conditions), run)
-}
-
-/// Betingelsene svaret på et integral eller en grense av `f` i variabelen `over` arver, samlet i et
-/// uttrykk som stiller dem. Det som ikke har med variabelen å gjøre, gjelder som det er, også i
-/// grensene `bounds`. Et integral (`within`) finnes bare der `f` gjør det; randen er med, og en nevner
-/// gir ingen betingelse, som i [`computed_range`]. Hvor nær en grense kommer det `f` ikke er
-/// definert for, sier ikke `f` alene, så der gir variabelen ingen betingelse.
-pub(crate) fn inherited(f: &Expr, over: &str, bounds: &[Expr], within: bool) -> Option<Expr> {
-    let mut found = Vec::new();
-    for e in std::iter::once(f).chain(bounds) {
-        for var in e.free_symbols() {
-            as_written(e, &var, &mut found);
-        }
+    let op = crate::command_op(name);
+    let carries = op.is_some_and(carries);
+    let nested = RUNNING.with(|r| r.replace(r.get() + 1)) > 0;
+    // Den ytterste kommandoen ser ikke deriverte som står ved siden av den.
+    let beside = if nested { Vec::new() } else { DERIVED.with(std::cell::RefCell::take) };
+    let marks = (COMPUTED.with(|c| c.borrow().len()), DERIVED.with(|c| c.borrow().len()));
+    let result = run();
+    RUNNING.with(|r| r.set(r.get() - 1));
+    let remembers = carries && (nested || REMEMBERING.get());
+    // Kravene leses mens svarene fra kommandoene inni huskes.
+    let own = match (&result, op, args) {
+        (Ok(answer), Some(op), Some(args)) if remembers => carried(answer, op, args),
+        _ => Vec::new(),
+    };
+    COMPUTED.with(|c| c.borrow_mut().truncate(marks.0));
+    // Det samme svaret regnet ut inni (geo sender `f(x)` videre til motoren som `ln(x)`) beholder
+    // kravene sine, så betingelsene i den utfoldede funksjonen også følger med.
+    let mut inner = DERIVED.with(|c| c.borrow_mut().split_off(marks.1));
+    // Med verdiene satt inn gjelder kravene andre steder, også når svaret er det samme som før
+    // (`x^2 - 2` med `-x` for `x`): bare det den samme kommandoen leste, står.
+    if op == Some(CasOp::Substitute) {
+        let same = FINISHED.get().filter(|(last, _)| args.is_none() && *last == CasOp::Substitute);
+        let own_from = same.map_or(usize::MAX, |(_, from)| from.saturating_sub(marks.1));
+        inner.drain(..own_from.min(inner.len()));
     }
-    let ends: Vec<Node> = bounds.iter().filter_map(|b| convert::from_expr(b).ok()).collect();
-    let mut kept = Vec::new();
-    for c in found {
+    FINISHED.set(op.map(|op| (op, DERIVED.with(|c| c.borrow().len()))));
+    if !nested {
+        DERIVED.with(|c| c.replace(beside));
+    }
+    let Ok(answer) = &result else { return result };
+    // Den deriverte er bare definert der den selv er det også: betingelsene i svaret leses.
+    if nested && op != Some(CasOp::Derivative) {
+        COMPUTED.with(|c| c.borrow_mut().push(answer.clone()));
+    }
+    if remembers {
+        let values = values_in(answer);
+        DERIVED.with(|c| {
+            let mut c = c.borrow_mut();
+            c.extend(inner.into_iter().filter(|(d, _)| values.contains(d)));
+            c.extend(own);
+        });
+    }
+    result
+}
+
+/// Verdien i svaret `answer` uten vilkårene, og koordinatene i en vektor: en likning mellom vektorer
+/// løses koordinat for koordinat.
+fn values_in(answer: &Expr) -> Vec<Expr> {
+    let (value, _) = crate::split_conditions(answer);
+    let coordinates: Vec<Expr> = value.coordinates().unwrap_or_default().to_vec();
+    std::iter::once(value).chain(coordinates).collect()
+}
+
+/// `answer` er svaret på rekken eller produktet `name`, satt sammen ledd for ledd uten en kommando
+/// inni som leser argumentene `args`: leddet, løpevariabelen og grensene.
+pub fn remember_answer(answer: &Expr, name: &str, args: &[Expr]) {
+    if !REMEMBERING.get() && RUNNING.get() == 0 {
+        return;
+    }
+    if let Some(op) = crate::command_op(name).filter(|op| carries(*op)) {
+        let own = carried(answer, op, args);
+        DERIVED.with(|c| c.borrow_mut().extend(own));
+    }
+}
+
+/// Svaret med uttrykkene som stiller kravene det bærer, slik [`DERIVED`] husker dem.
+fn carried(answer: &Expr, op: CasOp, args: &[Expr]) -> Vec<(Expr, Expr)> {
+    let mut from = Vec::new();
+    // Den deriverte står med funksjonen selv: `x^x` har en verdi i -2, men ingen derivert.
+    if op == CasOp::Derivative
+        && let Some(f) = args.first()
+    {
+        from.push(f.assigned_value().unwrap_or(f).clone());
+    }
+    from.extend(demands(op, args).and_then(asking));
+    let values = values_in(answer);
+    from.iter().flat_map(|f| values.iter().map(|v| (v.clone(), f.clone()))).collect()
+}
+
+/// Bærer svaret på kommandoen kravene uttrykket i den stiller ([`demands`])?
+fn carries(op: CasOp) -> bool {
+    demands_from(op).is_some()
+}
+
+/// Bærer svaret på kommandoen `name` kravene uttrykket i den stiller?
+pub fn carries_conditions(name: &str) -> bool {
+    crate::command_op(name).is_some_and(carries)
+}
+
+/// Hva svaret på en kommando arver kravene av.
+enum From {
+    /// Uttrykket i første argument, slik det er skrevet.
+    Written,
+    /// En av sidene i likningen i første argument, høyre når den er sann.
+    Side(bool),
+    /// Uttrykket med verdiene satt inn.
+    Substituted,
+    /// Uttrykket der variabelen er bundet mellom grenser.
+    Integral,
+    /// Uttrykket nær et punkt.
+    Limit,
+    /// Alle leddene i en rekke.
+    Terms,
+}
+
+/// Den ene tabellen over kommandoer som bærer krav: svaret er uttrykket, eller regnet av det, og er
+/// bare definert der uttrykket er det. `None` for de andre (`Løs`, `Nullpunkt`, `Taylor`).
+fn demands_from(op: CasOp) -> Option<From> {
+    Some(match op {
+        CasOp::Derivative
+        | CasOp::Simplify
+        | CasOp::Expand
+        | CasOp::Factor
+        | CasOp::ComplexFactor
+        | CasOp::PartialFractions
+        | CasOp::Numeric => From::Written,
+        CasOp::LeftSide => From::Side(false),
+        CasOp::RightSide => From::Side(true),
+        CasOp::Substitute => From::Substituted,
+        CasOp::Integral | CasOp::IntegralBetween => From::Integral,
+        CasOp::Limit => From::Limit,
+        CasOp::Sum | CasOp::Product => From::Terms,
+        _ => return None,
+    })
+}
+
+/// Kravene svaret på kommandoen `op` med `args` bærer, for alle bokstavene som er igjen i det. Dette
+/// er den eneste regelen: den brukes når kommandoen regnes ut ([`command_scope`]), og når kallet står
+/// i et uttrykk som leses slik det er skrevet ([`as_written`]). `None` når kommandoen ikke bærer krav,
+/// eller argumentene ikke kan leses.
+fn demands(op: CasOp, args: &[Expr]) -> Option<Vec<Constraint>> {
+    let first = args.first()?;
+    Some(match demands_from(op)? {
+        From::Written => all_written(first.assigned_value().unwrap_or(first)),
+        From::Side(right) => {
+            let [Expr::Equation { lhs, rhs }] = args else { return None };
+            all_written(if right { rhs } else { lhs })
+        }
+        From::Substituted => {
+            let pairs = crate::command::substitution_pairs(&args[1..])?;
+            let f = first.assigned_value().unwrap_or(first);
+            let used = f.free_symbols();
+            let mut out: Vec<Constraint> = pairs
+                .iter()
+                .filter(|(var, _)| used.contains(var))
+                .flat_map(|(_, value)| all_written(value))
+                .collect();
+            let values: Vec<(String, Node)> = pairs
+                .iter()
+                .map(|(var, value)| Some((var.clone(), convert::from_expr(value).ok()?)))
+                .collect::<Option<_>>()?;
+            out.extend(all_written(f).iter().filter_map(|c| c.replaced(&values)));
+            out
+        }
+        From::Integral => {
+            let between;
+            let args = match op {
+                CasOp::IntegralBetween => {
+                    between = crate::command::integral_between(args)?;
+                    between.as_slice()
+                }
+                _ => args,
+            };
+            let (f, var, bounds) = crate::command::over_variable(args, false)?;
+            at_ends(&f, &var, bounds, true)
+        }
+        From::Limit => {
+            let (f, var, bounds) = crate::command::over_variable(args, true)?;
+            at_ends(&f, &var, bounds, false)
+        }
+        From::Terms => {
+            let flat = setika_expr::commands::series_arguments(args);
+            let [term, index, from, to] = flat.as_deref().unwrap_or(args) else { return None };
+            let (var, body) = crate::series::index_of(term, index).ok()?;
+            in_terms(&body, &var, from, to)
+        }
+    })
+}
+
+/// Alle kravene uttrykket stiller slik det er skrevet, uansett bokstav.
+fn all_written(e: &Expr) -> Vec<Constraint> {
+    let mut out = Vec::new();
+    for var in e.free_symbols() {
+        as_written(e, &var, &mut out);
+    }
+    out
+}
+
+/// Kravene til et integral eller en grense av `f` i variabelen `over`. Det som ikke har med variabelen
+/// å gjøre, gjelder som det er, også i grensene `ends`. Et integral og en grense finnes bare der `f`
+/// gjør det helt inntil endene, så et krav om fortegn gjelder der også; randen er med, og en nevner
+/// gir ingen betingelse, som i [`computed_range`]. Et ubestemt integral (`open`, uten ender) finnes
+/// bare der `f` gjør det.
+fn at_ends(f: &Expr, over: &str, ends: &[Expr], open: bool) -> Vec<Constraint> {
+    let mut kept: Vec<Constraint> = ends.iter().flat_map(all_written).collect();
+    let at: Vec<Node> = ends.iter().filter_map(|b| convert::from_expr(b).ok()).collect();
+    for c in all_written(f) {
         if !c.argument().depends_on(over) {
             kept.push(c);
             continue;
         }
-        let (true, Constraint::Positive(g) | Constraint::NonNegative(g)) = (within, &c) else {
+        let (Constraint::Positive(g) | Constraint::NonNegative(g)) = c else { continue };
+        if ends.is_empty() && open {
+            kept.push(Constraint::NonNegative(g));
             continue;
-        };
-        match ends.as_slice() {
-            [] => kept.push(Constraint::NonNegative(g.clone())),
-            ends => kept.extend(
-                ends.iter()
-                    .filter_map(|end| simplify::simplify(&g.subs(over, end)).ok())
-                    .filter(|g| *g != Node::Undefined && g.has_symbols())
-                    .map(Constraint::NonNegative),
-            ),
         }
+        let g = Constraint::NonNegative(g);
+        kept.extend(at.iter().filter_map(|end| g.replaced(&[(over.to_owned(), end.clone())])));
     }
+    kept
+}
+
+/// Så mange ledd i en rekke leses ett for ett.
+const READ_TERMS: i64 = 100;
+
+/// Kravene til leddene `body` når `index` går fra `from` til `to`: summen finnes bare når hvert ledd
+/// gjør det. Løpevariabelen finnes ikke i svaret. Med mange ledd, eller en ukjent grense, leses
+/// endene; et krav bare om bokstaven i grensen (`k/k` for k = n) er ikke med, for da er rekken tom
+/// eller leddene telles fra den kjente enden.
+fn in_terms(body: &Expr, index: &str, from: &Expr, to: &Expr) -> Vec<Constraint> {
+    let ends = [from, to].map(|e| convert::from_expr(e).and_then(|n| simplify::simplify(&n)).ok());
+    let whole =
+        |e: &Option<Node>| e.as_ref()?.as_num().filter(|r| r.is_integer())?.numer().to_i64();
+    let at: Vec<Node> = match (whole(&ends[0]), whole(&ends[1])) {
+        (Some(a), Some(b)) if b < a => return Vec::new(),
+        (Some(a), Some(b)) if b - a < READ_TERMS => (a..=b).map(node::n).collect(),
+        _ => ends.into_iter().flatten().collect(),
+    };
+    let counted: Vec<String> = [from, to].iter().flat_map(|e| e.free_symbols()).collect();
+    let mut kept = Vec::new();
+    for c in all_written(body) {
+        if !c.argument().depends_on(index) {
+            kept.push(c);
+            continue;
+        }
+        kept.extend(
+            at.iter()
+                .filter_map(|k| c.replaced(&[(index.to_owned(), k.clone())]))
+                .filter(|c| c.argument().symbols().iter().any(|s| !counted.contains(s))),
+        );
+    }
+    kept.extend([from, to].into_iter().flat_map(all_written));
+    kept
+}
+
+/// Kravene samlet i ett uttrykk som stiller dem. Et krav som alltid holder, er ikke med.
+fn asking(list: Vec<Constraint>) -> Option<Expr> {
     let none = Assumptions::new();
-    let kept = crate::condition::tidy(kept).into_iter().filter(|c| !c.proven(&none));
+    let kept = crate::condition::tidy(list).into_iter().filter(|c| !c.proven(&none));
     let asks = |c: Constraint| {
         let g = convert::to_expr(c.argument()).ok()?;
         Some(match c {
@@ -223,55 +443,6 @@ pub(crate) fn inherited(f: &Expr, over: &str, bounds: &[Expr], within: bool) -> 
         })
     };
     kept.filter_map(asks).reduce(|a, b| Expr::binary(BinaryOp::Add, a, b))
-}
-
-/// Kjør en derivasjon av `function`. Den deriverte er bare definert der funksjonen er, så
-/// [`as_written`] leser betingelsene både i svaret og i `function`: `Løs(Deriver(x² ln x) = 0)`
-/// skal ikke gi `x = 0`, og `Løs(Deriver(ln x) = -1)` ikke `x = -1` selv om `1/x` er definert der
-/// (KR12, G3).
-pub fn derivative_scope<E>(
-    function: &Expr,
-    run: impl FnOnce() -> std::result::Result<Expr, E>,
-) -> std::result::Result<Expr, E> {
-    scope(Source::Derivative(function), run)
-}
-
-fn scope<E>(
-    source: Source<'_>,
-    run: impl FnOnce() -> std::result::Result<Expr, E>,
-) -> std::result::Result<Expr, E> {
-    let nested = RUNNING.with(|r| r.replace(r.get() + 1)) > 0;
-    // Den ytterste kommandoen ser ikke deriverte som står ved siden av den.
-    let beside = if nested { Vec::new() } else { DERIVED.with(std::cell::RefCell::take) };
-    let marks = (COMPUTED.with(|c| c.borrow().len()), DERIVED.with(|c| c.borrow().len()));
-    let result = run();
-    RUNNING.with(|r| r.set(r.get() - 1));
-    COMPUTED.with(|c| c.borrow_mut().truncate(marks.0));
-    // Den samme deriverte regnet ut inni (geo sender `f(x)` videre til motoren som `ln(x)`) beholder
-    // funksjonen sin, så betingelsene i den utfoldede funksjonen også følger med.
-    let inner = DERIVED.with(|c| c.borrow_mut().split_off(marks.1));
-    if !nested {
-        DERIVED.with(|c| c.replace(beside));
-    }
-    if let Ok(answer) = &result {
-        let read = nested || REMEMBERING.get();
-        if nested && !matches!(source, Source::Derivative(_)) {
-            COMPUTED.with(|c| c.borrow_mut().push(answer.clone()));
-        }
-        let function = match source {
-            Source::Computed => return result,
-            Source::Derivative(f) => Some(f.assigned_value().unwrap_or(f)),
-            Source::Inherited(conditions) => conditions,
-        };
-        if read {
-            DERIVED.with(|c| {
-                let mut c = c.borrow_mut();
-                c.extend(inner.into_iter().filter(|(d, _)| d == answer));
-                c.extend(function.map(|f| (answer.clone(), f.clone())));
-            });
-        }
-    }
-    result
 }
 
 /// Kjør en utregning som husker de deriverte den regner ut ([`derived_since`]), også de som ikke
@@ -285,7 +456,7 @@ pub fn remembering_derivatives<T>(run: impl FnOnce() -> T) -> T {
     result
 }
 
-/// `derivative` er den deriverte av `function`, regnet ut uten [`derivative_scope`] (`f'(x)`).
+/// `derivative` er den deriverte av `function`, regnet ut uten [`command_scope`] (`f'(x)`).
 /// Kommandoen den står i, leser betingelsene i begge. Koordinatene i en vektor huskes hver for seg:
 /// en likning mellom vektorer løses koordinat for koordinat.
 pub fn remember_derivative(derivative: &Expr, function: &Expr) {
@@ -471,6 +642,14 @@ fn collect(expr: &Expr, var: &str, values: Option<&[(String, Expr)]>, out: &mut 
                 None if rhs.free_symbols().contains(var) => add(out, lhs, Constraint::Positive),
                 None => {}
             }
+        }
+        Expr::Call { name, args }
+            if !setika_expr::is_builtin_function(name)
+                && let Some(op) = crate::command_op(name)
+                && let Some(found) = demands(op, args) =>
+        {
+            out.extend(found.into_iter().filter(|c| c.argument().depends_on(var)));
+            return;
         }
         Expr::Call { name, args } if args.iter().any(|a| a.free_symbols().contains(var)) => {
             let nodes: Result<Vec<Node>> = args.iter().map(convert::from_expr).collect();

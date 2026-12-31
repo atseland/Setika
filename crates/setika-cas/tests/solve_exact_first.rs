@@ -166,6 +166,44 @@ fn an_edge_root_and_its_close_neighbour_are_both_given() {
     assert_eq!(got, "{x = 0, x = 0.0000005}");
 }
 
+/// Løsningen ligger så nær grensen for definisjonsmengden at søket ikke skiller dem. Fortegnet inntil
+/// grensen viser at den finnes, så svaret er aldri tomt (#282).
+#[test]
+fn a_root_close_to_the_edge_of_the_domain_is_found() {
+    close(&numbers(&shown("Løs(-ln(x-2)-3*(2x-1)*(x^2-1)+1=-1)")), &[2.0 + 1.39e-11], 1e-11);
+    for input in [
+        "Løs(-ln(x-2)-3*(2x-1)*(x^2-1)+1=-1, 2 < x < 5; x)",
+        "Løs({-ln(x-2)-3*(2x-1)*(x^2-1)+1=-1, x > 2}; x)",
+        "Nullpunkt(-ln(x-2)-3*(2x-1)*(x^2-1)+2)",
+    ] {
+        assert_eq!(numbers(&shown(input)).len(), 1, "{input}: {}", shown(input));
+    }
+    let tiny = |input: &str, want: f64| {
+        let got = numbers(&shown(input));
+        assert!(matches!(got.as_slice(), [x] if (x / want - 1.0).abs() < 1e-9), "{input}: {got:?}");
+    };
+    // Relativt til avstanden fra grensen.
+    tiny("Løs(ln(x)+100+e^x=1+x)", (-100.0f64).exp());
+    tiny("Løs(ln(x)+e^x+90=0)", (-91.0f64).exp());
+}
+
+/// Et søk uten treff er ikke et bevis for at det ikke finnes løsninger.
+#[test]
+fn a_search_that_finds_nothing_is_never_an_empty_set() {
+    for input in [
+        // Roten finnes, men er nærmere 2 enn det neste flyttallet.
+        "Løs(ln(x-2)+100*x=0)",
+        "Løs(ln(x-2)*e^x+50000=0)",
+        "Løs(ln(x)+e^x=-20, 1<x<3; x)",
+        "Løs(ln(x)+20+x+e^x=0, 1 <= x <= 5; x)",
+    ] {
+        assert!(run(input).is_err(), "{input}: {}", shown(input));
+    }
+    // Bevist tomt er fortsatt tomt.
+    assert_eq!(shown("Løs(sqrt(x)+e^x=0)"), "{}");
+    assert_eq!(shown("Løs(x^2+1=0, 0<x<2; x)"), "{}");
+}
+
 #[test]
 fn a_slowly_repeating_equation_keeps_its_exact_families() {
     let got = shown("Løs(sin(x/200000)=0.5; x)");

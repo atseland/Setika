@@ -25,6 +25,7 @@
 //! oppslaget prøves på nytt først etter [`RETRY_AFTER`]: utløpet sier noe om maskinlasten, ikke om
 //! likningene, så det huskes ikke som et endelig «ingen eksakt verdi».
 
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Duration;
@@ -32,7 +33,7 @@ use web_time::Instant;
 
 use setika_cas::{CasError, Solution};
 use setika_expr::commands::{self, CasOp, Op};
-use setika_expr::{BinaryOp, Expr};
+use setika_expr::{BinaryOp, Expr, RelOp};
 use setika_geo::symbolic::{self, Lookup};
 use setika_geo::{Construction, GeoObject, ObjectId, ObjectKind, angles};
 
@@ -321,12 +322,14 @@ struct Branch {
 /// Likningene i `x` og `y` som skal løses. Ekstremalpunktene har `f'(x) = 0` som andre likning
 /// (vendepunktene `f''(x) = 0`, så tallet er ordenen); den deriveres først i oppslaget, så
 /// derivasjonen også har tidsgrensen og bufferen.
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Query {
     equations: Vec<Expr>,
     derive: Option<(Expr, u32)>,
     /// Definisjonsmengdene til grafene i en skjæring, som ulikheter i `x`.
     domains: Vec<Expr>,
+    /// Der linjestykkene og strålene i en skjæring ligger, som ulikheter i `x`.
+    reaches: Vec<Expr>,
 }
 
 /// En bit av kurven i en kommando: likningen i `x` og `y`, og mengden biten gjelder på (ulikheter i
@@ -334,11 +337,13 @@ struct Query {
 struct Part {
     equation: Expr,
     domain: Option<Expr>,
+    /// `x` kurven ligger for, når den har ender (`0 ≤ x ≤ 720` for et linjestykke).
+    reach: Option<Expr>,
 }
 
 impl Part {
     fn whole(equation: Expr) -> Vec<Part> {
-        vec![Part { equation, domain: None }]
+        vec![Part { equation, domain: None, reach: None }]
     }
 
     /// `x = 2` når biten bare gjelder i det ene punktet.
@@ -425,6 +430,7 @@ fn queries(cx: &Ctx, kind: Kind, args: &[Expr]) -> Option<Vec<Query>> {
                         Query {
                             equations: own.chain(points).collect(),
                             domains: [a, b].into_iter().filter_map(|p| p.domain.clone()).collect(),
+                            reaches: [a, b].into_iter().filter_map(|p| p.reach.clone()).collect(),
                             ..Query::default()
                         }
                     })
@@ -481,9 +487,12 @@ fn curve(cx: &Ctx, arg: &Expr) -> Option<Vec<Part>> {
     match (object, arg) {
         (Some(o), _) => object_curve(cx, o),
         // `Sirkel((0, 0), 2)` skrevet i raden er en kurve, ikke `y = Sirkel(…)`.
-        (None, Expr::Call { name, args }) if is_construction(name) => {
-            constructed_curve(cx, name, args).or_else(|| written_line(cx.c, arg)).map(Part::whole)
-        }
+        (None, Expr::Call { name, args }) if is_construction(name) => bounded_line(cx, name, args)
+            .or_else(|| {
+                constructed_curve(cx, name, args)
+                    .or_else(|| written_line(cx.c, arg))
+                    .map(Part::whole)
+            }),
         (None, _) => written_curve(cx, arg),
     }
 }
@@ -566,8 +575,13 @@ fn written_curve(cx: &Ctx, e: &Expr) -> Option<Vec<Part>> {
                     .into_iter()
                     .chain(conditions)
                     .reduce(|a, b| Expr::binary(BinaryOp::And, a, b));
-                (!matches!(height, Expr::Equation { .. }) && allowed(&height, &["x"]))
-                    .then(|| Part { equation: Expr::equation(Expr::symbol("y"), height), domain })
+                (!matches!(height, Expr::Equation { .. }) && allowed(&height, &["x"])).then(|| {
+                    Part {
+                        equation: Expr::equation(Expr::symbol("y"), height),
+                        domain,
+                        reach: None,
+                    }
+                })
             })
             .collect()
     })
@@ -618,15 +632,51 @@ fn object_curve(cx: &Ctx, o: &GeoObject) -> Option<Vec<Part>> {
     let value = rows::value_of(&definition, &o.name).unwrap_or(&definition);
     match value {
         Expr::Equation { .. } => written_curve(cx, value),
-        Expr::Call { name, args } => constructed_curve(cx, name, args)
-            .or_else(|| rows::exact_line(cx.c, o, &engine::SymbolicCas::default()))
-            .map(Part::whole),
+        Expr::Call { name, args } => bounded_line(cx, name, args).or_else(|| {
+            constructed_curve(cx, name, args)
+                .or_else(|| rows::exact_line(cx.c, o, &engine::SymbolicCas::default()))
+                .map(Part::whole)
+        }),
         _ => None,
     }
 }
 
 fn is_construction(name: &str) -> bool {
     commands::named(name).any(|r| matches!(r.op, Op::Construction { .. }))
+}
+
+/// Linjestykket eller strålen `name(P, Q)` som likning, og `x` den ligger for. `None` når den er loddrett.
+fn bounded_line(cx: &Ctx, name: &str, args: &[Expr]) -> Option<Vec<Part>> {
+    let is = |wanted: &str| {
+        commands::named(name).any(|r| matches!(r.op, Op::Construction { tag, .. } if tag == wanted))
+    };
+    let (segment, ray) = (is("Segment"), is("Ray"));
+    let ([p, q], true) = (args, segment || ray) else { return None };
+    let ((from, start), (to, stop)) = (point(cx, p)?, point(cx, q)?);
+    let (first, last) = (number(&from)?, number(&to)?);
+    let turned = match first.partial_cmp(&last)? {
+        Ordering::Equal => return None,
+        order => order == Ordering::Greater,
+    };
+    let (low, high) = if turned { (&to, &from) } else { (&from, &to) };
+    let x = || Expr::symbol("x");
+    let after = Expr::relation(RelOp::Ge, x(), low.clone());
+    let before = Expr::relation(RelOp::Le, x(), high.clone());
+    let reach = match (segment, turned) {
+        (true, _) => Expr::binary(BinaryOp::And, after, before),
+        (false, false) => after,
+        (false, true) => before,
+    };
+    // `y = a·x + b`, så skjæringen med en graf er én likning i `x`, som for en linje.
+    let slope = Expr::binary(
+        BinaryOp::Div,
+        Expr::binary(BinaryOp::Sub, stop, start.clone()),
+        Expr::binary(BinaryOp::Sub, to, from.clone()),
+    );
+    let away = Expr::binary(BinaryOp::Sub, x(), from);
+    let height = Expr::binary(BinaryOp::Add, Expr::binary(BinaryOp::Mul, slope, away), start);
+    let equation = Expr::equation(Expr::symbol("y"), simplified(&height)?);
+    Some(vec![Part { equation, domain: None, reach: Some(reach) }])
 }
 
 /// Likningen til en sirkel, `Linje(P, Q)`, og en ellipse eller hyperbel fra brennpunktene.
@@ -652,6 +702,12 @@ fn point(cx: &Ctx, e: &Expr) -> Option<(Expr, Expr)> {
     Some((read(cx, x)?, read(cx, y)?))
 }
 
+/// `e` regnet ut. Desimaltall eleven skrev, merkes i svaret (D45), også når de blir borte her (`0.5^2`).
+fn simplified(e: &Expr) -> Option<Expr> {
+    let simple = setika_cas::simplify(e).ok()?;
+    Some(if setika_cas::has_decimal(e) { rows::from_decimals(&simple) } else { simple })
+}
+
 /// Likningen til en sirkel laget med en kommando, med samme sentrum og radius som raden viser.
 fn circle_equation(cx: &Ctx, circle: &rows::circle::Circle) -> Option<Expr> {
     // Radien kan være et mål (`Sirkel(A, Avstand(B, C))`), som er eksakt når punktene er det.
@@ -659,11 +715,6 @@ fn circle_equation(cx: &Ctx, circle: &rows::circle::Circle) -> Option<Expr> {
     let squared =
         read(cx, &squared).or_else(|| rows::exact_input(cx.c, &in_radians(cx, &squared)))?;
     // `(0 - 1)^2 + (0 - 1)^2` er 2: med tallet regnet ut løser motoren systemet eksakt.
-    // Desimaltall eleven skrev, merkes i svaret (D45), også når de blir borte her (`0.5^2`).
-    let simplified = |e: &Expr| {
-        let simple = setika_cas::simplify(e).ok()?;
-        Some(if setika_cas::has_decimal(e) { rows::from_decimals(&simple) } else { simple })
-    };
     let squared = simplified(&squared)?;
     let (mx, my) = point(cx, &circle.center)?;
     let (mx, my) = (simplified(&mx)?, simplified(&my)?);
@@ -823,7 +874,7 @@ fn lookup_cached(
     limit: Duration,
     now: Instant,
 ) -> Solved {
-    let key = format!("{degrees}{:?}{:?}{:?}", query.equations, query.derive, query.domains);
+    let key = format!("{degrees}{query:?}");
     match cache.0.lock().unwrap_or_else(PoisonError::into_inner).get(&key) {
         Some(Entry::Done(branches)) => return branches.clone(),
         Some(Entry::Expired(at)) if now.saturating_duration_since(*at) < RETRY_AFTER => {
@@ -911,9 +962,13 @@ fn run(query: &Query, limit: Duration) -> Result<Solved, Expired> {
 /// avgrenser den: `sin(x) = cos(x)` med `0 ≤ x ≤ 2π` har to. `None` når lista ikke er endelig og
 /// eksakt.
 fn inside_domains(query: &Query, limit: Duration) -> Option<Vec<Branch>> {
-    let single = graphs_meet(query).filter(|_| !query.domains.is_empty())?;
+    let limits = [query.domains.as_slice(), &query.reaches].concat();
+    if limits.is_empty() {
+        return None;
+    }
+    let single = graphs_meet(query)?;
     let Expr::Equation { lhs: height, .. } = &single else { return None };
-    let question = Expr::List([vec![single.clone()], query.domains.clone()].concat());
+    let question = Expr::List([vec![single.clone()], limits].concat());
     setika_cas::set_caveat(setika_cas::Caveat::default());
     let found =
         setika_cas::with_time_limit(limit, || setika_cas::solve(&question, &["x".to_owned()]))

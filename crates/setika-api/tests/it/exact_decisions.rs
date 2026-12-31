@@ -1434,3 +1434,61 @@ fn a_point_from_a_named_segment_in_space() {
     let left: Vec<_> = s.cas_rows()[1..].iter().map(|row| row.error.is_some()).collect();
     assert_eq!(left, [true, true]);
 }
+
+/// En linje to kurver har felles, er uendelig mange punkter, aldri et tilfeldig av dem (#282).
+#[test]
+fn a_line_in_two_curves_is_reported() {
+    let shared = "row.coincide";
+    check(&[
+        ("Skjæring(x^2 - y^2 = 0, (y - x)*(x - 1) = 0)", shared),
+        ("Skjæring((y - x)*(x - 1) = 0, x^2 - y^2 = 0)", shared),
+        ("Skjæring((y - sqrt(2)*x)*(x - 1) = 0, y^2 - 2*x^2 = 0)", shared),
+        ("Skjæring(y = 1, (y - 1)^2 = 0)", shared),
+        ("Skjæring((x - 1)^2 = 0, (x - 1)*(y - 2) = 0)", shared),
+        // Nesten samme linje er to.
+        (
+            "Skjæring((x - 1)*(y - 2) = 0, (x - 3)*(y + x) = 0)",
+            "A = (-2, 2) | B = (1, -1) | C = (3, 2)",
+        ),
+        (
+            "Skjæring(x^2 - y^2 = 0, (y - 2)*(x - 1) = 0)",
+            "A = (-2, 2) | B = (1, -1) | C = (1, 1) | D = (2, 2)",
+        ),
+    ]);
+}
+
+/// Slutter linjestykket før kurven, møtes de ikke, uansett hvor nær det er (#282).
+#[test]
+fn an_end_beside_a_curve_is_decided_exactly() {
+    let apart = "row.noCrossing";
+    let graph = "f(x) := x^2 ;; Skjæring(f, Linjestykke((0, 1), (1/2, 1/4";
+    check(&[
+        (&format!("{graph} + 1/10^12)))"), apart),
+        (&format!("{graph})))"), "A = (1/2, 1/4)"),
+        (&format!("{graph} - 1/10^12)))"), "A ≈ (0.5, 0.25)"),
+        (
+            "Skjæring(Linjestykke((0, 1), (1/2, 1/4 + 1/10^12)), Linjestykke((0, 1/4), (1, 1/4)))",
+            apart,
+        ),
+        ("Skjæring(x^2 + y^2 = 1, Linjestykke((2, 0), (1 + 1/10^12, 0)))", apart),
+        ("Skjæring(x^2 + y^2 = 1, Linjestykke((2, 0), (1, 0)))", "A = (1, 0)"),
+        ("f(x) := x^2 ;; Skjæring(f, Linjestykke((1, 5), (1, 1 + 1/10^12)))", apart),
+        ("f(x) := x^2 ;; Skjæring(f, Linjestykke((1, 5), (1, 1)))", "A = (1, 1)"),
+    ]);
+}
+
+/// En periodisk graf og et linjestykke møtes endelig mange ganger, og alle er med (#282).
+#[test]
+fn a_periodic_graph_meets_a_long_segment_everywhere() {
+    check(&[
+        ("Skjæring(abs(sin(x)), Linjestykke((0, 0), (pi, 0)))", "A = (0, 0) | B = (π, 0)"),
+        (
+            "Skjæring(sin(x), Linjestykke((0, 0), (4*pi, 0)))",
+            "A = (0, 0) | B = (π, 0) | C = (2*π, 0) | D = (3*π, 0) | E = (4*π, 0)",
+        ),
+        (
+            "Skjæring(sin(x), Linjestykke((4*pi, 0), (1, 0)))",
+            "A = (π, 0) | B = (2*π, 0) | C = (3*π, 0) | D = (4*π, 0)",
+        ),
+    ]);
+}
