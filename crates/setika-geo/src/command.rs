@@ -1402,7 +1402,7 @@ fn corner_count(state: &State, args: &[Expr]) -> Option<usize> {
 
 /// Behold så mange løsninger som finnes akkurat nå: brennpunkter og toppunkter etter undertypen,
 /// skjæringer mellom to krumme kurver, og én tangent når punktet ligger på kjeglesnittet.
-fn trim_solutions(state: &State, found: &mut Vec<Definition>) -> Result<(), GeoError> {
+pub(crate) fn trim_solutions(state: &State, found: &mut Vec<Definition>) -> Result<(), GeoError> {
     match found.first() {
         Some(Definition::Conic(def)) => {
             if let Some(count) = conic::solution_count(state, def) {
@@ -1429,7 +1429,15 @@ fn trim_solutions(state: &State, found: &mut Vec<Definition>) -> Result<(), GeoE
                     _ => {}
                 }
             } else if intersection_count(first.kind, second.kind) == 4 {
-                let count = (0..4).filter(|i| meeting(state, a, b, *i).is_some()).count();
+                // Punktene på buen kan ha hvilke numre som helst av de fire: de står først.
+                let missing = |d: &Definition| match d {
+                    Definition::Intersection { index, .. } => {
+                        meeting(state, a, b, *index).is_none()
+                    }
+                    _ => true,
+                };
+                let count = found.iter().filter(|d| !missing(d)).count();
+                found.sort_by_key(missing);
                 found.truncate(if count == 0 { 2 } else { count });
             }
         }

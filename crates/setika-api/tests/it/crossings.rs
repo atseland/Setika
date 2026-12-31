@@ -138,6 +138,66 @@ fn the_point_on_the_arc_gets_the_first_name() {
     }
 }
 
+/// Skjæringsverktøyet gir det samme som den skrevne raden når bare det andre punktet ligger på buen,
+/// også etter at buen er endret, og etter Angre og Gjør om.
+#[test]
+fn the_tool_finds_the_point_on_the_arc() {
+    let b = "b := Sirkelbue((0, 0), (2, 0), (0, 2))";
+    let root = (2f64.sqrt() * 1e6).round() / 1e6;
+    for order in [[0, 1], [1, 0]] {
+        let mut s = rows(&["y = x", b]);
+        let on = [(-1.0, -1.0), (2.0 * 0.5, 2.0 * 0.75f64.sqrt())];
+        for i in order {
+            let (x, y) = on[i];
+            let click = setika_api::ToolClick {
+                tool: "intersect".into(),
+                view: "graphics".into(),
+                x,
+                y,
+                units_per_px: 0.02,
+                object: None,
+                x_range: None,
+            };
+            assert_eq!(s.tool_click(&click).error, None);
+        }
+        assert_eq!(shown(&s.cas_rows()[2]), "A = (sqrt(2), sqrt(2))", "{order:?}");
+        assert_eq!(visible(&s), [at("A", root, root)]);
+        put_at(&mut s, 2, "b := Sirkelbue((0, 0), (-2, 0), (0, -2))");
+        assert_eq!(shown(&s.cas_rows()[2]), "A = (-sqrt(2), -sqrt(2))");
+        assert!(s.undo());
+        assert_eq!(visible(&s), [at("A", root, root)]);
+        assert!(s.redo());
+        assert_eq!(visible(&s), [at("A", -root, -root)]);
+    }
+}
+
+/// En bue og en ellipse: punktet på buen kan ha hvilket nummer som helst av de fire.
+#[test]
+fn an_arc_meets_an_ellipse() {
+    let w = "w: x^2/9 + y^2 = 1";
+    for (from, to, point) in [
+        ("(2, 0)", "(0, 2)", "(3*sqrt(6)/4, sqrt(10)/4)"),
+        ("(0, 2)", "(-2, 0)", "(-3*sqrt(6)/4, sqrt(10)/4)"),
+        ("(-2, 0)", "(0, -2)", "(-3*sqrt(6)/4, -sqrt(10)/4)"),
+        ("(0, -2)", "(2, 0)", "(3*sqrt(6)/4, -sqrt(10)/4)"),
+    ] {
+        let b = format!("b := Sirkelbue((0, 0), {from}, {to})");
+        for call in ["Skjæring(b, w)", "Skjæring(w, b)", "S := Skjæring(b, w)"] {
+            let mut s = rows(&[&b, w, call]);
+            let name = if call.starts_with('S') && call.contains(":=") { "S" } else { "A" };
+            assert_eq!(shown(&s.cas_rows()[2]), format!("{name} = {point}"), "{b}; {call}");
+            assert_eq!(visible(&s).len(), 1);
+            put_at(&mut s, 1, "b := Sirkel((0, 0), 2)");
+            assert_eq!(visible(&s).len(), 4, "{b}; {call}");
+            put_at(&mut s, 1, &b);
+            assert_eq!(shown(&s.cas_rows()[2]), format!("{name} = {point}"), "{b}; {call}");
+        }
+    }
+    let far = after(&["b := Sirkelbue((0, 0), (5, 0), (0, 5))", w], "Skjæring(b, w)");
+    assert_eq!(shown(&far), "");
+    assert_eq!(far.note.map(|n| n.code).as_deref(), Some("row.noCrossing"));
+}
+
 /// #251: `Hjørne(T)` gir alle hjørnene, og et nummer mangekanten ikke har, er en feil.
 #[test]
 fn all_the_corners_of_a_polygon() {
