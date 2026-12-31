@@ -23,7 +23,7 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use setika_expr::commands::{self, Owner};
-use setika_expr::{Env, Expr, eval_f64};
+use setika_expr::{BindVar, Env, Expr, eval_f64};
 use setika_space::{Input3, Kind3, classify_with};
 
 use crate::construction::{State, literal, literal_value, moved};
@@ -401,6 +401,32 @@ pub(crate) fn kind3(state: &State, expr: &Expr, env: &dyn Env) -> Option<Kind3> 
             recognize(state, expr, env).map(|Input3 { kind, .. }| kind)?
         }
     })
+}
+
+/// Punktet på en kurve i rommet for `t`; `NaN` der den ikke er definert.
+pub(crate) fn curve_at(components: &[Expr; 3], param: &str, env: &dyn Env, t: f64) -> [f64; 3] {
+    let at = BindVar { name: param, value: t, parent: env };
+    components.each_ref().map(|c| eval_f64(c, &at).unwrap_or(f64::NAN))
+}
+
+/// Koordinatene, parameteren og parameterområdet til en kurve i rommet; `None` for andre former, og
+/// når grensene ikke er tall nå.
+pub(crate) fn curve3<'a>(
+    expr: &Expr,
+    kind: &'a Kind3,
+    env: &dyn Env,
+) -> Option<(&'a [Expr; 3], &'a str, crate::graph::reach::Range)> {
+    let Kind3::ParametricCurve { components, param, range } = kind else { return None };
+    let number = |e: &Expr| eval_f64(e, env).ok().filter(|v| v.is_finite());
+    let ends = match range {
+        Some([from, to]) => (number(from)?, number(to)?),
+        None => crate::graph::reach::standard(),
+    };
+    Some((
+        components,
+        param,
+        crate::graph::reach::Range { ends, free: expression::free_ends(expr) },
+    ))
 }
 
 /// Navnene uttrykket må finne blant objektene, når formen binder egne variabler. `None` ellers.

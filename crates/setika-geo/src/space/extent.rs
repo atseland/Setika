@@ -3,7 +3,8 @@
 use setika_space::{Point3, Vec3};
 
 use super::value::{Solid, SpaceValue, lift};
-use crate::{Construction, GeoValue, Shape};
+use crate::expression::GeoEnv;
+use crate::{Construction, GeoObject, GeoValue, Shape, graph};
 
 /// Minste og største hjørne av boksen rundt punktene.
 fn corners(points: &[Point3]) -> Option<(Vec3, Vec3)> {
@@ -24,7 +25,8 @@ fn around(out: &mut Vec<Point3>, center: Point3, radius: f64) {
 }
 
 /// Punktene som avgrenser verdien. Linjer og plan har ingen ende og gir bare et punkt de går
-/// gjennom (planet ingen); flater og kurver gitt ved en definisjon regnes ut av boksen og gir ingen.
+/// gjennom (planet ingen); flater regnes ut av boksen og gir ingen, og kurver
+/// tas med av [`curve`].
 fn anchors(value: &SpaceValue, out: &mut Vec<Point3>) {
     match value {
         SpaceValue::Point(p) => out.push(*p),
@@ -45,6 +47,16 @@ fn anchors(value: &SpaceValue, out: &mut Vec<Point3>) {
         }
         SpaceValue::Plane(_) | SpaceValue::Surface | SpaceValue::Curve => {}
     }
+}
+
+/// Punktene på en vektorfunksjon i rommet.
+fn curve(c: &Construction, object: &GeoObject, out: &mut Vec<Point3>) {
+    let env = GeoEnv::new(&c.state);
+    let Some(expr) = object.effective_expr() else { return };
+    let Some(kind) = super::kind3(&c.state, expr, &env) else { return };
+    let Some((components, param, range)) = super::curve3(expr, &kind, &env) else { return };
+    let points = graph::reach::frame(&|t| super::curve_at(components, param, &env, t), range);
+    out.extend(points.into_iter().map(|[x, y, z]| Vec3::new(x, y, z)));
 }
 
 /// Planobjektene ligger i xy-planet (`lift`).
@@ -73,7 +85,13 @@ impl Construction {
         for object in self.objects().filter(|o| self.is_shown(o.id) && o.value.is_defined()) {
             if let GeoValue::Space(value) = &object.value {
                 anchors(value, &mut points);
+                if matches!(value, SpaceValue::Curve) {
+                    curve(self, object, &mut points);
+                }
             }
+            let env = GeoEnv::new(&self.state);
+            let ground = graph::curve_points(&self.state, object, &env);
+            points.extend(ground.into_iter().map(lift));
         }
         points.retain(|p| p.is_finite());
         corners(&points)

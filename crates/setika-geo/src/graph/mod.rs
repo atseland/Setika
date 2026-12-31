@@ -8,6 +8,7 @@ mod features;
 mod frame;
 mod implicit;
 mod intersect;
+pub(crate) mod reach;
 mod roots;
 mod source;
 mod terms;
@@ -23,6 +24,7 @@ pub(crate) use features::{
     y_intercept,
 };
 pub use frame::GraphFrame;
+pub(crate) use frame::curve_points;
 pub(crate) use implicit::{point_at_x as implicit_point_at_x, point_near as implicit_point};
 pub(crate) use intersect::{exact_conic_equation, exact_equation};
 pub(crate) use roots::{

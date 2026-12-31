@@ -2,9 +2,9 @@
 
 use super::factors::{self, PLANE, Part};
 use super::source::{Graph, body, bounds_of, graph_of, piecewise, value_of, within_domain};
-use super::terms;
+use super::{reach, terms};
 use crate::construction::{GeoObject, State};
-use crate::expression::{self, GeoEnv};
+use crate::expression::{self, GeoEnv, PlaneCurve};
 use crate::geom::{self, Point2};
 use crate::{Definition, GeoValue, ObjectId, ObjectKind, symbolic};
 use setika_expr::{BinaryOp, BindVar, Expr, Piece, RelOp, UnaryOp, eval_f64, pieces};
@@ -89,10 +89,34 @@ fn sampled_curves(
                 if constant {
                     return point_curve(c.x, c.y, env);
                 }
-                sample_parametric(c.x, c.y, c.param, env, (*from, *to), view)
+                let range = drawn_range(&c, env, curve_ends(expr, *from, *to), view);
+                sample_parametric(c.x, c.y, c.param, env, range, view)
             }),
         _ => Vec::new(),
     }
+}
+
+/// Punktet på kurven for `t`, i planet (`z = 0`); `NaN` der den ikke er definert.
+pub(super) fn curve_at(c: &PlaneCurve<'_>, env: &GeoEnv<'_>, t: f64) -> [f64; 3] {
+    let at = BindVar { name: c.param, value: t, parent: env };
+    let value = |e: &Expr| eval_f64(e, &at).unwrap_or(f64::NAN);
+    [value(c.x), value(c.y), 0.0]
+}
+
+pub(super) fn curve_ends(expr: &Expr, from: f64, to: f64) -> reach::Range {
+    reach::Range { ends: (from, to), free: expression::free_ends(expr) }
+}
+
+/// Parameterområdet som tegnes: grensene eleven har gitt, og langt nok til at kurven forlater
+/// utsnittet i en ende uten grense (#251).
+fn drawn_range(
+    c: &PlaneCurve<'_>,
+    env: &GeoEnv<'_>,
+    given: reach::Range,
+    view: &Viewport,
+) -> (f64, f64) {
+    let bounds = reach::Bounds { lo: [view.xmin, view.ymin, 0.0], hi: [view.xmax, view.ymax, 0.0] };
+    reach::visible(&|t| curve_at(c, env, t), bounds, given)
 }
 
 fn resolution(view: &Viewport) -> usize {
@@ -555,11 +579,19 @@ pub(crate) fn distance(state: &State, id: ObjectId, p: Point2, tolerance: f64) -
         }
         (ObjectKind::Curve, GeoValue::Curve { from, to }) => {
             let c = expression::plane_curve(expr)?;
+            let view = Viewport {
+                xmin: p.x - tolerance,
+                xmax: p.x + tolerance,
+                ymin: p.y - tolerance,
+                ymax: p.y + tolerance,
+                px_width: 1.0,
+                px_height: 1.0,
+            };
+            let (from, to) = drawn_range(&c, &env, curve_ends(expr, *from, *to), &view);
             nearest(&mut (0..=CURVE_PROBES).map(|i| {
                 let t = from + (to - from) * f64::from(i) / f64::from(CURVE_PROBES);
-                let at = BindVar { name: c.param, value: t, parent: &env };
-                let value = |e: &Expr| eval_f64(e, &at).unwrap_or(f64::NAN);
-                Point2::new(value(c.x), value(c.y))
+                let [x, y, _] = curve_at(&c, &env, t);
+                Point2::new(x, y)
             }))
         }
         _ => None,

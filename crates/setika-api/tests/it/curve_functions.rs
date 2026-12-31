@@ -454,3 +454,66 @@ fn the_derivative_of_a_space_curve_is_drawn_in_space() {
         assert!((z - 3.0 * (y / 2.0).powi(2)).abs() < 0.05, "({x}, {y}, {z})");
     }
 }
+
+/// #251: uten definisjonsmengde går kurven ut av utsnittet, også når det er flyttet eller zoomet
+/// ut, og kan pekes på der. Grensene eleven har skrevet, holder.
+#[test]
+fn a_curve_without_a_domain_leaves_the_view() {
+    let view = |x: f64, y: f64, half: f64| setika_geo::Viewport {
+        xmin: x - half,
+        xmax: x + half,
+        ymin: y - half,
+        ymax: y + half,
+        px_width: 800.0,
+        px_height: 800.0,
+    };
+    let ends = |s: &Session, v: &setika_geo::Viewport| {
+        let curve = setika_geo::ObjectId(id(s, "r"));
+        let lines = s.construction().curves(curve, v);
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        (lines[0][0], *lines[0].last().unwrap())
+    };
+    let s = with(Plane, "r(t) := [1 + 0.5t, 2 - 0.25t]");
+    for v in [view(0.0, 0.0, 10.0), view(0.0, 0.0, 5000.0), view(500.0, -247.5, 5.0)] {
+        let (from, to) = ends(&s, &v);
+        assert!(from.0 < v.xmin && to.0 > v.xmax, "{from:?} {to:?}");
+    }
+    let curve = setika_geo::ObjectId(id(&s, "r"));
+    for (x, hit) in [(501.0, true), (510.0, false)] {
+        let near = s.construction().hit_test(x, -248.0, 0.5);
+        assert_eq!(near == [curve], hit, "{near:?}");
+    }
+    let s = with(Plane, "r(t) := [t, 2t], t >= 1");
+    let (from, to) = ends(&s, &view(0.0, 0.0, 100.0));
+    assert!((from.0 - 1.0).abs() < 1e-9 && to.1 > 100.0, "{from:?} {to:?}");
+    let s = with(Plane, "r(t) := [t, 2t], 0 <= t <= 3");
+    assert_eq!(ends(&s, &view(0.0, 0.0, 100.0)), ((0.0, 0.0), (3.0, 6.0)));
+
+    let s = with(Space, "r(t) := [1 + t, 2, 3t]");
+    let far = ViewBox::cube(400.0);
+    let scene = s.scene3(far, SceneQuality::Fine);
+    let points: Vec<_> = scene
+        .items
+        .iter()
+        .filter_map(|i| if let Item3::Polyline { points, .. } = i { Some(points) } else { None })
+        .flatten()
+        .collect();
+    assert!(points.iter().any(|p| p[2] > 399.0) && points.iter().any(|p| p[2] < -399.0));
+}
+
+/// #251: «Vis alt» rammer inn vektorfunksjoner, i planet og i rommet.
+#[test]
+fn show_all_frames_a_curve() {
+    let fit = |text: &str| with(Plane, text).view_fit(1000.0, 1000.0, 1.0).expect(text).bounds;
+    let near = |a: f64, b: f64| (a - b).abs() < 0.02 * (1.0 + b.abs());
+    let b = fit("r(t) := [20 + cos(t), 5 + 3sin(t)]");
+    assert!(b.xmin < 19.0 && b.xmax > 21.0 && b.xmax - b.xmin < 10.0, "{b:?}");
+    let b = fit("r(t) := [t, 2t], 0 <= t <= 30");
+    assert!(near(f64::midpoint(b.xmin, b.xmax), 15.0) && b.ymax > 60.0 && b.ymin < 0.0, "{b:?}");
+    let b = fit("r(t) := [t, e^t]");
+    assert!(b.ymax < 500.0, "{b:?}");
+    let space = |text: &str| with(Space, text).space_fit().expect(text);
+    let f = space("r(t) := [30 + cos(t), sin(t), t], 0 <= t <= 8");
+    assert!(near(f.center[0], 30.0) && near(f.center[2], 4.0) && f.half < 8.0, "{f:?}");
+    assert!(with(Plane, "r(t) := [ln(-t^2), t]").view_fit(1000.0, 1000.0, 1.0).is_none());
+}
