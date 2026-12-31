@@ -182,7 +182,16 @@ fn made_by(c: &Construction, object: &GeoObject) -> Option<(String, Vec<Expr>)> 
 fn moved(c: &Construction, object: &GeoObject) -> Option<Shape> {
     let (name, args) = made_by(c, object)?;
     let motion = Motion::read(c, &name, args.get(1..)?)?;
-    motion.apply(shape(c, args.first()?)?, &object.value)
+    let from = shape(c, args.first()?)?;
+    // En vinkel uten eksakt cosinus gir en likning full av `cos(2)`: figuren står med ≈. Et rotert
+    // punkt viser koordinatene likevel.
+    if let Motion::Turn(_, (cos, sin)) = &motion
+        && !matches!(from, Shape::Point(_))
+        && [cos, sin].into_iter().any(turned)
+    {
+        return None;
+    }
+    motion.apply(from, &object.value)
 }
 
 /// Hvordan kommandoen flytter et punkt.
@@ -560,6 +569,12 @@ pub(super) fn length(c: &Construction, id: ObjectId) -> Option<Expr> {
 
 fn calls(e: &Expr) -> bool {
     matches!(e, Expr::Call { .. }) || e.children().into_iter().any(calls)
+}
+
+/// Står det en cosinus eller sinus igjen i `e`?
+fn turned(e: &Expr) -> bool {
+    matches!(e, Expr::Call { name, .. } if name == "cos" || name == "sin")
+        || e.children().into_iter().any(turned)
 }
 
 /// Avstanden fra `p` til figuren slik den er tegnet: randen av en mangekant og en sirkel, og bare

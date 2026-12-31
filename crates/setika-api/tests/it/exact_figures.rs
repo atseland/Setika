@@ -263,6 +263,14 @@ fn moved_figures_are_exact() {
             "T := Mangekant((0, 0), (1, 0), (0, 1)) ;; U := Roter(T, (0, 0), 45°) ;; Areal(U)",
             "= 1/2",
         ),
+        // Lengden er den samme etter en rotasjon, også når koordinatene får røtter.
+        (
+            "s := Linjestykke((0, 0), (6, 3)) ;; t := Roter(s, (1, 2), 30°) ;; Lengde(t)",
+            "= 3*sqrt(5)",
+        ),
+        // En vinkel uten eksakt cosinus gir ≈, ikke en likning med `cos(2*π/9)`.
+        ("Roter([1, 0], (0, 0), 40°)", "→ u ≈ [0.7660444431, 0.6427876097]"),
+        ("p: y = (x - 1)^2 + 2 ;; Eksentrisitet(p)", "→ 1"),
         // Desimaltall i figuren gir desimaltall i svaret (D45).
         ("Roter([0.5, 1], (0, 0), 90°)", "→ u = [-1, 0.5]"),
     ]);

@@ -890,7 +890,47 @@ pub(super) fn in_written_form(form: &Expr, exact: Expr) -> Option<Expr> {
     match setika_cas::has_decimal(form) {
         // Hele tall merkes som desimaltall ([`from_decimals`]), så regelen følger svaret videre.
         true => decimal_form(exact).map(|decimal| from_decimals(&decimal)),
-        false => Some(exact),
+        false => Some(collected_roots(exact)),
+    }
+}
+
+/// `exact` med rotuttrykkene samlet: en rot av kvadrater av røtter,
+/// `sqrt((3·sqrt(3) - 3/2)^2 + (3 + 3·sqrt(3)/2)^2)`, er `3·sqrt(5)`. En avstand mellom to punkter
+/// med røtter i koordinatene er en slik rot.
+fn collected_roots(exact: Expr) -> Expr {
+    fn is_root(e: &Expr) -> bool {
+        matches!(e, Expr::Call { name, args } if name == "sqrt" && args.len() == 1)
+    }
+    fn holds_root(e: &Expr) -> bool {
+        is_root(e) || e.children().into_iter().any(holds_root)
+    }
+    fn squares_of_roots(e: &Expr) -> bool {
+        matches!(e, Expr::Binary { op: setika_expr::BinaryOp::Pow, lhs, .. } if holds_root(lhs))
+            || e.children().into_iter().any(squares_of_roots)
+    }
+    fn collect(e: &Expr) -> Expr {
+        let distance =
+            |name: &str| commands::named(name).any(|r| r.op == Op::Measure(MeasureOp::Distance));
+        match e {
+            Expr::Call { name, args } if distance(name) && args.iter().any(holds_root) => {
+                let [p, q] = args.as_slice() else { return e.clone() };
+                super::figure_exact::distance_squared(p, q)
+                    .map_or_else(|| e.clone(), |sum| collect(&Expr::call("sqrt", vec![sum])))
+            }
+            Expr::Call { name, args } if is_root(e) && squares_of_roots(&args[0]) => {
+                let inside = setika_cas::expand(&args[0]).unwrap_or_else(|_| args[0].clone());
+                Expr::call(name.clone(), vec![inside])
+            }
+            _ => e.map_children(collect),
+        }
+    }
+    if !exact.free_symbols().is_empty() || setika_cas::has_decimal(&exact) {
+        return exact;
+    }
+    let collected = collect(&exact);
+    match collected == exact {
+        true => exact,
+        false => setika_cas::simplify(&collected).unwrap_or(exact),
     }
 }
 
@@ -1403,7 +1443,7 @@ fn plane_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
         _ => None,
     }?;
     // Figuren måler det samme med flyttall; er tallene ulike, er formen ikke målet.
-    super::figure_exact::close(c, &measure, figure).then_some(measure)
+    super::figure_exact::close(c, &measure, figure).then(|| collected_roots(measure))
 }
 
 /// Målet av figurer i rommet skrevet ut med tall: avstander og vinkler motoren kjenner, avstanden

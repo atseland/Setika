@@ -251,12 +251,17 @@ pub(super) fn exact_eccentricity(
         return None;
     }
     let [conic] = args.as_slice() else { return None };
-    let focal = match exact_plane::shape(c, conic)? {
-        Shape::Focal(focal) => focal,
-        Shape::Parabola(_) => {
-            return Some(Expr::int(1)).filter(|one| close(c, one, figure));
+    let one = || Some(Expr::int(1)).filter(|one| close(c, one, figure));
+    let focal = match exact_plane::shape(c, conic) {
+        Some(Shape::Focal(focal)) => focal,
+        Some(Shape::Parabola(_)) => return one(),
+        Some(_) => return None,
+        // En parabel skrevet som `y = x^2` er en graf, ikke et kjeglesnitt med deler.
+        None => {
+            let Expr::Symbol(name) = conic else { return None };
+            parabola_of(c, c.find(name)?)?;
+            return one();
         }
-        _ => return None,
     };
     let (_, d) = focal.frame();
     let squared = bin(Add, bin(Pow, d.0, Expr::int(2)), bin(Pow, d.1, Expr::int(2)));
