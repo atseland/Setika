@@ -4,7 +4,7 @@
 
 use super::locals::{Locals, unknown_command};
 use super::reading::single_equation;
-use super::run::{approximated, as_typed, decided, interval_union, miscounted, run, truth_outcome};
+use super::run::{approximated, as_typed, miscounted, run};
 use super::written_form::plain_definition;
 use crate::cas::degree_answer;
 use crate::cas::engine::{self, Definitions, SymbolicCas, shown};
@@ -63,16 +63,9 @@ pub(crate) fn alone(
     let outcome = degree_answer::asking(angle, || {
         as_typed(typed, || run(CasMode::Exact, asked.clone(), c, cas, definitions))
     });
-    let mut outcome = miscounted(outcome, written, definitions, || false);
-    // Et navn alene gjentar svaret det står for, også når det var sann eller usann.
-    if let Expr::Symbol(name) = asked
-        && let Some(piece) = definitions.get(name.as_str()).and_then(|d| d.pieces.first())
-        && let Some(result) = &outcome.result
-        && let Some(truth) = decided(CasMode::Exact, &piece.value, result)
-    {
-        outcome = truth_outcome(truth, outcome);
-        outcome.boolean = Some(truth);
-    }
+    let outcome = miscounted(outcome, written, definitions, || false);
+    let built_on_inexact = outcome.used.iter().any(|name| inexact(name));
+    let mut outcome = if built_on_inexact { outcome.on_inexact() } else { outcome };
     if let Some(error) = outcome.error {
         return Err(error.into());
     }
@@ -80,7 +73,6 @@ pub(crate) fn alone(
         return Err(msg!("cas.equalsIsNotACheck"));
     }
     let Some(result) = outcome.result else { return Err(msg!("cas.undefined")) };
-    let built_on_inexact = outcome.used.iter().any(|name| inexact(name));
     // Et svar med desimaltall eleven skrev (`1.5/7`), har en eksakt verdi. Den regnes videre med, så
     // sifrene som ikke vises, ikke går tapt.
     let exact = outcome.exact.filter(|_| !built_on_inexact);
@@ -96,7 +88,7 @@ pub(crate) fn alone(
     let read = if angle { degree_answer::marked(read) } else { read };
     // Løsningen av en ulikhet regnes videre med slik den vises: intervaller med ∨ mellom.
     let solved = matches!(crate::solve_note::operation(asked), Some(CasOp::Solve));
-    let read = interval_union(&read).filter(|_| solved).unwrap_or(read);
+    let read = setika_cas::interval_union(&read).filter(|_| solved).unwrap_or(read);
     let from_decimals = exact.is_some();
     let shown = if from_decimals { shown(&read) } else { output };
     Ok(Alone {

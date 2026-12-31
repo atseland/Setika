@@ -1,7 +1,7 @@
 //! Utregnede verdier i rommet, og oppslagene som leser både plane og romlige objekter.
 
 use serde::{Deserialize, Serialize};
-use setika_expr::{Env, Expr, eval_f64};
+use setika_expr::{Env, Expr, eval_number};
 use setika_space::{Circle3, Cone, Cylinder, Line3, Plane, Point3, Polyhedron, Sphere, Vec3};
 
 use crate::GeoValue;
@@ -86,7 +86,7 @@ pub(crate) fn eval_triple(items: &[Expr], env: &dyn Env) -> Option<Point3> {
         return None;
     }
     for (slot, item) in v.iter_mut().zip(items) {
-        *slot = eval_f64(item, env).ok().filter(|v| v.is_finite())?;
+        *slot = eval_number(item, env).ok().filter(|v| v.is_finite())?;
     }
     Some(Vec3::from(v))
 }

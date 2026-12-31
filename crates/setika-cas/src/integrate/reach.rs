@@ -249,7 +249,8 @@ fn around(
                 break;
             }
             // Polen i startpunktet (`∫₀ᵃ 1/x dx`) gjelder begge veier.
-            if from.1.is_none() && undefined_at_start
+            if from.1.is_none()
+                && undefined_at_start
                 && diverges_beside(f, fun, x, (start, Some(exact)), ahead_of)
             {
                 limits.push(bound(end, exact, above, true)?);

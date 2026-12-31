@@ -191,11 +191,7 @@ fn candidates(conic: &Conic, other: &[f64; 6]) -> Vec<Point2> {
     match &conic.shape {
         ConicShape::Lines(lines) => {
             let Some(other) = Conic::from_coefficients(*other) else { return Vec::new() };
-            return lines
-                .iter()
-                .flat_map(|l| linear_conic(l.linear(), &other))
-                .flatten()
-                .collect();
+            return lines.iter().flat_map(|l| linear_conic(l.linear(), &other)).flatten().collect();
         }
         ConicShape::Point(p) => return vec![*p],
         ConicShape::Empty => return Vec::new(),
@@ -349,9 +345,8 @@ pub(crate) fn delicate_pair(a: &Conic, b: &Conic) -> bool {
     let largest = c.iter().fold(0.0f64, |m, v| m.max(v.abs()));
     let Some(n) = c.iter().rposition(|v| v.abs() > 1e-14 * largest) else { return false };
     let c = &c[..=n];
-    let spread = (0..n)
-        .map(|i| (c[i] / c[n]).abs().powf(1.0 / (n - i) as f64))
-        .fold(0.0f64, f64::max);
+    let spread =
+        (0..n).map(|i| (c[i] / c[n]).abs().powf(1.0 / (n - i) as f64)).fold(0.0f64, f64::max);
     let slope: Vec<f64> = c.iter().enumerate().skip(1).map(|(i, v)| v * i as f64).collect();
     real_roots(&slope).into_iter().any(|t| {
         (horner(c, t) / c[n]).abs() <= CLOSE * CLOSE * spread.powi(i32::try_from(n).unwrap_or(4))

@@ -149,10 +149,8 @@ impl Poly {
         };
         // Et intervall `(n/2^s, (n + 1)/2^s]` og fortegnsskiftene i endene.
         let ends = [-1, 0, 1].map(|n: i64| changes(&Dyadic { n: n.into(), s: 0 }));
-        let mut pending = vec![
-            (BigInt::zero(), 0, ends[1], ends[2]),
-            (BigInt::from(-1), 0, ends[0], ends[1]),
-        ];
+        let mut pending =
+            vec![(BigInt::zero(), 0, ends[1], ends[2]), (BigInt::from(-1), 0, ends[0], ends[1])];
         let mut roots = Vec::new();
         while let Some((n, s, before, after)) = pending.pop() {
             match before.checked_sub(after)? {
@@ -285,8 +283,8 @@ fn sheared(
                 terms.iter().sum::<BigInt>() << (u.s * (m01.0.len() - 1) as u64),
                 below << (u.s * m02.0.len().saturating_sub(1) as u64),
             );
-            let size = terms.iter().map(Signed::abs).sum::<BigInt>()
-                << (u.s * (m01.0.len() - 1) as u64);
+            let size =
+                terms.iter().map(Signed::abs).sum::<BigInt>() << (u.s * (m01.0.len() - 1) as u64);
             let (t, b) = if b.is_negative() { (t, -b) } else { (-t, b) };
             // `x = u + n·w` med felles nevner `2^s·b`.
             let (own, shift) = (&u.n * &b, (&t * n) << u.s);

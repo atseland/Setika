@@ -19,7 +19,7 @@ use setika_num::{
     polynomial_regression, power_regression, proportional_regression, sine_regression,
 };
 
-use crate::construction::literal;
+use crate::construction::{literal, literal_value, same_number};
 use crate::lists::{self, Literal};
 use crate::symbolic::{self, Lookup};
 
@@ -397,6 +397,24 @@ pub(crate) fn r_squared(points: &[(f64, f64)], body: &Expr, var: &str) -> Result
         eval_f64(body, &BindVar { name: var, value: x, parent: &EmptyEnv }).unwrap_or(f64::NAN)
     };
     Ok(setika_num::r_squared(points, predicted))
+}
+
+/// Går modellen `body` nøyaktig gjennom alle punktene? `written` er dataene slik de er skrevet, for
+/// et tall med flere siffer enn flyttallet har, er ikke det tallet modellen ble regnet mot.
+pub(crate) fn passes_through(
+    written: &[Expr],
+    points: &[(f64, f64)],
+    body: &Expr,
+    var: &str,
+) -> bool {
+    fn short(e: &Expr) -> bool {
+        literal_value(e).is_none_or(|v| same_number(e, v)) && e.children().into_iter().all(short)
+    }
+    written.iter().all(short)
+        && points.iter().all(|&(x, y)| {
+            let (Ok(x), Ok(y)) = (literal(x), literal(y)) else { return false };
+            setika_cas::substitute(body, var, &x).is_ok_and(|v| setika_cas::same_value(&v, &y))
+        })
 }
 
 impl crate::Construction {

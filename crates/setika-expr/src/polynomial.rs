@@ -12,7 +12,7 @@ use crate::{BinaryOp, Env, Expr, UnaryOp, eval_f64};
 /// Så liten del av summen av leddene kan være ren avrunding.
 const NOISE: f64 = 1e-14;
 /// En koeffisient så liten mot leddene den er summen av, har mistet over halvparten av sifrene.
-const THIN: f64 = 1e-7;
+pub(crate) const THIN: f64 = 1e-7;
 
 /// Flest variabler et polynom kan ha.
 const VARIABLES: usize = 3;
@@ -290,9 +290,7 @@ impl Expansion<'_> {
         if found.0.values().any(Measured::thin)
             && let Some(written) = self.expand(expr, &|e| Some(Some((e.clone(), 1))))
         {
-            settle(&mut found, &|powers| {
-                self.env.precise(&written.0.get(powers)?.as_ref()?.0)
-            });
+            settle(&mut found, &|powers| self.env.precise(&written.0.get(powers)?.as_ref()?.0));
         }
         Some(Polynomial(found))
     }

@@ -9,7 +9,7 @@ mod operands;
 mod pratt;
 
 use crate::lexer::{self, ParseContext, Tok, Token};
-use crate::{Constant, Expr, ParseError, Span, msg};
+use crate::{Constant, Expr, Message, ParseError, Span, msg};
 
 pub use definition::{TopEquality, as_check, top_level_equality};
 pub(crate) use definition::{assigns_with_equals, equals_defines};
@@ -372,6 +372,16 @@ fn check_function_powers(
         }
         let Some(open) = power_end(tokens, i + 1).filter(|end| *end > i + 1) else { continue };
         if tokens.get(open).is_none_or(|t| t.tok != Tok::LParen) {
+            // `f^(-1)` uten argument er den inverse i lærebøkene og `1/f(x)` som potens. Et navn på
+            // et uttrykk (`g := Deriver(f)`) har ingen invers, så der er det potensen.
+            if is_minus_one(&tokens[i + 1..open]) && ctx.is_function(base) {
+                let written = &src[token.span.start..token.span.end];
+                let span = Span::new(token.span.start, tokens[open - 1].span.end);
+                return Err(ParseError::new(
+                    lone_inverse(written, inverse_of(written, written == base)),
+                    span,
+                ));
+            }
             continue;
         }
         // Uten `)` sier parseren fra om parentesen.
@@ -380,12 +390,7 @@ fn check_function_powers(
         let (written, arguments) = (text(i, i + 1), text(open, after));
         let span = Span::new(token.span.start, tokens[after - 1].span.end);
         let message = if is_minus_one(&tokens[i + 1..open]) {
-            let inverse = crate::commands::norwegian(crate::commands::Op::Cas(
-                crate::commands::CasOp::Inverse,
-            ));
-            // Kommandoen tar navnet på en funksjon, og den deriverte som uttrykk.
-            let of_x = if written == base { "" } else { "(x)" };
-            let inverse = format!("{inverse}({written}{of_x})");
+            let inverse = inverse_of(written, written == base);
             // `Invers(f)` er uttrykket i `x`. En annen verdi må settes inn i et navn.
             if arguments == "(x)" {
                 msg!("parse.inverseNotation", name = written, suggestion = inverse)
@@ -407,6 +412,20 @@ fn check_function_powers(
         return Err(ParseError::new(message, span));
     }
     Ok(())
+}
+
+/// `Invers(f)`, eller `Invers(f'(x))`: kommandoen tar navnet på en funksjon eleven har laget, og
+/// alt annet som uttrykk.
+fn inverse_of(written: &str, named: bool) -> String {
+    let command =
+        crate::commands::norwegian(crate::commands::Op::Cas(crate::commands::CasOp::Inverse));
+    format!("{command}({written}{})", if named { "" } else { "(x)" })
+}
+
+/// Meldingen om `f^(-1)` og `sin^(-1)` uten argument: begge betydningene, slik de skrives.
+fn lone_inverse(written: &str, inverse: String) -> Message {
+    let reciprocal = format!("1/{written}(x)");
+    msg!("parse.inverseAlone", name = written, inverse = inverse, reciprocal = reciprocal)
 }
 
 /// Plassen etter gruppen som åpnes i `tokens[open]`. `None` når den ikke lukkes.

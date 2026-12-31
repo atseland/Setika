@@ -2029,7 +2029,7 @@ impl Evaluator<'_> {
             return fit::expression(model, &walked, &var);
         };
         // `Forklaringsgrad(f)` eller `Forklaringsgrad(RegLin(l))`: dataene står i regresjonen.
-        let (data, function) = match args {
+        let (data, function, written) = match args {
             [model] => {
                 let written = match model {
                     Expr::Symbol(f) => self.lookup.definition(f),
@@ -2046,14 +2046,14 @@ impl Evaluator<'_> {
                     return Err(msg!("fit.input"));
                 };
                 let walked = self.walk_regression(kind, args, keep, depth)?;
-                (fit::points(kind, &walked)?.0, model.clone())
+                (fit::points(kind, &walked)?.0, model.clone(), walked)
             }
             [] => return Err(msg!("fit.input")),
             // `Forklaringsgrad(data; f)`: funksjonen står etter semikolonet.
             _ => match Expr::call_groups("", args) {
                 (data, Some([function])) if !data.is_empty() => {
                     let walked = self.walk_all(data, &Names::new(), keep, depth)?;
-                    (fit::r_squared_data(&walked)?, function.clone())
+                    (fit::r_squared_data(&walked)?, function.clone(), walked)
                 }
                 (data, None) => {
                     let name =
@@ -2083,6 +2083,10 @@ impl Evaluator<'_> {
             other => self.model_body(other, keep, depth)?,
         };
         let value = fit::r_squared(&data, &body, &var)?;
+        // Regnet med flyttall. Bare når modellen går gjennom alle punktene, er 1 eksakt.
+        if !fit::passes_through(&written, &data, &body, &var) {
+            cas::raise_approximation(cas::Approximation::Rounded);
+        }
         number(value)
     }
 

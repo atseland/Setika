@@ -261,9 +261,8 @@ pub(crate) fn crossings(curves: &[Node; 2]) -> Option<Vec<(f64, f64)>> {
         _ => {
             let pivot = p[..3].iter().position(|v| !v.is_zero())?;
             let factor = &q[pivot] / &p[pivot];
-            let rest: Quadratic = std::array::from_fn(|i| {
-                sum_of(&[q[i].clone(), -(&p[i] * &factor)], exact)
-            });
+            let rest: Quadratic =
+                std::array::from_fn(|i| sum_of(&[q[i].clone(), -(&p[i] * &factor)], exact));
             if !linear(&rest) {
                 return conic_pair::meetings(&p, &q, exact);
             }

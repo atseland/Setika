@@ -88,7 +88,8 @@ pub use command::{
 };
 pub use condition::{
     ALL, ALL_COMPLEX, Assumptions, Sign, SplitAnswer, WHEN, all_unknowns, condition_text,
-    display_latex, display_text, has_conditions, join_solutions, solution_groups, split_condition,
+    display_latex, display_text, has_conditions, interval_union, join_solutions, solution_groups,
+    split_condition,
 };
 pub use constraint::{
     computed_scope, derivative_scope, derived_mark, derived_since, holes, lost_conditions,
@@ -122,6 +123,11 @@ pub fn approximation() -> Approximation {
 /// Sett merket til `value`; brukes av en kaller som husker et svar sammen med merket.
 pub fn set_approximation(value: Approximation) {
     budget::set_approximated(value);
+}
+
+/// Sett merket til minst `value`: kalleren regnet selv en del av svaret med flyttall.
+pub fn raise_approximation(value: Approximation) {
+    budget::raise_approximated(value);
 }
 
 /// Nullstill merket og forbeholdene ([`caveat`]) før et nytt spørsmål.

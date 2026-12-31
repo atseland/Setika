@@ -153,7 +153,10 @@ impl Session {
             && let Err(e) = parse_with(text, &self.construction().parse_context())
             && matches!(
                 &*e.message.code,
-                "parse.functionPower" | "parse.inverseNotation" | "parse.inverseCall"
+                "parse.functionPower"
+                    | "parse.inverseNotation"
+                    | "parse.inverseCall"
+                    | "parse.inverseAlone"
             )
             && let Some(name) = e.message.text_param("name")
         {

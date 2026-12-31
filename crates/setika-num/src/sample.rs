@@ -5,6 +5,8 @@
 //! krymper spranget, er kurven sammenhengende (bare bratt); ellers er det en diskontinuitet, og
 //! polylinjen brytes. Slik behandles `tan x`, `1/x` og `floor x` med samme kriterium.
 
+use std::cell::Cell;
+
 use setika_expr::{Env, Expr};
 
 use crate::Viewport;
@@ -295,17 +297,57 @@ fn round_position(t: f64, span: f64) -> f64 {
     if grid.is_normal() && steps.abs() < 2f64.powi(52) { steps * grid } else { t }
 }
 
+/// Avstanden til naboene [`is_isolated`] ser på, som andel av intervallet: godt under en piksel, og
+/// uten noe felles mål med prøvepunktene, så naboen ikke også er en brøk med liten nevner.
+const NEIGHBOUR: f64 = 0.739_085_133e-5;
+
+/// Har kurven verdi i `t`, men ikke rett ved siden av? `x^x` har det i de negative brøkene med odde
+/// nevner (#255): de er punkter hver for seg, ikke en kurve å trekke strek mellom.
+fn is_isolated(curve: &dyn Fn(f64) -> Point, t: f64, span: f64) -> bool {
+    let step = NEIGHBOUR * span;
+    !is_finite(curve(t - step)) && !is_finite(curve(t + step))
+}
+
+/// Kurven som polylinjer. Har den verdi i enkeltstående punkter, tegnes de ikke.
 fn trace(
     curve: &dyn Fn(f64) -> Point,
     (t0, t1): (f64, f64),
     samples: usize,
     screen: Screen,
 ) -> Vec<Polyline> {
+    let mut found = Vec::with_capacity(samples + 1);
+    let undefined = Cell::new(false);
+    let watched = |t: f64| {
+        let p = curve(t);
+        undefined.set(undefined.get() || !is_finite(p));
+        p
+    };
+    let lines = trace_all(&watched, (t0, t1), samples, screen, &mut found);
+    let span = t1 - t0;
+    if !undefined.get() || !found.iter().any(|&t| is_isolated(curve, t, span)) {
+        return lines;
+    }
+    let connected = |t: f64| {
+        let p = curve(t);
+        if is_finite(p) && is_isolated(curve, t, span) { (p.0, f64::NAN) } else { p }
+    };
+    trace_all(&connected, (t0, t1), samples, screen, &mut Vec::new())
+}
+
+/// Polylinjene, og prøvepunktene der kurven har verdi i `found`.
+fn trace_all(
+    curve: &dyn Fn(f64) -> Point,
+    (t0, t1): (f64, f64),
+    samples: usize,
+    screen: Screen,
+    found: &mut Vec<f64>,
+) -> Vec<Polyline> {
     let mut tracer = Tracer { curve, screen, done: Vec::new(), current: Vec::new(), budget: 0 };
     let mut remaining = 40 * samples.max(500);
     let mut ta = t0;
     let mut a = curve(t0);
     if is_finite(a) {
+        found.push(t0);
         tracer.push(a);
     }
     for i in 1..=samples {
@@ -315,6 +357,9 @@ fn trace(
             round_position(t0 + (t1 - t0) * (i as f64 / samples as f64), t1 - t0)
         };
         let b = curve(tb);
+        if is_finite(b) {
+            found.push(tb);
+        }
         // Ubrukt kvote går videre til neste intervall, så ett vanskelig område ikke tar alt.
         let share = (remaining / (samples - i + 1)).max(48);
         tracer.budget = share;
@@ -472,6 +517,26 @@ mod tests {
         for p in lines.iter().flatten() {
             assert!(p.0.is_finite() && p.1.is_finite() && p.1.abs() <= 15.0 + 1e-9, "{p:?}");
         }
+    }
+
+    /// #255: `x^x` har verdi i `-1`, `-1/3` og de andre brøkene med odde nevner, og sto som spredte
+    /// streker til venstre for 0.
+    #[test]
+    fn values_at_isolated_points_are_not_drawn() {
+        for (xmin, xmax) in [(-5.0, 5.0), (-4.0, 4.0), (-0.004, 0.004), (-1000.0, 1000.0)] {
+            for s in ["x^x", "(-2)^x", "x^(x+1)"] {
+                let right = if s == "(-2)^x" { f64::INFINITY } else { 0.0 };
+                for p in plot(s, xmin, xmax).concat() {
+                    assert!(p.0 > right - 1e-8, "{s} på [{xmin}, {xmax}]: {p:?}");
+                }
+            }
+        }
+        assert_eq!(plot("x^x", -5.0, 5.0).len(), 1);
+        // Røttene og de hele potensene av negative tall er kurver.
+        for s in ["x^(1/3)", "x^(-1)", "x^floor(x)", "(-2)^floor(x)", "sqrt(-x)"] {
+            assert!(plot(s, -5.0, 5.0).concat().iter().any(|p| p.0 < -1.0), "{s}");
+        }
+        assert!(plot("x^x", -5.0, -1.0).is_empty());
     }
 
     #[test]

@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 use setika_expr::msg;
-use setika_expr::{Expr, eval_f64};
+use setika_expr::{Expr, eval_number};
 
 use super::{Conic, coefficients, five_points, polar};
 use crate::command::Part;
@@ -273,7 +273,7 @@ pub(crate) fn analyze(state: &State, def: &ConicDef) -> Result<ObjectKind, GeoEr
 pub(crate) fn evaluate(state: &State, def: &ConicDef) -> Option<GeoValue> {
     use ConicDef as C;
     let point = |id: &ObjectId| state.objects.get(id)?.value.as_point();
-    let number = |e: &Expr| eval_f64(e, &GeoEnv::new(state)).ok().filter(|v| v.is_finite());
+    let number = |e: &Expr| eval_number(e, &GeoEnv::new(state)).ok().filter(|v| v.is_finite());
     let of = |id: &ObjectId| conic_of(state, *id);
     let nth = |points: Vec<Point2>, i: usize| points.get(i).copied().map(GeoValue::Point);
     let line = |lines: Vec<Line>, i: usize| lines.get(i).copied().map(GeoValue::Line);

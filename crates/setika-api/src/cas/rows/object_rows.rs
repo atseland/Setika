@@ -395,8 +395,7 @@ pub(crate) fn give_up_name(
 
 /// Et fritt punkt i planet eller i rommet (`(1, 2, 3)`, laget med punktverktøyet i 3D).
 fn is_free_point(c: &Construction, id: ObjectId) -> bool {
-    c.get(id).is_some_and(|o| o.definition.free_point().is_some())
-        || c.is_free_point3(id)
+    c.get(id).is_some_and(|o| o.definition.free_point().is_some()) || c.is_free_point3(id)
 }
 
 /// De frie punktene objektet er laget av.

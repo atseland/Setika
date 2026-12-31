@@ -348,6 +348,11 @@ impl<'a> Walk<'a> {
             Some(message) => Outcome::failed(message),
             None => outcome,
         };
+        let (_, refs) = super::references::placeholders(&saved.input);
+        let built_on_inexact = self.built_on_inexact(&refs, &outcome.used);
+        if built_on_inexact {
+            outcome = outcome.on_inexact();
+        }
         let mut shown = self.shown(saved, &mut work, &mut outcome);
         let from_figure = figure_message(c, self.cas, &work.figure);
         let mut listed = Vec::new();
@@ -355,7 +360,6 @@ impl<'a> Walk<'a> {
             new_points(c, saved, &self.shown_by_rows, &mut self.listed_points, &mut listed);
         work.reads.extend(work.figure.iter().cloned());
         work.reads.extend(seen.finish());
-        let built_on_inexact = self.built_on_inexact(&shown.refs, &outcome.used);
         let approximate = outcome.approximate || built_on_inexact;
         let inexact = built_on_inexact || outcome.approximate && outcome.exact.is_none();
         // Numerisk modus gir det eksakte svaret videre og merkes ikke; der er et heltall eksakt.

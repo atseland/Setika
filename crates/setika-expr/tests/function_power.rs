@@ -89,3 +89,34 @@ fn numbers_builtins_and_written_signs_are_read_as_before() {
         assert_eq!(to_text(&read), text, "{input}");
     }
 }
+
+/// #255: `f^(-1)` uten argument ble lest som `1/f(x)`, og `sin^(-1)` som `1/sin`.
+#[test]
+fn minus_one_without_an_argument_shows_both_readings() {
+    for (input, inverse, reciprocal) in [
+        ("f^(-1)", "Invers(f)", "1/f(x)"),
+        ("f^-1", "Invers(f)", "1/f(x)"),
+        ("f⁻¹", "Invers(f)", "1/f(x)"),
+        ("Deriver(f^{-1})", "Invers(f)", "1/f(x)"),
+        ("f'^(-1) + 1", "Invers(f'(x))", "1/f'(x)"),
+        ("sin^(-1)", "asin(x)", "1/sin(x)"),
+        ("2*sin⁻¹ + 1", "asin(x)", "1/sin(x)"),
+        ("ln^(-1)", "Invers(ln(x))", "1/ln(x)"),
+    ] {
+        let error = parse_with(input, &context()).expect_err(input).message;
+        assert_eq!(&*error.code, "parse.inverseAlone", "{input}");
+        assert_eq!(error.text_param("inverse"), Some(inverse), "{input}");
+        assert_eq!(error.text_param("reciprocal"), Some(reciprocal), "{input}");
+    }
+    // Med argumentet er det den inverse, og andre potenser er entydige.
+    for (input, text) in [
+        ("sin^(-1)(0.5)", "asin(0.5)"),
+        ("sin^-1 0.5", "asin(0.5)"),
+        ("sin^(-1) x", "asin(x)"),
+        ("f^(-2)", "f^-2"),
+        ("f(x)^(-1)", "f(x)^-1"),
+        ("a^(-1)", "a^-1"),
+    ] {
+        assert_eq!(to_text(&parse_with(input, &context()).expect(input)), text, "{input}");
+    }
+}

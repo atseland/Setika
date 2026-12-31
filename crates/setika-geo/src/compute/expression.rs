@@ -1,6 +1,6 @@
 //! Verdien til et uttrykksobjekt, tolket etter typen objektet har.
 
-use setika_expr::{Expr, eval_f64};
+use setika_expr::{Expr, eval_number};
 
 use super::radians;
 use crate::conic;
@@ -31,7 +31,7 @@ pub(super) fn value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<G
     if let Some(value) = engines().find_map(|engine| engine.value(kind, env.state(), expr)) {
         return value;
     }
-    let eval = |e: &Expr| eval_f64(&vectors::scalar(env.state(), e), env).ok();
+    let eval = |e: &Expr| eval_number(&vectors::scalar(env.state(), e), env).ok();
     let pair = |items: &[Expr]| Some(Point2::new(eval(items.first()?)?, eval(items.get(1)?)?));
     Some(match (kind, expr) {
         (ObjectKind::Function, _) => GeoValue::Function,

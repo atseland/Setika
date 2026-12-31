@@ -5,7 +5,7 @@
 
 use setika_expr::msg;
 
-use setika_expr::eval_f64;
+use setika_expr::eval_number;
 
 use crate::conic;
 use crate::construction::{GeoObject, State};
@@ -74,7 +74,7 @@ fn linear_of(state: &State, id: ObjectId) -> Option<Linear> {
 /// Tallet uttrykket i definisjonen til `object` gir (en lengde, radius, vinkel eller faktor).
 fn number_of(state: &State, object: &GeoObject) -> Option<f64> {
     let expr = vectors::scalar(state, object.definition.expr()?);
-    eval_f64(&expr, &GeoEnv::new(state)).ok().filter(|v| v.is_finite())
+    eval_number(&expr, &GeoEnv::new(state)).ok().filter(|v| v.is_finite())
 }
 
 /// En vinkel slik evaluatoren gir den, i radianer.

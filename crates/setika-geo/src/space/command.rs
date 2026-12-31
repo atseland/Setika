@@ -5,7 +5,7 @@ use setika_expr::msg;
 use std::collections::BTreeSet;
 
 use setika_expr::commands::{self, Op, Owner, SpaceOp};
-use setika_expr::{Expr, eval_f64};
+use setika_expr::{Expr, eval_f64, eval_number};
 use setika_space::{
     Circle3, Cone, Cylinder, Line3, LineLine, LinePlane, LineSphere, Plane, PlanePlane,
     PlaneSphere, Point3, Polygon3, Polyhedron, Regular, SpaceError, Sphere, Vec3, line_line,
@@ -541,7 +541,7 @@ impl Args<'_> {
     }
 
     fn number(&self, i: usize) -> Option<f64> {
-        eval_f64(self.args.get(i)?, &GeoEnv::new(self.state)).ok().filter(|v| v.is_finite())
+        eval_number(self.args.get(i)?, &GeoEnv::new(self.state)).ok().filter(|v| v.is_finite())
     }
 
     fn straight(&self, i: usize) -> Option<Straight> {

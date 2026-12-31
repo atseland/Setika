@@ -994,6 +994,7 @@
   "error.parse.functionPower": "A power of {name}(…) goes after the parentheses. Did you mean {suggestion}?",
   "error.parse.inverseNotation": "{name}^(-1) is not read. Did you mean the inverse function, {suggestion}?",
   "error.parse.inverseCall": "{name}^(-1) is not read. Name the inverse function first, for example {definition}, and write {call}.",
+  "error.parse.inverseAlone": "{name}^(-1) can mean two things. Write {inverse} for the inverse function, or {reciprocal} for one divided by {name}.",
   "error.cas.coordinateOfValue": "{name}(…) gives the coordinate of a point or a vector, and this is neither. Did you mean {suggestion}?",
   "error.cas.coordinateOfSolutions": "«{name}» stands for all the solutions, not for one point.",
   "error.parse.spacedProduct": "A space is not a multiplication sign in {name}. Did you mean {suggestion}?",

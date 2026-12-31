@@ -994,6 +994,7 @@
   "error.parse.functionPower": "Ein potens av {name}(…) står etter parentesen. Meinte du {suggestion}?",
   "error.parse.inverseNotation": "{name}^(-1) blir ikkje lese. Meinte du den inverse funksjonen, {suggestion}?",
   "error.parse.inverseCall": "{name}^(-1) blir ikkje lese. Gi den inverse funksjonen eit namn først, til dømes {definition}, og skriv {call}.",
+  "error.parse.inverseAlone": "{name}^(-1) kan tyde to ting. Skriv {inverse} for den inverse funksjonen, eller {reciprocal} for éin delt på {name}.",
   "error.cas.coordinateOfValue": "{name}(…) gir koordinaten til eit punkt eller ein vektor, og dette er ingen av delane. Meinte du {suggestion}?",
   "error.cas.coordinateOfSolutions": "«{name}» står for alle løysingane, ikkje for eitt punkt.",
   "error.parse.spacedProduct": "Mellomrom er ikkje gangeteikn i {name}. Meinte du {suggestion}?",
