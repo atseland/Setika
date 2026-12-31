@@ -137,6 +137,25 @@ pub(crate) fn meets_graphs(object: &GeoObject) -> bool {
     is_graph(object) || object.kind.is_intersectable()
 }
 
+/// Er objektet en implisitt kurve: en likning som verken er en graf, en linje, en sirkel eller et
+/// kjeglesnitt (`x^3 + y^3 = 3x y`)?
+pub(crate) fn is_implicit(object: &GeoObject) -> bool {
+    object.kind == ObjectKind::Equation && graph_of(object).is_none()
+}
+
+/// Kan `Skjæring(a, b)` søkes langs en av kurvene? En graf møter alt som kan skjæres. En implisitt
+/// kurve møter en graf, en linje, et linjestykke og en stråle: de gir `y` (eller `x`), så likningen
+/// får én ukjent (#239).
+pub(crate) fn can_meet(a: &GeoObject, b: &GeoObject) -> bool {
+    let sliced = |o: &GeoObject| is_graph(o) || o.kind.is_straight();
+    match (is_implicit(a), is_implicit(b)) {
+        (true, true) => false,
+        (true, false) => sliced(b),
+        (false, true) => sliced(a),
+        _ => meets_graphs(a) && meets_graphs(b) && (is_graph(a) || is_graph(b)),
+    }
+}
+
 pub(super) fn graph(state: &State, id: ObjectId) -> Option<Graph<'_>> {
     let object = state.objects.get(&id)?;
     if !object.value.is_defined() {

@@ -7,7 +7,7 @@ use crate::construction::State;
 use crate::geom::{self, Point2};
 use crate::graph;
 use crate::polyline;
-use crate::{GeoValue, ObjectId, ObjectKind};
+use crate::{GeoValue, Line, ObjectId, ObjectKind};
 
 /// Hvor mange skjæringspunkter to kurvetyper høyst kan ha.
 pub(crate) fn intersection_count(a: ObjectKind, b: ObjectKind) -> usize {
@@ -113,6 +113,33 @@ fn intersect_conic(a: &GeoValue, b: &GeoValue, index: usize) -> Option<Point2> {
     }
 }
 
+/// Sirkelen en bue ligger på; andre verdier som de er.
+fn whole_circle(v: &GeoValue) -> std::borrow::Cow<'_, GeoValue> {
+    match v {
+        GeoValue::Arc(arc) => {
+            std::borrow::Cow::Owned(GeoValue::Circle { center: arc.center, radius: arc.radius })
+        }
+        other => std::borrow::Cow::Borrowed(other),
+    }
+}
+
+/// Berører kurvene hverandre i ett punkt? Da finnes bare den første plassen, også når buen eller
+/// linjestykket forlenges. Ligger det andre punktet bare utenfor en av dem, finnes begge plassene.
+pub(crate) fn touching(state: &State, a: ObjectId, b: ObjectId) -> bool {
+    if let Some(found) = exact_crossings(state, [a, b]) {
+        return found.len() == 1;
+    }
+    let extended = |id: ObjectId| {
+        let value = &state.objects.get(&id)?.value;
+        Some(match value.as_linear() {
+            Some(line) => GeoValue::Line(Line::new(line.origin, line.dir)?),
+            None => whole_circle(value).into_owned(),
+        })
+    };
+    let (Some(a), Some(b)) = (extended(a), extended(b)) else { return false };
+    intersect(&a, &b, 0).is_some() && intersect(&a, &b, 1).is_none()
+}
+
 /// Skjæringspunkt nr. `index` mellom to kurver.
 pub(crate) fn intersect(a: &GeoValue, b: &GeoValue, index: usize) -> Option<Point2> {
     // Nummeret på et sted er rekkefølgen etter `x`, så `y`; ikke retningen på en linje.
@@ -121,12 +148,10 @@ pub(crate) fn intersect(a: &GeoValue, b: &GeoValue, index: usize) -> Option<Poin
     }
     // En bue skjærer som sirkelen sin, der punktet ligger på buen.
     if let GeoValue::Arc(arc) = a {
-        let circle = GeoValue::Circle { center: arc.center, radius: arc.radius };
-        return intersect(&circle, b, index).filter(|p| arc.spans(*p));
+        return intersect(&whole_circle(a), b, index).filter(|p| arc.spans(*p));
     }
     if let GeoValue::Arc(arc) = b {
-        let circle = GeoValue::Circle { center: arc.center, radius: arc.radius };
-        return intersect(a, &circle, index).filter(|p| arc.spans(*p));
+        return intersect(a, &whole_circle(b), index).filter(|p| arc.spans(*p));
     }
     if matches!(a, GeoValue::Conic(_)) || matches!(b, GeoValue::Conic(_)) {
         return intersect_conic(a, b, index);
@@ -194,7 +219,9 @@ fn round(v: &GeoValue) -> Option<(Point2, f64)> {
 /// [`intersect`], når flyttallene ikke kan avgjøre dem ([`delicate`], #7, #219). `None` når
 /// flyttallene holder, eller en av kurvene ikke har en eksakt likning.
 pub(crate) fn exact_crossings(state: &State, [a, b]: [ObjectId; 2]) -> Option<Vec<Option<Point2>>> {
-    let (va, vb) = (&state.objects.get(&a)?.value, &state.objects.get(&b)?.value);
+    let (first, second) = (&state.objects.get(&a)?.value, &state.objects.get(&b)?.value);
+    let (va, vb) = (whole_circle(first), whole_circle(second));
+    let (va, vb) = (va.as_ref(), vb.as_ref());
     if !delicate(va, vb) {
         return None;
     }
@@ -226,18 +253,14 @@ pub(crate) fn exact_crossings(state: &State, [a, b]: [ObjectId; 2]) -> Option<Ve
         points
             .sort_by(|p, q| conic::order(&(*p - origin), &(*q - origin)).then(conic::order(p, q)));
     }
-    // Ved en berøring har begge plassene punktet i [`geom::linear_circle`] og
-    // [`geom::circle_circle`]; med et kjeglesnitt står det bare i den første.
-    let conic = |v: &GeoValue| matches!(v, GeoValue::Conic(_));
-    if let [p] = points[..]
-        && (circle(va) || circle(vb))
-        && !conic(va)
-        && !conic(vb)
-    {
-        points.push(p);
-    }
-    let on_lines = |p: &Point2| lines.iter().all(|l| l.contains_param(l.project_unbounded(*p)));
-    Some(points.into_iter().map(|p| Some(p).filter(on_lines)).collect())
+    let inside = |p: &Point2| {
+        lines.iter().all(|l| l.contains_param(l.project_unbounded(*p)))
+            && [first, second].iter().all(|v| match v {
+                GeoValue::Arc(arc) => arc.spans(*p),
+                _ => true,
+            })
+    };
+    Some(points.into_iter().map(|p| Some(p).filter(inside)).collect())
 }
 
 /// Punktet med gitt parameter på en bærer.

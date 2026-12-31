@@ -3,7 +3,7 @@
 use super::answer::{Answer, shared};
 use super::intersect::find_intersections;
 use super::roots::{extrema, roots};
-use super::source::{Graph, graph};
+use super::source::{Graph, graph, is_implicit};
 use crate::construction::State;
 use crate::expression::GeoEnv;
 use crate::geom::Point2;
@@ -124,7 +124,8 @@ pub(crate) fn needs_engine(state: &State, def: &Definition) -> bool {
             search::is_whole(from, to) && costly(object)
         }
         Definition::GraphIntersection { a, b, from, to, .. } => {
-            search::is_whole(from, to) && (costly(a) || costly(b))
+            let implicit = |id| state.objects.get(&id).is_some_and(|o| is_implicit(o));
+            search::is_whole(from, to) && (costly(a) || costly(b) || implicit(b))
         }
         _ => false,
     }

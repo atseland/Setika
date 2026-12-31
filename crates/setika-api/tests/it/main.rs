@@ -35,6 +35,7 @@ mod cas_truth;
 mod cas_two_surfaces;
 mod common;
 mod conditional;
+mod crossings;
 mod curve_functions;
 mod curve_graphics;
 mod curve_labels;

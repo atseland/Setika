@@ -123,11 +123,10 @@ fn intersections_between(
     if first.kind.is_intersectable() && second.kind.is_intersectable() {
         return curve_crossings(c, a, b);
     }
-    // Grafen må stå først.
-    let (a, b) = if first.kind.may_be_graph() { (a, b) } else { (b, a) };
-    if !c.get(a).is_some_and(graph::is_graph) {
+    if !graph::can_meet(first, second) {
         return Vec::new();
     }
+    let (a, b) = graph::graph_first(&c.state, a, b);
     let (from, to) = view;
     graph::intersections(&c.state, a, b, from, to)
         .into_iter()

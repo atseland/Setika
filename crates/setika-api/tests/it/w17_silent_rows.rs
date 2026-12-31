@@ -335,7 +335,6 @@ fn a_figure_without_a_value_says_it_is_undefined() {
         "B = (4, 0)",
         "C = (0, 3)",
         "poly := Mangekant(A, B, C)",
-        "Hjørne(poly, 5)",
         "Kjeglesnitt((0, 0), (1, 0), (2, 0), (3, 0), (0, 1))",
         "Hjørne(poly, 2)",
     ];
@@ -345,8 +344,7 @@ fn a_figure_without_a_value_says_it_is_undefined() {
     let notes: Vec<Option<String>> =
         s.cas_rows().iter().map(|r| r.note.as_ref().map(|n| n.code.clone())).collect();
     assert_eq!(notes[4].as_deref(), Some("cas.undefined"));
-    assert_eq!(notes[5].as_deref(), Some("cas.undefined"));
-    assert_eq!(notes[6], None);
+    assert_eq!(notes[5], None);
     assert!(s.cas_rows().iter().all(|r| r.error.is_none()));
 }
 

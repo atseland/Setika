@@ -97,7 +97,7 @@ pub(crate) fn of_call(c: &Construction, name: &str, args: &[Expr]) -> Option<Cir
     })
 }
 
-fn made_by(c: &Construction, tag: &str, args: &[Expr]) -> Option<Circle> {
+pub(crate) fn made_by(c: &Construction, tag: &str, args: &[Expr]) -> Option<Circle> {
     match (tag, args) {
         ("CircleCenterPoint", [center, through]) => {
             Some(Circle { center: point(c, center)?, radius: Radius::Through(point(c, through)?) })

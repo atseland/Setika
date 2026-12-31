@@ -339,8 +339,7 @@ impl Construction {
             (GraphKind::Roots, [f]) => Some((*f, None, (Suggestion::Roots, Turn::Extremum))),
             (GraphKind::Extrema(turn), [f]) => Some((*f, None, (Suggestion::Extrema, turn))),
             (GraphKind::Intersections, [a, b]) => {
-                let (a, b) =
-                    if self.get(*a).is_some_and(graph::is_graph) { (*a, *b) } else { (*b, *a) };
+                let (a, b) = graph::graph_first(&self.state, *a, *b);
                 Some((a, Some(b), (Suggestion::Intersections, Turn::Extremum)))
             }
             _ => None,

@@ -9099,7 +9099,7 @@
         "Vertex"
       ],
       "category": "geometry",
-      "description": "Hjørne nummer n i en mangekant. For endepunktene på aksene til et kjeglesnitt, se Aksepunkt.",
+      "description": "Hjørnene i en mangekant, eller hjørne nummer n. For endepunktene på aksene til et kjeglesnitt, se Aksepunkt.",
       "examples": [
         {
           "answer": "→ D = (4, 0)",
@@ -9131,6 +9131,12 @@
       "id": "Hjørne",
       "name": "Hjørne",
       "signatures": [
+        {
+          "fields": [
+            "cas"
+          ],
+          "label": "Hjørne( <Mangekant> )"
+        },
         {
           "fields": [
             "cas"

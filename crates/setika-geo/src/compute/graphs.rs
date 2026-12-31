@@ -48,9 +48,12 @@ pub(super) fn intersection_kind(
     from: f64,
     to: f64,
 ) -> Result<K, GeoError> {
-    need_graph(state, a)?;
-    if !state.get(b).is_ok_and(graph::is_graph) {
-        need(state, b, K::is_intersectable)?;
+    let (first, second) = (state.get(a)?, state.get(b)?);
+    if !graph::is_implicit(second) || !graph::can_meet(first, second) {
+        need_graph(state, a)?;
+        if !graph::is_graph(second) {
+            need(state, b, K::is_intersectable)?;
+        }
     }
     interval(from, to)?;
     Ok(K::Point)
