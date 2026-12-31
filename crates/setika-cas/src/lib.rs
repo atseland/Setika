@@ -25,6 +25,7 @@ mod calculus;
 mod combine;
 mod command;
 mod condition;
+mod conic_pair;
 mod constraint;
 mod convert;
 mod decimal;
@@ -142,7 +143,6 @@ pub fn set_caveat(value: Caveat) {
 pub use budget::{Approximation, Caveat};
 pub use ode::{OdeNames, ode_names};
 pub use partial::partial_fractions;
-pub use precise::Meetings;
 pub use reduce::{balanced, exact_order, reduce, sort_exact};
 pub use series::{product, sum};
 pub use solve::{Domain, Solution, default_variable, solve_assuming};
@@ -457,11 +457,10 @@ pub fn numeric(expr: &Expr, digits: u8) -> Result<Expr> {
     })
 }
 
-/// Punktene der to kurver `uttrykk = 0` i `x` og `y` møtes, når den ene er en linje og den andre er
-/// av høyst andre grad, eller begge har samme andregradsledd (to sirkler). Regnet i eksakte brøker
-/// (et desimaltall er en eksakt brøk; røtter, `π` og `e` har mange siffer), så det er sikkert om
+/// Punktene der to kurver `uttrykk = 0` av høyst andre grad i `x` og `y` møtes. Regnet i eksakte brøker
+/// (et desimaltall er en eksakt brøk; andre tall har svært mange siffer), så det er sikkert om
 /// kurvene møtes, berører hverandre eller går klar, der flyttall ikke skiller dem (#7, #219). Et
-/// berøringspunkt står én gang. `None` når kurvene ikke er av den typen, eller faller sammen.
+/// berøringspunkt står én gang. `None` når kurvene ikke er av den typen, eller har en hel linje felles.
 pub fn exact_crossings(curves: [&Expr; 2]) -> Option<Vec<(f64, f64)>> {
     let found = budget::run(&curves, || {
         let [f, g] = curves.map(convert::from_expr);
@@ -470,12 +469,13 @@ pub fn exact_crossings(curves: [&Expr; 2]) -> Option<Vec<(f64, f64)>> {
     found.ok().flatten()
 }
 
-/// Koeffisientene `[x², xy, y², x, y, 1]` til et uttrykk av høyst andre grad i `x` og `y`, regnet i
-/// brøker med mange nok siffer til å skille en liten koeffisient fra null, også med røtter, `π` og
-/// `e` i tallene (#219). `None` når uttrykket ikke er slik.
-pub fn quadratic_coefficients(expr: &Expr) -> Option<[f64; 6]> {
-    let found = budget::run(&[expr], || Ok(precise::coefficients(&convert::from_expr(expr)?)));
-    found.ok().flatten()
+/// Verdien til et konstant uttrykk som flyttall, regnet med så mange siffer at den er riktig også når
+/// store ledd nesten opphever hverandre (`(10^15 + sqrt(2)) - 10^15`), og 0 bare når
+/// svært mange siffer er null (#219, #225). `None` når den ikke lar seg regne ut slik, eller det ikke
+/// er avgjort.
+pub fn precise_value(expr: &Expr) -> Option<f64> {
+    let found = budget::run(&[expr], || Ok(enclosure::value(&convert::from_expr(expr)?)));
+    num_traits::ToPrimitive::to_f64(&found.ok().flatten()?).filter(|v| v.is_finite())
 }
 
 /// Er `uttrykk = 0` samme kurve for de to uttrykkene, av høyst andre grad i `x` og `y`? Avgjort i
@@ -484,17 +484,6 @@ pub fn same_curve(curves: [&Expr; 2]) -> Option<bool> {
     let found = budget::run(&curves, || {
         let [f, g] = curves.map(convert::from_expr);
         Ok(precise::same_curve(&[f?, g?]))
-    });
-    found.ok().flatten()
-}
-
-/// Hvor mange punkter to kjeglesnitt `uttrykk = 0` har felles når det ene er en ellipse, avgjort i
-/// eksakte brøker der flyttall ikke skiller en berøring fra to punkter eller ingen (#219). `None`
-/// når det ikke kan avgjøres slik.
-pub fn conic_meetings(curves: [&Expr; 2]) -> Option<Meetings> {
-    let found = budget::run(&curves, || {
-        let [f, g] = curves.map(convert::from_expr);
-        Ok(precise::meetings(&[f?, g?]))
     });
     found.ok().flatten()
 }

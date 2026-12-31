@@ -13,10 +13,7 @@ use crate::{AngleValue, GeoValue, Line, ObjectKind};
 
 /// Linjen `lhs = rhs`, eller `None` når den degenererer (`0x = 1`).
 fn equation_line(lhs: &Expr, rhs: &Expr, env: &GeoEnv<'_>) -> Option<Line> {
-    let mut k = polynomial::line(lhs, rhs, env, |whole| {
-        let lookup = crate::symbolic::StateLookup(env.state());
-        setika_cas::quadratic_coefficients(&crate::symbolic::expand(whole, &lookup).ok()?)
-    })?;
+    let mut k = polynomial::line(lhs, rhs, env)?;
     // Retningen peker mot høyre, og oppover for loddrette linjer.
     if k[1] < 0.0 || (k[1] == 0.0 && k[0] > 0.0) {
         k = k.map(|v| -v);

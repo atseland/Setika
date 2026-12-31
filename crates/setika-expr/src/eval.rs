@@ -34,6 +34,12 @@ pub trait Env {
     fn strict(&self) -> bool {
         false
     }
+    /// Verdien til et konstant uttrykk regnet med så mange siffer at den er riktig også der
+    /// flyttallene mister sifrene (`(10^15 + sqrt(2)) - 10^15`), med definisjonene av navnene.
+    /// `None` når miljøet ikke kan det, eller det ikke er avgjort om verdien er 0.
+    fn precise(&self, _expr: &Expr) -> Option<f64> {
+        None
+    }
 }
 
 /// Et svar som er så mye mindre enn tallene det er regnet av, er avrundingsrest. To ulike tall med

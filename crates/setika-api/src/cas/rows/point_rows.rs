@@ -43,7 +43,7 @@ impl PointRow {
     pub(crate) fn of(c: &Construction, row: &Row) -> Option<PointRow> {
         let object = row.object(c)?;
         let now = match object.definition {
-            Built::FreePoint { x, y } => vec![x, y],
+            _ if let Some([x, y]) = object.definition.free_point() => vec![x, y],
             _ if c.is_free_point3(object.id) => match &object.value {
                 setika_geo::GeoValue::Space(setika_geo::SpaceValue::Point(p)) => {
                     vec![p.x, p.y, p.z]

@@ -186,15 +186,41 @@ fn same(a: &[f64; 6], b: &[f64; 6]) -> bool {
     k != 0.0 && a.iter().zip(b).all(|(x, y)| (x * k - y).abs() <= 1e-9 * size)
 }
 
-/// Kandidatene der `other` møter et ikke-utartet kjeglesnitt: parametriseringen settes inn i den
-/// andre likningen og gir et polynom av grad høyst fire.
+/// Kandidatene der `other` møter et ikke-utartet kjeglesnitt.
 fn candidates(conic: &Conic, other: &[f64; 6]) -> Vec<Point2> {
     match &conic.shape {
+        ConicShape::Lines(lines) => {
+            let Some(other) = Conic::from_coefficients(*other) else { return Vec::new() };
+            return lines
+                .iter()
+                .flat_map(|l| linear_conic(l.linear(), &other))
+                .flatten()
+                .collect();
+        }
+        ConicShape::Point(p) => return vec![*p],
+        ConicShape::Empty => return Vec::new(),
+        _ => {}
+    }
+    let Some((poly, turn)) = along(conic, other) else { return Vec::new() };
+    let point = |s: f64| match &conic.shape {
+        ConicShape::Hyperbola { center, axis, a, b } => (s.abs() > 1e-12).then(|| {
+            let (x, y) = (a * (s + 1.0 / s) / 2.0, b * (s - 1.0 / s) / 2.0);
+            *center + *axis * x + axis.perp() * y
+        }),
+        ConicShape::Ellipse { .. } => conic.point_at(turn + 2.0 * s.atan()),
+        _ => conic.point_at(s),
+    };
+    real_roots(&poly).into_iter().filter_map(point).collect()
+}
+
+/// Parametriseringen av kjeglesnittet satt inn i den andre likningen: et polynom av grad høyst fire,
+/// og for en ellipse hvor mye parameteren er vridd.
+fn along(conic: &Conic, other: &[f64; 6]) -> Option<([f64; 5], f64)> {
+    Some(match &conic.shape {
         ConicShape::Parabola { vertex, axis, p } => {
             let [a, b, c, d, e, f] = in_frame(other, *vertex, *axis, axis.perp());
             let k = 1.0 / (4.0 * p);
-            let poly = [f, e, c + d * k, b * k, a * k * k];
-            real_roots(&poly).into_iter().filter_map(|t| conic.point_at(t)).collect()
+            ([f, e, c + d * k, b * k, a * k * k], 0.0)
         }
         ConicShape::Hyperbola { center, axis, a: ha, b: hb } => {
             let [a, b, c, d, e, f] = in_frame(other, *center, *axis, axis.perp());
@@ -203,14 +229,7 @@ fn candidates(conic: &Conic, other: &[f64; 6]) -> Vec<Point2> {
             let (dd, ee) = (2.0 * d * ha, 2.0 * e * hb);
             let poly =
                 [aa - bb + cc, dd - ee, 2.0 * aa - 2.0 * cc + 4.0 * f, dd + ee, aa + bb + cc];
-            real_roots(&poly)
-                .into_iter()
-                .filter(|s| s.abs() > 1e-12)
-                .map(|s| {
-                    let (x, y) = (ha * (s + 1.0 / s) / 2.0, hb * (s - 1.0 / s) / 2.0);
-                    *center + *axis * x + axis.perp() * y
-                })
-                .collect()
+            (poly, 0.0)
         }
         ConicShape::Ellipse { center, axis, a: ea, b: eb } => {
             let [a, b, c, d, e, f] = in_frame(other, *center, *axis, axis.perp());
@@ -241,18 +260,10 @@ fn candidates(conic: &Conic, other: &[f64; 6]) -> Vec<Point2> {
                         + f * w[i] * w[j];
                 }
             }
-            real_roots(&poly)
-                .into_iter()
-                .filter_map(|s| conic.point_at(turn + 2.0 * s.atan()))
-                .collect()
+            (poly, turn)
         }
-        ConicShape::Lines(lines) => {
-            let Some(other) = Conic::from_coefficients(*other) else { return Vec::new() };
-            lines.iter().flat_map(|l| linear_conic(l.linear(), &other)).flatten().collect()
-        }
-        ConicShape::Point(p) => vec![*p],
-        ConicShape::Empty => Vec::new(),
-    }
+        ConicShape::Lines(_) | ConicShape::Point(_) | ConicShape::Empty => return None,
+    })
 }
 
 /// Noen steg Newton på de to likningene samtidig.
@@ -320,26 +331,31 @@ fn extent(c: &Conic) -> f64 {
     }
 }
 
-/// Punktet der to kurver ser ut til å berøre hverandre, uten at flyttallene kan avgjøre om de
-/// gjør det: gradientene er nesten parallelle der. `None` når det er ingen eller flere slike, eller
-/// kurvene krummer så likt at mer enn to møtepunkter kan ligge tett.
-pub(crate) fn lone_touch(a: &Conic, b: &Conic, points: &[Point2]) -> Option<usize> {
-    const PARALLEL: f64 = 1e-4;
-    let normals = |p: Point2| (gradient(&a.q, p), gradient(&b.q, p));
-    let mut near = points.iter().enumerate().filter(|(_, p)| {
-        let (u, v) = normals(**p);
-        u.cross(v).abs() <= PARALLEL * u.norm() * v.norm()
-    });
-    let (index, p) = near.next()?;
-    let alone = near.next().is_none();
-    let (u, v) = normals(*p);
-    // Krumningen, med fortegn etter hvilken side av tangenten kurven ligger på.
-    let bend = |q: &[f64; 6], g: Vec2| {
-        let turned = 2.0 * (q[0] * g.y * g.y - q[1] * g.x * g.y + q[2] * g.x * g.x);
-        turned / g.norm().powi(3)
-    };
-    let (k, l) = (bend(&a.q, u), bend(&b.q, v) * u.dot(v).signum());
-    (alone && (k - l).abs() > 1e-3 * k.abs().max(l.abs())).then_some(index)
+/// Er det i flyttall usikkert om kurvene berører hverandre, møtes tett eller går klar? Da har
+/// likningen for møtepunktene to røtter, reelle eller ikke, som ligger svært tett.
+pub(crate) fn delicate_pair(a: &Conic, b: &Conic) -> bool {
+    /// Så tett, relativt til hvor spredt røttene ligger.
+    const CLOSE: f64 = 1e-4;
+    let origin = shared_origin(a, b);
+    let (Some(a), Some(b)) = (moved(a, origin), moved(b, origin)) else { return false };
+    if same(&a.q, &b.q) {
+        return false;
+    }
+    let (first, second) = if rank(&a) >= rank(&b) { (a, b) } else { (b, a) };
+    if let ConicShape::Lines(lines) = &first.shape {
+        return lines.iter().any(|l| delicate(l.linear(), &second, CLOSE * CLOSE));
+    }
+    let Some((c, _)) = along(&first, &second.q) else { return false };
+    let largest = c.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+    let Some(n) = c.iter().rposition(|v| v.abs() > 1e-14 * largest) else { return false };
+    let c = &c[..=n];
+    let spread = (0..n)
+        .map(|i| (c[i] / c[n]).abs().powf(1.0 / (n - i) as f64))
+        .fold(0.0f64, f64::max);
+    let slope: Vec<f64> = c.iter().enumerate().skip(1).map(|(i, v)| v * i as f64).collect();
+    real_roots(&slope).into_iter().any(|t| {
+        (horner(c, t) / c[n]).abs() <= CLOSE * CLOSE * spread.powi(i32::try_from(n).unwrap_or(4))
+    })
 }
 
 /// Kjeglesnittet flyttet så `origin` blir origo, regnet fra den kanoniske formen.
@@ -363,18 +379,21 @@ fn moved(conic: &Conic, origin: Point2) -> Option<Conic> {
     })
 }
 
-fn intersect_near(a: &Conic, b: &Conic) -> Vec<Point2> {
-    if same(&a.q, &b.q) {
-        return Vec::new();
-    }
-    // Parametriser den ikke-utartede, gjerne en ellipse.
-    let rank = |c: &Conic| match c.shape {
+/// Hvor godt kjeglesnittet egner seg til å parametriseres: helst ikke utartet, gjerne en ellipse.
+fn rank(c: &Conic) -> u8 {
+    match c.shape {
         ConicShape::Point(_) | ConicShape::Empty => 0,
         ConicShape::Lines(_) => 1,
         ConicShape::Ellipse { .. } => 4,
         ConicShape::Parabola { .. } => 3,
         ConicShape::Hyperbola { .. } => 2,
-    };
+    }
+}
+
+fn intersect_near(a: &Conic, b: &Conic) -> Vec<Point2> {
+    if same(&a.q, &b.q) {
+        return Vec::new();
+    }
     let (first, second) = if rank(a) >= rank(b) { (a, b) } else { (b, a) };
     let mut out: Vec<Point2> = Vec::new();
     for p in candidates(first, &second.q) {

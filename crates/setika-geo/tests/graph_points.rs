@@ -448,15 +448,40 @@ fn a_point_moves_to_the_end_when_the_domain_shrinks_past_it() {
     let g = one(&mut c, "g(x) = 1/x");
     let q = add(&mut c, D::PointOnObject { object: g, param: 0.0 });
     assert!(!c.value(q).unwrap().is_defined());
-    // G2: krymper en åpen ende akkurat til punktet, står det like innenfor enden.
+    // En åpen ende er ikke med i mengden: punktet har ingen verdi der (#247), og går tilbake når
+    // mengden blir stor nok.
     let b = one(&mut c, "b = 5");
     let h = one(&mut c, "h(x) = x^2, 0 <= x < b");
     let r = add(&mut c, D::PointOnObject { object: h, param: 4.0 });
-    c.edit_input(b, c.parse("b = 4").unwrap()).unwrap();
-    let Some(GeoValue::Point(at)) = c.value(r) else { panic!("{:?}", c.value(r)) };
-    assert!(at.x < 4.0 && (at.x - 4.0).abs() < 1e-6 && (at.y - 16.0).abs() < 1e-5, "{at:?}");
+    for end in ["b = 4", "b = 3"] {
+        c.edit_input(b, c.parse(end).unwrap()).unwrap();
+        assert!(!c.value(r).unwrap().is_defined(), "{end}: {:?}", c.value(r));
+    }
     c.edit_input(b, c.parse("b = 6").unwrap()).unwrap();
     assert_point(&c, r, 4.0, 16.0);
+}
+
+/// #247: ved en åpen ende grafen vokser uten grense mot, finnes ikke noe punkt, verken skrevet eller
+/// dratt dit. Der grafen har en grense, legger draingen punktet like innenfor.
+#[test]
+fn no_point_beside_an_open_end_the_graph_runs_away_at() {
+    let mut c = Construction::new();
+    let f = one(&mut c, "f(x) = 1/(1-x), -1 < x < 1");
+    for x in [1.0, 2.0, -1.0, -5.0] {
+        let p = add(&mut c, D::PointOnObject { object: f, param: x });
+        assert!(!c.value(p).unwrap().is_defined(), "{x}: {:?}", c.value(p));
+    }
+    let p = add(&mut c, D::PointOnObject { object: f, param: 0.5 });
+    c.drag_point(p, 3.0, 0.0).unwrap();
+    assert_point(&c, p, 0.5, 2.0);
+    let g = one(&mut c, "g(x) = ln(2-x), x < 2");
+    let q = add(&mut c, D::PointOnObject { object: g, param: 1.0 });
+    c.drag_point(q, 3.0, 0.0).unwrap();
+    assert_point(&c, q, 1.0, 0.0);
+    // Den andre enden er åpen uten at grafen vokser der: punktet går dit, tett ved enden.
+    c.drag_point(p, -3.0, 0.0).unwrap();
+    let at = c.value(p).unwrap().as_point().unwrap();
+    assert!(at.x > -1.0 && at.x + 1.0 < 1e-6 && (at.y - 0.5).abs() < 1e-6, "{at:?}");
 }
 
 /// E21 (1): et punkt på en graf kan animeres og drive et geometrisk sted. Uten definisjonsmengde

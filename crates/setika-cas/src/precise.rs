@@ -4,6 +4,8 @@ use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 
+use crate::conic_pair;
+use crate::enclosure;
 use crate::node::{self, Cn, Node};
 
 /// Antall biter bak komma i mellomresultatene.
@@ -141,41 +143,92 @@ fn rational(node: &Node) -> Option<BigRational> {
     }
 }
 
-/// En verdi så liten mot leddene den er summen av, er null når leddene har røtter, `π` eller `e`,
-/// som har omtrent 390 biter. Regnet av brøker alene er verdien eksakt.
+/// En verdi så liten mot leddene den er summen av, er null når leddene har røtter, `π`, `e` eller
+/// funksjoner. I [`evaluate`] har de omtrent 390 biter. Regnet av brøker alene er verdien eksakt.
 const ZERO_BITS: u64 = 300;
+/// Det samme for koeffisientene fra [`enclosure::value`].
+const COEFFICIENT_ZERO_BITS: u64 = enclosure::RELATIVE / 2;
 
 /// `value`, eller null når den ikke kan skilles fra avrundingen i ledd av størrelsen `size`. Er
 /// regningen eksakt, er den null bare når den er det: `1/10^100` er et tall (#219).
 fn settled(value: BigRational, size: &BigRational, exact: bool) -> BigRational {
+    settled_by(value, size, exact, ZERO_BITS)
+}
+
+fn settled_by(value: BigRational, size: &BigRational, exact: bool, bits: u64) -> BigRational {
     if exact {
         return value;
     }
-    let noise = size * BigRational::new(BigInt::one(), BigInt::one() << ZERO_BITS);
+    let noise = size * BigRational::new(BigInt::one(), BigInt::one() << bits);
     if value.abs() <= noise { BigRational::zero() } else { value }
 }
 
-/// `a·x² + b·xy + c·y² + d·x + e·y + f`, i den rekkefølgen.
-type Quadratic = [BigRational; 6];
-
-/// Koeffisientene til `node` når det er et polynom av høyst andre grad i `x` og `y` med
-/// koeffisienter [`rational`] kan regne, og da eksakt, ellers [`evaluate`]. Leses av verdier i
-/// heltallspunkter og prøves i tre til. Også om koeffisientene er eksakte.
-fn quadratic(node: &Node) -> Option<(Quadratic, bool)> {
-    match quadratic_by(node, rational, true) {
-        Some(q) => Some((q, true)),
-        None => Some((quadratic_by(node, evaluate, false)?, false)),
-    }
+/// Summen av `terms`, etter [`settled`] for koeffisienter.
+pub(crate) fn sum_of(terms: &[BigRational], exact: bool) -> BigRational {
+    let size = terms.iter().map(Signed::abs).max().unwrap_or_else(BigRational::zero);
+    let sum = terms.iter().fold(BigRational::zero(), |s, t| s + t);
+    settled_by(sum, &size, exact, COEFFICIENT_ZERO_BITS)
 }
 
-fn quadratic_by(
-    node: &Node,
-    value: impl Fn(&Node) -> Option<BigRational>,
-    exact: bool,
-) -> Option<Quadratic> {
+/// `a·x² + b·xy + c·y² + d·x + e·y + f`, i den rekkefølgen.
+pub(crate) type Quadratic = [BigRational; 6];
+
+fn int(n: i64) -> Node {
+    node::num(BigRational::from_integer(n.into()))
+}
+
+/// Koeffisientene til `node` når det er et polynom av høyst andre grad i `x` og `y`, og om de er
+/// eksakte: brøker når [`rational`] kan regne dem, ellers verdiene fra [`enclosure::value`]. Leses av
+/// verdier i heltallspunkter og prøves i tre til.
+fn quadratic(node: &Node) -> Option<(Quadratic, bool)> {
+    if let Some(q) = rational_quadratic(node) {
+        return Some((q, true));
+    }
+    let varies = |n: &Node| n.any(&|x| matches!(x, Node::Sym(_)));
+    let transcendental = |n: &Node| match n {
+        Node::Func(..) => varies(n),
+        Node::Pow(_, exponent) => varies(exponent),
+        _ => false,
+    };
+    if node.any(&transcendental) {
+        return None;
+    }
+    let at = |x: i64, y: i64| node.subs("x", &int(x)).subs("y", &int(y));
+    let combined = |terms: &[(i64, i64, &Node)]| {
+        let part = |(p, q, n): &(i64, i64, &Node)| {
+            let share = node::num(BigRational::new((*p).into(), (*q).into()));
+            Node::Mul(vec![share, (*n).clone()])
+        };
+        Node::Add(terms.iter().map(part).collect())
+    };
+    let [zero, right, left, up, down, corner] =
+        [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1)].map(|(x, y)| at(x, y));
+    let nodes = [
+        combined(&[(1, 2, &right), (1, 2, &left), (-1, 1, &zero)]),
+        combined(&[(1, 1, &corner), (-1, 1, &right), (-1, 1, &up), (1, 1, &zero)]),
+        combined(&[(1, 2, &up), (1, 2, &down), (-1, 1, &zero)]),
+        combined(&[(1, 2, &right), (-1, 2, &left)]),
+        combined(&[(1, 2, &up), (-1, 2, &down)]),
+        zero.clone(),
+    ];
+    for (x, y) in [(2, 3), (-3, 5), (7, -4)] {
+        let value = at(x, y);
+        let monomials = [x * x, x * y, y * y, x, y, 1];
+        let mut terms: Vec<_> = nodes.iter().zip(monomials).map(|(k, m)| (m, 1, k)).collect();
+        terms.push((-1, 1, &value));
+        if enclosure::differs_from_zero(&combined(&terms)) {
+            return None;
+        }
+    }
+    let values: Vec<BigRational> = nodes.iter().map(enclosure::value).collect::<Option<_>>()?;
+    Some((values.try_into().ok()?, false))
+}
+
+fn rational_quadratic(node: &Node) -> Option<Quadratic> {
     let int = |n: i64| BigRational::from_integer(n.into());
-    let at =
-        |x: i64, y: i64| value(&node.subs("x", &node::num(int(x))).subs("y", &node::num(int(y))));
+    let at = |x: i64, y: i64| {
+        rational(&node.subs("x", &node::num(int(x))).subs("y", &node::num(int(y))))
+    };
     let two = int(2);
     let f = at(0, 0)?;
     let (right, left, up, down) = (at(1, 0)?, at(-1, 0)?, at(0, 1)?, at(0, -1)?);
@@ -184,23 +237,19 @@ fn quadratic_by(
     let d = (&right - &left) / &two;
     let e = (&up - &down) / &two;
     let b = at(1, 1)? - &a - &c - &d - &e - &f;
-    let size = [&right, &left, &up, &down, &f].into_iter().map(Signed::abs).max()?;
-    let q = [a, b, c, d, e, f].map(|v| settled(v, &size, exact));
+    let q = [a, b, c, d, e, f];
     for (x, y) in [(2, 3), (-3, 5), (7, -4)] {
         let monomials = [x * x, x * y, y * y, x, y, 1].map(int);
-        let terms: Vec<BigRational> = q.iter().zip(&monomials).map(|(k, m)| k * m).collect();
-        let size = terms.iter().map(Signed::abs).max()?.max(size.clone());
-        let sum = terms.into_iter().fold(BigRational::zero(), |s, t| s + t);
-        if !settled(sum - at(x, y)?, &size, exact).is_zero() {
+        let sum = q.iter().zip(&monomials).fold(BigRational::zero(), |s, (k, m)| s + k * m);
+        if sum != at(x, y)? {
             return None;
         }
     }
     Some(q)
 }
 
-/// Punktene der en linje møter en kurve av høyst andre grad, eller der to kurver med samme
-/// andregradsledd (to sirkler) møtes. Et berøringspunkt står én gang. `None` når kurvene ikke er
-/// av den typen, eller faller sammen.
+/// Punktene der to kurver av høyst andre grad møtes. Et berøringspunkt står én gang. `None` når
+/// kurvene ikke er av den typen, eller har en hel linje eller kurve felles.
 pub(crate) fn crossings(curves: &[Node; 2]) -> Option<Vec<(f64, f64)>> {
     let [(p, p_exact), (q, q_exact)] = [quadratic(&curves[0])?, quadratic(&curves[1])?];
     let exact = p_exact && q_exact;
@@ -213,11 +262,12 @@ pub(crate) fn crossings(curves: &[Node; 2]) -> Option<Vec<(f64, f64)>> {
             let pivot = p[..3].iter().position(|v| !v.is_zero())?;
             let factor = &q[pivot] / &p[pivot];
             let rest: Quadratic = std::array::from_fn(|i| {
-                let term = &p[i] * &factor;
-                let size = term.abs().max(q[i].abs());
-                settled(&q[i] - term, &size, exact)
+                sum_of(&[q[i].clone(), -(&p[i] * &factor)], exact)
             });
-            (linear(&rest).then_some(rest)?, p)
+            if !linear(&rest) {
+                return conic_pair::meetings(&p, &q, exact);
+            }
+            (rest, p)
         }
     };
     let [_, _, _, a, b, c] = line;
@@ -229,10 +279,7 @@ pub(crate) fn crossings(curves: &[Node; 2]) -> Option<Vec<(f64, f64)>> {
     // Linjen som `(px, py) + t·(ux, uy)`, og kurven langs den som `α·t² + β·t + γ`.
     let (px, py) = (-(&a * &c) / &norm, -(&b * &c) / &norm);
     let (ux, uy) = (-b, a);
-    let sum = |terms: &[BigRational]| {
-        let size = terms.iter().map(Signed::abs).max().unwrap_or_else(BigRational::zero);
-        settled(terms.iter().fold(BigRational::zero(), |s, t| s + t), &size, exact)
-    };
+    let sum = |terms: &[BigRational]| sum_of(terms, exact);
     let two = BigRational::from_integer(2.into());
     let [qa, qb, qc, qd, qe, qf] = &curve;
     let alpha = sum(&[qa * &ux * &ux, qb * &ux * &uy, qc * &uy * &uy]);
@@ -272,83 +319,10 @@ pub(crate) fn crossings(curves: &[Node; 2]) -> Option<Vec<(f64, f64)>> {
         .collect()
 }
 
-/// Koeffisientene fra [`quadratic`] i flyttall.
-pub(crate) fn coefficients(node: &Node) -> Option<[f64; 6]> {
-    let mut out = [0.0; 6];
-    for (into, v) in out.iter_mut().zip(quadratic(node)?.0) {
-        *into = v.to_f64().filter(|v| v.is_finite())?;
-    }
-    Some(out)
-}
-
 /// Er de to likningene samme kurve av høyst andre grad? `None` når ikke begge har rasjonale
 /// koeffisienter, så det ikke er avgjort eksakt.
 pub(crate) fn same_curve(curves: &[Node; 2]) -> Option<bool> {
-    let [p, q] = [&curves[0], &curves[1]].map(|c| quadratic_by(c, rational, true));
-    let (p, q) = (p?, q?);
+    let (p, q) = (rational_quadratic(&curves[0])?, rational_quadratic(&curves[1])?);
     let pivot = p.iter().position(|v| !v.is_zero())?;
     Some(!q[pivot].is_zero() && (0..6).all(|i| &p[i] * &q[pivot] == &q[i] * &p[pivot]))
-}
-
-/// Hvor mange ganger en ellipse møter et annet kjeglesnitt, så langt diskriminanten til
-/// kjeglesnittbuntet sier det.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Meetings {
-    /// Nøyaktig to punkter.
-    Two,
-    /// Ingen eller fire.
-    NoneOrFour,
-    /// Kurvene berører hverandre.
-    Touching,
-}
-
-/// Fortegnet til diskriminanten til `det(λP + Q)`, regnet i brøker. Tredjegradslikningen har én
-/// reell rot når to av de fire møtepunktene er reelle, tre når ingen eller alle er det, og en
-/// dobbel rot når to av dem faller sammen. `None` når koeffisientene ikke er rasjonale, ingen av
-/// kurvene er en ellipse (da kan møtepunkter ligge i det uendelige) eller en av dem er utartet.
-pub(crate) fn meetings(curves: &[Node; 2]) -> Option<Meetings> {
-    let [p, q] = [&curves[0], &curves[1]].map(|c| quadratic_by(c, rational, true));
-    let (p, q) = (p?, q?);
-    let n = |v: i64| BigRational::from_integer(v.into());
-    let ellipse = |[a, b, c, ..]: &Quadratic| (n(4) * a * c - b * b).is_positive();
-    if !ellipse(&p) && !ellipse(&q) {
-        return None;
-    }
-    // Den symmetriske matrisen ganget med 2, og dens adjungerte.
-    let matrix = |[a, b, c, d, e, f]: &Quadratic| {
-        let two = |v: &BigRational| v * n(2);
-        [
-            [two(a), b.clone(), d.clone()],
-            [b.clone(), two(c), e.clone()],
-            [d.clone(), e.clone(), two(f)],
-        ]
-    };
-    let adjugate = |m: &[[BigRational; 3]; 3]| -> [[BigRational; 3]; 3] {
-        std::array::from_fn(|i| {
-            std::array::from_fn(|j| {
-                let at = |r: usize, c: usize| &m[(j + r) % 3][(i + c) % 3];
-                at(1, 1) * at(2, 2) - at(1, 2) * at(2, 1)
-            })
-        })
-    };
-    let trace = |a: &[[BigRational; 3]; 3], b: &[[BigRational; 3]; 3]| {
-        let cells = (0..3).flat_map(|i| (0..3).map(move |j| (i, j)));
-        cells.fold(BigRational::zero(), |s, (i, j)| s + &a[i][j] * &b[j][i])
-    };
-    let (mp, mq) = (matrix(&p), matrix(&q));
-    let (ap, aq) = (adjugate(&mp), adjugate(&mq));
-    // `det(λP + Q) = a·λ³ + b·λ² + c·λ + d`.
-    let (a, b) = (trace(&mp, &ap) / n(3), trace(&ap, &mq));
-    let (c, d) = (trace(&mp, &aq), trace(&mq, &aq) / n(3));
-    if a.is_zero() || d.is_zero() {
-        return None;
-    }
-    let discriminant = &b * &b * &c * &c - n(4) * &a * &c * &c * &c - n(4) * &b * &b * &b * &d
-        + n(18) * &a * &b * &c * &d
-        - n(27) * &a * &a * &d * &d;
-    Some(match discriminant {
-        v if v.is_zero() => Meetings::Touching,
-        v if v.is_negative() => Meetings::Two,
-        _ => Meetings::NoneOrFour,
-    })
 }

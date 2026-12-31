@@ -38,7 +38,8 @@ fn carries_id(state: &State, id: ObjectId) -> bool {
 /// `x` for punktet på grafen som `target` peker på: loddrett projeksjon, så `x` styrer og
 /// pekeren kan stå langt fra grafen. Utenfor definisjonsmengden går punktet til nærmeste ende;
 /// der grafen ikke har noen verdi (uten at funksjonen har oppgitt en definisjonsmengde), er det
-/// ingen projeksjon, og punktet blir stående.
+/// ingen projeksjon, og punktet blir stående. Det gjør det også ved en åpen ende grafen vokser uten
+/// grense mot.
 pub(crate) fn project(state: &State, id: ObjectId, target: Point2) -> Option<f64> {
     let g = graph(state, id).filter(|_| carries_id(state, id))?;
     let env = GeoEnv::strict(state);
@@ -60,7 +61,14 @@ pub(crate) fn project(state: &State, id: ObjectId, target: Point2) -> Option<f64
     } else {
         return None;
     };
-    (from..=to).contains(&inside).then_some(inside).filter(|x| g.at(&env, *x).is_finite())
+    // Vokser grafen uten grense mot den åpne enden (`1/(1 - x)` mot 1), er det ikke noe punkt der:
+    // de siste skrittene mot enden endrer verdien like mye som de forrige.
+    let step = |factor: f64| g.at(&env, at + (inside - at) * factor);
+    let (near, nearer) = ((step(1e6) - step(1e3)).abs(), (step(1e3) - step(1.0)).abs());
+    let unbounded = nearer > 1e-6 * step(1.0).abs().max(1.0) && nearer >= 0.9 * near;
+    ((from..=to).contains(&inside) && !unbounded)
+        .then_some(inside)
+        .filter(|x| g.at(&env, *x).is_finite())
 }
 
 /// Den lovlige `x` nærmest `x`, og intervallet den ligger i.

@@ -1941,9 +1941,9 @@ impl Evaluator<'_> {
             let args = [&[call], rest].concat();
             return self.list(op, name, &args, bound, keep, depth);
         }
-        if on_values
+        if op.summarizes()
             && let [Expr::Symbol(s), rest @ ..] = args
-            && matches!(rest.len(), 0 | 2)
+            && (rest.is_empty() || on_values && rest.len() == 2)
             && !bound.contains(s)
             && !keep.contains(s)
             && let Some(Binding::Function { params, pieces }) = self.binding(s, depth)?
