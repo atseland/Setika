@@ -2,10 +2,10 @@
 //! avgjøres med eksakte tall (#225, #255), og `=` står bare foran det som er helt likt. Hver sak
 //! er rader atskilt med ` ;; ` og det den siste raden viser.
 
-use crate::common::{names, put, put_at, ten_digits};
+use crate::common::{id, names, put, put_at, ten_digits, ten_digits_on};
 use serde_json::{Value, to_value};
 use setika_api::probability::{Mode, Settings};
-use setika_api::{CasMode, CasResult, Session};
+use setika_api::{CasMode, CasResult, Session, SurfaceKind};
 use std::collections::BTreeMap;
 
 /// Svarene på en rad med tegnet foran (`= 2`, `≈ 1.414`, `→ x = 1`), eller feilkoden.
@@ -314,6 +314,56 @@ fn a_list_and_a_solution_with_the_same_value_are_told_apart() {
     assert_eq!(shown(&opened), solved);
     assert!(opened.cas_delete(1));
     assert!(shown(&opened).iter().all(|r| !r.contains('∨')), "{:?}", shown(&opened));
+}
+
+/// Koordinaten som ikke flyttes, beholder det skrevne tallet når et punkt flyttes loddrett eller
+/// vannrett, og med null forskyvning (#255).
+#[test]
+fn a_coordinate_that_stands_still_keeps_its_number() {
+    let long = "1.00000000000000001";
+    let start = format!("P := ({long}, 0.12345678901234567)");
+    let mut s = ten_digits();
+    run(&mut s, &format!("{start} ;; Q := ({long}, 3) ;; t := Linjestykke(P, Q)"));
+    let point = |s: &Session, row: usize| s.cas_rows()[row - 1].input.clone();
+    let (p, t) = (id(&s, "P"), id(&s, "t"));
+    assert!(s.nudge_point(p, [0.0, 0.0, 0.0], 0.01));
+    assert!(s.drag_object(p, 0.0, 0.0, 1));
+    assert_eq!(point(&s, 1), start);
+    // Loddrett, vannrett tilbake igjen, og begge veier.
+    assert!(s.nudge_point(p, [0.0, 1.0, 0.0], 0.01));
+    assert_eq!(point(&s, 1), format!("P := ({long}, 1.12)"));
+    assert!(s.undo());
+    assert_eq!(point(&s, 1), start);
+    assert!(s.nudge_point(p, [1.0, 0.0, 0.0], 0.01));
+    assert_eq!(point(&s, 1), "P := (2, 0.12345678901234567)");
+    assert!(s.undo());
+    // Hele linjestykket flyttes med begge endepunktene.
+    assert!(s.drag_object(t, 0.0, 2.0, 2) && s.drag_object(t, 0.0, 1.0, 2));
+    assert_eq!(point(&s, 2), format!("Q := ({long}, 4)"));
+    assert!(point(&s, 1).starts_with(&format!("P := ({long}, 1.12345678901234")));
+    let mut opened = Session::new();
+    opened.load_document(&s.to_document().unwrap()).unwrap();
+    assert_eq!(point(&opened, 2), format!("Q := ({long}, 4)"));
+    let q = id(&opened, "Q");
+    assert!(opened.move_point(q, 1.0, 0.0, 0.01, None));
+    assert_eq!(point(&opened, 2), format!("Q := ({long}, 0)"));
+    assert!(opened.move_point(q, 0.0, 0.0, 0.01, None));
+    assert_eq!(point(&opened, 2), "Q := (0, 0)");
+}
+
+/// Det samme i rommet.
+#[test]
+fn a_coordinate_in_space_that_stands_still_keeps_its_number() {
+    let mut s = ten_digits_on(SurfaceKind::Space);
+    run(&mut s, "P := (1.00000000000000001, 0.12345678901234567, 2)");
+    let p = id(&s, "P");
+    let shown = |s: &Session| s.cas_rows()[0].input.clone();
+    assert!(s.nudge_point(p, [0.0, 0.0, 1.0], 0.01));
+    assert_eq!(shown(&s), "P := (1.00000000000000001, 0.12345678901234567, 3)");
+    assert!(s.nudge_point(p, [0.0, 1.0, 0.0], 0.01));
+    assert_eq!(shown(&s), "P := (1.00000000000000001, 1.12, 3)");
+    assert!(s.undo() && s.undo());
+    assert_eq!(shown(&s), "P := (1.00000000000000001, 0.12345678901234567, 2)");
 }
 
 /// Et tall i et felt regnes eksakt, både skrevet i feltet og hentet fra en rad (#255).
