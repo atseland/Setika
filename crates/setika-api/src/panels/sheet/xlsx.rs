@@ -1,10 +1,11 @@
 //! Excel-filer. Les celler fortløpende så et glissent ark ikke blir en tett matrise.
 use super::{Align, CellRef, CellValue, ChartView, MAX_BLOCK, Sheet, charts};
 use crate::{ErrorDto, Session};
-use calamine::{DataRef, Reader, SheetType, SheetVisible, Xlsx};
+use calamine::{Data, DataRef, Reader, SheetType, SheetVisible, Xlsx};
 use rust_xlsxwriter::*;
 use setika_expr::{Message, msg};
 use setika_geo::Construction;
+use setika_geo::spreadsheet::formula_from_excel;
 use std::{
     collections::BTreeMap,
     io::{Cursor, Read},
@@ -34,87 +35,31 @@ fn fits_unpacked(bytes: &[u8], limit: u64) -> Result<bool, zip::result::ZipError
     Ok(true)
 }
 
-/// Formelen i en Excel-fil slik arket skriver den. `None` når arket ikke har det som står der.
-fn translate(input: &str) -> Option<String> {
-    let mut out = String::new();
-    let mut rest = input;
-    let mut quoted = false;
-    while let Some(c) = rest.chars().next() {
-        if c == '"' {
-            quoted = !quoted;
-        }
-        if !quoted && (c.is_alphabetic() || c == '_') {
-            let part = |s: &str| s.find(|ch: char| !ch.is_alphanumeric() && ch != '_');
-            let mut end = part(rest).unwrap_or(rest.len());
-            // Navn med punktum (`STDAV.P(`, `_xlfn.STDEV.S(`) er ett ord når hver del etter
-            // punktumet starter med en bokstav, som i regnearkets skanner.
-            while rest[end..].starts_with('.')
-                && rest[end + 1..].starts_with(|ch: char| ch.is_alphabetic() || ch == '_')
-            {
-                end += 1 + part(&rest[end + 1..]).unwrap_or(rest.len() - end - 1);
-            }
-            let word = &rest[..end];
-            rest = &rest[end..];
-            if rest.trim_start().starts_with('(') {
-                use setika_expr::commands::{Op, Owner, SheetOp, find_any_case};
-                // Excel lagrer funksjoner fra 2010 og senere med prefikset `_xlfn.` (`STDEV.P`,
-                // `VAR.S`), og de eldre `STDEVP` og `VARP` er populasjonen.
-                let lookup = match word.get(..6) {
-                    Some(p) if p.eq_ignore_ascii_case("_xlfn.") => &word[6..],
-                    _ => word,
-                };
-                let lookup = match lookup.to_ascii_uppercase().as_str() {
-                    "STDEVP" => "stdev.p",
-                    "VARP" => "var.p",
-                    _ => lookup,
-                };
-                // Arket har π som en konstant, ikke en funksjon uten argumenter.
-                if lookup.eq_ignore_ascii_case("pi") {
-                    let inside = rest.trim_start().strip_prefix('(')?;
-                    rest = inside.trim_start().strip_prefix(')')?;
-                    out.push_str("pi");
-                    continue;
-                }
-                let name = match find_any_case(Owner::Sheet, lookup).map(|cmd| cmd.op) {
-                    Some(Op::Sheet(op)) => match op {
-                        SheetOp::If => "IF",
-                        SheetOp::And => "AND",
-                        SheetOp::Or => "OR",
-                        SheetOp::Round => "ROUND",
-                        SheetOp::Sum => "SUM",
-                        SheetOp::SumProduct => "SUMPRODUCT",
-                        SheetOp::Mean => "AVERAGE",
-                        SheetOp::Min => "MIN",
-                        SheetOp::Max => "MAX",
-                        SheetOp::Count => "COUNT",
-                        SheetOp::Median => "MEDIAN",
-                        SheetOp::CountIf => "COUNTIF",
-                        SheetOp::Stdev => "STDEV.P",
-                        SheetOp::StdevSample => "STDEV",
-                        SheetOp::Variance => "VAR.P",
-                        SheetOp::VarianceSample => "VAR",
-                        _ => return None,
-                    },
-                    _ if word.eq_ignore_ascii_case("abs") => "ABS",
-                    _ if word.eq_ignore_ascii_case("sqrt") => "SQRT",
-                    _ if word.eq_ignore_ascii_case("exp") => "exp",
-                    _ if word.eq_ignore_ascii_case("ln") => "ln",
-                    _ if word.eq_ignore_ascii_case("log10") => "lg",
-                    _ => return None,
-                };
-                out.push_str(name);
-            } else {
-                out.push_str(word);
-            }
-            continue;
-        }
-        if !quoted && matches!(c, '!' | '[' | ']' | '|' | '@' | '#' | '\'' | '&') {
-            return None;
-        }
-        out.push(c);
-        rest = &rest[c.len_utf8()..];
-    }
-    (!quoted).then_some(out)
+/// Flest celler et varsel nevner; resten blir «…».
+const MAX_NAMED: usize = 10;
+
+/// Er `value`, som arket regnet, det samme som `saved`, svaret Excel lagret i fila sammen med
+/// formelen? `None` når fila ikke har noe å sammenlikne med.
+fn agrees(saved: &Data, value: &CellValue) -> Option<bool> {
+    let number = |wanted: f64| match value {
+        CellValue::Number(v) => (v - wanted).abs() <= 1e-9 * v.abs().max(wanted.abs()).max(1e-3),
+        CellValue::Empty => wanted == 0.0,
+        _ => false,
+    };
+    let text = |wanted: &str| match value {
+        CellValue::Empty => wanted.is_empty(),
+        CellValue::Text(t) | CellValue::Interval(t, ..) => t == wanted,
+        _ => false,
+    };
+    Some(match saved {
+        Data::Float(v) => number(*v),
+        Data::Int(v) => number(*v as f64),
+        Data::DateTime(v) => number(v.as_f64()),
+        Data::Bool(v) => number(f64::from(u8::from(*v))),
+        Data::String(v) => text(v),
+        Data::Error(_) => false,
+        _ => return None,
+    })
 }
 
 pub(super) fn import(
@@ -137,19 +82,21 @@ pub(super) fn import(
             && sheet.visible == SheetVisible::Visible
     });
     let mut data = BTreeMap::new();
+    let mut saved = BTreeMap::new();
     let mut warned = false;
     let origin = super::parse_range(at)?.start();
     let address = |(r, c): (u32, u32)| CellRef::new(c.try_into().ok()?, r.try_into().ok()?);
     let mut reader = book.worksheet_cells_reader(&name).map_err(|_| bad())?;
     while let Some(cell) = reader.next_cell().map_err(|_| bad())? {
-        let text = match cell.get_value() {
+        let value = cell.get_value().clone();
+        let text = match &value {
             DataRef::Empty => continue,
             DataRef::Float(v) => v.to_string(),
             DataRef::Int(v) => v.to_string(),
             // En dato er et tall i Excel, og formlene regner med det (`=A2-A1` er antall dager).
             DataRef::DateTime(v) => v.as_f64().to_string(),
             v => {
-                let text = calamine::Data::from(v.clone()).to_string();
+                let text = Data::from(v.clone()).to_string();
                 if text.starts_with(['[', '<', '⟨']) && text.ends_with([']', '>', '⟩']) {
                     text
                 } else {
@@ -157,7 +104,9 @@ pub(super) fn import(
                 }
             }
         };
-        data.insert(address(cell.get_position()).ok_or_else(too_large)?, text);
+        let at = address(cell.get_position()).ok_or_else(too_large)?;
+        data.insert(at, text);
+        saved.insert(at, Data::from(value));
         if data.len() > MAX_BLOCK {
             return Err(too_large());
         }
@@ -169,20 +118,32 @@ pub(super) fn import(
         if f.is_empty() {
             continue;
         }
-        let text = match translate(f) {
+        let text = match formula_from_excel(f) {
             Some(v) => format!("={v}"),
             None => {
                 warned = true;
                 format!("'={f}")
             }
         };
-        data.insert(address(cell.get_position()).ok_or_else(too_large)?, text);
+        let at = address(cell.get_position()).ok_or_else(too_large)?;
+        data.insert(at, text);
         if data.len() > MAX_BLOCK {
             return Err(too_large());
         }
     }
     let mut temp = Sheet::new();
     temp.set_many(data, &setika_expr::EmptyEnv);
+    // Et annet svar enn Excels skal aldri stå uten at eleven får vite det.
+    let mut different: Vec<CellRef> = temp
+        .cells()
+        .filter(|&c| {
+            temp.input(c).starts_with('=') && !matches!(temp.value(c), CellValue::Error(_))
+        })
+        .filter(|c| saved.get(c).is_some_and(|v| agrees(v, temp.value(*c)) == Some(false)))
+        .filter_map(|c| c.offset(origin.col().into(), origin.row().into()))
+        .collect();
+    let more_different = different.len() > MAX_NAMED;
+    different.truncate(MAX_NAMED);
     // Flytt hele arket med referansene, også de låste. Kopiering ville beholdt
     // den opprinnelige adressen for hver del med $.
     temp.insert_cols(0, origin.col(), &setika_expr::EmptyEnv).map_err(|_| bad())?;
@@ -200,12 +161,24 @@ pub(super) fn import(
         sheet.set_many(writes, env);
         Ok(())
     })?;
-    Ok(match (more_sheets, warned) {
-        (true, true) => Some(msg!("sheet.xlsxSheetsAndFormula", sheet = name).into()),
-        (true, false) => Some(msg!("sheet.xlsxSheets", sheet = name).into()),
-        (false, true) => Some(msg!("sheet.xlsxFormula").into()),
-        (false, false) => None,
-    })
+    let mut notices = Vec::new();
+    if more_sheets {
+        notices.push(msg!("sheet.xlsxSheets", sheet = name));
+    }
+    if warned {
+        notices.push(msg!("sheet.xlsxFormula"));
+    }
+    if !different.is_empty() {
+        let mut cells: Vec<String> = different.iter().map(CellRef::to_string).collect();
+        if more_different {
+            cells.push("…".to_owned());
+        }
+        notices.push(msg!("sheet.xlsxDifferent", cells = cells.join(", ")));
+    }
+    let notice = notices
+        .into_iter()
+        .reduce(|first, second| msg!("sheet.xlsxNotices", first = first, second = second));
+    Ok(notice.map(Into::into))
 }
 
 pub(super) fn export(c: &Construction) -> Result<(Vec<u8>, Option<ErrorDto>), XlsxError> {
@@ -525,12 +498,93 @@ fn histogram(
 mod tests {
     use super::*;
     use crate::panels::sheet::ChartArgs;
+    /// Formelen med svaret Excel lagret.
+    fn saved(formula: &str, value: &str) -> Formula {
+        Formula::new(formula).set_result(value)
+    }
+
+    /// #229: i Excel hører fortegnet til tallet før potensen. Verdien er den samme etter
+    /// innlesingen, og etter en ny lagring og innlesing.
+    #[test]
+    fn a_sign_before_a_power_keeps_the_value_from_excel() {
+        let cells = [
+            ("=-A1^2", "9", "=(-A1)^2"),
+            ("=2-A1^2", "-7", "=2-A1^2"),
+            ("=-A1^2^3", "729", "=((-A1)^2)^3"),
+            ("=A1*-A2^2", "48", "=A1*(-A2)^2"),
+            ("=-(A1^2)", "-9", "=-(A1^2)"),
+            ("=IF(A1>9,1)", "FALSE", "=IF(A1>9,1)"),
+            ("=COUNTIFS(A1:A2,\">3\",A1:A2,\"<9\")", "1", "=COUNTIF(A1:A2,x>3 og x<9)"),
+            ("=LOG(A2+A2,2)", "3", "=log(2, A2+A2)"),
+        ];
+        let mut b = Workbook::new();
+        let ws = b.add_worksheet();
+        ws.write_number(0, 0, 3.).unwrap().write_number(1, 0, 4.).unwrap();
+        for (row, (formula, value, _)) in cells.into_iter().enumerate() {
+            ws.write_formula(row as u32, 1, saved(formula, value)).unwrap();
+        }
+        let mut s = Session::new();
+        assert_eq!(import(&mut s, b.save_to_buffer().unwrap(), "A1").unwrap(), None);
+        let read = |s: &Session| -> Vec<(String, String)> {
+            (1..=cells.len())
+                .map(|row| s.sheet_cell(&format!("B{row}")).unwrap())
+                .map(|c| (c.input, c.text))
+                .collect()
+        };
+        let first = read(&s);
+        for ((formula, value, written), (input, text)) in cells.into_iter().zip(&first) {
+            assert_eq!(input, written, "{formula}");
+            assert_eq!(text, if value == "FALSE" { "0" } else { value }, "{formula}");
+        }
+        let (bytes, warning) = export(s.construction()).unwrap();
+        assert!(warning.is_none(), "{warning:?}");
+        let mut again = Session::new();
+        assert_eq!(import(&mut again, bytes, "A1").unwrap(), None);
+        let values = |cells: Vec<(String, String)>| cells.into_iter().map(|c| c.1);
+        assert!(values(first).eq(values(read(&again))));
+    }
+
+    /// Svaret i fila er et vern: regner arket noe annet enn Excel gjorde, sier importen hvor.
+    #[test]
+    fn an_answer_that_differs_from_the_file_is_told() {
+        let row = |cells: &str| format!(r#"<row r="1"><c r="A1"><v>3</v></c>{cells}</row>"#);
+        let notice = |cells: &str, at: &str| {
+            let mut s = Session::new();
+            let notice = import(&mut s, workbook(&row(cells)), at).unwrap()?;
+            Some((notice.code, notice.params.get("cells").map(ToString::to_string)))
+        };
+        let told = |cells: &str| Some(("sheet.xlsxDifferent".into(), Some(cells.to_owned())));
+        for same in [
+            r#"<c r="B1"><f>A1/9</f><v>0.333333333333333</v></c>"#,
+            r#"<c r="B1"><f>A1*2</f></c>"#,
+            r#"<c r="B1" t="b"><f>A1&gt;2</f><v>1</v></c>"#,
+            r#"<c r="B1" t="b"><f>IF(A1&gt;5,1)</f><v>0</v></c>"#,
+            r#"<c r="B1" t="str"><f>IF(A1&gt;2,"ja","nei")</f><v>ja</v></c>"#,
+            r#"<c r="B1" t="str"><f>IF(A1&gt;5,"ja","")</f><v></v></c>"#,
+        ] {
+            assert_eq!(notice(same, "A1"), None, "{same}");
+        }
+        for other in [
+            r#"<c r="B1"><f>A1*2</f><v>7</v></c>"#,
+            r#"<c r="B1" t="e"><f>(-8)^(1/A1)</f><v>#NUM!</v></c>"#,
+            r#"<c r="B1" t="b"><f>A1&gt;2</f><v>0</v></c>"#,
+            r#"<c r="B1" t="str"><f>IF(A1&gt;2,"ja","nei")</f><v>nei</v></c>"#,
+        ] {
+            assert_eq!(notice(other, "A1"), told("B1"), "{other}");
+            assert_eq!(notice(other, "C4"), told("D4"), "{other}");
+        }
+        // Teksten som står i stedet for `VLOOKUP`, telles ikke i summen.
+        let sum = r#"<c r="B1"><f>VLOOKUP(1,A1:A2,1)</f><v>5</v></c>
+            <c r="C1"><f>SUM(A1:B1)</f><v>8</v></c>"#;
+        assert_eq!(notice(sum, "A1").unwrap().0, "sheet.xlsxNotices");
+    }
+
     #[test]
     fn e44_import_relocates_locked_references() {
         let mut b = Workbook::new();
         let ws = b.add_worksheet();
         ws.write_number(0, 0, 2.).unwrap();
-        ws.write_formula(0, 1, "=$A$1+$A1+A$1+A1").unwrap();
+        ws.write_formula(0, 1, saved("=$A$1+$A1+A$1+A1", "8")).unwrap();
         let mut s = Session::new();
         assert!(import(&mut s, b.save_to_buffer().unwrap(), "C4").unwrap().is_none());
         assert_eq!(s.sheet_cell("D4").unwrap().input, "=$C$4+$C4+C$4+C4");
@@ -618,8 +672,8 @@ mod tests {
         for (row, day) in [45000., 45031.5].into_iter().enumerate() {
             ws.write_number_with_format(row as u32, 0, day, &date).unwrap();
         }
-        ws.write_formula(0, 1, "=A2-A1").unwrap();
-        ws.write_formula(1, 1, "=COUNT(A1:A2)").unwrap();
+        ws.write_formula(0, 1, saved("=A2-A1", "31.5")).unwrap();
+        ws.write_formula(1, 1, saved("=COUNT(A1:A2)", "2")).unwrap();
         let mut s = Session::new();
         assert!(import(&mut s, b.save_to_buffer().unwrap(), "A1").unwrap().is_none());
         let text = |cell: &str| s.sheet_cell(cell).unwrap().text;
@@ -919,8 +973,8 @@ mod tests {
         let written = |row| formulas.get_value((row, 1)).map_or("", String::as_str).to_owned();
         assert_eq!([0, 1, 2, 3, 4].map(written), ["2*A1", "", "B2+1", "", "IF(A1>2,1,0)"]);
         let values = book.worksheet_range("Ark").unwrap();
-        assert_eq!(values.get_value((1, 1)), Some(&calamine::Data::Float(4.0)));
-        assert_eq!(values.get_value((3, 1)), Some(&calamine::Data::String("=A1/0".into())));
+        assert_eq!(values.get_value((1, 1)), Some(&Data::Float(4.0)));
+        assert_eq!(values.get_value((3, 1)), Some(&Data::String("=A1/0".into())));
     }
 
     /// Formlene eksporten skriver med Excels navn (`PI()`, `EXP`, `LN`, `LOG10`, `%`), er fortsatt
@@ -980,7 +1034,7 @@ mod tests {
         assert_eq!(notice(file(&[], &[false])), named("sheet.xlsxSheets"));
         assert_eq!(notice(file(&text, &[true])), None);
         assert_eq!(notice(file(&formula, &[])), Some(("sheet.xlsxFormula".to_owned(), None)));
-        assert_eq!(notice(file(&formula, &[false])), named("sheet.xlsxSheetsAndFormula"));
+        assert_eq!(notice(file(&formula, &[false])), Some(("sheet.xlsxNotices".to_owned(), None)));
     }
 
     /// #153: navn med punktum (`STDAV.P`, `VARIANS.P`, `.S`) lagres som formel, og importen gir
@@ -1026,9 +1080,15 @@ mod tests {
         for (row, v) in [1., 2., 3., 6.].into_iter().enumerate() {
             ws.write_number(row as u32, 0, v).unwrap();
         }
-        ws.write_formula(0, 1, "=STDEV.P(A1:A4)").unwrap();
-        ws.write_formula(1, 1, "=_xlfn.VAR.S(A1:A4)+_xlfn.STDEV.S(A1:A4)").unwrap();
-        ws.write_formula(2, 1, "=STDEVP(A1:A4)+VARP(A1:A4)").unwrap();
+        let (population, sample) = (3.5f64, 14.0f64 / 3.0);
+        let sums = [
+            ("=STDEV.P(A1:A4)", population.sqrt()),
+            ("=_xlfn.VAR.S(A1:A4)+_xlfn.STDEV.S(A1:A4)", sample + sample.sqrt()),
+            ("=STDEVP(A1:A4)+VARP(A1:A4)", population.sqrt() + population),
+        ];
+        for (row, (formula, value)) in sums.into_iter().enumerate() {
+            ws.write_formula(row as u32, 1, saved(formula, &value.to_string())).unwrap();
+        }
         let mut third = Session::new();
         assert!(import(&mut third, b.save_to_buffer().unwrap(), "A1").unwrap().is_none());
         assert_eq!(third.sheet_cell("B1").unwrap().input, "=STDEV.P(A1:A4)");

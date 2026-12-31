@@ -4,7 +4,7 @@ kommando: Hvis
 
 ## Svaret
 
-Gir den første verdien når vilkåret er sant, ellers den andre. Uten den andre verdien er svaret tomt i **Regneark** og ikke definert i CAS. I regnearket kan flere vilkår følge etter hverandre: `Hvis(A1 < 1; "a"; A1 < 3; "b"; "c")`.
+Gir den første verdien når vilkåret er sant, ellers den andre. Uten den andre verdien er svaret 0 i **Regneark** (usant, som i Excel) og ikke definert i CAS. I regnearket kan flere vilkår følge etter hverandre: `Hvis(A1 < 1; "a"; A1 < 3; "b"; "c")`.
 
 ## Begrensninger
 

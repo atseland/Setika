@@ -122,6 +122,7 @@ impl Session {
             memo.names(),
             above.as_deref(),
         );
+        memo.tell_cells(&mut answers, construction);
         answers
     }
 

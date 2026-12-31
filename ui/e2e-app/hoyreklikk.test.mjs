@@ -68,7 +68,10 @@ describe("webviewens høyreklikkmeny", () => {
       await found.click();
     };
     const button = (name) => `//button[normalize-space()="${name}"]`;
-    // Ventingen har noen ganger gått ut uten kjent grunn, så feilen sier hva vinduet viste da.
+    // Eksamensstarten laster siden på nytt. WebDriver-serveren legger svaret på et kall i siden og henter
+    // det etterpå, så et kall som er underveis da, får aldri svar og bruker hele skripttiden (30 s som
+    // standard, like lenge som ventingen). Med kort skripttid spør `waitUntil` igjen (#259).
+    await b.setTimeout({ script: 2_000 });
     const examining = async (on) => {
       try {
         await b.waitUntil(

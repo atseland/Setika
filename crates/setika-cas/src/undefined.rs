@@ -74,11 +74,17 @@ fn undefined_in_complex(expr: &Expr) -> bool {
 }
 
 /// Delene av `expr` som regnes ut. I `Hvis` bare vilkårene som avgjøres og grenen som velges; er
-/// et vilkår ukjent, leses ingen gren (`Hvis(1 > 0, 2, sqrt(-1))` er 2).
+/// et vilkår ukjent, leses ingen gren (`Hvis(1 > 0, 2, sqrt(-1))` er 2). I `og` og `eller` bare
+/// den første siden når den avgjør alene (`0 > 0 og 1/0 > 2` er usant).
 pub fn computed_parts(expr: &Expr) -> Vec<&Expr> {
     match expr {
         Expr::Call { name, args } if is_if(name) => {
             chosen_arguments(args).into_iter().map(|i| &args[i]).collect()
+        }
+        Expr::Binary { op: op @ (BinaryOp::And | BinaryOp::Or), lhs, .. }
+            if crate::decide(lhs) == Some(*op == BinaryOp::Or) =>
+        {
+            vec![lhs]
         }
         _ => expr.children(),
     }

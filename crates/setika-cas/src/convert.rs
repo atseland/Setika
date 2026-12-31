@@ -115,8 +115,12 @@ pub(crate) fn truth(test: &Expr) -> Result<Option<bool>> {
         Expr::Binary { op: op @ (BinaryOp::And | BinaryOp::Or), lhs, rhs } => {
             // Den ene siden avgjør alene når den er usann for «og», sann for «eller».
             let decisive = *op == BinaryOp::Or;
-            match (truth(lhs)?, truth(rhs)?) {
-                (Some(a), _) if a == decisive => Some(decisive),
+            // Avgjør den første, regnes den andre ikke ut: `x > 0 og 1/x > 2` er usant i 0.
+            let first = truth(lhs)?;
+            if first == Some(decisive) {
+                return Ok(first);
+            }
+            match (first, truth(rhs)?) {
                 (_, Some(b)) if b == decisive => Some(decisive),
                 (Some(_), Some(_)) => Some(!decisive),
                 _ => None,

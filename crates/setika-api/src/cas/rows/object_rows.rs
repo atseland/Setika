@@ -88,17 +88,41 @@ pub(crate) fn defined_below(
     id: ObjectId,
     expr: &Expr,
 ) -> Option<setika_expr::Message> {
-    let all = super::locals_after(rows, c);
-    let own = rows.iter().position(|r| r.graphics == Some(id)).map(|at| at + 1);
-    // En løsning nummer to har ikke egen rad; den står i raden som lager den.
-    let row = own.or_else(|| all.defined_at(&c.get(id)?.name))?;
-    let (name, at) = super::surface::names_in(expr)
-        .into_iter()
-        .find_map(|n| all.defined_or_derived_at(&n).filter(|at| *at > row).map(|at| (n, at)))?;
+    let (name, row, at) = first_below(c, rows, id, expr)?;
     let mut written = rows.to_vec();
     let fails = !write_definition(c, &mut written, id, expr)
         || super::graphics_source(&written, row, c).is_err();
     fails.then(|| msg!("cas.definedBelow", name = name, row = at))
+}
+
+/// Det første navnet i `expr` som er definert i en rad under raden som viser `id`, med de to
+/// radene.
+fn first_below(
+    c: &Construction,
+    rows: &[Row],
+    id: ObjectId,
+    expr: &Expr,
+) -> Option<(String, usize, usize)> {
+    let all = super::locals_after(rows, c);
+    let own = rows.iter().position(|r| r.graphics == Some(id)).map(|at| at + 1);
+    // En løsning nummer to har ikke egen rad; den står i raden som lager den.
+    let row = own.or_else(|| all.defined_at(&c.get(id)?.name))?;
+    super::surface::names_in(expr)
+        .into_iter()
+        .find_map(|n| all.defined_or_derived_at(&n).filter(|at| *at > row).map(|at| (n, row, at)))
+}
+
+/// Feilen når `missing`, et av navnene uten verdi i `expr`, er definert i en rad under (R-b).
+pub(crate) fn missing_from_below(
+    c: &Construction,
+    id: ObjectId,
+    missing: &[String],
+) -> Option<setika_expr::Message> {
+    let rows = crate::storage::document::rows(c);
+    missing.iter().find_map(|name| {
+        let (name, _, at) = first_below(c, &rows, id, &Expr::symbol(name.as_str()))?;
+        Some(msg!("cas.definedBelow", name = name, row = at))
+    })
 }
 
 /// [`object_row_input`] med definisjonen slik den er skrevet (`expr`).
@@ -112,7 +136,14 @@ fn written_row_input(c: &Construction, id: ObjectId, expr: &Expr) -> Result<Stri
         Expr::Equation { lhs, rhs } if matches!(&**lhs, Expr::Symbol(n) if *n == name) => {
             row_input(&name, None, rhs)
         }
-        other => row_input(&name, None, other),
+        // `2*x^2` for `f(x) := x^2`: funksjonen beholder variabelen.
+        other => {
+            let params = match c.definition_expr(id) {
+                Ok(Expr::Assign { params, .. }) => params,
+                _ => None,
+            };
+            row_input(&name, params, other)
+        }
     })
 }
 

@@ -1065,6 +1065,57 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await chart.waitFor({ state: "detached" });
   });
 
+  // iPad sender ikke `contextmenu` ved langt trykk (#259).
+  it("langt trykk på et diagram åpner diagrammenyen; et kort trykk og et drag gjør det ikke", async () => {
+    await paste("A1", "K\tAntall\nA\t9\nB\t10");
+    await makeChart("A1:B3", "column");
+    const chart = t.page.locator(".sheet-chart");
+    /** En finger på diagrammet: ned, flytt `dx`, vent `ms`, opp og klikket som følger. */
+    const touch = (dx, ms) =>
+      chart.evaluate(
+        async (el, [dx, ms]) => {
+          // Nettleseren kjenner ikke en finger testen har laget, og kan ikke fange den.
+          el.setPointerCapture = () => {};
+          const box = el.getBoundingClientRect();
+          const send = (type, x) =>
+            el.dispatchEvent(
+              new PointerEvent(type, {
+                clientX: box.left + 100 + x,
+                clientY: box.top + 120,
+                bubbles: true,
+                pointerId: 21,
+                pointerType: "touch",
+              }),
+            );
+          send("pointerdown", 0);
+          if (dx) send("pointermove", dx);
+          await new Promise((done) => setTimeout(done, ms));
+          send("pointerup", dx);
+          el.click();
+          delete el.setPointerCapture;
+        },
+        [dx, ms],
+      );
+    const before = await chartAnchor();
+    const menu = t.page.getByRole("menu", { name: "Diagramvalg" });
+    await touch(0, 30);
+    await t.idle();
+    assert.equal(await menu.count(), 0, "et kort trykk åpnet menyen");
+    // Et skjelv på 6 px er fortsatt et langt trykk, og diagrammet blir stående.
+    await touch(6, 650);
+    await menu.waitFor();
+    await t.idle();
+    assert.deepEqual(await chartAnchor(), before);
+    await t.page.keyboard.press("Escape");
+    await menu.waitFor({ state: "detached" });
+    await touch(200, 650);
+    await t.until(async () => (await chartAnchor()).col > before.col, "diagrammet er flyttet");
+    assert.equal(await menu.count(), 0, "et drag åpnet menyen");
+    await touch(0, 650);
+    await t.page.locator('[role="menu"] [data-item="Fjern diagram"]').click();
+    await chart.waitFor({ state: "detached" });
+  });
+
   it("holder tallene klar av hverandre i stablede søyler, linjer og sektor", async () => {
     await paste("A1", "K\tEn\tTo\tTre\nA\t90\t1\t2\nB\t10\t10.5\t11");
     for (const [range, kind] of [

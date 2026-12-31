@@ -44,7 +44,7 @@ Lettlest velges under Visning → Figurer fra Python, eller i Innstillinger → 
 - større tekst
 - bare forklaringsboksen, ingen navn ved enden av kurvene (brukerens valg 2026-12-17, M3 i `beslutninger.md`)
 
-Lettlest tegner bare en figur der den kan tegne alt: kurver, punkter, søyler, kakebiter og tekst i aksene. Har figuren noe annet (hjelpelinjer med `axhline`, piler, feilstreker, fylte områder, trappelinjer, åpne ringer, en tittel på tegnforklaringen, flere delplott), vises originalen uten merknaden, så ingenting faller bort (D166; `_all_redrawable` i `skolepy_mpl.py`).
+Lettlest tegner bare en figur der den kan tegne alt: kurver, punkter, søyler, kakebiter og tekst i aksene. Har figuren noe annet (hjelpelinjer med `axhline`, piler, feilstreker, fylte områder, trappelinjer, boksplott, åpne ringer, matteskrift mellom `$`, dreid tekst, en tittel på tegnforklaringen, flere delplott), vises originalen uten merknaden, så ingenting faller bort (D166; `_all_redrawable` i `skolepy_mpl.py`).
 
 Under en figur Lettlest har tegnet, står merknaden (`.tilpasset`):
 

@@ -60,6 +60,9 @@ pub(crate) struct SheetData {
     widths: Arc<BTreeMap<u16, u16>>,
     /// Navnene og typene formlene sist ble tolket med; `None` før arket har fått noen.
     names: Option<Arc<Vec<(String, ObjectKind)>>>,
+    /// Utklippet som sist ble flyttet ([`Construction::move_cells`]). Følger angreloggen, og
+    /// lagres ikke.
+    moved: Option<u64>,
 }
 
 impl SheetData {
@@ -579,6 +582,12 @@ fn shift_references(expr: &mut Expr, map: &impl Fn(&str) -> Option<Option<CellRe
 }
 
 impl Construction {
+    /// Er `name` navnet på en celle med innhold, og ikke på et objekt?
+    pub fn is_filled_cell(&self, name: &str) -> bool {
+        refers_to_cell(&self.state, name)
+            && cell_name(name).is_some_and(|c| !self.sheet().input(c).is_empty())
+    }
+
     /// Regnearket i dokumentet.
     pub fn sheet(&self) -> &Sheet {
         &self.state.sheet.sheet
@@ -663,22 +672,26 @@ impl Construction {
     }
 
     /// Lim inn et utklipp som er klippet ut, på en ny plass. Er området det ble klippet ut fra
-    /// (`cut_here`: i dette arket), fortsatt tomt, følger formler, diagrammer og objekter som
-    /// viser til cellene med, som i Excel. Ellers er det ingen flytting lenger: det som viser til
-    /// cellene, står, og bare referansene inne i blokken følger den. Gir flyttingen når det som
-    /// viser til cellene, fulgte med.
+    /// fortsatt tomt, følger formler, diagrammer og objekter som viser til cellene med, som i Excel.
+    /// `cut` er nummeret på utklippet når det ble klippet ut av dette arket. Er det alt flyttet én
+    /// gang, viser det som står igjen, ikke til det: da er en ny `=A1` skrevet etterpå. Ellers er
+    /// det ingen flytting lenger: det som viser til cellene, står, og bare referansene inne i
+    /// blokken følger den. Gir flyttingen når det som viser til cellene, fulgte med.
     pub fn move_cells(
         &mut self,
         clip: &Clip,
         corner: CellRef,
-        cut_here: bool,
+        cut: Option<u64>,
     ) -> Result<Option<Relocation>, GeoError> {
         let outside = |_| GeoError::InvalidDefinition(msg!("geo.outsideSheet"));
         let to = clip.moved_to(corner).map_err(outside)?;
         self.edit(|state| {
             sync_names(state);
-            let follow = cut_here && state.sheet.sheet.is_blank(clip.source());
+            let follow = cut.is_some()
+                && cut != state.sheet.moved
+                && state.sheet.sheet.is_blank(clip.source());
             if follow {
+                state.sheet.moved = cut;
                 relocate(state, to, |sheet, env| sheet.paste_moved(clip, to, true, env))?;
             } else {
                 with_sheet(state, |sheet, env| sheet.paste_moved(clip, to, false, env))

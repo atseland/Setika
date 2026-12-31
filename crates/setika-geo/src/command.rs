@@ -1416,6 +1416,20 @@ pub(crate) fn graph_command(
     (sampled && meets && objects.iter().any(|o| graph::is_graph(o))).then_some((kind, ids))
 }
 
+/// Feilen raden `Skjæring(a, b)` gir når et av objektene ikke kan skjæres (`x³ + y³ = 1`). Da er det
+/// ikke søkt, så «skjærer ikke hverandre» ville vært galt.
+pub(crate) fn not_crossable(state: &State, ids: [ObjectId; 2]) -> Option<GeoError> {
+    let name = spec_tagged("Intersection")?.row.name();
+    let args: Vec<_> = ids
+        .iter()
+        .filter_map(|id| state.get(*id).ok().map(|o| Expr::symbol(o.name.clone())))
+        .collect();
+    if graph_command(state, name, &args).is_some() {
+        return None;
+    }
+    interpret(state, name, &args).err()
+}
+
 /// Argumentene til en kommando som tar en graf, der `x` alene og et tall står for grafen sin:
 /// `Skjæring(f, x)` er `Skjæring(f, y = x)`, og `SkjæringYAkse(4)` er `SkjæringYAkse(y = 4)`.
 /// Den deriverte som navn er grafen til `f'(x)` i alle konstruksjonene (D335).

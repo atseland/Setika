@@ -240,6 +240,39 @@ impl Memo {
         )
     }
 
+    /// Merknaden under en rad som regner med navnet på en celle med innhold: CAS leser ikke
+    /// cellene (D116), så `B3` er en bokstav der. Settes hver gang, for cellene endres uten at
+    /// radene regnes ut på nytt. En rad som har en feil eller en annen merknad, står. Det gjør
+    /// også en rad med et objekt (`f(x) := A1*x`, en liste laget fra regnearket): objektet leser
+    /// cellen, og radene under regner med verdien.
+    pub(crate) fn tell_cells(&self, dtos: &mut [std::sync::Arc<CasRowDto>], c: &Construction) {
+        let Some(last) = self.last.as_ref().filter(|_| c.sheet().used_range().is_some()) else {
+            return;
+        };
+        for (dto, trace) in dtos.iter_mut().zip(&last.traces) {
+            if dto.error.is_some() || dto.note.is_some() || dto.object.is_some() {
+                continue;
+            }
+            let Some(result) = &trace.result else { continue };
+            let shown = |name: &str| {
+                dto.result.iter().any(|l| {
+                    l.value
+                        .text
+                        .split(|c: char| !c.is_alphanumeric() && c != '_')
+                        .any(|w| w.trim_start_matches(|c: char| c.is_ascii_digit()) == name)
+                })
+            };
+            let cell = result
+                .free_symbols()
+                .into_iter()
+                .find(|n| c.is_filled_cell(n) && !solved_for(result, n) && shown(n));
+            if let Some(name) = cell {
+                std::sync::Arc::make_mut(dto).note =
+                    Some(setika_expr::msg!("cas.cellName", name = name).into());
+            }
+        }
+    }
+
     /// Det en ny rad nederst i dokument `generation` ser, fra siste gjennomgang.
     pub(crate) fn above(&self, generation: u64) -> Option<std::sync::Arc<Above>> {
         let last = self.last.as_ref().filter(|l| l.stamp.generation == generation)?;
@@ -250,6 +283,18 @@ impl Memo {
     #[expect(clippy::expect_used, reason = "kalles bare etter Memo::get, som setter last")]
     pub(crate) fn names(&mut self) -> &mut Names {
         &mut self.last.as_mut().expect("radene er regnet ut").names
+    }
+}
+
+/// Er `name` den ukjente i svaret (`A1 = 2`)? Da har eleven valgt bokstaven selv.
+fn solved_for(result: &setika_expr::Expr, name: &str) -> bool {
+    use setika_expr::Expr;
+    match result {
+        Expr::Equation { lhs, .. } | Expr::Relation { lhs, .. } => {
+            matches!(&**lhs, Expr::Symbol(s) if s == name)
+        }
+        Expr::List(items) => items.iter().any(|e| solved_for(e, name)),
+        _ => false,
     }
 }
 

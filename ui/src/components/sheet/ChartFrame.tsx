@@ -7,6 +7,7 @@ import type { ChartView } from "../../generated/dto";
 import { t, type Key } from "../../i18n";
 import { sendChart } from "../../sheet/dataView";
 import { chartIndex, edit, setChartIndex, sheetApi } from "../../sheet/sheet";
+import { longPress } from "../../shared/longPress";
 import ContextMenu, { type MenuSection } from "../common/ContextMenu";
 import { valuesChange } from "./ChartGallery";
 import SheetChart, { axisNameX } from "./SheetChart";
@@ -134,6 +135,14 @@ export default function ChartFrame(props: {
     return () => document.removeEventListener("pointerdown", outside, true);
   });
 
+  const openMenu = (at: { clientX: number; clientY: number }) => {
+    // Et langt trykk har alt tatt tak i diagrammet; det skal stå der det sto.
+    grab = undefined;
+    setDrag(undefined);
+    setChartIndex(props.index);
+    setMenu({ x: at.clientX, y: at.clientY, opener: frame });
+  };
+
   /** Bare feltene som endres, sendes; motoren beholder resten (to raske endringer). */
   const save = (change: Omit<Commands["sheet_chart"]["args"], "index">) => {
     const args = { index: props.index, ...change };
@@ -207,7 +216,10 @@ export default function ChartFrame(props: {
 
   return (
     <div
-      ref={frame}
+      ref={(el) => {
+        frame = el;
+        longPress(el, openMenu);
+      }}
       class={["sheet-chart", { "er-valgt": selected() }]}
       style={{
         left: `${shown().left}px`,
@@ -223,8 +235,7 @@ export default function ChartFrame(props: {
       onContextMenu={(e) => {
         e.stopPropagation();
         e.preventDefault();
-        setChartIndex(props.index);
-        setMenu({ x: e.clientX, y: e.clientY, opener: frame });
+        openMenu(e);
       }}
       onKeyDown={(e) => {
         if (e.target !== frame) return;
