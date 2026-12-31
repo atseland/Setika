@@ -5,6 +5,7 @@ use super::implicit;
 use super::line::{
     exact_line, line_coefficients, line_in_x, solved, touches_settled, written_line,
 };
+use super::moved;
 use super::roots::{Branch, branches, difference, interval};
 use super::source::{bounds_of, graph, is_implicit, piecewise};
 use crate::construction::{GeoObject, State};
@@ -534,13 +535,38 @@ fn circle_equation(center: Point2, radius_squared: Expr, v: Expr) -> Option<Expr
 /// bygd fra definisjonen med tallene eleven skrev (brennpunkter, styrelinje, fem punkter). `None`
 /// når den ikke finnes, så formen i figuren bare har flyttall.
 pub(crate) fn exact_conic_equation(state: &State, conic: &GeoObject) -> Option<Expr> {
+    exact_conic_within(state, conic, LINE_DEPTH)
+}
+
+/// Likningen til bildet av en sirkel eller et kjeglesnitt: originalens, der hvert punkt er flyttet
+/// tilbake.
+fn moved_equation(state: &State, object: &GeoObject, depth: u32) -> Option<Expr> {
+    let (scratch, of, moved) = moved::origin(state, object, depth)?;
+    let (original, depth) = (scratch.objects.get(&of)?, depth.checked_sub(1)?);
+    let of = match &original.value {
+        GeoValue::Conic(_) => exact_conic_within(&scratch, original, depth),
+        _ => exact_equation_within(&scratch, of, depth),
+    }?;
+    let [x, y] = moved.back().image(&["x", "y"].map(Expr::symbol));
+    Some(crate::symbolic::substitute(&of, &[("x".into(), x), ("y".into(), y)]))
+}
+
+fn exact_conic_within(state: &State, conic: &GeoObject, depth: u32) -> Option<Expr> {
     let GeoValue::Conic(c) = &conic.value else { return None };
-    written_equation(conic).or_else(|| {
-        focal_equation(state, conic, false)
-            .or_else(|| directrix_equation(state, conic, false))
-            .or_else(|| five_point_equation(state, conic, false))
-            .or_else(|| five_point_equation(state, conic, true))
-            .filter(|e| fits(e, c))
+    let known = |e: Expr| {
+        let lookup = crate::symbolic::StateLookup(state);
+        crate::symbolic::expand(&e, &lookup).unwrap_or(e)
+    };
+    let moved = || moved_equation(state, conic, depth).filter(|e| fits(e, c));
+    written_equation(conic).map(known).or_else(moved).or_else(|| {
+        // Med `roots` står tallene slik de er skrevet, også når de har flere sifre enn vi stoler
+        // på i et flyttall (`(0, 4.000000000001)`, #278).
+        [false, true].into_iter().find_map(|roots| {
+            focal_equation(state, conic, roots)
+                .or_else(|| directrix_equation(state, conic, roots))
+                .or_else(|| five_point_equation(state, conic, roots))
+                .filter(|e| fits(e, c))
+        })
     })
 }
 
@@ -571,12 +597,15 @@ pub(super) fn exact_equation_within(state: &State, id: ObjectId, depth: u32) -> 
             let near = |e: &Expr| passes(e, samples.into_iter().flatten());
             written
                 .filter(near)
+                .or_else(|| moved_equation(state, object, depth).filter(near))
                 .or_else(|| whole(false).filter(near))
                 .or_else(|| whole(true).filter(near))
         }
         GeoValue::Circle { center, radius } => {
             let samples = [0.4, 1.9, 3.3].map(|t| *center + Point2::polar(t) * *radius);
-            exact_circle(state, object).filter(|e| passes(e, samples))
+            exact_circle(state, object)
+                .or_else(|| moved_equation(state, object, depth))
+                .filter(|e| passes(e, samples))
         }
         GeoValue::Arc(arc) => {
             let samples = [0.4, 1.9, 3.3].map(|t| arc.center + Point2::polar(t) * arc.radius);
@@ -854,30 +883,24 @@ fn exact_object_within(state: &State, id: ObjectId, roots: bool, depth: u32) -> 
                 ),
                 _ => None,
             },
-            Definition::Reflect { object, mirror } => inner.and_then(|d| {
-                let point = exact_object_within(state, *object, roots, d)?;
-                reflected(point, exact_mirror(state, *mirror, roots, d)?, value)
-            }),
             Definition::Intersection { a, b, .. } => inner.and_then(|d| {
                 let line = |id| exact_line_within(state, id, roots, d);
                 crossing(line(*a)?, line(*b)?, value)
             }),
             // Uten eksakt form går det videre til tallene nederst, som for de andre.
-            Definition::Inline(t) if matches!(t.tool(), "Reflect" | "Intersection") => inner
-                .and_then(|d| {
-                    let [first, second, ..] = t.arguments() else { return None };
-                    let mut scratch = state.draft();
-                    let mut id = |e: &Expr| argument_id(&mut scratch, e);
-                    let (first, second) = (id(first)?, id(second)?);
-                    if t.tool() == "Reflect" {
-                        let point = exact_object_within(&scratch, first, roots, d)?;
-                        reflected(point, exact_mirror(&scratch, second, roots, d)?, value)
-                    } else {
-                        let line = |id| exact_line_within(&scratch, id, roots, d);
-                        crossing(line(first)?, line(second)?, value)
-                    }
-                }),
-            _ => None,
+            Definition::Inline(t) if t.tool() == "Intersection" => inner.and_then(|d| {
+                let [first, second, ..] = t.arguments() else { return None };
+                let mut scratch = state.draft();
+                let mut id = |e: &Expr| argument_id(&mut scratch, e);
+                let (first, second) = (id(first)?, id(second)?);
+                let line = |id| exact_line_within(&scratch, id, roots, d);
+                crossing(line(first)?, line(second)?, value)
+            }),
+            // Et bilde av et punkt: speilet, forskjøvet, dreid eller forstørret.
+            _ => inner.and_then(|d| {
+                let (scratch, of, moved) = moved::origin(state, object, d)?;
+                same_point(moved.image(&exact_object_within(&scratch, of, roots, d)?), value)
+            }),
         };
         if found.is_some() {
             return found;
@@ -917,19 +940,6 @@ fn midpoint(a: [Expr; 2], b: [Expr; 2], value: Point2) -> Option<[Expr; 2]> {
     let [ax, ay] = a;
     let [bx, by] = b;
     same_point([half(ax, bx), half(ay, by)], value)
-}
-
-/// Speilet i et punkt eller en rett linje, med eksakte data (#7).
-enum Mirror {
-    Point([Expr; 2]),
-    Line([Expr; 3]),
-}
-
-fn exact_mirror(state: &State, id: ObjectId, roots: bool, depth: u32) -> Option<Mirror> {
-    match &state.objects.get(&id)?.value {
-        GeoValue::Point(_) => exact_object_within(state, id, roots, depth).map(Mirror::Point),
-        _ => exact_line_within(state, id, roots, depth).map(Mirror::Line),
-    }
 }
 
 /// `a·x + b·y = c` for linjen, strålen eller linjestykket `id` som eksakte uttrykk: gjennom to
@@ -987,28 +997,6 @@ fn exact_line_within(state: &State, id: ObjectId, roots: bool, depth: u32) -> Op
     let ends = [literal_point(o)?, literal_point(Point2::new(o.x + u.x, o.y + u.y))?];
     let [p, q] = ends;
     Some(through(p, q)).filter(fits)
-}
-
-/// `point` speilet i `mirror`, når det gir `value`.
-fn reflected(point: [Expr; 2], mirror: Mirror, value: Point2) -> Option<[Expr; 2]> {
-    let (add, sub, mul, div) = (
-        |a, b| Expr::binary(BinaryOp::Add, a, b),
-        |a, b| Expr::binary(BinaryOp::Sub, a, b),
-        |a, b| Expr::binary(BinaryOp::Mul, a, b),
-        |a, b| Expr::binary(BinaryOp::Div, a, b),
-    );
-    let [px, py] = point;
-    let found = match mirror {
-        Mirror::Point([mx, my]) => [sub(mul(Expr::int(2), mx), px), sub(mul(Expr::int(2), my), py)],
-        Mirror::Line([a, b, c]) => {
-            // P − 2·(a·px + b·py − c)/(a² + b²)·(a, b)
-            let level = sub(add(mul(a.clone(), px.clone()), mul(b.clone(), py.clone())), c);
-            let norm = add(square(a.clone()), square(b.clone()));
-            let t = div(mul(Expr::int(2), level), norm);
-            [sub(px, mul(t.clone(), a)), sub(py, mul(t, b))]
-        }
-    };
-    same_point(found, value)
 }
 
 /// Skjæringen mellom linjene `a₁x + b₁y = c₁` og `a₂x + b₂y = c₂` (Cramers regel), når den gir

@@ -460,7 +460,7 @@ pub(crate) fn dto_with(
             crate::render::conic::exact(object).filter(|v| {
                 (!matches!(object.definition, Definition::Expression(_))
                     || !repeats(object, &v.text))
-                    && crate::render::conic::as_written(v, c, object.id) != Some(false)
+                    && crate::render::conic::as_written(v, c, object.id) == Some(true)
             }),
             decimal_value(object),
         ),

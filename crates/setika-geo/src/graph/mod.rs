@@ -9,6 +9,7 @@ mod frame;
 mod implicit;
 mod intersect;
 mod line;
+mod moved;
 pub(crate) mod reach;
 mod roots;
 mod source;

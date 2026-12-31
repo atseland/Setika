@@ -1804,8 +1804,7 @@ impl Split<'_> {
     /// `Bytt(f(x); x = 4)` er verdien i biten 4 ligger i. `Bytt(f(x); x = t + 1)` gjør byttet i
     /// vilkårene også, løst for den nye bokstaven.
     fn substituted(&self) -> Result<Expr, Message> {
-        let pairs =
-            evaluator::substitution_pairs(self.rest).ok_or_else(|| unsupported(self.label))?;
+        let pairs = substitution_pairs(self.rest).ok_or_else(|| unsupported(self.label))?;
         let mut out = Vec::new();
         let mut own = None;
         for piece in self.pieces {

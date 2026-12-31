@@ -10,10 +10,11 @@ use super::intersect::{
     argument_id, exact_equation, exact_equation_within, given_point, replace_symbol, replace_y,
     short, square,
 };
+use super::moved;
 use crate::construction::{GeoObject, State};
 use crate::geom::Point2;
 use crate::search;
-use crate::{Definition, GeoValue, ObjectId};
+use crate::{Definition, ObjectId};
 use setika_cas::Wanted;
 use setika_expr::{BinaryOp, Expr, eval_f64};
 
@@ -55,11 +56,13 @@ pub(super) fn written_line(state: &State, line: &GeoObject) -> Option<Expr> {
 }
 
 /// Hvor nær linjen en graf kan ha et vendepunkt i avstanden uten at flyttallene i linjen avgjør om de
-/// berører hverandre.
-const TOUCH: f64 = 1e-12;
+/// berører hverandre: noen få avrundinger i siste siffer. En avstand flyttallene kan se, er ingen
+/// berøring (#278).
+const TOUCH: f64 = 8.0 * f64::EPSILON;
 
 /// Svaret der linjen bare er kjent i flyttall: et sted der differansen snur og er null så nær som
-/// flyttallene kan si, er ett berøringspunkt med ≈, ikke to punkter eller ingen.
+/// flyttallene kan si, er ett punkt med ≈ og merknaden om at det kan være flere, ikke to punkter
+/// eller ingen.
 pub(super) fn touches_settled(
     state: &State,
     found: Answer,
@@ -87,15 +90,20 @@ pub(super) fn touches_settled(
     }
     let near = |p: &Point2| touches.iter().any(|t| (t.x - p.x).abs() <= 1e-5 * (1.0 + t.x.abs()));
     let rest = found.filtered(|p| !near(p));
-    let incomplete = rest.incomplete;
     let touching = Answer { approximate: true, ..Answer::of(touches.clone()) };
-    Answer { incomplete, ..Answer::together([rest, touching]) }
+    Answer { incomplete: true, ..Answer::together([rest, touching]) }
 }
 
 /// Linjen, linjestykket eller strålen fra det den er laget av, når det er gitt eksakt: to punkter, en
 /// linje og et punkt, eller en linje som er speilet eller forskjøvet.
 pub(super) fn exact_line(state: &State, line: &GeoObject, depth: u32) -> Option<Expr> {
     use Definition as D;
+    if let Some((scratch, of, moved)) = moved::origin(state, line, depth) {
+        // Et punkt er på bildet når det tilsvarende punktet er på originalen.
+        let [a, b, c] = line_coefficients(&scratch, of, depth.checked_sub(1)?)?;
+        let [x, y] = moved.back().image(&["x", "y"].map(Expr::symbol));
+        return Some(add(add(mul(a, x), mul(b, y)), c));
+    }
     let mut scratch = state.draft();
     let (tool, ids) = match &line.definition {
         D::LineThrough { a, b } | D::Segment { a, b } | D::Ray { start: a, through: b } => {
@@ -105,8 +113,6 @@ pub(super) fn exact_line(state: &State, line: &GeoObject, depth: u32) -> Option<
         D::Perpendicular { line, point } => ("Perpendicular", vec![*line, *point]),
         D::PerpendicularBisector { a, b } => ("PerpendicularBisector", vec![*a, *b]),
         D::SegmentBisector { segment } => ("SegmentBisector", vec![*segment]),
-        D::Reflect { object, mirror } => ("Reflect", vec![*object, *mirror]),
-        D::Translate { object, vector } => ("Translate", vec![*object, *vector]),
         D::Inline(d) => {
             let known = [
                 "LineThrough",
@@ -116,8 +122,6 @@ pub(super) fn exact_line(state: &State, line: &GeoObject, depth: u32) -> Option<
                 "Perpendicular",
                 "PerpendicularBisector",
                 "SegmentBisector",
-                "Reflect",
-                "Translate",
             ];
             let tool = known.into_iter().find(|tool| *tool == d.tool())?;
             let ids = d.arguments().iter().map(|e| argument_id(&mut scratch, e));
@@ -164,35 +168,12 @@ fn built(state: &State, tool: &str, ids: &[ObjectId], depth: u32) -> Option<Expr
             Definition::Segment { a, b } => bisector(point(*a)?, point(*b)?),
             _ => return None,
         },
-        ("Reflect", &[l, mirror]) => {
-            // Et punkt er på bildet når speilbildet av det er på linjen.
-            let [a, b, c] = line(l)?;
-            let (ix, iy) = match &state.objects.get(&mirror)?.value {
-                GeoValue::Point(_) => {
-                    let [mx, my] = point(mirror)?;
-                    let twice = |m, p| sub(mul(Expr::int(2), m), p);
-                    (twice(mx, x.clone()), twice(my, y.clone()))
-                }
-                _ => {
-                    let [p, q, r] = line(mirror)?;
-                    let level = add(add(mul(p.clone(), x.clone()), mul(q.clone(), y.clone())), r);
-                    let size = add(square(p.clone()), square(q.clone()));
-                    let t = Expr::binary(BinaryOp::Div, mul(Expr::int(2), level), size);
-                    (sub(x.clone(), mul(t.clone(), p)), sub(y.clone(), mul(t, q)))
-                }
-            };
-            add(add(mul(a, ix), mul(b, iy)), c)
-        }
-        ("Translate", &[l, vector]) => {
-            let ([a, b, c], [vx, vy]) = (line(l)?, exact_vector(state, vector)?);
-            add(add(mul(a, sub(x.clone(), vx)), mul(b, sub(y.clone(), vy))), c)
-        }
         _ => return None,
     })
 }
 
 /// Vektoren mellom to punkter som er gitt eksakt, eller slik den er skrevet.
-fn exact_vector(state: &State, id: ObjectId) -> Option<[Expr; 2]> {
+pub(super) fn exact_vector(state: &State, id: ObjectId) -> Option<[Expr; 2]> {
     let object = state.objects.get(&id)?;
     let (from, to) = match &object.definition {
         Definition::Vector { from, to } => (given_point(state, *from)?, given_point(state, *to)?),

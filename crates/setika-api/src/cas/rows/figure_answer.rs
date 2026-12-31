@@ -1210,7 +1210,7 @@ fn conic_value(c: &Construction, object: &setika_geo::GeoObject) -> Option<(Expr
         _ => None,
     };
     match conic::exact(object) {
-        Some(exact) if conic::as_written(&exact, c, object.id) != Some(false) => {
+        Some(exact) if conic::as_written(&exact, c, object.id) == Some(true) => {
             let exact = equation(exact)?;
             let decimal = setika_cas::has_decimal(&written);
             Some((if decimal { from_decimals(&exact) } else { exact }, false))
@@ -1234,14 +1234,14 @@ fn conic_form(
             // Et tall med flere sifre enn figuren har (`y = -1.00000000000000001`), er avrundet
             // alt i figuren, så det skrevne avgjør også her (#225).
             let shown = same_numbers(&exact, &d)
-                && crate::render::conic::as_written(&exact, c, object.id) != Some(false);
+                && crate::render::conic::as_written(&exact, c, object.id) == Some(true);
             (d, if shown { ResultSign::Gives } else { ResultSign::Approx })
         }),
         // Brøkene i den eksakte formen er funnet fra flyttall. Likningen eleven skrev, eller den
         // bygd fra tallene i definisjonen, avgjør om de stemmer (#46): ellers står desimalformen
         // med ≈.
         Some(equation)
-            if crate::render::conic::as_written(&equation, c, object.id) != Some(false) =>
+            if crate::render::conic::as_written(&equation, c, object.id) == Some(true) =>
         {
             Some((equation, ResultSign::Gives))
         }

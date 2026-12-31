@@ -915,3 +915,50 @@ fn a_value_put_into_a_function_is_decided_like_the_comparison() {
     put_at(&mut s, 3, "k: Sirkel((0, 0), f(0.84))");
     assert_eq!(radius(&s), 2.0);
 }
+
+/// #278: likningen til et kjeglesnitt er eksakt bare når tallene i definisjonen bekrefter den. Et
+/// bilde av et kjeglesnitt (speilet, dreid, forskjøvet) har den eksakte likningen til originalen.
+#[test]
+fn the_equation_of_a_conic_is_exact_only_when_confirmed() {
+    let near = "A := (0, 4.000000000001) ;; k := Ellipse((-3, 0), (3, 0), A) ;; ";
+    let whole = "A := (0, 4) ;; k := Ellipse((-3, 0), (3, 0), A) ;; ";
+    let conic = "q := Ellipse((-3, 0), (3, 0), 5) ;; ";
+    let roots = "k := Ellipse((-sqrt(3), 0), (sqrt(3), 0), (0, 1)) ;; ";
+    let cases = [
+        (format!("{near}k"), "≈ x^2/25 + y^2/16 = 1"),
+        (format!("{near}Løs(Bytt(k; x, 5); y)"), "y ≈ -2.26*10^-6 ∨ y ≈ 2.26*10^-6"),
+        (format!("{whole}k"), "x^2/25 + y^2/16 = 1"),
+        (format!("{whole}Løs(Bytt(k; x, 5); y)"), "y = 0"),
+        (format!("{roots}Løs(Bytt(k; x, 2); y)"), "y = 0"),
+        (format!("{conic}k := Speil(q, y = x) ;; Løs(Bytt(k; y, 5); x)"), "x = 0"),
+        (format!("{conic}k := Forskyv(q, [1/3, 2]) ;; k"), "(x - 1/3)^2/25 + (y - 2)^2/16 = 1"),
+        (format!("{conic}k := Roter(q, (0, 0), 90°) ;; k"), "x^2/16 + y^2/25 = 1"),
+    ];
+    for (rows, expected) in &cases {
+        let (shown, expected) = (run(&mut ten_digits(), rows), *expected);
+        // Sifrene i en tilnærmet løsning følger innstillingen; her er det antallet som teller.
+        match expected.contains("10^-6") {
+            true => assert_eq!(shown.matches('≈').count(), 2, "{rows}: {shown}"),
+            false => assert_eq!(shown, expected, "{rows}"),
+        }
+    }
+}
+
+/// #278: en dreid linje like under eller over parabelen berører den ikke.
+#[test]
+fn a_moved_line_beside_a_curve_does_not_touch_it() {
+    let moved = |y: &str| {
+        format!("f(x) := x^2 ;; l: y = {y} ;; A := (0, {y}) ;; m := Roter(l, A, atan(0)) ;; ")
+    };
+    let under = format!("{}Skjæring(f, m)", moved("-1/10^13"));
+    let touching = format!("{}Skjæring(f, m)", moved("0"));
+    check(&[(&under, "row.noCrossing"), (&touching, "B = (0, 0)")]);
+    let over = run(&mut ten_digits(), &format!("{}Skjæring(f, m)", moved("1/10^13")));
+    assert!(over.contains("B ") && over.contains("C "), "{over}");
+    let mut s = ten_digits();
+    run(&mut s, &touching);
+    let last = |s: &Session| said(&to_value(s.cas_rows().last().unwrap()).unwrap());
+    put_at(&mut s, 2, "l: y = -1");
+    put_at(&mut s, 3, "A := (0, -1)");
+    assert_eq!(last(&s), "row.noCrossing");
+}
