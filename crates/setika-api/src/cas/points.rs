@@ -551,6 +551,12 @@ fn written_curve(cx: &Ctx, e: &Expr) -> Option<Vec<Part>> {
                     Some(condition) => Some(symbolic::expand(condition, lookup).ok()?),
                     None => None,
                 };
+                // En uendelig sum svarer med vilkåret den gjelder for (`|x| < 1`).
+                let (height, conditions) = setika_cas::split_conditions(&height);
+                let domain = domain
+                    .into_iter()
+                    .chain(conditions)
+                    .reduce(|a, b| Expr::binary(BinaryOp::And, a, b));
                 (!matches!(height, Expr::Equation { .. }) && allowed(&height, &["x"]))
                     .then(|| Part { equation: Expr::equation(Expr::symbol("y"), height), domain })
             })

@@ -2175,6 +2175,7 @@ impl Evaluator<'_> {
         let before = self.restrictions.len();
         if let Some(closed_form) = closed_form.filter(|_| args.len() == 4 && !countable) {
             let term = self.open_term(&body, &var, &limits, bound, &inner, depth)?;
+            let term = cas::lower_vectors(&term).unwrap_or(term);
             // En divergent rekke skal gi feilmelding, ikke bli stående uregnet.
             let infinite = limits.iter().any(|l| match l {
                 Expr::Unary { op: UnaryOp::Neg, expr } => {
@@ -2224,7 +2225,9 @@ impl Evaluator<'_> {
         let mut total = 0;
         for k in 0..count {
             let at = number(from + step * k as f64)?;
-            let mut term = self.term_at(&body, &var, at, bound, keep, depth)?;
+            let term = self.term_at(&body, &var, at, bound, keep, depth)?;
+            // `Sum(Avstand((k, 0), A); k, 1, 3)`: leddene er tall, ikke mål av punkter (#248).
+            let mut term = cas::lower_vectors(&term).unwrap_or(term);
             // Fordelingene i en lang sum er tall her: motoren kjenner dem ikke, og summen av
             // hundrevis av kall som står, er for stor å regne videre med.
             if count > cas::EXACT_TERMS {

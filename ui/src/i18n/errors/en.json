@@ -590,6 +590,7 @@
   "error.geo.notWithVector": "this cannot be done with a vector",
   "error.geo.scalarPlusVector": "A number and a vector cannot be added or subtracted.",
   "error.space.commandMismatch": "the command does not fit the arguments",
+  "error.space.twoSpheres": "Setika does not find the intersection of two spheres.",
   "error.space.threeCoordinates": "the object does not have three written coordinates",
   "error.space.noIntersection": "no intersection found",
   "error.plane.spaceValue": "This is an expression in space.",

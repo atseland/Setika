@@ -826,7 +826,8 @@ fn same_expr(a: &Expr, b: &Expr) -> bool {
         && closed(b)
         && let (Some(x), Some(y)) = (value(a), value(b))
     {
-        return (x - y).abs() <= 1e-12 * (1.0 + x.abs().max(y.abs()));
+        // `∞ - ∞` er ikke et tall.
+        return x == y || (x - y).abs() <= 1e-12 * (1.0 + x.abs().max(y.abs()));
     }
     if let (Expr::Call { name: n1, args: a1 }, Expr::Call { name: n2, args: a2 }) = (a, b) {
         let extra =

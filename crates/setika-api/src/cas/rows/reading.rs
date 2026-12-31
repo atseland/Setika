@@ -363,10 +363,12 @@ pub(super) fn unknown_number(
         other => (other, &[][..]),
     };
     fn first(e: &Expr, known: &dyn Fn(&str) -> bool, c: &Construction) -> Option<String> {
-        slider_places(e, known, c)
-            .into_iter()
-            .next()
-            .or_else(|| e.children().into_iter().find_map(|e| first(e, known, c)))
+        slider_places(e, known, c).into_iter().next().or_else(|| {
+            // `Følge(Avstand((k, 0), A), k, 1, 3)`: kommandoen rundt gir `k` verdiene.
+            let own = own_variables(e);
+            let known = |n: &str| own.iter().any(|v| v == n) || known(n);
+            e.children().into_iter().find_map(|e| first(e, &known, c))
+        })
     }
     // `t` er parameteren i en kurve (`Tangent(r, 1)` der `r(t) := [t^2, 2t]`).
     let known = |n: &str| n == "t" || known(n) || params.iter().any(|p| p == n);

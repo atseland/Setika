@@ -5,7 +5,7 @@ use setika_expr::msg;
 use std::collections::BTreeSet;
 
 use setika_expr::commands::{self, Op, Owner, SpaceOp};
-use setika_expr::{Expr, eval_f64, eval_number};
+use setika_expr::{Expr, Message, eval_f64, eval_number};
 use setika_space::{
     Cone, Cylinder, Line3, LineLine, LinePlane, LineSphere, Plane, PlanePlane, PlaneSphere, Point3,
     Polygon3, Polyhedron, Regular, SpaceError, Sphere, Vec3, line_line, line_plane, line_sphere,
@@ -547,9 +547,30 @@ pub(super) fn check(state: &State, cmd: Cmd, args: &[Expr]) -> Result<Checked, G
             (other, _) => expression::walk(state, other, &[], &mut parents)?,
         }
     }
-    let kind = signature(cmd, &read_types(state, cmd, args))
-        .ok_or(GeoError::InvalidDefinition(msg!("space.commandMismatch")))?;
+    let kind = signature(cmd, &read_types(state, cmd, args)).ok_or_else(|| {
+        GeoError::InvalidDefinition(match (cmd, tys.as_slice()) {
+            (Cmd::Intersect, [Ty::Sphere, Ty::Sphere]) => two_spheres(&arguments(state, args)),
+            _ => msg!("space.commandMismatch"),
+        })
+    })?;
     Ok(Checked { kind, parents: parents.into_iter().collect() })
+}
+
+/// Hvorfor `Skjæring` av to kuler ikke gir noe: de faller sammen, de møtes ikke, eller de møtes i en
+/// sirkel, som kommandoen ikke lager (#248).
+fn two_spheres(a: &Args<'_>) -> Message {
+    let (Some(p), Some(q)) = (a.sphere(0), a.sphere(1)) else {
+        return msg!("space.twoSpheres");
+    };
+    let between = p.center.distance(q.center);
+    let near = 1e-9 * (1.0 + p.radius.max(q.radius));
+    if between <= near && (p.radius - q.radius).abs() <= near {
+        msg!("row.coincide")
+    } else if between > p.radius + q.radius + near || between + near < (p.radius - q.radius).abs() {
+        msg!("row.noCrossing")
+    } else {
+        msg!("space.twoSpheres")
+    }
 }
 
 /// Oppslag av argumentverdier.

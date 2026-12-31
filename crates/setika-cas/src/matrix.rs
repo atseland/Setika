@@ -270,6 +270,9 @@ pub(crate) fn apply(e: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> 
 
 /// Matrisen et argument står for. En liste eller et punkt er ikke en matrise.
 fn matrix_of(e: &Expr) -> Result<Matrix> {
+    if matches!(e, Expr::List(_) | Expr::Tuple(_)) || e.vector_items().is_some() {
+        return invalid(msg!("cas.expectedMatrix"));
+    }
     match value(e)? {
         Value::Matrix(m) => Ok(m),
         Value::Scalar(_) => invalid(msg!("cas.expectedMatrix")),

@@ -590,6 +590,7 @@
   "error.geo.notWithVector": "dette kan ikke gjøres med en vektor",
   "error.geo.scalarPlusVector": "Et tall og en vektor kan ikke legges sammen eller trekkes fra hverandre.",
   "error.space.commandMismatch": "kommandoen passer ikke til argumentene",
+  "error.space.twoSpheres": "Setika finner ikke skjæringen mellom to kuler.",
   "error.space.threeCoordinates": "objektet har ikke tre skrevne koordinater",
   "error.space.noIntersection": "fant ingen skjæring",
   "error.plane.spaceValue": "Dette er et uttrykk i rommet.",

@@ -184,7 +184,7 @@ pub fn takes_function(name: &str) -> bool {
 }
 
 /// Er navnet en kommando på matriser?
-pub(crate) fn is_matrix_command(name: &str) -> bool {
+pub fn is_matrix_command(name: &str) -> bool {
     matches!(command_op(name).map(command), Some(Command::Matrix(_) | Command::Identity))
 }
 

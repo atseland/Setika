@@ -9,7 +9,8 @@ use super::figure_answer::{
     parameter_line_answer, point_expr, written_as_parameter_line,
 };
 use super::figure_notes::{
-    existing_points, figure_refusal, intersection_call, left_as_written, results, unknown_in_echo,
+    builds, conditional_echo, existing_points, figure_refusal, intersection_call, left_as_written,
+    results, unknown_in_echo,
 };
 use super::parameter_line::ParameterLine;
 use super::present::Work;
@@ -19,7 +20,9 @@ use super::row_points::{filled_in, numbered_point, root_point};
 use super::run::{Outcome, run};
 use crate::ResultLine;
 use crate::ResultSign;
+use crate::cas::engine::shown;
 use crate::cas::point_answer::PointAnswer;
+use crate::result;
 use crate::{CasMode, CasStatus};
 use setika_expr::Expr;
 use setika_expr::msg;
@@ -39,13 +42,34 @@ impl Walk<'_> {
     ) -> Outcome {
         let (rows, c, cas) = (self.rows, self.c, self.cas);
         let Asked { row, saved, full, definitions, .. } = *q;
+        // `SkjæringYAkse(Sum(x^k; k, 0, ∞))`: vilkåret `|x| < 1` hører til argumentet, og kallet står
+        // uregnet. Raden har da kallet uten vilkåret, og figuren svarer som ellers (#248).
+        let outcome = match outcome.result.as_ref().and_then(|e| conditional_echo(e, full)) {
+            Some(call) if outcome.error.is_none() => {
+                let value = shown(&call);
+                Outcome {
+                    lines: vec![result::line(ResultSign::Equals, value.clone())],
+                    output: Some(value),
+                    result: Some(call),
+                    decimal: None,
+                    ..outcome
+                }
+            }
+            _ => outcome,
+        };
         let owns = &self.start.owns[row - 1];
         let unanswered = outcome.error.as_ref().is_some_and(|e| figure_error(&e.code, full, c))
             || (outcome.error.is_none() && left_as_written(outcome.result.as_ref(), full));
         let unbuilt = unanswered && saved.object(c).is_none();
         // E165: motoren lot `P := Skjæring(f, g)` stå uregnet, men figuren har
         // punktet: raden svarer med figurens objekt, som når motoren nekter kallet.
-        let named = matches!(full, Expr::Assign { params: None, .. }) && intersection_call(full);
+        // Det samme gjelder de andre punktene figuren lager (`Q := SkjæringYAkse(x^2 + 1)`), så `Q` er
+        // punktet i radene under også (#248).
+        let point = saved
+            .object(c)
+            .is_some_and(|o| o.kind == setika_geo::ObjectKind::Point && o.value.is_defined());
+        let named = matches!(full, Expr::Assign { params: None, .. })
+            && (intersection_call(full) || (point && builds(full)));
         let named_echo = named
             && outcome.error.is_none()
             && left_as_written(outcome.result.as_ref(), full)
@@ -81,7 +105,9 @@ impl Walk<'_> {
         // Skjæringene får sin merknad under (`crossing_note`).
         let empty_note = match emptied {
             true => refused.clone().or_else(|| {
-                (!intersection_call(full)).then(|| undefined_figure(full, c, &self.sequential))
+                let object = results(c, owns).first().map(|o| o.id);
+                (!intersection_call(full))
+                    .then(|| undefined_figure(full, object, c, &self.sequential))
             }),
             false => None,
         };

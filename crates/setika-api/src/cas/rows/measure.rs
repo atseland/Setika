@@ -1553,24 +1553,43 @@ fn round_in_params(name: &str, args: &[Expr], params: &[String], c: &Constructio
         [Expr::Tuple(center), r] if sphere && center.len() == 3 => r.clone(),
         _ => circle_parts(c, figure, commands::norwegian(Op::Measure(MeasureOp::Distance)))?.1,
     };
-    if !r.free_symbols().iter().any(|n| params.contains(n)) {
+    if !figure.free_symbols().iter().any(|n| params.contains(n)) {
         return None;
     }
-    let times = |k: Expr, n: i64| {
-        let power = if n == 1 { r.clone() } else { Expr::binary(Pow, r.clone(), Expr::int(n)) };
-        Expr::binary(Mul, Expr::binary(Mul, k, Expr::Constant(setika_expr::Constant::Pi)), power)
+    let r = setika_cas::lower_vectors(&r).unwrap_or(r);
+    // `sqrt(u)` er positiv akkurat når `u` er det, og kvadratet er `u`.
+    let under_root = match &r {
+        Expr::Call { name, args } if name == "sqrt" && args.len() == 1 => Some(args[0].clone()),
+        _ => None,
+    };
+    let sign = under_root.clone().unwrap_or_else(|| r.clone());
+    let pi = || Expr::Constant(setika_expr::Constant::Pi);
+    let times = |k: Option<Expr>, n: i64| {
+        let power = match (n, &under_root) {
+            (1, _) => r.clone(),
+            (2, Some(u)) => u.clone(),
+            _ => Expr::binary(Pow, r.clone(), Expr::int(n)),
+        };
+        let k = k.map_or_else(pi, |k| Expr::binary(Mul, k, pi()));
+        Expr::binary(Mul, k, power)
     };
     let formula = match sphere {
-        true if is(MeasureOp::Volume) => times(Expr::binary(Div, Expr::int(4), Expr::int(3)), 3),
-        true if is(MeasureOp::Area) || is(MeasureOp::SurfaceArea) => times(Expr::int(4), 2),
-        false if is(MeasureOp::Area) => times(Expr::int(1), 2),
-        false if is(MeasureOp::Perimeter) => times(Expr::int(2), 1),
+        true if is(MeasureOp::Volume) => {
+            times(Some(Expr::binary(Div, Expr::int(4), Expr::int(3))), 3)
+        }
+        true if is(MeasureOp::Area) || is(MeasureOp::SurfaceArea) => times(Some(Expr::int(4)), 2),
+        false if is(MeasureOp::Area) => times(None, 2),
+        false if is(MeasureOp::Perimeter) => times(Some(Expr::int(2)), 1),
         _ => return None,
     };
     let against_zero =
-        |op| Expr::Relation { op, lhs: Box::new(r.clone()), rhs: Box::new(Expr::int(0)) };
-    // `x^2 + 1` er alltid positiv: da er det ikke noe vilkår.
-    let letters: Vec<String> = r.free_symbols().into_iter().collect();
+        |op| Expr::Relation { op, lhs: Box::new(sign.clone()), rhs: Box::new(Expr::int(0)) };
+    // `x^2 + 1` er alltid positiv: da er det ikke noe vilkår, og heller ikke når radien er et tall.
+    let letters: Vec<String> = sign.free_symbols().into_iter().collect();
+    if letters.is_empty() {
+        let radius = setika_expr::eval_f64(&sign, &setika_expr::EmptyEnv).ok()?;
+        return (radius > 0.0).then_some(formula);
+    }
     setika_cas::clear_approximation();
     let always = setika_cas::solve(&against_zero(setika_expr::RelOp::Le), &letters)
         .is_ok_and(|found| found.is_empty())

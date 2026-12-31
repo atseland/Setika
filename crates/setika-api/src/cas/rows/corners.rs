@@ -155,11 +155,18 @@ fn figure_fault(figure: &Expr, c: &Construction, definitions: &Definitions) -> O
     }
 }
 
-/// Merknaden for en figur uten verdi: hvorfor hjørnene ikke gir noen flate, ellers at den ikke er
-/// definert.
-pub(super) fn undefined_figure(row: &Expr, c: &Construction, definitions: &Definitions) -> Message {
+/// Merknaden for figuren `object` uten verdi: hvorfor hjørnene ikke gir noen flate, eller at
+/// løsningen ikke finnes ([`Construction::missing_answer`]), ellers at den ikke er definert.
+pub(super) fn undefined_figure(
+    row: &Expr,
+    object: Option<setika_geo::ObjectId>,
+    c: &Construction,
+    definitions: &Definitions,
+) -> Message {
     let figure = row.assigned_value().unwrap_or(row);
-    figure_fault(figure, c, definitions).unwrap_or_else(|| msg!("cas.undefined"))
+    figure_fault(figure, c, definitions)
+        .or_else(|| c.missing_answer(object?))
+        .unwrap_or_else(|| msg!("cas.undefined"))
 }
 
 /// Feilen når uttrykket spør etter et mål figuren ikke har: arealet av en mangekant som krysser seg

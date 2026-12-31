@@ -179,12 +179,35 @@ impl Construction {
             Err(GeoError::InvalidDefinition(m)) if m.is("geo.noSolutionsNow") => {
                 Err(GeoError::InvalidDefinition(m))
             }
+            // `Asymptote(hyperbel, 3)`: nummeret er galt, ikke kjeglesnittet (#248).
+            Err(GeoError::InvalidDefinition(m))
+                if m.is("geo.invalidIndex")
+                    || (m.is("geo.argumentPositiveInteger")
+                        && self.is_numbered_on_conic(call, args)) =>
+            {
+                Err(GeoError::InvalidDefinition(m))
+            }
             Err(_) if symbolic::takes_over(&self.state, call, args) => {
                 Ok(symbolic::numbered_tangents(&self.state, expr)
                     .map_or(Intent::Value, Intent::Split))
             }
             Err(e) => Err(e),
         }
+    }
+
+    /// Er kallet en egenskap ved et kjeglesnitt med et nummer sist (`Asymptote(k, 0)`), så feilen ligger
+    /// i nummeret? Uten nummeret er kallet gyldig, eller kjeglesnittet har ingen slike.
+    fn is_numbered_on_conic(&self, call: &str, args: &[Expr]) -> bool {
+        args.len() == 2
+            && setika_expr::commands::named(call).any(|r| {
+                matches!(r.op, setika_expr::commands::Op::Construction { tag, .. }
+                    if tag.starts_with("Conic"))
+            })
+            && match command::interpret(&self.state, call, &args[..1]) {
+                Ok(_) => true,
+                Err(GeoError::InvalidDefinition(m)) => m.is("geo.noSolutionsNow"),
+                Err(_) => false,
+            }
     }
 
     /// `Nullpunkt(f, 2)` og `Skjæring(f, g, 1)`: den ene løsningen med nummeret. `None` for andre

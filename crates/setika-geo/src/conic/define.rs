@@ -327,6 +327,27 @@ pub(crate) fn solution_count(state: &State, def: &ConicDef) -> Option<usize> {
     Some(conic_of(state, *conic).map_or(0, |c| count(&c)))
 }
 
+/// Meldingen når egenskapen ikke har løsningen den ber om: kjeglesnittet har ingen slike, eller færre
+/// enn nummeret (`Asymptote(ellipse, 2)`, `Brennpunkt(parabel, 2)`). `None` når den finnes.
+pub(crate) fn missing_solution(state: &State, def: &ConicDef) -> Option<setika_expr::Message> {
+    use ConicDef as C;
+    let (C::Focus { index, .. }
+    | C::Vertex { index, .. }
+    | C::Asymptote { index, .. }
+    | C::Directrix { index, .. }
+    | C::Axis { index, .. }) = def
+    else {
+        return None;
+    };
+    match solution_count(state, def)? {
+        0 => Some(msg!("row.noPoints", reason = msg!("geo.noSolutionsNow"))),
+        count if *index >= count => {
+            Some(msg!("geo.noSuchSolution", index = *index + 1, count = count))
+        }
+        _ => None,
+    }
+}
+
 /// Antall tangenter fra punktet: én når det ligger på kurven, også når kurven er en sirkel (E101;
 /// samme grense som [`crate::geom::tangent`], som ellers gir samme linje to ganger).
 pub(crate) fn tangent_count(state: &State, point: ObjectId, conic: ObjectId) -> usize {
