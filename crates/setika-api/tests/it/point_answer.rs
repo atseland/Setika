@@ -248,9 +248,9 @@ fn references_are_the_same_as_before() {
     assert_eq!(lines(&put(&mut s, "$2")), ["x = -2 ∨ x = 2"]);
 }
 
-/// Med en glider som gir flere løsninger enn raden har punkter, står svarlinja.
+/// Gir glideren flere løsninger enn raden hadde punkter, får hver sitt, og svarlinja trengs ikke (#278).
 #[test]
-fn a_slider_that_adds_solutions_brings_the_answer_line_back() {
+fn a_slider_that_adds_solutions_gives_each_a_point() {
     let mut s = Session::new();
     put(&mut s, "a := 0");
     assert!(matches!(s.cas_show(1, true), CasResult::Ok { .. }));
@@ -258,7 +258,7 @@ fn a_slider_that_adds_solutions_brings_the_answer_line_back() {
     assert_eq!(lines(&put(&mut s, "Nullpunkt(f)")), ["A = (0, 0)"]);
     let slider = id(&s, "a");
     assert!(s.set_slider(slider, 4.0, None));
-    assert_eq!(shown(&s, 3), ["x = -2 ∨ x = 2", "A = (-2, 0)"]);
+    assert_eq!(shown(&s, 3), ["A = (-2, 0)", "B = (2, 0)"]);
     assert!(s.set_slider(slider, 0.0, None));
     assert_eq!(shown(&s, 3), ["A = (0, 0)"]);
     assert!(s.set_slider(slider, -1.0, None));

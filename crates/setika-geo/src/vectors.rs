@@ -409,6 +409,14 @@ fn lower(state: &State, expr: &Expr) -> Result<Low, GeoError> {
     })
 }
 
+/// Komponentene i et regnestykke med vektorer.
+pub(crate) fn computed(state: &State, expr: &Expr) -> Option<Vec<Expr>> {
+    match lower(state, expr).ok()? {
+        Low::Tuple(items, Sort::Vector) => Some(items),
+        _ => None,
+    }
+}
+
 /// Skal hele definisjonen tolkes som vektorregning?
 fn claims(state: &State, expr: &Expr) -> bool {
     match expr {

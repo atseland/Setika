@@ -13,10 +13,10 @@ use setika_space::{
 };
 
 use super::crossing::{self, Hits};
-use super::exact::{self, Common};
+use super::exact::{self, Common, Thing};
 use super::value::{self, Solid, SpaceValue, Straight};
 use crate::construction::State;
-use crate::expression::{self, Checked, GeoEnv};
+use crate::expression::{self, Checked, GeoEnv, Related};
 use crate::{Dimension, GeoError, GeoValue, ObjectKind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -405,14 +405,78 @@ fn two_spheres(a: &Args<'_>) -> Message {
     let (Some(p), Some(q)) = (a.sphere(0), a.sphere(1)) else {
         return msg!("space.twoSpheres");
     };
+    match coinciding(a.state, a.args) {
+        Related::Yes => return msg!("row.coincide"),
+        Related::Unknown => return msg!("space.crossingTooClose"),
+        Related::No => {}
+    }
     let between = p.center.distance(q.center);
     let near = 1e-9 * (1.0 + p.radius.max(q.radius));
-    if between <= near && (p.radius - q.radius).abs() <= near {
-        msg!("row.coincide")
-    } else if between > p.radius + q.radius + near || between + near < (p.radius - q.radius).abs() {
-        msg!("row.noCrossing")
-    } else {
-        msg!("space.twoSpheres")
+    let (outside, inside) =
+        (between - (p.radius + q.radius), (p.radius - q.radius).abs() - between);
+    let exact = || {
+        let reader = exact::Reader::new(exact::InFigure(a.state));
+        match (reader.read(&a.args[0])?, reader.read(&a.args[1])?) {
+            (Thing::Sphere(m, r), Thing::Sphere(n, s)) => exact::spheres_apart((&m, &r), (&n, &s)),
+            _ => None,
+        }
+    };
+    let apart = match outside.max(inside) {
+        gap if gap.abs() > near => gap > 0.0,
+        _ => exact().unwrap_or(false),
+    };
+    if apart { msg!("row.noCrossing") } else { msg!("space.twoSpheres") }
+}
+
+/// Faller figurene i `args` sammen, eller ligger linjen i planet?
+pub(crate) fn coinciding(state: &State, args: &[Expr]) -> Related {
+    let [first, rest @ ..] = args else { return Related::No };
+    if !matches!(rest.len(), 1 | 2) {
+        return Related::No;
+    }
+    let values = arguments(state, args);
+    let reader = exact::Reader::new(exact::InFigure(state));
+    let made = |e: &Expr| match e {
+        Expr::Symbol(name) => state.by_name(name).ok().map(|o| o.definition.clone()),
+        _ => None,
+    };
+    let mut found = Related::Yes;
+    for (i, arg) in rest.iter().enumerate() {
+        let (Some(GeoValue::Space(a)), Some(GeoValue::Space(b))) =
+            (values.object(0), values.object(i + 1))
+        else {
+            return Related::No;
+        };
+        if !near(a, b) {
+            return Related::No;
+        }
+        if first == arg || made(first).is_some_and(|d| made(arg) == Some(d)) {
+            continue;
+        }
+        let exact = || exact::coincide(&reader.read(first)?, &reader.read(arg)?);
+        match exact().unwrap_or(Related::Unknown) {
+            Related::Yes => {}
+            Related::No => return Related::No,
+            Related::Unknown => found = Related::Unknown,
+        }
+    }
+    found
+}
+
+/// Ligger figurene så tett at flyttallene ikke skiller dem?
+fn near(a: &SpaceValue, b: &SpaceValue) -> bool {
+    use SpaceValue as S;
+    match (a, b) {
+        (S::Plane(p), S::Plane(q)) => matches!(plane_plane(p, q), PlanePlane::Coincident),
+        (S::Line(l), S::Plane(p)) | (S::Plane(p), S::Line(l)) => {
+            matches!(line_plane(l, p), LinePlane::Contained)
+        }
+        (S::Line(l), S::Line(m)) => matches!(line_line(l, m), LineLine::Coincident),
+        (S::Sphere(p), S::Sphere(q)) => {
+            let near = 1e-9 * (1.0 + p.radius.max(q.radius));
+            p.center.distance(q.center) <= near && (p.radius - q.radius).abs() <= near
+        }
+        (a, b) => a == b,
     }
 }
 

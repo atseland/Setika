@@ -125,8 +125,9 @@ kurve er innenfor grensene i mengden, og om alle tre koordinatene finnes der. La
 udefinert med `space.crossingTooClose`, også inne i et annet kall; «skjærer ikke» sies bare når det er avgjort.
 
 En kurve kan ha mange punkter felles med det andre. Da er raden som i planet: ett objekt per punkt, med nummeret i
-kallet, og raden eier dem alle. Får kurven flere punkter mens en glider eller et punkt dras, lager økta dem for radene
-uten nummer (`cas/rows/groups.rs::add_missing_solutions`). Punktene er eksakte når parameteren er løsningen av en
+kallet, og raden eier dem alle. Får kallet flere løsninger mens en glider eller et punkt dras, lager økta dem for radene
+uten nummer, i planet og rommet (`cas/rows/groups.rs::add_missing_solutions`), og en rad som ikke hadde noen løsning da
+den ble skrevet, tegnes når den får en (`sync_solutions`). Punktene er eksakte når parameteren er løsningen av en
 likning (`space/crossing.rs::exact_point`), og om koordinatene finnes der, avgjør CAS av uttrykkene slik de er skrevet:
 `(t^2 - 2)/(t^2 - 2)` har et hull i `sqrt(2)`.
 

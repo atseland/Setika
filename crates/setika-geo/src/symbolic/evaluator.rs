@@ -233,7 +233,7 @@ fn called_names(e: &Expr) -> Vec<String> {
 
 /// Byttene i `Bytt(uttrykk; x, 3)` eller `Bytt(uttrykk; x = 3, y = 2)`, som motoren leser dem.
 /// `None` for en annen form.
-pub(super) fn substitution_pairs(rest: &[Expr]) -> Option<Vec<(String, Expr)>> {
+pub fn substitution_pairs(rest: &[Expr]) -> Option<Vec<(String, Expr)>> {
     let pairs: Vec<(String, Expr)> = match rest {
         [Expr::Symbol(v), value] => vec![(v.clone(), value.clone())],
         _ => {

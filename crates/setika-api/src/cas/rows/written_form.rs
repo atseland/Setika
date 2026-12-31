@@ -189,12 +189,13 @@ fn lost_domain(question: &Expr, result: &Expr) -> Vec<Expr> {
         !matches!(e, Expr::Equation { .. } | Expr::Relation { .. } | Expr::Text(_))
             && !setika_cas::has_conditions(e)
     };
+    let statement = |e: &Expr| matches!(e, Expr::Equation { .. } | Expr::Relation { .. });
     match (question, result) {
         (Expr::Assign { params, pieces: written, .. }, Expr::Assign { pieces, .. })
             if written.len() == pieces.len() =>
         {
             // Et navn for en likning (`u := x^2/x = 0`) løses i radene under.
-            let equation = |e: &Expr| params.is_none() && matches!(e, Expr::Equation { .. });
+            let equation = |e: &Expr| params.is_none() && statement(e);
             let mut lost: Vec<Expr> = Vec::new();
             for (w, a) in written.iter().zip(pieces) {
                 if rewritten(&w.value) && (answer(&a.value) || equation(&a.value)) {
@@ -208,7 +209,10 @@ fn lost_domain(question: &Expr, result: &Expr) -> Vec<Expr> {
             lost
         }
         (Expr::Assign { .. }, _) | (_, Expr::Assign { .. }) => Vec::new(),
-        (q, r) if rewritten(q) && answer(r) => setika_cas::lost_conditions(q, r, None),
+        // Også en likning uten navn løses i radene under, med `$n` (#278).
+        (q, r) if rewritten(q) && (answer(r) || statement(q) && statement(r)) => {
+            setika_cas::lost_conditions(q, r, None)
+        }
         _ => Vec::new(),
     }
 }
@@ -220,6 +224,17 @@ fn loses_count(written: &Expr, result: &Expr) -> bool {
             w.iter().zip(r).any(|(w, r)| setika_cas::loses_count(&w.value, &r.value))
         }
         _ => false,
+    }
+}
+
+/// Uttrykket i en rad som bare skriver det om (`Forenkle(x/x + x)`): det har samme verdi, og alle
+/// kravene sine.
+fn unrewritten(e: &Expr) -> &Expr {
+    match e {
+        Expr::Call { args, .. } if REWRITES.iter().any(|op| engine::calls(e, *op)) => {
+            args.first().map_or(e, unrewritten)
+        }
+        e => e,
     }
 }
 
@@ -400,6 +415,16 @@ impl<'a> WrittenForm<'a> {
             true => with_pieces(passed, |pieces| self.as_written(written, &pieces)),
             false => passed,
         }
+    }
+
+    /// Det `$n` står for når svaret på en rad uten navn har mistet et krav (#278): uttrykket slik det
+    /// er skrevet, så `Løs($1 = 1)` under `x/x + x` ikke gir `x = 0`. Et punkt og en vektor står med
+    /// koordinatene figuren har.
+    pub(super) fn fetched(&self, answer: &Expr) -> Option<Expr> {
+        let unnamed =
+            ![&self.written, answer].into_iter().any(|e| matches!(e, Expr::Assign { .. }));
+        (self.lost && unnamed && answer.coordinates().is_none())
+            .then(|| unrewritten(&self.written).clone())
     }
 
     fn as_written(&self, written: &[Piece], computed: &[Piece]) -> Vec<Piece> {

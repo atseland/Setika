@@ -3,7 +3,7 @@
 
 use super::comparison::{Basis, Checked, Computed, Leaf};
 use super::corners::measured_fault;
-use super::figure_exact::straight_direction;
+use super::exact_space::exact_direction;
 use super::measure::{
     Measures, bare_r_squared, distribution_lines, exact_points_inserted, measured_from,
     measures_solutions, regression_asked, wrong_list_arity,
@@ -13,7 +13,6 @@ use super::origin::{
     without_marks,
 };
 use super::references::{MAX_NODES, rewrite, size};
-use super::surface::names_in;
 use super::written_form::{Question, WrittenForm, plain_definition};
 use crate::cas::engine::{self, shown};
 use crate::cas::engine::{Definition, Definitions, SymbolicCas};
@@ -130,6 +129,8 @@ pub(super) struct Outcome {
     /// En figurrad viser desimaltall fordi raden er satt til det (dokumentets svarform eller
     /// byttet), og den eksakte formen finnes: svaret er ikke «bare desimaltall» (#94).
     pub(super) exact_behind: bool,
+    /// Svaret, og det `$n` står for i stedet ([`WrittenForm::fetched`]).
+    pub(super) fetched: Option<(Expr, Expr)>,
 }
 
 impl Outcome {
@@ -158,6 +159,7 @@ impl Outcome {
             used: Vec::new(),
             exact: None,
             exact_behind: false,
+            fetched: None,
         }
     }
 
@@ -197,6 +199,7 @@ impl Outcome {
             used: Vec::new(),
             exact: None,
             exact_behind: false,
+            fetched: None,
         }
     }
 
@@ -224,6 +227,7 @@ impl Outcome {
             used: Vec::new(),
             exact: None,
             exact_behind: false,
+            fetched: None,
         }
     }
 }
@@ -411,32 +415,50 @@ fn refused(expr: &Expr, c: &Construction, definitions: &Definitions) -> Option<M
         .or_else(|| is_predicate(expr).then(|| predicate_on_points(expr))?)
 }
 
-/// `ErParallell([1, 0], [2, 0])`: avgjort her, så svaret blir 1 eller 0 som fra figuren. Kan det
-/// ikke avgjøres eksakt, sier raden det. Linjer i figuren avgjøres likt når retningen er kjent
-/// eksakt: `y = x/3` og `y = 0.3333333333*x` er ikke parallelle (#277). Ellers svarer figuren.
+/// `ErParallell([1, 0], [2, 0])`: avgjort her, så svaret blir 1 eller 0 som fra figuren. Vektorer,
+/// linjer og plan avgjøres likt når retningene er kjent eksakt: `y = x/3` og `y = 0.3333333333*x` er
+/// ikke parallelle (#277, #278). Ellers svarer figuren. Kan heller ikke den skille retningene, sier
+/// raden at det ikke kan avgjøres.
 fn predicate_decided(
     expr: &Expr,
     c: &Construction,
     definitions: &Definitions,
 ) -> Result<Expr, Message> {
     let undecided = RefCell::new(None);
-    let lines = |e: &Expr| {
+    let figures = |e: &Expr| {
         let Expr::Call { name, args } = e else { return None };
-        let args = args.iter().map(|a| straight_direction(c, a)).collect::<Option<_>>()?;
-        written_vectors_truth(&Expr::call(name.clone(), args), definitions)?.ok()
+        let op = predicate(name)?;
+        let [a, b] = args.as_slice() else { return None };
+        let exact = || {
+            let (a, b) = (exact_direction(c, a)?, exact_direction(c, b)?);
+            setika_geo::related(op == MeasureOp::IsParallel, &a, &b)
+        };
+        match exact() {
+            Some(truth) => Some(Ok(truth)),
+            None if c.direction_unknown(e) => {
+                Some(Err(msg!("geo.predicateRounded", name = name.clone())))
+            }
+            None => None,
+        }
     };
-    let truth = |e: &Expr| written_vectors_truth(e, definitions).or_else(|| lines(e).map(Ok));
+    let vectors = |e: &Expr| {
+        let truth = written_vectors_truth(e, definitions)?;
+        Some(truth.map_err(|name| msg!("geo.predicateUndecided", name = name)))
+    };
+    // Koordinatene i et navn kan være avrundet, og det vet figuren; motoren ser bare sifrene.
+    let truth = |e: &Expr| match vectors(e) {
+        Some(Ok(truth)) => figures(e).or(Some(Ok(truth))),
+        Some(undecided) => Some(undecided),
+        None => figures(e),
+    };
     let expr = rewrite(expr, &|e| match truth(e)? {
         Ok(truth) => Some(Expr::int(i64::from(truth))),
-        Err(name) => {
-            undecided.replace(Some(name));
+        Err(message) => {
+            undecided.replace(Some(message));
             None
         }
     });
-    match undecided.take() {
-        Some(name) => Err(msg!("geo.predicateUndecided", name = name)),
-        None => Ok(expr),
-    }
+    undecided.take().map_or(Ok(expr), Err)
 }
 
 /// `expr` med målene i figuren satt inn, så motoren kan regne det ut.
@@ -499,7 +521,7 @@ fn run_rounded(
         return Outcome::failed(message);
     }
     let predicate = is_predicate(&expr);
-    let expr = match predicate {
+    let expr = match asks_direction(&expr) {
         true => match predicate_decided(&expr, c, definitions) {
             Ok(expr) => expr,
             Err(message) => return Outcome::failed(message),
@@ -711,7 +733,9 @@ fn run_rounded(
     };
     let passed = carried.or_else(behind).unwrap_or(result);
     let passed = form.passed(if from_decimals { carried_decimals(&passed) } else { passed });
-    let mut outcome = Outcome { note, used, ..Outcome::answered(mode, c, &read, value, passed) };
+    let fetched = form.fetched(&passed).map(|written| (passed.clone(), written));
+    let mut outcome =
+        Outcome { note, used, fetched, ..Outcome::answered(mode, c, &read, value, passed) };
     // Sann og usann er ikke avrundet når tallene som ble sammenlignet, er eksakte.
     outcome.approximate = approximate
         || (decided.is_none() && (rounded_by_command || (rounded && !named_comparison)));
@@ -745,17 +769,17 @@ fn run_rounded(
 
 /// Utsagnet raden spør om eller gir navn til, slik det er skrevet. Et navn alene står for det det
 /// er definert som.
-struct Statement<'a> {
+pub(super) struct Statement<'a> {
     /// Raden før målene i figuren er satt inn.
-    expr: &'a Expr,
-    c: &'a Construction,
-    cas: &'a SymbolicCas,
-    definitions: &'a Definitions,
+    pub(super) expr: &'a Expr,
+    pub(super) c: &'a Construction,
+    pub(super) cas: &'a SymbolicCas,
+    pub(super) definitions: &'a Definitions,
 }
 
 impl Statement<'_> {
     /// Utsagnet avgjort, delutsagn for delutsagn. `whole` er hele utsagnet regnet ut.
-    fn checked(&self, whole: Computed) -> Option<Checked> {
+    pub(super) fn checked(&self, whole: Computed) -> Option<Checked> {
         // Et navn alene står for det det er definert som, og kan alt være avgjort i raden sin.
         let question = asked_statement(self.expr);
         let name = matches!(question, Expr::Symbol(_)).then(|| question.clone());
@@ -775,7 +799,7 @@ impl Statement<'_> {
     }
 
     /// Delutsagnet `part` regnet ut av motoren.
-    fn computed(&self, part: &Expr) -> Option<Computed> {
+    pub(super) fn computed(&self, part: &Expr) -> Option<Computed> {
         let (part, measures) = with_measures(part, self.c, self.definitions);
         let engine::Tracked { answer, names: mut used, .. } =
             self.cas.evaluate_tracked(CasMode::Exact, &part, self.definitions);
@@ -784,104 +808,6 @@ impl Statement<'_> {
         let answer = with_distributions(answer.ok()?, self.c, &mut distributions).ok()?;
         Some(Computed { answer, own: basis_of(distributions), used })
     }
-}
-
-/// `expr` med vilkårene i `Hvis` avgjort, og det de leste.
-pub(super) struct Conditions {
-    pub(super) expr: Expr,
-    used: Vec<String>,
-    /// Et vilkår er avgjort med sifrene som vises: tallene bak er ikke kjent som like.
-    rounded: bool,
-}
-
-impl Conditions {
-    /// Vilkårene i `Hvis` avgjort med samme regel som en sammenligning i en egen rad, så
-    /// `Hvis(p == 0.84, 1, 2)` følger svaret på `p == 0.84`. `None` når tallene er eksakte: da er
-    /// motorens svar det samme. `basis` er som i [`Outcome::on_inexact`].
-    pub(super) fn of(
-        expr: &Expr,
-        c: &Construction,
-        cas: &SymbolicCas,
-        definitions: &Definitions,
-        basis: &dyn Fn(&Leaf) -> (Basis, Option<bool>),
-    ) -> Option<Conditions> {
-        let found = RefCell::new((Vec::new(), false, false));
-        let decided = |test: &Expr| {
-            let statement = Statement { expr: test, c, cas, definitions };
-            let checked = statement.checked(statement.computed(test)?)?;
-            let (truth, on) = checked.truth(basis);
-            let mut found = found.borrow_mut();
-            checked.read(&mut found.0);
-            found.1 |= on != Basis::Exact && (truth != checked.exact() || checked.meets());
-            found.2 |= on != Basis::Exact;
-            Some(truth)
-        };
-        let expr = has_condition(expr).then(|| decide_conditions(expr, &decided))?;
-        let (used, rounded, inexact) = found.into_inner();
-        inexact.then_some(Conditions { expr, used, rounded })
-    }
-
-    /// Svaret `outcome` på [`Self::expr`], med det vilkårene bygger på.
-    pub(super) fn put_on(self, mut outcome: Outcome) -> Outcome {
-        outcome.used.extend(self.used);
-        outcome.approximate |= self.rounded && outcome.error.is_none();
-        outcome
-    }
-}
-
-/// Definisjonen `source` for figuren med vilkårene som leser en fordeling, avgjort som i raden, så
-/// `Sirkel((0, 0), Hvis(p == 0.84, 1, 2))` tegner det raden svarer (#277). Figuren regner med
-/// flyttall, og ville ellers svart på sin måte. Et vilkår som leser noe i figuren, står, så figuren
-/// følger det.
-pub(super) fn with_decided_conditions(source: Expr, c: &Construction) -> Expr {
-    let distribution = |e: &Expr| super::figure_numbers::has_distribution(e);
-    if !has_condition(&source) || !distribution(&source) {
-        return source;
-    }
-    let (cas, definitions) = (SymbolicCas::default(), Definitions::default());
-    decide_conditions(&source, &|test| {
-        let own = names_in(test).iter().all(|name| c.find(name).is_none());
-        if !own || !distribution(test) {
-            return None;
-        }
-        let test = if c.degrees() { angles::radian_form(test) } else { test.clone() };
-        let statement = Statement { expr: &test, c, cas: &cas, definitions: &definitions };
-        let checked = statement.checked(statement.computed(&test)?)?;
-        Some(checked.truth(&|_| (Basis::Exact, None)).0)
-    })
-}
-
-/// `e` med vilkårene `decided` avgjør, byttet ut med et som er sant eller usant.
-fn decide_conditions(e: &Expr, decided: &dyn Fn(&Expr) -> Option<bool>) -> Expr {
-    let test = |test: &Expr| {
-        let op = if decided(test)? { setika_expr::RelOp::Lt } else { setika_expr::RelOp::Gt };
-        Some(Expr::relation(op, Expr::int(0), Expr::int(1)))
-    };
-    match e {
-        Expr::Call { name, args } if name == "If" && args.len() >= 2 => {
-            let tests = args.len() - args.len() % 2;
-            let args = args.iter().enumerate().map(|(i, arg)| {
-                let known = (i < tests && i % 2 == 0).then(|| test(arg)).flatten();
-                known.unwrap_or_else(|| decide_conditions(arg, decided))
-            });
-            Expr::call(name.clone(), args.collect())
-        }
-        Expr::Assign { name, params, pieces } => {
-            let pieces = pieces.iter().map(|p| setika_expr::Piece {
-                value: decide_conditions(&p.value, decided),
-                condition: p.condition.as_ref().map(|c| test(c).unwrap_or_else(|| c.clone())),
-            });
-            Expr::Assign { name: name.clone(), params: params.clone(), pieces: pieces.collect() }
-        }
-        e => e.map_children(|child| decide_conditions(child, decided)),
-    }
-}
-
-/// Har `e` et vilkår i seg: `Hvis`, eller en delt definisjon?
-fn has_condition(e: &Expr) -> bool {
-    matches!(e, Expr::Call { name, .. } if name == "If")
-        || matches!(e, Expr::Assign { pieces, .. } if pieces.iter().any(|p| p.condition.is_some()))
-        || e.children().into_iter().any(has_condition)
 }
 
 /// Svaret når `result` har en sannsynlighet så nær 0 eller 1 at bare det kan vises
@@ -1128,9 +1054,21 @@ fn is_predicate(expr: &Expr) -> bool {
         Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(expr),
         other => other,
     };
-    let Expr::Call { name, .. } = value else { return false };
-    commands::named(name)
-        .any(|r| matches!(r.op, Op::Measure(MeasureOp::IsParallel | MeasureOp::IsPerpendicular)))
+    matches!(value, Expr::Call { name, .. } if predicate(name).is_some())
+}
+
+/// `ErParallell` eller `ErVinkelrett`.
+pub(super) fn predicate(name: &str) -> Option<MeasureOp> {
+    commands::named(name).find_map(|r| match r.op {
+        Op::Measure(op @ (MeasureOp::IsParallel | MeasureOp::IsPerpendicular)) => Some(op),
+        _ => None,
+    })
+}
+
+/// Står `ErParallell` eller `ErVinkelrett` et sted i uttrykket?
+fn asks_direction(expr: &Expr) -> bool {
+    matches!(expr, Expr::Call { name, .. } if predicate(name).is_some())
+        || expr.children().into_iter().any(asks_direction)
 }
 
 /// `Min(x^2, -1 <= x <= 2)`: et intervall som ulikhet i kallet. Uten melding sto raden uregnet
@@ -1193,10 +1131,7 @@ fn predicate_on_points(expr: &Expr) -> Option<Message> {
 /// klart ulik 0.
 fn written_vectors_truth(value: &Expr, definitions: &Definitions) -> Option<Result<bool, String>> {
     let Expr::Call { name, args } = value else { return None };
-    let op = commands::named(name).find_map(|r| match r.op {
-        Op::Measure(op @ (MeasureOp::IsParallel | MeasureOp::IsPerpendicular)) => Some(op),
-        _ => None,
-    })?;
+    let op = predicate(name)?;
     let [a, b] = args.as_slice() else { return None };
     // `[1, 0]`, eller `Vektor((1, 0))` slik raden står når den ikke regnes ut (figurraden).
     let items = |e: &Expr| -> Option<Vec<Expr>> {

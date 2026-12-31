@@ -3,7 +3,7 @@
 use super::shape::{is_curve, polygon_sides};
 use super::{Intent, Sliders, no_points, several_solutions, undefined_unless_created};
 use crate::style::PALETTE;
-use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind};
+use crate::{Construction, Definition, Dimension, GeoError, ObjectId, ObjectKind};
 use setika_expr::Expr;
 use setika_expr::msg;
 
@@ -154,30 +154,77 @@ impl Construction {
         self.drop_solutions(&gone.collect::<Vec<_>>())
     }
 
-    /// Punktene en kurve i rommet har fått i tillegg til `ids`, som er alle løsningene en rad har
-    /// (`Skjæring(r, p)` uten nummer), lages. Objektene endres når et tall eller et punkt dras, uten
-    /// at raden leses på nytt. Er punktene skjult, er de nye det også.
+    /// Løsningene et kall har fått i tillegg til `ids`, som er alle løsningene en rad har
+    /// (`Skjæring(f, l)` uten nummer), lages. Objektene endres når et tall eller et punkt dras, uten
+    /// at raden leses på nytt. Er løsningene skjult, er de nye det også.
     pub fn add_missing_solutions(&mut self, ids: &[ObjectId]) -> Result<(), GeoError> {
         let Some(&first) = ids.first() else { return Ok(()) };
-        let Some(expr) = self.state.get(first)?.definition.expr().cloned() else { return Ok(()) };
+        let expr = self.definition_expr(first)?;
         let Some((name, args)) = numbered_call(&expr) else { return Ok(()) };
-        let Some(count) = crate::space::curve_hits(&self.state, name, args) else { return Ok(()) };
-        if count <= ids.len() {
+        let number = |id: &ObjectId| {
+            let expr = self.definition_expr(*id).ok()?;
+            let Expr::Call { args, .. } = expr.assigned_value().unwrap_or(&expr) else {
+                return None;
+            };
+            let number = crate::construction::literal_value(args.last()?)?;
+            (number.fract() == 0.0 && number >= 1.0).then_some(number as usize)
+        };
+        let has: Vec<usize> = ids.iter().filter_map(number).collect();
+        let missing = |n: usize| !has.contains(&n);
+        let shown = self.any_visible(ids);
+        if let Some(count) = crate::space::curve_hits(&self.state, name, args) {
+            let calls = (1..=count).filter(|n| missing(*n)).map(|n| {
+                let number = Expr::int(i64::try_from(n).unwrap_or(i64::MAX));
+                Expr::call(name, args.iter().cloned().chain([number]).collect())
+            });
+            return self.add_solutions(calls.collect(), shown, |c, call| {
+                c.input_with(call, Sliders::Reject)
+            });
+        }
+        if self.state.dimension == Dimension::Space {
             return Ok(());
         }
-        let shown = self.any_visible(ids);
-        let number = |n: usize| {
-            let number = Expr::int(i64::try_from(n).unwrap_or(i64::MAX));
-            Expr::call(name, args.iter().cloned().chain([number]).collect())
+        // Det siste tallet er bare et nummer når kallet uten det gir objektet på den plassen
+        // (`PunktPå(c, 3.2, 2.9)` er et punkt, ikke nr. 2.9 av noe).
+        let (Some(at), definition) = (number(&first), &self.state.get(first)?.definition) else {
+            return Ok(());
         };
-        let has = |id: &ObjectId, call: &Expr| {
-            self.get(*id).and_then(|o| o.definition.expr()).is_some_and(|e| e == call)
+        fn only<T>(found: Vec<T>, missing: impl Fn(usize) -> bool) -> Vec<T> {
+            (1..).zip(found).filter(|(n, _)| missing(*n)).map(|(_, one)| one).collect()
+        }
+        let found = match self.classify(&Expr::call(name, args.to_vec()))? {
+            Intent::Commands(found) => found,
+            Intent::Graph(kind, graph_ids) => self.graph_solutions(kind, &graph_ids)?,
+            Intent::Split(parts) => {
+                if parts.get(at - 1) != Some(expr.assigned_value().unwrap_or(&expr)) {
+                    return Ok(());
+                }
+                return self.add_solutions(only(parts, missing), shown, |c, call| {
+                    c.input_with(call, Sliders::Reject)
+                });
+            }
+            Intent::Value | Intent::Action => return Ok(()),
         };
-        let missing: Vec<Expr> =
-            (1..=count).map(number).filter(|call| !ids.iter().any(|id| has(id, call))).collect();
+        if found.get(at - 1) != Some(definition) {
+            return Ok(());
+        }
+        self.add_solutions(only(found, missing), shown, |c, definition| {
+            c.add_with_companions(None, definition)
+        })
+    }
+
+    fn add_solutions<T>(
+        &mut self,
+        solutions: Vec<T>,
+        shown: bool,
+        add: impl Fn(&mut Self, T) -> Result<Vec<ObjectId>, GeoError>,
+    ) -> Result<(), GeoError> {
+        if solutions.is_empty() {
+            return Ok(());
+        }
         self.transaction(|c| {
-            for call in missing {
-                let made = c.input_with(call, Sliders::Reject)?;
+            for solution in solutions {
+                let made = add(c, solution)?;
                 made.into_iter().try_for_each(|id| c.set_visible(id, shown))?;
             }
             Ok(())

@@ -2,6 +2,7 @@
 //! lokale definisjoner satt inn, og sjekken av om objektet følger teksten. Eier ikke synkroniseringen (`sync`).
 
 use super::above::Above;
+use super::conditions::with_decided_conditions;
 use super::curve_points::{Seen, tangent_at_point};
 use super::figure_numbers::with_numbers;
 use super::figure_refs::{map_places, own_names, with_names};
@@ -10,7 +11,6 @@ use super::parse::parse_row;
 use super::reading::{name_taken, statement_of};
 use super::references::{placeholder, rewrite, substitute};
 use super::row::Row;
-use super::run::with_decided_conditions;
 use super::surface::names_in;
 use super::sync::complex_point;
 use crate::cas::engine::{self, Definitions};
@@ -102,7 +102,7 @@ fn point_value<'a>(e: &Expr, find: impl Fn(&str) -> Option<&'a Source>) -> bool 
 }
 
 /// Er `name` kommandoen for en egen regresjonsmodell (`RegModell`)? Modellen står sist.
-fn custom_model(name: &str) -> bool {
+pub(super) fn custom_model(name: &str) -> bool {
     commands::find(commands::Owner::Regression, name)
         .is_some_and(|c| matches!(c.op, Op::Regression(commands::RegressionOp::Custom)))
 }

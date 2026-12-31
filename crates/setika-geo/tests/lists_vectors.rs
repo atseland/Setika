@@ -439,3 +439,20 @@ fn segments_and_rays_alone_do_not_give_the_smaller_angle() {
     near(value(&mut c, "Vinkel(q, m)"), acute);
     near(value(&mut c, "Vinkel(B, A, C)"), std::f64::consts::PI - acute);
 }
+
+/// Figuren avgjør retningene med tallene slik de er skrevet, og svarer ikke når de bare er kjent
+/// som avrundede tall (#278).
+#[test]
+fn directions_are_decided_by_the_numbers_as_written() {
+    let mut c = Construction::new();
+    all(&mut c, &["u = [1, 2]", "l: y = 2x", "m: y = 2.0000000001x", "n: y = -x/2"]);
+    near(value(&mut c, "ErParallell(u, l)"), 1.0);
+    near(value(&mut c, "ErParallell(u, m)"), 0.0);
+    near(value(&mut c, "ErVinkelrett(n, l)"), 1.0);
+    near(value(&mut c, "ErVinkelrett(n, m)"), 0.0);
+    all(&mut c, &["v = [Normalfordeling(0, 1, 1), 1]", "k: y = x/Normalfordeling(0, 1, 1)"]);
+    let ask = |text: &str| setika_expr::parse(text).unwrap();
+    assert!(c.direction_unknown(&ask("ErParallell(v, k)")));
+    assert!(!c.direction_unknown(&ask("ErParallell(u, k)")));
+    assert!(!c.direction_unknown(&ask("ErParallell(u, l)")));
+}

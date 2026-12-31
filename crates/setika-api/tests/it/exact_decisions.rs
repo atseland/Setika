@@ -857,3 +857,294 @@ fn parallel_lines_are_decided_by_the_numbers_as_written() {
     s.undo();
     assert_eq!(last(&s), "false");
 }
+
+/// #278: et vilkår i `Hvis` leser parameteren og løpevariabelen som egne navn, også når navnet er
+/// definert utenfor.
+#[test]
+fn a_condition_never_reads_an_outer_name_for_a_local_one() {
+    let p = "p := Normalfordeling(0, 1, 1) ;; ";
+    let f = format!("{p}f(p) := Hvis(p > 0, p, -p) ;; ");
+    let cases = [
+        (format!("{f}f(-2)"), "= 2"),
+        (format!("{f}f({{-2, 0, 2}})"), "= {2, 0, 2}"),
+        (format!("{f}Løs(f(p) = 2; p)"), "p = -2 ∨ p = 2"),
+        (format!("{p}Bytt(Hvis(p > 0, 1, 2); p = -3)"), "= 2"),
+        (format!("{p}Sum(Hvis(p > 2, p, 0); p, 1, 5)"), "= 12"),
+        (format!("{p}Integral(Hvis(p > 2, 1, 0); p, 0, 5)"), "= 3"),
+        (format!("{p}Løs(Hvis(p > 2, p, 0) = 3; p)"), "p = 3"),
+    ];
+    let cases: Vec<(&str, &str)> = cases.iter().map(|(rows, say)| (rows.as_str(), *say)).collect();
+    check(&cases);
+    // Også når navnet defineres, skrives om og slettes etterpå.
+    let mut s = ten_digits();
+    run(&mut s, "p := 1 ;; f(p) := Hvis(p > 0, p, -p) ;; f(-2)");
+    let last = |s: &Session| said(&to_value(s.cas_rows().last().unwrap()).unwrap());
+    put_at(&mut s, 1, "p := Normalfordeling(0, 1, 1)");
+    assert_eq!(last(&s), "= 2");
+    s.undo();
+    assert_eq!(last(&s), "= 2");
+}
+
+/// #278: en verdi satt inn i en funksjon gir samme svar som sammenligningen i en egen rad, også i
+/// figuren, og en fordeling rett i vilkåret er ikke hele tallinja.
+#[test]
+fn a_value_put_into_a_function_is_decided_like_the_comparison() {
+    let p = "p := Normalfordeling(0, 1, 1) ;; ";
+    let f = format!("{p}f(x) := Hvis(x == p, 1, 2) ;; ");
+    let direct = "f(x) := Hvis(x == Normalfordeling(0, 1, 1), 1, 2) ;; ";
+    let cases = [
+        (format!("{p}0.8413447461 == p"), "≈ true"),
+        (format!("{f}f(0.8413447461)"), "≈ 1"),
+        (format!("{f}f(0.8413447461) + 1"), "≈ 2"),
+        (format!("{f}f({{0.8413447461, 1}})"), "≈ {1, 2}"),
+        (format!("{f}Bytt(f(x); x = 0.8413447461)"), "≈ 1"),
+        (format!("{f}g(x) := f(x) + 1 ;; g(0.8413447461)"), "≈ 2"),
+        (format!("{f}f(0.84)"), "= 2"),
+        (format!("{f}f(0)"), "= 2"),
+        (format!("{direct}f(3)"), "= 2"),
+        (format!("{direct}f(0.8413447461)"), "≈ 1"),
+    ];
+    let cases: Vec<(&str, &str)> = cases.iter().map(|(rows, say)| (rows.as_str(), *say)).collect();
+    check(&cases);
+    let mut s = ten_digits();
+    run(&mut s, &format!("{f}k: Sirkel((0, 0), f(0.8413447461))"));
+    let radius = |s: &Session| {
+        s.construction().eval(&setika_expr::parse("Radius(k)").unwrap()).expect("et tall")
+    };
+    assert_eq!(radius(&s), 1.0);
+    put_at(&mut s, 3, "k: Sirkel((0, 0), f(0.84))");
+    assert_eq!(radius(&s), 2.0);
+}
+
+/// #278: likningen til et kjeglesnitt er eksakt bare når tallene i definisjonen bekrefter den. Et
+/// bilde av et kjeglesnitt (speilet, dreid, forskjøvet) har den eksakte likningen til originalen.
+#[test]
+fn the_equation_of_a_conic_is_exact_only_when_confirmed() {
+    let near = "A := (0, 4.000000000001) ;; k := Ellipse((-3, 0), (3, 0), A) ;; ";
+    let whole = "A := (0, 4) ;; k := Ellipse((-3, 0), (3, 0), A) ;; ";
+    let conic = "q := Ellipse((-3, 0), (3, 0), 5) ;; ";
+    let roots = "k := Ellipse((-sqrt(3), 0), (sqrt(3), 0), (0, 1)) ;; ";
+    let cases = [
+        (format!("{near}k"), "≈ x^2/25 + y^2/16 = 1"),
+        (format!("{near}Løs(Bytt(k; x, 5); y)"), "y ≈ -2.26*10^-6 ∨ y ≈ 2.26*10^-6"),
+        (format!("{whole}k"), "x^2/25 + y^2/16 = 1"),
+        (format!("{whole}Løs(Bytt(k; x, 5); y)"), "y = 0"),
+        (format!("{roots}Løs(Bytt(k; x, 2); y)"), "y = 0"),
+        (format!("{conic}k := Speil(q, y = x) ;; Løs(Bytt(k; y, 5); x)"), "x = 0"),
+        (format!("{conic}k := Forskyv(q, [1/3, 2]) ;; k"), "(x - 1/3)^2/25 + (y - 2)^2/16 = 1"),
+        (format!("{conic}k := Roter(q, (0, 0), 90°) ;; k"), "x^2/16 + y^2/25 = 1"),
+        // Vektoren mellom to punkter skrevet i kallet, og en vektor som selv er et bilde.
+        (
+            format!("{conic}u := Vektor((0, 0), (2, 1)) ;; k := Forskyv(q, u) ;; k"),
+            "(x - 2)^2/25 + (y - 1)^2/16 = 1",
+        ),
+        (
+            format!("{conic}u := [2, 1] ;; v := Speil(u, (1, 1)) ;; k := Forskyv(q, v) ;; k"),
+            "(x + 2)^2/25 + (y + 1)^2/16 = 1",
+        ),
+        (
+            format!("{conic}u := Vektor((0, 0), (2.000000000001, 1)) ;; k := Forskyv(q, u) ;; k"),
+            "≈ (x - 2)^2/25 + (y - 1)^2/16 = 1",
+        ),
+    ];
+    for (rows, expected) in &cases {
+        let (shown, expected) = (run(&mut ten_digits(), rows), *expected);
+        // Sifrene i en tilnærmet løsning følger innstillingen; her er det antallet som teller.
+        match expected.contains("10^-6") {
+            true => assert_eq!(shown.matches('≈').count(), 2, "{rows}: {shown}"),
+            false => assert_eq!(shown, expected, "{rows}"),
+        }
+    }
+}
+
+/// #278: en dreid linje like under eller over parabelen berører den ikke.
+#[test]
+fn a_moved_line_beside_a_curve_does_not_touch_it() {
+    let moved = |y: &str| {
+        format!("f(x) := x^2 ;; l: y = {y} ;; A := (0, {y}) ;; m := Roter(l, A, atan(0)) ;; ")
+    };
+    let under = format!("{}Skjæring(f, m)", moved("-1/10^13"));
+    let touching = format!("{}Skjæring(f, m)", moved("0"));
+    check(&[(&under, "row.noCrossing"), (&touching, "B = (0, 0)")]);
+    let over = run(&mut ten_digits(), &format!("{}Skjæring(f, m)", moved("1/10^13")));
+    assert!(over.contains("B ") && over.contains("C "), "{over}");
+    let mut s = ten_digits();
+    run(&mut s, &touching);
+    let last = |s: &Session| said(&to_value(s.cas_rows().last().unwrap()).unwrap());
+    put_at(&mut s, 2, "l: y = -1");
+    put_at(&mut s, 3, "A := (0, -1)");
+    assert_eq!(last(&s), "row.noCrossing");
+}
+
+/// #278: `$n` står for uttrykket slik det er skrevet når forkortingen tok bort et krav. Raden viser
+/// det samme som før.
+#[test]
+fn a_fetched_answer_keeps_the_conditions_it_was_written_with() {
+    check(&[
+        ("x/x + x", "= x + 1"),
+        ("x/x + x ;; $1", "= x + 1"),
+        ("x/x + x ;; Løs($1 = 1)", "= {}"),
+        ("x/x + x ;; Løs($1 = 3)", "x = 2"),
+        ("x/x + x ;; $1 + 1", "= x + 2"),
+        ("x/x + x ;; Bytt($1; x = 0)", "cas.undefinedAt"),
+        ("Forenkle(x/x + x) ;; Løs($1 = 1)", "= {}"),
+        ("Faktoriser((x^2 - 1)/(x - 1)) ;; Løs($1 = 2)", "= {}"),
+        ("x^2/x = 0 ;; Løs($1)", "= {}"),
+        ("x^2/x = 2 ;; Løs($1)", "x = 2"),
+        ("(x^2 - 1)/(x - 1) ;; f(x) := $1 ;; f(1)", "cas.undefinedAt"),
+        ("sqrt(x)^2 ;; Løs($1 = -1)", "= {}"),
+        ("x + x ;; Løs($1 = 0)", "x = 0"),
+    ]);
+    let mut s = ten_digits();
+    run(&mut s, "x/x + x ;; Løs($1 = 1)");
+    let last = |s: &Session| said(&to_value(&s.cas_rows()[1]).unwrap());
+    put_at(&mut s, 1, "1 + x");
+    assert_eq!(last(&s), "x = 0");
+    s.undo();
+    assert_eq!(last(&s), "= {}");
+}
+
+/// #278: vektorer, linjer og plan avgjøres med tallene slik de er skrevet, også når typene er
+/// blandet, i rommet og når argumentet er skrevet rett inn. Nullvektoren har ingen retning.
+#[test]
+fn directions_of_every_kind_are_decided_by_the_numbers_as_written() {
+    let u = "u := [1, 2] ;; ";
+    let cases = [
+        (format!("{u}l: y = 2.0000000001x ;; ErParallell(u, l)"), "false"),
+        (format!("{u}l: y = 2x ;; ErParallell(l, u)"), "true"),
+        ("l: y = 2x ;; ErParallell([1, 2], l)".into(), "true"),
+        ("l: y = 2x ;; ErParallell([1, 2.0000000001], l)".into(), "false"),
+        ("v := [1, -0.5000000001] ;; l: y = 2x ;; ErVinkelrett(v, l)".into(), "false"),
+        ("v := [1, -1/2] ;; l: y = 2x ;; ErVinkelrett(v, l)".into(), "true"),
+        ("l: y = sin(30°)x ;; ErParallell([2, 1], l)".into(), "true"),
+        ("l: y = 2x ;; m := Roter(l, (0, 0), 90°) ;; ErVinkelrett(l, m)".into(), "true"),
+        ("u := [0, 0] ;; l: y = 2x ;; ErParallell(u, l)".into(), "cas.usage"),
+        // Midt i et regnestykke og i et vilkår.
+        (format!("{u}l: y = 2.0000000001x ;; 1 + ErParallell(u, l)"), "= 1"),
+        (format!("{u}l: y = 2x ;; Hvis(ErParallell(u, l), 5, 6)"), "= 5"),
+    ];
+    let cases: Vec<(&str, &str)> = cases.iter().map(|(rows, say)| (rows.as_str(), *say)).collect();
+    check(&cases);
+    let line = "l := Linje((0, 0, 0), [1, 2, 3]) ;; ";
+    let plane = "p: x + y + z = 1 ;; ";
+    let on = "m := Linje((1, 0, 0), ";
+    let cases = [
+        (format!("{line}{on}[1, 2, 3.0000000001]) ;; ErParallell(l, m)"), "false"),
+        (format!("{line}{on}[2, 4, 6]) ;; ErParallell(l, m)"), "true"),
+        (format!("{line}ErParallell([1, 2, 3.0000000001], l)"), "false"),
+        (format!("{plane}ErParallell(p, x + y + 1.0000000001z = 2)"), "false"),
+        (format!("{plane}ErParallell(p, 2x + 2y + 2z = 7)"), "true"),
+        (format!("{plane}{on}[1, -1, 0.0000000001]) ;; ErParallell(p, m)"), "false"),
+        (format!("{plane}{on}[1, 1, 1]) ;; ErVinkelrett(p, m)"), "true"),
+        (format!("{plane}{on}[1, 1, 1.0000000001]) ;; ErVinkelrett(p, m)"), "false"),
+    ];
+    check_in_space(&cases);
+    let mut s = ten_digits();
+    run(&mut s, "a := 2 ;; u := [1, 2] ;; l: y = a*x ;; ErParallell(u, l)");
+    let last = |s: &Session| said(&to_value(s.cas_rows().last().unwrap()).unwrap());
+    assert_eq!(last(&s), "true");
+    put_at(&mut s, 1, "a := 2.0000000001");
+    assert_eq!(last(&s), "false");
+    s.undo();
+    assert_eq!(last(&s), "true");
+    put_at(&mut s, 2, "u := [0, 0]");
+    assert_eq!(last(&s), "cas.usage");
+}
+
+/// [`check`] på 3D-flaten.
+fn check_in_space(cases: &[(String, &str)]) {
+    for (rows, expected) in cases {
+        assert_eq!(run(&mut ten_digits_on(SurfaceKind::Space), rows), *expected, "{rows}");
+    }
+}
+
+/// #278: er retningene bare kjent som avrundede tall, sier raden at det ikke kan avgjøres, uten når
+/// svaret følger av hvordan figurene er laget.
+#[test]
+fn directions_known_only_as_rounded_numbers_are_not_guessed() {
+    let measured = "f(x) := ln(x) + x^2 ;; g(x) := 3 - x ;; P := Skjæring(f, g) ;; O := (0, 0) ;; \
+                    l := Linje(O, P) ;; m := Parallell(l, (1, 5)) ;; ";
+    let cases = [
+        (format!("{measured}ErParallell(l, m)"), "≈ true"),
+        (format!("{measured}n := Normal(l, (1, 5)) ;; ErVinkelrett(m, n)"), "≈ true"),
+        (format!("{measured}ErParallell(l, [1, 2])"), "≈ false"),
+        (format!("{measured}w := [x(P), y(P)] ;; ErParallell(l, w)"), "geo.predicateRounded"),
+        (
+            "u := [Normalfordeling(0, 1, 1), 1] ;; l: y = x/Normalfordeling(0, 1, 1) ;; \
+             ErParallell(u, l)"
+                .into(),
+            "geo.predicateRounded",
+        ),
+    ];
+    let cases: Vec<(&str, &str)> = cases.iter().map(|(rows, say)| (rows.as_str(), *say)).collect();
+    check(&cases);
+}
+
+/// #278: figurer som nesten faller sammen, gjør det ikke. Er de bare kjent som avrundede tall, avgjør
+/// måten de er laget på, og ellers sier raden at det ikke kan avgjøres.
+#[test]
+fn figures_coincide_only_when_the_numbers_as_written_say_so() {
+    let line = "l: y = x ;; ";
+    let circle = "k: x^2 + y^2 = 4 ;; ";
+    let conic = "k: x^2/4 + y^2 = 1 ;; ";
+    let measured = "f(x) := ln(x) + x^2 ;; g(x) := 3 - x ;; P := Skjæring(f, g) ;; O := (0, 0) ;; \
+                    l := Linje(O, P) ;; ";
+    let (same, apart, close) = ("row.coincide", "row.noCrossing", "space.crossingTooClose");
+    let cases = [
+        (format!("{line}m: 2y = 2x ;; Skjæring(l, m)"), same),
+        (format!("{line}m: y = x + 0.0000000001 ;; Skjæring(l, m)"), apart),
+        (format!("{line}Skjæring(l, y = x + 1/10^13)"), apart),
+        ("l: y = sqrt(2)x ;; m: sqrt(2)y = 2x ;; Skjæring(l, m)".into(), same),
+        (format!("{circle}m := Sirkel((0, 0), 2) ;; Skjæring(k, m)"), same),
+        (format!("{circle}m := Sirkel((0, 0), 2.0000000001) ;; Skjæring(k, m)"), apart),
+        (format!("{conic}m: x^2 + 4y^2 = 4 ;; Skjæring(k, m)"), same),
+        (format!("{conic}m: x^2 + 4y^2 = 4.0000000001 ;; Skjæring(k, m)"), apart),
+        (format!("{conic}m: (x - 0.0000000001)^2/4 + y^2 = 1 ;; Skjæring(k, m)"), close),
+        (format!("{conic}m: x^2/4 + (y - 7)^2 = 1 ;; Skjæring(k, m)"), apart),
+        (format!("{measured}m := Parallell(l, P) ;; Skjæring(l, m)"), same),
+        (format!("{measured}m := Parallell(l, (1, 5)) ;; Skjæring(l, m)"), apart),
+        (format!("{measured}M := Midtpunkt(O, P) ;; m := Linje(O, M) ;; Skjæring(l, m)"), same),
+        (format!("{measured}Q := (x(P), y(P)) ;; m := Linje(O, Q) ;; Skjæring(l, m)"), close),
+    ];
+    let cases: Vec<(&str, &str)> = cases.iter().map(|(rows, say)| (rows.as_str(), *say)).collect();
+    check(&cases);
+    let plane = "p: x + y + z = 1 ;; ";
+    let line = "l := Linje((0, 0, 0), [1, 2, 3]) ;; ";
+    let ball = "k := Kule((0, 0, 0), 1) ;; ";
+    let cases = [
+        (format!("{plane}q: 3x + 3y + 3z = 3.0000000001 ;; Skjæring(p, q)"), apart),
+        (format!("{plane}q: 3x + 3y + 3z = 3 ;; Skjæring(p, q)"), same),
+        (format!("{plane}Skjæring(p, 2x + 2y + 2z = 2)"), same),
+        (format!("{plane}Skjæring(p, 2x + 2y + 2z = 2, 3x + 3y + 3z = 3)"), same),
+        (format!("{plane}m := Linje((1, 0, 0), [1, -1, 0]) ;; Skjæring(p, m)"), same),
+        (format!("{plane}m := Linje((1, 0, 1/10^10), [1, -1, 0]) ;; Skjæring(p, m)"), apart),
+        (format!("{line}m := Linje((1, 2, 3), [2, 4, 6]) ;; Skjæring(l, m)"), same),
+        (format!("{line}m := Linje((1, 2, 3.0000000001), [1, 2, 3]) ;; Skjæring(l, m)"), apart),
+        (format!("{ball}m: x^2 + y^2 + z^2 = 1 ;; Skjæring(k, m)"), same),
+        (format!("{ball}m := Kule((0, 0, 0), 1.0000000001) ;; Skjæring(k, m)"), apart),
+        (format!("{ball}m := Kule((2.0000000001, 0, 0), 1) ;; Skjæring(k, m)"), apart),
+        (format!("{ball}m := Kule((2, 0, 0), 1) ;; Skjæring(k, m)"), "space.twoSpheres"),
+        (format!("{ball}m := Kule((1/2, 0, 0), 1) ;; Skjæring(k, m)"), "space.twoSpheres"),
+        (format!("{ball}m := Kule((5, 0, 0), 1) ;; Skjæring(k, m)"), apart),
+    ];
+    check_in_space(&cases);
+    let mut s = ten_digits();
+    run(&mut s, "l: y = x ;; m: y = x + 0.0000000001 ;; Skjæring(l, m)");
+    let last = |s: &Session| said(&to_value(s.cas_rows().last().unwrap()).unwrap());
+    put_at(&mut s, 2, "m: y = x + 0");
+    assert_eq!(last(&s), same);
+    s.undo();
+    assert_eq!(last(&s), apart);
+}
+
+/// #278: ligger punktet bare nesten på grafen, er tangenten tilnærmet, og en brøk er ikke avrundet.
+#[test]
+fn a_point_beside_a_graph_gives_no_exact_tangent() {
+    check(&[
+        ("f(x) := x^2 ;; Tangent((1, 1.0000000001), f)", "≈ l: y = 2*x - 1"),
+        ("f(x) := x^2 ;; Tangent((1, 1 + 1/10^10), f)", "cas.noTangentFromPoint"),
+        ("f(x) := x^2 ;; Tangent((1.5, 2.25), f)", "l: y = 3*x - 2.25"),
+        ("f(x) := 1/x ;; Tangent((3, 1/3), f)", "l: y = 2/3 - x/9"),
+        ("f(x) := e^x ;; P := (1, f(1)) ;; Tangent(P, f)", "l: y = e*x"),
+    ]);
+}

@@ -10,6 +10,7 @@ use super::reading::{name_taken, statement_of};
 use super::row::Row;
 use super::source::{Known, Walk, collect_sources, graphics_source_over, graphics_source_with};
 use crate::cas::engine::{self};
+use crate::cas::point_answer::point_command;
 use crate::cas::sequences;
 use setika_expr::Expr;
 use setika_expr::commands::{self, Op};
@@ -489,11 +490,37 @@ pub(super) fn builds(c: &Construction, rows: &[Row], row: usize, id: ObjectId) -
     })
 }
 
+/// Venter raden på å tegnes?
+fn waits(row: &Row) -> bool {
+    row.graphics.is_none() && row.hidden_by_engine
+}
+
 /// Som [`sync`] for radene som venter på å tegnes, når den omskrevne raden over dem har fått
 /// objektet sitt.
 pub(crate) fn sync_waiting(c: &mut Construction, rows: &mut [Row], from: usize) {
-    let waits = |r: &Row| r.graphics.is_none() && r.hidden_by_engine;
     sync_where(c, rows, from..=rows.len(), Change::None, waits);
+}
+
+/// Venter raden på løsningene til et kall som ikke hadde noen (`Skjæring(f, y = a)` der de ikke
+/// møtes, `Nullpunkt(f)`)?
+pub(crate) fn waits_for_solutions(row: &Row) -> bool {
+    waits(row)
+        && setika_expr::parse(&row.input).is_ok_and(|full| {
+            let value = full.assigned_value().unwrap_or(&full);
+            super::figure_notes::intersection_call(&full)
+                || matches!(value, Expr::Call { name, .. } if point_command(name).is_some())
+        })
+}
+
+/// Tegn radene som ventet på løsningene sine ([`waits_for_solutions`]) og har fått dem, og det som bygger
+/// på dem.
+pub(crate) fn sync_solutions(c: &mut Construction, rows: &mut [Row]) {
+    let waiting: Vec<usize> =
+        (0..rows.len()).filter(|&at| waits_for_solutions(&rows[at])).collect();
+    sync_where(c, rows, 1..=rows.len(), Change::None, waits_for_solutions);
+    if let Some(at) = waiting.into_iter().find(|&at| rows[at].graphics.is_some()) {
+        sync_waiting(c, rows, at + 2);
+    }
 }
 
 /// Som [`sync`], men bare for radene som viser til svaret på en annen rad (`$n`): de andre binder

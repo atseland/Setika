@@ -35,10 +35,10 @@ use crate::polynomial;
 use crate::symbolic;
 use crate::{Construction, Definition, Dimension, GeoError, GeoValue, ObjectId, ObjectKind};
 
-pub(crate) use command::too_close;
+pub(crate) use command::{coinciding, too_close};
 pub use corners::{corner_fault, space_polygon_area};
 pub(crate) use gate::{check as gate, check_row as gate_row, room};
-pub(crate) use measure::{accepts, apply, involves_space};
+pub(crate) use measure::{accepts, apply, directed, involves_space};
 pub(crate) use nested::{check as check_nested, value as nested_value};
 pub use tools::{SpaceClick, SpaceTool, SpaceToolSession};
 pub use value::{Solid, SpaceValue};

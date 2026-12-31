@@ -1386,15 +1386,15 @@ fn every_command_with_numbers_or_points_follows_the_sliders() {
     let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x^3 + k x");
     make_sliders(&mut s, 1);
-    // Radene lages med a = k = 1. En løsning som kommer til når glideren dras, har ikke noe punkt, og
-    // da står svarlinja (D383).
+    // Radene lages med a = k = 1. En løsning som kommer til når glideren dras, får sitt eget punkt, og
+    // da trengs ikke svarlinja (D383, #278).
     let table: [(&str, [&str; 3]); 12] = [
-        ("Nullpunkt(f)", ["x = -sqrt(3) ∨ x = 0 ∨ x = sqrt(3)", "A = (0, 0)", ""]),
+        ("Nullpunkt(f)", ["A = (-sqrt(3), 0)", "A = (0, 0)", ""]),
         ("Ekstremalpunkt(f)", ["{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}", "{}", "{}"]),
-        ("Toppunkt(f)", ["{(-1, 2)}", "{}", "{}"]),
-        ("Bunnpunkt(f)", ["{(1, -2)}", "{}", "{}"]),
+        ("Toppunkt(f)", ["G = (-1, 2)", "{}", "{}"]),
+        ("Bunnpunkt(f)", ["H = (1, -2)", "{}", "{}"]),
         ("Vendepunkt(f)", ["B = (0, 0)", "B = (0, 0)", "{}"]),
-        ("Terrassepunkt(f)", ["{}", "{(0, 0)}", "{}"]),
+        ("Terrassepunkt(f)", ["{}", "I = (0, 0)", "{}"]),
         ("Grense(f(x); 2)", ["2", "8", "0"]),
         ("Sum(f(n); n, 1, 3)", ["18", "36", "0"]),
         ("Produkt(f(n); n, 1, 2)", ["-4", "8", "0"]),

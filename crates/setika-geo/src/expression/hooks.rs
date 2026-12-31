@@ -35,7 +35,7 @@ fn straight(value: &GeoValue) -> bool {
     !matches!(value, GeoValue::Vector { .. }) && value.as_linear().is_some()
 }
 
-/// Skalarprodukt, vinkel og parallell/vinkelrett mellom to retninger.
+/// Skalarprodukt og vinkel mellom to retninger.
 fn between(hook: Hook, a: Vec2, b: Vec2) -> Option<f64> {
     let (dot, cross) = (a.dot(b), a.x * b.y - a.y * b.x);
     if hook == Hook::Dot {
@@ -45,12 +45,19 @@ fn between(hook: Hook, a: Vec2, b: Vec2) -> Option<f64> {
     if size == 0.0 {
         return None;
     }
-    let yes = |v: bool| f64::from(u8::from(v));
-    Some(match hook {
-        Hook::IsParallel => yes(cross.abs() <= 1e-9 * size),
-        Hook::IsPerpendicular => yes(dot.abs() <= 1e-9 * size),
-        _ => cross.abs().atan2(dot),
-    })
+    (hook == Hook::Angle).then(|| cross.abs().atan2(dot))
+}
+
+/// Er retningene så nær parallelle eller vinkelrette at flyttallene ikke skiller dem? `None` for en
+/// nullvektor.
+pub(super) fn directed(hook: Hook, a: &GeoValue, b: &GeoValue) -> Option<bool> {
+    let (a, b) = (direction(a)?, direction(b)?);
+    let size = a.x.hypot(a.y) * b.x.hypot(b.y);
+    let off = match hook {
+        Hook::IsParallel => a.x * b.y - a.y * b.x,
+        _ => a.dot(b),
+    };
+    (size != 0.0).then(|| off.abs() <= 1e-9 * size)
 }
 
 /// Hvor vinkelen `Vinkel(l, m)` mellom to rette linjer tegnes: i skjæringspunktet, over den
@@ -164,9 +171,7 @@ impl Measurement for Hook {
                 let angle = between(self, direction(a)?, direction(b)?)?;
                 Some(angle.min(std::f64::consts::PI - angle))
             }
-            (Hook::Angle | Hook::Dot | Hook::IsParallel | Hook::IsPerpendicular, [a, b]) => {
-                between(self, direction(a)?, direction(b)?)
-            }
+            (Hook::Angle | Hook::Dot, [a, b]) => between(self, direction(a)?, direction(b)?),
             (Hook::Angle, [a, b, c]) => {
                 measure::angle(a.as_point()?, b.as_point()?, c.as_point()?).map(|a| a.radians)
             }

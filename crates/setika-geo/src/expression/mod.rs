@@ -23,6 +23,7 @@ fn text_command(name: &str) -> Option<TextOp> {
 }
 
 mod check;
+mod directed;
 mod env;
 mod hooks;
 mod parts;
@@ -30,6 +31,8 @@ mod parts;
 pub(crate) use check::{
     Checked, called_names, check, check_numeric, free_names, invalid, rename_references, walk,
 };
+pub use directed::{Direction, Related, direction_of, related};
+pub(crate) use directed::{measured, parallel_by_construction};
 pub(crate) use env::GeoEnv;
 pub use env::LimitReached;
 pub(crate) use hooks::{Hook, is_angle_of_pieces, is_hook, lines_arc};

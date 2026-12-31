@@ -69,6 +69,7 @@ pub(super) fn measured_from(
         let object = |a: &Expr| matches!(a, Expr::Symbol(s) if c.find(s).is_some() && !for_solutions(s, c, definitions));
         // Avstanden fra et punkt til en sirkel skrevet rett inn regnes her (E64 (6)).
         let distance = commands::named(name).any(|r| r.op == Op::Measure(MeasureOp::Distance));
+        let directions = super::run::predicate(name).is_some();
         // En linje, et linjestykke eller en sirkel i planet blant argumentene: et punkt skrevet som
         // tallpar måles mot den.
         let plane = args.iter().any(|a| {
@@ -95,6 +96,7 @@ pub(super) fn measured_from(
                 || (distance && args.iter().any(|a| written_circle(a) || written_sphere(a))))
             && args.iter().all(|a| {
                 object(a)
+                    || (directions && a.vector_items().is_some())
                     || written_shape(a)
                     || written_space_point(a)
                     || ((plane || distance && args.iter().any(written_circle)) && written_pair(a))
