@@ -9,7 +9,7 @@ use super::moved;
 use super::roots::{Branch, branches, difference, interval, own_domain};
 use super::source::{bounds_of, graph, is_implicit, piecewise};
 use crate::alongside::{End, Reach, Shared, overlap, slack};
-use crate::construction::{GeoObject, State};
+use crate::construction::{GeoObject, State, on_line};
 use crate::expression::{GeoEnv, Related};
 use crate::geom::{self, Linear, Point2};
 use crate::search;
@@ -58,8 +58,15 @@ pub(super) fn find_intersections(
                 // Ett punkt, ikke en kurve: `1/(1/x)` har ingen verdi i 0.
                 None => {
                     let env = GeoEnv::strict(state);
-                    let f = |x: f64| g.at(&env, x);
-                    return Answer::of(vertical_intersection(&f, l, from, to));
+                    let x = l.origin.x;
+                    let p = Point2::new(x, g.at(&env, x));
+                    let own = branches(state, a);
+                    let heights: Vec<_> =
+                        own.iter().filter_map(|b| with_names(state, &b.value)).collect();
+                    let height = heights.first().filter(|_| own.len() == 1);
+                    let on_line = p.is_finite() && beside_graph(state, (other, l), height, p);
+                    let found = (x >= from && x <= to && on_line).then_some(p);
+                    return Answer::of(found.into_iter().collect());
                 }
             },
         };
@@ -69,7 +76,6 @@ pub(super) fn find_intersections(
         if own.is_empty() {
             return Answer::of_none();
         }
-        let on_line = |p: &Point2| l.contains_param(l.project_unbounded(*p));
         let targets: Vec<_> = own.iter().map(|branch| difference(branch, &line)).collect();
         // Punktet på linjen: like ved en grense kan `f` være en annen bit.
         let y = |x: f64| {
@@ -79,11 +85,36 @@ pub(super) fn find_intersections(
         };
         let segment = x_reach(crate::construction::reach(state, other, l), 0);
         let bounded = segment.ends.iter().any(Option::is_some);
+        // Møtes de uendelig mange steder (`sin(x) = 0`), eller må det letes, er utsnittet det
+        // linjestykket dekker: der er det endelig mange, også utenfor det som vises. Like langt på
+        // hver side ses også et stykke de har felles, når linjestykket bare når inn på starten av det.
+        let across = match &segment.ends {
+            [Some(p), Some(q)] => {
+                let (low, high) = (p.at[0].min(q.at[0]), p.at[0].max(q.at[0]));
+                let beside = (high - low).max(slack([[low, high].as_slice()]));
+                Some((low - beside, high + beside))
+            }
+            _ => None,
+        };
+        let scratch;
+        let within = match across {
+            Some(_) => {
+                scratch = State { view: across, ..state.draft() };
+                &scratch
+            }
+            None => state,
+        };
         let spans = branch_reaches(state, a);
         let object = state.objects.get(&a);
         let mut found = Answer::together(own.iter().zip(&targets).zip(spans).map(
             |((branch, target), span)| {
-                let search = |from, to| crossings(state, vec![target.clone()], from, to, &f);
+                let height = with_names(state, &branch.value);
+                let on_line = |p: &Point2| beside_graph(state, (other, l), height.as_ref(), *p);
+                let search = |from, to| {
+                    let found = crossings(within, vec![target.clone()], from, to, &f);
+                    Answer { searched: found.searched.filter(|_| across.is_none()), ..found }
+                        .filtered(on_line)
+                };
                 let found = search(from, to);
                 match span {
                     Some(span) if found.everywhere => {
@@ -104,7 +135,7 @@ pub(super) fn find_intersections(
         if !exact {
             found = touches_settled(state, found, targets, interval(from, to), &f);
         }
-        return found.filtered(|p| p.is_finite() && on_line(p));
+        return found.filtered(|p| p.is_finite() && l.contains_param(l.project_unbounded(*p)));
     }
     // Sirkler og kjeglesnitt er geometri, og avgrenser søket selv; motoren eier dem ikke.
     // Under en bevegelse gjøres bare det numeriske søket: det symbolske kan ta hundrevis av
@@ -206,6 +237,18 @@ pub(super) fn find_intersections(
             _ => found,
         }
     }))
+}
+
+/// Ligger `p` på linjen, linjestykket eller strålen når grafen har høyden `height` der ([`on_line`])?
+fn beside_graph(
+    state: &State,
+    (object, line): (&GeoObject, Linear),
+    height: Option<&Expr>,
+    p: Point2,
+) -> bool {
+    on_line(state, object, line, p, |[x, y]| {
+        Some(Expr::binary(BinaryOp::Sub, replace_symbol(height?, "x", x), y.clone()))
+    })
 }
 
 /// `x` en gren eller et linjestykke finnes for. `y` for det som letes etter langs en loddrett linje.
@@ -443,7 +486,12 @@ fn implicit_crossings(
         return exact_crossings(state, a, from, to, &f, put_in).unwrap_or_else(Answer::of_none);
     };
     let Some(unit) = l.dir.unit() else { return Answer::of(Vec::new()) };
-    let on_line = |p: &Point2| p.is_finite() && l.contains_param(l.project_unbounded(*p));
+    let written = with_names(state, &e);
+    let on_line = |p: &Point2| {
+        let along =
+            |[x, y]: &[Expr; 2]| Some(replace_y(&replace_symbol(written.as_ref()?, "x", x), y));
+        p.is_finite() && on_line(state, object, l, *p, along)
+    };
     if unit.x.abs() > geom::EPS {
         let slope = unit.y / unit.x;
         let (value, _) = line_in_x(state, object, slope, l.origin.y - slope * l.origin.x);
@@ -1339,7 +1387,10 @@ fn passes(equation: &Expr, points: impl IntoIterator<Item = Point2>) -> bool {
         let h = 1e-6 * (1.0 + p.norm());
         let gx = (at(p.x + h, p.y) - at(p.x - h, p.y)) / (2.0 * h);
         let gy = (at(p.x, p.y + h) - at(p.x, p.y - h)) / (2.0 * h);
-        (at(p.x, p.y) / gx.hypot(gy)).abs() <= 1e-7 * (1.0 + p.norm())
+        let here = at(p.x, p.y).abs();
+        // To linjer som faller sammen (`(y - 1)² = 0`): gradienten er null på kurven.
+        let beside = at(p.x + h, p.y).abs().max(at(p.x, p.y + h).abs());
+        here / gx.hypot(gy) <= 1e-7 * (1.0 + p.norm()) || here <= 1e-2 * beside
     })
 }
 
@@ -1461,12 +1512,4 @@ fn crossings(
             None => Answer::of_none(),
         }
     }))
-}
-
-/// Skjæringen mellom grafen og en loddrett linje.
-fn vertical_intersection(f: &dyn Fn(f64) -> f64, l: Linear, from: f64, to: f64) -> Vec<Point2> {
-    let on_line = |p: &Point2| p.is_finite() && l.contains_param(l.project_unbounded(*p));
-    let x = l.origin.x;
-    let p = Point2::new(x, f(x));
-    Some(p).filter(|p| x >= from && x <= to && on_line(p)).into_iter().collect()
 }

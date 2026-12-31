@@ -70,11 +70,12 @@ impl Construction {
 }
 
 /// Det to kurver har felles når de ligger på samme linje: linjer og linjestykker med ender, eller en
-/// linje i et kjeglesnitt som er to linjer (`x² - y² = 0`). `None` når de møtes som andre kurver.
+/// linje i et kjeglesnitt som er to linjer (`x² - y² = 0`), eller to slike med en linje felles. `None` når de møtes som andre kurver.
 pub(crate) fn shared(state: &State, a: &GeoObject, b: &GeoObject) -> Option<Shared<ObjectId>> {
     let within = || match (straight(&a.value), straight(&b.value)) {
         (Some(line), None) => within_conic(state, (a, line), b),
         (None, Some(line)) => within_conic(state, (b, line), a),
+        (None, None) => common_line(state, a, b),
         _ => None,
     };
     alongside(state, a, b).or_else(within)
@@ -88,14 +89,7 @@ fn within_conic(
     conic: &GeoObject,
 ) -> Option<Shared<ObjectId>> {
     let GeoValue::Conic(c) = &conic.value else { return None };
-    let size = c.q.iter().fold(0.0, |m: f64, v| m.max(v.abs()));
-    // En likning av andre grad i parameteren er 0 overalt når den er det tre steder.
-    let near = |t: f64| {
-        let p = line.at(t);
-        let far = 1.0 + p.x.abs().max(p.y.abs());
-        crate::conic::value_at(&c.q, p).abs() <= 1e-9 * size * far * far
-    };
-    if ![0.0, 0.5, 1.0].into_iter().all(near) {
+    if !seen_within(line, c) {
         return None;
     }
     let exact = || {
@@ -118,6 +112,71 @@ fn within_conic(
         Some(false) => None,
         None => Some(Shared::Unknown),
     }
+}
+
+/// Ser det i figuren ut som linjen er en del av kjeglesnittet?
+fn seen_within(line: Linear, c: &crate::Conic) -> bool {
+    let size = c.q.iter().fold(0.0, |m: f64, v| m.max(v.abs()));
+    // En likning av andre grad i parameteren er 0 overalt når den er det tre steder.
+    [0.0, 0.5, 1.0].into_iter().all(|t| {
+        let p = line.at(t);
+        let far = 1.0 + p.x.abs().max(p.y.abs());
+        crate::conic::value_at(&c.q, p).abs() <= 1e-9 * size * far * far
+    })
+}
+
+/// Har to kjeglesnitt som er rette linjer, en linje felles (`x² - y² = 0` og `(y - x)(x - 1) = 0`)?
+/// Likningene har da en felles faktor (#282). Er de samme kurve, svarer [`same_curve`].
+fn common_line(state: &State, a: &GeoObject, b: &GeoObject) -> Option<Shared<ObjectId>> {
+    let (GeoValue::Conic(p), GeoValue::Conic(q)) = (&a.value, &b.value) else { return None };
+    let (ConicShape::Lines(lines), ConicShape::Lines(_)) = (&p.shape, &q.shape) else {
+        return None;
+    };
+    if !lines.iter().any(|line| seen_within(line.linear(), q)) {
+        return None;
+    }
+    let written = |o: &GeoObject| coefficients(&exact_equation(state, o.id)?);
+    let exact = || common_factor(&written(a)?, &written(b)?);
+    match exact() {
+        Some(true) => Some(Shared::Stretch),
+        Some(false) => None,
+        None => Some(Shared::Unknown),
+    }
+}
+
+/// Har de to likningene av andre grad en felles faktor? Det har de når resultanten i `y` er null for
+/// alle `x`. `x` skyves først til `x + s·y`, så begge har et ledd med `y²`.
+fn common_factor(f: &[Expr; 6], g: &[Expr; 6]) -> Option<bool> {
+    let sum = |terms: &[Expr]| terms.iter().skip(1).fold(terms[0].clone(), |s, t| bin(Add, &s, t));
+    let times = |k: &Expr, n: i64| bin(Mul, k, &Expr::int(n));
+    // Leddene med y², y og 1, for `x = at`.
+    let in_y = |[a, b, c, d, e, f]: &[Expr; 6], s: i64, at: i64| {
+        [
+            sum(&[times(a, s * s), times(b, s), c.clone()]),
+            sum(&[times(a, 2 * s * at), times(b, at), times(d, s), e.clone()]),
+            sum(&[times(a, at * at), times(d, at), f.clone()]),
+        ]
+    };
+    // Et andregradsuttrykk i `s` som ikke er null, er det høyst to steder.
+    let mut turned = None;
+    for s in 0..5 {
+        if !is_zero(&in_y(f, s, 0)[0])? && !is_zero(&in_y(g, s, 0)[0])? {
+            turned = Some(s);
+            break;
+        }
+    }
+    let s = turned?;
+    let cross = |p: &Expr, q: &Expr, r: &Expr, t: &Expr| bin(Sub, &bin(Mul, p, q), &bin(Mul, r, t));
+    // Resultanten har grad fire i `x`, så fem nullpunkter er alle.
+    for at in -2..=2 {
+        let ([p2, p1, p0], [q2, q1, q0]) = (in_y(f, s, at), in_y(g, s, at));
+        let ends = cross(&p2, &q0, &p0, &q2);
+        let resultant = cross(&ends, &ends, &cross(&p2, &q1, &p1, &q2), &cross(&p1, &q0, &p0, &q1));
+        if !is_zero(&resultant)? {
+            return Some(false);
+        }
+    }
+    Some(true)
 }
 
 /// Har de to objektene i planet felles punkter overalt?

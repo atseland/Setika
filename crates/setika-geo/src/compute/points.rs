@@ -97,7 +97,7 @@ pub(crate) fn intersection(
         },
         None => float?,
     };
-    Some(GeoValue::Point(point))
+    crate::construction::meets_curve(state, [a, b], point).then_some(GeoValue::Point(point))
 }
 
 pub(super) fn midpoint_kind(state: &State, a: ObjectId, b: ObjectId) -> Result<K, GeoError> {
