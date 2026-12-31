@@ -294,7 +294,7 @@ fn a_definition_with_a_letter_without_a_value_names_the_letter() {
     }
 }
 
-/// #257: verktøyet, raden og Definisjon sier det samme når grafene ikke møtes.
+/// #257: verktøyet, raden og Definisjon sier det samme når det ikke er noen punkter å gi.
 #[test]
 fn curves_that_do_not_meet_give_the_same_message_everywhere() {
     let pointed = |y: f64| ToolClick {
@@ -309,6 +309,8 @@ fn curves_that_do_not_meet_give_the_same_message_everywhere() {
     for (first, second, [y1, y2], code) in [
         ("f(x) := x^2 + 1", "g(x) := -x^2", [1.0, 0.0], "row.noCrossing"),
         ("f(x) := e^x + sin(x) + 3", "g(x) := -e^x", [4.0, -1.0], "row.noPoints"),
+        // Linja møter kurven, men appen søker ikke der.
+        ("f(x) := 2x + 3", "g: x^3 + y^3 = 1", [3.0, 1.0], "geo.arguments"),
     ] {
         let mut s = ten_digits();
         put(&mut s, first);
