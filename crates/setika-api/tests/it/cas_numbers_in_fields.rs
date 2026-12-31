@@ -309,8 +309,8 @@ fn curves_that_do_not_meet_give_the_same_message_everywhere() {
     for (first, second, [y1, y2], code) in [
         ("f(x) := x^2 + 1", "g(x) := -x^2", [1.0, 0.0], "row.noCrossing"),
         ("f(x) := e^x + sin(x) + 3", "g(x) := -e^x", [4.0, -1.0], "row.noPoints"),
-        // Linja møter kurven, men appen søker ikke der.
-        ("f(x) := 2x + 3", "g: x^3 + y^3 = 1", [3.0, 1.0], "geo.arguments"),
+        // Kurvene møtes, men appen søker ikke der.
+        ("f: x^5 + y^3 = 8", "g: x^3 + y^3 = 1", [2.0, 1.0], "geo.implicitCrossing"),
     ] {
         let mut s = ten_digits();
         put(&mut s, first);

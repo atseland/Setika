@@ -64,12 +64,13 @@ delene, og en likning uten noe å ta bort går den vanlige veien.
 | `Akse(k)` | `Axes`, `Axis` | symmetriaksene |
 | `Eksentrisitet(k)` | `Eccentricity` | eksentrisiteten |
 | `Sentrum(k)` | `Center` | sentrum |
-| `Tangent(P, k)` | samme | tangentene fra `P`, eller tangenten i `P` når den ligger på kurven |
+| `Tangent(P, k)` | samme | tangentene fra `P`, nummerert med klokka om kurven, eller tangenten i `P` når den ligger på kurven |
 | `Polarlinje(P, k)` | `Polar` | polarlinjen |
 | `Skjæring(g, k)`, `Skjæring(k, m)` | `Intersect` | opptil to punkter med en linje, fire mellom to kjeglesnitt |
 | `PunktPå(k, t)` | `PointOn` | punkt på kurven, kan dras langs den |
 
-En kommando uten nummer lager de løsningene som finnes; `Brennpunkt(k, 2)` velger én. Linje mot
+En kommando uten nummer lager de løsningene som finnes; `Brennpunkt(k, 2)` velger én, og et nummer kurven ikke har, gir en melding, ikke en tom rad
+(`Construction::missing_answer`). Linje mot
 kjeglesnitt nummereres langs linjen. To kjeglesnitt nummereres etter `x`, så `y`; bytter antallet
 mens noe dras, kan et nummerert punkt hoppe til et annet.
 
@@ -102,7 +103,8 @@ og mellom to kuler 0 når flatene møtes, ellers avstanden mellom flatene (også
 inni den andre).
 
 `Skjæring` mellom en kule og et tangentplan er punktet de har felles. Objektet er en sirkel (`Circle3`) som viser et
-punkt så lenge planet tangerer (`GeoObject::shown_kind`); flyttes planet, er det en sirkel igjen.
+punkt så lenge planet tangerer (`GeoObject::shown_kind`); flyttes planet, er det en sirkel igjen. Sirkelen to kuler har felles,
+lages ikke; raden sier det (`space.twoSpheres`), eller at kulene er like eller ikke møtes.
 
 ### Eksakte svar i rommet
 

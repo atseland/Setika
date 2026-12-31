@@ -84,7 +84,7 @@ pub use budget::{
 pub use command::command_names;
 pub use command::{
     Mode, Where, command_op, counted_names, eval_command, eval_command_written, eval_graph,
-    integral_between, is_command, takes_function, tangent_curve_is_second,
+    integral_between, is_command, is_matrix_command, takes_function, tangent_curve_is_second,
 };
 pub use condition::{
     ALL, ALL_COMPLEX, Assumptions, Sign, SplitAnswer, WHEN, all_unknowns, condition_text,

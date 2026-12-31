@@ -101,10 +101,16 @@ impl Tool {
             (T::AngleBisector, 1) => Some(Object(K::is_straight)),
             (T::AngleBisector, 2) if first == Some(K::Point) => Some(Point),
             (T::Circle3Points, 0..=2) => Some(Point),
-            // Tre punkter med hjørnet i midten, eller to linjer (E34 (2)), som `Vinkel(l, m)`.
+            // Tre punkter med hjørnet i midten, eller to linjer (E34 (2)), som `Vinkel(l, m)`. Mellom to
+            // linjestykker er det ikke gitt hvilken av vinklene som menes (T4-C-2).
             (T::Angle, 0) => Some(ObjectOrPoint(K::has_direction)),
             (T::Angle, 1 | 2) if first == Some(K::Point) => Some(Point),
-            (T::Angle, 1) => Some(Object(K::has_direction)),
+            // Det andre klikket tar bare det `Vinkel` kan regne med sammen med det første (#251).
+            (T::Angle, 1) if first == Some(K::Line) => Some(Object(K::has_direction)),
+            (T::Angle, 1) if first == Some(K::Vector) => {
+                Some(Object(|k| is_vector(k) || k == K::Line))
+            }
+            (T::Angle, 1) => Some(Object(|k| k == K::Line)),
             (T::Tangents | T::GraphTangent, 0) => Some(ObjectOrPoint(is_tangent_target)),
             (T::Tangents | T::GraphTangent, 1) if first == Some(K::Point) => {
                 Some(Object(is_tangent_target))

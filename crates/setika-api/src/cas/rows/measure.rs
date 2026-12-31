@@ -11,7 +11,7 @@ use crate::cas::engine::{Definition, Definitions};
 use crate::format;
 use crate::result;
 use crate::{ResultLine, ResultSign, ValueDto};
-use setika_expr::commands::{self, MeasureOp, Op, SpaceOp};
+use setika_expr::commands::{self, CasOp, MeasureOp, Op, SpaceOp};
 use setika_expr::{Expr, is_builtin_function};
 use setika_geo::{Construction, Definition as Built, ObjectId, ObjectKind};
 use setika_geo::{angles, symbolic};
@@ -41,8 +41,15 @@ pub(super) fn measured_from(
     used: &RefCell<Measures>,
 ) -> Expr {
     let items = setika_geo::item_variables(expr);
+    let params = match expr {
+        Expr::Assign { params: Some(params), .. } => params.as_slice(),
+        _ => &[],
+    };
     rewrite(expr, &|e| {
         let Expr::Call { name, args } = e else { return None };
+        if let Some(formula) = round_in_params(name, args, params, c) {
+            return Some(formula);
+        }
         if args.iter().any(|a| matches!(a, Expr::Symbol(s) if items.contains(s))) {
             return None;
         }
@@ -790,6 +797,9 @@ fn exact_line_within(
     if let Some(exact) = plane_exact_value(c, object, cas) {
         return Some(exact).filter(|e| matches!(e, Expr::Equation { .. }));
     }
+    if matches!(object.definition, Built::Tangent { .. }) {
+        return exact_tangent(c, object, cas);
+    }
     let of = |o: &setika_geo::GeoObject| {
         plane_form(c, o).or_else(|| exact_line_within(c, o, cas, depth - 1))
     };
@@ -810,6 +820,32 @@ fn exact_line_within(
             (setika_cas::plane_line(a, b).ok()??, setika_cas::has_decimal(&form))
         };
     Some(if decimal { from_decimals(&equation) } else { equation })
+}
+
+/// Den eksakte likningen til en tangent fra et punkt til en sirkel eller et kjeglesnitt, som
+/// motoren regner fra likningen til kurven. Nummeret er det samme i figuren og i motoren, og
+/// likningen gjelder bare når den er linjen i figuren ([`crate::cas::names::exact_line`]).
+pub(crate) fn exact_tangent(
+    c: &Construction,
+    object: &setika_geo::GeoObject,
+    cas: &engine::SymbolicCas,
+) -> Option<Expr> {
+    let &Built::Tangent { point, circle, index } = &object.definition else { return None };
+    let curve = c.get(circle)?;
+    let equation = match super::circle::of_object(c, curve) {
+        Some(circle) => circle.with_values(c)?.equation()?,
+        None => plane_form(c, curve).filter(|e| matches!(e, Expr::Equation { .. }))?,
+    };
+    let point = exact_form(c, point)?;
+    let number = Expr::int(i64::try_from(index).ok()? + 1);
+    let written = [&equation, &point].into_iter().any(setika_cas::has_decimal);
+    let asked =
+        Expr::call(commands::norwegian(Op::Cas(CasOp::Tangent)), vec![point, equation, number]);
+    let answer = cas.evaluate(CasMode::Exact, &asked, &Definitions::new());
+    let exact = !setika_cas::was_approximated();
+    let line = answer.ok().filter(|_| exact)?;
+    crate::cas::names::exact_line(std::slice::from_ref(&line), object)?;
+    Some(if written { from_decimals(&line) } else { line })
 }
 
 /// En linje skrevet rett inn i et kall: `Linje(A, B)` gjennom to punkter i planet, eller en
@@ -863,7 +899,7 @@ pub(super) fn only_written_numbers(e: &Expr) -> bool {
 /// gjennom to punkter: et punkt som er regnet ut, kan ha dem (`Nullpunkt(f)` gir `(-sqrt(2), 0)`).
 /// Ikke for figurformlene i `figure_exact`, der røtter i hjørnene gir uttrykk motoren ikke
 /// forenkler.
-fn written_numbers_or_roots(e: &Expr) -> bool {
+pub(super) fn written_numbers_or_roots(e: &Expr) -> bool {
     only_numbers(e, true, true)
 }
 
@@ -1503,6 +1539,63 @@ fn polygon_measure(name: &str, polygon: &Expr) -> Option<Expr> {
         .zip(corners.iter().cycle().skip(1))
         .map(|(p, q)| Expr::call(distance, vec![p.clone(), q.clone()]));
     sides.reduce(|sum, side| Expr::binary(setika_expr::BinaryOp::Add, sum, side))
+}
+
+/// `S(r) := Areal(Sirkel((0, 0), r))` og `V(r) := Volum(Kule((0, 0, 0), r))`: figuren kan ikke måle
+/// en radius uten verdi, men radien er funksjonens egen variabel, så målet er formelen, for
+/// `r > 0` (#248). `None` når radien ikke bruker en av `params`.
+fn round_in_params(name: &str, args: &[Expr], params: &[String], c: &Construction) -> Option<Expr> {
+    use setika_expr::BinaryOp::{Div, Mul, Pow};
+    let [figure @ Expr::Call { name: shape, args: parts }] = args else { return None };
+    let is = |op: MeasureOp| commands::named(name).any(|row| row.op == Op::Measure(op));
+    let sphere = commands::named(shape).any(|r| r.op == Op::Space(SpaceOp::Sphere));
+    let r = match parts.as_slice() {
+        [Expr::Tuple(center), r] if sphere && center.len() == 3 => r.clone(),
+        _ => circle_parts(c, figure, commands::norwegian(Op::Measure(MeasureOp::Distance)))?.1,
+    };
+    if !figure.free_symbols().iter().any(|n| params.contains(n)) {
+        return None;
+    }
+    let r = setika_cas::lower_vectors(&r).unwrap_or(r);
+    // `sqrt(u)` er positiv akkurat når `u` er det, og kvadratet er `u`.
+    let under_root = match &r {
+        Expr::Call { name, args } if name == "sqrt" && args.len() == 1 => Some(args[0].clone()),
+        _ => None,
+    };
+    let sign = under_root.clone().unwrap_or_else(|| r.clone());
+    let pi = || Expr::Constant(setika_expr::Constant::Pi);
+    let times = |k: Option<Expr>, n: i64| {
+        let power = match (n, &under_root) {
+            (1, _) => r.clone(),
+            (2, Some(u)) => u.clone(),
+            _ => Expr::binary(Pow, r.clone(), Expr::int(n)),
+        };
+        let k = k.map_or_else(pi, |k| Expr::binary(Mul, k, pi()));
+        Expr::binary(Mul, k, power)
+    };
+    let formula = match sphere {
+        true if is(MeasureOp::Volume) => {
+            times(Some(Expr::binary(Div, Expr::int(4), Expr::int(3))), 3)
+        }
+        true if is(MeasureOp::Area) || is(MeasureOp::SurfaceArea) => times(Some(Expr::int(4)), 2),
+        false if is(MeasureOp::Area) => times(None, 2),
+        false if is(MeasureOp::Perimeter) => times(Some(Expr::int(2)), 1),
+        _ => return None,
+    };
+    let against_zero =
+        |op| Expr::Relation { op, lhs: Box::new(sign.clone()), rhs: Box::new(Expr::int(0)) };
+    // `x^2 + 1` er alltid positiv: da er det ikke noe vilkår, og heller ikke når radien er et tall.
+    let letters: Vec<String> = sign.free_symbols().into_iter().collect();
+    if letters.is_empty() {
+        let radius = setika_expr::eval_f64(&sign, &setika_expr::EmptyEnv).ok()?;
+        return (radius > 0.0).then_some(formula);
+    }
+    setika_cas::clear_approximation();
+    let always = setika_cas::solve(&against_zero(setika_expr::RelOp::Le), &letters)
+        .is_ok_and(|found| found.is_empty())
+        && !setika_cas::was_approximated();
+    let conditions = if always { Vec::new() } else { vec![against_zero(setika_expr::RelOp::Gt)] };
+    Some(setika_cas::with_conditions(formula, conditions))
 }
 
 /// Areal, omkrets og radius av en sirkel, og størrelsene til en figur i rommet

@@ -31,6 +31,32 @@ fn style3(style: &Style, opacity: f32) -> Style3 {
     }
 }
 
+/// Kurven med parameterområdet som tegnes, når eleven ikke har gitt begge endene: langt nok til at
+/// den forlater boksen (#251). `None` for alt annet.
+fn reaching(
+    expr: &Expr,
+    kind: &Kind3,
+    env: &GeoEnv<'_>,
+    view: &ViewBox,
+) -> Option<(Kind3, (f64, f64))> {
+    let (components, param, given) = super::curve3(expr, kind, env)?;
+    if given.free == [false; 2] {
+        return None;
+    }
+    let bounds = graph::reach::Bounds {
+        lo: [view.min.x, view.min.y, view.min.z],
+        hi: [view.max.x, view.max.y, view.max.z],
+    };
+    let range =
+        graph::reach::visible(&|t| super::curve_at(components, param, env, t), bounds, given);
+    let kind = Kind3::ParametricCurve {
+        components: components.clone(),
+        param: param.to_owned(),
+        range: None,
+    };
+    Some((kind, range))
+}
+
 struct Painter<'a> {
     view: &'a ViewBox,
     quality: &'a Quality,
@@ -220,13 +246,21 @@ impl Painter<'_> {
         let Some(expr) = object.effective_expr() else { return };
         let env = GeoEnv::new(&c.state);
         let Some(kind) = super::kind3(&c.state, expr, &env) else { return };
+        let mut quality = *self.quality;
+        let kind = match reaching(expr, &kind, &env, self.view) {
+            Some((curve, range)) => {
+                quality.curve_range = range;
+                curve
+            }
+            None => kind,
+        };
         let style = style3(&object.style, SURFACE_OPACITY);
         let id = Some(object.id.0);
         let parts = matches!(kind, Kind3::ImplicitSurface(_))
             .then(|| graph::parts(&c.state, &graph::difference_of(expr)?, graph::SPACE))
             .flatten();
         let Some(parts) = parts else {
-            if let Ok(items) = tessellate(&kind, &env, self.view, self.quality, &style, id) {
+            if let Ok(items) = tessellate(&kind, &env, self.view, &quality, &style, id) {
                 self.items.extend(items);
             }
             return;

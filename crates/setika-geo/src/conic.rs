@@ -16,7 +16,8 @@ use crate::value::Line;
 
 pub use define::ConicDef;
 pub(crate) use define::{
-    analyze, assemble, evaluate, index_limit, parts, solution_count, tangent_count,
+    analyze, assemble, evaluate, index_limit, missing_solution, parts, solution_count,
+    tangent_count,
 };
 pub(crate) use expr::{coefficients, is_conic_equation};
 pub use solve::polar;

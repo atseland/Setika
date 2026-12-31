@@ -2,8 +2,8 @@
 
 use super::answer::{Answer, shared};
 use super::features::{intersection_answer, intersections, straight};
-use super::source::{Graph, body, graph, is_graph, piecewise};
-use crate::construction::State;
+use super::source::{Graph, body, graph, is_graph, is_implicit, piecewise};
+use crate::construction::{GeoObject, State};
 use crate::expression::GeoEnv;
 use crate::geom::Point2;
 use crate::search;
@@ -37,8 +37,13 @@ pub(crate) fn definitions(
     (0..found).filter_map(|index| definition(state, kind, ids, index, (from, to))).collect()
 }
 
-fn graph_first(state: &State, a: ObjectId, b: ObjectId) -> (ObjectId, ObjectId) {
-    if state.objects.get(&a).is_some_and(|o| is_graph(o)) { (a, b) } else { (b, a) }
+/// Kurven det søkes langs, først: grafen, eller det rette objektet når den andre er en implisitt
+/// kurve.
+pub(crate) fn graph_first(state: &State, a: ObjectId, b: ObjectId) -> (ObjectId, ObjectId) {
+    let is = |id: ObjectId, test: fn(&GeoObject) -> bool| {
+        state.objects.get(&id).is_some_and(|o| test(o))
+    };
+    if is(a, is_graph) || is(b, is_implicit) { (a, b) } else { (b, a) }
 }
 
 /// Har motoren vist at differansen mellom grafene `a` og `b` er null overalt eller på en strekning? Det kan gjelde bare

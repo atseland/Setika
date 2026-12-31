@@ -14,6 +14,7 @@ use super::figure_notes::{
 use super::figure_trial::{fixed_argument, makes_object, refused_arguments};
 use super::locals::{defines, fails_as_written, holding, unknown_command};
 use super::measure::{bare_r_squared, regression_row_named};
+use super::missing_names::Names;
 use super::parameter_line::with_equations;
 use super::parse::{Read, input_latex};
 use super::present::Work;
@@ -138,7 +139,11 @@ impl Walk<'_> {
             .or_else(|| {
                 let own = work.passed.as_ref().map(|(name, ..)| name.as_str());
                 unknown_command(&expr, &self.locals, own)
-                    .or_else(|| unknown_function(&expr, saved.mode, c, &self.locals))
+                    .or_else(|| {
+                        let known = |n: &str| known_name(n, c, &self.locals);
+                        unknown_function(&expr, saved.mode, c, &self.locals, &known)
+                    })
+                    .or_else(|| self.names(definitions, |n| n.tangent_curve(&expr)))
             })
             .or_else(|| fixed_argument(&expr, rows, row, c));
         // Raden hører til det andre rommet: den regnes ikke ut, men står med tilbudet om å
@@ -401,7 +406,10 @@ impl Walk<'_> {
             };
             trace.equation.clone()
         });
-        (asked, without)
+        // Med en ukjent bokstav i punktet eller kurven tegnes ingen tangent: raden viser alle.
+        let drawn =
+            c.dimension() == Dimension::Plane && self.names(definitions, |n| n.all_known(&asked));
+        (if drawn { one_tangent(asked) } else { asked }, without)
     }
 
     /// Glidernavnene uttrykket bærer, og navnene som ikke kan holdes atskilt ([`carried::of_row`]).
@@ -519,6 +527,12 @@ impl Walk<'_> {
 
     /// Tallet som mangler i figuren raden skal lage (`Areal(Sirkel(M, r))` uten `r`): motorens feil
     /// sier det ikke.
+    /// Det `read` finner i navnene slik raden ser dem ([`Names`]).
+    pub(super) fn names<T>(&self, definitions: &Definitions, read: impl Fn(&Names) -> T) -> T {
+        let known = |n: &str| known_name(n, self.c, &self.locals);
+        read(&Names { known: &known, definitions, c: self.c })
+    }
+
     fn with_missing_number(
         &self,
         full: Option<&Expr>,
@@ -527,8 +541,10 @@ impl Walk<'_> {
         work: &mut Work,
     ) -> Outcome {
         let c = self.c;
-        let unclear =
-            outcome.error.as_ref().is_some_and(|e| FIGURE_ERRORS.contains(&e.code.as_str()));
+        let unclear = outcome
+            .error
+            .as_ref()
+            .is_some_and(|e| FIGURE_ERRORS.contains(&e.code.as_str()) || e.code == "geo.arguments");
         if let Some(full) = full.filter(|_| unclear || work.is_figure) {
             let missing = |e: &Expr| unknown_number(e, &|n| known_name(n, c, &self.locals), c);
             // `Areal(c)` der `c := Sirkel(M, r)` venter på `r`.
@@ -536,6 +552,7 @@ impl Walk<'_> {
                 |n: &String| definitions.get(n).and_then(|d| missing(&d.pieces.first()?.value));
             work.missing_number = missing(full)
                 .or_else(|| full.free_symbols().iter().find_map(waits))
+                .or_else(|| self.names(definitions, |n| n.missing(full)))
                 .or_else(|| measure_usage(full, c).filter(|_| work.is_figure));
         }
         match work.missing_number.clone().filter(|_| unclear) {
@@ -714,6 +731,31 @@ fn is_vector_name(name: &str, definitions: &Definitions, c: &Construction) -> bo
             .find(name)
             .and_then(|id| c.get(id))
             .is_some_and(|o| matches!(o.kind, ObjectKind::Vector | ObjectKind::Vector3)),
+    }
+}
+
+/// `t := Tangent(P, c)` er den første tangenten. Et navn er én linje, som i figuren, der de andre
+/// får hvert sitt navn; ellers ville `t` vært begge i motoren og én av dem i `Stigning(t)` (#251).
+/// Går det bare én tangent, er den nummer 1. En funksjon (`t(x) := Tangent(P, f)`) tegnes ikke når
+/// tangentene er flere, så raden viser alle.
+fn one_tangent(asked: Expr) -> Expr {
+    let first = |value: &Expr| match value {
+        Expr::Call { name, args } if args.len() == 2 && engine::calls(value, CasOp::Tangent) => {
+            let args = args.iter().cloned().chain([Expr::int(1)]).collect();
+            Some(Expr::Call { name: name.clone(), args })
+        }
+        _ => None,
+    };
+    match asked {
+        Expr::Assign { params: None, mut pieces, name } => {
+            if let [piece] = pieces.as_mut_slice()
+                && let Some(value) = first(&piece.value)
+            {
+                piece.value = value;
+            }
+            Expr::Assign { params: None, pieces, name }
+        }
+        other => other,
     }
 }
 

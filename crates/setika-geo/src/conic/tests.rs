@@ -283,12 +283,12 @@ fn conics_meet_in_up_to_four_points() {
 fn tangents_and_polars() {
     let c = Conic::circle(p(0.0, 0.0), 1.0).unwrap();
     for index in 0..2 {
-        let t = tangent(&c, p(2.0, 0.0), index).unwrap();
+        let (_, t) = tangent(&c, p(2.0, 0.0), index).unwrap();
         close(t.linear().distance(p(0.0, 0.0)), 1.0);
         close(t.linear().distance(p(2.0, 0.0)), 0.0);
     }
     let at = p(3.0 * FRAC_PI_4.cos(), 2.0 * FRAC_PI_4.sin());
-    let t = tangent(&ellipse(), at, 0).unwrap();
+    let (_, t) = tangent(&ellipse(), at, 0).unwrap();
     assert!(tangent(&ellipse(), at, 1).is_none());
     let [a, b] = linear_conic(t.linear(), &ellipse());
     near(a.unwrap(), at);

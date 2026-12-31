@@ -52,11 +52,12 @@ pub(super) fn unknown_function(
     mode: CasMode,
     c: &Construction,
     locals: &Locals,
+    known: &dyn Fn(&str) -> bool,
 ) -> Option<Message> {
     let unknown = |arg: &String| {
         let variable =
             (UNKNOWNS.contains(&arg.as_str()) || arg == "t") || arg.starts_with(PLACEHOLDER);
-        (!variable && !known_name(arg, c, locals) && !locals.context().is_variable(arg))
+        (!variable && !known(arg) && !locals.context().is_variable(arg))
             .then(|| msg!("unknownName", name = arg.clone()))
     };
     // Knappene for derivasjon og integrasjon på raden `a` er `Deriver(a)` og `Integral(a)`.
@@ -88,10 +89,8 @@ pub(super) fn unknown_function(
         // På en fast tallplass er `x` og `t` ingen variabel (#48): bare et definert navn eller en
         // glider er lov.
         let not_a_number = |n: &String| {
-            (!n.starts_with(PLACEHOLDER)
-                && !known_name(n, c, locals)
-                && !locals.context().is_variable(n))
-            .then(|| msg!("unknownName", name = n.clone()))
+            (!n.starts_with(PLACEHOLDER) && !known(n) && !locals.context().is_variable(n))
+                .then(|| msg!("unknownName", name = n.clone()))
         };
         return unknown_object(name, args, c)
             .iter()
@@ -166,7 +165,7 @@ fn nested_unknown(
 
 /// Navnene et kall gir verdi selv: `k` i `Følge(Avstand(A, Linje(B, k)), k, 1, 3)`, `r` i
 /// `Løs(…; r)` og `B` i `Bytt(…; B = (1, 2))`. I en figur og et mål er et nakent navn et objekt.
-fn own_variables(expr: &Expr) -> Vec<String> {
+pub(super) fn own_variables(expr: &Expr) -> Vec<String> {
     use commands::Owner;
     let Expr::Call { name, args } = expr else { return Vec::new() };
     let objects = commands::named(name).any(|r| {
@@ -364,10 +363,12 @@ pub(super) fn unknown_number(
         other => (other, &[][..]),
     };
     fn first(e: &Expr, known: &dyn Fn(&str) -> bool, c: &Construction) -> Option<String> {
-        slider_places(e, known, c)
-            .into_iter()
-            .next()
-            .or_else(|| e.children().into_iter().find_map(|e| first(e, known, c)))
+        slider_places(e, known, c).into_iter().next().or_else(|| {
+            // `Følge(Avstand((k, 0), A), k, 1, 3)`: kommandoen rundt gir `k` verdiene.
+            let own = own_variables(e);
+            let known = |n: &str| own.iter().any(|v| v == n) || known(n);
+            e.children().into_iter().find_map(|e| first(e, &known, c))
+        })
     }
     // `t` er parameteren i en kurve (`Tangent(r, 1)` der `r(t) := [t^2, 2t]`).
     let known = |n: &str| n == "t" || known(n) || params.iter().any(|p| p == n);

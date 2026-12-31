@@ -75,7 +75,7 @@ fn a_named_expression_is_solved_for_its_unknown() {
 #[test]
 fn a_tangent_exists_only_where_the_value_holds() {
     let area = "f = Integral(1/t^2; t, 1, x)";
-    assert_eq!(run_rows(&["Tangent(1/2, Sum(x^k; k, 0, ∞))"]), "y = 4*x");
+    assert_eq!(run_rows(&["Tangent(1/2, Sum(x^k; k, 0, ∞))"]), "l: y = 4*x");
     for rows in [
         &["Tangent(2, Sum(x^k; k, 0, ∞))"][..],
         &[area, "Tangent(-2, f)"],

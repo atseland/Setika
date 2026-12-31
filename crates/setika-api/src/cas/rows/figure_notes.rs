@@ -3,6 +3,7 @@
 
 use super::above::Above;
 use super::locals::Locals;
+use super::reading::UNKNOWNS;
 use super::row::Row;
 use super::row_sliders::{make_sliders, undefined_in};
 use super::source::graphics_source;
@@ -71,6 +72,28 @@ pub(super) fn wanted_sliders(
     Some(if draws { names } else { Vec::new() })
 }
 
+/// Er raden et kall til en konstruksjonskommando?
+pub(super) fn builds(full: &Expr) -> bool {
+    matches!(full.assigned_value().unwrap_or(full), Expr::Call { name, .. }
+        if commands::named(name).any(|r| matches!(r.op, Op::Construction { .. })))
+}
+
+/// Kallet uten vilkåret, når svaret er kallet i raden med et vilkår (`SkjæringYAkse(1/(1 - x))` når
+/// `|x| < 1`).
+pub(super) fn conditional_echo(result: &Expr, full: &Expr) -> Option<Expr> {
+    let (value, conditions) =
+        setika_cas::split_conditions(result.assigned_value().unwrap_or(result));
+    let about_curve = |c: &Expr| c.free_symbols().iter().all(|n| UNKNOWNS.contains(&n.as_str()));
+    let echo = !conditions.is_empty()
+        && conditions.iter().all(about_curve)
+        && matches!((&value, full.assigned_value().unwrap_or(full)),
+            (Expr::Call { name: a, .. }, Expr::Call { name: b, .. }) if a == b && builds(full));
+    echo.then(|| match result {
+        Expr::Assign { name, params: None, .. } => Expr::assign(name.clone(), None, value),
+        _ => value,
+    })
+}
+
 /// Lot motoren raden stå uregnet: det samme uttrykket, eller samme kommando med navnene satt inn
 /// (`Skjæring(f, g)` blir `Skjæring(x^2, x^2)`, L3-C-8)?
 pub(super) fn left_as_written(result: Option<&Expr>, full: &Expr) -> bool {
@@ -132,6 +155,8 @@ pub(super) fn figure_refusal(
             if m.is("ode.solveForm")
                 || m.is("ode.fieldForm")
                 || m.is("space.commandMismatch")
+                || m.is("geo.invalidIndex")
+                || m.is("geo.argumentPositiveInteger")
                 || m.is("geo.textPosition") =>
         {
             Some(msg!("geo.invalidDefinition", reason = m))
@@ -375,8 +400,7 @@ pub(super) fn unknown_in_echo(
     if outcome.error.is_some() || !builds || !left_as_written(Some(result), full) {
         return None;
     }
-    let unknown =
-        |n: &String| !super::reading::UNKNOWNS.contains(&n.as_str()) && n != "t" && !known(n);
+    let unknown = |n: &String| !UNKNOWNS.contains(&n.as_str()) && n != "t" && !known(n);
     result.free_symbols().into_iter().find(unknown)
 }
 

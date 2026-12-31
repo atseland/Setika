@@ -117,7 +117,7 @@ impl Construction {
             .and(domain)
             .and_then(|d| setika_expr::domain::bounds(d, param).ok())
             .map_or([false; 2], |b| [b.lower, b.upper].map(|end| end.is_some_and(|e| !e.closed)));
-        let (from, to) = setika_space::Quality::default().curve_range;
+        let (from, to) = crate::graph::reach::standard();
         let [from, to] = written.unwrap_or([from, to]);
         // Finere steg når intervallet er så smalt at en åpen ende ellers tar det opp.
         let step = if to > from { STEP.min((to - from) / 100.0) } else { STEP };

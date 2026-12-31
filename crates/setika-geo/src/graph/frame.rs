@@ -5,8 +5,9 @@
 use super::features::{features, intersection_answer, y_intercept};
 use super::source::{Graph, body, bounds_of, graph, is_graph, piecewise, value_of, within_domain};
 use super::terms::{all_terms, is_sequence};
+use super::{curves, reach};
 use crate::construction::State;
-use crate::expression::GeoEnv;
+use crate::expression::{self, GeoEnv};
 use crate::geom::Point2;
 use crate::polynomial::{GRAPH, degree};
 use crate::search::WHOLE_LINE;
@@ -108,6 +109,9 @@ impl Construction {
                 frame.key.push(line.origin);
             }
         }
+        for object in ids.iter().filter_map(|id| state.objects.get(id)) {
+            frame.key.extend(curve_points(state, object, &env));
+        }
         // Skjæringer mellom funksjoner, og mellom en funksjon og en rett linje (også loddrett).
         let paired: Vec<ObjectId> = ids
             .iter()
@@ -131,6 +135,23 @@ impl Construction {
         }
         frame
     }
+}
+
+/// Punktene på en vektorfunksjon og en løsningskurve med sluttverdi: de har ingen særpunkter, så
+/// rammen må romme kurven selv.
+pub(crate) fn curve_points(state: &State, object: &GeoObject, env: &GeoEnv<'_>) -> Vec<Point2> {
+    let (GeoValue::Curve { from, to }, Some(expr)) = (&object.value, object.effective_expr())
+    else {
+        return Vec::new();
+    };
+    if crate::ode::is_call(expr) {
+        let lines = crate::ode::path(state, expr, setika_num::Effort::Coarse);
+        return lines.unwrap_or_default().concat();
+    }
+    let Some(c) = expression::plane_curve(expr) else { return Vec::new() };
+    let range = curves::curve_ends(expr, *from, *to);
+    let points = reach::frame(&|t| curves::curve_at(&c, env, t), range);
+    points.into_iter().map(|[x, y, _]| Point2::new(x, y)).collect()
 }
 
 /// Særpunktene til én graf (`key`, `y_axis`), eller et utvalg av punktene på den når den ikke har

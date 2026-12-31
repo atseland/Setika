@@ -160,6 +160,16 @@ fn scan_plane(state: &State, expr: &Expr, here: Here<'_>) -> Option<Found> {
         Expr::Call { name, args } if command::find(state, name, args).is_some() => {
             Some(call_found(state, name, args))
         }
+        // `Determinant([1, 2, 3])`: kommandoen tar en matrise, også i 3D, så det er motoren som sier hva
+        // som er galt (#248).
+        Expr::Call { name, args }
+            if setika_cas::is_matrix_command(name)
+                && args
+                    .iter()
+                    .any(|a| matches!(a, Expr::Tuple(_)) || a.vector_items().is_some()) =>
+        {
+            None
+        }
         // Likningen er et romuttrykk når den bruker `z` som koordinat.
         Expr::Equation { .. }
             if !here.condition

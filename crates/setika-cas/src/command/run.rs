@@ -1201,7 +1201,7 @@ fn implicit_tangents_through(curve: &Expr, x0: &Expr, y0: &Expr, wrong: Wrong) -
         Expr::equation(through, Expr::int(0)),
     ]);
     let found = crate::solve(&system, &["x".to_owned(), "y".to_owned()]).map_err(|_| unclear())?;
-    let mut lines: Vec<Expr> = Vec::new();
+    let mut touching = Vec::new();
     for solution in found {
         let Solution::Values { values, exact, conditions } = solution else {
             return Err(unclear());
@@ -1214,6 +1214,20 @@ fn implicit_tangents_through(curve: &Expr, x0: &Expr, y0: &Expr, wrong: Wrong) -
         if !exact {
             crate::budget::mark_approximated();
         }
+        touching.push((x, y));
+    }
+    // Er de to, går det med klokka fra den første til den andre, sett fra punktet: samme rekkefølge
+    // som i figuren (`compute/lines.rs::tangent` i setika-geo), så nummeret gir samme linje.
+    if let [a, b] = touching.as_slice() {
+        let at = |e: &Expr| eval_f64(e, &EmptyEnv).unwrap_or(f64::NAN);
+        let to = |(x, y): &(Expr, Expr)| (at(x) - at(x0), at(y) - at(y0));
+        let ((ax, ay), (bx, by)) = (to(a), to(b));
+        if ax * by - ay * bx > 0.0 {
+            touching.reverse();
+        }
+    }
+    let mut lines: Vec<Expr> = Vec::new();
+    for (x, y) in touching {
         let line = match implicit_tangent(curve.clone(), &Expr::Tuple(vec![x, y]), wrong) {
             Ok(line) => line,
             Err(CasError::InvalidInput(m)) if m.code == "cas.tangentSingular" => continue,

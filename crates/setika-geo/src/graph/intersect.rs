@@ -2,13 +2,14 @@
 
 use super::answer::Answer;
 use super::features::straight;
+use super::implicit;
 use super::roots::{Branch, branches, difference, interval};
-use super::source::{bounds_of, graph, piecewise};
+use super::source::{bounds_of, graph, is_implicit, piecewise};
 use crate::construction::{GeoObject, State};
 use crate::expression::GeoEnv;
 use crate::geom::{self, Linear, Point2};
 use crate::search;
-use crate::{Definition, GeoValue, ObjectId};
+use crate::{ArcValue, Definition, GeoValue, ObjectId, ShapeDef};
 use setika_cas::Wanted;
 use setika_expr::pieces::{self, Span};
 use setika_expr::{BinaryOp, Expr, Piece, UnaryOp, eval_f64};
@@ -28,9 +29,11 @@ pub(super) fn find_intersections(
     from: f64,
     to: f64,
 ) -> Answer {
-    let (Some(g), Some(other)) = (graph(state, a), state.objects.get(&b)) else {
-        return Answer::of(Vec::new());
-    };
+    let Some(other) = state.objects.get(&b) else { return Answer::of(Vec::new()) };
+    if is_implicit(other) {
+        return implicit_crossings(state, a, other, (from, to));
+    }
+    let Some(g) = graph(state, a) else { return Answer::of(Vec::new()) };
     let env = GeoEnv::new(state);
     let f = |x: f64| g.at(&env, x);
     let on_graph = |xs: Vec<f64>| {
@@ -73,13 +76,21 @@ pub(super) fn find_intersections(
         let (lo, hi) = (from.max(lo), to.min(hi));
         if lo > hi { None } else { Some((lo, hi)) }
     };
-    if let Some((c, r)) = other.value.as_circle() {
+    // En bue møter grafen der sirkelen dens gjør det, når punktet ligger på buen (#251).
+    let arc = match other.value {
+        GeoValue::Arc(arc) => Some(arc),
+        _ => None,
+    };
+    let round = other.value.as_circle().or_else(|| arc.map(|arc| (arc.center, arc.radius)));
+    if let Some((c, r)) = round {
+        let on_arc =
+            |found: Answer| found.filtered(|p| arc.is_none_or(|arc: ArcValue| arc.spans(*p)));
         let difference = |x: f64| (x - c.x).powi(2) + (f(x) - c.y).powi(2) - r * r;
         let Some((lo, hi)) = bounded(c.x - r, c.x + r) else { return Answer::of(Vec::new()) };
         let (xs, incomplete) = numeric_zeros(&difference, lo, hi);
         let numeric = Answer { incomplete, approximate: true, ..Answer::of(on_graph(xs)) };
         if coarse {
-            return Answer { coarse, ..numeric };
+            return on_arc(Answer { coarse, ..numeric });
         }
         let corners = three_points(state, other);
         let r2 = radius_squared(state, other, r);
@@ -92,7 +103,7 @@ pub(super) fn find_intersections(
                 exact_crossings(state, a, from, to, &f, |value| Some(replace_y(&e, &value)))
             && !found.incomplete
         {
-            return found;
+            return on_arc(found);
         }
         let exact = exact_crossings(state, a, from, to, &f, equation);
         let known = exact.as_ref().map(|found| found.points.len());
@@ -105,9 +116,9 @@ pub(super) fn find_intersections(
                 exact_crossings(state, a, from, to, &f, |value| Some(replace_y(&e, &value)))
             && !found.incomplete
         {
-            return found;
+            return on_arc(found);
         }
-        return merged;
+        return on_arc(merged);
     }
     if let GeoValue::Locus(lines) = &other.value {
         let points = crate::polyline::with_function(lines, &f, from, to);
@@ -150,6 +161,65 @@ pub(super) fn find_intersections(
         let found = crossings(state, vec![target], from, to, &f);
         if found.everywhere { where_both_are_defined(found, span, from, to, &f) } else { found }
     }))
+}
+
+/// Skjæringene mellom den implisitte kurven og en graf, en linje, et linjestykke eller en stråle
+/// (#239). Kurven det søkes langs, settes inn i likningen, så motoren løser den i én ukjent: `x`,
+/// eller `y` langs en loddrett linje. Den finner alle punktene, eller sier at svaret er et søk.
+fn implicit_crossings(
+    state: &State,
+    a: ObjectId,
+    curve: &GeoObject,
+    (from, to): (f64, f64),
+) -> Answer {
+    let (Some(e), Some(object)) = (implicit::difference(curve), state.objects.get(&a)) else {
+        return Answer::of(Vec::new());
+    };
+    let Some(l) = object.value.as_linear() else {
+        let Some(g) = graph(state, a) else { return Answer::of(Vec::new()) };
+        let env = GeoEnv::new(state);
+        let f = |x: f64| g.at(&env, x);
+        let put_in = |value| Some(replace_y(&e, &value));
+        return exact_crossings(state, a, from, to, &f, put_in).unwrap_or_else(Answer::of_none);
+    };
+    let Some(unit) = l.dir.unit() else { return Answer::of(Vec::new()) };
+    let on_line = |p: &Point2| p.is_finite() && l.contains_param(l.project_unbounded(*p));
+    let exact = exact_equation(state, a);
+    if unit.x.abs() > geom::EPS {
+        let slope = unit.y / unit.x;
+        let value = exact
+            .and_then(|line| solved(&line, "y", "x"))
+            .or_else(|| written_line(state, object, false))
+            .or_else(|| straight(slope, l.origin.y - slope * l.origin.x));
+        let Some(value) = value else { return Answer::of_none() };
+        let f = |x: f64| l.origin.y + slope * (x - l.origin.x);
+        return crossings(state, vec![replace_y(&e, &value)], from, to, &f).filtered(on_line);
+    }
+    let value = exact
+        .and_then(|line| solved(&line, "x", "y"))
+        .or_else(|| crate::construction::literal(l.origin.x).ok());
+    let Some(value) = value else { return Answer::of_none() };
+    // Søket gjelder en funksjon av `x`, så `y` skrives som `x`.
+    let y_as_x = |e: &Expr, x: Expr| {
+        crate::symbolic::substitute(e, &[("x".into(), x), ("y".into(), Expr::symbol("x"))])
+    };
+    let along = y_as_x(&e, y_as_x(&value, Expr::int(0)));
+    let mut found =
+        crossings(state, vec![along], search::WHOLE_LINE.0, search::WHOLE_LINE.1, &|y| y);
+    for p in &mut found.points {
+        *p = Point2::new(l.origin.x + (p.y - l.origin.y) * unit.x / unit.y, p.y);
+    }
+    found.filtered(|p| on_line(p) && p.x >= from && p.x <= to)
+}
+
+/// `name` som et uttrykk i `other`, fra den lineære likningen `line = 0`.
+fn solved(line: &Expr, name: &str, other: &str) -> Option<Expr> {
+    let at = |v: i64| crate::symbolic::substitute(line, &[(name.into(), Expr::int(v))]);
+    let sub = |a, b| Expr::binary(BinaryOp::Sub, a, b);
+    let slope = crate::symbolic::substitute(&sub(at(1), at(0)), &[(other.into(), Expr::int(0))]);
+    let steep = eval_f64(&slope, &setika_expr::EmptyEnv).ok()?;
+    (steep.is_finite() && steep != 0.0)
+        .then(|| Expr::negate(Expr::binary(BinaryOp::Div, at(0), slope)))
 }
 
 /// Høyresiden i linjen `y = a·x + b` slik den er skrevet, når den bare har tall og de fire
@@ -477,6 +547,10 @@ pub(crate) fn exact_equation(state: &State, id: ObjectId) -> Option<Expr> {
             let samples = [0.4, 1.9, 3.3].map(|t| *center + Point2::polar(t) * *radius);
             exact_circle(state, object).filter(|e| passes(e, samples))
         }
+        GeoValue::Arc(arc) => {
+            let samples = [0.4, 1.9, 3.3].map(|t| arc.center + Point2::polar(t) * arc.radius);
+            exact_circle(state, object).filter(|e| passes(e, samples))
+        }
         value => {
             let line = value.as_linear()?;
             let samples = [line.origin, line.at(1.0)];
@@ -529,7 +603,8 @@ fn exact_line(state: &State, line: &GeoObject) -> Option<Expr> {
     }
 }
 
-/// Sirkelen fra sentrum og radius, sentrum og et punkt, eller tre punkter, når de er gitt eksakt.
+/// Sirkelen fra sentrum og radius, sentrum og et punkt, eller tre punkter, og sirkelen en bue ligger
+/// på, når de er gitt eksakt.
 fn exact_circle(state: &State, circle: &GeoObject) -> Option<Expr> {
     let add = |a, b| Expr::binary(BinaryOp::Add, a, b);
     let sub = |a, b| Expr::binary(BinaryOp::Sub, a, b);
@@ -543,10 +618,16 @@ fn exact_circle(state: &State, circle: &GeoObject) -> Option<Expr> {
             ("CircleCenterPoint", vec![*center, *through])
         }
         Definition::CircleThreePoints { a, b, c } => ("CircleThreePoints", vec![*a, *b, *c]),
+        Definition::Shape(
+            def
+            @ (ShapeDef::Arc { .. } | ShapeDef::ArcThrough { .. } | ShapeDef::Semicircle { .. }),
+        ) => (def.tag(), def.object_parents()),
         Definition::Inline(d) => {
             let points = match d.tool() {
                 "CircleCenterRadius" => d.arguments().get(..1)?,
-                "CircleCenterPoint" | "CircleThreePoints" => d.arguments(),
+                "CircleCenterPoint" | "CircleThreePoints" | "Arc" | "ArcThrough" | "Semicircle" => {
+                    d.arguments()
+                }
                 _ => return None,
             };
             let ids = points.iter().map(|e| argument_id(&mut scratch, e)).collect::<Option<_>>()?;
@@ -563,10 +644,18 @@ fn exact_circle(state: &State, circle: &GeoObject) -> Option<Expr> {
             let radius = crate::symbolic::expand(written_radius(circle)?, &lookup).ok()?;
             Some(sub(apart(at, center), square(radius)))
         }
-        ("CircleCenterPoint", [center, through]) => {
+        ("CircleCenterPoint", [center, through]) | ("Arc", [center, through, _]) => {
             Some(sub(apart(at, center), apart(through.clone(), center)))
         }
-        ("CircleThreePoints", [a, b, c]) => {
+        // Halvsirkelen over AB: vinkelen i P er rett, så PA·PB = 0 (Tales).
+        ("Semicircle", [[ax, ay], [bx, by]]) => {
+            let [x, y] = at;
+            let along = |p: Expr, a: &Expr, b: &Expr| {
+                Expr::binary(BinaryOp::Mul, sub(p.clone(), a.clone()), sub(p, b.clone()))
+            };
+            Some(add(along(x, ax, bx), along(y, ay, by)))
+        }
+        ("CircleThreePoints" | "ArcThrough", [a, b, c]) => {
             let points = [a.clone(), b.clone(), c.clone()];
             three_point_equation(points, Expr::symbol("y"))
         }

@@ -62,7 +62,7 @@ pub(super) fn value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<G
             let (from, to) = match expression::plane_curve(expr)?.range {
                 Some([from, to]) => (eval(&from)?, eval(&to)?),
                 // Samme standardområde som kurver i rommet.
-                None => setika_space::Quality::default().curve_range,
+                None => crate::graph::reach::standard(),
             };
             (from < to).then_some(GeoValue::Curve { from, to })?
         }

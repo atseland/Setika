@@ -2019,7 +2019,7 @@
           }
         },
         {
-          "answer": "→ y = sqrt(3)*x/3 - 4*sqrt(3)/3 ∨ y = 4*sqrt(3)/3 - sqrt(3)*x/3\n→ l: y = 4*sqrt(3)/3 - sqrt(3)*x/3\n≈ l: y = -0.577x + 2.309\n→ m: y = sqrt(3)*x/3 - 4*sqrt(3)/3\n≈ m: y = 0.577x - 2.309",
+          "answer": "→ y = sqrt(3)*x/3 - 4*sqrt(3)/3 ∨ y = 4*sqrt(3)/3 - sqrt(3)*x/3\n→ l: y = sqrt(3)*x/3 - 4*sqrt(3)/3\n≈ l: y = 0.577x - 2.309\n→ m: y = 4*sqrt(3)/3 - sqrt(3)*x/3\n≈ m: y = -0.577x + 2.309",
           "fields": [
             "cas"
           ],
@@ -2038,24 +2038,24 @@
                 "text": "y = sqrt(3)*x/3 - 4*sqrt(3)/3 ∨ y = 4*sqrt(3)/3 - sqrt(3)*x/3"
               },
               {
-                "latex": "l: y = \\frac{4 \\sqrt{3}}{3} - \\frac{\\sqrt{3} x}{3}",
+                "latex": "l: y = \\frac{\\sqrt{3} x}{3} - \\frac{4 \\sqrt{3}}{3}",
                 "sign": "→",
-                "text": "l: y = 4*sqrt(3)/3 - sqrt(3)*x/3"
+                "text": "l: y = sqrt(3)*x/3 - 4*sqrt(3)/3"
               },
               {
-                "latex": "l: y = -0.577x + 2.309",
+                "latex": "l: y = 0.577x - 2.309",
                 "sign": "≈",
-                "text": "l: y = -0.577x + 2.309"
+                "text": "l: y = 0.577x - 2.309"
               },
               {
-                "latex": "m: y = \\frac{\\sqrt{3} x}{3} - \\frac{4 \\sqrt{3}}{3}",
+                "latex": "m: y = \\frac{4 \\sqrt{3}}{3} - \\frac{\\sqrt{3} x}{3}",
                 "sign": "→",
-                "text": "m: y = sqrt(3)*x/3 - 4*sqrt(3)/3"
+                "text": "m: y = 4*sqrt(3)/3 - sqrt(3)*x/3"
               },
               {
-                "latex": "m: y = 0.577x - 2.309",
+                "latex": "m: y = -0.577x + 2.309",
                 "sign": "≈",
-                "text": "m: y = 0.577x - 2.309"
+                "text": "m: y = -0.577x + 2.309"
               }
             ],
             "error": null,
@@ -2063,7 +2063,7 @@
           }
         },
         {
-          "answer": "≈ l: y = -0.28x + 4.237\n≈ m: y = 1.1x - 6.801",
+          "answer": "≈ l: y = 1.1x - 6.801\n≈ m: y = -0.28x + 4.237",
           "fields": [
             "cas"
           ],
@@ -2078,14 +2078,14 @@
           "shown": {
             "answer": [
               {
-                "latex": "l: y = -0.28x + 4.237",
+                "latex": "l: y = 1.1x - 6.801",
                 "sign": "≈",
-                "text": "l: y = -0.28x + 4.237"
+                "text": "l: y = 1.1x - 6.801"
               },
               {
-                "latex": "m: y = 1.1x - 6.801",
+                "latex": "m: y = -0.28x + 4.237",
                 "sign": "≈",
-                "text": "m: y = 1.1x - 6.801"
+                "text": "m: y = -0.28x + 4.237"
               }
             ],
             "error": null,
@@ -9099,7 +9099,7 @@
         "Vertex"
       ],
       "category": "geometry",
-      "description": "Hjørne nummer n i en mangekant. For endepunktene på aksene til et kjeglesnitt, se Aksepunkt.",
+      "description": "Hjørnene i en mangekant, eller hjørne nummer n. For endepunktene på aksene til et kjeglesnitt, se Aksepunkt.",
       "examples": [
         {
           "answer": "→ D = (4, 0)",
@@ -9131,6 +9131,12 @@
       "id": "Hjørne",
       "name": "Hjørne",
       "signatures": [
+        {
+          "fields": [
+            "cas"
+          ],
+          "label": "Hjørne( <Mangekant> )"
+        },
         {
           "fields": [
             "cas"
@@ -20795,29 +20801,29 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "y = \\sqrt{3} x + 4 \\lor y = 4 - \\sqrt{3} x",
+                  "latex": "y = 4 - \\sqrt{3} x \\lor y = \\sqrt{3} x + 4",
                   "sign": "→",
-                  "text": "y = sqrt(3)*x + 4 ∨ y = 4 - sqrt(3)*x"
+                  "text": "y = 4 - sqrt(3)*x ∨ y = sqrt(3)*x + 4"
                 },
                 {
-                  "latex": "p: y = \\sqrt{3} x + 4",
+                  "latex": "p: y = 4 - \\sqrt{3} x",
                   "sign": "→",
-                  "text": "p: y = sqrt(3)*x + 4"
+                  "text": "p: y = 4 - sqrt(3)*x"
                 },
                 {
-                  "latex": "p: y = 1.732x + 4",
+                  "latex": "p: y = -1.732x + 4",
                   "sign": "≈",
-                  "text": "p: y = 1.732x + 4"
+                  "text": "p: y = -1.732x + 4"
                 },
                 {
-                  "latex": "q: y = 4 - \\sqrt{3} x",
+                  "latex": "q: y = \\sqrt{3} x + 4",
                   "sign": "→",
-                  "text": "q: y = 4 - sqrt(3)*x"
+                  "text": "q: y = sqrt(3)*x + 4"
                 },
                 {
-                  "latex": "q: y = -1.732x + 4",
+                  "latex": "q: y = 1.732x + 4",
                   "sign": "≈",
-                  "text": "q: y = -1.732x + 4"
+                  "text": "q: y = 1.732x + 4"
                 }
               ],
               "error": null,

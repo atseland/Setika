@@ -252,6 +252,21 @@ impl Construction {
         })
     }
 
+    /// Hvorfor objektet `id` ikke har noen verdi, når definisjonen sier det: kjeglesnittet har ikke så
+    /// mange asymptoter (brennpunkter, styrelinjer …), eller grafen møter ikke y-aksen (#248).
+    pub fn missing_answer(&self, id: ObjectId) -> Option<setika_expr::Message> {
+        let missing = |state: &State, def: &crate::Definition| match def {
+            crate::Definition::YIntercept { .. } => Some(msg!("row.noCrossing")),
+            crate::Definition::Conic(def) => crate::conic::missing_solution(state, def),
+            _ => None,
+        };
+        match &self.get(id)?.definition {
+            crate::Definition::Inline(def) => crate::inline::plain(&self.state, def)
+                .and_then(|(scratch, plain)| missing(&scratch, &plain)),
+            definition => missing(&self.state, definition),
+        }
+    }
+
     /// Står objektet `id` på to objekter som faller sammen (like linjer, sirkler eller plan, en linje
     /// i et plan), enten de har navn eller er skrevet rett inn? Da har en skjæring av dem ingen verdi
     /// fordi de har felles punkter overalt, ikke fordi de ikke møtes (E160).

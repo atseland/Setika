@@ -47,6 +47,18 @@ impl Circle {
         }
     }
 
+    /// Likningen `(x - a)^2 + (y - b)^2 = r^2`.
+    pub(super) fn equation(&self) -> Option<Expr> {
+        let Expr::Tuple(center) = &self.center else { return None };
+        let square = |name: &str, at: &Expr| {
+            let away = Expr::binary(BinaryOp::Sub, Expr::symbol(name), at.clone());
+            Expr::binary(BinaryOp::Pow, away, Expr::int(2))
+        };
+        let left =
+            Expr::binary(BinaryOp::Add, square("x", center.first()?), square("y", center.get(1)?));
+        Some(Expr::equation(left, setika_cas::simplify(&self.radius_squared()?).ok()?))
+    }
+
     /// Sirkelen med sentrum og lengden av radien.
     pub(super) fn of_parts((center, radius): (Expr, Expr)) -> Option<Circle> {
         matches!(center, Expr::Tuple(_))
@@ -141,7 +153,7 @@ pub(crate) fn of_call(c: &Construction, name: &str, args: &[Expr]) -> Option<Cir
     })
 }
 
-fn made_by(c: &Construction, tag: &str, args: &[Expr]) -> Option<Circle> {
+pub(crate) fn made_by(c: &Construction, tag: &str, args: &[Expr]) -> Option<Circle> {
     match (tag, args) {
         ("CircleCenterPoint", [center, through]) => {
             Some(Circle { center: point(c, center)?, radius: Radius::Through(point(c, through)?) })

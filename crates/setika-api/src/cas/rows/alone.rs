@@ -4,7 +4,8 @@
 
 use super::figure_answer::FIGURE_ERRORS;
 use super::locals::{Locals, unknown_command};
-use super::reading::{UNKNOWNS, single_equation};
+use super::missing_names::Names;
+use super::reading::{UNKNOWNS, known_name, single_equation, unknown_function};
 use super::run::{Outcome, approximated, as_typed, miscounted, run};
 use super::written_form::plain_definition;
 use crate::cas::degree_answer;
@@ -59,6 +60,13 @@ pub(crate) fn alone(
     let Question { text, written, asked, angle } = *question;
     let locals = Locals::start(&[], c);
     if let Some(message) = unknown_command(written, &locals, None) {
+        return Err(message);
+    }
+    let known = |n: &str| definitions.contains_key(n) || known_name(n, c, &locals);
+    let names = Names { known: &known, definitions, c };
+    if let Some(message) = unknown_function(written, CasMode::Exact, c, &locals, &known)
+        .or_else(|| names.tangent_curve(written))
+    {
         return Err(message);
     }
     let typed = plain_definition(written, definitions)

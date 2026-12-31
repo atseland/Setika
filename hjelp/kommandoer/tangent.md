@@ -4,7 +4,9 @@ kommando: Tangent
 
 ## Svaret
 
-Med en x-verdi og en funksjon gir Tangent likningen for tangenten, $y = ax + b$, og linjen i **Grafikk** med et navn, for eksempel `l: y = 4*x - 4`. Med et punkt og en sirkel gir den tangentene fra punktet til sirkelen. Med et punkt og et annet kjeglesnitt står tangentene med desimaltall.
+Med en x-verdi og en funksjon gir Tangent likningen for tangenten, $y = ax + b$, og linjen i **Grafikk** med et navn, for eksempel `l: y = 4*x - 4`. Med et punkt og en sirkel gir den tangentene fra punktet til sirkelen. Med et punkt og et annet kjeglesnitt gir den tangentene fra punktet til kjeglesnittet.
+
+Går det to tangenter, får du begge. Gir du svaret et navn, `t := Tangent(P, c)`, er `t` den ene, og den andre får et eget navn. `Tangent(P, c, 2)` gir bare den andre.
 
 ## Begrensninger
 

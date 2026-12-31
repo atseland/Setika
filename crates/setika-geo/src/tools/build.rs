@@ -6,7 +6,7 @@ use setika_expr::msg;
 
 use super::Tool;
 use super::resolve::{Choice, Pick, curve_crossings};
-use crate::command::{Kind as GraphKind, not_crossable};
+use crate::command::{Kind as GraphKind, not_crossable, trim_solutions};
 use crate::compute::{bind_point, project_on, total};
 use crate::construction::literal;
 use crate::picks::Picks;
@@ -280,7 +280,11 @@ fn intersection_points(
     } else {
         let (first, second) = (c.get(a), c.get(b));
         let count = first.zip(second).map_or(0, |(f, s)| total(&f.value, f.kind, &s.value, s.kind));
-        return Ok((0..count).map(|index| Definition::Intersection { a, b, index }).collect());
+        let mut found: Vec<_> =
+            (0..count).map(|index| Definition::Intersection { a, b, index }).collect();
+        // Raden `A := Skjæring(a, b)` har løsningene i den samme rekkefølgen.
+        trim_solutions(&c.state, &mut found)?;
+        return Ok(found);
     };
     if found.is_empty() {
         return Err(GeoError::InvalidDefinition(msg!("row.noCrossing")));

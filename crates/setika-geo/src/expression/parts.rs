@@ -52,6 +52,15 @@ pub(crate) fn open_ends(expr: &Expr) -> [bool; 2] {
     bounds.map_or([false; 2], |b| [b.lower, b.upper].map(|end| end.is_some_and(|e| !e.closed)))
 }
 
+/// Hvilke ender av parameterintervallet eleven ikke har skrevet: begge uten definisjonsmengde, den
+/// ene for `t > 0`. `Kurve` har alltid begge.
+pub(crate) fn free_ends(expr: &Expr) -> [bool; 2] {
+    let Some(curve) = expr.curve_function() else { return [false; 2] };
+    let Some(domain) = curve.domain else { return [true; 2] };
+    setika_expr::domain::bounds(domain, curve.param)
+        .map_or([false; 2], |b| [b.lower.is_none(), b.upper.is_none()])
+}
+
 /// En kurve i planet gitt ved en parameter: `Kurve(x(t), y(t), t, fra, til)` eller punkt- og
 /// vektorfunksjonen `r(t) := …`.
 pub(crate) struct PlaneCurve<'a> {

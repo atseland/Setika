@@ -416,7 +416,7 @@ fn a_number_from_cas_and_a_made_slider_also_work() {
     fixed_at(&s, 5);
     // Med et fast tall virker den som før.
     let tangent = put(&mut s, "Tangent((5, 5), c, 1)");
-    assert_eq!(output(&tangent), "l: y = 3*x/4 + 5/4");
+    assert_eq!(output(&tangent), "l: y = 4*x/3 - 5/3");
     assert_eq!(output(&s.cas_rows()[3]), "(1, 1)");
 
     let row = put(&mut s, "Q := PunktIAvstand((0, 0), 2, k)");

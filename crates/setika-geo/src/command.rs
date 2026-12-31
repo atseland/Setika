@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use setika_expr::commands::{self, Command, Op, Owner, Param as P};
 use setika_expr::{EmptyEnv, Expr, eval_f64};
 
-use crate::compute::{analyze, intersection_count, meeting, total};
+use crate::compute::{analyze, intersection_count, meeting, total, touching};
 use crate::conic;
 use crate::construction::{State, literal, literal_value};
 use crate::distributions;
@@ -929,6 +929,13 @@ fn resolve(
             },
             false => bound,
         };
+        if spec.tag == "PolygonVertex"
+            && let Some(count) = corner_count(state, &bound)
+            && let Some(index) = bound.get(1).and_then(literal_value).filter(|n| *n > count as f64)
+        {
+            let found = msg!("geo.noSuchCorner", index = index as usize, count = count);
+            return Err(GeoError::InvalidDefinition(found));
+        }
         let attempts: Vec<Vec<Expr>> = if optional {
             // Noen egenskaper og skjæringer har inntil fire løsninger.
             (1..=attempt_limit(state, spec.tag, &bound) as i64)
@@ -986,7 +993,17 @@ fn resolve(
     }
     Err(match (failed_argument, problem) {
         (Some(e), _) => e,
-        (None, Some(e)) => explain(scratch, name, e, written),
+        (None, Some(e)) => {
+            let bound: Vec<Expr> = args
+                .iter()
+                .enumerate()
+                .map(|(i, arg)| match made.get(i) {
+                    Some(Some(Ok(temporary))) => Expr::symbol(temporary.clone()),
+                    _ => arg.clone(),
+                })
+                .collect();
+            explain(scratch, name, &bound, e, written)
+        }
         (None, None) => GeoError::Arguments {
             command: name.to_owned(),
             expected: expected(name),
@@ -1046,9 +1063,33 @@ fn unfit_curve(
 fn explain(
     state: &State,
     name: &str,
+    bound: &[Expr],
     error: GeoError,
     written: &BTreeMap<String, Expr>,
 ) -> GeoError {
+    // To kurver der ingen gir `y` for hver `x`: det er ikke et galt argument, men et søk appen ikke
+    // har (#239).
+    let object = |arg: &Expr| match arg {
+        Expr::Symbol(s) => state.by_name(s).ok(),
+        _ => None,
+    };
+    let curve = |o: &crate::GeoObject| graph::meets_graphs(o) || graph::is_implicit(o);
+    let mut error = error;
+    if intersects(name)
+        && matches!(&error, GeoError::WrongType { name, .. }
+            if state.by_name(name).is_ok_and(graph::is_implicit))
+        && let [a, b, ..] = bound
+        && let (Some(a), Some(b)) = (object(a), object(b))
+    {
+        if a.id == b.id {
+            return GeoError::InvalidDefinition(msg!("geo.sameGraphs"));
+        }
+        // Er det den andre som ikke kan skjæres (et punkt), er det den meldingen gjelder.
+        match [a, b].into_iter().find(|o| !curve(o)) {
+            Some(o) => error = GeoError::WrongType { name: o.name.clone(), found: o.kind },
+            None => return GeoError::InvalidDefinition(msg!("geo.implicitCrossing")),
+        }
+    }
     let found = match &error {
         // En følge er løsrevne punkter: der en graf ville passet, sier meldingen hvorfor den ikke gjør det.
         GeoError::WrongType { name: object, .. }
@@ -1345,14 +1386,23 @@ fn attempt_limit(state: &State, tag: &str, args: &[Expr]) -> usize {
     };
     if tag == "Intersection" && args.iter().any(is_locus) {
         crate::polyline::MAX_INTERSECTIONS
+    } else if tag == "PolygonVertex" {
+        corner_count(state, args).unwrap_or(1)
     } else {
         conic::index_limit(tag)
     }
 }
 
+/// Antallet hjørner i mangekanten `Hjørne(T)` og `Hjørne(T, n)` spør om. `None` når den ikke er
+/// definert nå, eller argumentet ikke er en mangekant.
+fn corner_count(state: &State, args: &[Expr]) -> Option<usize> {
+    let Some(Expr::Symbol(name)) = args.first() else { return None };
+    state.by_name(name).ok()?.value.as_polygon().map(<[_]>::len)
+}
+
 /// Behold så mange løsninger som finnes akkurat nå: brennpunkter og toppunkter etter undertypen,
 /// skjæringer mellom to krumme kurver, og én tangent når punktet ligger på kjeglesnittet.
-fn trim_solutions(state: &State, found: &mut Vec<Definition>) -> Result<(), GeoError> {
+pub(crate) fn trim_solutions(state: &State, found: &mut Vec<Definition>) -> Result<(), GeoError> {
     match found.first() {
         Some(Definition::Conic(def)) => {
             if let Some(count) = conic::solution_count(state, def) {
@@ -1371,15 +1421,23 @@ fn trim_solutions(state: &State, found: &mut Vec<Definition>) -> Result<(), GeoE
                 }
                 found.truncate(count);
             } else if intersection_count(first.kind, second.kind) == 2 {
-                // En berøring er ett punkt. Punktene er de objektene får: to møtepunkter kan være
-                // like i flyttall (#219).
-                if let (Some(p), Some(q)) = (meeting(state, a, b, 0), meeting(state, a, b, 1))
-                    && p == q
-                {
-                    found.truncate(1);
+                // En berøring er ett punkt. Ligger bare det siste på buen eller linjestykket, står
+                // det først, så det får navnet eleven skrev, eller det første ledige (D382).
+                match [0, 1].map(|i| meeting(state, a, b, i).is_some()) {
+                    [true, false] if touching(state, a, b) => found.truncate(1),
+                    [false, true] => found.swap(0, 1),
+                    _ => {}
                 }
             } else if intersection_count(first.kind, second.kind) == 4 {
-                let count = (0..4).filter(|i| meeting(state, a, b, *i).is_some()).count();
+                // Punktene på buen kan ha hvilke numre som helst av de fire: de står først.
+                let missing = |d: &Definition| match d {
+                    Definition::Intersection { index, .. } => {
+                        meeting(state, a, b, *index).is_none()
+                    }
+                    _ => true,
+                };
+                let count = found.iter().filter(|d| !missing(d)).count();
+                found.sort_by_key(missing);
                 found.truncate(if count == 0 { 2 } else { count });
             }
         }
@@ -1417,8 +1475,11 @@ pub(crate) fn graph_command(
     let objects: Vec<_> = ids.iter().filter_map(|id| state.get(*id).ok()).collect();
     let sampled = objects.iter().any(|o| o.kind.may_be_graph());
     // Et tall eller et punkt møter ingen graf: da er kallet galt, ikke søket uten treff.
-    let meets = objects.iter().all(|o| graph::meets_graphs(o));
-    (sampled && meets && objects.iter().any(|o| graph::is_graph(o))).then_some((kind, ids))
+    let meets = match objects[..] {
+        [a, b] => graph::can_meet(a, b),
+        _ => objects.iter().all(|o| graph::is_graph(o)),
+    };
+    (sampled && meets).then_some((kind, ids))
 }
 
 /// Feilen raden `Skjæring(a, b)` gir når et av objektene ikke kan skjæres (`x³ + y³ = 1`). Da er det

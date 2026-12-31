@@ -211,11 +211,11 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Hjørne", "Vertex"],
-        &[f(KF, &["Mangekant", "Nummer"])],
+        &[f(KF, &["Mangekant"]), f(KF, &["Mangekant", "Nummer"])],
         [
-            "Hjørne nummer n i en mangekant. For endepunktene på aksene til et kjeglesnitt, se Aksepunkt.",
-            "Hjørne nummer n i ein mangekant. For endepunkta på aksane til eit kjeglesnitt, sjå Aksepunkt.",
-            "Vertex number n of a polygon. For the endpoints of the axes of a conic, see AxisPoint.",
+            "Hjørnene i en mangekant, eller hjørne nummer n. For endepunktene på aksene til et kjeglesnitt, se Aksepunkt.",
+            "Hjørna i ein mangekant, eller hjørne nummer n. For endepunkta på aksane til eit kjeglesnitt, sjå Aksepunkt.",
+            "The vertices of a polygon, or vertex number n. For the endpoints of the axes of a conic, see AxisPoint.",
         ],
         &[with(TRIANGLE, "Hjørne(poly, 2)").gives("→ D = (4, 0)")],
     ),

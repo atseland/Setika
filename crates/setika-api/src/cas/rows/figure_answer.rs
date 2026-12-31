@@ -639,7 +639,8 @@ pub(super) fn figure_outcome(
         && object.is_some_and(|o| !o.value.is_defined() && !c.is_pending(o.id))
         && !super::figure_notes::intersection_call(full)
     {
-        outcome.note = Some(super::corners::undefined_figure(full, c, definitions));
+        outcome.note =
+            Some(super::corners::undefined_figure(full, object.map(|o| o.id), c, definitions));
     }
     // En mangekant i rommet viser arealet sitt; finnes det ikke, sier raden hvorfor.
     if outcome.error.is_none()

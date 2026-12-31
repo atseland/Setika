@@ -551,6 +551,12 @@ fn written_curve(cx: &Ctx, e: &Expr) -> Option<Vec<Part>> {
                     Some(condition) => Some(symbolic::expand(condition, lookup).ok()?),
                     None => None,
                 };
+                // En uendelig sum svarer med vilkåret den gjelder for (`|x| < 1`).
+                let (height, conditions) = setika_cas::split_conditions(&height);
+                let domain = domain
+                    .into_iter()
+                    .chain(conditions)
+                    .reduce(|a, b| Expr::binary(BinaryOp::And, a, b));
                 (!matches!(height, Expr::Equation { .. }) && allowed(&height, &["x"]))
                     .then(|| Part { equation: Expr::equation(Expr::symbol("y"), height), domain })
             })
@@ -635,10 +641,27 @@ fn curve_of(cx: &Ctx, tag: &str, args: &[Expr]) -> Option<Expr> {
     let sub = |a: Expr, b: Expr| Expr::binary(BinaryOp::Sub, a, b);
     let mul = |a: Expr, b: Expr| Expr::binary(BinaryOp::Mul, a, b);
     match (tag, args) {
-        ("LineThrough", [p, q]) => {
+        // Punktene figuren fant, ligger på linjestykket, strålen og buen; likningen gjelder hele
+        // linjen og hele sirkelen.
+        ("LineThrough" | "Segment" | "Ray", [p, q]) => {
             let ((x1, y1), (x2, y2)) = (point(cx, p)?, point(cx, q)?);
             let lhs = mul(sub(y, y1.clone()), sub(x2, x1.clone()));
             Some(Expr::equation(lhs, mul(sub(x, x1), sub(y2, y1))))
+        }
+        ("Arc", [_, _, _]) | ("ArcThrough", [_, _, _]) => {
+            let (tag, given) = if tag == "Arc" {
+                ("CircleCenterPoint", &args[..2])
+            } else {
+                ("CircleThreePoints", args)
+            };
+            circle_equation(cx, &rows::circle::made_by(cx.c, tag, given)?)
+        }
+        // Vinkelen i en halvsirkel er rett (Tales).
+        ("Semicircle", [p, q]) => {
+            let ((x1, y1), (x2, y2)) = (point(cx, p)?, point(cx, q)?);
+            let along = |v: Expr, a: Expr, b: Expr| mul(sub(v.clone(), a), sub(v, b));
+            let sum = Expr::binary(BinaryOp::Add, along(x, x1, x2), along(y, y1, y2));
+            Some(Expr::equation(sum, Expr::int(0)))
         }
         (
             "EllipseRadius" | "HyperbolaRadius" | "EllipsePoint" | "HyperbolaPoint",
@@ -828,12 +851,16 @@ fn run(query: &Query, limit: Duration) -> Result<Solved, Expired> {
         };
     }
     // Med en definisjonsmengde med to ender er det endelig mange av dem, og de finnes eksakt.
+    // En kurve som ikke er en graf (`sin(x*y) = 1/2` og `y = x`): familien står i svaret på systemet.
+    if graphs_meet(query).is_none() {
+        periodic = solved.as_ref().is_ok_and(|found| found.family);
+    }
     let inside = if periodic { inside_domains(query, limit) } else { None };
     if let Some(list) = &inside {
         (searched, periodic) = (list.is_empty(), false);
     }
     setika_cas::set_caveat(outer);
-    solved.map(|Answered { branches, answered, unread }| Solved {
+    solved.map(|Answered { branches, answered, unread, .. }| Solved {
         unread: unread && inside.is_none(),
         searched: searched || (!answered && graphs_meet(query).is_none()),
         periodic,
@@ -898,6 +925,8 @@ struct Answered {
     answered: bool,
     /// Se [`Solved::unread`].
     unread: bool,
+    /// Noen av løsningene er en familie (`x = π·n`).
+    family: bool,
 }
 
 fn solve(query: &Query, limit: Duration) -> Result<Answered, Expired> {
@@ -915,7 +944,13 @@ fn solve(query: &Query, limit: Duration) -> Result<Answered, Expired> {
             Ok(solutions) => {
                 let branches: Vec<Branch> = solutions.iter().filter_map(branch).collect();
                 let unread = branches.len() < solutions.len();
-                Ok(Answered { branches, answered: true, unread })
+                let family = solutions.iter().any(|s| match s {
+                    Solution::Values { values, .. } => values
+                        .iter()
+                        .any(|(_, v)| v.free_symbols().iter().any(|n| !vars.contains(n))),
+                    _ => false,
+                });
+                Ok(Answered { branches, answered: true, unread, family })
             }
             Err(CasError::TooLarge) => Err(Expired),
             // Finner motoren ingenting, er det ingen eksakte punkter, og grafikkens liste er

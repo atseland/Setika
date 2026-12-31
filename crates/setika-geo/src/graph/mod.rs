@@ -8,6 +8,7 @@ mod features;
 mod frame;
 mod implicit;
 mod intersect;
+pub(crate) mod reach;
 mod roots;
 mod source;
 mod terms;
@@ -23,13 +24,14 @@ pub(crate) use features::{
     y_intercept,
 };
 pub use frame::GraphFrame;
+pub(crate) use frame::curve_points;
 pub(crate) use implicit::{point_at_x as implicit_point_at_x, point_near as implicit_point};
 pub(crate) use intersect::{exact_conic_equation, exact_equation};
 pub(crate) use roots::{
-    coincide, definition, definitions, extremum_points, knot_kind, overlap, root_points, roots,
-    turning, zero_stretch,
+    coincide, definition, definitions, extremum_points, graph_first, knot_kind, overlap,
+    root_points, roots, turning, zero_stretch,
 };
-pub(crate) use source::{is_graph, meets_graphs};
+pub(crate) use source::{can_meet, is_graph, is_implicit, meets_graphs};
 pub(crate) use terms::is_sequence;
 
 #[cfg(test)]

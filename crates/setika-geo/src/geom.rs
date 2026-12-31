@@ -195,7 +195,8 @@ fn half_chord(radius: f64, along: f64, scale: f64) -> f64 {
 const ROUNDING: f64 = 64.0 * f64::EPSILON;
 
 /// Skjæring mellom rett kurve og sirkel. Indeks 0 er løsningen med minst parameter langs kurven,
-/// indeks 1 den andre; ved tangering faller de sammen. Rekkefølgen er dermed stabil under drag.
+/// indeks 1 den andre, som mangler når linjen bare berører sirkelen ([`once`]). Rekkefølgen er
+/// dermed stabil under drag.
 pub fn linear_circle(l: Linear, center: Point2, radius: f64) -> [Option<Point2>; 2] {
     if l.dir.unit().is_none() {
         return [None, None];
@@ -208,11 +209,17 @@ pub fn linear_circle(l: Linear, center: Point2, radius: f64) -> [Option<Point2>;
     // `(r - d)(r + d)` bevarer presisjonen nær tangering.
     let scale = 1.0 + l.origin.x.abs().max(l.origin.y.abs()) + center.x.abs().max(center.y.abs());
     let h = half_chord(radius, d, scale + radius) / l.dir.norm();
-    [t0 - h, t0 + h].map(|t| l.contains_param(t).then(|| l.at(t)))
+    once([t0 - h, t0 + h].map(|t| l.contains_param(t).then(|| l.at(t))))
+}
+
+/// En berøring er ett punkt: like løsninger står bare på den første plassen, som for kjeglesnitt
+/// og grafer. Det andre objektet er udefinert så lenge kurvene berører hverandre (#268).
+fn once([first, second]: [Option<Point2>; 2]) -> [Option<Point2>; 2] {
+    [first, second.filter(|p| first != Some(*p))]
 }
 
 /// Skjæring mellom to sirkler. Indeks 0 ligger til venstre for retningen fra første til andre
-/// sentrum, indeks 1 til høyre.
+/// sentrum, indeks 1 til høyre; berører de hverandre, er det bare indeks 0 ([`once`]).
 pub fn circle_circle(c1: Point2, r1: f64, c2: Point2, r2: f64) -> [Option<Point2>; 2] {
     let delta = c2 - c1;
     let d = delta.norm();
@@ -228,11 +235,12 @@ pub fn circle_circle(c1: Point2, r1: f64, c2: Point2, r2: f64) -> [Option<Point2
     let along = (d * d + r1 * r1 - r2 * r2) / (2.0 * d);
     let h = half_chord(r1, along, scale);
     let base = c1 + u * along;
-    [Some(base + u.perp() * h), Some(base - u.perp() * h)]
+    once([Some(base + u.perp() * h), Some(base - u.perp() * h)])
 }
 
 /// Berøringspunktet og tangentretningen for tangent nr. `index` (0 eller 1) fra `p` til sirkelen.
-/// `None` når punktet ligger inni sirkelen.
+/// `None` når punktet ligger inni sirkelen, og for den andre tangenten når det ligger på den: der er
+/// det bare én.
 pub fn tangent(p: Point2, center: Point2, radius: f64, index: usize) -> Option<(Point2, Vec2)> {
     let radial = p - center;
     let d = radial.norm();
@@ -242,7 +250,7 @@ pub fn tangent(p: Point2, center: Point2, radius: f64, index: usize) -> Option<(
     }
     let sign = if index == 0 { 1.0 } else { -1.0 };
     if d <= radius + tol {
-        return Some((p, radial.unit()?.perp() * sign));
+        return (index == 0).then_some((p, radial.unit()?.perp()));
     }
     let touch = center + Point2::polar(radial.angle() + sign * (radius / d).acos()) * radius;
     Some((touch, touch - p))
@@ -509,8 +517,8 @@ mod tests {
         let half = segment(p(0.0, 0.0), p(10.0, 0.0));
         let [a, b] = linear_circle(half, p(0.0, 0.0), 2.0);
         assert!(a.is_none() && near(b.unwrap(), p(2.0, 0.0)));
-        let [a, b] = linear_circle(line, p(0.0, 2.0), 2.0);
-        assert!(near(a.unwrap(), b.unwrap()));
+        // En berøring er ett punkt (#268).
+        assert_eq!(linear_circle(line, p(0.0, 2.0), 2.0), [Some(p(0.0, 0.0)), None]);
     }
 
     #[test]
@@ -519,6 +527,8 @@ mod tests {
         assert!(near(t, p(0.5, 3f64.sqrt() / 2.0)));
         let (t, d) = tangent(p(1.0, 0.0), p(0.0, 0.0), 1.0, 0).unwrap();
         assert!(near(t, p(1.0, 0.0)) && near(d, p(0.0, 1.0)));
+        // Fra et punkt på sirkelen er det bare én tangent (#268).
+        assert!(tangent(p(1.0, 0.0), p(0.0, 0.0), 1.0, 1).is_none());
         assert!(tangent(p(0.5, 0.0), p(0.0, 0.0), 1.0, 0).is_none());
     }
 
@@ -610,8 +620,9 @@ mod tests {
         let o = Point2::new(0.0, 0.0);
         assert_eq!(circle_circle(o, 1.0, Point2::new(2.000000001, 0.0), 1.0), [None, None]);
         assert_eq!(circle_circle(o, 2.0, Point2::new(0.999999999, 0.0), 1.0), [None, None]);
-        let [a, b] = circle_circle(o, 1.0, Point2::new(2.0, 0.0), 1.0);
-        assert_eq!((a, b), (Some(Point2::new(1.0, 0.0)), Some(Point2::new(1.0, 0.0))));
+        // En berøring er ett punkt (#268).
+        let touch = circle_circle(o, 1.0, Point2::new(2.0, 0.0), 1.0);
+        assert_eq!(touch, [Some(Point2::new(1.0, 0.0)), None]);
         // Sentrum to enheter ut i retning 60°, regnet med flyttall: berøringen står.
         let (s, c) = (PI / 3.0).sin_cos();
         let far = Point2::new(2.0 * c, 2.0 * s);

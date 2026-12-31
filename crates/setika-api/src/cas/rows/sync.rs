@@ -633,10 +633,12 @@ fn sync_where(
         let kind = was.map(|o| o.kind);
         let drawn_kind = was.filter(|o| drawable(o) && !is_complex_answer(o)).map(|o| o.kind);
         let old_name = was.map(|o| o.name.clone());
+        let old_definition = was.map(|o| o.definition.clone());
         if c.edit_input(id, expr.clone()).is_ok()
             || (rewritten == Some(row) && edit_alone(c, rows, id, &sides, &expr))
         {
             drop_old_sides(c, &sides);
+            swap_solution(c, id, &sides, old_definition);
             if resting {
                 rows[row - 1].hidden_by_engine = false;
                 walked = None;
@@ -917,6 +919,24 @@ fn lost_slider(c: &Construction, rows: &[Row], row: usize, id: ObjectId, expr: &
             .any(|(index, r)| index + 1 != row && r.sliders.iter().any(|s| s.id == parent))
             && c.get(parent).is_some_and(|slider| !used.contains(&slider.name))
     })
+}
+
+/// Kallet gir bare én løsning nå (sirkelen berører linjen), og `main` tok den fra en av de andre
+/// løsningene raden eier: den får løsningen `main` hadde (`old`), så to objekter ikke er samme punkt.
+fn swap_solution(
+    c: &mut Construction,
+    main: ObjectId,
+    companions: &[ObjectId],
+    old: Option<Built>,
+) {
+    let (Some(old), Some(now)) = (old, c.get(main).map(|o| o.definition.clone())) else { return };
+    if old == now {
+        return;
+    }
+    let twin = |id: &ObjectId| c.get(*id).is_some_and(|o| o.definition == now);
+    if let Some(id) = companions.iter().copied().find(twin) {
+        let _ = c.redefine(id, old);
+    }
 }
 
 /// De av `companions` som er andre løsninger av samme kall som `main` (`Skjæring(c, f, 2)` ved

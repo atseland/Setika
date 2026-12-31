@@ -8,7 +8,9 @@ Lager skjæringspunktene i grafikken og viser koordinatene, ett per linje, for e
 
 ## Begrensninger
 
+- To kuler som skjærer hverandre, har en sirkel felles. Den lager ikke Setika, og raden sier det.
 - I planet kan argumentene være `x` og tall: `x` er grafen $y = x$, og `4` er grafen $y = 4$. Skriv `Skjæring(f, g, 2)` med to grafer og et nummer for å få punkt nummer 2.
+- En likning som `x^3 + y^3 = 9` kan skjære en linje, et linjestykke eller en graf. To slike kurver, eller en slik kurve og en sirkel, kan Setika ikke skjære. Da står det i raden.
 - Kan Setika vise at objektene ikke skjærer hverandre, står «Objektene skjærer ikke hverandre.» under raden: som feil for to funksjoner, som merknad for en sirkel og en linje.
 - Faller objektene sammen, som to like linjer eller plan, står «Objektene faller sammen, så de har felles punkter overalt.» som merknad.
 - I planet kan en kurve med parameter, som `r(t) := (t, t^2)`, ikke stå i Skjæring. Raden sier hva du kan skrive i stedet.

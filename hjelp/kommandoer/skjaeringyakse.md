@@ -8,7 +8,7 @@ Gir punktet der grafen skjærer y-aksen, og lager det i **Grafikk**, for eksempe
 
 ## Begrensninger
 
-- Er funksjonen ikke definert i $x = 0$, som $\ln(x)$, står kallet uregnet i stedet for et svar.
+- Er funksjonen ikke definert i $x = 0$, som $\ln(x)$, sier raden at objektene ikke skjærer hverandre, og det lages ikke noe punkt.
 
 ## Se også
 
