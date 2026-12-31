@@ -179,9 +179,7 @@ pub(super) fn exact_vector(state: &State, id: ObjectId) -> Option<[Expr; 2]> {
     let (from, to) = match &object.definition {
         Definition::Vector { from, to } => (given_point(state, *from)?, given_point(state, *to)?),
         Definition::Expression(e) => {
-            eprintln!("DBGw {e:?} {:?}", written(state, e));
             let written = written(state, e)?;
-            eprintln!("DBGo {:?}", worked_out(&written));
             // `2u + v` er et regnestykke med vektorer.
             let items = crate::vectors::computed(state, &written)?;
             let [x, y] = <[Expr; 2]>::try_from(items).ok()?;
