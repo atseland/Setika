@@ -553,4 +553,4 @@ mod resting;
 mod state;
 pub(crate) use edit::{assign_number, claims_derivative, free_number, image_source, primed_in_use};
 pub use state::{GeoObject, TextRow};
-pub(crate) use state::{State, literal, literal_value, normalize, same_number};
+pub(crate) use state::{State, literal, literal_value, moved, normalize, same_number};

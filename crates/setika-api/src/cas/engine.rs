@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Mutex, PoisonError};
 
 use setika_expr::commands::{self, CasOp, Op, Owner};
-use setika_expr::{Expr, Number, Piece, msg};
+use setika_expr::{BinaryOp, Expr, Number, Piece, UnaryOp, msg};
 use setika_geo::angles;
 use setika_geo::symbolic::{self, Binding, Lookup, Sequence};
 use setika_geo::{Construction, Definition as Source, GeoObject, ObjectId, ObjectKind};
@@ -189,6 +189,17 @@ pub(crate) fn calls(expr: &Expr, op: CasOp) -> bool {
         if commands::find_any_case(Owner::Cas, name).is_some_and(|c| c.op == Op::Cas(op)))
 }
 
+/// Er uttrykket et utsagn, som er sant eller usant når det ikke har ukjente?
+pub(crate) fn is_statement(expr: &Expr) -> bool {
+    matches!(
+        expr,
+        Expr::Relation { .. }
+            | Expr::Equation { .. }
+            | Expr::Unary { op: UnaryOp::Not, .. }
+            | Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. }
+    )
+}
+
 /// `a = verdi` skrevet på en rad er en likning når raden skal løses.
 fn equation(expr: &Expr) -> Expr {
     match expr {
@@ -309,7 +320,7 @@ fn compute(mode: CasMode, expr: &Expr, scope: &dyn Lookup) -> Answer {
     // en navngitt liste (L4-C-1, L4-G-02). Et tall alene rundes som før.
     let number = |e: &Expr| matches!(e, Expr::Number(_));
     let alone = number(&result)
-        || matches!(&result, Expr::Unary { op: setika_expr::UnaryOp::Neg, expr } if number(expr));
+        || matches!(&result, Expr::Unary { op: UnaryOp::Neg, expr } if number(expr));
     let decimal_formula = setika_cas::has_decimal(&result) && !alone;
     if setika_cas::has_decimal(expr) || decimal_formula {
         return setika_cas::decimalize(&result, DIGITS).map_err(|e| e.message());
@@ -637,9 +648,7 @@ pub(crate) fn written_all_the_way(c: &Construction, object: &GeoObject) -> bool 
 fn literal(expr: &Expr) -> bool {
     match expr {
         Expr::Number(_) => true,
-        Expr::Unary { op: setika_expr::UnaryOp::Neg | setika_expr::UnaryOp::Degree, expr } => {
-            literal(expr)
-        }
+        Expr::Unary { op: UnaryOp::Neg | UnaryOp::Degree, expr } => literal(expr),
         Expr::Tuple(v) | Expr::List(v) => v.iter().all(literal),
         _ => false,
     }

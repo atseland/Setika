@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use setika_expr::{eval_f64, msg};
 
-use super::{Construction, State};
+use super::{Construction, State, moved};
 use crate::compute;
 use crate::curve_point;
 use crate::expression::GeoEnv;
@@ -127,7 +127,7 @@ impl Construction {
             for m in &movers {
                 let object = state.get_mut(*m)?;
                 if let Some([x, y]) = object.definition.free_point() {
-                    object.definition = Definition::FreePoint { x: x + dx, y: y + dy };
+                    object.definition = moved(&object.definition, &[x + dx, y + dy])?;
                 }
             }
             state.recompute(&movers);
@@ -297,7 +297,7 @@ fn move_point(state: &mut State, id: ObjectId, target: Point2) -> Result<(), Geo
     };
     match &mut state.get_mut(id)?.definition {
         d if d.free_point().is_some() => {
-            *d = Definition::FreePoint { x: target.x, y: target.y };
+            *d = moved(d, &[target.x, target.y])?;
         }
         Definition::PointOnObject { param, .. } => *param = new_param.unwrap_or(*param),
         Definition::PointAtDistance { angle, .. } => *angle = new_param.unwrap_or(*angle),

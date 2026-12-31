@@ -22,7 +22,7 @@ use crate::{ResultLine, ResultSign, ValueDto};
 use setika_expr::Message;
 use setika_expr::commands::{self, CasOp, MeasureOp, Op};
 use setika_expr::msg;
-use setika_expr::{BinaryOp, Expr, Number, UnaryOp};
+use setika_expr::{BinaryOp, Expr, Number, RelOp, UnaryOp};
 use setika_geo::Construction;
 use setika_geo::angles;
 use std::cell::RefCell;
@@ -58,6 +58,20 @@ pub(super) fn with_free_names<T>(names: &BTreeSet<String>, f: impl FnOnce() -> T
     let before = FREE.replace(names.clone());
     let out = f();
     FREE.set(before);
+    out
+}
+
+thread_local! {
+    /// `Løs`-kallet svaret på raden som regnes nå, kommer fra ([`solutions_of`]).
+    static SOLVED: RefCell<Option<Expr>> = const { RefCell::new(None) };
+}
+
+/// Kjør `f` for en rad med løsningene av `call` (`super::reuse::Trace::solved`), så de leses som i
+/// raden som løste likningen: med gradtegn på vinkler og ∨ mellom intervaller.
+pub(super) fn solutions_of<T>(call: Option<&Expr>, f: impl FnOnce() -> T) -> T {
+    let before = SOLVED.replace(call.cloned());
+    let out = f();
+    SOLVED.set(before);
     out
 }
 
@@ -485,12 +499,15 @@ fn run_rounded(
     // Fordelingene motoren lot stå etter å ha satt inn variabler og funksjoner, regnet ut som
     // desimaltall (L4-C-3).
     let distributions = std::cell::Cell::new(false);
-    let computed = |a: Expr| match crate::probability::computed_in_answer(&a, c) {
-        Some(found) => {
-            distributions.set(true);
-            found
+    let computed = |a: Expr| {
+        let a = crate::probability::exact_in_comparison(a);
+        match crate::probability::computed_in_answer(&a, c) {
+            Some(found) => {
+                distributions.set(true);
+                found
+            }
+            None => Ok(a),
         }
-        None => Ok(a),
     };
     let answer = answer.and_then(computed);
     // Leses før neste kall til motoren nullstiller det (E20a, E20b).
@@ -550,11 +567,13 @@ fn run_rounded(
         _ => None,
     };
     let more_digits = if rounded_by_command { numeric_of.as_ref() } else { precise };
-    let read = read_back(&angles::degree_form(&inserted), &result, precise, more_digits, c);
+    let solved =
+        crate::solve_note::solved(&inserted).cloned().or_else(|| SOLVED.with_borrow(Clone::clone));
+    let asked_for = angles::degree_form(solved.as_ref().unwrap_or(&inserted));
+    let read = read_back(&asked_for, &result, precise, more_digits, c);
     // `Løs` på en ulikhet: intervallene er alternativer og skrives med ∨, som løsningene av en
     // likning, ikke med komma som kan leses som «og» (E140).
-    let union =
-        matches!(solve, Some(CasOp::Solve)).then(|| setika_cas::interval_union(&read)).flatten();
+    let union = solved.is_some().then(|| setika_cas::interval_union(&read)).flatten();
     let read = union.unwrap_or(read);
     let note = crate::solve_note::empty_solution(&asked, &result, |complex| {
         cas.evaluate(CasMode::Exact, &complex, definitions).ok()
@@ -618,8 +637,16 @@ fn run_rounded(
             decided(mode, compared_question(&expr, definitions), compared)
         }
     };
-    let rounded_truth =
-        decided.and_then(|_| self::decided(mode, compared_question(&expr, definitions), &result));
+    let rounded_truth = decided.and_then(|_| {
+        let question = compared_question(&expr, definitions);
+        let compared = exact_answer.as_ref().unwrap_or(&result);
+        let logic = matches!(compared, Expr::Unary { .. } | Expr::Binary { .. });
+        let result = match origin.distributions || logic {
+            true => rounded_sides(compared, !origin.distributions),
+            false => result.clone(),
+        };
+        self::decided(mode, question, &result)
+    });
     let hides_exact =
         exact_answer.as_ref().is_some_and(|exact| !setika_cas::same_value(exact, &result));
     // Et vist desimalsvar som er avrundet, har alltid `≈`, også når raden under arver det eksakte
@@ -652,6 +679,15 @@ fn run_rounded(
     outcome.approximate = approximate
         || (decided.is_none() && (rounded_by_command || (rounded && !named_comparison)));
     outcome.exact = exact.filter(|_| decided.is_none());
+    // Koeffisientene i `f := RegLin(…)` er avrundet også når alle sifrene vises.
+    if rounded_by_command
+        && read.assigned_value().is_some_and(|value| !value.free_symbols().is_empty())
+        && let Some(line) = outcome.lines.first_mut()
+    {
+        result::approximate_name(line, &read);
+    }
+    // Navnet på en sammenligning (`t := Normalfordeling(…) > 0.5`) avgjøres i radene under.
+    outcome.digits_only = origin.distributions && decided.is_none();
     if let Some(note) = crate::solve_note::caveat(solve, caveat, approximate) {
         outcome.note = Some(note);
     }
@@ -665,11 +701,20 @@ fn run_rounded(
         sign.put_on(line);
     }
     match decided {
-        Some(truth) => Outcome {
-            boolean: Some(truth),
-            boolean_rounded: rounded_truth,
-            ..truth_outcome(truth, outcome)
-        },
+        Some(truth) => {
+            let decided = Outcome {
+                boolean: Some(truth),
+                boolean_rounded: rounded_truth,
+                ..truth_outcome(truth, outcome)
+            };
+            // En fordeling finnes bare som sifre, så den sammenlignes med dem, som i en rad under. Det
+            // samme gjelder et avrundet tall, men ikke når `Numerisk` står om hele spørsmålet.
+            if origin.distributions || rounded_by_command && numeric_of.is_none() {
+                decided.on_inexact()
+            } else {
+                decided
+            }
+        }
         None => outcome,
     }
 }
@@ -767,7 +812,10 @@ impl Sign {
 /// standardform.
 pub(super) fn approximated(lines: &mut [ResultLine]) {
     for line in lines {
-        line.sign = ResultSign::Approx;
+        // `f ≈ 1.235*x` har tegnet i svaret ([`result::approximate_name`]).
+        if line.sign != ResultSign::Gives || !line.value.text.contains(" ≈ ") {
+            line.sign = ResultSign::Approx;
+        }
         let value = format::rounded_whole_in_powers(&line.value, engine::DIGITS);
         result::set_value(line, value);
     }
@@ -851,17 +899,25 @@ fn compared_question<'a>(expr: &'a Expr, definitions: &'a Definitions) -> &'a Ex
 /// Er raden en sammenligning mellom tall (ingen ukjente) som kan avgjøres? En likning med ukjente,
 /// `x = 2`, forblir en likning; kommandoer som `Løs(…)` berøres ikke.
 pub(super) fn decided(mode: CasMode, question: &Expr, result: &Expr) -> Option<bool> {
-    let logic = matches!(
-        question,
-        Expr::Relation { .. }
-            | Expr::Equation { .. }
-            | Expr::Unary { op: UnaryOp::Not, .. }
-            | Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. }
-    );
-    if !logic || !matches!(mode, CasMode::Exact | CasMode::Numeric) {
+    if !engine::is_statement(question) || !matches!(mode, CasMode::Exact | CasMode::Numeric) {
         return None;
     }
     setika_cas::decide(result)
+}
+
+/// Sammenligningene i `statement` med tallene rundet av som i visningen, også inne i `og` og
+/// `eller`. Med `inequalities` usann beholder ulikhetene alle sifrene: `p < 1` skal ikke bli usann
+/// fordi `p` vises som 1.
+fn rounded_sides(statement: &Expr, inequalities: bool) -> Expr {
+    let round = |e: &Expr| setika_cas::numeric(e, engine::DIGITS).unwrap_or_else(|_| e.clone());
+    match statement {
+        Expr::Equation { .. } | Expr::Relation { op: RelOp::Ne, .. } => {
+            statement.map_children(round)
+        }
+        Expr::Relation { .. } if inequalities => statement.map_children(round),
+        e if engine::is_statement(e) => e.map_children(|e| rounded_sides(e, inequalities)),
+        e => e.clone(),
+    }
 }
 
 /// Er raden et ja/nei-spørsmål til figuren (`ErVinkelrett(u, v)`, `p = ErParallell(g, h)`)?

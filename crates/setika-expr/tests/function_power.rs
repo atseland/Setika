@@ -1,7 +1,7 @@
 //! En potens på navnet til en funksjon eleven har definert, og så en parentes (`f^2(3)`), ble lest
 //! som ganging: `f(x)^2*3`. Nå er det en feil som viser skrivemåten.
 
-use setika_expr::{ParseContext, parse_formula_with, parse_with, to_text};
+use setika_expr::{ParseContext, parse, parse_formula_with, parse_with, to_text};
 
 fn context() -> ParseContext {
     let mut ctx = ParseContext::new();
@@ -118,5 +118,53 @@ fn minus_one_without_an_argument_shows_both_readings() {
         ("a^(-1)", "a^-1"),
     ] {
         assert_eq!(to_text(&parse_with(input, &context()).expect(input)), text, "{input}");
+    }
+}
+
+/// #267: `ln^(-1)(x)` ble lest som `1/ln(x)`. Bare de trigonometriske har skrivemåten i lærebøkene.
+#[test]
+fn minus_one_on_other_functions_is_not_read() {
+    for (input, code, name, shown) in [
+        ("ln^(-1)(x)", "parse.inverseNotation", "ln", "Invers(ln(x))"),
+        ("ln⁻¹ x", "parse.inverseNotation", "ln", "Invers(ln(x))"),
+        ("2 + log_2^(-1)(x)", "parse.inverseNotation", "log_2", "Invers(log_2(x))"),
+        ("sqrt^-1(x)", "parse.inverseNotation", "sqrt", "Invers(sqrt(x))"),
+        ("exp^(-1)(3)", "parse.inverseCall", "exp", "g(3)"),
+        ("ln^(-1)(2x)", "parse.inverseCall", "ln", "g(2*x)"),
+        ("log_2^(-1)", "parse.inverseAlone", "log_2", "Invers(log_2(x))"),
+    ] {
+        let error = parse(input).expect_err(input).message;
+        assert_eq!(&*error.code, code, "{input}");
+        assert_eq!(error.text_param("name"), Some(name), "{input}");
+        let given = ["suggestion", "call", "inverse"].iter().find_map(|p| error.text_param(p));
+        assert_eq!(given, Some(shown), "{input}");
+    }
+    for (input, text) in [("ln^2(x)", "ln(x)^2"), ("ln^(-2)(x)", "ln(x)^-2")] {
+        assert_eq!(to_text(&parse(input).expect(input)), text);
+    }
+}
+
+/// #267: navnet på en innebygd funksjon alene ble lest som et ukjent navn.
+#[test]
+fn a_function_name_needs_an_argument() {
+    for (input, name) in [
+        ("sin", "sin"),
+        ("sin^2", "sin"),
+        ("2/sin", "sin"),
+        ("(ln)^2", "ln"),
+        ("log(sin)", "sin"),
+        ("Invers(ln)", "ln"),
+        ("log_2", "log_2"),
+        ("x + sqrt", "sqrt"),
+        ("f(x) := sin", "sin"),
+        ("sin == 3", "sin"),
+        ("max + 1", "max"),
+    ] {
+        let error = parse(input).expect_err(input).message;
+        assert_eq!(&*error.code, "parse.missingArgument", "{input}");
+        assert_eq!(error.text_param("name"), Some(name), "{input}");
+    }
+    for input in ["sin = 3", "max = 3"] {
+        assert_eq!(&*parse(input).expect_err(input).message.code, "parse.reservedName", "{input}");
     }
 }

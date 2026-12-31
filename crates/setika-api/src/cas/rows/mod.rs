@@ -69,8 +69,8 @@ pub(crate) use give_rows::{
 pub(crate) use groups::{Groups, companion_number, companions};
 pub(crate) use locals::{Locals, locals_after};
 pub(crate) use measure::{
-    built_on_decimals, decimal_equation, decimal_form, exact_line, found_numerically,
-    is_point_or_vector, measured, plane_exact_value, plane_point,
+    built_on_decimals, built_on_long_numbers, decimal_equation, decimal_form, exact_line,
+    found_numerically, is_point_or_vector, measured, plane_exact_value, plane_point,
 };
 #[cfg(test)]
 pub(crate) use memo::evaluate_fresh;

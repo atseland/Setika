@@ -209,9 +209,6 @@ const CASES: &[(&str, &str, &str)] = &[
     ("[0, 1, 2]", "[0, 1, 2]", "[0, 1, 2]"),
     (r#""Hei på \"deg\"""#, r#""Hei på \"deg\"""#, r#"\text{Hei på "deg"}"#),
     (r#""50% & {x}""#, r#""50% & {x}""#, r"\text{50\% \& \{x\}}"),
-    // Funksjonsnavn uten argument
-    ("sin", "sin", r"\mathrm{sin}"),
-    ("(sin)^2", "(sin)^2", r"\mathrm{sin}^{2}"),
 ];
 
 #[test]

@@ -192,15 +192,21 @@ impl Session {
         if ![x, y, z].iter().all(|v| v.is_finite()) {
             return false;
         }
+        // En koordinat som ikke flyttes, beholder tallet slik det er skrevet.
+        let now = match self.surface.construction.get(ObjectId(id)).map(|o| &o.value) {
+            Some(GeoValue::Space(SpaceValue::Point(p))) => Some([p.x, p.y, p.z]),
+            _ => None,
+        };
         let round = rounding(units_per_px);
+        let to = [x, y, z];
+        let to = std::array::from_fn(|i| match now.map(|now| now[i]) == Some(to[i]) {
+            true => to[i],
+            false => round(to[i]),
+        });
         self.continue_gesture(gesture.map(|g| (id, g)));
         // Raden som viser punktet, får de nye koordinatene.
         self.grouped(|s| {
-            let moved = s
-                .surface
-                .construction
-                .drag_point3(ObjectId(id), [round(x), round(y), round(z)])
-                .is_ok();
+            let moved = s.surface.construction.drag_point3(ObjectId(id), to).is_ok();
             if moved {
                 s.follow_points();
             }

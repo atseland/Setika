@@ -32,6 +32,7 @@ use setika_expr::msg;
 mod assuming;
 mod candidates;
 mod cases;
+mod counting;
 pub(crate) mod edge;
 mod families;
 mod forms;
