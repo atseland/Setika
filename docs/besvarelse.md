@@ -131,6 +131,7 @@ Filformat: `answers`, `figures` per oppgave og `included` per CAS-rad; se ARCHIT
   definisjonsmengde letes det i fra −10 til 10, ikke i elevens utsnitt, så figuren er den samme
   uansett hvor eleven har panorert; en graf uten særpunkter (`1/x`, `e^x`) gir et utvalg av
   punktene innenfor samme område (er alle utenfor ±10, som `1000/x`, brukes de nærmeste).
+  En vektorfunksjon rammes inn med hele definisjonsmengden, eller med `t` fra −10 til 10 uten en.
   Rette linjer, også loddrette, har et punkt på linja og skjærer grafene. Hver graf har minst ett
   punkt, så en graf ved siden av et punkt vises selv om y-skjæringen er for langt unna. Nullpunkter tas alltid med. Skjæringen med y-aksen tas
   med så lenge den ikke drar rammen over fire ganger ut over resten (minst 30 enheter);
