@@ -437,12 +437,13 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
             { id: "advanced", label: t("props.tab.advanced"), content: advanced },
           ]}
         />
-        <Show when={problem()}>
-          <p class="error" role="alert">
-            {problem()}
-          </p>
-        </Show>
       </div>
+      {/* Utenfor rulleområdet, så feilen er synlig uansett hvilket felt eleven skriver i. */}
+      <Show when={problem()}>
+        <p class="error" role="alert">
+          {problem()}
+        </p>
+      </Show>
       <div class="egenskaper-fot">
         <span class="hint">{t("props.immediate")}</span>
         <button type="submit" class="tekstknapp primar">

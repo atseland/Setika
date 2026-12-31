@@ -1101,13 +1101,17 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await touch(0, 30);
     await t.idle();
     assert.equal(await menu.count(), 0, "et kort trykk åpnet menyen");
-    // Et skjelv på 6 px er fortsatt et langt trykk, og diagrammet blir stående.
-    await touch(6, 650);
+    // Et skjelv på 3 px er fortsatt et langt trykk, og diagrammet blir stående.
+    await touch(3, 650);
     await menu.waitFor();
     await t.idle();
     assert.deepEqual(await chartAnchor(), before);
     await t.page.keyboard.press("Escape");
     await menu.waitFor({ state: "detached" });
+    // Et langsomt drag på noen få piksler er et drag fra diagrammet har begynt å flytte seg.
+    await touch(6, 650);
+    await t.idle();
+    assert.equal(await menu.count(), 0, "et langsomt drag åpnet menyen");
     await touch(200, 650);
     await t.until(async () => (await chartAnchor()).col > before.col, "diagrammet er flyttet");
     assert.equal(await menu.count(), 0, "et drag åpnet menyen");

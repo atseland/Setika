@@ -4,7 +4,7 @@ type: feilsøking
 title: Celleområdet hører til regnearket
 summary: Hvorfor CAS ikke leser celler som A1:B4, og hvordan du bruker dataene fra regnearket.
 commands: RegLin
-errors: cellRange, cas.cellNotNumber, cas.cellName, cell.casName
+errors: cellRange, cas.cellNotNumber, cas.cellName, cas.cellLinked, cell.casName
 ---
 
 Meldingen står i raden i stedet for et svar:
@@ -30,6 +30,9 @@ RegLin((1, 2), (2, 4), (3, 5), (4, 8))
 
 I en CAS-rad er `B3` en bokstav, også når cellen B3 har et innhold. Raden regner med bokstaven, og merknaden under sier
 at CAS ikke leser cellen. Skriv tallet i raden, eller lag en liste i regnearket med **Lag liste**.
+
+Lager raden noe i grafikken, som `f(x) := A1*x`, følger grafen og radene under tallet i cellen A1. Merknaden under raden
+sier det. Skriv tallet i raden hvis figuren ikke skal endre seg med cellen.
 
 Det gjelder andre veien også: et tall du har definert i CAS, som `k := 100`, finnes ikke i regnearket. Skriv tallet i en
 celle, og vis til cellen i formelen.

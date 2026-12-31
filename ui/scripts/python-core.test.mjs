@@ -126,6 +126,9 @@ test("norske ord i vilkår og «else if» får sin egen forklaring", async () =>
     ["x = 2\nprint((x + 1) mod 2)", "«mod» heter «%» i Python"],
     [after("ellers:"), "«ellers» heter «else» i Python"],
     [after("elles :"), "«elles» heter «else» i Python"],
+    [after("ellers"), "«ellers» heter «else» i Python"],
+    [after("elles  # resten\n"), "«elles» heter «else» i Python"],
+    ["x = 2\nif x > 7:\n    x = 1\nellers\nx = 3", "«ellers» heter «else» i Python"],
     [after("ellers hvis x > 5:"), "«ellers hvis» heter «elif» i Python"],
     // Ordet er et navn, står i en tekst eller en kommentar, eller hermetegnene mangler.
     ["mod = 2\nif mod > 1\n    mod = 3", "Det mangler et kolon"],
@@ -135,8 +138,12 @@ test("norske ord i vilkår og «else if» får sin egen forklaring", async () =>
     ["print(Hei og hopp)", "Det mangler kanskje et komma"],
     ["x = 2\nif x = 2 og x > 1:\n    x = 1", "Bruk == for å sammenligne"],
     [after("else"), "Det mangler et kolon"],
+    ["ellers = 2\nx = ellers\n    x = 1", "Linjen er rykket inn uten grunn"],
   ])
     assert.equal(title(source), expected, source);
+  // Feilen står på linjen med ordet, ikke på innrykket under.
+  assert.equal(run(after("ellers\n\n    # resten")).error.line, 4);
+  assert.equal(run(after("x = 1")).error.line, 5);
 });
 
 test("innrykket etter en feil på linjen over er ikke en egen feil", async () => {
@@ -145,12 +152,13 @@ test("innrykket etter en feil på linjen over er ikke en egen feil", async () =>
     const lines = code.split("\n");
     return indentFollowsError(lines.length, lines, new Set(errors));
   };
-  assert.equal(follows("if x = 2:\n    x = 1", [1]), true);
-  assert.equal(follows("if x mod 2:\n\n    # rest\n    x = 1", [1]), true);
-  assert.equal(follows("ellers:\n    x = 1"), true);
-  assert.equal(follows("x = 2\n    x = 1"), false);
-  assert.equal(follows("if x = 2:\n    x = 1\ny = 2\n    x = 1", [1]), false);
-  assert.equal(follows("    x = 1"), false);
+  assert.equal(follows("if x = 2:\n    x = 1", [1]), 1);
+  assert.equal(follows("if x mod 2:\n\n    # rest\n    x = 1", [1]), 1);
+  assert.equal(follows("ellers:\n    x = 1"), 1);
+  assert.equal(follows("x = 1\nellers\n    x = 1"), 2);
+  assert.equal(follows("x = 2\n    x = 1"), null);
+  assert.equal(follows("if x = 2:\n    x = 1\ny = 2\n    x = 1", [1]), null);
+  assert.equal(follows("    x = 1"), null);
 });
 
 test("skilpaddens posisjon, retning og avstand", async () => {

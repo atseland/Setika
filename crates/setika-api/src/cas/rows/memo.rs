@@ -12,7 +12,7 @@ use crate::CasRowDto;
 use crate::cas::engine::SymbolicCas;
 use crate::cas::names::Names;
 use setika_doc::{AngleUnit, AnswerForm, Language, Rounding};
-use setika_geo::Construction;
+use setika_geo::{Construction, ObjectId, ObjectKind};
 
 pub(crate) fn evaluate(
     rows: &[Row],
@@ -242,15 +242,28 @@ impl Memo {
 
     /// Merknaden under en rad som regner med navnet på en celle med innhold: CAS leser ikke
     /// cellene (D116), så `B3` er en bokstav der. Settes hver gang, for cellene endres uten at
-    /// radene regnes ut på nytt. En rad som har en feil eller en annen merknad, står. Det gjør
-    /// også en rad med et objekt (`f(x) := A1*x`, en liste laget fra regnearket): objektet leser
-    /// cellen, og radene under regner med verdien.
+    /// radene regnes ut på nytt. En rad som har en feil eller en annen merknad, står. En rad med et
+    /// objekt (`f(x) := A1*x`) sier at grafikken bruker verdien: raden viser bokstaven, mens
+    /// objektet og radene under følger cellen. En liste laget fra regnearket viser cellene sine
+    /// selv og får ingen merknad.
     pub(crate) fn tell_cells(&self, dtos: &mut [std::sync::Arc<CasRowDto>], c: &Construction) {
         let Some(last) = self.last.as_ref().filter(|_| c.sheet().used_range().is_some()) else {
             return;
         };
         for (dto, trace) in dtos.iter_mut().zip(&last.traces) {
-            if dto.error.is_some() || dto.note.is_some() || dto.object.is_some() {
+            if dto.error.is_some() || dto.note.is_some() {
+                continue;
+            }
+            let object = dto.object.and_then(|id| c.get(ObjectId(id)));
+            if let Some(object) = object {
+                let cell = (object.kind != ObjectKind::List)
+                    .then(|| c.definition_expr(object.id).ok())
+                    .flatten()
+                    .and_then(|e| e.free_symbols().into_iter().find(|n| c.is_filled_cell(n)));
+                if let Some(name) = cell {
+                    std::sync::Arc::make_mut(dto).note =
+                        Some(setika_expr::msg!("cas.cellLinked", name = name).into());
+                }
                 continue;
             }
             let Some(result) = &trace.result else { continue };
@@ -330,7 +343,7 @@ fn same_as_full(reused: &Pass, rows: &[Row], c: &Construction, form: AnswerForm)
 
 /// Radene står som i forrige gjennomgang: like mange, med samme objekt, og ingen er blitt eller
 /// sluttet å være et deloppgavemerke. Svaret er objektene til radene med ny tekst.
-fn kept_rows(last: &Last, rows: &[Row]) -> Option<Vec<Option<setika_geo::ObjectId>>> {
+fn kept_rows(last: &Last, rows: &[Row]) -> Option<Vec<Option<ObjectId>>> {
     if last.traces.len() != rows.len() || last.start.owns.len() != rows.len() {
         return None;
     }
@@ -357,12 +370,7 @@ fn kept_rows(last: &Last, rows: &[Row]) -> Option<Vec<Option<setika_geo::ObjectI
 /// er ny) eller er et fritt punkt eller et tall før og etter: det
 /// som endres under draing av et punkt og med en glider. Teksten kan bare være ny i en rad som
 /// viser et slikt objekt slik det er nå (`new_text`). Alt annet bygger starten på nytt (#5).
-fn same_start(
-    last: &Last,
-    reuse: &Reuse,
-    new_text: &[Option<setika_geo::ObjectId>],
-    c: &Construction,
-) -> bool {
+fn same_start(last: &Last, reuse: &Reuse, new_text: &[Option<ObjectId>], c: &Construction) -> bool {
     use setika_expr::{Expr, UnaryOp};
     use setika_geo::Definition as Built;
     let number = |e: &Expr| match e {

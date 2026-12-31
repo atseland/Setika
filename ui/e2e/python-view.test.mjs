@@ -233,6 +233,18 @@ test("sanntidssjekk: bare reelle feil, etter en pause, aldri på linjen markøre
   // Nå står markøren på linje 2: merknaden der skjules, og linjen eleven forlot, får sin.
   await mark.filter({ hasText: "hoyde" }).waitFor();
   assert.equal(await mark.count(), 2);
+  // `ellers` uten kolon er ingen feil for Ruff: merknaden om innrykket under står på ordet.
+  await app.setCode("x = 2\nif x > 7:\n    x = 1\nellers\n    x = 3\nprint(x)");
+  await mark.waitFor();
+  assert.deepEqual(await mark.allInnerTexts(), ["ellers"]);
+  await app.page.keyboard.press("F8");
+  await app
+    .spoken()
+    .filter({ hasText: /Linje 4: «ellers» heter «else» i Python/ })
+    .waitFor();
+  // Med markøren på linjen vises ikke merknaden; en ny feil nederst gir en å slå av under.
+  await app.setCode("print(raduis)\n");
+  await mark.waitFor();
   await choose("Sjekk koden mens jeg skriver");
   await app.page.keyboard.press("Escape");
   assert.equal(await mark.count(), 0);

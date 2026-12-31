@@ -1022,6 +1022,7 @@
   "error.cas.slopeSpace": "A line in space has no slope. Use its direction vector, or Angle between the line and a plane.",
   "error.cas.searchedSolutions": "Numerical solution. There may be more; check with the graph.",
   "error.cas.searchedPoints": "Found numerically. There may be more points; check with the graph.",
+  "error.cas.cellLinked": "{name} is a cell in the spreadsheet, and the graphics use its value.",
   "error.cas.cellName": "CAS does not read the spreadsheet cells, so {name} is a letter here.",
   "error.cas.periodicPoints": "There are infinitely many points. These are the ones in view; check with the graph.",
   "error.cas.onlyApproximate": "Builds on approximate values, so the answer is approximate.",

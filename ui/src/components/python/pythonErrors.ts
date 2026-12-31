@@ -32,7 +32,7 @@ const KEYWORD =
 const STRING = /"""[^]*?"""|'''[^]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g;
 
 /** Ord og tegn der Python har et eget: `x > 0 og x < 3`, `x > 0 && x < 3`, `ikke x`, `x er 2`, `x mod 2`,
- *  `ellers:`, og `else if` for `elif`.
+ *  `ellers:` (også uten kolon), og `else if` for `elif`.
  *  Et slikt ord ved siden av en verdi er alltid en syntaksfeil, så `og` som navn på en variabel
  *  gir ingen forklaring. Python selv foreslår `or` for både `og` og `er`. */
 export function wordMistake(line: string) {
@@ -40,9 +40,8 @@ export function wordMistake(line: string) {
   const elseIf = /^\s*((?:else|ellers|elles)\s*(?:if|hvis|viss))\b/.exec(code);
   if (elseIf)
     return said("python.err.word", "python.err.elif.hint", { word: elseIf[1], python: "elif" });
-  const other = /^\s*(ellers|elles)\s*:/.exec(code);
-  if (other)
-    return said("python.err.word", "python.err.elif.hint", { word: other[1], python: "else" });
+  const other = /^\s*(ellers|elles)\s*(?::|$)/.exec(code);
+  if (other) return otherwise(other[1]);
   const mod = /[\p{L}\p{N}_)\]]\s+mod\s+[\p{L}\p{N}_(]/u.test(code);
   // Bare i et vilkår: i `print(Hei og hopp)` er det hermetegnene som mangler, ikke `and`.
   if (!/^\s*(if|elif|while)\b|[<>]|[=!]=|\b(True|False)\b/.test(code)) return mod ? modulo : null;
@@ -58,14 +57,18 @@ export function wordMistake(line: string) {
   return mod ? modulo : null;
 }
 
+const otherwise = (word: string) =>
+  said("python.err.word", "python.err.elif.hint", { word, python: "else" });
+
 const modulo = said("python.err.word", "python.err.mod.hint", { word: "mod", python: "%" });
 
-/** Er innrykket på linje `row` (fra 1) bare en følge av feilen på linjen over? Etter `if x mod 2:` eller
- *  `ellers:` kjenner ikke Python igjen blokken, men eleven har rykket inn riktig. */
+/** Linjen over når innrykket på linje `row` (fra 1) bare er en følge av feilen der, ellers `null`. Etter
+ *  `if x mod 2:` eller `ellers:` kjenner ikke Python igjen blokken, men eleven har rykket inn riktig. */
 export function indentFollowsError(row: number, lines: string[], errors: Set<number>) {
   let above = row - 1;
   while (above > 0 && /^\s*(#|$)/.test(lines[above - 1])) above -= 1;
-  return above > 0 && (errors.has(above) || wordMistake(lines[above - 1]) !== null);
+  const follows = above > 0 && (errors.has(above) || wordMistake(lines[above - 1]) !== null);
+  return follows ? above : null;
 }
 
 const logic = (word: string) =>
@@ -90,7 +93,13 @@ function syntax(detail: string, line: string) {
   return null;
 }
 
-function indentation(detail: string) {
+function indentation(detail: string, line: string) {
+  // `ellers` uten kolon er en gyldig linje for Python, så feilen kommer først på innrykket under
+  // (`skolepy.py` peker på linjen med ordet).
+  if (/unexpected indent/.test(detail)) {
+    const word = wordMistake(line);
+    if (word) return word;
+  }
   if (/expected an indented block/.test(detail))
     return said("python.err.indentExpected", "python.err.indentExpected.hint");
   if (/unexpected indent/.test(detail))
@@ -107,11 +116,12 @@ function match(error: PyError) {
     case "UnboundLocalError":
       // `ikke(x > 3)` er et kall for Python, så feilen er at navnet mangler.
       if (name === "ikke" || name === "ikkje") return logic(name);
+      if (name === "ellers" || name === "elles") return otherwise(name);
       return name ? said("python.err.name", "python.err.name.hint", { name }) : null;
     case "SyntaxError":
       return syntax(detail, error.text ?? "");
     case "IndentationError":
-      return indentation(detail);
+      return indentation(detail, error.text ?? "");
     case "TabError":
       return said("python.err.tabs", "python.err.tabs.hint");
     case "TypeError":

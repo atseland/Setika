@@ -889,6 +889,21 @@ describe("Layout og navigasjon", () => {
         .locator(".egenskaper-innhold")
         .evaluate((e) => e.clientHeight);
       assert.ok(scrollHeight >= scroll, `rulleområdet i Egenskaper er ${scrollHeight} px`);
+      // En feil i et felt øverst er synlig uten å rulle.
+      const definition = t.properties().getByRole("textbox", { name: "Definisjon" });
+      await definition.fill("x^2 +");
+      await definition.press("Enter");
+      const problem = t.properties().getByRole("alert");
+      await problem.waitFor();
+      assert.equal(
+        await problem.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const seen = document.elementFromPoint(box.left + 12, box.top + box.height / 2);
+          return el.contains(seen) && box.bottom <= innerHeight;
+        }),
+        true,
+        "feilen er synlig",
+      );
     });
   }
 

@@ -135,7 +135,7 @@ pub(super) fn compare(s: &Session, log: &[String]) {
     // Merknaden om cellene (`Memo::tell_cells`) settes utenfor hukommelsen, hver gang.
     let mut remembered = remembered;
     for row in &mut remembered {
-        row.note.take_if(|note| note.code == "cas.cellName");
+        row.note.take_if(|note| matches!(&*note.code, "cas.cellName" | "cas.cellLinked"));
     }
     if remembered != fresh {
         for (a, b) in remembered.iter().zip(&fresh) {

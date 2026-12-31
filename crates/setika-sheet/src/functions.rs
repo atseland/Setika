@@ -50,10 +50,12 @@ pub(crate) fn function(name: &str) -> Option<Function> {
     })
 }
 
-fn uses_cells(expr: &Expr) -> bool {
+/// Må uttrykket regnes ut i arket? Det har en celle, eller en funksjon bare arket har.
+fn uses_sheet(expr: &Expr) -> bool {
     match expr {
         Expr::Symbol(s) => CellRef::from_symbol(s).is_some(),
-        _ => expr.children().into_iter().any(uses_cells),
+        Expr::Call { name, .. } if name == EQUALS || is_function(name) => true,
+        _ => expr.children().into_iter().any(uses_sheet),
     }
 }
 
@@ -202,13 +204,14 @@ impl<'a> Scope<'a> {
         let [a, b] = args else {
             return Err(EvalError::Arity("=".into()));
         };
-        // En tom celle er lik både 0 og den tomme teksten.
         let empty = |e: &Expr| matches!(e, Expr::Symbol(s) if CellRef::from_symbol(s).is_some_and(|c| *self.sheet.value(c) == Value::Empty));
-        let blank = |e: &Expr| matches!(e, Expr::Text(t) if t.is_empty());
-        if (empty(a) && blank(b)) || (blank(a) && empty(b)) {
+        let blank = |o: &Operand| matches!(o, Operand::Text(t) if t.is_empty());
+        let (empty_a, empty_b) = (empty(a), empty(b));
+        let (a, b) = (self.operand(a)?, self.operand(b)?);
+        // En tom celle er lik både 0 og den tomme teksten.
+        if (empty_a && blank(&b)) || (blank(&a) && empty_b) {
             return Ok(1.0);
         }
-        let (a, b) = (self.operand(a)?, self.operand(b)?);
         let unknown = |o: &Operand| matches!(o, Operand::Number(v) if v.is_nan());
         if unknown(&a) || unknown(&b) {
             return Ok(f64::NAN);
@@ -572,7 +575,7 @@ impl<'a> Scope<'a> {
                     let mut filled = 0usize;
                     self.sheet.for_each_value(range, |v| filled += usize::from(*v != Value::Empty));
                     let blank = others(filled);
-                    let empty_text = if t.trim().is_empty() { found.count_text("") } else { 0 };
+                    let empty_text = if t.is_empty() { found.count_text("") } else { 0 };
                     let count =
                         if comparison == Comparison::Equal { blank + empty_text } else { filled };
                     return Ok(count as f64);
@@ -721,7 +724,8 @@ pub(crate) fn range_argument(arg: &Expr) -> Option<CellRange> {
     }
 }
 
-/// Del `">=4"` i sammenlikning og verdi.
+/// Del `">=4"` i sammenlikning og verdi. Mellomrommet ved siden av tegnet hører ikke med
+/// (`"≠ ja"`), men ellers er det en del av teksten, som i Excel: `" "` er ikke den tomme teksten.
 pub(crate) fn split_criterion(s: &str) -> (Comparison, &str) {
     use Comparison::*;
     const OPERATORS: &[(&str, Comparison)] = &[
@@ -736,10 +740,10 @@ pub(crate) fn split_criterion(s: &str) -> (Comparison, &str) {
         ("<", Less),
         ("=", Equal),
     ];
-    let s = s.trim();
     OPERATORS
         .iter()
-        .find_map(|(written, c)| s.strip_prefix(written).map(|rest| (*c, rest.trim())))
+        .find_map(|(written, c)| s.trim_start().strip_prefix(written).map(|rest| (*c, rest)))
+        .map(|(c, rest)| (c, if rest.trim().is_empty() { rest } else { rest.trim() }))
         .unwrap_or((Equal, s))
 }
 
@@ -790,8 +794,8 @@ impl Env for Scope<'_> {
         if name == EQUALS {
             return Some(self.equals(args));
         }
-        // Objektfunksjoner i appen har forrang når ingen celler er involvert.
-        if !args.iter().any(uses_cells)
+        // Objektfunksjoner i appen har forrang når argumentene ikke er arkets egne.
+        if !args.iter().any(uses_sheet)
             && let Some(r) = self.external.call_expr(name, args)
         {
             return Some(r);

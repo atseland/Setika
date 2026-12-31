@@ -112,9 +112,11 @@ async function check(view: EditorView): Promise<readonly Diagnostic[]> {
     all.filter((d) => d.code === "invalid-syntax" && !indented(d)).map((d) => d.start_location.row),
   );
   for (const d of all) {
-    if (indented(d) && indentFollowsError(d.start_location.row, text.split("\n"), errors)) continue;
-    let from = position(state, d.start_location);
-    let to = position(state, d.end_location);
+    const above = indented(d) && indentFollowsError(d.start_location.row, text.split("\n"), errors);
+    if (above && errors.has(above)) continue;
+    // `ellers` uten kolon er ingen feil for Ruff, så merknaden om innrykket flyttes opp til ordet.
+    let from = position(state, above ? { row: above, column: 1 } : d.start_location);
+    let to = above ? state.doc.lineAt(from).to : position(state, d.end_location);
     // Feil som strekker seg til linjen under (for eksempel «mangler kolon»), hører til linjen de begynner på.
     if (state.doc.lineAt(to).number !== state.doc.lineAt(from).number)
       to = state.doc.lineAt(from).to;

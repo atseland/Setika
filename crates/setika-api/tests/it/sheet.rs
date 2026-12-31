@@ -365,6 +365,112 @@ fn a_second_paste_of_a_cut_does_not_rewrite_new_formulas() {
     assert_eq!(input_of(&s, "D1"), "=A9");
 }
 
+/// Utklippet er brukt også når det bare ble limt inn, fordi det sto noe nytt i cellen: en ny `=A1`
+/// skrives ikke om når det limes inn en gang til.
+#[test]
+fn a_cut_pasted_over_new_content_is_used() {
+    let mut s = Session::new();
+    s.sheet_set("A1", "3").unwrap();
+    let text = s.sheet_clip("A1", true).unwrap();
+    s.sheet_clear("A1").unwrap();
+    s.sheet_set("A1", "7").unwrap();
+    s.sheet_paste_clip("B1", &text).unwrap();
+    s.sheet_clear("A1").unwrap();
+    s.sheet_set("D1", "=A1").unwrap();
+    s.sheet_paste_clip("C1", &text).unwrap();
+    assert_eq!(input_of(&s, "D1"), "=A1");
+    assert_eq!((input_of(&s, "B1"), input_of(&s, "C1")), ("3".into(), "3".into()));
+    // Angret er utklippet ubrukt igjen, som ved en flytting.
+    for _ in 0..5 {
+        assert!(s.undo());
+    }
+    assert_eq!(input_of(&s, "A1"), "");
+    s.sheet_set("D1", "=A1").unwrap();
+    s.sheet_paste_clip("C1", &text).unwrap();
+    assert_eq!(input_of(&s, "D1"), "=C1");
+}
+
+/// Funksjonene bare arket har, regnes ut i arket også uten en celle i argumentet.
+#[test]
+fn sheet_functions_of_numbers_are_calculated_inside_other_functions() {
+    let mut s = Session::new();
+    for (formula, shown) in [
+        ("=Maks(ROUND(0.25; 1))", "0.3"),
+        ("=Min(0=0.5; 2)", "0"),
+        ("=Sum(2<>1)", "1"),
+        ("=Maks(1; 2)", "2"),
+    ] {
+        s.sheet_set("A1", formula).unwrap();
+        assert_eq!(s.sheet_cell("A1").unwrap().text, shown, "{formula}");
+    }
+}
+
+/// Formlene følger når et objekt får nytt navn, som radene og definisjonene gjør.
+#[test]
+fn formulas_follow_when_an_object_is_renamed() {
+    fn rename(s: &mut Session, old: &str, new: &str) {
+        let id = crate::common::id(s, old);
+        let patch = serde_json::from_value(serde_json::json!({ "name": new })).unwrap();
+        s.update_objects(&[id], &patch);
+        assert_eq!(crate::common::id(s, new), id);
+    }
+    let mut s = Session::new();
+    for text in ["f(x) = x^2", "f'(x)", "P = (1, 2)", "s = 2", "k = 3", "α = 4"] {
+        eval(&mut s, text);
+    }
+    let cells = [
+        ("A1", "3"),
+        ("B1", "=2A1 + 2f(2) + f(A1)"),
+        ("B2", "=x(P)*s"),
+        ("B3", "=2k*s + s^2"),
+        ("B4", "=Hvis(A1 > s; \"s og f(2)\"; s)"),
+        ("B5", "=f'(2)"),
+        ("B6", "=2α + α*s"),
+        ("B7", "=SUM(A1; s)"),
+        ("B8", "=A1*2"),
+        ("B9", "s"),
+    ];
+    for (cell, text) in cells {
+        s.sheet_set(cell, text).unwrap();
+    }
+    let shown = |s: &Session| cells.map(|(c, _)| s.sheet_cell(c).unwrap().text);
+    let before = shown(&s);
+    assert!(before.iter().all(|t| !t.starts_with('#')), "{before:?}");
+    let written = |s: &Session| cells.map(|(c, _)| input_of(s, c));
+    let first = written(&s);
+    for (old, new) in [("f", "q"), ("P", "R"), ("s", "rente"), ("α", "v")] {
+        rename(&mut s, old, new);
+        assert_eq!(shown(&s), before, "{new}");
+    }
+    assert_eq!(
+        written(&s),
+        [
+            "3",
+            "=2A1 + 2q(2) + q(A1)",
+            "=x(R)*rente",
+            "=2k*rente + rente^2",
+            "=Hvis(A1 > rente; \"s og f(2)\"; rente)",
+            "=q'(2)",
+            "=2v + v*rente",
+            "=SUM(A1; rente)",
+            "=A1*2",
+            "s",
+        ]
+    );
+    // Verdien følger fortsatt objektet, og «angre» tar navnet og formlene i ett steg.
+    let last = written(&s);
+    assert!(s.undo());
+    assert_eq!(input_of(&s, "B6"), "=2α + α*rente");
+    for _ in 0..3 {
+        assert!(s.undo());
+    }
+    assert_eq!((written(&s), shown(&s)), (first, before.clone()));
+    for _ in 0..4 {
+        assert!(s.redo());
+    }
+    assert_eq!((written(&s), shown(&s)), (last, before));
+}
+
 /// #256 (D116): CAS leser ikke cellene, og raden sier det når navnet er en celle med innhold.
 #[test]
 fn a_row_with_the_name_of_a_filled_cell_says_that_it_is_a_letter() {
@@ -396,11 +502,22 @@ fn a_row_with_the_name_of_a_filled_cell_says_that_it_is_a_letter() {
     put(&mut s, "B3 := 7");
     put(&mut s, "B3 + 1");
     assert_eq!((note_of(&s, 1), note_of(&s, 2)), (None, None));
-    // Objektet leser cellen, og radene under regner med verdien.
+    // Objektet leser cellen, og radene under regner med verdien. Raden viser bokstaven, så
+    // merknaden sier hvor verdien i grafikken kommer fra (N2).
     put(&mut s, "f(x) := A1*x");
+    assert_eq!(note_of(&s, 3), None, "tom celle");
     s.sheet_set("A1", "4").unwrap();
-    assert_eq!(note_of(&s, 3), None);
+    let linked = Some(("cas.cellLinked".to_owned(), "A1".to_owned()));
+    assert_eq!(note_of(&s, 3), linked);
     assert_eq!(crate::common::answer(&put(&mut s, "f(2)")), "8");
+    put(&mut s, "Q := (2A1, f(1))");
+    assert_eq!(note_of(&s, 5), linked);
+    put(&mut s, "Linje((0, 0), (1, A1))");
+    assert_eq!(note_of(&s, 6), linked);
+    s.sheet_clear("A1").unwrap();
+    assert_eq!((note_of(&s, 3), note_of(&s, 5)), (None, None));
+    assert!(s.undo());
+    assert_eq!((note_of(&s, 3), note_of(&s, 5)), (linked.clone(), linked));
     let mut host = Host::new(None);
     host.session.sheet_set("A1", "4").unwrap();
     rpc(&mut host, "sheet_make_list", serde_json::json!({ "range": "A1:A1", "points": false }));

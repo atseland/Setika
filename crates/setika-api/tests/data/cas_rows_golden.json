@@ -403,6 +403,13 @@
           "variable": "x"
         },
         "mode": "exact",
+        "note": {
+          "code": "cas.cellLinked",
+          "message": "A1 er en celle i regnearket, og grafikken bruker verdien i den.",
+          "params": {
+            "name": "A1"
+          }
+        },
         "object": 1,
         "output": {
           "latex": "f(x) = A_{1} x",
@@ -568,6 +575,13 @@
           "variable": "x"
         },
         "mode": "exact",
+        "note": {
+          "code": "cas.cellLinked",
+          "message": "B1 er en celle i regnearket, og grafikken bruker verdien i den.",
+          "params": {
+            "name": "B1"
+          }
+        },
         "object": 5,
         "output": {
           "latex": "g(x) = B_{1} x",
@@ -770,6 +784,13 @@
               "variable": "x"
             },
             "mode": "exact",
+            "note": {
+              "code": "cas.cellLinked",
+              "message": "A1 er en celle i regnearket, og grafikken bruker verdien i den.",
+              "params": {
+                "name": "A1"
+              }
+            },
             "object": 1,
             "output": {
               "latex": "f(x) = A_{1} x",
@@ -996,6 +1017,13 @@
               "variable": "x"
             },
             "mode": "exact",
+            "note": {
+              "code": "cas.cellLinked",
+              "message": "A1 er en celle i regnearket, og grafikken bruker verdien i den.",
+              "params": {
+                "name": "A1"
+              }
+            },
             "object": 1,
             "output": {
               "latex": "f(x) = A_{1} x",
@@ -1161,6 +1189,13 @@
               "variable": "x"
             },
             "mode": "exact",
+            "note": {
+              "code": "cas.cellLinked",
+              "message": "B1 er en celle i regnearket, og grafikken bruker verdien i den.",
+              "params": {
+                "name": "B1"
+              }
+            },
             "object": 5,
             "output": {
               "latex": "g(x) = B_{1} x",
@@ -1251,6 +1286,13 @@
               "variable": "x"
             },
             "mode": "exact",
+            "note": {
+              "code": "cas.cellLinked",
+              "message": "A1 er en celle i regnearket, og grafikken bruker verdien i den.",
+              "params": {
+                "name": "A1"
+              }
+            },
             "object": 1,
             "output": {
               "latex": "f(x) = A_{1} x",
@@ -1416,6 +1458,13 @@
               "variable": "x"
             },
             "mode": "exact",
+            "note": {
+              "code": "cas.cellLinked",
+              "message": "B1 er en celle i regnearket, og grafikken bruker verdien i den.",
+              "params": {
+                "name": "B1"
+              }
+            },
             "object": 5,
             "output": {
               "latex": "g(x) = B_{1} x",
@@ -1506,6 +1555,13 @@
               "variable": "x"
             },
             "mode": "exact",
+            "note": {
+              "code": "cas.cellLinked",
+              "message": "A1 er en celle i regnearket, og grafikken bruker verdien i den.",
+              "params": {
+                "name": "A1"
+              }
+            },
             "object": 1,
             "output": {
               "latex": "f(x) = A_{1} x",
@@ -1671,6 +1727,13 @@
               "variable": "x"
             },
             "mode": "exact",
+            "note": {
+              "code": "cas.cellLinked",
+              "message": "B1 er en celle i regnearket, og grafikken bruker verdien i den.",
+              "params": {
+                "name": "B1"
+              }
+            },
             "object": 5,
             "output": {
               "latex": "g(x) = B_{1} x",
@@ -1761,6 +1824,13 @@
               "variable": "x"
             },
             "mode": "exact",
+            "note": {
+              "code": "cas.cellLinked",
+              "message": "A1 er en celle i regnearket, og grafikken bruker verdien i den.",
+              "params": {
+                "name": "A1"
+              }
+            },
             "object": 1,
             "output": {
               "latex": "f(x) = A_{1} x",
@@ -1926,6 +1996,13 @@
               "variable": "x"
             },
             "mode": "exact",
+            "note": {
+              "code": "cas.cellLinked",
+              "message": "B1 er en celle i regnearket, og grafikken bruker verdien i den.",
+              "params": {
+                "name": "B1"
+              }
+            },
             "object": 5,
             "output": {
               "latex": "g(x) = B_{1} x",
@@ -2017,6 +2094,13 @@
           "variable": "P"
         },
         "mode": "exact",
+        "note": {
+          "code": "cas.cellLinked",
+          "message": "A1 er en celle i regnearket, og grafikken bruker verdien i den.",
+          "params": {
+            "name": "A1"
+          }
+        },
         "object": 1,
         "output": {
           "latex": "P = (A_{1}, 2)",
@@ -2484,6 +2568,13 @@
               "variable": "P"
             },
             "mode": "exact",
+            "note": {
+              "code": "cas.cellLinked",
+              "message": "A1 er en celle i regnearket, og grafikken bruker verdien i den.",
+              "params": {
+                "name": "A1"
+              }
+            },
             "object": 1,
             "output": {
               "latex": "P = (A_{1}, 2)",
@@ -2766,6 +2857,13 @@
               "variable": "P"
             },
             "mode": "exact",
+            "note": {
+              "code": "cas.cellLinked",
+              "message": "A1 er en celle i regnearket, og grafikken bruker verdien i den.",
+              "params": {
+                "name": "A1"
+              }
+            },
             "object": 1,
             "output": {
               "latex": "P = (A_{1}, 2)",
@@ -3002,6 +3100,13 @@
               "variable": "P"
             },
             "mode": "exact",
+            "note": {
+              "code": "cas.cellLinked",
+              "message": "A1 er en celle i regnearket, og grafikken bruker verdien i den.",
+              "params": {
+                "name": "A1"
+              }
+            },
             "object": 1,
             "output": {
               "latex": "P = (A_{1}, 2)",

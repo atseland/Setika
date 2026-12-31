@@ -96,6 +96,7 @@ export default function ChartFrame(props: {
   let frame!: HTMLDivElement;
   /** Der pekeren tok tak i diagrammet, og om den har flyttet seg mer enn et skjelv (3 px). */
   let grab: { from: [number, number]; moved: boolean } | undefined;
+  let cancelPress = () => {};
   const [menu, setMenu] = createSignal<{ x: number; y: number; opener: HTMLElement }>();
   const selected = () => chartIndex() === props.index;
   const hist = () => props.chart.kind === "histogram";
@@ -218,7 +219,7 @@ export default function ChartFrame(props: {
     <div
       ref={(el) => {
         frame = el;
-        longPress(el, openMenu);
+        cancelPress = longPress(el, openMenu);
       }}
       class={["sheet-chart", { "er-valgt": selected() }]}
       style={{
@@ -257,6 +258,7 @@ export default function ChartFrame(props: {
         if (!grab) return;
         grab.moved ||= Math.hypot(e.clientX - grab.from[0], e.clientY - grab.from[1]) > 3;
         if (!grab.moved) return;
+        cancelPress();
         // Flyttingen regnes fra cellen diagrammet står ved, ikke fra den klemte visningen, så et
         // rent loddrett drag beholder kolonnen og et rent vannrett drag raden.
         setDrag({
