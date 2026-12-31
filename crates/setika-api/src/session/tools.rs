@@ -183,7 +183,22 @@ impl Session {
             Some(number) => Ok(number.source.clone()),
             None => self.surface.construction.parse(text),
         };
-        self.as_row_with(units_per_px, false, number.as_ref(), |s| act(s, value))
+        let closed = value.as_ref().is_ok_and(|v| v.free_symbols().is_empty());
+        self.as_row_with(units_per_px, false, number.as_ref(), |s| {
+            let (construction, tool) = (s.surface.construction.clone(), s.surface.active.clone());
+            let result = act(s, value);
+            // Et tall figuren ikke kan lages med (radius `1/0` eller -1), gir ingen rad uten svar:
+            // verktøyet sier det og venter fortsatt på et tall. Et navn kan få en annen verdi.
+            let undefined = |id: &u64| {
+                s.surface.construction.value(ObjectId(*id)).is_some_and(|v| !v.is_defined())
+            };
+            let created = result.status == ToolStatus::Created;
+            if !(closed && created && result.created.iter().any(undefined)) {
+                return result;
+            }
+            (s.surface.construction, s.surface.active) = (construction, tool);
+            s.tool_result(Err(GeoError::Symbolic(msg!("cas.undefined"))))
+        })
     }
 
     /// `number`: verdien skrevet med navn fra radene, som raden skal beholde.

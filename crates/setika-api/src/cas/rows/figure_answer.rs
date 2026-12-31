@@ -641,6 +641,8 @@ pub(super) fn figure_outcome(
     {
         outcome.note =
             Some(super::corners::undefined_figure(full, object.map(|o| o.id), c, definitions));
+        // En sirkel med negativ radius har ingen likning (`x^2 + y^2 = 1` for radius −1).
+        (outcome.lines, outcome.output, outcome.decimal) = Default::default();
     }
     // En mangekant i rommet viser arealet sitt; finnes det ikke, sier raden hvorfor.
     if outcome.error.is_none()
@@ -1277,7 +1279,7 @@ fn circle_answer(
         // skrives svaret med desimaler, og med ≈ når et siffer er avrundet bort.
         let rounded = std::cell::Cell::new(false);
         let simple = |e: Expr| {
-            let e = measured(&e, c, definitions);
+            let e = super::figure_numbers::distributions(measured(&e, c, definitions), c);
             let answer = cas.evaluate(CasMode::Exact, &e, definitions)?;
             // Avrundingen gjelder bare det eleven ser. Referanser bruker hele svaret, merket som
             // desimaltall når spørsmålet hadde det, så raden under viser samme form (#198).

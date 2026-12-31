@@ -96,17 +96,16 @@ fn the_figure_follows_the_number() {
     assert_eq!(answers(&opened), "x^2 + y^2 = 1");
 }
 
-/// Et tall bare CAS-en regner ut, og et tall en rad ikke kan skrive som antall hjørner (#185),
-/// står i raden som tallet.
+/// Et tall bare CAS-en regner ut, står med navnet i raden, også som antall hjørner (#255).
 #[test]
-fn a_number_the_row_cannot_name_is_written_out() {
+fn a_number_from_the_cas_keeps_its_name_in_the_row() {
     let mut s = ten_digits();
     put(&mut s, "s := Integral(x; 0, 2)");
     with(&mut s, "circleRadius", &[(0.0, 0.0)], "s");
-    assert_eq!(last(&s), "c := Sirkel(A, 2)");
+    assert_eq!(last(&s), "c := Sirkel(A, s)");
     put(&mut s, "m := Snitt({4, 5, 6})");
     with(&mut s, "regularPolygon", &[(2.0, 0.0), (3.0, 0.0)], "m");
-    assert_eq!(last(&s), "mangekant1 := RegulærMangekant(B, C, 5)");
+    assert_eq!(last(&s), "mangekant1 := RegulærMangekant(B, C, m)");
     assert!(s.cas_rows().last().unwrap().error.is_none());
 }
 
@@ -324,4 +323,68 @@ fn curves_that_do_not_meet_give_the_same_message_everywhere() {
         put(&mut s, "P := (1, 2)");
         assert_eq!(error_of(&define(&mut s, "P", "Skjæring(f, g)")), Some(code), "Definisjon");
     }
+}
+
+/// #255: tallet en rad får av CAS-en, i figurene under, med navn og skrevet rett inn.
+#[test]
+fn a_figure_takes_a_number_only_the_cas_can_find() {
+    for (before, text, expected) in [
+        (&["s := Integral(x; x, 0, 2)"][..], "c := Sirkel((1, 1), s)", "(x - 1)^2 + (y - 1)^2 = 4"),
+        (&[], "c := Sirkel((0, 0), Integral(x; x, 0, 2))", "x^2 + y^2 = 4"),
+        (&["f(x) := x^2"], "c := Sirkel((0, 0), f'(2))", "x^2 + y^2 = 16"),
+        (&["b := Binomisk(3, 0.5, 1)"], "c := Sirkel((0, 0), b)", "x^2 + y^2 = 0.140625"),
+        (&["g := Grense(sin(x)/x; x, 0)"], "c := Sirkel((0, 0), g)", "x^2 + y^2 = 1"),
+        // `k` i summen er ikke objektet `k`.
+        (&["k := (1, 2)", "t := Sum(k; k, 1, 3)"], "c := Sirkel((0, 0), t)", "x^2 + y^2 = 36"),
+        (&[], "Areal(Sirkel((0, 0), Integral(x; x, 0, 2)))", "4*π"),
+        (&[], "Areal(Sirkel((0, 0), Sum(k; k, 1, 2)))", "9*π"),
+        (&["m := Snitt(3, 5)"], "Areal(RegulærMangekant((0, 0), (1, 0), m))", "1"),
+        (&[], "Omkrets(RegulærMangekant((0, 0), (1, 0), Sum(k; k, 1, 2)))", "3"),
+        // Vinkelen i grader, som ellers i figuren.
+        (&["v := Snitt(80°, 100°)"], "Roter((1, 0), (0, 0), v)", "(0, 1)"),
+        (&["s := Integral(sin(x); x, 0, 180°)"], "c := Sirkel((0, 0), s)", "x^2 + y^2 = 4"),
+    ] {
+        let mut s = ten_digits();
+        for row in before {
+            put(&mut s, row);
+        }
+        let row = put(&mut s, text);
+        let answer = answer(&row);
+        assert!(answer.ends_with(expected), "{before:?} {text}: {answer} {:?}", row.error);
+    }
+}
+
+/// Er tallet ikke noe figuren kan bruke, sier raden det, og den viser ingen likning.
+#[test]
+fn a_figure_without_a_usable_number_from_the_cas_has_no_answer() {
+    let mut s = ten_digits();
+    put(&mut s, "s := Integral(x; x, 0, -2)");
+    for text in ["Sirkel((0, 0), 1/0)", "Sirkel((0, 0), -s)", "Sirkel((0, 0), -1)"] {
+        let row = put(&mut s, text);
+        assert_eq!(row.note.map(|n| n.code).as_deref(), Some("cas.undefined"), "{text}");
+        assert!(row.result.is_empty(), "{text}: {:?}", row.result);
+    }
+    let row = put(&mut s, "RegulærMangekant((0, 0), (1, 0), Integral(x; x, 0, 2))");
+    assert_eq!(row.error.map(|e| e.code).as_deref(), Some("cas.usage"));
+    // En bokstav uten verdi i tallet kan bli en glider.
+    let row = put(&mut s, "Sirkel((0, 0), Integral(x; x, 0, a))");
+    assert_eq!((row.error.is_none(), row.undefined_names), (true, vec!["a".to_owned()]));
+}
+
+/// Et tall som ikke gir noen figur, lager ingen rad, og verktøyet venter på et annet.
+#[test]
+fn a_tool_value_that_gives_no_figure_makes_no_row() {
+    let mut s = ten_digits();
+    click(&mut s, "circleRadius", &[(0.0, 0.0)]);
+    for value in ["1/0", "-1"] {
+        let before = inputs(&s);
+        let result = s.tool_value(value);
+        assert_eq!(result.error.map(|e| e.code).as_deref(), Some("cas.undefined"), "{value}");
+        assert_eq!(inputs(&s), before, "{value}");
+    }
+    let result = s.tool_value("Integral(x; x, 0, 2)");
+    assert_eq!(result.status, ToolStatus::Created, "{:?}", result.error);
+    assert_eq!(shown(&s, "c"), "x^2 + y^2 = 4");
+    s.undo();
+    assert!(!inputs(&s).iter().any(|row| row.contains("Sirkel")));
 }

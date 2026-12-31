@@ -11,6 +11,7 @@ use super::figure_answer::{
 use super::figure_notes::{
     crossing_note, graphs_written, measure_usage, slider_of_curve_point, used_sliders,
 };
+use super::figure_numbers::with_numbers_inside;
 use super::figure_trial::{fixed_argument, makes_object, refused_arguments};
 use super::locals::{defines, fails_as_written, holding, unknown_command};
 use super::measure::{bare_r_squared, regression_row_named};
@@ -99,7 +100,9 @@ impl Walk<'_> {
             super::compute::ANSWERS_READ.with(|n| n.set(n.get() + 1));
             self.traces.get(i).and_then(|t| t.counted.as_ref().or(t.result.as_ref()))
         });
-        let full = values.as_ref().map(|v| graphs_written(&filled(&asked, v), c, definitions));
+        let full = values
+            .as_ref()
+            .map(|v| with_numbers_inside(graphs_written(&filled(&asked, v), c, definitions), c));
         let own_hidden: BTreeMap<String, String> = saved
             .sliders
             .iter()
