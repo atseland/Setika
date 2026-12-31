@@ -264,17 +264,19 @@ impl<'a> Scope<'a> {
             return Err(EvalError::Arity(name.into()));
         }
         match f {
+            // Alle vilkårene regnes ut, som i Excel, så en feil i ett av dem alltid vises.
             Function::And | Function::Or => {
+                let mut result = f == Function::And;
                 for arg in args {
                     let n = eval_f64(arg, self)?;
                     if !n.is_finite() {
                         return Ok(f64::NAN);
                     }
-                    if (n != 0.) == (f == Function::Or) {
-                        return Ok(truth(f == Function::Or));
+                    if (n != 0.) != (f == Function::And) {
+                        result = !(f == Function::And);
                     }
                 }
-                Ok(truth(f == Function::And))
+                Ok(truth(result))
             }
             Function::Round => {
                 let n = eval_f64(&args[0], self)?;
@@ -551,9 +553,30 @@ impl<'a> Scope<'a> {
             return self.count_where(target, criterion);
         }
         let found = self.counted(target)?;
+        // Cellene i et område som ikke er like, er alle de andre: også tomme celler, tekst og
+        // feilceller, som i Excel.
+        let area = range_argument(target);
+        let others = |equal: usize| match area {
+            Some(range) => usize::from(range.width()) * usize::from(range.height()) - equal,
+            None => found.number_count() + found.text_count() - equal,
+        };
         let (comparison, wanted) = match self.operand(criterion)? {
             Operand::Text(t) => {
                 let (comparison, rest) = split_criterion(&t);
+                // `""` er tomme celler og celler med en tom tekst, `"="` bare de tomme, og `"<>"`
+                // de som ikke er tomme.
+                if rest.is_empty()
+                    && matches!(comparison, Comparison::Equal | Comparison::Unequal)
+                    && let Some(range) = area
+                {
+                    let mut filled = 0usize;
+                    self.sheet.for_each_value(range, |v| filled += usize::from(*v != Value::Empty));
+                    let blank = others(filled);
+                    let empty_text = if t.trim().is_empty() { found.count_text("") } else { 0 };
+                    let count =
+                        if comparison == Comparison::Equal { blank + empty_text } else { filled };
+                    return Ok(count as f64);
+                }
                 // `">50%"` er 0.5, slik en celle med 50% er (E44 (1)).
                 match parse_percent(rest) {
                     Some(v) => (comparison, Operand::Number(v)),
@@ -573,13 +596,13 @@ impl<'a> Scope<'a> {
         let count = match wanted {
             // Tekst er aldri lik et tall.
             Operand::Number(v) if comparison == Comparison::Unequal => {
-                found.count_numbers(comparison, v) + found.text_count()
+                others(found.count_numbers(Comparison::Equal, v))
             }
             Operand::Number(v) => found.count_numbers(comparison, v),
             Operand::Text(t) => {
                 let equal = found.count_text(&t.to_lowercase());
                 match comparison {
-                    Comparison::Unequal => found.number_count() + found.text_count() - equal,
+                    Comparison::Unequal => others(equal),
                     _ => equal,
                 }
             }

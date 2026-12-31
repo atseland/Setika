@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 /** Engelske tekster som med vilje er like bokmål: navn, forkortelser, tegn og ord som er like. */
 export const SAME_IN_EN = new Set([
   "sheet.histogram",
+  "error.sheet.xlsxNotices",
   "app.threeD",
   "app.cas",
   "app.python",

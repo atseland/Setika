@@ -41,6 +41,7 @@
 //! `SummerProdukt(A1:A5; B1:B5)` ganger tilsvarende celler i områdene (to eller flere, like store)
 //! og summerer. En tom celle og en tekst er 0 uten at posisjonene forskyves, en feilcelle gir feil.
 //! `Typetall` viser typetallet når det er ett; flere typetall eller ingen gir `#VERDI` med forklaring.
+//! `Hvis` uten ellers-verdi gir 0 (Excels USANN) når ingen vilkår er sanne.
 //! Et kall til en funksjon arket ikke har (`SUMIF(…)`) gir feilen «Ukjent funksjon» med råd om en
 //! hjelpekolonne.
 //!
@@ -60,6 +61,7 @@ mod csv;
 mod edit;
 mod error;
 mod excel;
+mod excel_read;
 mod format;
 mod formula;
 mod functions;
@@ -74,6 +76,7 @@ mod storage;
 pub use csv::{CsvOptions, csv_numbers_as_text};
 pub use edit::Clip;
 pub use error::{CellError, SheetError};
+pub use excel_read::formula_from_excel;
 pub use format::{Align, CellFormat};
 pub use functions::function_names;
 pub use number::{WrittenNumber, numbers_as_text, parse_number, parse_percent, pasted};

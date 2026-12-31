@@ -7,7 +7,7 @@ commands: Skjæring
 errors: row.noCrossing, row.noPoints
 ---
 
-Meldingen står i raden når Setika har vist at objektene ikke har noe felles punkt:
+Meldingen kommer når Setika har vist at objektene ikke har noe felles punkt, enten du skriver kommandoen i en rad eller bruker verktøyet **Skjæringspunkt**:
 
 ```cas
 f(x) := x^2 + 1

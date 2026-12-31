@@ -115,29 +115,15 @@ pub(super) fn figure_refusal(
     // En handling som ikke lar seg gjøre (`SettVerdi(b, 3)` på et avhengig tall), sier hvorfor:
     // ellers sto raden uten svar, og ingenting skjedde (E138 (b)).
     let action = commands::named(call).all(|r| r.owner() == commands::Owner::Action);
-    match copy.try_out(|copy| copy.input_with(expr, Sliders::Reject))? {
+    // `Skjæring(f, g)` uten punkter, et søk uten treff i utsnittet, og `Asymptote(k)` for en ellipse:
+    // raden sto uregnet uten melding (E34 (4), E138 (a)).
+    let crossing = commands::named(call).any(|r| is_intersection(&r.op));
+    let error = copy.try_out(|copy| copy.input_with(expr, Sliders::Reject))?;
+    match if crossing { error.of_crossing() } else { error.of_search() } {
         e if action => Some(e.message()),
         e @ (GeoError::Arguments { .. } | GeoError::WrongType { .. }) => Some(e.message()),
         GeoError::InvalidDefinition(m) | GeoError::InvalidExpression(m) if m.is_sentence() => {
             Some(m)
-        }
-        // `Skjæring(f, g)` uten skjæringspunkter: raden sto uregnet uten melding (E34 (4)).
-        // Forslag fra implementereren: en feilkode i stedet for `{}`, siden kallet lager et objekt.
-        GeoError::InvalidDefinition(m)
-            if m.is("geo.noPoints") && commands::named(call).any(|r| is_intersection(&r.op)) =>
-        {
-            Some(msg!("row.noCrossing"))
-        }
-        // Det numeriske søket fant ingenting i utsnittet: forklaringen står som den er, med radens
-        // egen innledning.
-        // `Asymptote(k)` for en ellipse: kjeglesnittet har ingen (E138 (a)).
-        GeoError::InvalidDefinition(m)
-            if m.is("geo.noGraphIntersections")
-                || m.is("geo.incompleteSearch")
-                || m.is("geo.noPointsInSearch")
-                || m.is("geo.noSolutionsNow") =>
-        {
-            Some(msg!("row.noPoints", reason = m))
         }
         // `NLøsODE(y'' = y; 0, 1)`: skrivemåten kommandoen tar, med innledningen (E151).
         // `Skjæring(k, j)` for to kuler: rommet har ingen slik kommando, og raden sto stille (E151).

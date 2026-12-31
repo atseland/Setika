@@ -5,19 +5,22 @@ import io
 import json
 import math
 import os
+import re
 import sys
 
 from matplotlib._pylab_helpers import Gcf
 from matplotlib.backend_bases import FigureManagerBase as FigureManager  # noqa: F401
 from matplotlib.axes import Axes
 from matplotlib.backends.backend_agg import FigureCanvasAgg as FigureCanvas  # noqa: F401
+from matplotlib.cbook import is_math_text
 from matplotlib.collections import PathCollection
 from matplotlib.colors import to_rgba
 from matplotlib.container import BarContainer, ErrorbarContainer, StemContainer
 from matplotlib.legend import Legend
-from matplotlib.lines import Line2D
+from matplotlib.lines import Line2D, _mark_every_path
 from matplotlib.markers import MarkerStyle
 from matplotlib.patches import Rectangle, Wedge
+from matplotlib.path import Path
 from matplotlib.text import Annotation, Text
 
 import js
@@ -34,6 +37,35 @@ def _label(artist):
     return label if label and not label.startswith("_") else None
 
 
+def _line_label(ax, line):
+    """Navnet eleven ga linjen. `errorbar` og `stem` legger `label=` på gruppen, ikke på linjen i den."""
+    for c in ax.containers:
+        if (isinstance(c, ErrorbarContainer) and c[0] is line) or (isinstance(c, StemContainer) and c.markerline is line):
+            return _label(c)
+    return _label(line)
+
+
+_bxp = Axes.bxp
+
+
+def _box_plots(self, *args, **kwargs):
+    """`Axes.bxp` som merker delene av boksplottet: boksen, strekene og uteliggerne er ett boksplott, ikke
+    kurver og punkter eleven har tegnet hver for seg."""
+    parts = _bxp(self, *args, **kwargs)
+    for artist in (a for group in parts.values() for a in group):
+        artist._skolepy_box = True
+    for median in parts["medians"]:
+        median._skolepy_median = True
+    return parts
+
+
+Axes.bxp = _box_plots
+
+
+def _in_box(artist):
+    return getattr(artist, "_skolepy_box", False)
+
+
 def _number(value):
     value = float(value)
     return float(f"{value:.3g}")
@@ -45,12 +77,12 @@ _NOTHING = (None, "None", "none", " ", "")
 def _lines(ax):
     """Linjene i aksen med hva eleven ser: «line» har strek, «points» har bare merker (`'o'`,
     `linestyle=''`, `errorbar(fmt='o')`, `stem`), og «guide» er en hjelpelinje. Skjulte linjer, linjer
-    uten data, uten både strek og merker, og endene på feilstreker er ikke med."""
+    uten data, uten både strek og merker, endene på feilstreker og delene av et boksplott er ikke med."""
     caps = {id(cap) for c in ax.containers if isinstance(c, ErrorbarContainer) for cap in c[1]}
     baselines = {id(c.baseline) for c in ax.containers if isinstance(c, StemContainer)}
     found = []
     for line in ax.get_lines():
-        if not line.get_visible() or len(line.get_xdata()) == 0 or id(line) in caps:
+        if not line.get_visible() or len(line.get_xdata()) == 0 or id(line) in caps or _in_box(line):
             continue
         # axhline og axvline går på tvers av hele aksen og følger ikke dataene.
         if line.get_transform() != ax.transData or id(line) in baselines:
@@ -68,6 +100,21 @@ def _scatters(ax):
             if isinstance(c, PathCollection) and c.get_visible() and len(c.get_offsets()) > 0]
 
 
+def _marked(ax, line):
+    """Punktene matplotlib tegner merker på: alle, eller dem `markevery` velger."""
+    path = Path(line.get_xydata())
+    every = line.get_markevery()
+    return path.vertices if every is None else _mark_every_path(every, path, ax.transData, ax).vertices
+
+
+def _line_points(ax, kind, line):
+    """Punktene i en linje slik eleven ser dem: `markevery` skjuler punkter når linjen ikke har strek."""
+    points = _points(line.get_xdata(), line.get_ydata(), kind == "line")
+    if kind == "points" and line.get_markevery() is not None:
+        return _points(*zip(*_marked(ax, line)), False)
+    return points
+
+
 def _axes(ax):
     lines = _lines(ax)
     curves = [line for kind, line in lines if kind == "line"]
@@ -76,6 +123,8 @@ def _axes(ax):
     bars = [c for c in ax.containers if isinstance(c, BarContainer)]
     in_bars = {id(patch) for container in bars for patch in container}
     loose = [p for p in ax.patches if isinstance(p, Rectangle) and id(p) not in in_bars]
+    # `axvspan` og `axhspan` går på tvers av hele aksen: et markert område, ikke en søyle.
+    spans = [p for p in loose if p.get_data_transform() != ax.transData]
     wedges = [p for p in ax.patches if isinstance(p, Wedge)]
     x0, x1 = ax.get_xlim()
     y0, y1 = ax.get_ylim()
@@ -90,10 +139,13 @@ def _axes(ax):
         "yscale": ax.get_yscale() if ax.name == "rectilinear" else ax.name,
         "curves": len(curves),
         "guides": sum(kind == "guide" for kind, _ in lines),
-        "points": sum(len(c.get_offsets()) for c in scatters) + sum(len(d.get_xdata()) for d in dots),
-        "bars": sum(len(c) for c in bars) + len(loose),
+        "points": sum(len(c.get_offsets()) for c in scatters) + sum(int(np.isfinite(_marked(ax, d)).all(axis=1).sum()) for d in dots),
+        "bars": sum(len(c) for c in bars) + len(loose) - len(spans),
+        "boxes": sum(getattr(line, "_skolepy_median", False) for line in ax.get_lines()),
+        "spans": len(spans),
         "wedges": len(wedges),
-        "labels": [label for label in map(_label, curves + dots + scatters + bars) if label][:6],
+        "labels": [label for label in [*(_line_label(ax, line) for line in curves + dots),
+                                       *map(_label, scatters + bars)] if label][:6],
         "legend": ax.get_legend() is not None,
     }
 
@@ -123,16 +175,19 @@ def _series(axes):
     """Linjene og punktsettene i figuren, til «Send til grafikk»."""
     found = []
     for ax in axes:
-        items = [(kind, line, line.get_xdata(), line.get_ydata()) for kind, line in _lines(ax)
-                 if kind != "guide"]
-        items += [("points", c, *zip(*c.get_offsets())) for c in _scatters(ax)]
-        for kind, artist, xs, ys in items:
+        for kind, line in _lines(ax):
+            if kind == "guide":
+                continue
             try:
-                points = _points(xs, ys, kind == "line")
+                points = _line_points(ax, kind, line)
             except (TypeError, ValueError):
                 continue  # Tekstakser, datoer og lignende kan ikke til grafikken.
             if points:
-                found.append({"name": _label(artist) or "", "kind": kind, "points": points})
+                found.append({"name": _line_label(ax, line) or "", "kind": kind, "points": points})
+        for c in _scatters(ax):
+            points = _points(*zip(*c.get_offsets()), False)
+            if points:
+                found.append({"name": _label(c) or "", "kind": "points", "points": points})
     return found
 
 
@@ -156,6 +211,22 @@ def _view(ax):
     return [float(x0), float(x1)], [float(y0), float(y1)]
 
 
+def _plain(text):
+    """Skrives teksten som den står? Matteskrift (`$…$`) og `\\$` tolkes av matplotlib."""
+    return not is_math_text(text) and "\\$" not in text
+
+
+def _plain_tick(text):
+    """Aksetall kan også ha matteskriften matplotlib selv bruker til potenser: `pieces` i readableFigure.ts."""
+    known = re.sub(r"\\mathdefault|\\times|\\,|\^\{[^{}^_\\]*\}", "", text)
+    return _plain(text) or not re.search(r"[\\^_]", known)
+
+
+def _as_written(text, rotation=0):
+    """Kan «Lettlest» skrive teksten slik den står i figuren? Den har verken matteskrift eller dreid tekst."""
+    return not text.get_text() or (_plain(text.get_text()) and text.get_rotation() == rotation)
+
+
 def _ticks(axis, lo, hi, minor):
     """Tallene på en akse slik matplotlib satte dem: [verdi, tekst]. Tekstene finnes først etter en tegning."""
     ticks = axis.get_minor_ticks() if minor else axis.get_major_ticks()
@@ -167,6 +238,8 @@ def _ticks(axis, lo, hi, minor):
             continue
         label = tick.label1 if tick.label1.get_visible() else tick.label2
         text = label.get_text() if label.get_visible() else ""
+        if text and (label.get_rotation() != 0 or not _plain_tick(text)):
+            raise ValueError("aksetallene kan ikke skrives slik de står")
         found.append([loc, text])
     return found
 
@@ -229,6 +302,8 @@ def _redrawable(ax, artist):
         return getattr(artist, "arrow_patch", None) is None
     if not artist.get_visible():
         return False
+    if _in_box(artist):
+        return False
     if isinstance(artist, Line2D):
         if artist.get_transform() != ax.transData or artist.get_drawstyle() != "default":
             return False
@@ -241,14 +316,14 @@ def _redrawable(ax, artist):
     if isinstance(artist, Wedge):
         return artist.get_data_transform() == ax.transData
     if isinstance(artist, Text) and not isinstance(artist, Annotation):
-        return artist in ax.texts and artist.get_transform() == ax.transData
+        return artist in ax.texts and artist.get_transform() == ax.transData and _as_written(artist)
     return False
 
 
 def _all_redrawable(figure, axes):
     """Kan «Lettlest» tegne alt i figuren? Ellers vises originalen, så ingenting faller bort (D166)."""
     legends = [*figure.legends, *(ax.get_legend() for ax in axes)]
-    if any(legend and legend.get_title().get_text() for legend in legends):
+    if any(legend and (legend.get_title().get_text() or not all(map(_as_written, legend.get_texts()))) for legend in legends):
         return False
     for child in figure.get_children():
         empty = isinstance(child, Text) and not child.get_text()
@@ -256,7 +331,9 @@ def _all_redrawable(figure, axes):
             return False
     for ax in axes:
         own = [ax.patch, ax.title, ax.xaxis, ax.yaxis, ax.get_legend(), *ax.spines.values()]
-        if not ax.axison or not all(child in own or _redrawable(ax, child) for child in ax.get_children()):
+        written = (_as_written(ax.title) and _as_written(ax.xaxis.label) and _as_written(ax.yaxis.label, 90)
+                   and all(_plain(axis.get_offset_text().get_text()) for axis in (ax.xaxis, ax.yaxis)))
+        if not ax.axison or not written or not all(child in own or _redrawable(ax, child) for child in ax.get_children()):
             return False
     return True
 
@@ -292,11 +369,11 @@ def _axes_layout(ax, renderer, width, height):
     scatters = []
     for kind, line in _lines(ax):
         try:
-            points = _points(line.get_xdata(), line.get_ydata(), kind == "line")
+            points = _line_points(ax, kind, line)
         except (TypeError, ValueError):
             raise ValueError("tekstakse") from None
         if points and kind == "line":
-            lines.append({"name": _label(line), "points": points})
+            lines.append({"name": _line_label(ax, line), "points": points})
         elif points:
             scatters.append(_dots(line, points))
     for c in _scatters(ax):

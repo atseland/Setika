@@ -30,7 +30,7 @@ Velg **Radianer** eller **Grader** øverst. Valget gjelder hele dokumentet: CAS,
 
 ## Likninger og funksjoner
 
-Kalkulatoren løser ikke likninger og tegner ikke grafer. Bruk **CAS** i fanen **2D** for det. Før første utregning står knappen **Åpne CAS** i kalkulatoren.
+Kalkulatoren løser ikke likninger og tegner ikke grafer og figurer. Bruk **CAS** i fanen **2D** for det. Før første utregning står knappen **Åpne CAS** i kalkulatoren.
 
 ```cas
 Løs(x + 2 = 5)
