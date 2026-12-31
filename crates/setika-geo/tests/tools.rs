@@ -496,3 +496,29 @@ fn the_three_click_tools_share_one_session() {
     space.reset();
     assert_eq!((plane.pick_count(), own.pick_count(), space.pick_count()), (0, 0, 0));
 }
+
+/// Linjestykker på samme linje: verktøyet, kommandoen og glideren ser det samme endepunktet (#280).
+#[test]
+fn segments_on_one_line_meet_in_their_shared_end() {
+    let mut c = Construction::new();
+    let a = write(&mut c, "a = 2")[0];
+    let s = write(&mut c, "s = Linjestykke((0, 0), (2, 2))")[0];
+    let t = write(&mut c, "t = Linjestykke((a, a), (5, 5))")[0];
+    let made = run(&mut c, Tool::Intersect, &[(1.0, 1.0), (4.0, 4.0)]);
+    let typed = write(&mut c, "P = Skjæring(t, s)");
+    for p in [made[0], typed[0]] {
+        assert_point(&c, p, 2.0, 2.0);
+    }
+    for (value, meet) in [(1.0, None), (3.0, None), (2.0, Some(2.0))] {
+        c.set_number(a, value).expect("glideren");
+        for p in [made[0], typed[0]] {
+            match meet {
+                Some(x) => assert_point(&c, p, x, x),
+                None => assert!(undefined(&c, p), "a = {value}"),
+            }
+        }
+    }
+    assert!(c.undo());
+    c.delete(s).expect("slettes");
+    assert!(c.get(t).is_some() && c.get(typed[0]).is_none());
+}

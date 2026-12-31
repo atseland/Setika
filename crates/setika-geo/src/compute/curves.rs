@@ -141,7 +141,7 @@ pub(crate) fn touching(state: &State, a: ObjectId, b: ObjectId) -> bool {
 }
 
 /// Skjæringspunkt nr. `index` mellom to kurver.
-pub(crate) fn intersect(a: &GeoValue, b: &GeoValue, index: usize) -> Option<Point2> {
+pub(super) fn intersect(a: &GeoValue, b: &GeoValue, index: usize) -> Option<Point2> {
     // Nummeret på et sted er rekkefølgen etter `x`, så `y`; ikke retningen på en linje.
     if matches!(a, GeoValue::Locus(_)) || matches!(b, GeoValue::Locus(_)) {
         return locus_intersections(a, b).get(index).copied();

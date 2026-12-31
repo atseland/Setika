@@ -8,6 +8,7 @@ use super::line::{
 use super::moved;
 use super::roots::{Branch, branches, difference, interval};
 use super::source::{bounds_of, graph, is_implicit, piecewise};
+use crate::alongside::Shared;
 use crate::construction::{GeoObject, State};
 use crate::expression::GeoEnv;
 use crate::geom::{self, Linear, Point2};
@@ -68,7 +69,19 @@ pub(super) fn find_intersections(
         }
         let on_line = |p: &Point2| l.contains_param(l.project_unbounded(*p));
         let targets: Vec<_> = own.iter().map(|branch| difference(branch, &line)).collect();
-        let mut found = crossings(state, targets.clone(), from, to, &f);
+        let reach = across(l);
+        let spans = branch_spans(state, a);
+        let mut found = Answer::together(targets.iter().zip(spans).map(|(target, span)| {
+            let search = |from, to| crossings(state, vec![target.clone()], from, to, &f);
+            let found = search(from, to);
+            match reach {
+                Some(reach) if found.everywhere || found.stretch.is_some() => {
+                    along_segment(found, span, reach, (from, to), &f, search)
+                }
+                _ if found.everywhere => where_both_are_defined(found, span, from, to, &f),
+                _ => found,
+            }
+        }));
         if !exact {
             found = touches_settled(state, found, targets, interval(from, to), &f);
         }
@@ -169,6 +182,65 @@ pub(super) fn find_intersections(
         let found = crossings(state, vec![target], from, to, &f);
         if found.everywhere { where_both_are_defined(found, span, from, to, &f) } else { found }
     }))
+}
+
+/// De `x` linjestykket eller strålen ligger over. `None` for en hel linje.
+fn across(l: Linear) -> Option<(f64, f64)> {
+    let end = |t: f64, open: f64| if t.is_finite() { l.at(t).x } else { open * l.dir.x };
+    let ends = [end(l.min, f64::NEG_INFINITY), end(l.max, f64::INFINITY)];
+    let (from, to) = (ends[0].min(ends[1]), ends[0].max(ends[1]));
+    (from.is_finite() || to.is_finite()).then_some((from, to))
+}
+
+/// Svaret der grafen følger linjen et stykke, begrenset til linjestykket eller strålen over `reach`
+/// (#280): et stykke, bare endepunktet, eller ingenting. `search` leter i et annet intervall.
+fn along_segment(
+    found: Answer,
+    span: Option<Span>,
+    reach: (f64, f64),
+    range: (f64, f64),
+    f: &dyn Fn(f64) -> f64,
+    search: impl Fn(f64, f64) -> Answer,
+) -> Answer {
+    let (from, to) = (reach.0.max(range.0), reach.1.min(range.1));
+    let finite = [from, to].map(|x| if x.is_finite() { x } else { 0.0 });
+    let near = crate::alongside::slack([finite.as_slice()]);
+    let point = |x: f64| {
+        let points: Vec<_> =
+            Some(Point2::new(x, f(x))).filter(|p| p.is_finite()).into_iter().collect();
+        Answer::of(points)
+    };
+    let clipped = |found: Answer, lo: f64, hi: f64| {
+        let (lo, hi) = (lo.max(from), hi.min(to));
+        match hi - lo {
+            // Uendelig minus uendelig: hele tallinja.
+            apart if apart > near || apart.is_nan() => found,
+            apart if apart < -near => Answer { everywhere: false, stretch: None, ..found },
+            _ => {
+                let end = point(if lo > from { lo } else { hi });
+                let rest = Answer { everywhere: false, stretch: None, ..found };
+                let known = |p: &Point2| rest.points.iter().any(|q| q.distance(*p) <= near);
+                let end = end.filtered(|p| !known(p));
+                Answer::together([rest, end])
+            }
+        }
+    };
+    if found.everywhere {
+        return match span {
+            Some(span) if span.is_empty() => Answer::of(Vec::new()),
+            Some(span) => clipped(found, span.from, span.to),
+            None => found,
+        };
+    }
+    // Grafen kan følge linjen flere steder, så det letes på nytt der linjestykket er.
+    if from > to {
+        return Answer::of(Vec::new());
+    }
+    let found = search(from, to);
+    match found.stretch {
+        Some((lo, hi)) => clipped(found, lo, hi),
+        None => found,
+    }
 }
 
 /// Hvor mange steder grafen prøves for å finne ut hvor den følger buen, mellom stedene der den kan
@@ -630,7 +702,7 @@ fn written_when_rounded(state: &State, id: ObjectId, figure: Option<Expr>) -> Op
 
 /// Punktet `id` med koordinatene slik de er skrevet. Tallene til et fritt punkt er definisjonen
 /// selv, så de er eksakte uansett antall sifre, i motsetning til i [`literal_point`].
-pub(super) fn given_point(state: &State, id: ObjectId) -> Option<[Expr; 2]> {
+pub(crate) fn given_point(state: &State, id: ObjectId) -> Option<[Expr; 2]> {
     match &state.objects.get(&id)?.definition {
         Definition::FreePoint { x, y } => {
             let num = |n| crate::construction::literal(n).ok();
@@ -887,6 +959,9 @@ fn exact_object_within(state: &State, id: ObjectId, roots: bool, depth: u32) -> 
                 _ => None,
             },
             Definition::Intersection { a, b, .. } => inner.and_then(|d| {
+                if let Some(end) = shared_end(state, *a, *b) {
+                    return same_point(end, value);
+                }
                 let line = |id| exact_line_within(state, id, roots, d);
                 crossing(line(*a)?, line(*b)?, value)
             }),
@@ -896,6 +971,9 @@ fn exact_object_within(state: &State, id: ObjectId, roots: bool, depth: u32) -> 
                 let mut scratch = state.draft();
                 let mut id = |e: &Expr| argument_id(&mut scratch, e);
                 let (first, second) = (id(first)?, id(second)?);
+                if let Some(end) = shared_end(&scratch, first, second) {
+                    return same_point(end, value);
+                }
                 let line = |id| exact_line_within(&scratch, id, roots, d);
                 crossing(line(first)?, line(second)?, value)
             }),
@@ -1014,6 +1092,15 @@ fn crossing([a1, b1, c1]: [Expr; 3], [a2, b2, c2]: [Expr; 3], value: Point2) -> 
     let x = div(sub(mul(&c1, &b2), mul(&c2, &b1)), whole.clone());
     let y = div(sub(mul(&a1, &c2), mul(&a2, &c1)), whole);
     same_point([x, y], value)
+}
+
+/// Endepunktet to linjestykker eller stråler på samme linje møtes i.
+fn shared_end(state: &State, a: ObjectId, b: ObjectId) -> Option<[Expr; 2]> {
+    let (a, b) = (state.objects.get(&a)?, state.objects.get(&b)?);
+    match crate::construction::alongside(state, a, b)? {
+        Shared::Point(end) => end.exact?.try_into().ok(),
+        _ => None,
+    }
 }
 
 /// Sentrum i sirkelen `id`, av likningen `k·(x² + y²) + a·x + b·y + c = 0`: `-a/2k` og `-b/2k`.

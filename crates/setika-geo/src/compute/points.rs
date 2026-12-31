@@ -3,6 +3,7 @@
 use setika_expr::msg;
 
 use super::{curves, finite, need, need_point, need_points, point_of, value_of};
+use crate::alongside::Shared;
 use crate::construction::{GeoObject, State};
 use crate::geom::Point2;
 use crate::graph;
@@ -73,6 +74,14 @@ pub(crate) fn intersection(
     index: usize,
 ) -> Option<GeoValue> {
     let (va, vb) = (value_of(state, a)?, value_of(state, b)?);
+    match crate::construction::alongside(state, state.get(a).ok()?, state.get(b).ok()?) {
+        Some(Shared::Nothing | Shared::Stretch) => return None,
+        Some(Shared::Point(end)) => {
+            let point = (index == 0).then(|| Point2::new(end.at[0], end.at[1]))?;
+            return Some(GeoValue::Point(point));
+        }
+        Some(Shared::Unknown) | None => {}
+    }
     let float = curves::intersect(va, vb, index);
     let point = match curves::exact_crossings(state, [a, b]) {
         // Er flyttallet riktig, står det: en vanlig skjæring er den samme som før. Ligger et annet

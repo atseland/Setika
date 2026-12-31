@@ -83,6 +83,11 @@ fn candidates(
             vec![exact_plane::center(exact_plane::shape_of(c, c.get(*object)?)?)?]
         }
         Built::PolygonVertex { polygon, index } => vec![corners(c, *polygon)?.get(*index)?.clone()],
+        // Linjestykker på samme linje som møtes i et endepunkt (#280).
+        _ if let Some((point, exact)) = c.shared_end(object.id) => {
+            let known = point.and_then(|id| exact_form(c, id));
+            vec![known.or_else(|| exact.map(Expr::Tuple))?]
+        }
         Built::Inline(def) => {
             let Some(Expr::List(args)) = object.definition.expr() else { return None };
             let points = args

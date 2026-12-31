@@ -1148,3 +1148,93 @@ fn a_point_beside_a_graph_gives_no_exact_tangent() {
         ("f(x) := e^x ;; P := (1, f(1)) ;; Tangent(P, f)", "l: y = e*x"),
     ]);
 }
+
+/// Et linjestykke på en linje har uendelig mange punkter felles med den. To linjestykker på samme
+/// linje kan også møtes bare i et endepunkt, eller ikke i det hele tatt (#280).
+#[test]
+fn segments_on_the_same_line_share_a_stretch_an_end_or_nothing() {
+    let (stretch, apart) = ("row.coincide", "row.noCrossing");
+    let s = "s := Linjestykke((0, 0), (2, 2)) ;; ";
+    let cases = [
+        ("l: y = x ;; Skjæring(s, l)", stretch),
+        ("l: y = x ;; Skjæring(l, s)", stretch),
+        ("Skjæring(2y = 2x, s)", stretch),
+        ("Skjæring(s, Linje((3, 3), (5, 5)))", stretch),
+        ("Skjæring(s, Linjestykke((1, 1), (3, 3)))", stretch),
+        ("Skjæring(Linjestykke((3, 3), (1, 1)), s)", stretch),
+        ("Skjæring(s, Stråle((1, 1), (0, 0)))", stretch),
+        ("Skjæring(s, Linjestykke((2, 2), (3, 3)))", "A = (2, 2)"),
+        ("Skjæring(Linjestykke((3, 3), (2, 2)), s)", "A = (2, 2)"),
+        ("Skjæring(s, Stråle((2, 2), (3, 3)))", "A = (2, 2)"),
+        ("Skjæring(Stråle((0, 0), (-1, -1)), s)", "A = (0, 0)"),
+        ("Skjæring(s, Linjestykke((2.1, 2.1), (3, 3)))", apart),
+        ("Skjæring(s, Stråle((-1, -1), (-2, -2)))", apart),
+        ("Skjæring(s, y = x + 1)", apart),
+        ("Skjæring(s, Linjestykke((2 + 1/10^12, 2 + 1/10^12), (3, 3)))", apart),
+        ("Skjæring(s, Linjestykke((2 - 1/10^12, 2 - 1/10^12), (3, 3)))", stretch),
+        ("Skjæring(s, Forskyv(s, Vektor((0, 0), (2, 2))))", "A = (2, 2)"),
+        ("Skjæring(s, Speil(s, (2, 2)))", "A = (2, 2)"),
+    ];
+    let cases: Vec<(String, &str)> =
+        cases.into_iter().map(|(rows, shown)| (format!("{s}{rows}"), shown)).collect();
+    let whole: Vec<(&str, &str)> =
+        cases.iter().map(|(rows, shown)| (rows.as_str(), *shown)).collect();
+    check(&whole);
+    check(&[
+        // Sidene i en mangekant og punktene de er laget av.
+        (
+            "A := (0, 0) ;; B := (4, 0) ;; T := Mangekant(A, B, (0, 3)) ;; Skjæring(Linjestykke(A, B), y = 0)",
+            stretch,
+        ),
+        (
+            "A := (0, 0) ;; B := (3, 1) ;; M := Midtpunkt(A, B) ;; Skjæring(Linjestykke(A, M), Linjestykke(M, B))",
+            "C = (3/2, 1/2)",
+        ),
+        (
+            "Skjæring(Linjestykke((0, 0), (1/3, 1/3)), Linjestykke((1/3, 1/3), (1, 1)))",
+            "A = (1/3, 1/3)",
+        ),
+        (
+            "A := (0, 0) ;; B := (3, 1) ;; l := Linjestykke(A, B) ;; C := PunktPå(l, 0.3) ;; Skjæring(Linjestykke(A, C), Linjestykke(C, B))",
+            "D ≈ (0.9, 0.3)",
+        ),
+        (
+            "A := (0, 0) ;; B := (3, 1) ;; l := Linjestykke(A, B) ;; C := PunktPå(l, 0.3) ;; Skjæring(Linjestykke(A, C), l)",
+            stretch,
+        ),
+        // En graf på linjen til linjestykket.
+        ("f(x) := x ;; Skjæring(f, Linjestykke((0, 0), (2, 2)))", "geo.graphsOverlap"),
+        ("f(x) := x, 0 <= x <= 1 ;; Skjæring(f, Linjestykke((1, 1), (2, 2)))", "A = (1, 1)"),
+        ("f(x) := x, x < 1 ;; Skjæring(f, Linjestykke((1, 1), (2, 2)))", apart),
+        ("f(x) := x, 0 <= x <= 1 ;; Skjæring(f, Stråle((2, 2), (3, 3)))", apart),
+        ("f(x) := abs(x) ;; Skjæring(Linjestykke((-2, -2), (0, 0)), f)", "A = (0, 0)"),
+        ("f(x) := abs(x) ;; Skjæring(f, Linjestykke((-2, -2), (-1, -1)))", apart),
+        ("f(x) := abs(x) ;; Skjæring(f, Linjestykke((-2, -2), (1, 1)))", "geo.graphsOverlap"),
+    ]);
+}
+
+/// Det samme i rommet, også med et linjestykke i et plan (#280).
+#[test]
+fn segments_on_the_same_line_in_space() {
+    let (stretch, apart) = ("row.coincide", "row.noCrossing");
+    let s = "Linjestykke((0, 0, 0), (1/3, 1, 2))";
+    let cases = [
+        (format!("Skjæring({s}, Linje((0, 0, 0), (1, 3, 6)))"), stretch),
+        (format!("Skjæring(Linje((0, 0, 0), (1, 3, 6)), {s})"), stretch),
+        (format!("Skjæring({s}, Linjestykke((1/6, 1/2, 1), (1, 3, 6)))"), stretch),
+        (format!("Skjæring({s}, Linjestykke((1, 3, 6), (1/3, 1, 2)))"), "A = (1/3, 1, 2)"),
+        (format!("Skjæring({s}, Linjestykke((2/3, 2, 4), (1, 3, 6)))"), apart),
+        ("Skjæring(Linjestykke((0, 0, 0), (1, 1, 0)), z = 0)".into(), stretch),
+        ("Skjæring(z = 0, Linjestykke((0, 0, 0), (1, 1, 0)))".into(), stretch),
+        ("Skjæring(z = 0, Linjestykke((0, 0, 1), (1, 1, 1)))".into(), apart),
+    ];
+    let wrong: Vec<String> = cases
+        .iter()
+        .filter_map(|(row, expected)| {
+            let mut s = ten_digits_on(SurfaceKind::Space);
+            let shown = run(&mut s, row);
+            (shown != *expected).then(|| format!("{row}\n  ventet {expected}\n  fikk   {shown}"))
+        })
+        .collect();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

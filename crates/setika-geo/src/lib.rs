@@ -23,6 +23,7 @@
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
 mod actions;
+mod alongside;
 pub mod angles;
 mod color;
 mod command;

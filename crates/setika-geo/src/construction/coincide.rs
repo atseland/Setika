@@ -2,8 +2,12 @@
 //! avgjør måten de er laget på eller tallene slik de er skrevet, og ellers er svaret ukjent (#278).
 
 use super::{Construction, State};
+use crate::alongside::{End, Reach, Shared, overlap, slack};
 use crate::expression::{Related, measured, parallel_by_construction};
-use crate::graph::{exact_equation, replace_symbol, replace_y};
+use crate::geom::Linear;
+use crate::graph::{
+    argument_id, exact_equation, exact_image, given_point, replace_symbol, replace_y,
+};
 use crate::space::exact::{bin, is_zero, worked_out};
 use crate::{ConicShape, ConicType, Definition, GeoObject, GeoValue, ObjectId};
 use setika_expr::BinaryOp::{Add, Div, Mul, Sub};
@@ -39,12 +43,50 @@ impl Construction {
     }
 }
 
+impl Construction {
+    /// Endepunktet to linjestykker eller stråler på samme linje møtes i, når `id` er skjæringen mellom
+    /// dem: punktet det er laget av, og koordinatene slik de er skrevet.
+    pub fn shared_end(&self, id: ObjectId) -> Option<(Option<ObjectId>, Option<Vec<Expr>>)> {
+        let end = |state: &State, a: &ObjectId, b: &ObjectId| match alongside(
+            state,
+            state.get(*a).ok()?,
+            state.get(*b).ok()?,
+        )? {
+            Shared::Point(end) => Some((end.key, end.exact)),
+            _ => None,
+        };
+        match &self.get(id)?.definition {
+            Definition::Intersection { a, b, .. } => end(&self.state, a, b),
+            Definition::Inline(def) if def.tool() == "Intersection" => {
+                match crate::inline::plain(&self.state, def)? {
+                    (scratch, Definition::Intersection { a, b, .. }) => end(&scratch, &a, &b),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+}
+
 /// Har de to objektene i planet felles punkter overalt?
 fn coinciding(state: &State, a: &GeoObject, b: &GeoObject) -> Related {
+    if let Some(shared) = alongside(state, a, b) {
+        return match shared {
+            Shared::Stretch => Related::Yes,
+            Shared::Unknown => Related::Unknown,
+            Shared::Nothing | Shared::Point(_) => Related::No,
+        };
+    }
     let near = near(&a.value, &b.value);
     if near == Some(false) {
         return Related::No;
     }
+    same_curve(state, a, b, near.is_some())
+}
+
+/// Er de to den samme kurven, eller ligger de på samme linje? Avgjort av måten de er laget på og
+/// tallene slik de er skrevet. `near` sier at figuren ikke skiller dem.
+fn same_curve(state: &State, a: &GeoObject, b: &GeoObject, near: bool) -> Related {
     if a.definition == b.definition || same_line(state, a, b) {
         return Related::Yes;
     }
@@ -53,8 +95,75 @@ fn coinciding(state: &State, a: &GeoObject, b: &GeoObject) -> Related {
     };
     let exact = || Some(same_set(&coefficients(&equation(a)?)?, &coefficients(&equation(b)?)?));
     // Kjeglesnitt som bare er kjent som avrundede tall, er ikke sammenlignet.
-    let unknown = if near.is_some() { Related::Unknown } else { Related::No };
+    let unknown = if near { Related::Unknown } else { Related::No };
     exact().flatten().unwrap_or(unknown)
+}
+
+/// Hva to rette kurver på samme linje har felles, når minst én av dem har en ende. `None` når de ikke
+/// ligger på samme linje, og når begge er hele linjer.
+pub(crate) fn alongside(state: &State, a: &GeoObject, b: &GeoObject) -> Option<Shared<ObjectId>> {
+    let (l, m) = (straight(&a.value)?, straight(&b.value)?);
+    let bounded = |l: Linear| l.min.is_finite() || l.max.is_finite();
+    if !(bounded(l) || bounded(m)) {
+        return None;
+    }
+    let (u, v) = (l.dir.unit()?, m.dir.unit()?);
+    let places = [l.origin, l.at(1.0), m.origin, m.at(1.0)].map(|p| [p.x, p.y]);
+    let near = slack(places.iter().map(<[f64; 2]>::as_slice));
+    let shortest = l.dir.norm().min(m.dir.norm());
+    let turned = u.cross(v).abs();
+    if turned > 1e-12 + (near - 1e-9) / shortest || u.cross(m.origin - l.origin).abs() > near {
+        return None;
+    }
+    let reach =
+        |o: &GeoObject, l: Linear| Reach { dir: vec![l.dir.x, l.dir.y], ends: ends(state, o, l) };
+    overlap(&reach(a, l), &reach(b, m), || same_curve(state, a, b, true))
+}
+
+/// Linjen, strålen eller linjestykket.
+fn straight(value: &GeoValue) -> Option<Linear> {
+    match value {
+        GeoValue::Vector { .. } => None,
+        value => value.as_linear(),
+    }
+}
+
+/// Endene til linjestykket eller strålen, i rekkefølgen til parameteren.
+fn ends(state: &State, object: &GeoObject, line: Linear) -> [Option<End<ObjectId>>; 2] {
+    let known = known_ends(state, object, DEPTH);
+    let mut known = known.into_iter().flatten();
+    [line.min, line.max].map(|t| {
+        let at = t.is_finite().then(|| line.at(t))?;
+        let (key, exact) = known.next().unwrap_or_default();
+        Some(End { at: vec![at.x, at.y], key, exact: exact.map(Vec::from) })
+    })
+}
+
+type KnownEnd = (Option<ObjectId>, Option<[Expr; 2]>);
+
+/// Punktene endene er laget av, og koordinatene slik de er skrevet.
+fn known_ends(state: &State, object: &GeoObject, depth: usize) -> Option<Vec<KnownEnd>> {
+    let depth = depth.checked_sub(1)?;
+    let point = |state: &State, id: ObjectId| {
+        let exact = (!measured(state, id, &mut BTreeSet::new())).then(|| given_point(state, id));
+        (Some(id), exact.flatten())
+    };
+    match &object.definition {
+        Definition::Segment { a, b } => Some(vec![point(state, *a), point(state, *b)]),
+        Definition::Ray { start, .. } => Some(vec![point(state, *start)]),
+        Definition::Inline(def) if matches!(def.tool(), "Segment" | "Ray") => {
+            let mut scratch = state.draft();
+            let count = if def.tool() == "Ray" { 1 } else { 2 };
+            let ids = def.arguments().iter().take(count).map(|e| argument_id(&mut scratch, e));
+            let ids = ids.collect::<Option<Vec<_>>>()?;
+            Some(ids.into_iter().map(|id| point(&scratch, id)).collect())
+        }
+        _ => exact_image(state, object, |scratch, of| {
+            let ends = known_ends(scratch, scratch.objects.get(&of)?, depth)?;
+            Some(ends.into_iter().map(|(_, exact)| exact).collect())
+        })
+        .map(|ends| ends.into_iter().map(|exact| (None, exact)).collect()),
+    }
 }
 
 /// Kan flyttallene skille figurene? `None` for kjeglesnitt som ikke er sirkler; der avgjør tallene i
@@ -157,7 +266,7 @@ fn close(f: &[Expr; 6], g: &[Expr; 6]) -> Option<bool> {
 /// Er linjene den samme fordi de er laget slik: en parallell til linjen gjennom et punkt på den, eller
 /// en linje gjennom to punkter på den?
 fn same_line(state: &State, a: &GeoObject, b: &GeoObject) -> bool {
-    if !matches!((&a.value, &b.value), (GeoValue::Line(_), GeoValue::Line(_))) {
+    if straight(&a.value).is_none() || straight(&b.value).is_none() {
         return false;
     }
     let shared = |from: &GeoObject, to: &GeoObject| {
@@ -167,10 +276,16 @@ fn same_line(state: &State, a: &GeoObject, b: &GeoObject) -> bool {
     ab.max(ba) == 2 || ab.max(ba) == 1 && parallel_by_construction(state, a.id, b.id)
 }
 
-/// Punktene linjen er laget av.
+/// Punktene linjen, linjestykket eller strålen er laget av.
 fn points(line: &GeoObject) -> Vec<ObjectId> {
     match &line.definition {
-        Definition::LineThrough { a, b } if a != b => vec![*a, *b],
+        Definition::LineThrough { a, b }
+        | Definition::Segment { a, b }
+        | Definition::Ray { start: a, through: b }
+            if a != b =>
+        {
+            vec![*a, *b]
+        }
         Definition::Parallel { point, .. } | Definition::Perpendicular { point, .. } => {
             vec![*point]
         }
