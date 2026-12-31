@@ -13,6 +13,7 @@ use crate::result;
 use crate::{ResultLine, ResultSign, ValueDto};
 use setika_expr::commands::{self, CasOp, MeasureOp, Op, SpaceOp};
 use setika_expr::{Expr, is_builtin_function};
+use setika_geo::exact_space::{sphere_parts, written_sphere};
 use setika_geo::{Construction, Definition as Built, ObjectId, ObjectKind};
 use setika_geo::{angles, symbolic};
 use std::cell::RefCell;
@@ -574,12 +575,14 @@ fn symbolic_figure(
     let coordinates = |e: &Expr| match e {
         e if point(e) => Some(e.clone()),
         Expr::Symbol(s) => match definitions.get(s) {
-            Some(Definition { params: None, pieces, sequence: None }) => match pieces.as_slice() {
-                [piece] if piece.condition.is_none() && point(&piece.value) => {
-                    Some(piece.value.clone())
+            Some(Definition { params: None, pieces, sequence: None, .. }) => {
+                match pieces.as_slice() {
+                    [piece] if piece.condition.is_none() && point(&piece.value) => {
+                        Some(piece.value.clone())
+                    }
+                    _ => None,
                 }
-                _ => None,
-            },
+            }
             Some(_) => None,
             None => plane_point(c, e),
         },
@@ -847,8 +850,8 @@ fn exact_line_within(
     Some(if decimal { from_decimals(&equation) } else { equation })
 }
 
-/// Den eksakte likningen til en tangent fra et punkt til en sirkel eller et kjeglesnitt, som
-/// motoren regner fra likningen til kurven. Nummeret er det samme i figuren og i motoren, og
+/// Den eksakte likningen til en tangent til en graf, eller fra et punkt til en sirkel eller et
+/// kjeglesnitt, som motoren regner fra likningen til kurven. Nummeret er det samme i figuren og i motoren, og
 /// likningen gjelder bare når den er linjen i figuren ([`crate::cas::names::exact_line`]).
 pub(crate) fn exact_tangent(
     c: &Construction,
@@ -858,7 +861,9 @@ pub(crate) fn exact_tangent(
     if matches!(&object.definition, Built::Inline(def) if def.tool() == "Tangent") {
         return written_tangent(c, object, cas);
     }
-    let &Built::Tangent { point, circle, index } = &object.definition else { return None };
+    let &Built::Tangent { point, circle, index } = &object.definition else {
+        return graph_tangent(c, object);
+    };
     let curve = c.get(circle)?;
     let equation = match super::circle::of_object(c, curve) {
         Some(circle) => circle.with_values(c)?.equation()?,
@@ -874,6 +879,29 @@ pub(crate) fn exact_tangent(
     let line = answer.ok().filter(|_| exact)?;
     crate::cas::names::exact_line(std::slice::from_ref(&line), object)?;
     Some(if written { from_decimals(&line) } else { line })
+}
+
+/// Tangenten til grafen til en funksjon (`Tangent(1, f)`, `Tangent(Q, f, 2)`). Punktet leses eksakt,
+/// også når det er konstruert; er bare flyttallene kjent, har linjen ingen eksakt likning.
+fn graph_tangent(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> {
+    let definition = c.definition_expr(object.id).ok()?;
+    let call = super::value_of(&definition, &object.name).unwrap_or(&definition);
+    if !engine::calls(call, CasOp::Tangent) {
+        return None;
+    }
+    let point = |e: &Expr| match e {
+        Expr::Symbol(name) => {
+            c.find(name).and_then(|id| c.get(id)).is_some_and(|o| o.kind == ObjectKind::Point)
+        }
+        e => matches!(e, Expr::Tuple(_)),
+    };
+    let call = call.try_map_children(|arg| match point(arg) {
+        true => plane_point(c, arg).ok_or(()),
+        false => Ok(arg.clone()),
+    });
+    let (line, decimal) = crate::cas::points::exact_graph_line(c, &call.ok()?)?;
+    crate::cas::names::exact_line(std::slice::from_ref(&line), object)?;
+    Some(if decimal { from_decimals(&line) } else { line })
 }
 
 /// Tangenten med punktet eller kurven skrevet rett inn (`Tangent((3, 4), c)`): de lages på en kopi av
@@ -1226,53 +1254,6 @@ pub(super) fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Opti
         }
         _ => None,
     }
-}
-
-/// `Kule(M, r)` skrevet rett inn.
-fn written_sphere(arg: &Expr) -> bool {
-    matches!(arg, Expr::Call { name, .. }
-        if commands::named(name).any(|r| r.op == Op::Space(SpaceOp::Sphere)))
-}
-
-/// Planet skrevet som likning eller `Plan(likning)`: venstre side minus høyre, og normalen. `None`
-/// når det ikke er et plan.
-pub(super) fn plane_function(plane: &Expr) -> Option<(Expr, Vec<Expr>)> {
-    let equation = match plane {
-        Expr::Call { name, args }
-            if commands::named(name).any(|r| r.op == Op::Space(SpaceOp::Plane)) =>
-        {
-            match args.as_slice() {
-                [e] => e,
-                _ => return None,
-            }
-        }
-        e => e,
-    };
-    let Expr::Equation { lhs, rhs } = equation else { return None };
-    let f = Expr::binary(setika_expr::BinaryOp::Sub, (**lhs).clone(), (**rhs).clone());
-    let normal = ["x", "y", "z"]
-        .iter()
-        .map(|v| setika_cas::derivative(&f, v, 1).ok().filter(|n| n.free_symbols().is_empty()))
-        .collect::<Option<_>>()?;
-    Some((f, normal))
-}
-
-/// Sentrum og radius til en kule i rommet, skrevet som `Kule(M, r)` eller som likning i `x`, `y`
-/// og `z`.
-pub(super) fn sphere_parts(form: &Expr) -> Option<(Expr, Expr)> {
-    let sphere = written_sphere(form)
-        || matches!(form, Expr::Equation { .. } if form.free_symbols().iter().any(|n| n == "z"));
-    if !sphere {
-        return None;
-    }
-    let center = commands::of(commands::Owner::Construction)
-        .find(|r| matches!(r.op, Op::Construction { tag: "Center", .. }))?;
-    let radius = commands::norwegian(Op::Measure(MeasureOp::Radius));
-    let one = std::slice::from_ref(form);
-    Some((
-        setika_cas::space_measure(center.name(), one).ok().flatten()?,
-        setika_cas::space_measure(radius, one).ok().flatten()?,
-    ))
 }
 
 /// Avstanden fra en kuleflate til et plan eller en annen kuleflate (E61 (1)): 0 når de møtes,
@@ -1830,21 +1811,11 @@ pub(crate) fn distribution_lines(
     read: &Expr,
     degrees: bool,
 ) -> (ValueDto, Vec<ResultLine>) {
-    // Så langt ute i halen at bare tallet 0 kan vises (`Normalfordeling(0, 1, -10^99)`).
-    let vanishes = crate::probability::vanishes(read);
-    let shortened = match vanishes {
-        true => match read {
-            Expr::Assign { name, params, .. } => {
-                Expr::assign(name.clone(), params.clone(), Expr::int(0))
-            }
-            _ => Expr::int(0),
-        },
-        false => format::short_expr(&format::small_in_powers(read)),
-    };
-    let output = shown(&shortened);
-    // Et helt tall som `7.0` er det samme som `7`: avrundet er bare et svar der siffer er falt bort (E149).
-    let rounded = output.text != shown(read).text && !result::same_value(read, &output.text);
-    let read = if vanishes { &shortened } else { read };
+    let output = shown(&format::short_expr(&format::small_in_powers(read)));
+    // Et helt tall som `7.0` er det samme som `7`: avrundet er bare et svar der siffer er falt bort
+    // (E149), og et tall så stort at flyttallet ikke har alle sifrene.
+    let rounded = output.text != shown(read).text && !result::same_value(read, &output.text)
+        || crate::probability::beyond_float_digits(read);
     let mut lines = result::row(mode, read, output.clone(), degrees);
     if rounded && let Some(line) = lines.first_mut() {
         line.sign = ResultSign::Approx;

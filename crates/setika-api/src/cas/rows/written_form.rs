@@ -211,6 +211,16 @@ fn lost_domain(question: &Expr, result: &Expr) -> Vec<Expr> {
     }
 }
 
+/// Mistet en bit av definisjonen kravet om hele tall, som i `f(n) := nCr(n, 2) - nCr(n, 2) + n`?
+fn loses_count(written: &Expr, result: &Expr) -> bool {
+    match (written, result) {
+        (Expr::Assign { pieces: w, .. }, Expr::Assign { pieces: r, .. }) if w.len() == r.len() => {
+            w.iter().zip(r).any(|(w, r)| setika_cas::loses_count(&w.value, &r.value))
+        }
+        _ => false,
+    }
+}
+
 /// Raden som er regnet ut, og det den slås opp i.
 pub(super) struct Question<'a> {
     /// Raden med kommandoen valget over den gir (`Numerisk`).
@@ -274,7 +284,7 @@ impl<'a> WrittenForm<'a> {
         };
         let known = |e: &Expr| match e {
             Expr::Symbol(n) if !bound.contains(n) => match definitions.get(n)? {
-                Definition { params: None, sequence: None, pieces } if pieces.len() == 1 => {
+                Definition { params: None, sequence: None, pieces, .. } if pieces.len() == 1 => {
                     Some(pieces[0].value.clone())
                 }
                 _ => None,
@@ -406,7 +416,7 @@ impl Question<'_> {
                 .iter()
                 .all(|n| !self.definitions.contains_key(n) && self.c.find(n).is_none())
         };
-        lost_domain(written, result).iter().any(unknown)
+        lost_domain(written, result).iter().any(unknown) || loses_count(written, result)
     }
 
     /// `f(x) := Hvis(x < 5, x/x, 7)` og `g(x) := f(x)` med en delt `f` er skrevet som én bit, men

@@ -1,11 +1,16 @@
 //! Punktene en kurve i rommet har felles med et plan, en flate, en kule eller en annen kurve. En kurve
 //! uten definisjonsmengde går over alle parameterverdier: da løses likningen i parameteren eksakt når
 //! det går, og ellers sier svaret hvilket område det er lett i (#272).
+//!
+//! Likningen løses med de eksakte tallene i flaten ([`exact`]). Med flyttall ville en tangent bommet,
+//! eller truffet to steder. Er bare flyttallene kjent, eller søkes det numerisk, sier
+//! [`Hits::undecided`] fra når de ikke kan skille en tangering fra to punkter eller ingen.
 
-use setika_expr::{BindVar, Expr, Number, eval_f64};
+use setika_expr::{BinaryOp, BindVar, EmptyEnv, Expr, Number, eval_f64};
 use setika_space::{Kind3, Point3, Vec3};
 
 use super::command::{Args, Ty, arguments, find_intersection, type_of};
+use super::exact::{self, InFigure, Reader, Thing};
 use crate::construction::State;
 use crate::expression::{self, GeoEnv};
 use crate::search;
@@ -19,6 +24,18 @@ pub(crate) struct Hits {
     pub searched: Option<(String, f64, f64)>,
     /// Kurven ligger i det andre, så de har felles punkter overalt.
     pub overlap: bool,
+    /// Tallene ligger for tett til å avgjøre hvor mange punkter det er.
+    pub undecided: bool,
+}
+
+impl Hits {
+    fn undecided() -> Self {
+        Hits { undecided: true, ..Hits::default() }
+    }
+
+    fn overlap() -> Self {
+        Hits { overlap: true, ..Hits::default() }
+    }
 }
 
 /// Et navn i likningen som løses. Søket løser for `x`, og en annen kurve får `y`.
@@ -30,6 +47,8 @@ struct Curve {
     components: [Expr; 3],
     param: String,
     ends: [f64; 2],
+    /// Endene slik de er skrevet.
+    bounds: Option<[Expr; 2]>,
     /// Endene eleven ikke har skrevet.
     free: [bool; 2],
     /// Endene som ikke er med.
@@ -44,8 +63,8 @@ impl Curve {
         else {
             return None;
         };
-        let ends = match range {
-            Some([lo, hi]) => [eval_f64(&lo, &env).ok()?, eval_f64(&hi, &env).ok()?],
+        let ends = match &range {
+            Some([lo, hi]) => [eval_f64(lo, &env).ok()?, eval_f64(hi, &env).ok()?],
             None => crate::graph::reach::standard().into(),
         };
         let [lo, hi] = ends;
@@ -53,6 +72,7 @@ impl Curve {
             components,
             param,
             ends,
+            bounds: range,
             free: expression::free_ends(expr),
             open: expression::open_ends(expr),
         })
@@ -66,14 +86,59 @@ impl Curve {
         self.free != [false; 2]
     }
 
-    /// Er `t` i definisjonsmengden? Et treff på en åpen grense er utenfor.
-    fn holds(&self, t: f64) -> bool {
+    /// Er `t`, funnet numerisk, i definisjonsmengden? Et treff på en åpen grense er utenfor; et treff
+    /// tett ved grensen er på den når punktet er det samme.
+    fn holds(&self, env: &GeoEnv<'_>, t: f64) -> bool {
         let [l, h] = self.ends;
         let edge = 1e-7 * (h - l);
-        let within = |free: bool, open: bool, inwards: f64| {
-            free || if open { inwards >= edge } else { inwards >= -edge }
-        };
-        within(self.free[0], self.open[0], t - l) && within(self.free[1], self.open[1], h - t)
+        (0..2).all(|i| {
+            let inwards = if i == 0 { t - l } else { h - t };
+            if self.free[i] || inwards >= edge {
+                return true;
+            }
+            let (at, end) = (self.at(env, t), self.at(env, self.ends[i]));
+            let same = at.distance(end) <= 1e-9 * (1.0 + end.length());
+            if same { !self.open[i] && inwards >= -edge } else { inwards > 0.0 }
+        })
+    }
+
+    /// Grensen `i` i radianer, med navnene satt inn. `None` når den bare er kjent som flyttall.
+    fn bound(&self, state: &State, i: usize) -> Option<Expr> {
+        exact::written(state, &self.bounds.as_ref()?[i])
+    }
+
+    /// Er løsningen `t` i definisjonsmengden? `is_end` sier om grensen selv er en løsning; er den det,
+    /// er det den når `t` er den nærmeste (`nearest`). `None` når flyttallene ikke skiller dem.
+    fn includes(
+        &self,
+        t: f64,
+        nearest: impl Fn(f64) -> bool,
+        is_end: impl Fn(usize) -> Option<bool>,
+    ) -> Option<bool> {
+        for (i, end) in self.ends.into_iter().enumerate() {
+            let inwards = if i == 0 { t - end } else { end - t };
+            if self.free[i] || inwards > 1e-7 * (1.0 + end.abs()) {
+                continue;
+            }
+            if inwards < -1e-7 * (1.0 + end.abs()) {
+                return Some(false);
+            }
+            let noise = 8.0 * f64::EPSILON * t.abs().max(end.abs());
+            let on_end = match is_end(i) {
+                Some(on) => on && nearest(end),
+                None if inwards.abs() <= noise => true,
+                None if inwards.abs() <= 1e-9 * (1.0 + end.abs()) => return None,
+                None => false,
+            };
+            match (on_end, inwards.abs() <= noise) {
+                (true, _) if self.open[i] => return Some(false),
+                (true, _) => {}
+                (false, true) => return None,
+                (false, false) if inwards < 0.0 => return Some(false),
+                (false, false) => {}
+            }
+        }
+        Some(true)
     }
 
     /// Koordinatene med parameteren byttet mot `name`.
@@ -106,9 +171,8 @@ pub(super) fn hits(a: &Args<'_>) -> Option<Hits> {
     }
     let env = GeoEnv::new(a.state);
     let at = |t| curve.at(&env, t);
-    if curve.is_free()
-        && let Some(found) = surface(a, 1 - i).and_then(|f| solved(a.state, &curve, &f))
-    {
+    let target = surface(a, 1 - i).map(|f| Target::new(a.state, &curve, &f));
+    if let Some(found) = target.as_ref().and_then(|f| solved(a.state, &curve, f)) {
         return Some(found);
     }
     let rhs = written(a.state, &a.args[1 - i])?;
@@ -138,7 +202,7 @@ pub(super) fn hits(a: &Args<'_>) -> Option<Hits> {
                     let (l, h) = (eval_f64(&l, parent).ok()?, eval_f64(&h, parent).ok()?);
                     (l.is_finite() && h.is_finite() && l < h).then_some([l, h])
                 };
-                let points = param_hits(
+                let found = param_hits(
                     &at,
                     curve.ends,
                     interval(r)?,
@@ -148,9 +212,9 @@ pub(super) fn hits(a: &Args<'_>) -> Option<Hits> {
                         let second = BindVar { name: &params[1], value: v, parent: &first };
                         Vec3::from(c.each_ref().map(|e| eval_f64(e, &second).unwrap_or(f64::NAN)))
                     },
-                    &|t, _| curve.holds(t),
+                    &|t, _| curve.holds(&env, t),
                 );
-                return Some(Hits { points, searched: curve.searched(), overlap: false });
+                return Some(Hits { searched: curve.searched(), ..found });
             }
             _ => return None,
         }
@@ -158,11 +222,178 @@ pub(super) fn hits(a: &Args<'_>) -> Option<Hits> {
     let [lo, hi] = curve.ends;
     // Varier avstanden mellom prøvene så en periodisk kurve ikke alltid treffes i samme fase.
     if (0..=16).all(|k| distance(lo + (hi - lo) * (f64::from(k) / 16.0).powf(1.5)).abs() < 1e-12) {
-        return Some(Hits { overlap: true, ..Hits::default() });
+        return Some(Hits::overlap());
     }
-    let roots = setika_num::roots_in_checked(&distance, lo, hi, &|_| false);
-    let on_both = roots.points.into_iter().filter(|t| distance(*t).abs() < 1e-7 && curve.holds(*t));
-    Some(Hits { points: apart(on_both.map(at)), searched: curve.searched(), overlap: false })
+    let roots = setika_num::roots_in_checked(&distance, lo, hi, &|_| false).points;
+    let roots: Vec<f64> = roots.into_iter().filter(|t| distance(*t).abs() < 1e-7).collect();
+    let known = target.as_ref().is_some_and(|f| f.exact.is_some());
+    if touches_unseen(&distance, &at, [lo, hi], &roots, noise(known)) {
+        return Some(Hits { searched: curve.searched(), ..Hits::undecided() });
+    }
+    let found = match &target {
+        Some(target) => place(a.state, &curve, target, &roots),
+        None => {
+            let held = roots.into_iter().filter(|t| curve.holds(&env, *t)).map(at);
+            Hits { points: apart(held.filter(|p| p.is_finite())), ..Hits::default() }
+        }
+    };
+    Some(Hits { searched: curve.searched(), ..found })
+}
+
+/// Er avstanden nesten null et sted uten en rot, eller er to røtter så tett at de kan være én
+/// tangering? Avstanden er regnet med flyttall og avgjør det ikke.
+fn touches_unseen(
+    distance: &dyn Fn(f64) -> f64,
+    at: &dyn Fn(f64) -> Point3,
+    [lo, hi]: [f64; 2],
+    roots: &[f64],
+    noise: f64,
+) -> bool {
+    const STEPS: usize = 2000;
+    let close = |a: f64, b: f64| (a - b).abs() <= 1e-6 * (1.0 + a.abs());
+    let mut sorted = roots.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    if sorted.windows(2).any(|w| close(w[0], w[1])) {
+        return true;
+    }
+    let step = (hi - lo) / STEPS as f64;
+    let size = |t: f64| distance(t).abs();
+    let samples: Vec<f64> = (0..=STEPS).map(|k| size(lo + step * k as f64)).collect();
+    (0..=STEPS).any(|k| {
+        let here = samples[k];
+        let below = |other: Option<&f64>| other.is_none_or(|o| o.is_nan() || here <= *o);
+        if !here.is_finite()
+            || !below(k.checked_sub(1).map(|k| &samples[k]))
+            || !below(samples.get(k + 1))
+        {
+            return false;
+        }
+        // Det minste i nabolaget, ved å dele det i tre.
+        let middle = lo + step * k as f64;
+        let (mut l, mut h) = ((middle - step).max(lo), (middle + step).min(hi));
+        if roots.iter().any(|t| (l..=h).contains(t)) {
+            return false;
+        }
+        for _ in 0..80 {
+            let third = (h - l) / 3.0;
+            let (p, q) = (l + third, h - third);
+            if size(p) <= size(q) || size(q).is_nan() { h = q } else { l = p }
+        }
+        let t = f64::midpoint(l, h);
+        size(t).min(here) <= noise * (1.0 + at(t).length())
+    })
+}
+
+/// Hvor nær null en avstand kan være uten at flyttallene avgjør det. Et mål i figuren er mindre
+/// nøyaktig enn et tall som er skrevet.
+fn noise(known: bool) -> f64 {
+    if known { 1e-12 } else { 1e-10 }
+}
+
+/// Likningen i parameteren: den er 0 der kurven treffer flaten.
+struct Target {
+    /// I [`FIRST`], slik søket vil ha den.
+    expr: Expr,
+    /// Den samme med tallene satt inn, i radianer. `None` når noen av dem bare er flyttall.
+    exact: Option<Expr>,
+}
+
+impl Target {
+    fn new(state: &State, curve: &Curve, surface: &Surface) -> Self {
+        let [x, y, z] = curve.renamed(FIRST);
+        let place = [("x".to_owned(), x), ("y".to_owned(), y), ("z".to_owned(), z)];
+        let expr = symbolic::substitute(&surface.expr, &place);
+        let exact = surface.exact.then(|| exact::written(state, &expr)).flatten();
+        Target { expr, exact }
+    }
+
+    /// Er `at` en løsning, avgjort eksakt?
+    fn is_zero_at(&self, at: &Expr) -> Option<bool> {
+        let put = [(FIRST.to_owned(), at.clone())];
+        exact::is_zero(&symbolic::substitute(self.exact.as_ref()?, &put))
+    }
+
+    /// Løsningen nær `t` som uttrykk.
+    fn root_near(&self, t: f64) -> Option<Expr> {
+        let equation = Expr::equation(self.exact.clone()?, Expr::int(0));
+        let unknown = [FIRST.to_owned()];
+        let found = setika_cas::solve_in(&equation, &unknown, setika_cas::Domain::Real).ok()?;
+        found.into_iter().find_map(|solution| {
+            let setika_cas::Solution::Values { values, exact: true, .. } = solution else {
+                return None;
+            };
+            let [(_, value)] = values.as_slice() else { return None };
+            let at = eval_f64(value, &EmptyEnv).ok()?;
+            ((at - t).abs() <= 1e-9 * (1.0 + t.abs())).then(|| value.clone())
+        })
+    }
+}
+
+/// Punktene på kurven for løsningene `roots`: de som er i definisjonsmengden, og der alle
+/// koordinatene finnes.
+fn place(state: &State, curve: &Curve, target: &Target, roots: &[f64]) -> Hits {
+    let env = GeoEnv::new(state);
+    let mut found = Vec::new();
+    for &t in roots {
+        let nearest = |end: f64| roots.iter().all(|r| (r - end).abs() >= (t - end).abs());
+        let is_end = |i| target.is_zero_at(&curve.bound(state, i)?);
+        match curve.includes(t, nearest, is_end) {
+            Some(true) => {}
+            Some(false) => continue,
+            None => return Hits::undecided(),
+        }
+        match point_at(state, curve, &env, t, &|| target.root_near(t)) {
+            Some(Some(p)) => found.push((t, p)),
+            Some(None) => {}
+            None => return Hits::undecided(),
+        }
+    }
+    match apart_exactly(found) {
+        Some(points) => Hits { points, ..Hits::default() },
+        None => Hits::undecided(),
+    }
+}
+
+/// Punktet på kurven for løsningen `t`. `Some(None)` når en av koordinatene ikke finnes der, og
+/// `None` når det ikke kan avgjøres. `root` er løsningen som uttrykk.
+fn point_at(
+    state: &State,
+    curve: &Curve,
+    env: &GeoEnv<'_>,
+    t: f64,
+    root: &dyn Fn() -> Option<Expr>,
+) -> Option<Option<Point3>> {
+    let p = curve.at(env, t);
+    let step = 1e-7 * (1.0 + t.abs());
+    let beside = [curve.at(env, t - step), curve.at(env, t + step)];
+    let doubtful = if p.is_finite() {
+        // En pol: flyttallet nær den er stort, men ikke uendelig.
+        beside.iter().any(|q| !q.is_finite() || p.length() > 1e3 * (1.0 + q.length()))
+    } else {
+        beside.iter().any(|q| q.is_finite())
+    };
+    if !doubtful {
+        return Some(p.is_finite().then_some(p));
+    }
+    // En kant av definisjonsmengden: `sqrt(t - sqrt(2))` finnes i `sqrt(2)`, `1/(t^2 - 2)` ikke.
+    let exact = root().and_then(|root| {
+        let put = [(FIRST.to_owned(), root)];
+        let mut numbers = [0.0; 3];
+        for (number, component) in numbers.iter_mut().zip(curve.renamed(FIRST)) {
+            let value = symbolic::substitute(&exact::written(state, &component)?, &put);
+            *number = setika_cas::simplify(&value)
+                .ok()
+                .and_then(|v| eval_f64(&v, &EmptyEnv).ok())
+                .unwrap_or(f64::NAN);
+        }
+        Some(Point3::from(numbers))
+    });
+    match exact {
+        Some(p) => Some(p.is_finite().then_some(p)),
+        // Kanten er i flyttallet, og flyttallet finnes: det er nok.
+        None if p.is_finite() && p.length() < 1e3 * (1.0 + t.abs()) => Some(Some(p)),
+        None => None,
+    }
 }
 
 /// Punktene hver for seg: en kurve som går gjennom det samme punktet flere ganger, gir det én gang.
@@ -175,89 +406,119 @@ fn apart(points: impl Iterator<Item = Point3>) -> Vec<Point3> {
     })
 }
 
+/// Som [`apart`] for løsninger av likningen, der to punkter kan ligge tett. `None` når flyttallene
+/// ikke skiller dem.
+#[expect(clippy::float_cmp, reason = "samme parameter er samme løsning")]
+fn apart_exactly(points: Vec<(f64, Point3)>) -> Option<Vec<Point3>> {
+    let mut found: Vec<(f64, Point3)> = Vec::new();
+    for (t, p) in points {
+        let noise = 1e-12 * (1.0 + t.abs()) * (1.0 + p.length());
+        match found.iter().find(|(_, q)| q.distance(p) <= noise.min(1e-8)) {
+            Some((s, _)) if *s != t && (s - t).abs() < 1e-6 * (1.0 + t.abs()) => return None,
+            Some(_) => {}
+            None => found.push((t, p)),
+        }
+    }
+    Some(found.into_iter().map(|(_, p)| p).collect())
+}
+
 /// Tallet som uttrykk.
 fn literal(v: f64) -> Option<Expr> {
     let size = Expr::Number(Number::decimal(v.abs())?);
     Some(if v < 0.0 { Expr::negate(size) } else { size })
 }
 
-/// Uttrykket i `x`, `y` og `z` som er 0 på planet, kula eller flaten i argument `i`.
-fn surface(a: &Args<'_>, i: usize) -> Option<Expr> {
-    let difference =
-        |l: &Expr, r: &Expr| Expr::binary(setika_expr::BinaryOp::Sub, l.clone(), r.clone());
+/// Uttrykket i `x`, `y` og `z` som er 0 på en flate.
+struct Surface {
+    expr: Expr,
+    /// Tallene er de eksakte. Ellers er de flyttallene i figuren.
+    exact: bool,
+}
+
+/// Planet, kula eller flaten i argument `i`.
+fn surface(a: &Args<'_>, i: usize) -> Option<Surface> {
+    let is_exact = |expr| Some(Surface { expr, exact: true });
+    let minus = |l: Expr, r: Expr| Expr::binary(BinaryOp::Sub, l, r);
     let rhs = written(a.state, &a.args[i])?;
     if let Expr::Equation { lhs, rhs } = rhs {
-        return Some(difference(lhs, rhs));
+        return is_exact(minus((**lhs).clone(), (**rhs).clone()));
     }
-    let times = |l: Expr, r: Expr| Expr::binary(setika_expr::BinaryOp::Mul, l, r);
-    let sum = |[x, y, z]: [Expr; 3]| {
-        let add = |l, r| Expr::binary(setika_expr::BinaryOp::Add, l, r);
-        add(add(x, y), z)
+    let axes = || ["x", "y", "z"].map(Expr::symbol);
+    let plane = |n, d| minus(exact::dot(&n, &axes()), d);
+    let sphere = |m, r: Expr| {
+        let from_center = exact::from_to(&m, &axes());
+        let squares = exact::dot(&from_center, &from_center);
+        minus(squares, Expr::binary(BinaryOp::Mul, r.clone(), r))
     };
-    if let Some(plane) = a.plane(i) {
-        let n = <[f64; 3]>::from(plane.normal);
-        let terms = [
-            times(literal(n[0])?, Expr::symbol("x")),
-            times(literal(n[1])?, Expr::symbol("y")),
-            times(literal(n[2])?, Expr::symbol("z")),
-        ];
-        return Some(difference(&sum(terms), &literal(plane.d)?));
+    match Reader::new(InFigure(a.state)).read(&a.args[i]) {
+        Some(Thing::Plane(n, d)) => return is_exact(plane(n, d)),
+        Some(Thing::Sphere(m, r)) => return is_exact(sphere(m, r)),
+        _ => {}
     }
-    if let Some(sphere) = a.sphere(i) {
-        let m = <[f64; 3]>::from(sphere.center);
-        let square = |name: &str, m: f64| {
-            let off = difference(&Expr::symbol(name), &literal(m)?);
-            Some(times(off.clone(), off))
+    let measured = |[x, y, z]: [f64; 3]| Some([literal(x)?, literal(y)?, literal(z)?]);
+    let expr = if let Some(p) = a.plane(i) {
+        plane(measured(p.normal.into())?, literal(p.d)?)
+    } else if let Some(s) = a.sphere(i) {
+        sphere(measured(s.center.into())?, literal(s.radius)?)
+    } else {
+        return match super::kind3(a.state, rhs, &GeoEnv::new(a.state))? {
+            Kind3::FunctionSurface { z, vars: [u, v] } => {
+                let z = symbolic::substitute(&z, &[(u, Expr::symbol("x")), (v, Expr::symbol("y"))]);
+                is_exact(minus(Expr::symbol("z"), z))
+            }
+            Kind3::ImplicitSurface(f) => is_exact(f),
+            _ => None,
         };
-        let squares = sum([square("x", m[0])?, square("y", m[1])?, square("z", m[2])?]);
-        let radius = literal(sphere.radius)?;
-        return Some(difference(&squares, &times(radius.clone(), radius)));
-    }
-    match super::kind3(a.state, rhs, &GeoEnv::new(a.state))? {
-        Kind3::FunctionSurface { z, vars: [u, v] } => {
-            let z = symbolic::substitute(&z, &[(u, Expr::symbol("x")), (v, Expr::symbol("y"))]);
-            Some(difference(&Expr::symbol("z"), &z))
-        }
-        Kind3::ImplicitSurface(f) => Some(f),
-        _ => None,
-    }
+    };
+    Some(Surface { expr, exact: false })
 }
 
 /// Hvor mange ganger området dobles for å finne et punkt når kurven har uendelig mange.
 const DOUBLINGS: i32 = 17;
 
-/// Treffene av likningen `surface = 0` løst for parameteren. `None` når den ikke lar seg løse for
-/// alle parameterverdier.
-fn solved(state: &State, curve: &Curve, surface: &Expr) -> Option<Hits> {
-    let [x, y, z] = curve.renamed(FIRST);
-    let place = [("x".to_owned(), x), ("y".to_owned(), y), ("z".to_owned(), z)];
-    let found = search::roots_or_error(state, &symbolic::substitute(surface, &place)).ok()?;
+/// Treffene av likningen løst for parameteren. `None` når den ikke lar seg løse for alle
+/// parameterverdier, eller når tallene i den er avrundet: da kan den ikke avgjøre en tangering.
+fn solved(state: &State, curve: &Curve, target: &Target) -> Option<Hits> {
+    if target.exact.is_none() && !curve.is_free() {
+        return None;
+    }
+    let found = search::roots_or_error(state, &target.expr).ok()?;
     if found.everywhere {
-        return Some(Hits { overlap: true, ..Hits::default() });
+        return Some(Hits::overlap());
     }
     if !found.complete || found.stretch.is_some() || found.searched.is_some() {
         return None;
     }
-    let env = GeoEnv::new(state);
-    let points = |found: &setika_cas::GraphPoints| {
-        apart(
-            found.points.iter().map(|p| p.x).filter(|t| curve.holds(*t)).map(|t| curve.at(&env, t)),
-        )
-    };
-    if found.families.is_empty() {
-        return (!found.needs_view).then(|| Hits {
-            points: points(&found),
-            searched: None,
-            overlap: false,
-        });
+    if !curve.is_free() && found.approximate {
+        return None;
     }
-    // Uendelig mange: de i standardområdet, eller de nærmeste utenfor.
+    let all =
+        |found: &setika_cas::GraphPoints| found.points.iter().map(|p| p.x).collect::<Vec<_>>();
+    if target.exact.is_none() || found.approximate {
+        let env = GeoEnv::new(state);
+        let equation = exact::floats(state, &target.expr);
+        let distance =
+            |t: f64| eval_f64(&equation, &BindVar { name: FIRST, value: t, parent: &env });
+        let distance = |t: f64| distance(t).unwrap_or(f64::NAN);
+        let roots = all(&found.in_view(curve.ends.into()));
+        let noise = noise(target.exact.is_some());
+        if touches_unseen(&distance, &|t| curve.at(&env, t), curve.ends, &roots, noise) {
+            return Some(Hits::undecided());
+        }
+    }
+    if found.families.is_empty() {
+        return (!found.needs_view).then(|| place(state, curve, target, &all(&found)));
+    }
+    // Uendelig mange: de i standardområdet, eller de nærmeste utenfor. Utsnittet er litt større enn
+    // området, så et treff på grensen er med og avgjøres eksakt.
     let mut view = <(f64, f64)>::from(curve.ends);
+    let room = |v: f64| 1e-9 * (1.0 + v.abs());
     for _ in 0..DOUBLINGS {
-        let points = points(&found.in_view(view));
-        if !points.is_empty() {
-            let searched = Some((curve.param.clone(), view.0, view.1));
-            return Some(Hits { points, searched, overlap: false });
+        let roots = all(&found.in_view((view.0 - room(view.0), view.1 + room(view.1))));
+        let hits = place(state, curve, target, &roots);
+        let searched = curve.is_free().then(|| (curve.param.clone(), view.0, view.1));
+        if !hits.points.is_empty() || hits.undecided || !curve.is_free() {
+            return Some(Hits { searched, ..hits });
         }
         let reach = view.1 - view.0;
         view = (
@@ -265,51 +526,35 @@ fn solved(state: &State, curve: &Curve, surface: &Expr) -> Option<Hits> {
             if curve.free[1] { view.1 + reach / 2.0 } else { view.1 },
         );
     }
-    Some(Hits {
-        points: Vec::new(),
-        searched: Some((curve.param.clone(), view.0, view.1)),
-        overlap: false,
-    })
+    Some(Hits { searched: Some((curve.param.clone(), view.0, view.1)), ..Hits::default() })
 }
 
 fn two_curves(state: &State, a: &Curve, b: &Curve) -> Option<Hits> {
-    let env = GeoEnv::new(state);
-    if (a.is_free() || b.is_free())
-        && let Some(found) = solved_curves(state, a, b)
-    {
+    if let Some(found) = solved_curves(state, a, b) {
         return Some(found);
     }
-    let points =
+    let env = GeoEnv::new(state);
+    let found =
         param_hits(&|t| a.at(&env, t), a.ends, b.ends, None, &|u, _| b.at(&env, u), &|t, u| {
-            a.holds(t) && b.holds(u)
+            a.holds(&env, t) && b.holds(&env, u)
         });
-    Some(Hits { points, searched: a.searched().or_else(|| b.searched()), overlap: false })
+    Some(Hits { searched: a.searched().or_else(|| b.searched()), ..found })
 }
 
 /// Treffene av de tre likningene mellom koordinatene løst for begge parameterne. `None` når de ikke
 /// lar seg løse eksakt for alle parameterverdier.
 fn solved_curves(state: &State, a: &Curve, b: &Curve) -> Option<Hits> {
     let env = GeoEnv::new(state);
-    let values = |e: &Expr| -> Option<Expr> {
-        let known: Vec<(String, Expr)> = e
-            .free_symbols()
-            .into_iter()
-            .filter(|s| s != FIRST && s != SECOND)
-            .map(|s| Some((s.clone(), literal(eval_f64(&Expr::symbol(&s), &env).ok()?)?)))
-            .collect::<Option<_>>()?;
-        let e = symbolic::substitute(&super::written_out(state, e), &known);
-        Some(if state.degrees { crate::angles::radian_form(&e) } else { e })
-    };
-    let equations = a
-        .renamed(FIRST)
+    let (left, right) = (a.renamed(FIRST), b.renamed(SECOND));
+    let equations = left
         .iter()
-        .zip(&b.renamed(SECOND))
-        .map(|(l, r)| Some(Expr::equation(values(l)?, values(r)?)))
+        .zip(&right)
+        .map(|(l, r)| Some(Expr::equation(exact::written(state, l)?, exact::written(state, r)?)))
         .collect::<Option<Vec<_>>>()?;
     let unknowns = [FIRST.to_owned(), SECOND.to_owned()];
     let found =
         setika_cas::solve_in(&Expr::List(equations), &unknowns, setika_cas::Domain::Real).ok()?;
-    let mut ts = Vec::new();
+    let mut hits = Vec::new();
     for solution in found {
         let setika_cas::Solution::Values { values, exact: true, conditions } = solution else {
             return None;
@@ -319,21 +564,39 @@ fn solved_curves(state: &State, a: &Curve, b: &Curve) -> Option<Hits> {
         }
         let of = |name: &str| {
             let (_, value) = values.iter().find(|(v, _)| v == name)?;
-            eval_f64(value, &setika_expr::EmptyEnv).ok().filter(|v| v.is_finite())
+            let number = eval_f64(value, &EmptyEnv).ok().filter(|v| v.is_finite())?;
+            Some((number, value))
         };
-        match (of(FIRST), of(SECOND)) {
-            (Some(t), Some(u)) => ts.push((t, u)),
+        let (Some((t, root)), Some((u, other))) = (of(FIRST), of(SECOND)) else {
             // Den ene parameteren kan velges fritt: kurvene ligger på hverandre.
-            _ if a.free == [true; 2] && b.free == [true; 2] => {
-                return Some(Hits { overlap: true, ..Hits::default() });
-            }
-            _ => return None,
+            return (a.free == [true; 2] && b.free == [true; 2]).then(Hits::overlap);
+        };
+        let includes = |curve: &Curve, number: f64, value: &Expr| {
+            let is_end = |i| {
+                let end = curve.bound(state, i)?;
+                exact::is_zero(&Expr::binary(BinaryOp::Sub, value.clone(), end))
+            };
+            curve.includes(number, |_| true, is_end)
+        };
+        match (includes(a, t, root), includes(b, u, other)) {
+            (Some(true), Some(true)) => {}
+            (Some(false), _) | (_, Some(false)) => continue,
+            _ => return Some(Hits::undecided()),
+        }
+        // Begge kurvene må være definert der.
+        let first = point_at(state, a, &env, t, &|| Some(root.clone()));
+        let second = point_at(state, b, &env, u, &|| Some(other.clone()));
+        match (first, second) {
+            (Some(Some(p)), Some(Some(_))) => hits.push((t, p)),
+            (Some(None), _) | (_, Some(None)) => {}
+            _ => return Some(Hits::undecided()),
         }
     }
-    ts.retain(|(t, u)| a.holds(*t) && b.holds(*u));
-    ts.sort_by(|p, q| p.0.total_cmp(&q.0));
-    let points = apart(ts.into_iter().map(|(t, _)| a.at(&env, t)));
-    Some(Hits { points, searched: None, overlap: false })
+    hits.sort_by(|p, q| p.0.total_cmp(&q.0));
+    Some(match apart_exactly(hits) {
+        Some(points) => Hits { points, ..Hits::default() },
+        None => Hits::undecided(),
+    })
 }
 
 /// Treffene i objektet når det er en skjæring med en kurve i rommet.
@@ -351,11 +614,13 @@ fn param_hits(
     v: Option<[f64; 2]>,
     b: &dyn Fn(f64, f64) -> Vec3,
     keep: &dyn Fn(f64, f64) -> bool,
-) -> Vec<Point3> {
+) -> Hits {
     let val = |[l, h]: [f64; 2], r: f64| l + (h - l) * r;
     let point = |r: f64| a(val(t, r));
     let residual = |[x, y, z]: [f64; 3]| point(x) - b(val(u, y), v.map_or(0., |r| val(r, z)));
     let mut hits = Vec::<(f64, Point3)>::new();
+    // Steder der avstanden er null, men der de deriverte ikke skiller et punkt fra en strekning.
+    let mut doubts = Vec::<Point3>::new();
     let m = if v.is_some() { 6 } else { 14 };
     let seed = |i: i32| f64::from(i) / f64::from(m);
     for i in 0..=m {
@@ -391,6 +656,13 @@ fn param_hits(
                     let det = x.dot(y.cross(z));
                     if !det.is_finite() || det.abs() <= 1e-7 * x.length() * y.length() * z.length()
                     {
+                        let p = point(r[0]);
+                        if f.length() < 1e-12 * (1.0 + p.length())
+                            && keep(val(t, r[0]), val(u, r[1]))
+                            && doubts.iter().all(|q| q.distance(p) > 1e-4 * (1.0 + p.length()))
+                        {
+                            doubts.push(p);
+                        }
                         break;
                     }
                     let delta = [
@@ -417,5 +689,13 @@ fn param_hits(
         }
     }
     hits.sort_by(|a, b| a.0.total_cmp(&b.0));
-    hits.into_iter().map(|(_, p)| p).collect()
+    let points: Vec<Point3> = hits.into_iter().map(|(_, p)| p).collect();
+    // Kurvene har en hel strekning felles.
+    if doubts.len() > 2 {
+        return Hits::overlap();
+    }
+    if doubts.iter().any(|d| points.iter().all(|p| p.distance(*d) > 1e-4 * (1.0 + d.length()))) {
+        return Hits::undecided();
+    }
+    Hits { points, ..Hits::default() }
 }

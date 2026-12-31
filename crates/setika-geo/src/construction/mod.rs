@@ -251,11 +251,15 @@ impl Construction {
     }
 
     /// Hvorfor objektet `id` ikke har noen verdi, når definisjonen sier det: kjeglesnittet har ikke så
-    /// mange asymptoter (brennpunkter, styrelinjer …), eller grafen møter ikke y-aksen (#248).
+    /// mange asymptoter (brennpunkter, styrelinjer …), grafen møter ikke y-aksen (#248), eller den
+    /// bygger på en skjæring i rommet der tallene ligger for tett ([`Self::crossing_too_close`]).
     pub fn missing_answer(&self, id: ObjectId) -> Option<setika_expr::Message> {
         let missing = |state: &State, def: &crate::Definition| match def {
             crate::Definition::YIntercept { .. } => Some(msg!("row.noCrossing")),
             crate::Definition::Conic(def) => crate::conic::missing_solution(state, def),
+            crate::Definition::Expression(e) if crate::space::too_close(state, e) => {
+                Some(msg!("space.crossingTooClose"))
+            }
             _ => None,
         };
         match &self.get(id)?.definition {

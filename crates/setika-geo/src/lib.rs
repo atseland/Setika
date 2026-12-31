@@ -112,6 +112,7 @@ pub use shapes::{ArcValue, ShapeDef};
 #[doc(hidden)]
 pub use sheet::sheet_settled;
 pub use sheet::{SheetCell, SheetChart, SheetExtras};
+pub use space::exact as exact_space;
 pub use space::{
     Solid, SpaceClick, SpaceTool, SpaceToolSession, SpaceValue, corner_fault, space_polygon_area,
 };

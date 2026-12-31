@@ -867,6 +867,50 @@ pub fn interval_union(read: &Expr) -> Option<Expr> {
     items.iter().cloned().reduce(|a, b| Expr::binary(BinaryOp::Or, a, b))
 }
 
+/// Svaret fra `Løs` (og `Nullpunkt` med likninger) lest som utsagnet det er: løsningene er
+/// alternativer med «eller» mellom, og verdiene i en løsning med flere ukjente gjelder samtidig. En
+/// liste eleven har skrevet i `Løs`, er derimot et likningssett, så den som kaller, vet at lista er
+/// et svar. `None` når svaret ikke kan skrives slik: tall, og løsninger for alle hele tall `k`.
+pub fn solutions_as_statement(solutions: &Expr) -> Option<Expr> {
+    let join = |op, parts: Vec<Expr>| parts.into_iter().reduce(|a, b| Expr::binary(op, a, b));
+    fn one(e: &Expr) -> Option<Expr> {
+        if let Some((base, conditions)) = parts(e) {
+            let all: Option<Vec<Expr>> = std::iter::once(base).chain(conditions).map(one).collect();
+            return all?.into_iter().reduce(|a, b| Expr::binary(BinaryOp::And, a, b));
+        }
+        match e {
+            Expr::Equation { .. } | Expr::Relation { .. } => Some(e.clone()),
+            Expr::Binary { op: BinaryOp::And | BinaryOp::Or, lhs, rhs } => {
+                one(lhs)?;
+                one(rhs)?;
+                Some(e.clone())
+            }
+            // Alle tall: et krav som alltid holder.
+            _ if all_unknowns(e).is_some() => Some(Expr::equation(Expr::int(0), Expr::int(0))),
+            _ => None,
+        }
+    }
+    match solutions {
+        Expr::List(items) if items.is_empty() => Some(Expr::equation(Expr::int(0), Expr::int(1))),
+        // `{x = 2, y = 1}`: den ene løsningen av et likningssett.
+        Expr::List(items)
+            if items.iter().all(is_binding) && solution_groups(solutions).is_none() =>
+        {
+            join(BinaryOp::And, items.clone())
+        }
+        Expr::List(items) => {
+            let alternatives = items.iter().map(|item| match item {
+                Expr::List(values) if !values.is_empty() => {
+                    join(BinaryOp::And, values.iter().map(one).collect::<Option<_>>()?)
+                }
+                other => one(other),
+            });
+            join(BinaryOp::Or, alternatives.collect::<Option<_>>()?)
+        }
+        other => one(other),
+    }
+}
+
 /// En løsning `x = verdi`; alene ville likningen blitt skrevet `x == verdi`.
 fn binding(e: &Expr, latex: bool) -> String {
     match e {

@@ -7,13 +7,14 @@
 mod cas;
 mod chart;
 mod dto;
+mod far_tail;
 #[cfg(test)]
 mod tests;
 mod text;
 
 use crate::errors::Reason;
 use crate::wire::{arguments, reply};
-pub(crate) use cas::{cas_value, computed_in_answer, exact_in_comparison, fraction_note, vanishes};
+pub(crate) use cas::{cas_value, computed_in_answer, exact_in_comparison, fraction_note};
 pub use chart::Chart;
 pub(crate) use chart::{Region, chart};
 pub use dto::{
@@ -21,6 +22,7 @@ pub use dto::{
     Settings, Tab,
 };
 pub(crate) use dto::{field_error, unread};
+pub(crate) use far_tail::{beyond_float_digits, far_tail_shown};
 use setika_expr::Message;
 use setika_expr::msg;
 pub(crate) use text::{

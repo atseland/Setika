@@ -135,6 +135,12 @@ pub trait Lookup {
         matches!(self.binding(name), Some(Binding::Value(e)) if lists::looks_like_list(&e))
     }
 
+    /// Står navnet for løsningene fra en `Løs`? De er alternativer; en liste eleven har skrevet, er
+    /// et likningssett.
+    fn is_solutions(&self, _name: &str) -> bool {
+        false
+    }
+
     /// Står navnet for en matrise?
     fn is_matrix(&self, name: &str) -> bool {
         matches!(self.binding(name), Some(Binding::Value(Expr::Matrix(_))))
@@ -383,9 +389,10 @@ fn evaluated(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
             if found.is_empty() {
                 return Ok(result);
             }
-            // En likning (`y = f(x)`) blir et objekt med navn (`eq1`), som ikke kan ha mengden:
-            // feil, ikke en likning uten den (kontroll S23 F2).
-            if matches!(result, Expr::Equation { .. }) {
+            // En likning i to ukjente (`y = f(x)`) blir et objekt med navn (`eq1`), som ikke kan ha
+            // mengden: feil, ikke en likning uten den (kontroll S23 F2). Er det én ukjent
+            // (`S(r) = 4`), står likningen med mengden, som en ulikhet.
+            if matches!(result, Expr::Equation { .. }) && result.free_symbols().len() != 1 {
                 return Err(msg!("fn.domainNotCarried"));
             }
             // `f(x) + x` med `f` på en mengde: svaret står med mengden, som en funksjon uten navn.

@@ -35,7 +35,7 @@ pub(super) fn room_error(
     let bound = |name: &str| UNKNOWNS.contains(&name) && (check || known_name(name, c, locals));
     // Et navn på en matrise er matrisen, så `A*(2, 3, 4)` ikke leses som tall ganger punkt.
     let matrix = |name: &str| match definitions.get(name) {
-        Some(Definition { params: None, pieces, sequence: None }) => match pieces.as_slice() {
+        Some(Definition { params: None, pieces, sequence: None, .. }) => match pieces.as_slice() {
             [piece] if piece.condition.is_none() && matches!(piece.value, Expr::Matrix(_)) => {
                 Some(piece.value.clone())
             }

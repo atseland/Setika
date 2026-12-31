@@ -49,6 +49,9 @@ pub(super) struct Trace {
     /// om løsningene er vinkler og at intervallene er alternativer. En liste eleven har skrevet,
     /// ser lik ut, men har ikke noe slikt kall.
     pub(super) solved: Option<Expr>,
+    /// Svaret er løsninger (`Løs`, `Nullpunkt`), alene eller gjennom et navn eller `$n`: raden under
+    /// leser dem som alternativer og ikke som et likningssett (#274).
+    pub(super) solutions: bool,
     /// En sum med bokstav i grensen slik raden står skrevet (`Sum(2k; k, 1, n)`). `$n` setter inn
     /// denne i stedet for `result`, så `Løs($1 = 110)` kan lese antall ledd; `#n` kopierer `result`.
     pub(super) counted: Option<Expr>,
@@ -100,6 +103,7 @@ impl Trace {
             points: None,
             question: None,
             solved: None,
+            solutions: false,
             counted: None,
             equation: None,
             marks: BTreeSet::new(),

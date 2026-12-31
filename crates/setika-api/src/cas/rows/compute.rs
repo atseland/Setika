@@ -396,6 +396,7 @@ impl<'a> Walk<'a> {
             points,
             question: work.question,
             solved: work.solved,
+            solutions: work.solutions,
             counted: shown.counted,
             equation: work.row_equation,
             marks: work.figure,

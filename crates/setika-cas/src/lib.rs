@@ -89,7 +89,7 @@ pub use command::{
 pub use condition::{
     ALL, ALL_COMPLEX, Assumptions, Sign, SplitAnswer, WHEN, all_unknowns, condition_text,
     display_latex, display_text, has_conditions, interval_union, join_solutions, solution_groups,
-    split_condition,
+    solutions_as_statement, split_condition,
 };
 pub use constraint::{
     computed_scope, derivative_scope, derived_mark, derived_since, holes, lost_conditions,
@@ -151,7 +151,7 @@ pub use ode::{OdeNames, ode_names};
 pub use partial::partial_fractions;
 pub use reduce::{balanced, exact_order, reduce, sort_exact};
 pub use series::{product, sum};
-pub use solve::{Domain, Solution, default_variable, solve_assuming};
+pub use solve::{Domain, Solution, default_variable, loses_count, solve_assuming};
 pub use space_exact::command as space_measure;
 pub use space_exact::{plane_line, plane_line_beside};
 pub use vector::{

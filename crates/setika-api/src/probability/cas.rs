@@ -5,6 +5,7 @@ use setika_expr::{BinaryOp, Expr, Message, Number, UnaryOp, msg};
 use setika_geo::Construction;
 use setika_num::{DistributionCommand, distribution_command};
 
+use super::far_tail::{MOST_PLACES, has_far_tail, settled};
 use super::model;
 use crate::CasMode;
 use crate::cas::engine;
@@ -38,7 +39,7 @@ pub(crate) fn fraction_note(expr: &Expr) -> Option<Message> {
 }
 
 /// Ingen ukjente, bortsett fra sann og usann.
-fn is_constant(expr: &Expr) -> bool {
+pub(super) fn is_constant(expr: &Expr) -> bool {
     expr.free_symbols().iter().all(|n| matches!(n.as_str(), "true" | "false" | "sann" | "usann"))
 }
 
@@ -72,20 +73,25 @@ pub(crate) fn cas_value(
     }
     // En sammenligning avgjøres av motoren, med tallene fra [`computed_in_answer`]; som tall ville
     // den blitt 1 eller 0 (#267).
-    if !uses_distribution(target) || engine::is_statement(target) {
+    if !uses_distribution(target) || engine::is_statement(engine::numeric_of(target)) {
         return None;
     }
+    let named = |value: Expr| match name {
+        Some(name) => Expr::assign(name.clone(), None, value),
+        None => value,
+    };
     // Binomisk og hypergeometrisk med tall som argumenter gir en kort brøk når den finnes, men
     // ikke i numerisk modus.
     if mode == CasMode::Exact
         && let Some(exact) = exact_value(target)
     {
-        return Some(Ok(match name {
-            Some(name) => Expr::assign(name.clone(), None, exact),
-            None => exact,
-        }));
+        return Some(Ok(named(exact)));
     }
     let tail = tail_value(target, c);
+    // Halen er regnet direkte og er ikke nær 1, selv om leddene i differansen er det.
+    if has_far_tail(target, c) || tail.is_none() && has_near_whole(target, c) {
+        return computed_in_answer(target, c).map(|value| value.map(named));
+    }
     let value =
         match tail.map_or_else(|| exact_decimal(target).map_or_else(|| eval(target, c), Ok), Ok) {
             Ok(v) if v.is_finite() => v,
@@ -101,18 +107,7 @@ pub(crate) fn cas_value(
                 };
             }
         };
-    // Halen er regnet direkte og er ikke nær 1, selv om leddene i differansen er det.
-    let number = match tail.is_none() && has_near_whole(target, c) {
-        true => match computed_in_answer(target, c)? {
-            Ok(number) => number,
-            Err(message) => return Some(Err(message)),
-        },
-        false => full_number(value)?,
-    };
-    Some(Ok(match name {
-        Some(name) => Expr::assign(name.clone(), None, number),
-        None => number,
-    }))
+    full_number(value).map(named).map(Ok)
 }
 
 /// Brøken en fordelingskommando med eksakte tall gir, når den er kort nok.
@@ -163,7 +158,7 @@ fn cumulative(e: &Expr, c: &Construction) -> Option<(DistributionCommand, Vec<f6
 }
 
 /// Et fordelingskall med argumentene regnet ut.
-fn called(e: &Expr, c: &Construction) -> Option<(DistributionCommand, Vec<f64>)> {
+pub(super) fn called(e: &Expr, c: &Construction) -> Option<(DistributionCommand, Vec<f64>)> {
     let Expr::Call { name, args } = e else { return None };
     let found = distribution_command(name).filter(|d| d.accepts(args.len()))?;
     let value = |a: &Expr| match a {
@@ -263,40 +258,22 @@ fn flatten<'a>(e: &'a Expr, sign: f64, terms: &mut Vec<(f64, &'a Expr)>) {
 /// Er halen mindre enn dette, skrives en kumulativ sannsynlighet som `1 - hale`.
 const SHORT_TAIL: f64 = 1e-6;
 
-/// Så mange desimaler skrives høyst for en sannsynlighet flyttallet runder til 0 eller 1. Lenger ute
-/// (`Normalfordeling(0, 1, 10^99)`) står en avstand på `10^-1000`: sammenligningene med 0 og 1 er
-/// riktige, og svaret vises som 0 eller 1 med `≈` ([`vanishes`]).
-const MOST_PLACES: i32 = 1000;
-
 /// En sannsynlighet nær 0 eller 1 med alle sifrene (`0.99999999999999999988…`), skrevet ut fra
 /// halen. Flyttallet er 0 eller 1, og da ville svaret stått som eksakt, og `1 - p` i en rad under
-/// vært 0 (#271).
+/// vært 0 (#271). `None` når avstanden er for liten til å skrives ut ([`has_far_tail`]).
 fn near_whole(e: &Expr, c: &Construction) -> Option<Expr> {
     let (command, args) = called(e, c)?;
     if let Some((near_one, log)) = command.beyond_float(&args) {
-        let (digits, exponent) = match log > f64::from(-MOST_PLACES) {
-            // Tolv siffer: logaritmen har ikke flere.
-            true => ((10f64.powf(log - log.floor()) * 1e11).round() as u64, log.floor() as i32),
-            false => (100_000_000_001, -MOST_PLACES),
-        };
-        let places = usize::try_from(11 - exponent).ok()?;
+        if log <= -f64::from(MOST_PLACES) {
+            return None;
+        }
+        // Tolv siffer: logaritmen har ikke flere.
+        let digits = (10f64.powf(log - log.floor()) * 1e11).round() as u64;
+        let places = usize::try_from(11 - log.floor() as i32).ok()?;
         return beside_whole(i64::from(near_one), near_one, digits, places);
     }
     let tail = command.upper(&args).filter(|u| *u > 0.0 && *u < SHORT_TAIL)?;
     beside(1, -tail)
-}
-
-/// Er svaret så nær 0 at bare det er kjent ([`MOST_PLACES`])?
-pub(crate) fn vanishes(answer: &Expr) -> bool {
-    let value = answer.assigned_value().unwrap_or(answer);
-    let value = match value {
-        Expr::Unary { op: UnaryOp::Neg, expr } => expr,
-        value => value,
-    };
-    matches!(value, Expr::Number(Number::Decimal { text, .. })
-    if text.strip_prefix("0.").is_some_and(|d| {
-        d.bytes().take_while(|b| *b == b'0').count() + 1 >= MOST_PLACES as usize
-    }))
 }
 
 /// Tallet `whole + off` for en liten `off`, med alle sifrene flyttallet mister.
@@ -420,7 +397,8 @@ fn parameter_error(command: &str, args: &[Expr], c: &Construction) -> Message {
 /// Svaret fra den symbolske motoren med fordelingskommandoene regnet ut der argumentene er blitt
 /// tall. Motoren kjenner ikke fordelingene og lar dem stå, også etter at den har satt inn en
 /// variabel, regnet ut `Sum` eller `Zip` eller satt inn en egen funksjon (L4-C-3). `None` når
-/// svaret ikke har noe slikt kall.
+/// svaret ikke har noe slikt kall. En sannsynlighet uten sifre å regne med ([`has_far_tail`]) står som
+/// kallet.
 pub(crate) fn computed_in_answer(answer: &Expr, c: &Construction) -> Option<Result<Expr, Message>> {
     fn go(e: &Expr, c: &Construction, found: &mut bool) -> Result<Expr, Message> {
         if let Expr::Call { name, args } = e
@@ -428,6 +406,9 @@ pub(crate) fn computed_in_answer(answer: &Expr, c: &Construction) -> Option<Resu
             && is_constant(e)
         {
             *found = true;
+            if has_far_tail(e, c) {
+                return Ok(e.clone());
+            }
             if let Some(number) = near_whole(e, c) {
                 return Ok(number);
             }
@@ -443,6 +424,15 @@ pub(crate) fn computed_in_answer(answer: &Expr, c: &Construction) -> Option<Resu
         match e {
             Expr::List(items) => {
                 items.into_iter().map(|i| reduced(i, c)).collect::<Result<_, _>>().map(Expr::List)
+            }
+            e if has_far_tail(&e, c) => Ok(e),
+            // `Numerisk(p > 0)` er sann eller usann.
+            e if engine::is_statement(engine::numeric_of(&e)) && !engine::is_statement(&e) => {
+                let decided = reduced(engine::numeric_of(&e).clone(), c)?;
+                match setika_cas::decide(&decided) {
+                    Some(truth) => Ok(Expr::symbol(if truth { "true" } else { "false" })),
+                    None => setika_cas::simplify(&e).map_err(|e| e.message()),
+                }
             }
             // Sidene i en sammenligning, ikke sannheten som 1 eller 0.
             e if engine::is_statement(&e) => e.try_map_children(|side| reduced(side.clone(), c)),
@@ -469,7 +459,22 @@ pub(crate) fn computed_in_answer(answer: &Expr, c: &Construction) -> Option<Resu
     if let Some(message) = flag_error(answer) {
         return Some(Err(message));
     }
-    let mut found = false;
-    let replaced = go(answer, c, &mut found);
+    let mut found = has_far_tail(answer, c);
+    let answer = match settled(answer, c) {
+        Ok(answer) => answer,
+        Err(message) => return Some(Err(message)),
+    };
+    let replaced = go(&answer, c, &mut found);
     found.then(|| replaced.and_then(|e| reduced(e, c)))
+}
+
+/// Tallet `e` uten ukjente: eksakt når det ikke har noen fordeling i seg.
+pub(super) fn number(e: &Expr, c: &Construction) -> Option<Expr> {
+    if !is_constant(e) {
+        return None;
+    }
+    match computed_in_answer(e, c) {
+        Some(number) => number.ok(),
+        None => setika_cas::simplify(e).ok(),
+    }
 }

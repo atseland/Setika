@@ -45,7 +45,8 @@ pub(super) fn owner_values(
         .iter()
         .map(|p| Piece::new(hidden(&p.value), p.condition.as_ref().map(hidden)))
         .collect();
-    let values = Definition::pieces(definition.params.clone(), pieces);
+    let values =
+        Definition::pieces(definition.params.clone(), pieces).of_solutions(definition.solutions);
     Some((values, named.values().map(|h| (*h).to_owned()).collect()))
 }
 

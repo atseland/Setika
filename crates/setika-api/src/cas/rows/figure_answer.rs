@@ -654,7 +654,9 @@ pub(super) fn figure_outcome(
     {
         outcome.note = setika_geo::corner_fault(points);
     }
-    if object.is_some_and(|o| super::exact_space::contradicts(c, o)) {
+    // Figuren har navnene i raden satt inn (`R := Avstand(A, B)`).
+    let built = object.and_then(|o| o.definition.expr()).unwrap_or(full);
+    if c.crossing_too_close(built) {
         return Outcome::failed(setika_expr::msg!("space.crossingTooClose"));
     }
     if object.is_none()

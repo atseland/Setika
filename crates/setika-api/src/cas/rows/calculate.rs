@@ -40,10 +40,10 @@ use crate::cas::engine::{Definition, Definitions};
 use crate::cas::names::space_answer;
 use crate::cas::sequences;
 use setika_doc::AnswerForm;
-use setika_expr::Expr;
 use setika_expr::commands::CasOp;
 use setika_expr::commands::{self, Op};
 use setika_expr::msg;
+use setika_expr::{BinaryOp, Expr};
 use setika_geo::angles;
 use setika_geo::{Construction, Dimension, ObjectKind};
 use std::borrow::Cow;
@@ -94,6 +94,7 @@ impl Walk<'_> {
         work.interpretation = choice;
         self.describe(saved, &expr, written.as_ref().unwrap_or(&expr), &refs, work);
         let (asked, without) = self.asked(row, &expr, work);
+        let asked = self.with_stated_solutions(asked, false);
         let definitions = without.as_ref().unwrap_or(&self.sequential);
         // `$n` får summen slik den står (`Trace::counted`), ellers svaret.
         let values = reference_values(&asked, |i| {
@@ -120,15 +121,14 @@ impl Walk<'_> {
                 [CasOp::Solve, CasOp::ComplexSolve].into_iter().any(|op| engine::calls(e, op))
             })
             .map(|e| engine::inserted(e, definitions));
+        work.solutions = full.as_ref().is_some_and(crate::solve_note::gives_solutions)
+            || crate::solve_note::repeated(&asked)
+                .and_then(|name| self.above(name))
+                .is_some_and(|above| above.solutions);
         work.solved = match full.as_ref().and_then(crate::solve_note::solved) {
             Some(call) => Some(engine::inserted(call, definitions)),
-            None => crate::solve_note::repeated(&asked).and_then(|name| {
-                let above = match placeholder(name) {
-                    Some(n) => self.traces.get(n.checked_sub(1)?).map(AsRef::as_ref),
-                    None => given_by_row(&self.traces, name),
-                };
-                above?.solved.clone()
-            }),
+            None => crate::solve_note::repeated(&asked)
+                .and_then(|name| self.above(name)?.solved.clone()),
         };
         // Navnene `$n` setter inn, leses også.
         work.reads.extend(full.iter().flat_map(Expr::free_symbols));
@@ -323,6 +323,41 @@ impl Walk<'_> {
         match work.general_solution && outcome.note.is_none() {
             true => Outcome { note: Some(msg!("cas.ode.general")), ..outcome },
             false => outcome,
+        }
+    }
+
+    /// Raden over som ga navnet eller `$n`.
+    fn above(&self, name: &str) -> Option<&Trace> {
+        match placeholder(name) {
+            Some(n) => self.traces.get(n.checked_sub(1)?).map(AsRef::as_ref),
+            None => given_by_row(&self.traces, name),
+        }
+    }
+
+    /// `expr` der `$n` står for løsningene fra en rad over og leses som et utsagn (i `Løs`, og ved
+    /// siden av `og` og `eller`), med løsningene skrevet slik (`x = -2 eller x = 2`). Et navn gjør
+    /// motoren det samme med ([`Definition::of_solutions`]). `stated` sier at `expr` står slik.
+    fn with_stated_solutions(&self, expr: Expr, stated: bool) -> Expr {
+        let inner = |e: &Expr, stated| self.with_stated_solutions(e.clone(), stated);
+        match &expr {
+            Expr::Symbol(name) if stated && placeholder(name).is_some() => self
+                .above(name)
+                .filter(|above| above.solutions)
+                .and_then(|above| match above.result.as_ref()? {
+                    given @ Expr::Assign { params: None, .. } => given.assigned_value(),
+                    other => Some(other),
+                })
+                .and_then(setika_cas::solutions_as_statement)
+                .unwrap_or(expr),
+            Expr::Call { .. } => {
+                let solves = crate::solve_note::solved(&expr).is_some();
+                expr.map_children(|e| inner(e, solves))
+            }
+            Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. } => {
+                expr.map_children(|e| inner(e, true))
+            }
+            Expr::List(_) => expr.map_children(|e| inner(e, stated)),
+            _ => expr.map_children(|e| inner(e, false)),
         }
     }
 
@@ -583,6 +618,11 @@ impl Walk<'_> {
                 let outcome = define(name, outcome, &mut self.sequential);
                 if let Some(kept) = work.symbolic_kept.take() {
                     define(name, kept, &mut self.sequential);
+                }
+                if work.solutions
+                    && let Some(definition) = self.sequential.remove(name)
+                {
+                    self.sequential.insert(name.clone(), definition.of_solutions(true));
                 }
                 outcome
             }

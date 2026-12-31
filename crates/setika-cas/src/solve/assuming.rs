@@ -6,7 +6,7 @@ use setika_expr::{BinaryOp, Expr};
 use crate::budget;
 use crate::command;
 use crate::condition::Assumptions;
-use crate::error::{Result, unsupported};
+use crate::error::{Result, invalid, unsupported};
 use crate::inequality;
 use crate::solve::{self, Domain, Solution, default_variable};
 
@@ -84,8 +84,46 @@ fn solve_written(
     domain: Domain,
     assumptions: &Assumptions,
 ) -> Result<Vec<Solution>> {
+    // `{1, 2}` er en liste med tall, ikke et likningssett: `1 = 0` og `2 = 0` er ikke det eleven spør
+    // om, så et tomt svar ville sett riktig ut.
+    if let Expr::List(items) = expr
+        && items.len() > 1
+        && items.iter().any(|item| {
+            !matches!(item, Expr::Equation { .. } | Expr::List(_) | Expr::Call { .. })
+                && !is_inequality(item)
+                && item.free_symbols().is_empty()
+        })
+    {
+        return invalid(msg!("cas.notList"));
+    }
     if let Some(found) = within(expr, vars, domain, assumptions)? {
         return Ok(found);
+    }
+    // Alternativer ved siden av andre krav på flere ukjente (`{x = 1 eller x = 2, y = x}`): ett
+    // likningssett per alternativ.
+    let mut required = Vec::new();
+    match expr {
+        Expr::List(items) => required.extend(items),
+        other => command::leaves(other, BinaryOp::And, &mut required),
+    }
+    if vars.len() > 1
+        && required.len() > 1
+        && let Some(at) =
+            required.iter().position(|e| matches!(e, Expr::Binary { op: BinaryOp::Or, .. }))
+    {
+        let mut alternatives = Vec::new();
+        command::leaves(required[at], BinaryOp::Or, &mut alternatives);
+        let mut out: Vec<Solution> = Vec::new();
+        for one in alternatives {
+            let mut items: Vec<Expr> = required.iter().map(|e| (*e).clone()).collect();
+            items[at] = one.clone();
+            for s in solve_assuming(&Expr::List(items), vars, domain, assumptions)? {
+                if !out.contains(&s) {
+                    out.push(s);
+                }
+            }
+        }
+        return Ok(out);
     }
     let one_equation = match expr {
         Expr::List(items) => items.len() == 1,
@@ -113,8 +151,19 @@ fn solve_written(
         Expr::Binary { op: BinaryOp::Or, .. } => {
             let mut parts = Vec::new();
             command::leaves(expr, BinaryOp::Or, &mut parts);
-            let var = unknown(expr, vars)?;
             let mut out: Vec<Solution> = Vec::new();
+            // `(x = 1 og y = 2) eller (x = 2 og y = 1)`: hver side er et likningssett.
+            if vars.len() > 1 {
+                for p in parts {
+                    for s in solve_assuming(p, vars, domain, assumptions)? {
+                        if !out.contains(&s) {
+                            out.push(s);
+                        }
+                    }
+                }
+                return Ok(out);
+            }
+            let var = unknown(expr, vars)?;
             for p in parts {
                 for s in solve::counted(p, solve::single(p, &var, domain, assumptions)?)? {
                     if !out.contains(&s) {
