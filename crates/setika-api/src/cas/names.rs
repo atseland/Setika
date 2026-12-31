@@ -140,7 +140,7 @@ pub(crate) fn name_rows(
                 return None;
             }
             let main = rows.get(index).and_then(|r| r.object(c))?;
-            let mut shown = shown_by(c, &companions[index], main);
+            let mut shown = shown_by(c, &companions[index], main, &rows[index]);
             all_graph_points(c, &rows[index], &mut shown);
             (!shown.is_empty()).then_some((main, shown))
         })
@@ -456,11 +456,22 @@ fn shown_by<'c>(
     c: &'c Construction,
     companions: &[ObjectId],
     main: &'c GeoObject,
+    row: &Row,
 ) -> Vec<&'c GeoObject> {
+    // Skjules raden med øyet, står svaret som før, med navnene (#126, #258). Et følgeobjekt eleven
+    // har skjult for seg, står fortsatt ikke i raden.
+    let visible = |id: &ObjectId| c.get(*id).is_some_and(|o| o.style.visible);
+    let hidden_row =
+        !visible(&main.id) && !companions.iter().any(visible) && rows::answers_by_figure(c, main);
+    let named = |o: &GeoObject| match hidden_row {
+        false => o.style.visible,
+        true => !rows::companion_number(c, main.id, o.id)
+            .is_some_and(|n| row.hidden_companions.contains(&n)),
+    };
     std::iter::once(main.id)
         .chain(companions.iter().copied())
         .filter_map(|id| c.get(id))
-        .filter(|o| o.style.visible && o.value.is_defined() && rows::drawable(o))
+        .filter(|o| named(o) && o.value.is_defined() && rows::drawable(o))
         // Mangekanten har ingen verdi å vise, og sidene står i grafikken uten navn: raden sier
         // hjørnene, ikke dem (forslaget fra implementøren, godtatt av brukeren).
         .filter(|o| {
@@ -723,8 +734,12 @@ fn exact_first(
     // Objektets egne linjer er tall som er rundet av; bare ≈-linjene står ved siden av den
     // eksakte verdien.
     lines.retain(|l| l.sign == ResultSign::Approx && l.value.text != line.value.text);
-    // En linje med hele tall (`y = 2 - x`) har ingen avrundet form ved siden av seg.
+    // En linje med hele tall (`y = 2 - x`, `x = 0`) har ingen avrundet form ved siden av seg.
+    // Figurens flyttall kan likevel være `x = -2.78·10^-17`.
     if let Expr::Equation { lhs, rhs } = exact {
+        if whole_numbers(exact) {
+            lines.clear();
+        }
         let prefix = format!("{}: ", o.name);
         lines.retain(|l| {
             let text = l.value.text.strip_prefix(&prefix).unwrap_or(&l.value.text);
@@ -749,6 +764,20 @@ fn rounded_point(exact: &Expr, at: Option<(f64, f64)>) -> Option<ValueDto> {
     };
     let numbers = coordinates.into_iter().map(crate::format::Value::Number).collect();
     Some(crate::format::Value::Tuple(numbers).dto())
+}
+
+/// Er alle tallene i `e` hele, uten brøker, røtter og konstanter?
+fn whole_numbers(e: &Expr) -> bool {
+    match e {
+        Expr::Number(n) => matches!(n, setika_expr::Number::Integer(_)),
+        Expr::Symbol(_) => true,
+        Expr::Unary { .. } | Expr::Equation { .. } => e.children().into_iter().all(whole_numbers),
+        Expr::Binary { op, .. } => {
+            !matches!(op, setika_expr::BinaryOp::Div | setika_expr::BinaryOp::Pow)
+                && e.children().into_iter().all(whole_numbers)
+        }
+        _ => false,
+    }
 }
 
 /// Er `a` og `b` samme uttrykk (`2 - x` og `-x + 2`)? Avgjort av motoren, ikke med flyttall.
@@ -859,6 +888,11 @@ fn answers_value(c: &Construction, o: &GeoObject, text: &str) -> bool {
     if o.kind == ObjectKind::Function && text.starts_with('(') && text.contains(") :=") {
         return true;
     }
+    // En likning uten løsninger er den tomme mengden.
+    if text == "∅" {
+        use ObjectKind as K;
+        return matches!(o.kind, K::Surface | K::Conic | K::Circle);
+    }
     let Ok(expr) = setika_expr::parse(text) else {
         // `2*x, x > 0` er en forskrift med definisjonsmengde, og leses bare som en definisjon.
         return o.kind == ObjectKind::Function && {
@@ -928,8 +962,9 @@ fn prefixed(c: &Construction, o: &GeoObject, value: &ValueDto) -> ValueDto {
 }
 
 fn is_equation(text: &str) -> bool {
-    setika_expr::parse(text)
-        .is_ok_and(|e| matches!(e, Expr::Equation { .. } | Expr::Relation { .. }))
+    text == "∅"
+        || setika_expr::parse(text)
+            .is_ok_and(|e| matches!(e, Expr::Equation { .. } | Expr::Relation { .. }))
 }
 
 /// Svaret for `o` slik CAS-radene viser det, uten navnet foran. Viser ingen rad verdien (sidene i en

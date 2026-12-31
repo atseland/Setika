@@ -2215,9 +2215,10 @@ fn the_hidden_side_of_a_polygon_is_the_same_side_when_another_row_made_one_of_th
                 s.load_document(&file).unwrap();
             }
             shown(&mut s, 4, true);
-            for (name, visible, _) in sides(&s) {
+            for (name, visible, id) in sides(&s) {
                 // Linjestykket AB har sin egen rad og er synlig.
-                assert_eq!(visible, name != hidden || name == "AB", "{hidden} {save}: {name}");
+                let own = s.cas_rows()[4].object == Some(id);
+                assert_eq!(visible, name != hidden || own, "{hidden} {save}: {name}");
             }
         }
     }

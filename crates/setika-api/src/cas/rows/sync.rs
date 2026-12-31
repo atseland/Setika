@@ -16,8 +16,8 @@ use setika_expr::commands::{self, Op};
 use setika_expr::msg;
 use setika_geo::Sliders;
 use setika_geo::{
-    Construction, Definition as Built, Dimension, GeoError, GeoValue, ObjectId, ObjectKind,
-    first_name,
+    Construction, Definition as Built, Dimension, GeoError, GeoObject, GeoValue, ObjectId,
+    ObjectKind, first_name,
 };
 
 /// Fjern objektet en rad viste, med det teksten laget i tillegg ([`companions`]). Bygger andre
@@ -254,9 +254,15 @@ pub(crate) fn set_shown_with(
                 rows[row - 1].hidden_companions =
                     hidden.filter_map(|o| companion_number(c, id, o)).collect();
             }
+            // En figur står skjult og hører fortsatt til raden: svaret (likningen, lengden,
+            // volumet) er det figuren har, og å skjule og vise endrer det aldri (#126, #258).
+            if c.get(id).is_some_and(|o| answers_by_figure(c, o)) {
+                let mut group = vec![id];
+                group.extend(companions(c, rows, id));
+                return group.into_iter().try_for_each(|id| c.set_visible(id, false));
+            }
             withdraw(c, rows, id)?;
-            // Et objekt andre bygger på, står skjult og hører fortsatt til raden: å skjule og vise
-            // endrer aldri hva raden betyr (#126). Er det borte, er koblingen det også.
+            // Et objekt andre bygger på, står også skjult. Er det borte, er koblingen det også.
             if c.get(id).is_none() {
                 rows[row - 1].graphics = None;
             }
@@ -285,6 +291,16 @@ pub(crate) fn set_shown_with(
             {
                 return Err(GeoError::NameInUse(name.clone()));
             }
+            // Punktene finnes i en annen rad og står skjult der (`GrafSkjæring(f, g)`): raden viser
+            // dem, som når de er synlige, uten å eie dem.
+            let hidden: Vec<ObjectId> = c
+                .existing_graph_points(&expr)
+                .into_iter()
+                .filter(|&id| c.get(id).is_some_and(|o| !o.style.visible))
+                .collect();
+            if !hidden.is_empty() {
+                return hidden.into_iter().try_for_each(|id| c.set_visible(id, true));
+            }
             let id: ObjectId = *c
                 .input_with(expr, SLIDERS_ON_ENTER)?
                 .first()
@@ -295,6 +311,26 @@ pub(crate) fn set_shown_with(
             }
             show_companions(c, rows, row, id)
         }
+    }
+}
+
+/// Er figuren selv svaret til raden? Et skrevet punkt, en vektor, en funksjon, en kurve, nullpunktene
+/// og ekstremalpunktene på en graf regner motoren ut uten den.
+pub(crate) fn answers_by_figure(c: &Construction, o: &GeoObject) -> bool {
+    use ObjectKind as K;
+    match o.kind {
+        K::Point => {
+            !matches!(o.definition, Built::FreePoint { .. } | Built::Expression(_))
+                && (matches!(o.definition, Built::GraphIntersection { .. })
+                    || c.graph_point_siblings(o.id).is_empty())
+        }
+        K::Point3 => o
+            .definition
+            .expr()
+            .is_some_and(|e| matches!(e.assigned_value().unwrap_or(e), Expr::Call { .. })),
+        K::Vector3 | K::Curve3 => false,
+        K::Angle | K::Circle | K::Polygon | K::Conic | K::Arc | K::Sector | K::Locus => true,
+        kind => kind.is_straight() || kind.is_space(),
     }
 }
 
@@ -1198,7 +1234,7 @@ pub(crate) fn graph_points(name: &str) -> bool {
 /// vinkel bare når den er målt mellom objekter. Punktene en kommando finner på en graf, tegnes som
 /// punkter med navn (D382); er de en liste (et uttrykk eller en variabel som argument,
 /// `Toppunkt(x^2 - 1)`), tegnes de ikke, som `Ekstremalpunkt(x^2 - 1)`.
-pub(crate) fn drawable(o: &setika_geo::GeoObject) -> bool {
+pub(crate) fn drawable(o: &GeoObject) -> bool {
     use setika_geo::GeoValue;
     let value = o.definition.expr().map(|e| e.assigned_value().unwrap_or(e));
     match o.kind {
@@ -1226,7 +1262,7 @@ pub(crate) fn drawable(o: &setika_geo::GeoObject) -> bool {
 
 /// Er objektet et komplekst svar satt som punkt (`b := sqrt(-4)` i (0, 2))? Øyet viser det, men raden
 /// tegner det ikke selv.
-fn is_complex_answer(o: &setika_geo::GeoObject) -> bool {
+fn is_complex_answer(o: &GeoObject) -> bool {
     let part = |op| commands::norwegian(Op::Cas(op));
     matches!(&o.definition, Built::Expression(Expr::Tuple(parts))
         if matches!(parts.as_slice(), [Expr::Call { name: re, args }, Expr::Call { name: im, .. }]

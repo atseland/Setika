@@ -64,7 +64,7 @@ pub(crate) use figure_exact::exact_measure;
 pub(crate) use give_rows::{
     follow_definitions, give_rows, give_rows_above, give_rows_replacing, shown_definitions,
 };
-pub(crate) use groups::{Groups, companions};
+pub(crate) use groups::{Groups, companion_number, companions};
 pub(crate) use locals::{Locals, locals_after};
 pub(crate) use measure::{
     built_on_decimals, decimal_equation, decimal_form, exact_line, found_numerically,
@@ -95,6 +95,6 @@ pub(crate) use surface::fits_surface;
 #[cfg(test)]
 pub(crate) use sync::REDEFINED;
 pub(crate) use sync::{
-    drawable, drawn_kinds, drop_undrawn, set_shown, show_on_enter, sync,
+    answers_by_figure, drawable, drawn_kinds, drop_undrawn, set_shown, show_on_enter, sync,
     sync_references, sync_removed, sync_rewritten, sync_waiting, waiting, withdraw,
 };

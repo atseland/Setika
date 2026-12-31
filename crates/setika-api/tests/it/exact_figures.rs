@@ -358,6 +358,80 @@ fn a_conic_through_five_points_has_no_residue() {
     ]);
 }
 
+/// Svaret til en figurrad står når raden skjules med øyet, og er det samme når den vises igjen
+/// (#258).
+#[test]
+fn a_hidden_figure_row_keeps_its_answer() {
+    let in_plane = [
+        "Sirkel((0, 0), 2)",
+        "c := Sirkel((1/2, 0), 2)",
+        "Linjestykke((0, 0), (1, 2))",
+        "s := Linjestykke((0, 0), (1, 1))",
+        "Linje((0, 1), (1, 3))",
+        "Halvsirkel((0, 0), (2, 0))",
+        "Ellipse((-3, 0), (3, 0), 5)",
+        "Midtpunkt((0, 0), (1, 1))",
+        "Skjæring(y = x, y = 2)",
+        "Skjæring(c, x = 1)",
+        "g(x) := x^2 - 1",
+        "h(x) := x + 1",
+        "Skjæring(g, h)",
+    ];
+    let in_space = [
+        "Kule((0, 0, 0), 2)",
+        "Plan((1, 0, 0), (0, 2, 0), (0, 0, 1))",
+        "l := Linje((0, 0, 0), (1, 2, 1))",
+        "Linjestykke((0, 0, 0), (1, 2, 2))",
+        "Kube((0, 0, 0), (1, 0, 0))",
+        "x^2 + y^2 + z^2 = 9",
+        "Midtpunkt((0, 0, 0), (1, 1, 1))",
+    ];
+    let surfaces = [(SurfaceKind::Plane, &in_plane[..]), (SurfaceKind::Space, &in_space[..])];
+    for (surface, rows) in surfaces {
+        let mut s = Session::new();
+        s.set_surface(surface);
+        for (i, text) in rows.iter().enumerate() {
+            let answer = eval(&mut s, i + 1, text);
+            assert!(!answer.is_empty() && !answer.starts_with('!'), "{text}: {answer}");
+        }
+        let answers = |s: &Session| -> Vec<Vec<String>> {
+            let lines = |r: setika_api::CasRowDto| r.result.into_iter().map(|l| l.value.text);
+            s.cas_rows().into_iter().map(|r| lines(r).collect()).collect()
+        };
+        let before = answers(&s);
+        for row in 1..=rows.len() {
+            assert!(matches!(s.cas_show(row, false), CasResult::Ok { .. }), "{}", rows[row - 1]);
+        }
+        assert!(s.cas_rows().iter().all(|r| !r.shown));
+        assert_eq!(answers(&s), before, "skjult");
+        // Også fra fil.
+        let file = s.to_document().unwrap();
+        let mut opened = Session::new();
+        opened.load_document(&file).unwrap();
+        opened.set_surface(surface);
+        assert_eq!(answers(&opened), before, "åpnet");
+        assert!(opened.cas_rows().iter().all(|r| !r.shown));
+        for row in 1..=rows.len() {
+            assert!(matches!(s.cas_show(row, true), CasResult::Ok { .. }), "{}", rows[row - 1]);
+        }
+        assert!(s.cas_rows().iter().all(|r| r.shown));
+        assert_eq!(answers(&s), before, "vist igjen");
+    }
+    // En skjult rad som endres, får det nye svaret og er fortsatt skjult; slettes den, er navnet
+    // ledig.
+    let mut s = Session::new();
+    eval(&mut s, 1, "c := Sirkel((0, 0), 2)");
+    s.cas_show(1, false);
+    assert_eq!(eval(&mut s, 1, "c := Sirkel((0, 0), 3)"), "x^2 + y^2 = 9");
+    assert!(!s.cas_rows()[0].shown);
+    assert_eq!(eval(&mut s, 2, "Areal(c)"), "9*π");
+    assert!(s.cas_delete(1));
+    assert_eq!(s.construction().objects().count(), 0);
+    assert!(s.undo());
+    assert!(!s.cas_rows()[0].shown);
+    assert_eq!(s.cas_rows()[1].result[0].value.text, "9*π");
+}
+
 /// Punkter og vektorer med ulikt antall koordinater kan ikke være like.
 #[test]
 fn an_equation_of_unequal_sizes_is_an_error() {
