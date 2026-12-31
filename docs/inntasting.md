@@ -96,6 +96,7 @@ Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden f
     Raden og figuren bruker samme avgjørelse (`symbolic/piecewise.rs::seam_points`, Orkestratorens valg
     2026-12-27).
   - `Deriver(f)` gir en ny delt forskrift, derivert per bit. Knekkpunktene er ikke med, fordi det er elevens jobb å undersøke dem.
+  - `Forenkle`, `Utvid`, `Faktoriser` og `Delbrøk` skriver bare om. Tar de bort et krav, regner radene under (`$n`, navn, `f(x)`) med uttrykket slik det var før omskrivingen, også når kommandoen står inne i et større uttrykk, og `Løs`, `Bytt` og `Nullpunkt` gjør det samme med argumentet sitt (`written_form.rs`, #280). Raden viser det samme som ellers, uten merknad (D345).
   - Den deriverte er bare definert der funksjonen den er derivert av, er det (følger av D345). Med `f(x) := ln(x)` vises `f'(x)` og `g(x) := f'(x)` som `1/x`, uten merknad, men `f'(-1)` gir `cas.undefinedAt`, `Løs(f'(x) = -1)` har ingen løsning, og grafen tegnes for x > 0. Kravene leses der uttrykket regnes ut (`setika_cas::remember_derivative`), og en definisjon som har mistet et krav, regner videre med uttrykket slik det er skrevet (`lost_by_derivative`).
   - Bestemt `Integral` deles ved knekkpunktene. Ubestemt integral skjøtes med én felles konstant der intervallene henger sammen og funksjonen er kontinuerlig. Hull gir uavhengige konstanter. Ved sprang forklarer en melding hvorfor det ikke finnes en antiderivert gjennom spranget.
   - Grafen tegner hver bit med fylt eller åpen ring i endene.

@@ -1004,6 +1004,35 @@ fn a_fetched_answer_keeps_the_conditions_it_was_written_with() {
     assert_eq!(last(&s), "= {}");
 }
 
+/// #280: en omskriving inne i et uttrykk tar ikke kravene med seg bort, verken gjennom `$n`, et navn,
+/// en funksjon eller rett inn i `Løs`. Det raden viser, er det samme som før.
+#[test]
+fn a_rewrite_inside_an_expression_keeps_its_conditions() {
+    check(&[
+        ("Forenkle((x^2 - 1)/(x - 1)) + 1", "f(x) = x + 2"),
+        ("Forenkle((x^2 - 1)/(x - 1)) + 1 ;; Løs($1 = 3)", "= {}"),
+        ("Forenkle((x^2 - 1)/(x - 1)) + 1 ;; Løs($1 = 4)", "x = 2"),
+        ("Faktoriser(x^2 - 1)/(x - 1) ;; Løs($1 = 2)", "= {}"),
+        ("u := Forenkle((x^2 - 1)/(x - 1)) + 1", "u = x + 2"),
+        ("u := Forenkle((x^2 - 1)/(x - 1)) + 1 ;; Løs(u = 3)", "= {}"),
+        ("u := (x^2 - 1)/(x - 1) ;; Forenkle(u) + 1 ;; Løs($2 = 3)", "= {}"),
+        ("f(x) := Forenkle((x^2 - 1)/(x - 1)) ;; f(1)", "cas.undefinedAt"),
+        ("f(x) := Utvid(x^2/x) + 1 ;; f(0)", "cas.undefinedAt"),
+        ("f(x) := Utvid(x^2/x) + 1 ;; f(2)", "= 3"),
+        ("f(x) := Hvis(x < 5, Forenkle(x^2/x) + 1, 7) ;; f(0)", "cas.undefinedAt"),
+        ("f(x) := Forenkle(sqrt(x)^2) + 1 ;; Løs(f(x) = 0)", "= {}"),
+        ("Løs(Forenkle((x^2 - 1)/(x - 1)) = 2)", "= {}"),
+        ("Løs(Forenkle((x^2 - 4)/(x - 2)) > 0)", "-2 < x < 2 ∨ x > 2"),
+        ("Bytt(Forenkle((x^2 - 1)/(x - 1)); x = 1)", "cas.undefinedAt"),
+        ("Høyreside(y = Forenkle(x^2/x)) ;; Løs($1 = 0)", "= {}"),
+        ("Deriver(x^3) + x/x ;; Løs($1 = 1)", "= {}"),
+        // Formen eleven ba om, står når ingen krav er i fare.
+        ("Bytt(Faktoriser(x^2 - 1); x = a)", "= (a - 1)*(a + 1)"),
+        ("Høyreside(Faktoriser(y = x^2 - 1))", "= (x - 1)*(x + 1)"),
+        ("Løs(Faktoriser(x^2 - 5x + 6) = 0)", "x = 2 ∨ x = 3"),
+    ]);
+}
+
 /// #278: vektorer, linjer og plan avgjøres med tallene slik de er skrevet, også når typene er
 /// blandet, i rommet og når argumentet er skrevet rett inn. Nullvektoren har ingen retning.
 #[test]
