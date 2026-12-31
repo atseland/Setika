@@ -12,7 +12,7 @@ use super::figure_notes::{
     crossing_note, graphs_written, measure_usage, slider_of_curve_point, used_sliders,
 };
 use super::figure_numbers::with_numbers_inside;
-use super::figure_trial::{fixed_argument, makes_object, refused_arguments};
+use super::figure_trial::{fixed_argument, makes_object, refused_arguments, too_close};
 use super::locals::{defines, fails_as_written, holding, unknown_command};
 use super::measure::{bare_r_squared, regression_row_named};
 use super::missing_names::Names;
@@ -226,6 +226,10 @@ impl Walk<'_> {
                 None => outcome,
             },
             false => outcome,
+        };
+        let outcome = match too_close(&expr, rows, row, c) {
+            Some(message) => Outcome::failed(message),
+            None => outcome,
         };
         let outcome = self.with_missing_number(full.as_ref(), definitions, outcome, work);
         let outcome = match work.is_figure || work.kept_definition {

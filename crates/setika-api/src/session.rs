@@ -416,6 +416,7 @@ impl Session {
                     let _ = crate::cas::rows::follow_ranges(c, &rows, &ranges);
                 }
                 s.follow_points();
+                s.settle_refusals();
             }
             moved
         });
@@ -458,6 +459,7 @@ impl Session {
                 .is_ok();
             if moved {
                 s.follow_points();
+                s.settle_refusals();
             }
             moved
         });
@@ -481,6 +483,7 @@ impl Session {
             .is_ok();
         if moved {
             self.follow_points();
+            self.settle_refusals();
         }
         self.record_traces();
         if moved && let Some(g) = &mut self.surface.gesture {

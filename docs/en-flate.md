@@ -312,7 +312,13 @@ Orkestratorens valg:
     teksten, grafikken og radene under leser det (`locals.rs::fails_as_written`). Feilene som
     avviser, står i `memo.rs::REFUSING` (feilene om punkter og definisjonsmengden), og et mål med
     et navn for alle løsningene avvises også uten navn (`Vinkel(T, A, B)`, `memo.rs::SOLUTIONS`), så
-    figuren ikke får en vinkel fra punktet utsnittet valgte; en rad som
+    figuren ikke får en vinkel fra punktet utsnittet valgte. En rad med feil
+    lar heller ikke et objekt stå som figuren kan ha tatt feil av (#275): en skjæring i rommet
+    flyttallene ikke kan avgjøre (`figure_trial.rs::too_close`, også inne i et annet kall), og en
+    `Hvis` uten navn, som må ha et navn for å tegnes. Et objekt figuren har riktig, står selv om CAS
+    ikke kan skrive svaret (`y = f(x)` med en avgrenset `f`, `g(x) := Hvis(x > 0, 1, sqrt(-1))`).
+    Merket følger også et drag, og det som bygde på objektet,
+    kommer tilbake med det; en rad som
     venter på et navn eller en glider, og feilene om navnet selv, eier navnet som før. Merket
     endres bare når utregningen avviser en rad eller en avvist rad lykkes igjen, og da synkes
     figuren én gang til i samme angresteg (`Session::settle_refusals`); en vanlig rad koster ikke

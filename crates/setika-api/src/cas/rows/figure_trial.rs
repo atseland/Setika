@@ -3,7 +3,7 @@
 
 use super::row::Row;
 use crate::cas::engine;
-use setika_expr::commands::{self, CasOp, Op};
+use setika_expr::commands::{self, CasOp, Op, SpaceOp};
 use setika_expr::{Expr, msg};
 use setika_geo::{Construction, ObjectKind};
 
@@ -12,6 +12,61 @@ use setika_geo::{Construction, ObjectKind};
 pub(super) fn makes_object(rows: &[Row], row: usize, c: &Construction) -> bool {
     super::source::graphics_source(rows, row, c)
         .is_ok_and(|expr| c.clone().input_with(expr, setika_geo::Sliders::Reject).is_ok())
+}
+
+/// Koden når flyttallene i figuren sier noe annet enn de eksakte tallene om en skjæring i rommet.
+pub(super) const TOO_CLOSE: &str = "space.crossingTooClose";
+
+/// #275: er objektene i en skjæring i rad `row` (fra 1) så tette at figuren kan ta feil av hva de har
+/// felles? Skjæringen kan stå alene eller inne i et annet kall (`Linje(Skjæring(K, p), O)`). Den
+/// prøves på en kopi av figuren når raden ikke har den som objekt, så svaret er det samme for en
+/// skjult rad og for en rad utregningen har avvist.
+pub(super) fn too_close(
+    expr: &Expr,
+    rows: &[Row],
+    row: usize,
+    c: &Construction,
+) -> Option<setika_expr::Message> {
+    if c.dimension() != setika_geo::Dimension::Space || !crosses(expr) {
+        return None;
+    }
+    let contradicts = |c: &Construction, id| {
+        let object = c.get(id);
+        object.is_some_and(|o| super::exact_space::contradicts(c, o))
+    };
+    let saved = rows.get(row.checked_sub(1)?)?;
+    let value = expr.assigned_value().unwrap_or(expr);
+    let close = match saved.object(c) {
+        Some(object) if is_crossing(value) => contradicts(c, object.id),
+        _ => {
+            let mut asked = rows.to_vec();
+            asked[row - 1].refused = false;
+            let source = super::source::graphics_source(&asked, row, c).ok()?;
+            let mut copy = c.clone();
+            crossings(&source).into_iter().any(|call| {
+                let made = copy.input_with(call.clone(), setika_geo::Sliders::Reject);
+                made.is_ok_and(|made| made.into_iter().any(|id| contradicts(&copy, id)))
+            })
+        }
+    };
+    close.then(|| msg!("space.crossingTooClose"))
+}
+
+fn is_crossing(expr: &Expr) -> bool {
+    matches!(expr, Expr::Call { name, .. }
+        if commands::find(commands::Owner::Space, name)
+            .is_some_and(|r| r.op == Op::Space(SpaceOp::Intersect)))
+}
+
+fn crosses(expr: &Expr) -> bool {
+    is_crossing(expr) || expr.children().into_iter().any(crosses)
+}
+
+/// Skjæringene i uttrykket, den innerste først.
+fn crossings(expr: &Expr) -> Vec<&Expr> {
+    let mut found: Vec<&Expr> = expr.children().into_iter().flat_map(crossings).collect();
+    found.extend(is_crossing(expr).then_some(expr));
+    found
 }
 
 /// Feilen for en figurrad når figuren avviser argumentene: et tall der den trenger et punkt, eller

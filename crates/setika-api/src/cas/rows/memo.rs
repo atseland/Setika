@@ -63,6 +63,10 @@ pub(crate) const REFUSING: [&str; 12] = [
 /// valgte.
 const SOLUTIONS: &str = "cas.coordinateOfSolutions";
 
+/// #275: en `Hvis` uten navn motoren ikke kan avgjøre: feilen sier at uttrykket må ha et navn for å
+/// tegnes, så grafen figuren laget, går.
+const DOUBTFUL: &str = "cas.ifUndecided";
+
 /// Alt radsvarene regnes ut av.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Stamp {
@@ -232,8 +236,13 @@ impl Memo {
                 .zip(&last.dtos)
                 .map(|(trace, dto)| {
                     dto.error.as_ref().is_some_and(|e| {
-                        e.code == SOLUTIONS
-                            || (trace.candidate && REFUSING.contains(&e.code.as_str()))
+                        let code = e.code.as_str();
+                        code == SOLUTIONS
+                            || code == super::figure_trial::TOO_CLOSE
+                            || (trace.candidate && REFUSING.contains(&code))
+                            // Objektet som hviler etter at raden er avvist, står fortsatt i raden,
+                            // så svaret er det samme etter at merket er satt.
+                            || (code == DOUBTFUL && trace.saved.graphics.is_some())
                     })
                 })
                 .collect(),
