@@ -202,6 +202,19 @@ fn an_answer_with_only_a_decimal_form_is_approximate() {
     assert!(f.approximate);
     assert_eq!((f.now, f.next), (Decimal, Some(Keep)));
     assert_eq!(f.reason.map(|r| r.code).as_deref(), Some("cas.noExactForm"));
+    // En regresjon er avrundet av seg selv; raden under bygger på den.
+    let mut t = session(AnswerForm::Exact);
+    for (n, row, code) in [
+        (1, "p := RegLin({(0, 1/3), (1, 11/6), (2, 10/3)})", Some("cas.noExactForm")),
+        (2, "p(1)", Some("cas.onlyApproximate")),
+        (3, "RegEksp({(0, 1), (1, 3), (2, 4)})", Some("cas.noExactForm")),
+        (4, "q := RegPoly({(0, 0), (1, 1), (2, 4)}; 2)", None),
+    ] {
+        t.cas_eval(n, row, CasMode::Exact);
+        let f = at(&t, n).form.expect("knapp");
+        assert_eq!(f.approximate, code.is_some(), "{row}");
+        assert_eq!(f.reason.map(|r| r.code).as_deref(), code, "{row}");
+    }
     // Numeriske skjæringspunkter: forklaringen er merknaden om søket.
     s.cas_eval(3, "g(x) := x^3 - 2x", CasMode::Exact);
     s.cas_eval(4, "h(x) := cos(x)", CasMode::Exact);

@@ -278,7 +278,7 @@ fn name_one(dto: &mut CasRowDto, row: &NamedRow) {
     let from_decimals = !dto.result.is_empty()
         && dto.result.iter().all(|l| l.sign == ResultSign::Approx)
         && rows::built_on_decimals(row.c, row.main.id);
-    let approximate = rows::form::from_inputs(dto.form.as_ref()) || from_decimals;
+    let approximate = rows::form::from_inputs(dto) || from_decimals;
     dto.form = rows::form::of_row(dto, approximate);
 }
 
