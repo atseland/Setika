@@ -408,6 +408,7 @@ fn apart(points: impl Iterator<Item = Point3>) -> Vec<Point3> {
 
 /// Som [`apart`] for løsninger av likningen, der to punkter kan ligge tett. `None` når flyttallene
 /// ikke skiller dem.
+#[expect(clippy::float_cmp, reason = "samme parameter er samme løsning")]
 fn apart_exactly(points: Vec<(f64, Point3)>) -> Option<Vec<Point3>> {
     let mut found: Vec<(f64, Point3)> = Vec::new();
     for (t, p) in points {
@@ -658,10 +659,9 @@ fn param_hits(
                         let p = point(r[0]);
                         if f.length() < 1e-12 * (1.0 + p.length())
                             && keep(val(t, r[0]), val(u, r[1]))
+                            && doubts.iter().all(|q| q.distance(p) > 1e-4 * (1.0 + p.length()))
                         {
-                            if doubts.iter().all(|q| q.distance(p) > 1e-4 * (1.0 + p.length())) {
-                                doubts.push(p);
-                            }
+                            doubts.push(p);
                         }
                         break;
                     }
