@@ -14,14 +14,36 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 ///
 /// Ett kall bygger oppslaget i [`Groups`]; den som spør for mange rader, bygger det selv én gang.
 pub(crate) fn companions(c: &Construction, rows: &[Row], main: ObjectId) -> Vec<ObjectId> {
-    // De fleste objekter (punkter, tall, funksjoner) har ingen; da trengs ikke oppslaget.
-    let Some(object) = c.get(main) else { return Vec::new() };
-    if !matches!(object.definition, Built::Polygon { .. })
-        && !matches!(call_value(c, main), Some(Expr::Call { .. }))
-    {
+    if may_have_companions(c, main) { Groups::new(c, rows).of(main) } else { Vec::new() }
+}
+
+/// De fleste objekter (punkter, tall, funksjoner) har ingen [`companions`]; da trengs ikke oppslaget.
+fn may_have_companions(c: &Construction, main: ObjectId) -> bool {
+    c.get(main).is_some_and(|o| matches!(o.definition, Built::Polygon { .. }))
+        || call_of(c, main).is_some()
+}
+
+/// Objektet `main` og det som går med det når raden slipper det ([`Groups::going_with`]).
+pub(super) fn going(c: &Construction, rows: &[Row], main: ObjectId) -> Vec<ObjectId> {
+    let mut group = vec![main];
+    if may_have_companions(c, main) {
+        group.extend(Groups::new(c, rows).going_with(main));
+    }
+    group
+}
+
+/// Det av `companions` som går når raden slipper `main`: ikke en side en annen mangekant også har.
+pub(super) fn going_sides(
+    c: &Construction,
+    rows: &[Row],
+    main: ObjectId,
+    companions: &[ObjectId],
+) -> Vec<ObjectId> {
+    if companions.is_empty() {
         return Vec::new();
     }
-    Groups::new(c, rows).of(main)
+    let sides = sides(c, rows);
+    companions.iter().copied().filter(|&o| sides.without(c, o, &[main]).is_none()).collect()
 }
 
 /// Kallet objektet er definert med (`Skjæring(c, f, 1)` for `A = Skjæring(c, f, 1)`), når det er

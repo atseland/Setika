@@ -2,7 +2,7 @@
 //! `show_on_enter`), og hva som kan tegnes. Eier ikke hva objektet defineres med (`source`).
 
 use super::above::{Above, locals_for};
-use super::groups::{Groups, companion_number, companions, side_of, sides};
+use super::groups::{Groups, companion_number, companions, going, going_sides, side_of, sides};
 use super::locals::{Locals, defines};
 use super::object_rows::value_of;
 use super::parse::parse_row;
@@ -27,8 +27,7 @@ pub(crate) fn withdraw(c: &mut Construction, rows: &[Row], id: ObjectId) -> Resu
     if c.get(id).is_none() {
         return Ok(());
     }
-    let group: Vec<ObjectId> =
-        std::iter::once(id).chain(Groups::new(c, rows).going_with(id)).collect();
+    let group = going(c, rows, id);
     if c.deletion_set(&group).len() == group.len() {
         return c.delete_many(&group).map(drop);
     }
@@ -125,8 +124,7 @@ fn drop_built_on(c: &mut Construction, rows: &mut [Row], id: ObjectId) -> bool {
     if c.get(id).is_none() || rows.iter().any(|r| r.graphics == Some(id)) {
         return false;
     }
-    let group: Vec<ObjectId> =
-        std::iter::once(id).chain(Groups::new(c, rows).going_with(id)).collect();
+    let group = going(c, rows, id);
     let doomed = c.deletion_set(&group);
     if doomed.len() == group.len() {
         return false;
@@ -157,8 +155,7 @@ fn let_go(
     }
     hide_for_engine(c, rows, row, id);
     // En side en annen mangekant også har, står.
-    let groups = Groups::new(c, rows);
-    let sides: Vec<ObjectId> = sides.iter().copied().filter(|&o| !groups.stays(o, &[id])).collect();
+    let sides = going_sides(c, rows, id, sides);
     let group: Vec<ObjectId> = std::iter::once(id).chain(sides.iter().copied()).collect();
     let doomed = c.deletion_set(&group);
     if keep || doomed.len() == group.len() {

@@ -1,7 +1,7 @@
 //! Hvilken mangekant et linjestykke er siden i. Regelen står bare her: navnet på siden, raden den
 //! hører til, og hva som går når en mangekant går, spør alle det samme oppslaget.
 
-use super::Construction;
+use super::{Construction, GeoObject};
 use crate::naming::Series;
 use crate::{Definition, ObjectId};
 use std::collections::HashMap;
@@ -18,7 +18,7 @@ type Place = (usize, ObjectId);
 
 #[derive(Debug, Default)]
 struct Between {
-    /// Mangekantene som har punktene som nabohjørner.
+    /// Mangekantene som har punktene som nabohjørner; det er alltid minst én.
     polygons: Vec<Place>,
     segments: Vec<Place>,
 }
@@ -30,25 +30,31 @@ fn pair(p: ObjectId, q: ObjectId) -> (ObjectId, ObjectId) {
 impl Sides {
     fn new(c: &Construction, rows: impl Iterator<Item = ObjectId>) -> Sides {
         let mut sides = Sides::default();
+        let corners = |o: &GeoObject| match &o.definition {
+            Definition::Polygon { points } => Some((o.id, points.clone())),
+            _ => None,
+        };
+        let polygons: Vec<_> = c.objects().filter_map(corners).collect();
+        // De fleste dokumentene har ingen mangekant; da er det ingenting å slå opp.
+        if polygons.is_empty() {
+            return sides;
+        }
         let mut row: HashMap<ObjectId, usize> = HashMap::new();
         for (at, id) in rows.enumerate() {
             row.entry(id).or_insert(at);
         }
         let place = |id: ObjectId| (row.get(&id).copied().unwrap_or(usize::MAX), id);
+        for (id, points) in polygons {
+            for (i, &p) in points.iter().enumerate() {
+                let between = pair(p, points[(i + 1) % points.len()]);
+                sides.between.entry(between).or_default().polygons.push(place(id));
+            }
+        }
         for o in c.objects() {
-            match o.definition {
-                Definition::Polygon { ref points } => {
-                    for (i, &p) in points.iter().enumerate() {
-                        let next = points[(i + 1) % points.len()];
-                        let between = sides.between.entry(pair(p, next)).or_default();
-                        between.polygons.push(place(o.id));
-                    }
-                }
-                Definition::Segment { a, b } => {
-                    let between = sides.between.entry(pair(a, b)).or_default();
-                    between.segments.push(place(o.id));
-                }
-                _ => {}
+            if let Definition::Segment { a, b } = o.definition
+                && let Some(between) = sides.between.get_mut(&pair(a, b))
+            {
+                between.segments.push(place(o.id));
             }
         }
         for between in sides.between.values_mut() {
@@ -58,6 +64,9 @@ impl Sides {
     }
 
     fn between(&self, c: &Construction, id: ObjectId) -> Option<&Between> {
+        if self.between.is_empty() {
+            return None;
+        }
         match c.get(id)?.definition {
             Definition::Segment { a, b } => self.between.get(&pair(a, b)),
             _ => None,
