@@ -516,6 +516,7 @@ pub(crate) fn exact_conic_equation(state: &State, conic: &GeoObject) -> Option<E
         focal_equation(state, conic, false)
             .or_else(|| directrix_equation(state, conic, false))
             .or_else(|| five_point_equation(state, conic, false))
+            .or_else(|| five_point_equation(state, conic, true))
             .filter(|e| fits(e, c))
     })
 }

@@ -46,7 +46,7 @@ fn tangentvektor_is_an_arrow_from_the_curve_point_and_a_free_vector() {
         assert!(close(from, [4.0, 4.0]) && close(to, [8.0, 6.0]), "{definition}: {from:?} {to:?}");
         // Vektoren selv er fri: det er bare tegningen som er festet i kurvepunktet.
         assert_eq!(value(&mut s, "Punkt(v)"), "(4, 2)", "{definition}");
-        assert_eq!(value(&mut s, "Lengde(v)"), "4.472", "{definition}");
+        assert_eq!(value(&mut s, "Lengde(v)"), "2*sqrt(5)", "{definition}");
         assert_eq!(drawn_as(&mut s, &format!("Tangentvektor({f}, 1)")), ObjectKind::Vector);
     }
 }

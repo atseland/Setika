@@ -2,6 +2,7 @@
 //! viser likningen, `Areal`, `Avstand`, `Sentrum` og `Skjæring` leser alle sirkelen her, så de kan
 //! ikke ha hver sin eksakte form. Eier ikke utregningen eller visningen.
 
+use super::exact_plane;
 use super::figure_answer::written;
 use super::figure_exact::{circumcenter, close, distance_squared};
 use super::measure::{only_written_numbers, plane_point};
@@ -13,11 +14,13 @@ use setika_geo::{
 
 /// Sentrum (et tallpar) og radius. Koordinatene og radien kan ha navn eleven har skrevet
 /// (glidere).
+#[derive(Clone)]
 pub(crate) struct Circle {
     pub center: Expr,
     radius: Radius,
 }
 
+#[derive(Clone)]
 enum Radius {
     Length(Expr),
     /// Avstanden til dette punktet (et tallpar).
@@ -43,11 +46,51 @@ impl Circle {
             Radius::Squared(r) => Expr::call("sqrt", vec![r.clone()]),
         }
     }
+
+    /// Sirkelen med sentrum og lengden av radien.
+    pub(super) fn of_parts((center, radius): (Expr, Expr)) -> Option<Circle> {
+        matches!(center, Expr::Tuple(_))
+            .then_some(Circle { center, radius: Radius::Length(radius) })
+    }
+
+    /// Sirkelen med sentrum og radius som tall: gliderne står med verdien sin.
+    pub(super) fn with_values(self, c: &Construction) -> Option<Circle> {
+        let value = |e: &Expr| super::exact_input::exact_input(c, e);
+        Some(Circle {
+            center: value(&self.center)?,
+            radius: match &self.radius {
+                Radius::Length(r) => Radius::Length(value(r)?),
+                Radius::Through(p) => Radius::Through(value(p)?),
+                Radius::Squared(r) => Radius::Squared(value(r)?),
+            },
+        })
+    }
+
+    /// Sirkelen flyttet til `center`, med radien `scale` ganger så lang.
+    pub(super) fn moved(&self, center: Expr, scale: Option<Expr>) -> Option<Circle> {
+        let times = |a: Expr, b: Expr| Expr::binary(BinaryOp::Mul, a, b);
+        let radius = match (&self.radius, scale) {
+            (Radius::Length(r), None) => Radius::Length(r.clone()),
+            (Radius::Length(r), Some(k)) => Radius::Length(times(r.clone(), k)),
+            (_, None) => Radius::Squared(self.radius_squared()?),
+            (_, Some(k)) => Radius::Squared(times(
+                self.radius_squared()?,
+                Expr::binary(BinaryOp::Pow, k, Expr::int(2)),
+            )),
+        };
+        Some(Circle { center, radius })
+    }
 }
 
 /// Sirkelen `object` er laget som. `None` når den ikke er laget av en av kommandoene
 /// ([`of_call`]), eller noe den bygger på, ikke har eksakt form.
 pub(crate) fn of_object(c: &Construction, object: &GeoObject) -> Option<Circle> {
+    if exact_plane::moves(&object.definition) {
+        return match exact_plane::shape_of(c, object)? {
+            exact_plane::Shape::Circle(circle) => fits(c, &circle, object).then_some(circle),
+            _ => None,
+        };
+    }
     let named = |ids: &[ObjectId]| {
         ids.iter()
             .map(|id| Some(Expr::symbol(c.get(*id)?.name.clone())))
@@ -77,15 +120,16 @@ pub(crate) fn of_object(c: &Construction, object: &GeoObject) -> Option<Circle> 
     };
     let circle = made_by(c, tag, &args)?;
     // En formel (tre punkter, passer) gjelder bare når den stemmer med figuren.
-    if let Radius::Squared(squared) = &circle.radius {
-        let GeoValue::Circle { center, radius } = &object.value else { return None };
-        let Expr::Tuple(m) = &circle.center else { return None };
-        let fits = close(c, &m[0], center.x)
-            && close(c, &m[1], center.y)
-            && close(c, squared, radius * radius);
-        fits.then_some(())?;
-    }
-    Some(circle)
+    let formula = matches!(circle.radius, Radius::Squared(_));
+    (!formula || fits(c, &circle, object)).then_some(circle)
+}
+
+/// Er `circle` sirkelen i figuren?
+fn fits(c: &Construction, circle: &Circle, object: &GeoObject) -> bool {
+    let GeoValue::Circle { center, radius } = &object.value else { return false };
+    let Expr::Tuple(m) = &circle.center else { return false };
+    let Some(squared) = circle.radius_squared() else { return false };
+    close(c, &m[0], center.x) && close(c, &m[1], center.y) && close(c, &squared, radius * radius)
 }
 
 /// Sirkelen skrevet rett inn i et kall: `Sirkel(M, r)`, `Sirkel(M, P)`, `Sirkel(A, B, C)` eller
@@ -133,6 +177,7 @@ fn is_point(c: &Construction, e: &Expr) -> bool {
         Expr::Symbol(name) => {
             c.find(name).and_then(|id| c.get(id)).is_some_and(|o| o.kind == ObjectKind::Point)
         }
+        Expr::Binary { .. } | Expr::Unary { .. } => plane_point(c, e).is_some(),
         _ => false,
     }
 }

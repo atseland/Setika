@@ -41,9 +41,9 @@ describe("Feil på valgt språk", () => {
     await t.type("A = (0, 0)");
     await refused("Midtpunkt(A, 3, 4)");
     await inEveryLanguage({
-      nb: "«Midtpunkt» forventer to punkter, et linjestykke eller en sirkel, fikk 3 argumenter.",
-      nn: "«Midtpunkt» ventar to punkt, eit linjestykke eller ein sirkel, fekk 3 argument.",
-      en: "“Midtpunkt” expects two points, a segment or a circle, got 3 arguments.",
+      nb: "«Midtpunkt» forventer to punkter, et linjestykke, en sirkel eller en bue, fikk 3 argumenter.",
+      nn: "«Midtpunkt» ventar to punkt, eit linjestykke, ein sirkel eller ein boge, fekk 3 argument.",
+      en: "“Midtpunkt” expects two points, a segment, a circle or an arc, got 3 arguments.",
     });
   });
 

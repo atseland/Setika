@@ -95,9 +95,11 @@ fn an_action_works_on_the_object_without_owning_it() {
 }
 
 /// V4: en rad som lager flere objekter (begge skjæringspunktene, hjørnene til et bilde), tar dem
-/// med seg når den skjules eller slettes.
+/// med seg når den skjules eller slettes. Skjult står de i konstruksjonen, for raden har svaret sitt
+/// fra dem (#258).
 #[test]
 fn a_row_takes_what_it_made_with_it() {
+    let seen = |s: &Session| s.construction().objects().filter(|o| o.style.visible).count();
     for (text, made) in
         [("E := Skjæring(c, Linje(A, (4, 2)))", 2), ("t' := Speil(t, Linje(O, (1, 0)))", 4)]
     {
@@ -106,9 +108,11 @@ fn a_row_takes_what_it_made_with_it() {
         let before = s.construction().objects().count();
         assert!(put_at(&mut s, 7, text).shown, "{text}");
         assert_eq!(s.construction().objects().count(), before + made, "{text}");
+        let shown = seen(&s);
         assert!(matches!(s.cas_show(7, false), CasResult::Ok { .. }));
-        assert_eq!(s.construction().objects().count(), before, "{text} skjult");
+        assert_eq!(seen(&s), shown - made, "{text} skjult");
         assert!(matches!(s.cas_show(7, true), CasResult::Ok { .. }));
+        assert_eq!(seen(&s), shown, "{text} vist igjen");
         assert_eq!(s.construction().objects().count(), before + made, "{text} vist igjen");
         assert!(s.cas_delete(7));
         assert_eq!(s.construction().objects().count(), before, "{text} slettet");
@@ -189,8 +193,10 @@ fn the_asymptotes_of_a_hyperbola_are_drawn_and_answered() {
     );
     assert_eq!(s.construction().objects().count(), before + 2);
     // Skjult og vist igjen.
+    let answer = s.cas_rows()[4].result.clone();
     assert!(matches!(s.cas_show(5, false), CasResult::Ok { .. }));
-    assert_eq!(s.construction().objects().count(), before);
+    assert_eq!(s.construction().objects().filter(|o| o.style.visible).count(), before);
+    assert_eq!(s.cas_rows()[4].result, answer);
     assert!(matches!(s.cas_show(5, true), CasResult::Ok { .. }));
     assert_eq!(s.construction().objects().count(), before + 2);
     // Hyperbelen endres: linjene og svaret følger med.

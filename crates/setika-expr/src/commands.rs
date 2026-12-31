@@ -1040,6 +1040,8 @@ pub static COMMANDS: &[Command] = &[
         &[nb("GrafSkjæring"), alt("GrafSkjering"), en("GraphIntersect")],
     ),
     build("Midpoint", &[O, O], 2, &[nb("Midtpunkt"), en("Midpoint")]),
+    // Midten av en bue ligger på buen; sentrum gir `Sentrum`.
+    build("ArcMiddle", &[O], 1, &[nb("Midtpunkt"), en("Midpoint")]),
     build("Center", &[O], 1, &[nb("Sentrum"), en("Center"), nb("Midtpunkt"), en("Midpoint")]),
     build("PointAtDistance", &[O, Expr, Number], 3, &[nb("PunktIAvstand"), en("PointAtDistance")]),
     build("LineThrough", &[O, O], 2, &[nb("Linje"), en("Line")]),

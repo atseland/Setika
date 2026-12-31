@@ -2,6 +2,7 @@
 //! ut igjen (`Reuse`, `Last`). Eier ikke utregningen (`compute`).
 
 use super::above::Above;
+use super::locals::Holds;
 use super::memo::Stamp;
 use super::row::Row;
 use crate::CasRowDto;
@@ -54,7 +55,7 @@ pub(super) struct Trace {
     pub(super) marks: BTreeSet<String>,
     /// Navnet raden definerer for radene under, om det er en funksjon, om det er en følge og om
     /// det holder et uttrykk ([`holding`]).
-    pub(super) passed: Option<(String, bool, bool, bool)>,
+    pub(super) passed: Option<(String, bool, bool, Holds)>,
     /// #48: raden definerer et navn slik teksten står, uten merket `Row::refused`: ikke definert
     /// over (R-a) og ingen feil teksten alene gir. Feiler den i utregningen med en av
     /// `memo.rs::REFUSING`, avvises definisjonen.

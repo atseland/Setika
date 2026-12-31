@@ -110,6 +110,7 @@ fn shape_icon(shape: &ShapeDef) -> &'static str {
     use ShapeDef as S;
     match shape {
         S::Centroid { .. } | S::CentroidPolygon { .. } => "centroid",
+        S::ArcMiddle { .. } => "midpoint",
         S::Median { .. } => "median",
         S::Circumcenter { .. } => "circumcenter",
         S::Incenter { .. } => "incenter",

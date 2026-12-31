@@ -461,7 +461,7 @@ pub(super) fn figure_outcome(
         outcome.lines = vec![result::line(sign, equation.clone())];
         outcome.output = Some(equation);
     } else if let Some((equation, exact)) =
-        object.and_then(|o| crate::render::space::equation(&o.value))
+        object.and_then(|o| crate::render::space::equation(c, o, decimal))
     {
         // Et plan eller en kule svarer med likningen, som sirkelen (R3).
         let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
@@ -511,7 +511,7 @@ pub(super) fn figure_outcome(
         }
     } else if let Some(o) = object.filter(|o| {
         matches!(
-            o.kind,
+            o.shown_kind(),
             ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Vector | ObjectKind::Vector3
         ) && o.value.is_defined()
     }) && let Some(value) = crate::object::decimal_value(o)
@@ -761,8 +761,42 @@ pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Op
         ObjectKind::Point | ObjectKind::Vector | ObjectKind::Point3 | ObjectKind::Vector3 => {
             coordinate_value(c, object, &cas)
         }
+        ObjectKind::Plane | ObjectKind::Sphere => super::exact_equation(c, object)
+            .map(|(equation, decimal)| {
+                (if decimal { from_decimals(&equation) } else { equation }, false)
+            })
+            .or_else(|| Some((measured_surface(object)?, true))),
         _ => None,
     }
+}
+
+/// Likningen til et plan eller en kule med tallene i figuren, med alle sifrene.
+fn measured_surface(object: &setika_geo::GeoObject) -> Option<Expr> {
+    use setika_geo::{GeoValue, SpaceValue};
+    let GeoValue::Space(value) = &object.value else { return None };
+    let axes = |numbers: [f64; 3], term: &dyn Fn(Expr, Expr) -> Expr| {
+        let terms = ["x", "y", "z"].into_iter().zip(numbers).map(|(name, v)| {
+            let number = setika_expr::Number::decimal(v).map(Expr::Number)?;
+            Some(term(Expr::symbol(name), number))
+        });
+        let terms = terms.collect::<Option<Vec<_>>>()?;
+        terms.into_iter().reduce(|a, b| Expr::binary(BinaryOp::Add, a, b))
+    };
+    let (left, right) = match value {
+        SpaceValue::Plane(p) => {
+            let term = |axis, number| Expr::binary(BinaryOp::Mul, number, axis);
+            (axes([p.normal.x, p.normal.y, p.normal.z], &term)?, p.d)
+        }
+        SpaceValue::Sphere(s) => {
+            let term = |axis, number| {
+                let inner = Expr::binary(BinaryOp::Sub, axis, number);
+                Expr::binary(BinaryOp::Pow, inner, Expr::int(2))
+            };
+            (axes([s.center.x, s.center.y, s.center.z], &term)?, s.radius * s.radius)
+        }
+        _ => return None,
+    };
+    Some(Expr::equation(left, setika_expr::Number::decimal(right).map(Expr::Number)?))
 }
 
 /// Vinkelen `radians` i vinkelmålet appen står i: et antall grader, eller radianer.
@@ -782,7 +816,7 @@ pub(super) fn exactly(call: &Expr, cas: &SymbolicCas) -> Option<Expr> {
 }
 
 /// Som [`exactly`], også når tallene er skrevet med desimaler, så lenge motoren ikke har rundet av.
-fn unrounded(call: &Expr, cas: &SymbolicCas) -> Option<Expr> {
+pub(super) fn unrounded(call: &Expr, cas: &SymbolicCas) -> Option<Expr> {
     let (approx, caveat) = (setika_cas::approximation(), setika_cas::caveat());
     setika_cas::clear_approximation();
     let answer = cas.evaluate(CasMode::Exact, call, &Definitions::new());
@@ -848,6 +882,8 @@ pub(crate) fn name_is_approximate(c: &Construction, name: &str, from_row: bool) 
                     | ObjectKind::Arc
                     | ObjectKind::Angle
                     | ObjectKind::Circle
+                    | ObjectKind::Plane
+                    | ObjectKind::Sphere
             ) || !from_row
                 && (super::measure::is_point_or_vector(o.kind) && exact_form(c, o.id).is_none()
                     || o.kind == ObjectKind::Line
@@ -956,7 +992,7 @@ pub(super) fn name_error(
     c: &Construction,
 ) -> Option<Message> {
     match error.code.as_str() {
-        "cas.notPoint" | "cas.notVector" => {
+        "cas.notPoint" | "cas.notVector" | "cas.notRelation" => {
             let figure = |name: &String| {
                 definitions.get(name).is_some_and(|d| {
                     d.params.is_none()
@@ -1063,7 +1099,39 @@ pub(super) fn conic_answer(
     c: &Construction,
     is_figure: bool,
 ) -> Option<(ValueDto, ResultSign)> {
-    conic_form(saved.object(c)?, written, c, is_figure)
+    let object = saved.object(c)?;
+    match is_figure {
+        // En rad med kommandoen har likningen fra [`figure_outcome`].
+        true => None,
+        false => sphere_form(object, c),
+    }
+    .or_else(|| conic_form(object, written, c, is_figure))
+}
+
+/// Likningen til kula eleven skrev som likning, på standardform som sirkelen i planet (#252).
+/// Likningen uten løsninger (`x^2 + y^2 + z^2 = -1`) er den tomme mengden.
+fn sphere_form(object: &setika_geo::GeoObject, c: &Construction) -> Option<(ValueDto, ResultSign)> {
+    if object.kind != ObjectKind::Surface {
+        return None;
+    }
+    let value = match super::degenerate_sphere(c, object) {
+        Some(super::Degenerate::Empty) => {
+            ValueDto { text: "∅".to_owned(), latex: r"\emptyset".to_owned() }
+        }
+        Some(super::Degenerate::Point(equation)) => shown(&equation),
+        None => return surface_form(object, c, false),
+    };
+    Some((value, ResultSign::Gives))
+}
+
+/// Likningen til et plan eller en kule, og tegnet foran.
+fn surface_form(
+    object: &setika_geo::GeoObject,
+    c: &Construction,
+    decimal: bool,
+) -> Option<(ValueDto, ResultSign)> {
+    let (equation, exact) = crate::render::space::equation(c, object, decimal)?;
+    Some((equation, if exact { ResultSign::Gives } else { ResultSign::Approx }))
 }
 
 /// Likningen en rad med bare navnet til en sirkel eller et kjeglesnitt (`c`) viser: den samme som
@@ -1081,7 +1149,14 @@ pub(super) fn named_conic(
         let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
         return Some((shown, sign, Some(expr)));
     }
-    let (shown, sign) = conic_form(object, object.definition.expr()?, c, true)?;
+    let written = object.definition.expr();
+    let (shown, sign) = match (object.kind, written) {
+        // Et plan skrevet som likning står slik det er skrevet.
+        (ObjectKind::Plane, Some(Expr::Equation { .. })) => return None,
+        (ObjectKind::Surface, _) => sphere_form(object, c)?,
+        (ObjectKind::Plane | ObjectKind::Sphere, _) => surface_form(object, c, decimal)?,
+        _ => conic_form(object, written?, c, true)?,
+    };
     Some((shown, sign, None))
 }
 

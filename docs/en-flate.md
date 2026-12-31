@@ -72,7 +72,11 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   `a := 2` under `f(x) := a x^2`), står det skjult og hører fortsatt til raden, så øyet viser det
   igjen og en lagret fil åpnes uten ekstra rad (`sync.rs::set_shown_with`). Øyet følger om
   objektet er synlig, for alle slags objekter: et objekt skjult i Egenskaper har øyet av, og øyet
-  viser det igjen (`present.rs`, `shown`; agentens valg, S30).
+  viser det igjen (`present.rs`, `shown`; agentens valg, S30). Er figuren selv svaret (en sirkel, et
+  plan, et skjæringspunkt), står den skjult og raden beholder svaret (#258,
+  `sync.rs::answers_by_figure`); et skrevet punkt, en vektor og en funksjon regner motoren ut uten
+  figuren, og objektet fjernes når ingen bygger på det. Agentens forslag: navnet er opptatt så
+  lenge figuren er skjult, så den vises igjen med samme navn.
 - **Rader under ser ikke radens glidere**: `a + 1` og `Løs(f'(x) = 0; x)` står symbolsk.
   Unntaket er en rad som bygger på funksjonen og er en funksjonsdefinisjon (`g(x) := f(x) + 1`,
   `d(x) := f'(x)`, også via en annen funksjon; #124), et tall (`b := f(2)`, `f(2)`, `f'(1)`) eller
@@ -471,10 +475,11 @@ Orkestratorens valg:
   raden uten endring holder den slettet; skriver eleven raden om, er `$1` det eleven skrev nå.
   Låst av `deleted_rows.rs`.
 - **Figurer i rommet svarer med og uten navn (D399):** en kule og et plan svarer med likningen
-  (`space::equation`), en linje med `l = (1, 0, 0) + t·[-1, 2, 0]`, en sirkel med sentrum og
-  radius, en mangekant med arealet og et legeme med volumet. Raden med navn (`T := Pyramide(…)`)
-  viser det samme som raden uten, med elevens navn foran. `≈` når tallene er avrundet. Et
-  skjæringspunkt (`P := Skjæring(l, p)`) er et punkt radene under regner med. Agentens forslag:
+  (`space::equation`), også når kula er skrevet som likning og når raden bare er navnet; en
+  kulelikning uten løsninger er `∅`, som i planet. En linje svarer med
+  `l = (1, 0, 0) + t·[-1, 2, 0]`, en sirkel med sentrum og radius, en mangekant med arealet og et
+  legeme med volumet. Raden med navn (`T := Pyramide(…)`) viser det samme som raden uten, med
+  elevens navn foran. `≈` når tallene er avrundet. Et skjæringspunkt (`P := Skjæring(l, p)`) er et punkt radene under regner med. Agentens forslag:
   linjen, sirkelen, mangekanten og legemet kan ikke stå i et regnestykke (`T + 1` gir
   `fn.unusable`), som mangekanten i planet (D376); eleven skriver `Volum(T)`. Låst av
   `tests/it/space_answers.rs`.

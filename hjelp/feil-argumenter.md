@@ -15,7 +15,7 @@ A = (1, 2)
 Sirkel(A)
 Feil: «Sirkel» forventer et sentrum og et punkt, et sentrum og en radius, eller tre punkter, fikk ett argument.
 Midtpunkt(A)
-Feil: «Midtpunkt» forventer to punkter, et linjestykke eller en sirkel, fikk «A», som er et punkt.
+Feil: «Midtpunkt» forventer to punkter, et linjestykke, en sirkel eller en bue, fikk «A», som er et punkt.
 Mangekant((0, 0), (1, 0))
 Feil: «Mangekant» forventer minst tre punkter, fikk 2 argumenter.
 ```

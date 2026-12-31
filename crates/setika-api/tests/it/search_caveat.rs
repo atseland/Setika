@@ -192,10 +192,17 @@ fn intersections_after_the_graph_search_follow_the_figure() {
     // Punktene følger g.
     let _ = s.cas_eval(2, "g(x) := 0.2x", CasMode::Exact);
     assert_eq!(lines(&s), ["A ≈ (-2.596, -0.519)", "B ≈ (0, 0)", "C ≈ (2.596, 0.519)"]);
-    // Går punktene, kan raden tegne sine egne.
+    // Skjules punktene, står svaret, og øyet i raden viser dem igjen (#258).
     assert!(matches!(s.cas_show(3, false), CasResult::Ok { .. }));
-    assert!(matches!(s.cas_show(4, true), CasResult::Ok { .. }));
     assert_eq!(lines(&s).len(), 3, "{:?}", lines(&s));
+    assert!(matches!(s.cas_show(4, true), CasResult::Ok { .. }));
+    assert!(s.cas_rows()[2].shown);
+    assert_eq!(lines(&s).len(), 3, "{:?}", lines(&s));
+    // Slettes raden som eier dem, tegner raden sine egne.
+    assert!(s.cas_delete(3));
+    assert!(matches!(s.cas_show(3, true), CasResult::Ok { .. }));
+    assert_eq!(s.cas_rows()[2].result.len(), 3);
+    assert!(s.cas_rows()[2].shown);
 }
 
 /// R2: punktene følger utsnittet; raden som viser dem uten å eie dem, følger med.

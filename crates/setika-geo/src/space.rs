@@ -372,11 +372,12 @@ fn written_out(state: &State, expr: &Expr) -> Expr {
     symbolic::written_out(expr, &symbolic::StateLookup(state))
 }
 
-/// Slaget kommandoene regner med: en flate gitt ved likningen til en kule er en kule, så lenge
-/// tallene i likningen gir det.
+/// Slaget kommandoene regner med: en flate gitt ved likningen til en kule er en kule, og snittet
+/// mellom en kule og tangentplanet er et punkt, så lenge tallene gir det.
 pub(crate) fn kind_of(kind: ObjectKind, value: &GeoValue) -> ObjectKind {
     match value {
         GeoValue::Space(SpaceValue::Sphere(_)) => ObjectKind::Sphere,
+        GeoValue::Space(SpaceValue::Point(_)) if kind == ObjectKind::Circle3 => ObjectKind::Point3,
         _ => kind,
     }
 }

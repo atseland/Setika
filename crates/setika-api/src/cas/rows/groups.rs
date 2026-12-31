@@ -189,7 +189,7 @@ impl<'c> Groups<'c> {
 /// fra hjørne nr. `n`, og ellers indeksen kallet slutter med (`Skjæring(c, f, 2)`, `Hjørne(t, 3)`).
 /// Nummeret er det samme når raden skjules og vises igjen, også når en egen rad har overtatt et av
 /// de andre objektene (#224); plassen i [`companions`] er det ikke.
-pub(super) fn companion_number(c: &Construction, main: ObjectId, id: ObjectId) -> Option<usize> {
+pub(crate) fn companion_number(c: &Construction, main: ObjectId, id: ObjectId) -> Option<usize> {
     match (&c.get(main)?.definition, &c.get(id)?.definition) {
         (Built::Polygon { points }, Built::Segment { a, b }) => {
             let next = |i: usize| points[(i + 1) % points.len()];

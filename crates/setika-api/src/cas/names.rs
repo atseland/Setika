@@ -140,7 +140,7 @@ pub(crate) fn name_rows(
                 return None;
             }
             let main = rows.get(index).and_then(|r| r.object(c))?;
-            let mut shown = shown_by(c, &companions[index], main);
+            let mut shown = shown_by(c, &companions[index], main, &rows[index]);
             all_graph_points(c, &rows[index], &mut shown);
             (!shown.is_empty()).then_some((main, shown))
         })
@@ -359,11 +359,11 @@ fn offer_both_forms(dto: &mut CasRowDto, saved: &Row, decimal_first: bool, two_f
 
 /// Har punktet eller linjen i rommet en eksakt verdi som skrives annerledes med desimaltall?
 fn has_two_forms(c: &Construction, cas: &SymbolicCas, o: &GeoObject, found: &Found) -> bool {
-    if matches!(o.kind, ObjectKind::Line3 | ObjectKind::Circle3) {
-        return space::exact_text(c, o, cas)
+    if matches!(o.shown_kind(), ObjectKind::Line3 | ObjectKind::Circle3) {
+        return space::exact_text(c, o)
             .is_some_and(|exact| object::decimal_value(o).is_some_and(|d| d.text != exact.text));
     }
-    matches!(o.kind, ObjectKind::Point | ObjectKind::Point3)
+    matches!(o.shown_kind(), ObjectKind::Point | ObjectKind::Point3)
         && exact_value(c, cas, o, found).is_some_and(|(value, _)| {
             rows::decimal_form(value.clone()).is_none_or(|d| to_text(&d) != to_text(&value))
         })
@@ -456,11 +456,22 @@ fn shown_by<'c>(
     c: &'c Construction,
     companions: &[ObjectId],
     main: &'c GeoObject,
+    row: &Row,
 ) -> Vec<&'c GeoObject> {
+    // Skjules raden med øyet, står svaret som før, med navnene (#126, #258). Et følgeobjekt eleven
+    // har skjult for seg, står fortsatt ikke i raden.
+    let visible = |id: &ObjectId| c.get(*id).is_some_and(|o| o.style.visible);
+    let hidden_row =
+        !visible(&main.id) && !companions.iter().any(visible) && rows::answers_by_figure(c, main);
+    let named = |o: &GeoObject| match hidden_row {
+        false => o.style.visible,
+        true => !rows::companion_number(c, main.id, o.id)
+            .is_some_and(|n| row.hidden_companions.contains(&n)),
+    };
     std::iter::once(main.id)
         .chain(companions.iter().copied())
         .filter_map(|id| c.get(id))
-        .filter(|o| o.style.visible && o.value.is_defined() && rows::drawable(o))
+        .filter(|o| named(o) && o.value.is_defined() && rows::drawable(o))
         // Mangekanten har ingen verdi å vise, og sidene står i grafikken uten navn: raden sier
         // hjørnene, ikke dem (forslaget fra implementøren, godtatt av brukeren).
         .filter(|o| {
@@ -549,9 +560,9 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
     // Har raden flere punkter (`F = Brennpunkt(d)`, `P = Skjæring(k, l)` i rommet), står navnet
     // også foran det første, så hver linje sier hvilket punkt den er (#206). Ett skjæringspunkt i
     // rommet står også med navnet, som i planet (D399).
-    let crossing = main.kind == ObjectKind::Point3 && points::made_by_command(c, main);
+    let crossing = main.shown_kind() == ObjectKind::Point3 && points::made_by_command(c, main);
     if (!named.is_empty() || crossing)
-        && matches!(main.kind, ObjectKind::Point | ObjectKind::Point3)
+        && matches!(main.shown_kind(), ObjectKind::Point | ObjectKind::Point3)
         && dto.defines.as_deref() == Some(main.name.as_str())
         && named.iter().all(|o| o.id != main.id)
     {
@@ -723,8 +734,12 @@ fn exact_first(
     // Objektets egne linjer er tall som er rundet av; bare ≈-linjene står ved siden av den
     // eksakte verdien.
     lines.retain(|l| l.sign == ResultSign::Approx && l.value.text != line.value.text);
-    // En linje med hele tall (`y = 2 - x`) har ingen avrundet form ved siden av seg.
+    // En linje med hele tall (`y = 2 - x`, `x = 0`) har ingen avrundet form ved siden av seg.
+    // Figurens flyttall kan likevel være `x = -2.78·10^-17`.
     if let Expr::Equation { lhs, rhs } = exact {
+        if whole_numbers(exact) {
+            lines.clear();
+        }
         let prefix = format!("{}: ", o.name);
         lines.retain(|l| {
             let text = l.value.text.strip_prefix(&prefix).unwrap_or(&l.value.text);
@@ -749,6 +764,20 @@ fn rounded_point(exact: &Expr, at: Option<(f64, f64)>) -> Option<ValueDto> {
     };
     let numbers = coordinates.into_iter().map(crate::format::Value::Number).collect();
     Some(crate::format::Value::Tuple(numbers).dto())
+}
+
+/// Er alle tallene i `e` hele, uten brøker, røtter og konstanter?
+fn whole_numbers(e: &Expr) -> bool {
+    match e {
+        Expr::Number(n) => matches!(n, setika_expr::Number::Integer(_)),
+        Expr::Symbol(_) => true,
+        Expr::Unary { .. } | Expr::Equation { .. } => e.children().into_iter().all(whole_numbers),
+        Expr::Binary { op, .. } => {
+            !matches!(op, setika_expr::BinaryOp::Div | setika_expr::BinaryOp::Pow)
+                && e.children().into_iter().all(whole_numbers)
+        }
+        _ => false,
+    }
 }
 
 /// Er `a` og `b` samme uttrykk (`2 - x` og `-x + 2`)? Avgjort av motoren, ikke med flyttall.
@@ -859,6 +888,11 @@ fn answers_value(c: &Construction, o: &GeoObject, text: &str) -> bool {
     if o.kind == ObjectKind::Function && text.starts_with('(') && text.contains(") :=") {
         return true;
     }
+    // En likning uten løsninger er den tomme mengden.
+    if text == "∅" {
+        use ObjectKind as K;
+        return matches!(o.kind, K::Surface | K::Conic | K::Circle);
+    }
     let Ok(expr) = setika_expr::parse(text) else {
         // `2*x, x > 0` er en forskrift med definisjonsmengde, og leses bare som en definisjon.
         return o.kind == ObjectKind::Function && {
@@ -867,7 +901,7 @@ fn answers_value(c: &Construction, o: &GeoObject, text: &str) -> bool {
         };
     };
     let statement = matches!(expr, Expr::Equation { .. } | Expr::Relation { .. });
-    match o.kind {
+    match o.shown_kind() {
         ObjectKind::Point | ObjectKind::Point3 => matches!(expr, Expr::Tuple(_)),
         ObjectKind::Vector | ObjectKind::Vector3 => expr.vector_items().is_some(),
         ObjectKind::Plane
@@ -928,8 +962,9 @@ fn prefixed(c: &Construction, o: &GeoObject, value: &ValueDto) -> ValueDto {
 }
 
 fn is_equation(text: &str) -> bool {
-    setika_expr::parse(text)
-        .is_ok_and(|e| matches!(e, Expr::Equation { .. } | Expr::Relation { .. }))
+    text == "∅"
+        || setika_expr::parse(text)
+            .is_ok_and(|e| matches!(e, Expr::Equation { .. } | Expr::Relation { .. }))
 }
 
 /// Svaret for `o` slik CAS-radene viser det, uten navnet foran. Viser ingen rad verdien (sidene i en
@@ -1003,7 +1038,7 @@ fn object_lines(
     o: &GeoObject,
     decimal_first: bool,
 ) -> Vec<ResultLine> {
-    if let Some(line) = space_line(c, cas, o, decimal_first) {
+    if let Some(line) = space_line(c, o, decimal_first) {
         return vec![line];
     }
     let shown = object::dto(c, o, cas);
@@ -1051,7 +1086,7 @@ fn object_line(
     o: &GeoObject,
     decimal_first: bool,
 ) -> Vec<ResultLine> {
-    if let Some(line) = angle_line(c, cas, o).or_else(|| space_line(c, cas, o, decimal_first)) {
+    if let Some(line) = angle_line(c, cas, o).or_else(|| space_line(c, o, decimal_first)) {
         return vec![line];
     }
     let value = object_value(c, cas, o, decimal_first);
@@ -1112,16 +1147,11 @@ fn object_line(
 
 /// Svarlinjen til en linje eller sirkel i rommet: eksakt når den har en eksakt form, ellers med
 /// svarrundingen, og ≈ når siffer er falt bort (D374). `None` for andre objekter.
-fn space_line(
-    c: &Construction,
-    cas: &SymbolicCas,
-    o: &GeoObject,
-    decimal_first: bool,
-) -> Option<ResultLine> {
-    if !matches!(o.kind, ObjectKind::Line3 | ObjectKind::Circle3) {
+fn space_line(c: &Construction, o: &GeoObject, decimal_first: bool) -> Option<ResultLine> {
+    if !matches!(o.shown_kind(), ObjectKind::Line3 | ObjectKind::Circle3) {
         return None;
     }
-    let exact = if decimal_first { None } else { space::exact_text(c, o, cas) };
+    let exact = if decimal_first { None } else { space::exact_text(c, o) };
     let (mut value, sign) = match exact {
         Some(exact) => (exact, ResultSign::Gives),
         None => {
@@ -1190,10 +1220,15 @@ fn angle_line(c: &Construction, cas: &SymbolicCas, o: &GeoObject) -> Option<Resu
     Some(result::line(sign, prefixed(c, o, &value)))
 }
 
-/// Arealet av en mangekant slik `Areal(p)` gir det, når det er eksakt.
+/// Arealet av en mangekant eller volumet av et legeme slik `Areal(p)` og `Volum(p)` gir det, når det
+/// er eksakt.
 fn exact_area(c: &Construction, o: &GeoObject, figure: f64, cas: &SymbolicCas) -> Option<Expr> {
-    matches!(o.kind, ObjectKind::Polygon | ObjectKind::Polygon3).then_some(())?;
-    let area = commands::norwegian(Op::Measure(MeasureOp::Area));
+    let op = match o.kind {
+        ObjectKind::Polygon | ObjectKind::Polygon3 => MeasureOp::Area,
+        ObjectKind::Solid => MeasureOp::Volume,
+        _ => return None,
+    };
+    let area = commands::norwegian(Op::Measure(op));
     let call = Expr::call(area, vec![Expr::symbol(o.name.clone())]);
     rows::exact_measure(c, &call, figure, cas, &Definitions::new())
 }

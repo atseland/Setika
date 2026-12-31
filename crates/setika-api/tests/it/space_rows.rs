@@ -251,7 +251,7 @@ fn spheres_and_planes_answer_with_their_equation() {
         }
         other => panic!("{text}: {other:?}"),
     };
-    use setika_api::ResultSign::{Approx, Gives};
+    use setika_api::ResultSign::Gives;
     assert_eq!(answer(&mut s, "K := Kule((0, 0, 0), 2)"), (Gives, "x^2 + y^2 + z^2 = 4".into()));
     assert_eq!(
         answer(&mut s, "Kule((1, -2, 0), 1)"),
@@ -262,7 +262,11 @@ fn spheres_and_planes_answer_with_their_equation() {
         answer(&mut s, "p := Plan((0, 0, 1), (1, 0, 1), (0, 1, 1))"),
         (Gives, "z = 1".into())
     );
-    assert_eq!(answer(&mut s, "Kule((0, 0, 0), 1/3)").0, Approx);
+    // Tallene står eksakt, også når figuren regner med flyttall (#258).
+    assert_eq!(
+        answer(&mut s, "Kule((0, 0, 0), 1/3)"),
+        (Gives, "kule2: x^2 + y^2 + z^2 = 1/9".into())
+    );
 }
 
 #[test]

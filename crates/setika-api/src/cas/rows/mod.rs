@@ -12,7 +12,8 @@ mod corners;
 mod curve_points;
 mod domain;
 mod exact_input;
-mod exact_space_line;
+mod exact_plane;
+mod exact_space;
 mod field;
 mod figure_answer;
 mod figure_exact;
@@ -53,7 +54,8 @@ pub(crate) use curve_points::{
     curve_point, follow_ranges, is_curve_function, place_slider, slider_ranges,
 };
 pub(crate) use exact_input::exact_input;
-pub(crate) use exact_space_line::exact_space_line;
+use exact_space::{Degenerate, degenerate_sphere};
+pub(crate) use exact_space::{exact_equation, exact_space_circle, exact_space_line};
 pub(crate) use field::{
     RowNumber, definition_error, field_number, row_definition, row_number, write_last_argument,
 };
@@ -64,12 +66,11 @@ pub(crate) use figure_exact::exact_measure;
 pub(crate) use give_rows::{
     follow_definitions, give_rows, give_rows_above, give_rows_replacing, shown_definitions,
 };
-pub(crate) use groups::{Groups, companions};
+pub(crate) use groups::{Groups, companion_number, companions};
 pub(crate) use locals::{Locals, locals_after};
 pub(crate) use measure::{
     built_on_decimals, built_on_long_numbers, decimal_equation, decimal_form, exact_line,
     found_numerically, is_point_or_vector, measured, plane_exact_value, plane_point,
-    space_circle_exact,
 };
 #[cfg(test)]
 pub(crate) use memo::evaluate_fresh;
@@ -96,6 +97,6 @@ pub(crate) use surface::fits_surface;
 #[cfg(test)]
 pub(crate) use sync::REDEFINED;
 pub(crate) use sync::{
-    drawable, drawn_kinds, drop_undrawn, set_shown, show_on_enter, sync, sync_references,
-    sync_removed, sync_rewritten, sync_waiting, waiting, withdraw,
+    answers_by_figure, drawable, drawn_kinds, drop_undrawn, set_shown, show_on_enter, sync,
+    sync_references, sync_removed, sync_rewritten, sync_waiting, waiting, withdraw,
 };

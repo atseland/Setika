@@ -228,14 +228,18 @@ pub(super) fn run(
     cas: &SymbolicCas,
     definitions: &Definitions,
 ) -> Outcome {
-    if asks_for_digits(&expr) {
-        return format::unrounded(|| run_rounded(mode, expr, c, cas, definitions));
+    let outcome = if asks_for_digits(&expr) {
+        format::unrounded(|| run_rounded(mode, expr, c, cas, definitions))
+    } else if engine::calls(&expr, CasOp::StandardForm) {
+        // `Standardform(x)` er eksakt: mantissen beholder alle sifrene.
+        format::keep_mantissas(|| run_rounded(mode, expr, c, cas, definitions))
+    } else {
+        run_rounded(mode, expr, c, cas, definitions)
+    };
+    match outcome.error.is_none() && outcome.result.as_ref().is_some_and(unequal_sides) {
+        true => Outcome::failed(msg!("cas.vectorDimension")),
+        false => outcome,
     }
-    // `Standardform(x)` er eksakt: mantissen beholder alle sifrene.
-    if engine::calls(&expr, CasOp::StandardForm) {
-        return format::keep_mantissas(|| run_rounded(mode, expr, c, cas, definitions));
-    }
-    run_rounded(mode, expr, c, cas, definitions)
 }
 
 /// Et svar som er kallet slik det ble skrevet, til en kommando i registeret som ingen motor
@@ -941,6 +945,25 @@ fn summary_on_interval(expr: &Expr, definitions: &Definitions) -> Option<Message
             Expr::Relation { .. } | Expr::Binary { op: BinaryOp::And, .. } | Expr::Interval { .. },
         ] if extreme => Some(msg!("list.summaryInterval", name = name.clone())),
         _ => None,
+    }
+}
+
+/// `(1, 2, 3) = (1, 2)` og `2v = [1, 2]`: to punkter eller vektorer med ulikt antall koordinater kan aldri være
+/// like, så likningen er en skrivefeil og blir ikke stående (#258).
+fn unequal_sides(expr: &Expr) -> bool {
+    let value = match expr {
+        Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(expr),
+        other => other,
+    };
+    let count = |e: &Expr| match e {
+        Expr::Tuple(items) => Some(items.len()),
+        other => other.vector_items().map(<[Expr]>::len),
+    };
+    match value {
+        Expr::Equation { lhs, rhs } => {
+            count(lhs).zip(count(rhs)).is_some_and(|(left, right)| left != right)
+        }
+        _ => false,
     }
 }
 
