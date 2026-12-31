@@ -239,6 +239,8 @@ pub(super) struct WrittenForm<'a> {
     divided: Option<Vec<Option<Piece>>>,
     /// Bitene som har fått definisjonsmengden av funksjonene i dem.
     inherited: Vec<bool>,
+    /// En av dem vises avrundet.
+    rounded_domain: bool,
 }
 
 /// `e` med `put` på verdien og vilkåret i hver bit, når det er en definisjon.
@@ -263,7 +265,8 @@ fn with_own(computed: Vec<Piece>, own: impl Iterator<Item = Option<Piece>>) -> V
 }
 
 impl<'a> WrittenForm<'a> {
-    pub(super) fn new(question: &'a Question<'a>, result: &Expr) -> Self {
+    /// `exact`: svaret bak `result` når tallene i det er skrevet som desimaltall.
+    pub(super) fn new(question: &'a Question<'a>, result: &Expr, exact: Option<&Expr>) -> Self {
         let Question { asked, inserted, definitions, c, .. } = *question;
         let bound: &[String] = match inserted {
             Expr::Assign { params: Some(p), .. } => p,
@@ -296,18 +299,26 @@ impl<'a> WrittenForm<'a> {
         };
         let displayed = without_marks(&each_piece(&shown_from, &|e| with_signs(e, &known)));
         // Definisjonsmengden definisjonen har fått av funksjonene i den, hører med også når
-        // uttrykket står som skrevet: `g(x) := f(x)^2` med `f(x) := sqrt(x), x > 1`.
-        let inherited = match (asked, result) {
-            (Expr::Assign { pieces: own, .. }, Expr::Assign { pieces, .. })
-                if own.len() == pieces.len() =>
+        // uttrykket står som skrevet: `g(x) := f(x)^2` med `f(x) := sqrt(x), x > 1`. En grense som
+        // bare er avrundet (`2.5x, x > 1/3`), er elevens egen og står.
+        let same = |own: &Option<Expr>, computed: &Option<Expr>| match (own, computed) {
+            (Some(own), Some(computed)) => setika_cas::same_value(own, computed),
+            (own, computed) => own.is_none() && computed.is_none(),
+        };
+        let exact = exact.unwrap_or(result);
+        let differs = |a: &Expr, b: &Expr| match (a, b) {
+            (Expr::Assign { pieces: a, .. }, Expr::Assign { pieces: b, .. })
+                if a.len() == b.len() =>
             {
-                own.iter().zip(pieces).map(|(o, r)| o.condition != r.condition).collect()
+                a.iter().zip(b).map(|(a, b)| !same(&a.condition, &b.condition)).collect()
             }
             _ => Vec::new(),
         };
+        let inherited: Vec<bool> = differs(asked, exact);
+        let rounded_domain = inherited.iter().zip(differs(exact, result)).any(|(i, r)| *i && r);
         let lost = question.loses_domain(&written, result);
         let divided = question.divided(&written, result);
-        WrittenForm { question, written, displayed, lost, divided, inherited }
+        WrittenForm { question, written, displayed, lost, divided, inherited, rounded_domain }
     }
 
     /// Svaret `read` slik det vises, og om det er definisjonen slik den er skrevet, uten avrunding.
@@ -344,7 +355,7 @@ impl<'a> WrittenForm<'a> {
                 stands |= !result::digits_lost(&read);
             }
         }
-        (read, stands)
+        (read, stands && !self.rounded_domain)
     }
 
     /// Det radene under regner videre med. E85 (1): når forenklingen tok bort et krav, er det

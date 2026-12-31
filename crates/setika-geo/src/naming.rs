@@ -13,6 +13,12 @@ const VECTORS: &str = "uvw";
 /// `t` (parametre i parameterlinjer) og `u`, `v`, `w` (vektorer). Implementerens valg.
 const LINES: &str = "lmnpq";
 
+/// Det første automatiske navnet i rekken for en objekttype. Slag med samme rekke (`Sirkel` og
+/// `Ellipse`) kan arve navn av hverandre.
+pub fn first_name(kind: ObjectKind) -> String {
+    auto_name(kind, |_| false)
+}
+
 /// Det første ledige navnet for en objekttype.
 #[expect(
     clippy::expect_used,

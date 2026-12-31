@@ -288,6 +288,12 @@ fn the_new_name_is_not_one_a_row_already_uses() {
         assert_eq!(answer(&s.cas_rows()[0]), "C = (3, 1)");
         assert_eq!(code(&s.cas_rows()[1]), Some("unknownName"), "{row}");
     }
+    // `2B` ved siden av `$1` er også navnet `B`.
+    let mut s = ten_digits();
+    for row in ["(3, 1)", "Avstand($1, (1, 0) + 2B)", "A := (1, 2)"] {
+        put(&mut s, row);
+    }
+    assert_eq!(answer(&s.cas_rows()[0]), "C = (3, 1)");
     // En linje som skrives om til et punkt, får et nytt navn på samme måte.
     let mut s = ten_digits();
     put(&mut s, "y = 2x");
@@ -295,4 +301,19 @@ fn the_new_name_is_not_one_a_row_already_uses() {
     put_at(&mut s, 1, "(3, 1)");
     assert_ne!(inputs(&s)[1], "Avstand(A, A)");
     assert!(code(&s.cas_rows()[1]).is_some());
+}
+
+#[test]
+fn a_rewritten_row_gets_the_name_of_its_new_kind() {
+    for (first, second, name) in [
+        ("y = 2x", "Sirkel((0, 0), 2)", "c"),
+        ("y = 2x", "Vektor((0, 0), (1, 2))", "u"),
+        ("Sirkel((0, 0), 2)", "y = 2x", "l"),
+        ("Sirkel((0, 0), 2)", "Sirkel((1, 0), 3)", "c"),
+    ] {
+        let mut s = ten_digits();
+        put(&mut s, first);
+        put_at(&mut s, 1, second);
+        assert_eq!(names(&s), [name], "{first} til {second}");
+    }
 }

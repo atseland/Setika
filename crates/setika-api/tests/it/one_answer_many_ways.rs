@@ -277,3 +277,29 @@ fn a_definition_shown_as_written_has_no_approximation_sign() {
     let rows = ["f(x) := 1.23456x^2", "g(x) := f(x)/3"].map(str::to_owned);
     assert_eq!(answer(&rows, false).unwrap().0, "approx");
 }
+
+/// Grensen i en definisjonsmengde går videre som den er skrevet, også når forskriften har et
+/// desimaltall: `1/3` er ikke med i `x > 1/3`, men er større enn 0.333333333333333.
+#[test]
+fn a_domain_beside_a_decimal_number_keeps_its_exact_bound() {
+    for rows in [
+        &["f(x) := 2.0*x, x > 1/3", "f(1/3)"][..],
+        &["f(x) := 2.5*x, x > 1/3", "f(1/3)"],
+        &["a := 4.0/2", "f(x) := a*x, x > 1/3", "f(1/3)"],
+    ] {
+        let rows: Vec<String> = rows.iter().map(|r| (*r).to_owned()).collect();
+        assert_eq!(answer(&rows, false), None, "{rows:?}");
+    }
+    let rows = ["f(x) := Hvis(x > sqrt(2), 2.5*x, 0)", "f(sqrt(2))"].map(str::to_owned);
+    assert_eq!(answer(&rows, false).unwrap().1, "0");
+}
+
+/// Merket på et tall fra desimaltall (`1*π`) vises heller ikke i Behold.
+#[test]
+fn a_kept_reference_shows_no_mark() {
+    let mut session = Session::new();
+    session.cas_eval(1, "Løs(x = 1.0*pi)", CasMode::Exact);
+    let CasResult::Ok { row } = session.cas_eval(2, "$1", CasMode::Keep) else { panic!() };
+    let row = to_value(row).unwrap();
+    assert_eq!(row["output"]["text"], "x = π", "{row}");
+}

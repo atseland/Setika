@@ -8,6 +8,7 @@ use super::measure::{
 };
 use super::origin::{
     self, Origin, PASSED_DIGITS, Written, carried_decimals, passed_digits, short_enough,
+    without_marks,
 };
 use super::references::{MAX_NODES, rewrite, size};
 use super::written_form::{Question, WrittenForm, plain_definition};
@@ -423,7 +424,7 @@ fn run_rounded(
         return Outcome { used, ..Outcome::answered(mode, c, &read, shown(&read), result) };
     }
     if mode == CasMode::Keep {
-        let read = readable(&expr, c);
+        let read = readable(&without_marks(&expr), c);
         return Outcome::answered(mode, c, &read, shown(&read), expr);
     }
     if let Some(message) = refused(&expr, c, definitions) {
@@ -544,7 +545,7 @@ fn run_rounded(
         cas,
         definitions,
     };
-    let form = WrittenForm::new(&question, &result);
+    let form = WrittenForm::new(&question, &result, exact_answer.as_ref());
     let (read, stands_as_written) = form.shown(read, as_typed);
     // E146: en vinkel i Grader overalt vises med gradtegn.
     let read = match c.degrees() && crate::cas::degree_answer::asked() {

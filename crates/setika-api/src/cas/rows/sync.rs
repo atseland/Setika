@@ -17,6 +17,7 @@ use setika_expr::msg;
 use setika_geo::Sliders;
 use setika_geo::{
     Construction, Definition as Built, Dimension, GeoError, GeoValue, ObjectId, ObjectKind,
+    first_name,
 };
 
 /// Fjern objektet en rad viste, med det teksten laget i tillegg ([`companions`]). Bygger andre
@@ -569,6 +570,7 @@ fn sync_where(
         // går, med navnet og det som bygger på det (D344 K1, D366, #144). Et objekt eleven har vist
         // med øyet, står og følger raden (F4).
         if rewritten == Some(row)
+            && !c.get(id).is_some_and(is_complex_answer)
             && before.is_some_and(|old| may_draw(old, row, rows, c, None))
             && !may_draw(&rows[row - 1], row, rows, c, None)
         {
@@ -592,7 +594,7 @@ fn sync_where(
         REDEFINED.set(REDEFINED.get() + 1);
         let sides = sides_of(c, rows, row, id);
         let was = c.get(id).or_else(|| c.resting(id).and_then(<[_]>::first));
-        let family = was.map(name_family);
+        let kind = was.map(|o| o.kind);
         let drawn_kind = was.filter(|o| drawable(o) && !is_complex_answer(o)).map(|o| o.kind);
         let old_name = was.map(|o| o.name.clone());
         if c.edit_input(id, expr.clone()).is_ok()
@@ -604,7 +606,7 @@ fn sync_where(
                 walked = None;
             }
             if rewritten == Some(row)
-                && family.is_some_and(|family| rename_for_kind(c, rows, row, id, &expr, family))
+                && kind.is_some_and(|kind| rename_for_kind(c, rows, row, id, &expr, kind))
             {
                 walked = None;
             }
@@ -685,22 +687,22 @@ fn sync_where(
     }
 }
 
-/// En omskrevet rad uten eget navn som går fra linje til punkt eller fra funksjon til linje (eller
-/// tilbake), får navnet en ny rad med samme tekst får (E104). Objektet er det samme, så det som
-/// bygger på det, følger med. `true` når navnet er endret.
+/// En omskrevet rad uten eget navn som gir et slag med andre automatiske navn (et punkt heter `A`,
+/// en funksjon `f`, en linje `l`, en sirkel `c`), får navnet en ny rad med samme tekst får (E104).
+/// Objektet er det samme, så det som bygger på det, følger med. `true` når navnet er endret.
 fn rename_for_kind(
     c: &mut Construction,
     rows: &mut [Row],
     row: usize,
     id: ObjectId,
     expr: &Expr,
-    before: NameFamily,
+    before: ObjectKind,
 ) -> bool {
     let Some(object) = c.get(id).filter(|_| !matches!(expr, Expr::Assign { .. })) else {
         return false;
     };
     let unnamed = [ObjectKind::Number, ObjectKind::Angle, ObjectKind::Text, ObjectKind::List];
-    if name_family(object) == before || unnamed.contains(&object.kind) {
+    if first_name(object.kind) == first_name(before) || unnamed.contains(&object.kind) {
         return false;
     }
     let old = object.name.clone();
@@ -709,7 +711,7 @@ fn rename_for_kind(
         return false;
     }
     // `f(2)` under en funksjon som er blitt en linje, er ikke blitt `l(2)`: funksjonen er borte.
-    if before != NameFamily::Function {
+    if before != ObjectKind::Function {
         rows_follow(c, rows, row, id, &old);
     }
     true
@@ -842,23 +844,6 @@ fn wrong_kind(c: &Construction, id: ObjectId, expr: &Expr) -> bool {
 fn hide_for_engine(c: &Construction, rows: &mut [Row], row: usize, id: ObjectId) {
     if c.get(id).is_some_and(|o| o.style.visible) {
         rows[row - 1].hidden_by_engine = true;
-    }
-}
-
-/// Slagene som ikke kan arve navn av hverandre: et punkt heter `A`, en funksjon `f`, og en linje
-/// eller figur ingen av delene.
-#[derive(Clone, Copy, PartialEq)]
-enum NameFamily {
-    Point,
-    Function,
-    Figure,
-}
-
-fn name_family(o: &setika_geo::GeoObject) -> NameFamily {
-    match o.kind {
-        ObjectKind::Point | ObjectKind::Point3 => NameFamily::Point,
-        ObjectKind::Function => NameFamily::Function,
-        _ => NameFamily::Figure,
     }
 }
 

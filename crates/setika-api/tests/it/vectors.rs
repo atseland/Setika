@@ -70,6 +70,18 @@ fn complex_eye() {
     assert_eq!(r["output"]["text"], "4", "{r}");
 }
 
+/// Et komplekst svar eleven har vist med øyet, følger raden når den skrives om (F4).
+#[test]
+fn a_complex_answer_shown_with_the_eye_follows_its_row() {
+    let mut s = crate::common::ten_digits();
+    s.cas_eval(1, "f(x) := x^2", CasMode::Exact);
+    s.cas_eval(2, "3 + 4i", CasMode::Exact);
+    s.cas_show(2, true);
+    let count = s.construction().objects().count();
+    s.cas_eval(2, "Deriver(f)", CasMode::Exact);
+    assert_eq!(s.construction().objects().count(), count);
+}
+
 /// Radene i 2D.
 fn run(rows: &[&str]) -> String {
     run_on(SurfaceKind::Plane, CasMode::Exact, rows)

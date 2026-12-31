@@ -186,7 +186,7 @@ pub fn decide(expr: &Expr) -> Option<bool> {
 }
 
 /// Er `a` og `b` nøyaktig samme svar (`1/2` og `0.5`, `x + 1` og `x + 1`)? Like former først,
-/// så lister, likninger og tilordninger del for del, tall avgjort eksakt med [`decide`] og
+/// så lister, likninger og tilordninger (med kravene) del for del, tall avgjort eksakt med [`decide`] og
 /// uttrykk med ukjente ved at forskjellen forenkles til 0. Det som ikke kan avgjøres, teller som
 /// forskjellig.
 pub fn same_value(a: &Expr, b: &Expr) -> bool {
@@ -196,7 +196,14 @@ pub fn same_value(a: &Expr, b: &Expr) -> bool {
     match (a, b) {
         _ if a == b => true,
         (Expr::Assign { pieces: p, .. }, Expr::Assign { pieces: q, .. }) => {
-            p.len() == q.len() && p.iter().zip(q).all(|(p, q)| same_value(&p.value, &q.value))
+            p.len() == q.len()
+                && p.iter().zip(q).all(|(p, q)| {
+                    same_value(&p.value, &q.value)
+                        && match (&p.condition, &q.condition) {
+                            (Some(p), Some(q)) => same_value(p, q),
+                            (p, q) => p.is_none() && q.is_none(),
+                        }
+                })
         }
         (Expr::List(a), Expr::List(b)) | (Expr::Tuple(a), Expr::Tuple(b)) => all(a, b),
         (Expr::Equation { lhs: a, rhs: b }, Expr::Equation { lhs: c, rhs: d }) => {

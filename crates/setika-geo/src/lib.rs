@@ -102,6 +102,7 @@ pub use macros::{CustomTool, CustomToolSession, ToolInput, ToolStep, ToolStyle};
 pub use modes::TextPlacement;
 pub use motion::Motion;
 pub use names::{engine_command_names, is_reserved_command_name};
+pub use naming::first_name;
 pub use primitives::{GeoPrimitive, Label, Shape};
 pub use record::{LoadError, Record};
 pub use setika_num::Viewport;

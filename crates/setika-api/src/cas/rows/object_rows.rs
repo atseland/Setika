@@ -435,9 +435,10 @@ pub(super) fn names_beside(rows: &[Row], old: &str) -> BTreeSet<String> {
 }
 
 fn mentioned(input: &str) -> BTreeSet<String> {
-    match setika_expr::parse(input) {
+    // `$1 + 2B` leses med plassholdere for radene, så `B` er et navn og ikke `2B`.
+    match setika_expr::parse(&placeholders(input).0) {
         Ok(expr) => super::surface::names_in(&expr),
-        // Kan ikke leses alene (`$1 + B`): hvert ord i teksten kan være et navn.
+        // En rad under arbeid: hvert ord i teksten kan være et navn.
         Err(_) => {
             let word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'';
             input.split(|c| !word(c)).filter(|w| !w.is_empty()).map(str::to_owned).collect()
