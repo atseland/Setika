@@ -962,3 +962,31 @@ fn a_moved_line_beside_a_curve_does_not_touch_it() {
     put_at(&mut s, 3, "A := (0, -1)");
     assert_eq!(last(&s), "row.noCrossing");
 }
+
+/// #278: `$n` står for uttrykket slik det er skrevet når forkortingen tok bort et krav. Raden viser
+/// det samme som før.
+#[test]
+fn a_fetched_answer_keeps_the_conditions_it_was_written_with() {
+    check(&[
+        ("x/x + x", "= x + 1"),
+        ("x/x + x ;; $1", "= x + 1"),
+        ("x/x + x ;; Løs($1 = 1)", "= {}"),
+        ("x/x + x ;; Løs($1 = 3)", "x = 2"),
+        ("x/x + x ;; $1 + 1", "= x + 2"),
+        ("x/x + x ;; Bytt($1; x = 0)", "cas.undefinedAt"),
+        ("Forenkle(x/x + x) ;; Løs($1 = 1)", "= {}"),
+        ("Faktoriser((x^2 - 1)/(x - 1)) ;; Løs($1 = 2)", "= {}"),
+        ("x^2/x = 0 ;; Løs($1)", "= {}"),
+        ("x^2/x = 2 ;; Løs($1)", "x = 2"),
+        ("(x^2 - 1)/(x - 1) ;; f(x) := $1 ;; f(1)", "cas.undefinedAt"),
+        ("sqrt(x)^2 ;; Løs($1 = -1)", "= {}"),
+        ("x + x ;; Løs($1 = 0)", "x = 0"),
+    ]);
+    let mut s = ten_digits();
+    run(&mut s, "x/x + x ;; Løs($1 = 1)");
+    let last = |s: &Session| said(&to_value(&s.cas_rows()[1]).unwrap());
+    put_at(&mut s, 1, "1 + x");
+    assert_eq!(last(&s), "x = 0");
+    s.undo();
+    assert_eq!(last(&s), "= {}");
+}

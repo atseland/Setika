@@ -129,6 +129,8 @@ pub(super) struct Outcome {
     /// En figurrad viser desimaltall fordi raden er satt til det (dokumentets svarform eller
     /// byttet), og den eksakte formen finnes: svaret er ikke «bare desimaltall» (#94).
     pub(super) exact_behind: bool,
+    /// Svaret, og det `$n` står for i stedet ([`WrittenForm::fetched`]).
+    pub(super) fetched: Option<(Expr, Expr)>,
 }
 
 impl Outcome {
@@ -157,6 +159,7 @@ impl Outcome {
             used: Vec::new(),
             exact: None,
             exact_behind: false,
+            fetched: None,
         }
     }
 
@@ -196,6 +199,7 @@ impl Outcome {
             used: Vec::new(),
             exact: None,
             exact_behind: false,
+            fetched: None,
         }
     }
 
@@ -223,6 +227,7 @@ impl Outcome {
             used: Vec::new(),
             exact: None,
             exact_behind: false,
+            fetched: None,
         }
     }
 }
@@ -710,7 +715,9 @@ fn run_rounded(
     };
     let passed = carried.or_else(behind).unwrap_or(result);
     let passed = form.passed(if from_decimals { carried_decimals(&passed) } else { passed });
-    let mut outcome = Outcome { note, used, ..Outcome::answered(mode, c, &read, value, passed) };
+    let fetched = form.fetched(&passed).map(|written| (passed.clone(), written));
+    let mut outcome =
+        Outcome { note, used, fetched, ..Outcome::answered(mode, c, &read, value, passed) };
     // Sann og usann er ikke avrundet når tallene som ble sammenlignet, er eksakte.
     outcome.approximate = approximate
         || (decided.is_none() && (rounded_by_command || (rounded && !named_comparison)));

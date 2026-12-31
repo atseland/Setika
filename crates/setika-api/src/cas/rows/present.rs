@@ -169,7 +169,7 @@ impl Work {
 pub(super) struct Shown {
     /// Det `$n` til raden gir.
     pub(super) result: Option<Expr>,
-    /// Summen slik den står ([`Trace::counted`]).
+    /// Summen slik den står, eller uttrykket før det mistet et krav ([`Trace::counted`]).
     pub(super) counted: Option<Expr>,
     /// Radene den viser til med `$n`.
     pub(super) refs: Vec<usize>,
@@ -260,7 +260,11 @@ impl Walk<'_> {
             {
                 Some(written.clone())
             }
-            _ => None,
+            _ => outcome
+                .fetched
+                .take()
+                .filter(|(answer, _)| outcome.error.is_none() && result.as_ref() == Some(answer))
+                .map(|(_, written)| written),
         };
         let conic = match outcome.error {
             None => named.or_else(|| {
