@@ -343,7 +343,7 @@ fn same_as_full(reused: &Pass, rows: &[Row], c: &Construction, form: AnswerForm)
 
 /// Radene står som i forrige gjennomgang: like mange, med samme objekt, og ingen er blitt eller
 /// sluttet å være et deloppgavemerke. Svaret er objektene til radene med ny tekst.
-fn kept_rows(last: &Last, rows: &[Row]) -> Option<Vec<Option<setika_geo::ObjectId>>> {
+fn kept_rows(last: &Last, rows: &[Row]) -> Option<Vec<Option<ObjectId>>> {
     if last.traces.len() != rows.len() || last.start.owns.len() != rows.len() {
         return None;
     }
@@ -370,12 +370,7 @@ fn kept_rows(last: &Last, rows: &[Row]) -> Option<Vec<Option<setika_geo::ObjectI
 /// er ny) eller er et fritt punkt eller et tall før og etter: det
 /// som endres under draing av et punkt og med en glider. Teksten kan bare være ny i en rad som
 /// viser et slikt objekt slik det er nå (`new_text`). Alt annet bygger starten på nytt (#5).
-fn same_start(
-    last: &Last,
-    reuse: &Reuse,
-    new_text: &[Option<setika_geo::ObjectId>],
-    c: &Construction,
-) -> bool {
+fn same_start(last: &Last, reuse: &Reuse, new_text: &[Option<ObjectId>], c: &Construction) -> bool {
     use setika_expr::{Expr, UnaryOp};
     use setika_geo::Definition as Built;
     let number = |e: &Expr| match e {
