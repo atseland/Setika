@@ -740,7 +740,7 @@ impl Statement<'_> {
                 (super::references::filled(written, values) == *self.expr).then(|| written.clone())
             })
         });
-        let written = written.as_ref().map(|w| asked_statement(w));
+        let written = written.as_ref().map(asked_statement);
         let question = asked_statement(self.expr);
         let logic = matches!(question, Expr::Unary { .. } | Expr::Binary { .. });
         let parts = logic.then(|| Checked::new(question, written, &|e| self.computed(e))).flatten();

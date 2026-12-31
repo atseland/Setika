@@ -333,7 +333,7 @@ fn check(surface: SurfaceKind, pools: Pools, seed: u64, count: usize) {
                 }
                 // `$n` til en slettet rad er en feil, og navnet til den er ledig.
                 2 if !edited.cas_rows().iter().any(|r| r.input.contains('$'))
-                    && !edited.construction().objects().any(|o| o.auto_named()) =>
+                    && !edited.construction().objects().any(setika_geo::GeoObject::auto_named) =>
                 {
                     edited.cas_delete(row);
                     "(slettet)"

@@ -430,7 +430,7 @@ fn an_exact_part_of_a_statement_is_decided_exactly() {
         (&format!("{p} ;; p > 0.5 eller {exact}"), "≈ true"),
         (&format!("{p} ;; t := (p > 0 og {exact}) ;; t"), "≈ false"),
         (&format!("n := Numerisk(1/3) ;; n > 0 og {exact}"), "≈ false"),
-        (&format!("n := Numerisk(1/3) ;; n == 1/3 og 1/3 != 0.3333333333"), "≈ true"),
+        ("n := Numerisk(1/3) ;; n == 1/3 og 1/3 != 0.3333333333", "≈ true"),
     ]);
 }
 
