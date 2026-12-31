@@ -932,11 +932,15 @@ impl Evaluator<'_> {
                 return Ok(Expr::unary(UnaryOp::Factorial, n));
             }
         }
-        // Den deriverte beholder betingelsene sine i det som løses (KR12, G3).
+        // Den deriverte beholder betingelsene sine i det som løses (KR12, G3), og et integral og en
+        // grense beholder dem motoren leste i argumentene (#281).
         let run = || self.run_command(kind, name, args, bound, keep, depth);
         match args.first() {
             Some(function) if cas::command_op(name) == Some(CasOp::Derivative) => {
                 cas::derivative_scope(function, run)
+            }
+            _ if matches!(kind, Family::Integral | Family::Between | Family::Limit) => {
+                cas::inherited_scope(None, run)
             }
             _ => cas::computed_scope(run),
         }

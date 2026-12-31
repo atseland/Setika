@@ -242,3 +242,88 @@ fn many_functions_with_the_same_derivative_are_read_once() {
     assert_eq!(run_rows(&rows), "x = 0");
     assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
 }
+
+/// #281: en derivert i en rad uten navn holder seg innenfor den også, gjennom `$n`, et nytt navn og
+/// en omskriving. Raden viser det samme som før.
+#[test]
+fn an_unnamed_derivative_keeps_the_domain() {
+    let row = "Deriver(x^2 - 8ln(x))";
+    let none = "{}";
+    check(&[
+        (&[row], "(2*x^2 - 8)/x"),
+        (&[row, "Løs($1 = 0)"], "x = 2"),
+        (&[row, "Løs($1 > 0)"], "x > 2"),
+        (&[row, "NLøs($1 = 0)"], "x = 2"),
+        (&[row, "Nullpunkt($1)"], "x = 2"),
+        (&[row, "Bytt($1; x = -2)"], UNDEFINED),
+        (&[row, "Bytt($1; x = 2)"], "0"),
+        (&[row, "$1/2", "Løs($2 = 0)"], "x = 2"),
+        (&[row, "Forenkle($1)", "Løs($2 = 0)"], "x = 2"),
+        (&[row, "Faktoriser($1)", "Løs($2 = 0)"], "x = 2"),
+        (&[row, "Utvid($1)", "Løs($2 = 0)"], "x = 2"),
+        (&[row, "h(x) := $1", "h(-2)"], UNDEFINED),
+        (&[row, "h(x) := $1", "h(4)"], "6"),
+        (&["g(x) := Forenkle(Deriver(ln(x)))", "g(-1)"], UNDEFINED),
+        (&["Forenkle(Deriver(ln(x)))", "Løs($1 = -1)"], none),
+        (&["Deriver(ln(x)) = -1", "Løs($1)"], none),
+        (&["u := ln(x)", "Deriver(u)", "Løs($2 = -1)"], none),
+        (&["Deriver(log(x))", "Løs($1 = -1)"], none),
+        (&["Deriver(ln(x^2 - 1))", "Løs($1 = 0)"], none),
+        (&["Deriver(sqrt(x)^2)", "Bytt($1; x = -1)"], UNDEFINED),
+        // Uten et tapt krav er svaret det samme som før.
+        (&["Deriver(x^3 - 3x)", "Løs($1 = 0)"], "x = -1 ∨ x = 1"),
+        (&["Deriver(ln(abs(x)))", "Løs($1 = -1)"], "x = -1"),
+        (&["Deriver(x^2)", "Løs($1 = 0)"], "x = 0"),
+        (&["Deriver(5)", "$1 + 1"], "1"),
+    ]);
+}
+
+/// #281: et integral og en grense er bare definert der uttrykket i dem er det.
+#[test]
+fn an_integral_and_a_limit_keep_the_domain() {
+    let integral = "Integral(sqrt(x)^2)";
+    let limit = "Grense((ln(x + h) - ln(x))/h; h, 0)";
+    let none = "{}";
+    check(&[
+        (&[integral], "x^2/2"),
+        (&["Løs(Integral(sqrt(x)^2) = 1/2)"], "x = 1"),
+        (&[integral, "Løs($1 = 1/2)"], "x = 1"),
+        (&["F(x) := Integral(sqrt(x)^2)", "F(-1)"], UNDEFINED),
+        (&["F(x) := Integral(sqrt(x)^2)", "F(0)"], "0"),
+        (&["F(x) := Integral(sqrt(x)^2)", "Løs(F(x) = 1/2)"], "x = 1"),
+        (&["Integral(sqrt(x)^2; x, 0, a)", "Løs($1 = 2)"], "a = 2"),
+        (&["Integral(x*sqrt(a)^2; x, 0, 2)", "Løs($1 = -2)"], none),
+        (&[limit], "1/x"),
+        (&[limit, "Løs($1 = -1)"], none),
+        (&[limit, "Løs($1 = 2)"], "x = 1/2"),
+        (&["Løs(Grense((ln(x + h) - ln(x))/h; h, 0) = -1)"], none),
+        (&["g(a) := Grense(sqrt(a)^2*x; x, 1)", "g(-1)"], UNDEFINED),
+        // Randen og en pol gir ikke et krav som integralet ikke har.
+        (&["Løs(Integral(1/sqrt(x)) = 0)"], "x = 0"),
+        (&["Løs(Integral(ln(x); x, 1, a) = 1)"], "a = 0 ∨ a = e"),
+        (&["Integral(1/x)", "Løs($1 = 0)"], "x = -1 ∨ x = 1"),
+        (&["Integral(x; x, 0, a)", "Løs($1 = 2)"], "a = -2 ∨ a = 2"),
+        // Uttrykket er ikke definert i grensepunktet, men grensen er det.
+        (&["Grense((x^2 - a^2)/(x - a); x, a)", "Løs($1 = 0)"], "a = 0"),
+    ]);
+}
+
+#[test]
+fn rows_under_an_unnamed_derivative_follow_when_it_is_edited_or_deleted() {
+    let mut s = ten_digits();
+    put(&mut s, "Deriver(ln(x))");
+    put(&mut s, "Løs($1 = -1)");
+    put(&mut s, "Bytt($1; x = -1)");
+    let second = |s: &Session| answer(&s.cas_rows()[1]);
+    assert_eq!(second(&s), "{}");
+    for (row, solved) in
+        [("Deriver(x^2)", "x = -1/2"), ("Integral(sqrt(x)^2)", "{}"), ("Deriver(0)", "{}")]
+    {
+        put_at(&mut s, 1, row);
+        assert_eq!(second(&s), solved, "{row}");
+    }
+    put_at(&mut s, 1, "Deriver(ln(x))");
+    assert_eq!(code(&s.cas_rows()[2]), Some("cas.undefinedAt"));
+    s.cas_delete(1);
+    assert!(s.cas_rows().iter().all(|row| row.error.is_some()));
+}

@@ -255,17 +255,20 @@ pub(crate) fn divided(definition: &Expr, definitions: &Definitions) -> Option<Ve
 
 /// Mister en derivert i definisjonen `written` av `params` et krav funksjonen den er derivert av,
 /// stiller? `computed` er de utregnede bitene, med definisjonsmengden de har fått. Uten parametere
-/// (`g := Deriver(f)`) er variabelen den som står i svaret.
+/// (`g := Deriver(f)`) er variabelen den som står i svaret, eller i definisjonen når svaret er et tall.
 pub(crate) fn derivative_loses_domain(
     params: Option<&[String]>,
     written: &[Piece],
     computed: &[Piece],
     definitions: &Definitions,
 ) -> bool {
-    let params = match (params, computed) {
-        (Some(params), _) => params.to_vec(),
-        (None, [only]) => {
-            let free = only.value.free_symbols();
+    let params = match (params, written, computed) {
+        (Some(params), ..) => params.to_vec(),
+        (None, [from], [only]) => {
+            let mut free = only.value.free_symbols();
+            if free.is_empty() {
+                free = from.value.free_symbols();
+            }
             match setika_cas::default_variable(&free) {
                 Ok(var) if free.contains(&var) => vec![var],
                 _ => return false,

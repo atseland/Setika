@@ -15,6 +15,7 @@ Uten grenser gir Integral én antiderivert, uten konstant, for eksempel $x^3$ fo
 - Funksjoner gitt ved navn integreres i samme variabel, også når de er definert med ulike bokstaver: med `f(x) := x` og `g(t) := t` gir `Integral(f - g; 0, 1)` $0$.
 - Uten grenser og uten antiderivert gir Integral en feilmelding.
 - Grensene står etter semikolon: `Integral(x^2; 0, 3)` eller `Integral(x^2; x, 0, 3)`.
+- Utregninger med integralet holder seg der funksjonen er definert. `Integral(sqrt(x)^2)` gir $\frac{x^2}{2}$, men `Løs(Integral(sqrt(x)^2) = 1/2)` gir bare $x = 1$.
 
 ## Se også
 

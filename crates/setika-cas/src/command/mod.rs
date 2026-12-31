@@ -732,8 +732,29 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
     };
     match (command(op), args.first()) {
         (Command::Derivative, Some(function)) => crate::constraint::derivative_scope(function, run),
+        (command @ (Command::Integral | Command::Limit), Some(first)) => {
+            let inherited = conditions_of(command, first, &args[1..]);
+            crate::constraint::inherited_scope(inherited.as_ref(), run)
+        }
         _ => crate::constraint::computed_scope(run),
     }
+}
+
+/// Betingelsene svaret på `Integral(…)` eller `Grense(…)` arver ([`crate::constraint::inherited`]).
+fn conditions_of(command: Command, first: &Expr, rest: &[Expr]) -> Option<Expr> {
+    let (f, hint) = function(first).ok()?;
+    let limit = matches!(command, Command::Limit);
+    let rest = match rest {
+        [rest @ .., Expr::Text(_)] => rest,
+        rest => rest,
+    };
+    let (var, bounds) = match (rest, limit) {
+        ([v, bounds @ ..], true) if !bounds.is_empty() => (symbol(v)?.to_owned(), bounds),
+        ([v], false) => (symbol(v)?.to_owned(), &[][..]),
+        ([v, bounds @ ..], false) if bounds.len() == 2 => (symbol(v)?.to_owned(), bounds),
+        _ => (variable_of(&f, hint).ok()?, rest),
+    };
+    crate::constraint::inherited(&f, &var, bounds, !limit)
 }
 
 /// Hvor `eval_graph` leter: hele tallinja, et valgt intervall, eller et utsnitt (der funksjonen

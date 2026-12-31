@@ -486,8 +486,9 @@ impl<'a> WrittenForm<'a> {
             Some(own) => with_pieces(passed, |pieces| with_own(pieces, own.iter().cloned())),
             None => passed,
         };
+        let plain = each_piece(&self.written, &unrewritten);
         let (Expr::Assign { pieces: written, .. }, Expr::Assign { params, pieces, .. }) =
-            (&self.written, &passed)
+            (&plain, &passed)
         else {
             return passed;
         };
@@ -499,7 +500,7 @@ impl<'a> WrittenForm<'a> {
             engine::derivative_loses_domain(params.as_deref(), written, pieces, definitions);
         // Den deriverte står i definisjonen, så kravet følger med; ellers er den regnet ut.
         let own = match derived {
-            true => Some(each_piece(&self.written, &unrewritten)),
+            true => Some(plain),
             false => self.demanding.clone(),
         };
         match own {
@@ -516,7 +517,17 @@ impl<'a> WrittenForm<'a> {
     pub(super) fn fetched(&self, answer: &Expr) -> Option<Expr> {
         let unnamed =
             ![&self.written, answer].into_iter().any(|e| matches!(e, Expr::Assign { .. }));
-        self.demanding.clone().filter(|_| unnamed && answer.coordinates().is_none())
+        if !unnamed || answer.coordinates().is_some() {
+            return None;
+        }
+        // Den deriverte står i raden, så kravet følger med, som i [`Self::passed`] (#281).
+        let written = unrewritten(&self.written);
+        let pieces = [&written, answer].map(|e| [Piece::plain(e.clone())]);
+        let definitions = self.question.definitions;
+        match engine::derivative_loses_domain(None, &pieces[0], &pieces[1], definitions) {
+            true => Some(written),
+            false => self.demanding.clone(),
+        }
     }
 
     fn as_written(&self, written: &[Piece], computed: &[Piece]) -> Vec<Piece> {
