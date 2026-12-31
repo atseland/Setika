@@ -76,7 +76,7 @@ mod storage;
 pub use csv::{CsvOptions, csv_numbers_as_text};
 pub use edit::Clip;
 pub use error::{CellError, SheetError};
-pub use excel_read::formula_from_excel;
+pub use excel_read::formulas_from_excel;
 pub use format::{Align, CellFormat};
 pub use functions::function_names;
 pub use number::{WrittenNumber, numbers_as_text, parse_number, parse_percent, pasted};

@@ -5,7 +5,7 @@ use calamine::{Data, DataRef, Reader, SheetType, SheetVisible, Xlsx};
 use rust_xlsxwriter::*;
 use setika_expr::{Message, msg};
 use setika_geo::Construction;
-use setika_geo::spreadsheet::formula_from_excel;
+use setika_geo::spreadsheet::formulas_from_excel;
 use std::{
     collections::BTreeMap,
     io::{Cursor, Read},
@@ -83,6 +83,8 @@ pub(super) fn import(
     });
     let mut data = BTreeMap::new();
     let mut saved = BTreeMap::new();
+    let mut texts = BTreeMap::new();
+    let mut formulas = BTreeMap::new();
     let mut warned = false;
     let origin = super::parse_range(at)?.start();
     let address = |(r, c): (u32, u32)| CellRef::new(c.try_into().ok()?, r.try_into().ok()?);
@@ -105,6 +107,7 @@ pub(super) fn import(
             }
         };
         let at = address(cell.get_position()).ok_or_else(too_large)?;
+        texts.insert(at, text.strip_prefix('\'').map(str::to_owned));
         data.insert(at, text);
         saved.insert(at, Data::from(value));
         if data.len() > MAX_BLOCK {
@@ -118,42 +121,36 @@ pub(super) fn import(
         if f.is_empty() {
             continue;
         }
-        let text = match formula_from_excel(f) {
-            Some(v) => format!("={v}"),
-            None => {
-                warned = true;
-                format!("'={f}")
-            }
-        };
         let at = address(cell.get_position()).ok_or_else(too_large)?;
-        data.insert(at, text);
-        if data.len() > MAX_BLOCK {
+        formulas.insert(at, f.to_owned());
+        if formulas.len() > MAX_BLOCK {
             return Err(too_large());
         }
     }
+    for (at, read) in formulas_from_excel(&formulas, &texts) {
+        warned |= read.is_none();
+        data.insert(at, read.map_or_else(|| format!("'={}", formulas[&at]), |f| format!("={f}")));
+    }
+    if data.len() > MAX_BLOCK {
+        return Err(too_large());
+    }
     let mut temp = Sheet::new();
     temp.set_many(data, &setika_expr::EmptyEnv);
-    // Et annet svar enn Excels skal aldri stå uten at eleven får vite det.
-    let mut different: Vec<CellRef> = temp
-        .cells()
-        .filter(|&c| {
-            temp.input(c).starts_with('=') && !matches!(temp.value(c), CellValue::Error(_))
-        })
-        .filter(|c| saved.get(c).is_some_and(|v| agrees(v, temp.value(*c)) == Some(false)))
-        .filter_map(|c| c.offset(origin.col().into(), origin.row().into()))
-        .collect();
-    let more_different = different.len() > MAX_NAMED;
-    different.truncate(MAX_NAMED);
     // Flytt hele arket med referansene, også de låste. Kopiering ville beholdt
     // den opprinnelige adressen for hver del med $.
     temp.insert_cols(0, origin.col(), &setika_expr::EmptyEnv).map_err(|_| bad())?;
     temp.insert_rows(0, origin.row(), &setika_expr::EmptyEnv).map_err(|_| bad())?;
     let mut writes = Vec::new();
+    let mut calculated = Vec::new();
     for cell in temp.cells() {
         let mut text = temp.input(cell).to_owned();
-        if text.starts_with('=') && matches!(temp.value(cell), CellValue::Error(_)) {
-            warned = true;
-            text.insert(0, '\'');
+        if text.starts_with('=') {
+            if matches!(temp.value(cell), CellValue::Error(_)) {
+                warned = true;
+                text.insert(0, '\'');
+            } else {
+                calculated.push(cell);
+            }
         }
         writes.push((cell, text));
     }
@@ -161,6 +158,19 @@ pub(super) fn import(
         sheet.set_many(writes, env);
         Ok(())
     })?;
+    // Et annet svar enn Excels skal aldri stå uten at eleven får vite det. Cellene som alt sto i
+    // arket, kan være med i formlene, så svarene leses der de havnet.
+    let sheet = session.construction().sheet();
+    let back = |c: CellRef| c.offset(-i32::from(origin.col()), -i32::from(origin.row()));
+    let mut different = calculated.into_iter().filter(|c| {
+        let saved = back(*c).and_then(|from| saved.get(&from));
+        saved.is_some_and(|v| agrees(v, sheet.value(*c)) == Some(false))
+    });
+    let mut cells: Vec<String> =
+        different.by_ref().take(MAX_NAMED).map(|c| c.to_string()).collect();
+    if different.next().is_some() {
+        cells.push("…".to_owned());
+    }
     let mut notices = Vec::new();
     if more_sheets {
         notices.push(msg!("sheet.xlsxSheets", sheet = name));
@@ -168,11 +178,7 @@ pub(super) fn import(
     if warned {
         notices.push(msg!("sheet.xlsxFormula"));
     }
-    if !different.is_empty() {
-        let mut cells: Vec<String> = different.iter().map(CellRef::to_string).collect();
-        if more_different {
-            cells.push("…".to_owned());
-        }
+    if !cells.is_empty() {
         notices.push(msg!("sheet.xlsxDifferent", cells = cells.join(", ")));
     }
     let notice = notices
@@ -577,6 +583,46 @@ mod tests {
         let sum = r#"<c r="B1"><f>VLOOKUP(1,A1:A2,1)</f><v>5</v></c>
             <c r="C1"><f>SUM(A1:B1)</f><v>8</v></c>"#;
         assert_eq!(notice(sum, "A1").unwrap().0, "sheet.xlsxNotices");
+    }
+
+    /// Cellene som alt sto i arket, kan være med i formlene. Svarene sammenliknes derfor etter at de er
+    /// satt inn, også når formlene er flyttet.
+    #[test]
+    fn the_answers_are_compared_in_the_sheet_they_end_up_in() {
+        let sum = r#"<row r="1"><c r="B1"><f>SUM(A1:A2)</f><v>0</v></c></row>"#;
+        let filled =
+            r#"<row r="1"><c r="A1"><v>7</v></c><c r="B1"><f>SUM(A1:A2)</f><v>7</v></c></row>"#;
+        let column =
+            r#"<row r="1"><c r="A1"><v>7</v></c><c r="B1"><f>SUM(A:A)</f><v>7</v></c></row>"#;
+        for (there, rows, at, told) in [
+            ("A1", sum, "A1", Some("B1")),
+            ("C5", sum, "C4", Some("D4")),
+            ("A1", sum, "C4", None),
+            // Cellen i fila skriver over den som sto der.
+            ("A1", filled, "A1", None),
+            ("C5", filled, "C4", Some("D4")),
+            ("C9", column, "C4", Some("D4")),
+            ("E1", column, "A1", None),
+        ] {
+            let mut s = Session::new();
+            s.sheet_set(there, "4").unwrap();
+            let notice = import(&mut s, workbook(rows), at).unwrap();
+            let cells =
+                notice.as_ref().and_then(|n| n.params.get("cells").map(ToString::to_string));
+            assert_eq!(cells.as_deref(), told, "{there} {at}: {notice:?}");
+        }
+    }
+
+    /// En sannhetsverdi i en annen celle: `COUNT` hopper over den i Excel, men ikke i arket.
+    #[test]
+    fn a_formula_that_reads_a_truth_value_in_another_cell_is_not_read() {
+        let rows = r#"<row r="1"><c r="A1"><v>3</v></c><c r="B1" t="b"><f>A1&gt;2</f><v>1</v></c>
+            <c r="C1"><f>COUNT(A1:B1)</f><v>1</v></c><c r="D1"><f>IF(B1,5,6)</f><v>5</v></c></row>"#;
+        let mut s = Session::new();
+        let notice = import(&mut s, workbook(rows), "A1").unwrap();
+        assert_eq!(notice.unwrap().code, "sheet.xlsxFormula");
+        assert_eq!(s.sheet_cell("C1").unwrap().text, "=COUNT(A1:B1)");
+        assert_eq!(s.sheet_cell("D1").unwrap().text, "5");
     }
 
     #[test]

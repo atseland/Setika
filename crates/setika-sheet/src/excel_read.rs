@@ -4,23 +4,127 @@
 //! (`-A1^2` er `(-A1)^2`), og `2^3^2` regnes fra venstre. Formelen leses derfor som Excel gjør det,
 //! og skrives med parenteser der arket ellers ville lest den annerledes. Det arket ikke har, gir
 //! `None`.
+//!
+//! Arket har heller ikke Excels SANN og USANN: der er de tallene 1 og 0. Oversettelsen holder derfor
+//! rede på hva en del kan være ([`Content`]), og en formel som ville merket forskjellen, leses ikke.
+
+use std::collections::{BTreeMap, HashMap};
 
 use setika_expr::commands::{Op, Owner, SheetOp, find_any_case};
 
 use crate::functions::split_criterion;
 use crate::number::{parse_number, parse_percent};
-use crate::refs::{RefSpec, column_index};
+use crate::refs::{CellRange, CellRef, MAX_ROWS, RefSpec, column_index};
 use crate::statistics::Comparison;
 
 /// Dypeste nesting av parenteser, kall og fortegn. Excel selv stopper på 64 kall.
 const MAX_DEPTH: usize = 200;
 
-/// Formelen `source` (uten `=`), som den står i en Excel-fil, i arkets skrivemåte. `None` når arket
-/// ikke har det som står der, eller ville regnet noe annet.
-pub fn formula_from_excel(source: &str) -> Option<String> {
-    let mut reader = Reader { tokens: tokens(source)?, at: 0, depth: 0 };
-    let read = reader.comparison()?;
-    (reader.at == reader.tokens.len()).then_some(read.text)
+/// Det en del av en formel, eller en celle i fila, kan være i Excel. Bitene legges sammen.
+type Content = u16;
+/// Et tall, eller det som står i en celle.
+const PLAIN: Content = 1;
+const TRUE: Content = 1 << 1;
+const FALSE: Content = 1 << 2;
+const TRUTH: Content = TRUE | FALSE;
+/// Cellen er tom.
+const BLANK: Content = 1 << 3;
+const TEXT: Content = 1 << 4;
+/// Et tall skrevet som tekst: `COUNTIF` regner det som tallet.
+const DIGITS: Content = 1 << 5;
+/// En tekst som er noe mer enn teksten når den er vilkåret i `COUNTIF`: med jokertegn, en dato eller
+/// en sannhetsverdi.
+const PATTERN: Content = 1 << 6;
+/// En tekst som kan telle tomme celler når den er vilkåret: tom, eller med `=` eller `<>` foran.
+const OPERATOR: Content = 1 << 7;
+
+fn text_content(text: &str) -> Content {
+    let mut content = TEXT;
+    let (_, wanted) = split_criterion(text);
+    if parse_percent(text).is_some() {
+        content |= DIGITS;
+    }
+    if text.contains(['*', '?', '~']) || text.trim() != text || read_as_value(wanted) {
+        content |= PATTERN;
+    }
+    if text.is_empty() || text.starts_with(['=', '<']) {
+        content |= OPERATOR;
+    }
+    content
+}
+
+/// Leser Excel vilkåret `text` som en dato, et klokkeslett, en sannhetsverdi eller en feilverdi? Da
+/// er det ikke teksten som telles.
+fn read_as_value(text: &str) -> bool {
+    let text = text.trim();
+    let written = |c: char| c.is_ascii_digit() || " .,:/-".contains(c);
+    text.starts_with('#')
+        || ["TRUE", "FALSE"].iter().any(|v| text.eq_ignore_ascii_case(v))
+        || (parse_percent(text).is_none()
+            && text.contains(|c: char| c.is_ascii_digit())
+            && text.chars().all(written))
+}
+
+/// En formel i arkets skrivemåte.
+struct Read {
+    text: String,
+    content: Content,
+    /// Cellene der innholdet kan være hele svaret (`=B1`, `=IF(A1>2,B1,0)`).
+    echoes: Vec<CellRange>,
+    /// Cellene formelen leser, med det arket ville regnet annerledes enn Excel.
+    refuses: Vec<(CellRange, Content)>,
+}
+
+fn read(source: &str) -> Option<Read> {
+    let mut reader = Reader { tokens: tokens(source)?, at: 0, depth: 0, refuses: Vec::new() };
+    let Part { text, content, echoes, .. } = reader.comparison()?;
+    let refuses = reader.refuses;
+    (reader.at == reader.tokens.len()).then_some(Read { text, content, echoes, refuses })
+}
+
+/// Formlene i en Excel-fil (uten `=`), i arkets skrivemåte. `None` for en formel arket ikke har, eller
+/// ville regnet annerledes. `texts` er tekstene i de andre cellene, `None` for et tall. Formlene må
+/// leses samlet: `=B1=1` er noe annet i arket bare når B1 er SANN eller USANN.
+pub fn formulas_from_excel(
+    formulas: &BTreeMap<CellRef, String>,
+    texts: &BTreeMap<CellRef, Option<String>>,
+) -> BTreeMap<CellRef, Option<String>> {
+    let read: BTreeMap<CellRef, Option<Read>> =
+        formulas.iter().map(|(cell, source)| (*cell, read(source))).collect();
+    let single = |r: &CellRange| (r.start() == r.end()).then(|| r.start());
+    // Bare det som er noe annet enn et tall.
+    let mut contents: BTreeMap<CellRef, Content> = texts
+        .iter()
+        .filter_map(|(cell, text)| Some((*cell, text_content(text.as_ref()?))))
+        .filter(|(cell, _)| !formulas.contains_key(cell))
+        .collect();
+    let mut echoed: HashMap<CellRef, Vec<CellRef>> = HashMap::new();
+    for (cell, formula) in read.iter().filter_map(|(cell, r)| Some((*cell, r.as_ref()?))) {
+        contents.insert(cell, formula.content & !PLAIN);
+        for from in formula.echoes.iter().filter_map(single) {
+            echoed.entry(from).or_default().push(cell);
+        }
+    }
+    let mut waiting: Vec<CellRef> = contents.keys().copied().collect();
+    while let Some(from) = waiting.pop() {
+        let content = contents[&from];
+        for to in echoed.get(&from).into_iter().flatten() {
+            let known = contents.entry(*to).or_default();
+            if *known | content != *known {
+                *known |= content;
+                waiting.push(*to);
+            }
+        }
+    }
+    contents.retain(|_, content| *content != 0);
+    let differs = |(range, refused): &(CellRange, Content)| {
+        let blank = |cell| !formulas.contains_key(&cell) && !texts.contains_key(&cell);
+        (refused & BLANK != 0 && single(range).is_some_and(blank))
+            || contents.iter().any(|(cell, c)| c & refused != 0 && range.contains(*cell))
+    };
+    read.into_iter()
+        .map(|(cell, r)| (cell, r.filter(|r| !r.refuses.iter().any(differs)).map(|r| r.text)))
+        .collect()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,13 +207,20 @@ enum Shape {
 struct Part {
     text: String,
     shape: Shape,
-    /// SANN eller USANN i Excel. I en sammenlikning med et tall er det noe annet enn 1 og 0.
-    truth: bool,
+    content: Content,
+    /// Cellene og områdene delen kan være selve innholdet i.
+    echoes: Vec<CellRange>,
+    /// Delen er en celle eller et område og ikke noe mer.
+    reference: bool,
 }
 
 impl Part {
     fn plain(text: String) -> Self {
-        Part { text, shape: Shape::Plain, truth: false }
+        Self::new(text, Shape::Plain, PLAIN)
+    }
+
+    fn new(text: String, shape: Shape, content: Content) -> Self {
+        Part { text, shape, content, echoes: Vec::new(), reference: false }
     }
 
     /// Delen i en parentes når den har formen `shape`. Mellomrommet foran blir stående foran.
@@ -141,14 +252,15 @@ enum Wanted {
         rest: String,
     },
     /// `">"&A2`.
-    Joined(String),
-    Value(String),
+    Joined(Part),
+    Value(Part),
 }
 
 struct Reader<'a> {
     tokens: Vec<Token<'a>>,
     at: usize,
     depth: usize,
+    refuses: Vec<(CellRange, Content)>,
 }
 
 impl Reader<'_> {
@@ -164,6 +276,11 @@ impl Reader<'_> {
             self.at += 1;
             format!("{}{}", token.space, token.text)
         })
+    }
+
+    /// Formelen er en annen i arket når en av cellene `part` viser til, er noe i `content`.
+    fn refuse(&mut self, part: &Part, content: Content) {
+        self.refuses.extend(part.echoes.iter().map(|range| (*range, content)));
     }
 
     /// Leddene med `symbols` mellom, lest fra venstre.
@@ -185,13 +302,20 @@ impl Reader<'_> {
         let mut chained = false;
         while let Some(op) = self.eat(&["=", "<>", "<", ">", "<=", ">="]) {
             let rhs = self.sum()?;
-            // `1<A1<4` er i Excel SANN eller USANN sammenliknet med 4, aldri en dobbel ulikhet.
-            if read.truth != rhs.truth {
-                return None;
+            // I Excel er en sannhetsverdi aldri lik et tall, og større enn alle. `1<A1<4` er
+            // SANN eller USANN sammenliknet med 4, aldri en dobbel ulikhet.
+            let kind = |part: &Part| (part.content & TRUTH != 0, part.content & !TRUTH != 0);
+            match (kind(&read), kind(&rhs)) {
+                ((true, false), (true, false)) => {}
+                ((false, _), (false, _)) => {
+                    self.refuse(&read, TRUTH);
+                    self.refuse(&rhs, TRUTH);
+                }
+                _ => return None,
             }
             let lhs = read.enclosed(chained).operand();
             let text = format!("{}{op}{}", lhs.text, rhs.operand().text);
-            read = Part { text, shape: Shape::Plain, truth: true };
+            read = Part::new(text, Shape::Plain, TRUTH);
             chained = true;
         }
         self.depth -= 1;
@@ -213,7 +337,7 @@ impl Reader<'_> {
             let base = read.shape;
             let base = read.enclosed(matches!(base, Shape::Signed | Shape::Power)).operand();
             let text = format!("{}{op}{}", base.text, exponent.text);
-            read = Part { text, shape: Shape::Power, truth: false };
+            read = Part::new(text, Shape::Power, PLAIN);
         }
         Some(read)
     }
@@ -226,12 +350,16 @@ impl Reader<'_> {
         }
         let mut read = self.atom()?;
         if !signs.is_empty() {
+            // `+A1` er det som står i A1, også når det ikke er et tall.
+            let kept = !signs.contains('-');
+            let content = if kept { read.content } else { PLAIN };
+            let echoes = if kept { std::mem::take(&mut read.echoes) } else { Vec::new() };
             let text = format!("{signs}{}", read.operand().text);
-            read = Part { text, shape: Shape::Signed, truth: false };
+            read = Part { echoes, ..Part::new(text, Shape::Signed, content) };
         }
         while let Some(percent) = self.eat(&["%"]) {
             let shape = if read.shape == Shape::Signed { Shape::Signed } else { Shape::Plain };
-            read = Part { text: read.operand().text + &percent, shape, truth: false };
+            read = Part::new(read.operand().text + &percent, shape, PLAIN);
         }
         Some(read)
     }
@@ -247,17 +375,25 @@ impl Reader<'_> {
             }
             Kind::Number => Part::plain(format!("{space}{text}")),
             // En skråstrek er et unntakstegn i arket.
-            Kind::Text => Part::plain(format!("{space}{}", text.replace('\\', "\\\\"))),
+            Kind::Text => {
+                let content = text_content(&text_inside(text));
+                let text = format!("{space}{}", text.replace('\\', "\\\\"));
+                Part::new(text, Shape::Plain, content)
+            }
             Kind::Word if self.peek() == Some("(") => {
                 let read = self.call(text)?;
                 Part { text: format!("{space}{}", read.text), ..read }
             }
-            Kind::Word => Part::plain(format!("{space}{}", self.reference(text)?)),
+            Kind::Word => {
+                let (written, range) = self.reference(text)?;
+                let text = format!("{space}{written}");
+                Part { echoes: vec![range], reference: true, ..Part::plain(text) }
+            }
             Kind::Symbol if text == "(" => {
                 let inner = self.comparison()?;
                 let close = self.eat(&[")"])?;
                 let text = format!("{space}({}{close}", inner.text);
-                Part { text, shape: Shape::Plain, truth: inner.truth }
+                Part { text, shape: Shape::Plain, ..inner }
             }
             Kind::Symbol if text == "{" => {
                 let mut list = format!("{space}{{{}", self.signed()?.text);
@@ -272,16 +408,21 @@ impl Reader<'_> {
     }
 
     /// En celle, et område eller hele kolonner. Et annet navn er et navn i Excel-filen.
-    fn reference(&mut self, first: &str) -> Option<String> {
-        let cell = |s: &str| RefSpec::prefix(s).is_some_and(|(_, n)| n == s.len());
-        let column = |s: &str| column_index(s.strip_prefix('$').unwrap_or(s)).is_some();
+    fn reference(&mut self, first: &str) -> Option<(String, CellRange)> {
+        let cell = |s: &str| {
+            RefSpec::prefix(s).filter(|(_, n)| *n == s.len()).map(|(written, _)| written.cell)
+        };
+        let column = |s: &str| column_index(s.strip_prefix('$').unwrap_or(s));
         if self.eat(&[":"]).is_none() {
-            return cell(first).then(|| first.to_owned());
+            return Some((first.to_owned(), CellRange::single(cell(first)?)));
         }
         let last = self.tokens.get(self.at).filter(|t| t.kind == Kind::Word)?.text;
         self.at += 1;
-        (cell(first) && cell(last) || column(first) && column(last))
-            .then(|| format!("{first}:{last}"))
+        let (start, end) = match (cell(first), cell(last)) {
+            (Some(a), Some(b)) => (a, b),
+            _ => (CellRef::new(column(first)?, 0)?, CellRef::new(column(last)?, MAX_ROWS - 1)?),
+        };
+        Some((format!("{first}:{last}"), CellRange::new(start, end)))
     }
 
     /// Argumentene i et kall, med parentesene rundt.
@@ -305,7 +446,6 @@ impl Reader<'_> {
             "VARP" => "VAR.P",
             _ => name,
         };
-        let truth = |text: String, shape| Part { text, shape, truth: true };
         match name {
             // Arket har π som en konstant, ikke en funksjon uten argumenter.
             "PI" => {
@@ -315,7 +455,8 @@ impl Reader<'_> {
             }
             "NOT" => {
                 let [condition] = <[Part; 1]>::try_from(self.arguments()?).ok()?;
-                return Some(truth(format!("ikke ({})", condition.text), Shape::Not));
+                let text = format!("ikke ({})", condition.text);
+                return Some(Part::new(text, Shape::Not, TRUTH));
             }
             "LOG" => {
                 let args = self.arguments()?;
@@ -331,6 +472,9 @@ impl Reader<'_> {
             "COUNTIF" | "COUNTIFS" => return Some(Part::plain(self.count_if(name)?)),
             "COUNTBLANK" => {
                 let [range] = <[Part; 1]>::try_from(self.arguments()?).ok()?;
+                if !range.reference || range.echoes.iter().any(open) {
+                    return None;
+                }
                 return Some(Part::plain(format!("COUNTIF({},\"\")", range.text)));
             }
             _ => {}
@@ -363,25 +507,82 @@ impl Reader<'_> {
                 _ => return None,
             },
         };
-        let args: Vec<String> = self.arguments()?.into_iter().map(|arg| arg.text).collect();
-        let read = Part::plain(format!("{known}({})", args.join(",")));
-        Some(Part { truth: matches!(known, "AND" | "OR"), ..read })
+        let mut args = self.arguments()?;
+        let mut read = Part::plain(String::new());
+        match known {
+            "IF" => {
+                if !(2..=3).contains(&args.len()) {
+                    return None;
+                }
+                // Uten verdi for usann er svaret USANN.
+                read.content = if args.len() == 2 { FALSE } else { 0 };
+                for branch in &mut args[1..] {
+                    read.content |= branch.content;
+                    read.echoes.append(&mut branch.echoes);
+                }
+            }
+            // Excel hopper over en tom celle. Er den usann, som i arket, blir svaret et annet.
+            "AND" | "OR" => {
+                read.content = TRUTH;
+                args.iter().for_each(|arg| self.refuse(arg, BLANK));
+            }
+            "ABS" | "SQRT" | "ROUND" | "exp" | "ln" | "lg" => {}
+            // Funksjonene som leser områder: SANN og USANN telles når de står i kallet, men ikke når
+            // de står i en celle. En tekst i kallet leser Excel som et tall.
+            _ => {
+                for arg in &args {
+                    if arg.content & TEXT != 0 {
+                        return None;
+                    }
+                    self.refuse(
+                        arg,
+                        match known {
+                            _ if !arg.reference => TRUTH | BLANK,
+                            // USANN er 0, og endrer ikke en sum.
+                            "SUM" | "SUMPRODUCT" => TRUE,
+                            _ => TRUTH,
+                        },
+                    );
+                }
+            }
+        }
+        let args: Vec<String> = args.into_iter().map(|arg| arg.text).collect();
+        read.text = format!("{known}({})", args.join(","));
+        Some(read)
     }
 
-    /// `COUNTIF` og `COUNTIFS`. Flere vilkår blir ett vilkår i `x` når de gjelder samme område.
+    /// `COUNTIF` og `COUNTIFS`. Flere vilkår blir ett vilkår i `x` når de gjelder samme område, med
+    /// de samme låsene: ellers viser de til ulike områder når formelen kopieres.
     fn count_if(&mut self, name: &str) -> Option<String> {
         self.eat(&["("])?;
-        let mut range: Option<String> = None;
+        let mut range: Option<Part> = None;
         let mut criteria = Vec::new();
         loop {
-            let read = self.atom()?.text;
-            let same = |r: &String| r.trim().replace('$', "") == read.trim().replace('$', "");
-            if !range.as_ref().is_none_or(same) {
+            let read = self.atom()?;
+            let same = |r: &Part| r.text.trim() == read.text.trim();
+            if !read.reference || !range.as_ref().is_none_or(same) {
                 return None;
             }
-            range.get_or_insert(read);
+            let range = range.get_or_insert(read);
             self.eat(&[",", ";"])?;
-            criteria.push(self.criterion()?);
+            let criterion = self.criterion()?;
+            let open = range.echoes.iter().any(open);
+            if open && criterion.counts_blanks() {
+                return None;
+            }
+            let equality = matches!(criterion.comparison, Comparison::Equal | Comparison::Unequal);
+            self.refuse(range, if equality { TRUTH | DIGITS } else { TRUTH });
+            match &criterion.wanted {
+                Wanted::Literal { .. } => {}
+                Wanted::Value(value) => {
+                    self.refuse(value, TRUTH | PATTERN | if open { OPERATOR } else { 0 });
+                }
+                Wanted::Joined(value) => {
+                    let text = if criterion.comparison == Comparison::Equal { 0 } else { TEXT };
+                    self.refuse(value, TRUTH | BLANK | PATTERN | OPERATOR | text);
+                }
+            }
+            criteria.push(criterion);
             if name == "COUNTIF" || self.eat(&[",", ";"]).is_none() {
                 break;
             }
@@ -393,27 +594,39 @@ impl Reader<'_> {
             // krever et tall.
             several if several.iter().all(|c| c.comparison == Comparison::Unequal) => return None,
             several => {
+                // Vilkårene i `x` gjelder tall, og cellen kan ha en tekst.
+                for criterion in several {
+                    if let Wanted::Value(value) | Wanted::Joined(value) = &criterion.wanted {
+                        self.refuse(value, TEXT);
+                    }
+                }
                 several.iter().map(Criterion::on_x).collect::<Option<Vec<_>>>()?.join(" og ")
             }
         };
-        Some(format!("COUNTIF({},{criterion})", range?))
+        Some(format!("COUNTIF({},{criterion})", range?.text))
     }
 
     fn criterion(&mut self) -> Option<Criterion> {
         let token = self.tokens.get(self.at)?;
         if token.kind != Kind::Text {
-            let wanted = Wanted::Value(self.comparison()?.text);
+            let value = self.comparison()?;
+            // En sannhetsverdi teller SANN og USANN, og en tekst fra et `IF` er et vilkår.
+            let wanted = (value.content == PLAIN).then_some(Wanted::Value(value))?;
             return Some(Criterion { comparison: Comparison::Equal, wanted });
         }
-        let content = token.text[1..token.text.len() - 1].replace("\"\"", "\"");
+        let content = text_inside(token.text);
         self.at += 1;
         if self.eat(&["&"]).is_some() {
             let (comparison, rest) = split_criterion(&content);
-            let joined = self.sum()?.operand().text;
-            let wanted = match joined.trim().parse::<f64>() {
-                Ok(_) => Wanted::literal(&(content.clone() + joined.trim()))?,
+            let mut joined = self.sum()?.operand();
+            if joined.content != PLAIN {
+                return None;
+            }
+            joined.text = joined.text.trim().to_owned();
+            let wanted = match joined.text.parse::<f64>() {
+                Ok(_) => Wanted::literal(&(content.clone() + &joined.text))?,
                 Err(_) if content.trim().is_empty() => return None,
-                Err(_) => Wanted::Joined(joined.trim_start().to_owned()),
+                Err(_) => Wanted::Joined(joined),
             };
             return rest.is_empty().then_some(Criterion { comparison, wanted });
         }
@@ -425,6 +638,13 @@ impl Reader<'_> {
 impl Wanted {
     /// Teksten uten Excels jokertegn: `~*` er stjernen selv, og `*` alene kan ikke arket.
     fn literal(content: &str) -> Option<Self> {
+        let wanted = split_criterion(content).1;
+        // Arket hopper over et mellomrom ved tegnet; i Excel er det en del av teksten.
+        let spaced = content != wanted && content.trim_start_matches(['<', '>', '=']) != wanted;
+        let number = parse_percent(wanted).is_some() && !content.starts_with(' ');
+        if read_as_value(wanted) || (spaced && !number) {
+            return None;
+        }
         let mut written = String::new();
         let mut chars = content.chars().peekable();
         while let Some(c) = chars.next() {
@@ -441,6 +661,16 @@ impl Wanted {
     }
 }
 
+/// Går området til siste rad i arket? Excel har flere rader, så antallet tomme celler er et annet.
+fn open(range: &CellRange) -> bool {
+    range.end().row() == MAX_ROWS - 1
+}
+
+/// Teksten mellom anførselstegnene.
+fn text_inside(quoted: &str) -> String {
+    quoted[1..quoted.len() - 1].replace("\"\"", "\"")
+}
+
 const fn sign(comparison: Comparison) -> &'static str {
     match comparison {
         Comparison::Equal => "=",
@@ -453,15 +683,21 @@ const fn sign(comparison: Comparison) -> &'static str {
 }
 
 impl Criterion {
+    /// Er de tomme cellene med blant dem som telles?
+    fn counts_blanks(&self) -> bool {
+        let empty = matches!(&self.wanted, Wanted::Literal { rest, .. } if rest.is_empty());
+        self.comparison == if empty { Comparison::Equal } else { Comparison::Unequal }
+    }
+
     /// Vilkåret slik det står alene i `AntallHvis`.
     fn alone(&self) -> Option<String> {
         Some(match &self.wanted {
             Wanted::Literal { written, .. } => {
                 format!("\"{}\"", written.replace('\\', "\\\\").replace('"', "\"\""))
             }
-            Wanted::Value(value) => value.clone(),
+            Wanted::Value(value) => value.text.clone(),
             // Cellen kan ha en tekst, som bare er lik eller ulik.
-            Wanted::Joined(value) if self.comparison == Comparison::Equal => value.clone(),
+            Wanted::Joined(value) if self.comparison == Comparison::Equal => value.text.clone(),
             Wanted::Joined(_) if self.comparison == Comparison::Unequal => return None,
             Wanted::Joined(_) => self.on_x()?,
         })
@@ -471,8 +707,8 @@ impl Criterion {
     fn on_x(&self) -> Option<String> {
         let wanted = match &self.wanted {
             Wanted::Literal { rest, .. } => parse_percent(rest)?.to_string(),
-            Wanted::Joined(value) => value.clone(),
-            Wanted::Value(value) => format!("({})", value.trim_start()),
+            Wanted::Joined(value) => value.text.clone(),
+            Wanted::Value(value) => format!("({})", value.text.trim_start()),
         };
         Some(format!("x{}{wanted}", sign(self.comparison)))
     }
@@ -541,6 +777,14 @@ mod tests {
         }
     }
 
+    fn formula_from_excel(source: &str) -> Option<String> {
+        formulas_from_excel(
+            &BTreeMap::from([(at("D1"), source.to_owned())]),
+            &["A1", "B1", "C1"].map(|c| (at(c), None)).into(),
+        )
+        .remove(&at("D1"))?
+    }
+
     #[test]
     fn functions_of_the_newer_kinds_are_read() {
         for (excel, written, expected) in [
@@ -553,7 +797,7 @@ mod tests {
             ("COUNTBLANK(A1:A4)", r#"COUNTIF(A1:A4,"")"#, 3.0),
             (r#"COUNTIFS(A1:C1,">2")"#, r#"COUNTIF(A1:C1,">2")"#, 2.0),
             (r#"COUNTIFS(A1:C1,">2",A1:C1,"<4")"#, "COUNTIF(A1:C1,x>2 og x<4)", 1.0),
-            (r#"COUNTIFS($A$1:C1,">="&C1,A1:$C1,"<>"&3)"#, "COUNTIF($A$1:C1,x>=C1 og x<>3)", 2.0),
+            (r#"COUNTIFS($A$1:C1,">="&C1,$A$1:C1,"<>"&3)"#, "COUNTIF($A$1:C1,x>=C1 og x<>3)", 2.0),
             (r#"COUNTIF(A1:C1,">"&2.5)"#, r#"COUNTIF(A1:C1,">2.5")"#, 2.0),
             (r#"COUNTIF(A1:C1,">"&C1+1)"#, "COUNTIF(A1:C1,x>C1+1)", 1.0),
             (r#"COUNTIF(A1:C1,"="&C1)"#, "COUNTIF(A1:C1,C1)", 1.0),
@@ -584,6 +828,108 @@ mod tests {
         );
     }
 
+    /// D1 lest sammen med en fil der A1 er 3, A2 mangler, A3 er teksten «3», A4 er `A1>2` (SANN), A5 er
+    /// `IF(A1>9,1)` (USANN), A6 er `A4`, A7 er teksten «x*», A8 teksten «>2», og B1 er 1.
+    fn read_with(formula: &str) -> Option<String> {
+        let formulas = [("A4", "A1>2"), ("A5", "IF(A1>9,1)"), ("A6", "A4"), ("D1", formula)];
+        let texts = [("A1", None), ("B1", None), ("A3", Some("3")), ("A7", Some("x*"))];
+        formulas_from_excel(
+            &formulas.map(|(c, f)| (at(c), f.to_owned())).into(),
+            &texts
+                .into_iter()
+                .chain([("A8", Some(">2"))])
+                .map(|(c, t)| (at(c), t.map(str::to_owned)))
+                .collect(),
+        )
+        .remove(&at("D1"))?
+    }
+
+    /// SANN og USANN er ikke 1 og 0 i Excel, og en tom celle er ikke alltid 0. Formelen leses bare når
+    /// det ikke har noe å si.
+    #[test]
+    fn a_truth_value_or_an_empty_cell_that_would_matter_is_not_read() {
+        for excel in [
+            // I samme formel.
+            "IF(A1<2,1)=0",
+            "IF(A1>2,A1>1,0)=1",
+            "A1>(A1>2)",
+            "COUNTIF(A1:B1,A1>2)",
+            r#"COUNTIF(A1:B1,">"&(A1>2))"#,
+            r#"SUM("3",A1)"#,
+            // I en celle formelen leser, også gjennom en annen celle.
+            "A4=1",
+            "A6=1",
+            "A5=0",
+            "+A6>B1",
+            "SUM(A1:A4)",
+            "SUM(A6)",
+            "AVERAGE(A5,A1)",
+            "COUNT(A:A)",
+            "MIN(A1:A5)",
+            "COUNTIF(A4:A5,1)",
+            "COUNTIF(A1:B1,A4)",
+            r#"COUNTIF(A1:B1,">"&A5)"#,
+            "MAX(IF(A1>2,A6,1))",
+            // Tomme celler.
+            "AND(A2,A1>2)",
+            "OR(A2)",
+            r#"COUNTIF(A1:B1,">"&A2)"#,
+            "COUNT(IF(A1>2,A2,1))",
+            // Tekster med en egen betydning i vilkåret.
+            "COUNTIF(A1:A3,3)",
+            r#"COUNTIF(A1:A3,"<>3")"#,
+            "COUNTIF(A1:B1,A7)",
+            r#"COUNTIF(A1:B1,"<>"&A7)"#,
+            r#"COUNTIF(A1:B1,"TRUE")"#,
+            r#"COUNTIF(A1:B1,"1/2")"#,
+            r#"COUNTIF(A1:B1," >2")"#,
+            r#"COUNTIF(A1:B1,"= x")"#,
+            r#"COUNTIFS(A1:B1,A3,A1:B1,">2")"#,
+        ] {
+            assert_eq!(read_with(excel), None, "{excel}");
+        }
+        for same in [
+            "(A1>2)=(B1>2)",
+            "IF(A4,1,0)",
+            "IF(A4,B1,A1)=1",
+            "A4*1",
+            "-A6",
+            "A4+A5",
+            "AND(A4,A6)",
+            "SUM(A1,A5)",
+            "SUM(A1>2,B1)",
+            "SUM(A1:A3)",
+            "COUNT(A1:A3)",
+            "A2=0",
+            "IF(A2=\"\",1,0)",
+            "SUM(A1:A2)",
+            r#"COUNTIF(A1:A3,">2")"#,
+            r#"COUNTIF(A1:B1,"3a")"#,
+            "COUNTIF(A1:B1,A8)",
+            "COUNTIF(B:B,A1)",
+        ] {
+            assert!(read_with(same).is_some(), "{same}");
+        }
+    }
+
+    /// Excel har over en million rader, så antallet tomme celler i en hel kolonne er et annet enn i
+    /// arket.
+    #[test]
+    fn empty_cells_in_a_whole_column_are_not_counted() {
+        for excel in [
+            "COUNTBLANK(A:A)",
+            r#"COUNTIF(A:A,"")"#,
+            r#"COUNTIF(A:A,"=")"#,
+            r#"COUNTIF($A:$C,"<>3")"#,
+            r#"COUNTIF(A:A,"<>ja")"#,
+        ] {
+            assert_eq!(formula_from_excel(excel), None, "{excel}");
+        }
+        for excel in ["SUM(A:A)", r#"COUNTIF(A:A,"<>")"#, r#"COUNTIF(A:A,">2")"#, "AVERAGE(A:C)"] {
+            assert_eq!(formula_from_excel(excel).as_deref(), Some(excel));
+        }
+    }
+
     /// Det arket ikke har, eller ville regnet annerledes, leses ikke.
     #[test]
     fn what_the_sheet_reads_differently_is_not_read() {
@@ -607,6 +953,7 @@ mod tests {
             r#"COUNTIF(A1:A3,"<>"&B1)"#,
             r#"COUNTIFS(A1:A3,">1",B1:B3,"<4")"#,
             r#"COUNTIFS(A1:A3,"<>1",A1:A3,"<>4")"#,
+            r#"COUNTIFS($A$1:$A$3,">0",A1:A3,"<5")"#,
             r#"COUNTIFS(A1:A3,"ja",A1:A3,"nei")"#,
             r#""uten slutt"#,
             "(A1",
