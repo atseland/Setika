@@ -120,6 +120,13 @@ fn clamped(value: Option<f32>, current: f32, low: f32, high: f32) -> f32 {
     value.filter(|v| v.is_finite()).map_or(current, |v| v.clamp(low, high))
 }
 
+/// Definisjonen slik Egenskaper viser den. Navn fra radene står i den, som i raden: `(k, 1)`, ikke
+/// `(3, 1)` (#276), og en vinkel står som skrevet (E118).
+fn definition_text(c: &Construction, id: ObjectId) -> Option<String> {
+    written_definition(c, id)
+        .or_else(|| c.shown_definition_expr(id).ok().map(|expr| to_text(&expr)))
+}
+
 impl Session {
     pub fn object_props(&self, ids: &[u64]) -> Vec<PropsDto> {
         let c = self.construction();
@@ -132,8 +139,7 @@ impl Session {
                     id: raw,
                     name: object.name.clone(),
                     kind: dto.kind,
-                    // Navn fra radene står i definisjonen, som i raden: `(k, 1)`, ikke `(3, 1)` (#276).
-                    definition: written_definition(c, object.id).unwrap_or(dto.text),
+                    definition: definition_text(c, object.id).unwrap_or(dto.text),
                     caption: style.look.caption.clone(),
                     visible: style.visible,
                     label_visible: style.label_visible,
@@ -220,12 +226,10 @@ impl Session {
         let mut source = "";
         let mut definition = None;
         if single && let Some(text) = &patch.definition {
-            // Teksten Egenskaper viser (E118) og den lagrede formen er begge uendret.
+            // Bare teksten eleven så, er uendret: `(3, 1)` skrevet for `(k, 1)` er en ny definisjon,
+            // også når k er 3 (#279).
             let c = &self.surface.construction;
-            let unchanged = [c.shown_definition_expr(first), c.definition_expr(first)]
-                .into_iter()
-                .any(|e| e.is_ok_and(|e| to_text(&e) == *text))
-                || written_definition(c, first).is_some_and(|written| written == *text);
+            let unchanged = definition_text(c, first).is_some_and(|shown| shown == text.trim());
             if !unchanged {
                 source = text;
                 if let Some(result) = self.reject_custom(text) {

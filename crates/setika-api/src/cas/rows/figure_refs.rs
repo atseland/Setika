@@ -3,7 +3,9 @@
 //! $1*a` når linjestykket på rad 1 heter a, #276). Svaret (`calculate`) og grafen (`source`) bruker
 //! den samme regelen.
 
+use super::carried::substituted;
 use super::references::{placeholder, rewrite};
+use super::source::is_substitute;
 use setika_expr::commands::{self, CasOp, ListOp, Op, Owner};
 use setika_expr::{Expr, Piece};
 use std::collections::BTreeSet;
@@ -84,6 +86,9 @@ pub(super) fn with_names(
     let mut out = asked.clone();
     for name in &names {
         out = apart(&out, name, &|n| used.contains(n) || names.contains(n) || taken(n));
+        // Navnene som er valgt, er også i bruk: `a` og `b` i to nestede summer må ikke begge bli
+        // `n` (#279).
+        symbols(&out, &mut used);
     }
     rewrite(&out, &|e| match e {
         Expr::Symbol(n) => figure(n).map(Expr::symbol),
@@ -91,10 +96,13 @@ pub(super) fn with_names(
     })
 }
 
-/// Alle navnene i uttrykket, også parametrene.
+/// Alle navnene i uttrykket, også parametrene og funksjonene det kaller.
 fn symbols(e: &Expr, out: &mut BTreeSet<String>) {
     match e {
         Expr::Symbol(name) => {
+            out.insert(name.clone());
+        }
+        Expr::Call { name, .. } => {
             out.insert(name.clone());
         }
         Expr::Assign { params: Some(params), .. } => out.extend(params.iter().cloned()),
@@ -128,19 +136,43 @@ fn apart(e: &Expr, name: &str, taken: &dyn Fn(&str) -> bool) -> Expr {
                     .collect(),
             }
         }
+        // `Bytt(a*x; a = 2)` binder a i uttrykket og til venstre i likningen.
+        Expr::Call { name: command, args }
+            if is_substitute(command) && substituted(args).contains(name) =>
+        {
+            let new = to(&["n", "k", "m", "t"]);
+            let put = |at: usize, arg: &Expr| match at {
+                0 => renamed(arg, name, &new),
+                _ => given(arg, name, &new, taken),
+            };
+            Expr::call(command, map_places(args, &put))
+        }
         Expr::Call { name: command, args } => match bound_at(command, args, name) {
             Some(own) => {
                 let new = to(&["n", "k", "m", "t"]);
-                // Grensene etter variabelen står utenfor det kommandoen binder.
+                // Grensene etter variabelen står utenfor det kommandoen binder, men kan binde navnet
+                // selv.
                 let put = |at: usize, arg: &Expr| match at <= own {
                     true => renamed(arg, name, &new),
-                    false => arg.clone(),
+                    false => apart(arg, name, taken),
                 };
                 Expr::call(command, map_places(args, &put))
             }
             None => e.map_children(|c| apart(c, name, taken)),
         },
         _ => e.map_children(|c| apart(c, name, taken)),
+    }
+}
+
+/// Det `Bytt` setter inn (`a = 2` eller en liste med slike), der `name` til venstre heter `new`.
+fn given(e: &Expr, name: &str, new: &str, taken: &dyn Fn(&str) -> bool) -> Expr {
+    match e {
+        Expr::List(_) => e.map_children(|item| given(item, name, new, taken)),
+        Expr::Equation { lhs, rhs } => Expr::Equation {
+            lhs: renamed(lhs, name, new).into(),
+            rhs: apart(rhs, name, taken).into(),
+        },
+        _ => apart(e, name, taken),
     }
 }
 

@@ -1,9 +1,10 @@
 //! Hvilken mangekant et linjestykke er siden i. Regelen står bare her: navnet på siden, raden den
-//! hører til, og hva som går når en mangekant går, spør alle det samme oppslaget.
+//! hører til, og hva som går når en mangekant går, spør alle det samme oppslaget. Her står også når
+//! siden er synlig ([`follow_polygons`]).
 
-use super::{Construction, GeoObject};
+use super::{Construction, GeoObject, State};
 use crate::naming::Series;
-use crate::{Definition, ObjectId};
+use crate::{Definition, GeoError, ObjectId};
 use std::collections::HashMap;
 
 /// Mangekantene og linjestykkene mellom hvert par av punkter, i den rekkefølgen eleven ser dem. Bygges
@@ -110,5 +111,77 @@ impl Construction {
     /// Se [`Sides`]. `rows` er objektene radene viser, ovenfra og ned.
     pub fn sides(&self, rows: impl Iterator<Item = ObjectId>) -> Sides {
         Sides::new(self, rows)
+    }
+    /// Skjul mangekanten `id` med sidene, som øyet gjør. En side står når en annen mangekant som
+    /// ikke er skjult slik, har den.
+    pub fn hide_with_sides(&mut self, id: ObjectId) -> Result<(), GeoError> {
+        self.edit(|state| {
+            let polygon = state.get_mut(id)?;
+            polygon.style.visible = false;
+            polygon.hidden_with_sides = true;
+            Ok(())
+        })
+    }
+}
+
+/// Parene av nabohjørner i mangekantene, og om minst én av mangekantene viser sidene sine: alle
+/// gjør det utenom dem øyet har skjult ([`Construction::hide_with_sides`]). En mangekant skjult
+/// alene i Egenskaper viser dem fortsatt.
+fn shown_pairs(state: &State) -> HashMap<(ObjectId, ObjectId), bool> {
+    let mut pairs = HashMap::new();
+    for o in state.objects.values() {
+        if let Definition::Polygon { points } = &o.definition {
+            let shows = o.style.visible || !o.hidden_with_sides;
+            for (i, &p) in points.iter().enumerate() {
+                *pairs.entry(pair(p, points[(i + 1) % points.len()])).or_default() |= shows;
+            }
+        }
+    }
+    pairs
+}
+
+pub(super) fn has_polygon(state: &State) -> bool {
+    state.objects.values().any(|o| matches!(o.definition, Definition::Polygon { .. }))
+}
+
+/// Sidene følger mangekantene etter en endring fra `before` (#279): en side er synlig når minst én
+/// av mangekantene som har den, viser sidene sine. Den skjules når den siste som gjorde det, blir
+/// skjult eller går, og vises igjen når en gjør det. En side eleven selv har skjult eller vist, står
+/// slik til da, og en side ingen mangekant har lenger, står som den er. Kalles til slutt i hvert angresteg, så alle veiene til endringen følger regelen.
+pub(super) fn follow_polygons(before: &State, state: &mut State) {
+    if !has_polygon(state) {
+        return;
+    }
+    let mut had = None;
+    let shown = shown_pairs(state);
+    let mut change = Vec::new();
+    for o in state.objects.values() {
+        // Vist på nytt: merket gjelder ikke lenger.
+        if o.style.visible && o.hidden_with_sides {
+            change.push((o.id, true));
+        }
+        let Definition::Segment { a, b } = o.definition else { continue };
+        if !o.side {
+            continue;
+        }
+        let ends = pair(a, b);
+        match shown.get(&ends) {
+            Some(true) if !o.style.visible && o.hidden_with_sides => change.push((o.id, true)),
+            // Alle mangekantene som har den, er skjult. Den er ny, eller en viste den før.
+            Some(false) if o.style.visible => {
+                let new = !before.objects.contains_key(&o.id);
+                let had = had.get_or_insert_with(|| shown_pairs(before));
+                if new || had.get(&ends) == Some(&true) {
+                    change.push((o.id, false));
+                }
+            }
+            _ => {}
+        }
+    }
+    for (id, visible) in change {
+        if let Ok(o) = state.get_mut(id) {
+            o.style.visible = visible;
+            o.hidden_with_sides = !visible;
+        }
     }
 }

@@ -41,6 +41,9 @@ struct ToolDefinition {
     /// Laget som siden i en mangekant (`setika_geo::Sides`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     side: bool,
+    /// Skjult med øyet på mangekanten: mangekanten selv og sidene som gikk med den.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    hidden_with_sides: bool,
     /// Uttrykkene bak en dynamisk farge.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     color_rule: Vec<String>,
@@ -370,6 +373,7 @@ fn object_record(record: Record) -> ObjectRecord {
         breakpoint: record.style.look.breakpoint,
         auto_name: record.auto_named,
         side: record.side,
+        hidden_with_sides: record.hidden_with_sides,
         color_rule: record
             .style
             .look
@@ -527,6 +531,7 @@ fn record(object: &ObjectRecord) -> Result<Record, Message> {
         slider: tool.slider,
         auto_named: tool.auto_name,
         side: tool.side,
+        hidden_with_sides: tool.hidden_with_sides,
     })
 }
 

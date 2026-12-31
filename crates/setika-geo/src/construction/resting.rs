@@ -141,6 +141,7 @@ impl Construction {
                 slider: None,
                 auto_named: o.auto_named,
                 side: false,
+                hidden_with_sides: o.hidden_with_sides,
             })
             .collect()
     }
@@ -169,6 +170,7 @@ impl Construction {
                     approximate: false,
                     auto_named: r.auto_named,
                     side: false,
+                    hidden_with_sides: r.hidden_with_sides,
                 }
             })
             .collect();

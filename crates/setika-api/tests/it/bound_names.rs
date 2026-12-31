@@ -83,6 +83,44 @@ fn the_graph_follows_the_length_when_the_row_uses_its_name() {
     }
 }
 
+/// #279: navnene raden binder i stedet for `a` og `b`, er ulike hverandre og alt som er i bruk, også
+/// når summene er nestet, i grensene og til venstre i `Bytt`. Fasiten er raden skrevet med tall.
+#[test]
+fn every_name_the_graph_binds_is_its_own() {
+    const NAMES: &[&str] = &["n := 7", "m := 2", "k := 3", "g(x) := n*x"];
+    for (text, value) in [
+        ("Sum(Sum($1*$2*a*b*x; b, 1, 2); a, 1, 3)", "180"),
+        ("Sum(Sum($1*$2*a*b*x; a, 1, 2); b, 1, 3)", "180"),
+        ("Sum(Integral($1*$2*a*b*x; b, 0, 1); a, 1, 3)", "30"),
+        ("Sum(Produkt($1*b + $2*a + x; b, 1, 2); a, 1, 2)", "254"),
+        ("Sum($1*a*x; a, 1, Sum($1*a; a, 1, 2))", "600"),
+        ("Sum(Sum($1*a*x; a, 1, 2)*a; a, 1, 3)", "90"),
+        ("Sum($1*a*x; a, 1, 2) + Sum($2*b*x; b, 1, 3)", "27"),
+        ("Bytt($1*a*x + $2*b; a = 2, b = 3)", "16"),
+        ("Bytt(Sum($1*a*b*x; a, 1, b); b = 3)", "90"),
+    ] {
+        for names in [&[][..], NAMES] {
+            let mut s = ten_digits();
+            put(&mut s, "Linjestykke((0,0),(3,4))");
+            put(&mut s, "Linjestykke((0,0),(0,2))");
+            names.iter().for_each(|n| drop(put(&mut s, n)));
+            put(&mut s, &format!("f(x) := {text}"));
+            let what = format!("{text} {names:?}: {}", drawn(&s, "f"));
+            assert_eq!(answer(&put(&mut s, "f(1)")), value, "{what}");
+            assert_eq!(
+                answer(&put(&mut s, "Skjæring(f, x = 1)")),
+                format!("A = (1, {value})"),
+                "{what}"
+            );
+            // Grafen følger fortsatt lengdene.
+            put_at(&mut s, 1, "Linjestykke((0,0),(0,0))");
+            let zero = answer(&s.cas_rows()[names.len() + 3]);
+            let seen = answer(&s.cas_rows()[names.len() + 4]);
+            assert_eq!(seen, format!("A = (1, {zero})"), "{what}");
+        }
+    }
+}
+
 #[test]
 fn the_value_follows_edits_undo_and_a_length_of_zero() {
     let mut s = ten_digits();

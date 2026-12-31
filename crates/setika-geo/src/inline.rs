@@ -156,6 +156,7 @@ pub(crate) fn add_temporary(
         approximate: false,
         auto_named: false,
         side: false,
+        hidden_with_sides: false,
     };
     scratch.temporary_names.insert(name.clone(), id);
     scratch.objects.insert(id, Arc::new(object));

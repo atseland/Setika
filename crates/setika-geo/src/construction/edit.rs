@@ -109,6 +109,7 @@ impl Construction {
             approximate: false,
             auto_named,
             side: false,
+            hidden_with_sides: false,
         };
         Arc::make_mut(&mut state.names).insert(name, id);
         state.objects.insert(id, Arc::new(object));
@@ -220,6 +221,8 @@ impl Construction {
             }
             set_function_name(definition.expr_mut(), &name);
             let object = state.get_mut(id)?;
+            // En side eleven har gitt en ny definisjon, er elevens, og følger ikke mangekanten.
+            object.side = false;
             let new_default =
                 labeling.apply(analysis.kind, default_style(analysis.kind, &definition));
             if object.style == old_default {

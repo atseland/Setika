@@ -427,9 +427,7 @@ impl Session {
             if let Some(id) = before.as_ref().and_then(Row::parked)
                 && rows[row - 1].shown_id() == Some(id)
             {
-                for o in std::iter::once(id).chain(crate::cas::rows::companions(c, rows, id)) {
-                    c.set_visible(o, true)?;
-                }
+                crate::cas::rows::show_all(c, rows, id)?;
             }
             // Det som kan tegnes, vises med en gang, som del av samme angresteg.
             let had = rows[row - 1].graphics;

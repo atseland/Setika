@@ -40,6 +40,9 @@ impl Construction {
                 }
                 // Et boksplott under er slettet eller definert om: de over flytter seg ned.
                 crate::paths::restack(Some(&before.state), &mut self.state);
+                if self.groups.is_empty() {
+                    super::sides::follow_polygons(&before.state, &mut self.state);
+                }
             }
             Ok((value, changed))
         }));
@@ -114,9 +117,23 @@ impl Construction {
         }
     }
 
+    /// Sidene følger mangekantene når angresteget er ferdig ([`super::sides::follow_polygons`]).
+    fn follow_polygons(&mut self) {
+        if !super::sides::has_polygon(&self.state) {
+            return;
+        }
+        let Some(before) = self.groups.first().map(|s| s.state.clone()) else { return };
+        // Endrer bare om sidene er synlige, så endringen kan ikke avvises.
+        let _ = self.edit(|state| {
+            super::sides::follow_polygons(&before, state);
+            Ok(())
+        });
+    }
+
     pub fn end_group(&mut self) {
         if self.groups.len() == 1 {
             self.catch_up();
+            self.follow_polygons();
         }
         if let Some(before) = self.groups.pop()
             && self.groups.is_empty()

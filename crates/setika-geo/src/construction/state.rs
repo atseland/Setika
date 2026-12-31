@@ -48,6 +48,9 @@ pub struct GeoObject {
     /// Linjestykket er laget som siden i en mangekant, ikke skrevet eller tegnet av eleven. Da kan en
     /// annen mangekant med den samme siden ta det over ([`super::Sides`]).
     pub(crate) side: bool,
+    /// En mangekant er skjult med øyet, som også tar sidene, eller en side er skjult fordi alle
+    /// mangekantene som har den, er det ([`super::sides`]). Gjelder bare så lenge objektet er skjult.
+    pub(crate) hidden_with_sides: bool,
 }
 
 impl GeoObject {
