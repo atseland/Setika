@@ -779,6 +779,51 @@ fn punkt_on_a_path_is_a_point_on_it() {
     }
 }
 
+/// #280: `Punkt(l)` starter ikke oppå et punkt linja er laget av eller et annet punkt, så linja
+/// gjennom de to finnes. Er stedet skrevet i raden, står det.
+#[test]
+fn punkt_on_a_path_starts_away_from_the_points_in_the_figure() {
+    let made = |rows: &[&str]| {
+        let mut s = crate::common::ten_digits();
+        for row in rows {
+            put(&mut s, row);
+        }
+        s
+    };
+    let ab = ["A := (0, 0)", "B := (2, 0)"];
+    for (curve, written) in [
+        ("l := Linje(A, B)", "PunktPå(l, 0.25)"),
+        ("l := Linjestykke(A, B)", "PunktPå(l, 0.25)"),
+        ("l := Linjestykke((5, 0), (6, 0))", "PunktPå(l, 0.25)"),
+        ("l := Midtnormal(A, B)", "PunktPå(l, 1)"),
+        ("l := Sirkel(A, B)", "PunktPå(l, 40°)"),
+        ("l(x) := x^2", "PunktPå(l, 1)"),
+        ("l(x) := 1/x", "PunktPå(l, 1)"),
+        ("l: y = x + 1", "PunktPå(l, 0)"),
+    ] {
+        let s = made(&[ab[0], ab[1], curve, "C := Punkt(l)"]);
+        assert_eq!(crate::common::inputs(&s)[3], format!("C := {written}"), "{curve}");
+        assert!(
+            [at(&s, "A"), at(&s, "B")].iter().all(|p| p.distance(at(&s, "C")) > 0.1),
+            "{curve}"
+        );
+    }
+    // To punkter på samme linje, og linja mellom dem.
+    let line =
+        [ab[0], ab[1], "l := Linje(A, B)", "C := Punkt(l)", "D := Punkt(l)", "m := Linje(C, D)"];
+    let mut s = made(&line);
+    let (c, d) = (at(&s, "C"), at(&s, "D"));
+    assert!(c.distance(d) > 0.1);
+    let m = s.construction().find("m").and_then(|id| s.construction().value(id));
+    assert!(m.is_some_and(GeoValue::is_defined));
+    // Angre, gjør om og et endret punkt flytter ikke starten, og et skrevet sted står.
+    s.undo();
+    s.redo();
+    assert_eq!((at(&s, "C"), at(&s, "D")), (c, d));
+    let written = made(&[ab[0], ab[1], "l := Linje(A, B)", "C := PunktPå(l, 0)"]);
+    assert_eq!(at(&written, "C"), at(&written, "A"));
+}
+
 #[test]
 fn a_point_on_an_implicit_curve_in_cas_follows_the_curve() {
     let folium = |p: setika_geo::Point2| p.x.powi(3) + p.y.powi(3) - 6.0 * p.x * p.y;

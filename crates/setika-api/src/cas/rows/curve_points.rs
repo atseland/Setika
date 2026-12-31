@@ -55,7 +55,11 @@ pub(crate) fn curve_point(
     // Kurven er det siste i teksten før sluttparentesen.
     let at = input.rfind(f.as_str())?;
     let Some(curve) = curve_here(rows, row, c, f) else {
-        return path_point(c, input, name, f);
+        let own = match &parsed {
+            Expr::Assign { name, .. } => Some(name.as_str()),
+            _ => None,
+        };
+        return path_point(c, input, name, f, own);
     };
     let slider = slider_name(rows, row, c, &curve);
     let input = format!("{}{f}({slider}){}", &input[..at], &input[at + f.len()..]);
@@ -63,10 +67,17 @@ pub(crate) fn curve_point(
 }
 
 /// `Punkt(c)` for en bane i planet (sirkel, kjeglesnitt, linje, graf, implisitt kurve) blir
-/// `PunktPå(c, 0)`, som punktverktøyet lager, og kan dras langs banen (E21 (2)). På en implisitt
+/// `PunktPå(c, 0)`, som punktverktøyet lager, og kan dras langs banen (E21 (2)). Ligger det et punkt
+/// der fra før, starter det et annet sted ([`Construction::free_place`]). På en implisitt
 /// kurve har eleven ikke oppgitt noen x, så raden får et anker på kurven, `PunktPå(c, x, y)`, med
 /// to desimaler når det holder (F4).
-fn path_point(c: &Construction, input: &str, call: &str, path: &str) -> Option<CurvePoint> {
+fn path_point(
+    c: &Construction,
+    input: &str,
+    call: &str,
+    path: &str,
+    own: Option<&str>,
+) -> Option<CurvePoint> {
     if c.dimension() == Dimension::Space {
         return None;
     }
@@ -87,7 +98,7 @@ fn path_point(c: &Construction, input: &str, call: &str, path: &str) -> Option<C
         let p = if c.point_on_implicit(id, short).is_some() { short } else { p };
         format!("{}, {}", p.x, p.y)
     } else {
-        "0".to_owned()
+        setika_expr::to_text(&c.free_place(id, own))
     };
     let start = input.rfind(call)?;
     let end = input.rfind(')')?;

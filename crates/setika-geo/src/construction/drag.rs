@@ -1,5 +1,6 @@
 //! Draing: hva som kan flyttes, og hvilke frie punkter som må med.
 
+use setika_expr::Expr;
 use std::collections::BTreeSet;
 
 use setika_expr::{eval_f64, msg};
@@ -22,6 +23,62 @@ impl Construction {
     /// og `y` nærmest 0.
     pub fn implicit_anchor_at_x(&self, id: ObjectId, x: f64) -> Option<Point2> {
         self.is_implicit_curve(id).then(|| crate::graph::implicit_point_at_x(&self.state, id, x))?
+    }
+
+    /// Parameteren `Punkt(carrier)` starter med, slik den skrives. Punktet kan dras, og skal ikke ligge
+    /// oppå et punkt kurven er laget av eller et annet punkt i figuren: linja gjennom de to ville ikke
+    /// ha noen retning, og bare det ene kunne gripes (#280). `own` er navnet på punktet selv.
+    pub fn free_place(&self, carrier: ObjectId, own: Option<&str>) -> Expr {
+        let taken = self.points_near(carrier, own);
+        let angle = crate::command::angle_parameter(&self.state, carrier);
+        let graph = self.get(carrier).is_some_and(|o| o.kind.may_be_graph());
+        let linear = self.value(carrier).is_some_and(|v| v.as_linear().is_some());
+        let parabola = matches!(self.value(carrier), Some(crate::GeoValue::Conic(_)));
+        let places: &[f64] = match () {
+            () if angle => &[0.0, 40.0, 100.0, 160.0, 220.0, 280.0, 340.0, 70.0, 130.0, 190.0],
+            () if graph || parabola => &[0.0, 1.0, 2.0, -1.0, -2.0, 3.0, -3.0, 0.5, 4.0, 5.0],
+            // På `Linje(A, B)` er 0 og 1 punktene selv, og 0.5 ville sett ut som et midtpunkt.
+            () if linear => &[0.0, 1.0, 0.25, 0.75, 2.0, -1.0, 0.4, 0.6, 3.0, -2.0],
+            () => &[0.0, 0.25, 0.75, 0.4, 0.6, 0.1, 0.9, 0.15, 0.85, 0.55],
+        };
+        let param = |t: f64| if angle { t.to_radians() } else { t };
+        let free = |t: f64| {
+            let at = compute::point_on(&self.state, carrier, param(t));
+            at.is_some_and(|p| taken.iter().all(|q| p.distance(*q) > 1e-6 * (1.0 + p.norm())))
+        };
+        let start = places.iter().copied().find(|t| free(*t)).unwrap_or(0.0);
+        let written = match angle && start != 0.0 {
+            true => crate::command::angle_literal(param(start)),
+            false => super::literal(start),
+        };
+        written.unwrap_or_else(|_| Expr::int(0))
+    }
+
+    /// Punktene i figuren, dem `carrier` er laget av, og midt mellom to av dem (`Midtnormal`).
+    fn points_near(&self, carrier: ObjectId, own: Option<&str>) -> Vec<Point2> {
+        let points = |state: &State, ids: &[ObjectId]| -> Vec<Point2> {
+            let at = |id| state.objects.get(id)?.value.as_point();
+            ids.iter().filter_map(at).collect()
+        };
+        let made_of = match self.get(carrier) {
+            Some(object) => match &object.definition {
+                Definition::Inline(def) => crate::inline::plain(&self.state, def)
+                    .map(|(scratch, plain)| points(&scratch, &plain.object_parents())),
+                _ => Some(points(&self.state, object.parents())),
+            },
+            None => None,
+        }
+        .unwrap_or_default();
+        let between = match made_of.as_slice() {
+            [a, b] => vec![(*a + *b) * 0.5],
+            _ => Vec::new(),
+        };
+        self.objects()
+            .filter(|o| own.is_none_or(|name| o.name != name))
+            .filter_map(|o| o.value.as_point())
+            .chain(made_of)
+            .chain(between)
+            .collect()
     }
 
     /// Avrunder [`Self::drag_point_within`] parameteren til punktet (et punkt på et objekt, også
