@@ -281,6 +281,11 @@ fn conics_meet_in_up_to_four_points() {
 
 #[test]
 fn tangents_and_polars() {
+    let tangent = |c: &Conic, at: Point2, index: usize| {
+        let curve = crate::GeoValue::Conic(c.clone());
+        let place = place::seen(&curve, at)?;
+        tangents(&curve, at, place)?.get(index).copied()
+    };
     let c = Conic::circle(p(0.0, 0.0), 1.0).unwrap();
     for index in 0..2 {
         let (_, t) = tangent(&c, p(2.0, 0.0), index).unwrap();
@@ -334,4 +339,26 @@ fn equations_are_recognised_by_their_shape() {
     }
     let q = coefficients(&parse("(x - 1)^2 + 2 x y = 3 - y/2"), &setika_expr::EmptyEnv);
     assert_eq!(q, Some([1.0, 2.0, 0.0, -2.0, 0.5, -2.0]));
+}
+
+/// #280: ligger punktet ved siden av kurven, om det er aldri så lite, er det to tangenter utenfor og
+/// ingen inni. Et desimaltall er avrundet, og da er punktet på kurven.
+#[test]
+fn a_point_beside_the_curve_is_not_on_it() {
+    let lines = |curve: &str, point: &str| {
+        let mut c = crate::Construction::default();
+        for row in [format!("k: {curve}"), format!("P := {point}")] {
+            c.input(setika_expr::parse(&row).unwrap()).unwrap();
+        }
+        let made = c.input(setika_expr::parse("Tangent(P, k)").unwrap()).unwrap_or_default();
+        made.into_iter().filter(|id| c.get(*id).unwrap().value.is_defined()).count()
+    };
+    for (curve, outside, inside, on) in [
+        ("x^2 + y^2 = 1", "(1 + 1/10^10, 0)", "(1 - 1/10^10, 0)", "(1.0000000001, 0)"),
+        ("x^2/4 + y^2 = 1", "(2 + 1/10^10, 0)", "(2 - 1/10^10, 0)", "(2, 0)"),
+        ("y^2 = 4x", "(1 - 1/10^10, 2)", "(1 + 1/10^10, 2)", "(1, 2)"),
+        ("x^2 - y^2 = 1", "(1 - 1/10^10, 0)", "(1 + 1/10^10, 0)", "(1, 0)"),
+    ] {
+        assert_eq!([outside, inside, on].map(|p| lines(curve, p)), [2, 0, 1], "{curve}");
+    }
 }

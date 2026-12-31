@@ -697,10 +697,18 @@ fn intersection(crossed: &[Thing]) -> Option<Thing> {
         }
         [a, b] => {
             let ((p, u), (q, v)) = (line(a)?, line(b)?);
-            two_lines((&p, &u), (&q, &v)).map(T::Point)
+            let crossing = || two_lines((&p, &u), (&q, &v));
+            crossing().or_else(|| shared_end(a, b)).map(T::Point)
         }
         _ => None,
     }
+}
+
+/// Enden to linjestykker på samme linje har felles; figuren har avgjort at de ikke har mer.
+fn shared_end(a: &Thing, b: &Thing) -> Option<Triple> {
+    let (Thing::Segment(p, q), Thing::Segment(r, s)) = (a, b) else { return None };
+    let same = |a: &&Triple, b: &Triple| all_zero(&from_to(a, b)) == Some(true);
+    [p, q].into_iter().find(|end| same(end, r) || same(end, s)).cloned()
 }
 
 /// Hva to eller tre figurer har felles.
@@ -772,11 +780,16 @@ pub fn common(crossed: &[Thing]) -> Option<Common> {
     }
 }
 
-/// Er figurene den samme, eller ligger linjen i planet? `Unknown` når de møtes likevel, så tett at
+/// Er figurene den samme, eller ligger linjen eller linjestykket i planet? `Unknown` når de møtes likevel, så tett at
 /// figuren ikke fant det. `None` når motoren ikke kan avgjøre det.
 pub(super) fn coincide(a: &Thing, b: &Thing) -> Option<Related> {
     use Thing as T;
     let zero = |e: Expr| is_zero(&e).map(Related::from);
+    let whole = |t: &Thing| match t {
+        T::Segment(p, q) => exact_triple(&from_to(p, q)).map(|v| T::Line(p.clone(), v)),
+        other => Some(other.clone()),
+    };
+    let (a, b) = (&whole(a)?, &whole(b)?);
     match (a, b) {
         (T::Plane(n, d), T::Plane(m, e)) => match all_zero(&cross(n, m))? {
             true => {

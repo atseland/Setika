@@ -418,7 +418,7 @@ pub(crate) fn order(p: &Point2, q: &Point2) -> std::cmp::Ordering {
     }
 }
 
-fn proper(conic: &Conic) -> bool {
+pub(super) fn proper(conic: &Conic) -> bool {
     matches!(
         conic.shape,
         ConicShape::Ellipse { .. } | ConicShape::Hyperbola { .. } | ConicShape::Parabola { .. }
@@ -432,28 +432,6 @@ pub fn polar(conic: &Conic, p: Point2) -> Option<Line> {
     let offset = d / 2.0 * p.x + e / 2.0 * p.y + f;
     let size = conic.q.iter().fold(0.0f64, |m, v| m.max(v.abs())) * (1.0 + p.norm());
     (normal.norm() > 1e-12 * size).then(|| line_from(normal.x, normal.y, offset))?
-}
-
-/// Ligger `p` på kurven?
-pub(crate) fn is_on(conic: &Conic, p: Point2) -> bool {
-    conic.distance(p).is_some_and(|d| d <= 1e-8 * (1.0 + p.norm()))
-}
-
-/// Berøringspunktet og tangenten nr. `index` (0 eller 1) fra `p`. Ligger `p` på kurven, er det bare
-/// tangent 0.
-pub(crate) fn tangent(conic: &Conic, p: Point2, index: usize) -> Option<(Point2, Line)> {
-    if !proper(conic) {
-        return None;
-    }
-    let polar = polar(conic, p)?;
-    if is_on(conic, p) {
-        return (index == 0).then(|| Some((p, Line::new(p, polar.dir)?))).flatten();
-    }
-    let touch = linear_conic(polar.linear(), conic);
-    // Berøringspunktene ligger langs polarlinjen; én berøring alene kan ikke forekomme utenfor
-    // kurven, bortsett fra fra et punkt på en asymptote.
-    let touch = (*touch.get(index)?)?;
-    Some((touch, Line::through(p, touch)?))
 }
 
 /// Kjeglesnittet gjennom fem punkter. `None` når punktene ikke bestemmer det entydig.

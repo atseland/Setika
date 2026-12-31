@@ -151,6 +151,11 @@ pub trait Lookup {
     fn definition(&self, _name: &str) -> Option<Expr> {
         None
     }
+
+    /// Punktet navnet står for, med koordinatene slik de er skrevet, når `binding` gir flyttallene.
+    fn exact_point(&self, _name: &str) -> Option<Expr> {
+        None
+    }
 }
 
 /// Kopi av uttrykket der `f` får bytte ut noder; ellers beholdes de.

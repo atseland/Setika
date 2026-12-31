@@ -2,7 +2,7 @@
 
 use super::Click;
 use super::slots::Slot;
-use crate::compute::{bind_point, intersect, point_on, total};
+use crate::compute::{bind_point, meeting, point_on, total};
 use crate::graph;
 use crate::picks::Picked;
 use crate::{Construction, Definition, GeoError, GeoObject, ObjectId, ObjectKind, Point2};
@@ -105,7 +105,7 @@ pub(super) fn curve_crossings(
     let (Some(first), Some(second)) = (c.get(a), c.get(b)) else { return Vec::new() };
     (0..total(&first.value, first.kind, &second.value, second.kind))
         .filter_map(|index| {
-            let p = intersect(&first.value, &second.value, index)?;
+            let p = meeting(&c.state, a, b, index)?.as_point()?;
             Some((Definition::Intersection { a, b, index }, p))
         })
         .collect()

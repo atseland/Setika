@@ -348,18 +348,11 @@ pub(crate) fn missing_solution(state: &State, def: &ConicDef) -> Option<setika_e
     }
 }
 
-/// Antall tangenter fra punktet: én når det ligger på kurven, også når kurven er en sirkel (E101;
-/// samme grense som [`crate::geom::tangent`], som ellers gir samme linje to ganger).
+/// Antall tangenter fra punktet: én når det ligger på kurven, også når kurven er en sirkel (E101).
+/// Fra et punkt inni kurven er de to uten verdi, og kan få det når punktet dras.
 pub(crate) fn tangent_count(state: &State, point: ObjectId, conic: ObjectId) -> usize {
-    let on = || {
-        let p = state.objects.get(&point)?.value.as_point()?;
-        match state.objects.get(&conic)?.value {
-            GeoValue::Conic(ref c) => Some(super::solve::is_on(c, p)),
-            GeoValue::Circle { center, radius } => {
-                Some(((p - center).norm() - radius).abs() <= crate::geom::EPS * (1.0 + radius))
-            }
-            _ => None,
-        }
-    };
-    if on() == Some(true) { 1 } else { 2 }
+    match super::place(state, point, conic) {
+        Some(super::Place::On) => 1,
+        _ => 2,
+    }
 }

@@ -134,3 +134,14 @@ fn without_angles(e: &Expr) -> bool {
         && !matches!(e, Expr::Unary { op: UnaryOp::Degree, .. })
         && e.children().into_iter().all(without_angles)
 }
+
+/// Punktene `points` gir på originalen, flyttet dit bildet `object` har dem, uten avrunding.
+pub(crate) fn exact_image(
+    state: &State,
+    object: &GeoObject,
+    points: impl FnOnce(&State, ObjectId) -> Option<Vec<Option<[Expr; 2]>>>,
+) -> Option<Vec<Option<[Expr; 2]>>> {
+    let (scratch, of, moved) = origin(state, object, super::intersect::LINE_DEPTH)?;
+    let points = points(&scratch, of)?;
+    Some(points.into_iter().map(|p| p.map(|p| moved.image(&p))).collect())
+}

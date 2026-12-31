@@ -402,6 +402,34 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal((await t.casRows())[0].input, "f(x) := x^2");
   });
 
+  it("definisjonen øverst i Egenskaper følger endringen, også når navnet byttes (#280)", async () => {
+    await t.app("2D");
+    await t.casType("k := 2");
+    await t.casType("A := (k, 1)");
+    const dialog = await t.casProperties(2);
+    const heading = dialog.locator("p.mat");
+    const shows = (text) =>
+      t.until(async () => (await heading.textContent()) === text, `overskriften er ${text}`);
+    await shows("A = (k, 1)");
+    const definition = dialog.getByRole("textbox", { name: "Definisjon" });
+    // En definisjon som ikke godtas, endrer ikke objektet, og da ikke overskriften.
+    await definition.fill("(3, ");
+    await definition.press("Tab");
+    await dialog.getByRole("alert").waitFor();
+    await shows("A = (k, 1)");
+    await definition.fill("(3, 1)");
+    await definition.press("Tab");
+    await shows("A = (3, 1)");
+    assert.equal(await definition.inputValue(), "(3, 1)");
+    const name = dialog.getByRole("textbox", { name: "Navn" });
+    await name.fill("B");
+    await name.press("Tab");
+    await shows("B = (3, 1)");
+    if (process.env.S82_BILDE) await t.page.screenshot({ path: process.env.S82_BILDE });
+    await dialog.getByRole("button", { name: "Ferdig" }).click();
+    await t.until(async () => (await t.named("B"))?.name === "B", "punktet heter B");
+  });
+
   it("en rad med navn som mangler, spør med «Lag glidere» uten at øyet trykkes (S1)", async () => {
     await t.app("2D");
     await enter(1, "q(x) := a x^2 + b");

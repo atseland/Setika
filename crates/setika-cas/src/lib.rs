@@ -47,6 +47,7 @@ mod mpoly;
 mod node;
 mod numeric;
 mod ode;
+mod on_curve;
 mod order;
 mod partial;
 mod parts;
@@ -104,6 +105,7 @@ pub use graph::{
 };
 pub use inequality::solution_intervals;
 pub use long_sum::{EXACT_TERMS, LongSum, longest_chain};
+pub use on_curve::{Position, ROUNDED, beside_when_exact, position};
 pub use order::with_display_order;
 pub use undefined::{chosen_arguments, computed_parts, undefined_here, undefined_part};
 
@@ -651,9 +653,8 @@ pub fn inflection_points(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> R
     })
 }
 
-/// Ligger punktet `(x, y)` på grafen til `expr`? Eksakt likhet teller. Et punkt med desimaltall kan
-/// være avrundet: da avgjør tallverdien med den samme relative toleransen som geometrien bruker for
-/// et punkt på et objekt (`1e-8`), og svaret er tilnærmet når punktet ikke ligger der som skrevet.
+/// Ligger punktet `(x, y)` på grafen til `expr`? Svaret er tilnærmet når punktet er skrevet med
+/// desimaltall og bare nesten ligger der ([`position`]).
 pub fn on_graph(expr: &Expr, var: &str, x: &Expr, y: &Expr) -> Result<bool> {
     let value = substitute(expr, var, x)?;
     if same_value(&value, y) {
@@ -661,16 +662,19 @@ pub fn on_graph(expr: &Expr, var: &str, x: &Expr, y: &Expr) -> Result<bool> {
     }
     let number = |e: &Expr| eval_f64(e, &EmptyEnv).ok().filter(|v| v.is_finite());
     let near = match (number(&value), number(y)) {
-        (Some(v), Some(w)) => (v - w).abs() <= 1e-8 * (1.0 + w.abs()),
+        (Some(v), Some(w)) => (v - w).abs() <= ROUNDED * (1.0 + w.abs()),
         _ => false,
     };
-    if near && decide(&Expr::equation(value, y.clone())) == Some(false) {
-        if !has_decimal(x) && !has_decimal(y) {
-            return Ok(false);
-        }
+    // Langt unna trenger ikke den eksakte forskjellen.
+    if !near {
+        return Ok(false);
+    }
+    let off = Expr::binary(BinaryOp::Sub, value, y.clone());
+    let found = position(&off, has_decimal(x) || has_decimal(y), near);
+    if found == Position::Rounded {
         budget::mark_approximated();
     }
-    Ok(near)
+    Ok(found != Position::Beside)
 }
 
 /// Ligger `var = at` innenfor definisjonsmengden til `expr`?

@@ -15,6 +15,7 @@ use setika_space::{
 use super::crossing::{self, Hits};
 use super::exact::{self, Common, Thing};
 use super::value::{self, Solid, SpaceValue, Straight};
+use crate::alongside::{End, Reach, Shared, overlap};
 use crate::construction::State;
 use crate::expression::{self, Checked, GeoEnv, Related};
 use crate::{Dimension, GeoError, GeoValue, ObjectKind};
@@ -447,6 +448,16 @@ pub(crate) fn coinciding(state: &State, args: &[Expr]) -> Related {
         else {
             return Related::No;
         };
+        if let Some(shared) = alongside(state, (first, a), (arg, b)) {
+            match shared {
+                Shared::Stretch => continue,
+                Shared::Nothing | Shared::Point(_) => return Related::No,
+                Shared::Unknown => {
+                    found = Related::Unknown;
+                    continue;
+                }
+            }
+        }
         if !near(a, b) {
             return Related::No;
         }
@@ -463,6 +474,65 @@ pub(crate) fn coinciding(state: &State, args: &[Expr]) -> Related {
     found
 }
 
+/// Hva to rette kurver på samme linje i rommet har felles, når minst én er et linjestykke. `None` når
+/// de ikke ligger på samme linje.
+fn alongside(
+    state: &State,
+    a: (&Expr, &SpaceValue),
+    b: (&Expr, &SpaceValue),
+) -> Option<Shared<Expr>> {
+    use SpaceValue as S;
+    if !matches!(
+        (a.1, b.1),
+        (S::Segment { .. }, S::Segment { .. } | S::Line(_)) | (S::Line(_), S::Segment { .. })
+    ) {
+        return None;
+    }
+    let line = |v: &SpaceValue| value::straight(&GeoValue::Space(v.clone())).map(|s| s.line);
+    let (l, m) = (line(a.1)?, line(b.1)?);
+    if !matches!(line_line(&l, &m), LineLine::Coincident) {
+        return None;
+    }
+    let reader = exact::Reader::new(exact::InFigure(state));
+    let reach = |(arg, value): (&Expr, &SpaceValue), dir: Vec3| {
+        let ends = match value {
+            S::Segment { a, b } => {
+                let (keys, exact) = (segment_ends(state, arg), reader.read(arg));
+                let exact = |i: usize| match &exact {
+                    Some(Thing::Segment(p, q)) => Some([p, q][i].to_vec()),
+                    _ => None,
+                };
+                [(0, a), (1, b)].map(|(i, p)| {
+                    let key = keys.as_ref().and_then(|keys| keys.get(i).cloned());
+                    Some(End { at: vec![p.x, p.y, p.z], key, exact: exact(i) })
+                })
+            }
+            _ => [None, None],
+        };
+        Reach { dir: vec![dir.x, dir.y, dir.z], ends }
+    };
+    let same = || {
+        let related = || exact::coincide(&reader.read(a.0)?, &reader.read(b.0)?);
+        related().unwrap_or(Related::Unknown)
+    };
+    overlap(&reach(a, l.dir), &reach(b, m.dir), same)
+}
+
+/// Punktene linjestykket `arg` er skrevet med.
+fn segment_ends(state: &State, arg: &Expr) -> Option<Vec<Expr>> {
+    let written = match arg {
+        Expr::Symbol(name) => {
+            let e = state.by_name(name).ok()?.definition.expr()?.clone();
+            e.assigned_value().cloned().unwrap_or(e)
+        }
+        e => e.clone(),
+    };
+    match written {
+        Expr::Call { name, args } if lookup(&name) == Some(Cmd::Segment) => Some(args),
+        _ => None,
+    }
+}
+
 /// Ligger figurene så tett at flyttallene ikke skiller dem?
 fn near(a: &SpaceValue, b: &SpaceValue) -> bool {
     use SpaceValue as S;
@@ -470,6 +540,9 @@ fn near(a: &SpaceValue, b: &SpaceValue) -> bool {
         (S::Plane(p), S::Plane(q)) => matches!(plane_plane(p, q), PlanePlane::Coincident),
         (S::Line(l), S::Plane(p)) | (S::Plane(p), S::Line(l)) => {
             matches!(line_plane(l, p), LinePlane::Contained)
+        }
+        (S::Segment { a, b }, S::Plane(p)) | (S::Plane(p), S::Segment { a, b }) => {
+            Line3::through(*a, *b).is_ok_and(|l| matches!(line_plane(&l, p), LinePlane::Contained))
         }
         (S::Line(l), S::Line(m)) => matches!(line_line(l, m), LineLine::Coincident),
         (S::Sphere(p), S::Sphere(q)) => {
@@ -723,6 +796,18 @@ fn in_figure(a: &Args<'_>, tys: &[Ty]) -> Option<SpaceValue> {
                 LineLine::Intersect(x) if p.contains(x) && q.contains(x) => {
                     Some(SpaceValue::Point(x))
                 }
+                LineLine::Coincident => match (a.object(0)?, a.object(1)?) {
+                    (GeoValue::Space(p), GeoValue::Space(q)) => {
+                        match alongside(a.state, (&a.args[0], p), (&a.args[1], q))? {
+                            Shared::Point(end) => {
+                                let at: [f64; 3] = end.at.try_into().ok()?;
+                                Some(SpaceValue::Point(Vec3::from(at)))
+                            }
+                            _ => None,
+                        }
+                    }
+                    _ => None,
+                },
                 _ => None,
             }
         }

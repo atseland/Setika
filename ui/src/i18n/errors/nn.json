@@ -838,7 +838,7 @@
   "error.row.parameterDomain": "Ei parameterframstilling med definisjonsmengd blir skriven som ein vektorfunksjon: {suggestion}.",
   "error.row.parameterDefined": "«{name}» er definert frå før, så rada gir eitt punkt og ikkje ei linje. Skriv parameteren med eit namn som ikkje er definert.",
   "error.row.coordinateCount": "Venstre side har {left} koordinatar, og høgre side har {right}.",
-  "error.row.coincide": "Objekta fell saman, så dei har felles punkt overalt.",
+  "error.row.coincide": "Objekta har uendeleg mange punkt felles.",
   "error.row.curveSearched": "Viser berre treff for {name} frå {from} til {to}. Det kan finnast fleire utanfor.",
   "error.row.curveNotFound": "Fann ingen treff for {name} frå {from} til {to}. Det kan finnast nokre utanfor.",
   "error.row.noCrossing": "Objekta skjer ikkje kvarandre.",

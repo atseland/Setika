@@ -1634,6 +1634,15 @@ impl Evaluator<'_> {
                 [first, second, ..] => usize::from(cas::tangent_curve_is_second(first, second)),
                 _ => 0,
             };
+            // Et punkt like ved grafen ligger ikke på den når tallene slik de er skrevet, sier det.
+            // Raden regner på de samme tallene (#280).
+            let at = 1 - curve;
+            if let (Some(Expr::Symbol(point)), Some(Expr::Tuple(_))) = (args.get(at), ready.get(at))
+                && let Some(exact) = self.lookup.exact_point(point)
+                && cas::beside_when_exact(&ready[curve], &ready[at], &exact)
+            {
+                ready[at] = exact;
+            }
             for (index, found) in tangent_domains.into_iter().enumerate() {
                 if index == curve {
                     let item = std::mem::replace(&mut ready[index], Expr::int(0));

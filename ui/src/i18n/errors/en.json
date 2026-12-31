@@ -838,7 +838,7 @@
   "error.row.parameterDomain": "Parametric equations with a domain are written as a vector function: {suggestion}.",
   "error.row.parameterDefined": "“{name}” is already defined, so the row gives one point, not a line. Use a parameter name that is not defined.",
   "error.row.coordinateCount": "The left side has {left} coordinates, and the right side has {right}.",
-  "error.row.coincide": "The objects coincide, so they have points in common everywhere.",
+  "error.row.coincide": "The objects have infinitely many points in common.",
   "error.row.curveSearched": "Shows only points for {name} from {from} to {to}. There may be more outside.",
   "error.row.curveNotFound": "Found no points for {name} from {from} to {to}. There may be some outside.",
   "error.row.noCrossing": "The objects do not intersect.",
