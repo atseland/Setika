@@ -91,7 +91,7 @@ pub use construction::{
 pub use defer::DeferPolicy;
 pub use definition::{Definition, ObjectKind, Turn};
 pub use error::GeoError;
-pub use expression::LimitReached;
+pub use expression::{Direction, LimitReached, Related, direction_of, related};
 pub use geom::Point2;
 pub(crate) use geom::Vec2;
 pub use graph::{GraphEnd, GraphFeatures, GraphFrame, Outline, Turning};

@@ -7,13 +7,14 @@
 //! leses av de samme tallene.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use setika_expr::BinaryOp::{Add, Div, Mul, Sub};
 use setika_expr::commands::{self, MeasureOp, Op, Owner, SpaceOp};
 use setika_expr::{EmptyEnv, Expr, Number, RelOp, eval_f64};
 
 use crate::construction::State;
+use crate::expression::{Related, measured};
 use crate::symbolic::{self, Binding, Lookup, StateLookup, rewrite};
 use crate::{Definition as Built, GeoObject, ObjectKind, angles};
 
@@ -86,7 +87,7 @@ pub trait Source {
 
 /// Det som er skrevet i figuren, med navnene satt inn. Mål og konstruksjoner i planet er flyttall
 /// her og har ingen eksakt verdi.
-pub(super) struct InFigure<'s>(pub &'s State);
+pub(crate) struct InFigure<'s>(pub &'s State);
 
 impl Source for InFigure<'_> {
     fn find(&self, name: &str) -> Option<&GeoObject> {
@@ -118,7 +119,7 @@ fn same_number(v: f64) -> Option<Expr> {
 }
 
 /// `e` med navnene satt inn, i radianer. `None` når noe i det bare er kjent som flyttall.
-pub(super) fn written(state: &State, e: &Expr) -> Option<Expr> {
+pub(crate) fn written(state: &State, e: &Expr) -> Option<Expr> {
     let lookup = Written { state, measured: Cell::new(false) };
     let e = if state.degrees { angles::radian_form(e) } else { e.clone() };
     let e = symbolic::expand(&e, &lookup).ok()?;
@@ -131,7 +132,7 @@ pub(super) fn floats(state: &State, e: &Expr) -> Expr {
 }
 
 /// `e` forenklet. `None` når motoren rundet av underveis.
-pub(super) fn worked_out(e: &Expr) -> Option<Expr> {
+pub(crate) fn worked_out(e: &Expr) -> Option<Expr> {
     let (approximation, caveat) = (setika_cas::approximation(), setika_cas::caveat());
     setika_cas::clear_approximation();
     let value = setika_cas::simplify(e).ok();
@@ -139,6 +140,19 @@ pub(super) fn worked_out(e: &Expr) -> Option<Expr> {
     setika_cas::set_approximation(approximation);
     setika_cas::set_caveat(caveat);
     value.filter(|_| exact)
+}
+
+/// Punktet eller vektoren i planet når det er laget av andre figurer (`Vektor(A, B)`, et midtpunkt)
+/// og tallene er kjent eksakt.
+fn made(state: &State, object: &GeoObject) -> Option<Expr> {
+    if object.kind.is_space() || measured(state, object.id, &mut BTreeSet::new()) {
+        return None;
+    }
+    let items = crate::graph::exact_direction(state, object.id)?.to_vec();
+    Some(match object.kind {
+        ObjectKind::Vector => Expr::vector(items),
+        _ => Expr::Tuple(items),
+    })
 }
 
 /// Definisjonene i figuren. `measured` blir sann når et navn eller et mål bare er et flyttall.
@@ -150,8 +164,8 @@ struct Written<'s> {
 impl Lookup for Written<'_> {
     fn binding(&self, name: &str) -> Option<Binding> {
         use ObjectKind as K;
-        let binding = StateLookup(self.state).binding(name)?;
-        let Ok(object) = self.state.by_name(name) else { return Some(binding) };
+        let binding = StateLookup(self.state).binding(name);
+        let Ok(object) = self.state.by_name(name) else { return binding };
         let exact = match object.kind {
             K::Number | K::Angle => object.effective_expr().is_some(),
             K::Point | K::Vector | K::Point3 | K::Vector3 => {
@@ -164,13 +178,16 @@ impl Lookup for Written<'_> {
                     let e = if self.state.degrees { angles::radian_form(&e) } else { e };
                     return Some(Binding::Value(e));
                 }
+                if let Some(e) = made(self.state, object) {
+                    return Some(Binding::Value(e));
+                }
                 false
             }
             K::Segment | K::Segment3 | K::Arc | K::Locus => false,
             _ => true,
         };
         self.measured.set(self.measured.get() || !exact);
-        Some(binding)
+        binding
     }
 
     fn hook(&self, name: &str, args: &[Expr]) -> Option<Expr> {
@@ -753,6 +770,48 @@ pub fn common(crossed: &[Thing]) -> Option<Common> {
         }
         _ => None,
     }
+}
+
+/// Er figurene den samme, eller ligger linjen i planet? `Unknown` når de møtes likevel, så tett at
+/// figuren ikke fant det. `None` når motoren ikke kan avgjøre det.
+pub(super) fn coincide(a: &Thing, b: &Thing) -> Option<Related> {
+    use Thing as T;
+    let zero = |e: Expr| is_zero(&e).map(Related::from);
+    match (a, b) {
+        (T::Plane(n, d), T::Plane(m, e)) => match all_zero(&cross(n, m))? {
+            true => {
+                all_zero(&[0, 1, 2].map(|i| bin(Sub, &bin(Mul, &n[i], e), &bin(Mul, &m[i], d))))
+                    .map(Related::from)
+            }
+            false => Some(Related::Unknown),
+        },
+        (T::Plane(n, d), T::Line(p, v)) | (T::Line(p, v), T::Plane(n, d)) => {
+            match is_zero(&dot(n, v))? {
+                true => zero(bin(Sub, &dot(n, p), d)),
+                false => Some(Related::Unknown),
+            }
+        }
+        (T::Line(p, u), T::Line(q, v)) => match all_zero(&cross(u, v))? {
+            true => all_zero(&cross(u, &from_to(p, q))).map(Related::from),
+            false if two_lines((p, u), (q, v)).is_some() => Some(Related::Unknown),
+            false => Some(Related::No),
+        },
+        (T::Sphere(m, r), T::Sphere(n, s)) => match all_zero(&from_to(m, n))? {
+            true => zero(bin(Sub, r, s)),
+            false => Some(Related::Unknown),
+        },
+        _ => None,
+    }
+}
+
+/// Møtes ikke kulene, avgjort av motoren?
+pub(super) fn spheres_apart((m, r): (&Triple, &Expr), (n, s): (&Triple, &Expr)) -> Option<bool> {
+    let between = from_to(m, n);
+    let away = dot(&between, &between);
+    let (sum, gap) = (bin(Add, r, s), bin(Sub, r, s));
+    let outside = exact(&bin(Sub, &away, &bin(Mul, &sum, &sum)))?;
+    let inside = exact(&bin(Sub, &bin(Mul, &gap, &gap), &away))?;
+    Some(is_positive(&outside)? || is_positive(&inside)?)
 }
 
 /// Kvadratet av radien i snittet mellom et plan og en kule. Negativt når de ikke møtes.

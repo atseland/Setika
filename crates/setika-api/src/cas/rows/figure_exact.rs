@@ -575,14 +575,32 @@ fn line_direction(c: &Construction, id: ObjectId) -> Option<Pair> {
     }
 }
 
-/// Retningen til den rette figuren `e` er navnet på, i planet eller rommet, som vektor.
-pub(super) fn straight_direction(c: &Construction, e: &Expr) -> Option<Expr> {
-    let Expr::Symbol(name) = e else { return None };
-    let id = c.find(name)?;
-    match super::exact_space::exact_space_line(c, c.get(id)?) {
-        Some((_, direction)) => Some(direction),
-        None => line_direction(c, id).map(|(x, y)| Expr::vector(vec![x, y])),
+/// Retningen til linjen, strålen, linjestykket eller vektoren `id` i planet.
+pub(super) fn plane_direction(c: &Construction, id: ObjectId) -> Option<Pair> {
+    match c.get(id)?.kind {
+        ObjectKind::Vector => vector_of(c, id),
+        _ => line_direction(c, id).or_else(|| typed_direction(c, id)),
     }
+}
+
+/// Retningen til linjen `id` når likningen er skrevet med navn og vinkler (`y = a*x`, `y = sin(30)*x`).
+fn typed_direction(c: &Construction, id: ObjectId) -> Option<Pair> {
+    let object = c.get(id)?;
+    let Expr::Equation { lhs, rhs } = object.effective_expr()? else { return None };
+    if object.kind != ObjectKind::Line {
+        return None;
+    }
+    let left = bin(Sub, (**lhs).clone(), (**rhs).clone());
+    let at = |x: i64, y: i64| {
+        let value = super::references::rewrite(&left, &|e| match e {
+            Expr::Symbol(s) if s == "x" => Some(Expr::int(x)),
+            Expr::Symbol(s) if s == "y" => Some(Expr::int(y)),
+            _ => None,
+        });
+        super::exact_space::exact_number(c, &value)
+    };
+    let (zero, one_x, one_y) = (at(0, 0)?, at(1, 0)?, at(0, 1)?);
+    Some((bin(Sub, one_y, zero.clone()), bin(Sub, zero, one_x)))
 }
 
 /// Retningene til `a` og `b` i planet, skrevet med tall, slik motoren måler vinkelen mellom dem:

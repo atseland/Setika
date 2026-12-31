@@ -3,7 +3,7 @@
 
 use super::comparison::{Basis, Checked, Computed, Leaf};
 use super::corners::measured_fault;
-use super::figure_exact::straight_direction;
+use super::exact_space::exact_direction;
 use super::measure::{
     Measures, bare_r_squared, distribution_lines, exact_points_inserted, measured_from,
     measures_solutions, regression_asked, wrong_list_arity,
@@ -415,32 +415,50 @@ fn refused(expr: &Expr, c: &Construction, definitions: &Definitions) -> Option<M
         .or_else(|| is_predicate(expr).then(|| predicate_on_points(expr))?)
 }
 
-/// `ErParallell([1, 0], [2, 0])`: avgjort her, så svaret blir 1 eller 0 som fra figuren. Kan det
-/// ikke avgjøres eksakt, sier raden det. Linjer i figuren avgjøres likt når retningen er kjent
-/// eksakt: `y = x/3` og `y = 0.3333333333*x` er ikke parallelle (#277). Ellers svarer figuren.
+/// `ErParallell([1, 0], [2, 0])`: avgjort her, så svaret blir 1 eller 0 som fra figuren. Vektorer,
+/// linjer og plan avgjøres likt når retningene er kjent eksakt: `y = x/3` og `y = 0.3333333333*x` er
+/// ikke parallelle (#277, #278). Ellers svarer figuren. Kan heller ikke den skille retningene, sier
+/// raden at det ikke kan avgjøres.
 fn predicate_decided(
     expr: &Expr,
     c: &Construction,
     definitions: &Definitions,
 ) -> Result<Expr, Message> {
     let undecided = RefCell::new(None);
-    let lines = |e: &Expr| {
+    let figures = |e: &Expr| {
         let Expr::Call { name, args } = e else { return None };
-        let args = args.iter().map(|a| straight_direction(c, a)).collect::<Option<_>>()?;
-        written_vectors_truth(&Expr::call(name.clone(), args), definitions)?.ok()
+        let op = predicate(name)?;
+        let [a, b] = args.as_slice() else { return None };
+        let exact = || {
+            let (a, b) = (exact_direction(c, a)?, exact_direction(c, b)?);
+            setika_geo::related(op == MeasureOp::IsParallel, &a, &b)
+        };
+        match exact() {
+            Some(truth) => Some(Ok(truth)),
+            None if c.direction_unknown(e) => {
+                Some(Err(msg!("geo.predicateRounded", name = name.clone())))
+            }
+            None => None,
+        }
     };
-    let truth = |e: &Expr| written_vectors_truth(e, definitions).or_else(|| lines(e).map(Ok));
+    let vectors = |e: &Expr| {
+        let truth = written_vectors_truth(e, definitions)?;
+        Some(truth.map_err(|name| msg!("geo.predicateUndecided", name = name)))
+    };
+    // Koordinatene i et navn kan være avrundet, og det vet figuren; motoren ser bare sifrene.
+    let truth = |e: &Expr| match vectors(e) {
+        Some(Ok(truth)) => figures(e).or(Some(Ok(truth))),
+        Some(undecided) => Some(undecided),
+        None => figures(e),
+    };
     let expr = rewrite(expr, &|e| match truth(e)? {
         Ok(truth) => Some(Expr::int(i64::from(truth))),
-        Err(name) => {
-            undecided.replace(Some(name));
+        Err(message) => {
+            undecided.replace(Some(message));
             None
         }
     });
-    match undecided.take() {
-        Some(name) => Err(msg!("geo.predicateUndecided", name = name)),
-        None => Ok(expr),
-    }
+    undecided.take().map_or(Ok(expr), Err)
 }
 
 /// `expr` med målene i figuren satt inn, så motoren kan regne det ut.
@@ -503,7 +521,7 @@ fn run_rounded(
         return Outcome::failed(message);
     }
     let predicate = is_predicate(&expr);
-    let expr = match predicate {
+    let expr = match asks_direction(&expr) {
         true => match predicate_decided(&expr, c, definitions) {
             Ok(expr) => expr,
             Err(message) => return Outcome::failed(message),
@@ -1036,9 +1054,21 @@ fn is_predicate(expr: &Expr) -> bool {
         Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(expr),
         other => other,
     };
-    let Expr::Call { name, .. } = value else { return false };
-    commands::named(name)
-        .any(|r| matches!(r.op, Op::Measure(MeasureOp::IsParallel | MeasureOp::IsPerpendicular)))
+    matches!(value, Expr::Call { name, .. } if predicate(name).is_some())
+}
+
+/// `ErParallell` eller `ErVinkelrett`.
+pub(super) fn predicate(name: &str) -> Option<MeasureOp> {
+    commands::named(name).find_map(|r| match r.op {
+        Op::Measure(op @ (MeasureOp::IsParallel | MeasureOp::IsPerpendicular)) => Some(op),
+        _ => None,
+    })
+}
+
+/// Står `ErParallell` eller `ErVinkelrett` et sted i uttrykket?
+fn asks_direction(expr: &Expr) -> bool {
+    matches!(expr, Expr::Call { name, .. } if predicate(name).is_some())
+        || expr.children().into_iter().any(asks_direction)
 }
 
 /// `Min(x^2, -1 <= x <= 2)`: et intervall som ulikhet i kallet. Uten melding sto raden uregnet
@@ -1101,10 +1131,7 @@ fn predicate_on_points(expr: &Expr) -> Option<Message> {
 /// klart ulik 0.
 fn written_vectors_truth(value: &Expr, definitions: &Definitions) -> Option<Result<bool, String>> {
     let Expr::Call { name, args } = value else { return None };
-    let op = commands::named(name).find_map(|r| match r.op {
-        Op::Measure(op @ (MeasureOp::IsParallel | MeasureOp::IsPerpendicular)) => Some(op),
-        _ => None,
-    })?;
+    let op = predicate(name)?;
     let [a, b] = args.as_slice() else { return None };
     // `[1, 0]`, eller `Vektor((1, 0))` slik raden står når den ikke regnes ut (figurraden).
     let items = |e: &Expr| -> Option<Vec<Expr>> {

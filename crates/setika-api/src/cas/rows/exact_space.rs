@@ -18,7 +18,7 @@ use setika_geo::exact_space::{
     self, Solid, Source, Thing, Triple, all_zero, along, area_vector, bin, cross, dot, exact,
     exact_triple, flat, from_to, is_zero, length, root, sum,
 };
-use setika_geo::{Construction, GeoObject, GeoValue, SpaceValue};
+use setika_geo::{Construction, Direction, GeoObject, GeoValue, SpaceValue};
 
 /// Tallene i figuren, med mål og konstruksjoner i planet regnet eksakt.
 struct Rows<'c>(&'c Construction);
@@ -341,6 +341,33 @@ pub(super) fn exact_coordinates(c: &Construction, object: &GeoObject) -> Option<
         return None;
     }
     shown_form(decimal, canonical(&thing)?)
+}
+
+/// Tallet `e`, slik det står i en definisjon i figuren, regnet ut uten avrunding.
+pub(super) fn exact_number(c: &Construction, e: &Expr) -> Option<Expr> {
+    let e = match c.degrees() {
+        true => setika_geo::angles::radian_form(e),
+        false => e.clone(),
+    };
+    Rows(c).value(&e).map(|(value, _)| value)
+}
+
+/// Retningen til figuren `arg` med alle sifrene som er skrevet, og om den er normalen til et plan. Et
+/// punkt i figuren står for stedsvektoren sin.
+pub(super) fn exact_direction(c: &Construction, arg: &Expr) -> Option<Direction> {
+    let id = match arg {
+        Expr::Symbol(name) => Some(c.find(name)?),
+        _ => None,
+    };
+    let in_plane = id.and_then(|id| super::figure_exact::plane_direction(c, id));
+    let found = match in_plane {
+        Some((x, y)) => ([x, y, Expr::int(0)], false),
+        None => match reader(c).read(arg)? {
+            Thing::Point(p) if id.is_some() => (p, false),
+            thing => setika_geo::direction_of(thing)?,
+        },
+    };
+    c.has_direction(arg, &found).then_some(found)
 }
 
 /// Punktet og retningen til linjen `object` i rommet, slik svaret viser dem.

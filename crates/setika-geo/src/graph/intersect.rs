@@ -705,7 +705,7 @@ fn written_equation(conic: &GeoObject) -> Option<Expr> {
 }
 
 /// `venstre − høyre` for en likning i bare `x` og `y`.
-fn zero_side(equation: &Expr) -> Option<Expr> {
+pub(super) fn zero_side(equation: &Expr) -> Option<Expr> {
     let Expr::Equation { lhs, rhs } = equation else { return None };
     let plain = |e: &Expr| e.free_symbols().iter().all(|s| s == "x" || s == "y");
     (plain(lhs) && plain(rhs))
@@ -876,6 +876,9 @@ fn exact_object_within(state: &State, id: ObjectId, roots: bool, depth: u32) -> 
                     exact_object_within(state, *b, roots, d),
                 )
             }),
+            Definition::Center { object: circle } => {
+                circle_center(state, *circle).and_then(|p| same_point(p, value))
+            }
             Definition::Inline(d) if d.tool() == "Midpoint" => match (d.arguments(), inner) {
                 ([a, b], Some(d)) => half(
                     exact_argument_within(state, a, roots, d),
@@ -1013,6 +1016,29 @@ fn crossing([a1, b1, c1]: [Expr; 3], [a2, b2, c2]: [Expr; 3], value: Point2) -> 
     same_point([x, y], value)
 }
 
+/// Sentrum i sirkelen `id`, av likningen `k·(x² + y²) + a·x + b·y + c = 0`: `-a/2k` og `-b/2k`.
+fn circle_center(state: &State, id: ObjectId) -> Option<[Expr; 2]> {
+    if !matches!(state.objects.get(&id)?.value, GeoValue::Circle { .. }) {
+        return None;
+    }
+    let e = exact_equation(state, id)?;
+    let at = |x, y| {
+        let e = replace_y(&replace_symbol(&e, "x", &Expr::int(x)), &Expr::int(y));
+        setika_cas::simplify(&e).ok()
+    };
+    let sub = |a: Expr, b: Expr| Expr::binary(BinaryOp::Sub, a, b);
+    let along = |plus: Expr, minus: Expr, middle: Expr| {
+        // f(1) − f(−1) = 2a og f(1) + f(−1) − 2f(0) = 2k.
+        let slope = sub(minus.clone(), plus.clone());
+        let twice = Expr::binary(BinaryOp::Mul, Expr::int(2), middle);
+        let bend = sub(Expr::binary(BinaryOp::Add, plus, minus), twice);
+        let bend = Expr::binary(BinaryOp::Mul, Expr::int(2), bend);
+        setika_cas::simplify(&Expr::binary(BinaryOp::Div, slope, bend)).ok()
+    };
+    let middle = at(0, 0)?;
+    Some([along(at(1, 0)?, at(-1, 0)?, middle.clone())?, along(at(0, 1)?, at(0, -1)?, middle)?])
+}
+
 /// `found` når begge koordinatene gir `value`.
 fn same_point(found: [Expr; 2], value: Point2) -> Option<[Expr; 2]> {
     let matches = |c: &Expr, v: f64| {
@@ -1022,7 +1048,7 @@ fn same_point(found: [Expr; 2], value: Point2) -> Option<[Expr; 2]> {
 }
 
 /// Objektet `e` står for: navnet, eller et argument skrevet inne i en kommando, laget i `scratch`.
-pub(super) fn argument_id(scratch: &mut State, e: &Expr) -> Option<ObjectId> {
+pub(crate) fn argument_id(scratch: &mut State, e: &Expr) -> Option<ObjectId> {
     if let Expr::Symbol(name) = e
         && let Ok(object) = scratch.by_name(name)
     {
@@ -1146,7 +1172,7 @@ fn beyond_noise(q: &[f64; 6], f: &dyn Fn(f64) -> f64, p: Point2) -> bool {
 }
 
 /// `expr` med `name` byttet ut med `value`.
-pub(super) fn replace_symbol(expr: &Expr, name: &str, value: &Expr) -> Expr {
+pub(crate) fn replace_symbol(expr: &Expr, name: &str, value: &Expr) -> Expr {
     match expr {
         Expr::Symbol(s) if s == name => value.clone(),
         other => other.map_children(|e| replace_symbol(e, name, value)),
@@ -1162,7 +1188,7 @@ pub(super) fn short(v: f64) -> bool {
 }
 
 /// `expr` med `y` byttet ut med `value`.
-pub(super) fn replace_y(expr: &Expr, value: &Expr) -> Expr {
+pub(crate) fn replace_y(expr: &Expr, value: &Expr) -> Expr {
     match expr {
         Expr::Symbol(s) if s == "y" => value.clone(),
         other => other.map_children(|e| replace_y(e, value)),

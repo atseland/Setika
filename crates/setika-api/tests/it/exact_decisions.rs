@@ -990,3 +990,136 @@ fn a_fetched_answer_keeps_the_conditions_it_was_written_with() {
     s.undo();
     assert_eq!(last(&s), "= {}");
 }
+
+/// #278: vektorer, linjer og plan avgjøres med tallene slik de er skrevet, også når typene er
+/// blandet, i rommet og når argumentet er skrevet rett inn. Nullvektoren har ingen retning.
+#[test]
+fn directions_of_every_kind_are_decided_by_the_numbers_as_written() {
+    let u = "u := [1, 2] ;; ";
+    let cases = [
+        (format!("{u}l: y = 2.0000000001x ;; ErParallell(u, l)"), "false"),
+        (format!("{u}l: y = 2x ;; ErParallell(l, u)"), "true"),
+        ("l: y = 2x ;; ErParallell([1, 2], l)".into(), "true"),
+        ("l: y = 2x ;; ErParallell([1, 2.0000000001], l)".into(), "false"),
+        ("v := [1, -0.5000000001] ;; l: y = 2x ;; ErVinkelrett(v, l)".into(), "false"),
+        ("v := [1, -1/2] ;; l: y = 2x ;; ErVinkelrett(v, l)".into(), "true"),
+        ("l: y = sin(30°)x ;; ErParallell([2, 1], l)".into(), "true"),
+        ("l: y = 2x ;; m := Roter(l, (0, 0), 90°) ;; ErVinkelrett(l, m)".into(), "true"),
+        ("u := [0, 0] ;; l: y = 2x ;; ErParallell(u, l)".into(), "cas.usage"),
+        // Midt i et regnestykke og i et vilkår.
+        (format!("{u}l: y = 2.0000000001x ;; 1 + ErParallell(u, l)"), "= 1"),
+        (format!("{u}l: y = 2x ;; Hvis(ErParallell(u, l), 5, 6)"), "= 5"),
+    ];
+    let cases: Vec<(&str, &str)> = cases.iter().map(|(rows, say)| (rows.as_str(), *say)).collect();
+    check(&cases);
+    let line = "l := Linje((0, 0, 0), [1, 2, 3]) ;; ";
+    let plane = "p: x + y + z = 1 ;; ";
+    let on = "m := Linje((1, 0, 0), ";
+    let cases = [
+        (format!("{line}{on}[1, 2, 3.0000000001]) ;; ErParallell(l, m)"), "false"),
+        (format!("{line}{on}[2, 4, 6]) ;; ErParallell(l, m)"), "true"),
+        (format!("{line}ErParallell([1, 2, 3.0000000001], l)"), "false"),
+        (format!("{plane}ErParallell(p, x + y + 1.0000000001z = 2)"), "false"),
+        (format!("{plane}ErParallell(p, 2x + 2y + 2z = 7)"), "true"),
+        (format!("{plane}{on}[1, -1, 0.0000000001]) ;; ErParallell(p, m)"), "false"),
+        (format!("{plane}{on}[1, 1, 1]) ;; ErVinkelrett(p, m)"), "true"),
+        (format!("{plane}{on}[1, 1, 1.0000000001]) ;; ErVinkelrett(p, m)"), "false"),
+    ];
+    check_in_space(&cases);
+    let mut s = ten_digits();
+    run(&mut s, "a := 2 ;; u := [1, 2] ;; l: y = a*x ;; ErParallell(u, l)");
+    let last = |s: &Session| said(&to_value(s.cas_rows().last().unwrap()).unwrap());
+    assert_eq!(last(&s), "true");
+    put_at(&mut s, 1, "a := 2.0000000001");
+    assert_eq!(last(&s), "false");
+    s.undo();
+    assert_eq!(last(&s), "true");
+    put_at(&mut s, 2, "u := [0, 0]");
+    assert_eq!(last(&s), "cas.usage");
+}
+
+/// [`check`] på 3D-flaten.
+fn check_in_space(cases: &[(String, &str)]) {
+    for (rows, expected) in cases {
+        assert_eq!(run(&mut ten_digits_on(SurfaceKind::Space), rows), *expected, "{rows}");
+    }
+}
+
+/// #278: er retningene bare kjent som avrundede tall, sier raden at det ikke kan avgjøres, uten når
+/// svaret følger av hvordan figurene er laget.
+#[test]
+fn directions_known_only_as_rounded_numbers_are_not_guessed() {
+    let measured = "f(x) := ln(x) + x^2 ;; g(x) := 3 - x ;; P := Skjæring(f, g) ;; O := (0, 0) ;; \
+                    l := Linje(O, P) ;; m := Parallell(l, (1, 5)) ;; ";
+    let cases = [
+        (format!("{measured}ErParallell(l, m)"), "≈ true"),
+        (format!("{measured}n := Normal(l, (1, 5)) ;; ErVinkelrett(m, n)"), "≈ true"),
+        (format!("{measured}ErParallell(l, [1, 2])"), "≈ false"),
+        (format!("{measured}w := [x(P), y(P)] ;; ErParallell(l, w)"), "geo.predicateRounded"),
+        (
+            "u := [Normalfordeling(0, 1, 1), 1] ;; l: y = x/Normalfordeling(0, 1, 1) ;; \
+             ErParallell(u, l)"
+                .into(),
+            "geo.predicateRounded",
+        ),
+    ];
+    let cases: Vec<(&str, &str)> = cases.iter().map(|(rows, say)| (rows.as_str(), *say)).collect();
+    check(&cases);
+}
+
+/// #278: figurer som nesten faller sammen, gjør det ikke. Er de bare kjent som avrundede tall, avgjør
+/// måten de er laget på, og ellers sier raden at det ikke kan avgjøres.
+#[test]
+fn figures_coincide_only_when_the_numbers_as_written_say_so() {
+    let line = "l: y = x ;; ";
+    let circle = "k: x^2 + y^2 = 4 ;; ";
+    let conic = "k: x^2/4 + y^2 = 1 ;; ";
+    let measured = "f(x) := ln(x) + x^2 ;; g(x) := 3 - x ;; P := Skjæring(f, g) ;; O := (0, 0) ;; \
+                    l := Linje(O, P) ;; ";
+    let (same, apart, close) = ("row.coincide", "row.noCrossing", "space.crossingTooClose");
+    let cases = [
+        (format!("{line}m: 2y = 2x ;; Skjæring(l, m)"), same),
+        (format!("{line}m: y = x + 0.0000000001 ;; Skjæring(l, m)"), apart),
+        (format!("{line}Skjæring(l, y = x + 1/10^13)"), apart),
+        ("l: y = sqrt(2)x ;; m: sqrt(2)y = 2x ;; Skjæring(l, m)".into(), same),
+        (format!("{circle}m := Sirkel((0, 0), 2) ;; Skjæring(k, m)"), same),
+        (format!("{circle}m := Sirkel((0, 0), 2.0000000001) ;; Skjæring(k, m)"), apart),
+        (format!("{conic}m: x^2 + 4y^2 = 4 ;; Skjæring(k, m)"), same),
+        (format!("{conic}m: x^2 + 4y^2 = 4.0000000001 ;; Skjæring(k, m)"), apart),
+        (format!("{conic}m: (x - 0.0000000001)^2/4 + y^2 = 1 ;; Skjæring(k, m)"), close),
+        (format!("{conic}m: x^2/4 + (y - 7)^2 = 1 ;; Skjæring(k, m)"), apart),
+        (format!("{measured}m := Parallell(l, P) ;; Skjæring(l, m)"), same),
+        (format!("{measured}m := Parallell(l, (1, 5)) ;; Skjæring(l, m)"), apart),
+        (format!("{measured}M := Midtpunkt(O, P) ;; m := Linje(O, M) ;; Skjæring(l, m)"), same),
+        (format!("{measured}Q := (x(P), y(P)) ;; m := Linje(O, Q) ;; Skjæring(l, m)"), close),
+    ];
+    let cases: Vec<(&str, &str)> = cases.iter().map(|(rows, say)| (rows.as_str(), *say)).collect();
+    check(&cases);
+    let plane = "p: x + y + z = 1 ;; ";
+    let line = "l := Linje((0, 0, 0), [1, 2, 3]) ;; ";
+    let ball = "k := Kule((0, 0, 0), 1) ;; ";
+    let cases = [
+        (format!("{plane}q: 3x + 3y + 3z = 3.0000000001 ;; Skjæring(p, q)"), apart),
+        (format!("{plane}q: 3x + 3y + 3z = 3 ;; Skjæring(p, q)"), same),
+        (format!("{plane}Skjæring(p, 2x + 2y + 2z = 2)"), same),
+        (format!("{plane}Skjæring(p, 2x + 2y + 2z = 2, 3x + 3y + 3z = 3)"), same),
+        (format!("{plane}m := Linje((1, 0, 0), [1, -1, 0]) ;; Skjæring(p, m)"), same),
+        (format!("{plane}m := Linje((1, 0, 1/10^10), [1, -1, 0]) ;; Skjæring(p, m)"), apart),
+        (format!("{line}m := Linje((1, 2, 3), [2, 4, 6]) ;; Skjæring(l, m)"), same),
+        (format!("{line}m := Linje((1, 2, 3.0000000001), [1, 2, 3]) ;; Skjæring(l, m)"), apart),
+        (format!("{ball}m: x^2 + y^2 + z^2 = 1 ;; Skjæring(k, m)"), same),
+        (format!("{ball}m := Kule((0, 0, 0), 1.0000000001) ;; Skjæring(k, m)"), apart),
+        (format!("{ball}m := Kule((2.0000000001, 0, 0), 1) ;; Skjæring(k, m)"), apart),
+        (format!("{ball}m := Kule((2, 0, 0), 1) ;; Skjæring(k, m)"), "space.twoSpheres"),
+        (format!("{ball}m := Kule((1/2, 0, 0), 1) ;; Skjæring(k, m)"), "space.twoSpheres"),
+        (format!("{ball}m := Kule((5, 0, 0), 1) ;; Skjæring(k, m)"), apart),
+    ];
+    check_in_space(&cases);
+    let mut s = ten_digits();
+    run(&mut s, "l: y = x ;; m: y = x + 0.0000000001 ;; Skjæring(l, m)");
+    let last = |s: &Session| said(&to_value(s.cas_rows().last().unwrap()).unwrap());
+    put_at(&mut s, 2, "m: y = x + 0");
+    assert_eq!(last(&s), same);
+    s.undo();
+    assert_eq!(last(&s), apart);
+}

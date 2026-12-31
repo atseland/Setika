@@ -15,7 +15,7 @@ use setika_expr::commands::{self, Op, VectorOp};
 use setika_expr::msg;
 use setika_expr::{BinaryOp, Expr};
 use setika_geo::Sliders;
-use setika_geo::{Construction, Dimension, GeoError, ObjectKind};
+use setika_geo::{Construction, Dimension, GeoError, ObjectKind, Related};
 use std::collections::BTreeSet;
 
 /// Navnene som må bli glidere før rad `row` kan vises, eller før objektet til en vist rad som er
@@ -290,13 +290,16 @@ pub(super) fn crossing_note(
     if !is_figure {
         return None;
     }
-    let coinciding = objects.iter().all(|o| c.rests_on_coinciding(o.id))
-        || matches!(args.as_slice(), [a, b] if same_equation(a, b));
+    let mut found = objects.iter().map(|o| c.rests_on_coinciding(o.id));
+    let coinciding = match matches!(args.as_slice(), [a, b] if same_equation(a, b)) {
+        true => Related::Yes,
+        false => found.find(|r| *r != Related::Yes).unwrap_or(Related::Yes),
+    };
     // Et nummer i et intervall sier ikke om grafene møtes utenfor det.
     let in_range = args.len() > 2
         && commands::named(name)
             .any(|r| matches!(r.op, Op::Construction { tag: "GraphIntersection", .. }));
-    if let Some((name, from, to)) = searched.filter(|_| !coinciding) {
+    if let Some((name, from, to)) = searched.filter(|_| coinciding == Related::No) {
         return Some(msg!("row.curveNotFound", name = name, from = from, to = to));
     }
     // `Skjæring(Tangent(Q, f), y = 0)` med to tangenter: ingen av dem er valgt, så raden vet ikke om
@@ -305,9 +308,12 @@ pub(super) fn crossing_note(
         return Some(several);
     }
     match coinciding {
-        true => Some(msg!("row.coincide")),
-        false if in_range => Some(msg!("row.noPoints", reason = msg!("geo.noPointsInSearch"))),
-        false => Some(msg!("row.noCrossing")),
+        Related::Yes => Some(msg!("row.coincide")),
+        Related::Unknown => Some(msg!("space.crossingTooClose")),
+        Related::No if in_range => {
+            Some(msg!("row.noPoints", reason = msg!("geo.noPointsInSearch")))
+        }
+        Related::No => Some(msg!("row.noCrossing")),
     }
 }
 

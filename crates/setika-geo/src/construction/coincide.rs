@@ -1,0 +1,197 @@
+//! Om to figurer faller sammen. Flyttallene kan bare si nei; ligger figurene så tett at de ikke skilles,
+//! avgjør måten de er laget på eller tallene slik de er skrevet, og ellers er svaret ukjent (#278).
+
+use super::{Construction, State};
+use crate::expression::{Related, measured, parallel_by_construction};
+use crate::graph::{exact_equation, replace_symbol, replace_y};
+use crate::space::exact::{bin, is_zero, worked_out};
+use crate::{ConicShape, ConicType, Definition, GeoObject, GeoValue, ObjectId};
+use setika_expr::BinaryOp::{Add, Div, Mul, Sub};
+use setika_expr::{EmptyEnv, Expr, eval_f64};
+use std::collections::BTreeSet;
+
+impl Construction {
+    /// Står objektet `id` på objekter som faller sammen (like linjer, kjeglesnitt eller plan, en linje i
+    /// et plan), enten de har navn eller er skrevet rett inn? Da har en skjæring av dem ingen verdi
+    /// fordi de har felles punkter overalt, ikke fordi de ikke møtes (E160).
+    pub fn rests_on_coinciding(&self, id: ObjectId) -> Related {
+        let Some(object) = self.get(id) else { return Related::No };
+        if let Some(found) = self.curve_crossing(id) {
+            return found.overlap.into();
+        }
+        let pair = |state: &State, parents: &[ObjectId]| match parents {
+            &[a, b] => match (state.get(a), state.get(b)) {
+                (Ok(a), Ok(b)) => coinciding(state, a, b),
+                _ => Related::No,
+            },
+            _ => Related::No,
+        };
+        match &object.definition {
+            Definition::Inline(def) => crate::inline::plain(&self.state, def)
+                .map_or(Related::No, |(scratch, plain)| pair(&scratch, &plain.object_parents())),
+            // I rommet står kallet som et uttrykk, med argumentene slik de er skrevet.
+            Definition::Expression(e) => match e.assigned_value().unwrap_or(e) {
+                Expr::Call { args, .. } => crate::space::coinciding(&self.state, args),
+                _ => Related::No,
+            },
+            _ => pair(&self.state, object.parents()),
+        }
+    }
+}
+
+/// Har de to objektene i planet felles punkter overalt?
+fn coinciding(state: &State, a: &GeoObject, b: &GeoObject) -> Related {
+    let near = near(&a.value, &b.value);
+    if near == Some(false) {
+        return Related::No;
+    }
+    if a.definition == b.definition || same_line(state, a, b) {
+        return Related::Yes;
+    }
+    let equation = |o: &GeoObject| {
+        (!measured(state, o.id, &mut BTreeSet::new())).then(|| exact_equation(state, o.id))?
+    };
+    let exact = || Some(same_set(&coefficients(&equation(a)?)?, &coefficients(&equation(b)?)?));
+    // Kjeglesnitt som bare er kjent som avrundede tall, er ikke sammenlignet.
+    let unknown = if near.is_some() { Related::Unknown } else { Related::No };
+    exact().flatten().unwrap_or(unknown)
+}
+
+/// Kan flyttallene skille figurene? `None` for kjeglesnitt som ikke er sirkler; der avgjør tallene i
+/// likningen.
+fn near(a: &GeoValue, b: &GeoValue) -> Option<bool> {
+    // Avrundingen i koordinatene, ikke en toleranse som vokser med avstanden fra origo.
+    let rounding = |p: crate::geom::Point2, q: crate::geom::Point2| {
+        let size = |o: crate::geom::Point2| o.x.abs().max(o.y.abs());
+        16.0 * f64::EPSILON * size(p).max(size(q))
+    };
+    // En sirkel skrevet som likning (`x^2 + y^2 = 4`).
+    let circle = |v: &GeoValue| match v {
+        GeoValue::Circle { center, radius } => Some((*center, *radius)),
+        GeoValue::Conic(k) if k.kind() == ConicType::Circle => match k.shape {
+            ConicShape::Ellipse { center, a, .. } => Some((center, a)),
+            _ => None,
+        },
+        // En bue ligger på sirkelen sin.
+        GeoValue::Arc(arc) => Some((arc.center, arc.radius)),
+        _ => None,
+    };
+    if let (GeoValue::Arc(p), GeoValue::Arc(q)) = (a, b) {
+        let shared = crate::compute::curves::shared_on_circle(p, q);
+        return Some(shared.is_some_and(|shared| shared.is_none()));
+    }
+    if let (Some(p), Some(q)) = (circle(a), circle(b)) {
+        return Some(crate::compute::curves::same_circle(p, q));
+    }
+    match (a, b) {
+        (GeoValue::Conic(_), GeoValue::Conic(_)) => None,
+        (GeoValue::Line(a), GeoValue::Line(b)) => {
+            let (a, b) = (a.linear(), b.linear());
+            let (Some(u), Some(v)) = (a.dir.unit(), b.dir.unit()) else { return Some(false) };
+            let apart = u.cross(b.origin - a.origin).abs();
+            Some(u.cross(v).abs() <= 1e-12 && apart <= 1e-9 + rounding(a.origin, b.origin))
+        }
+        _ => Some(false),
+    }
+}
+
+/// `[A, B, C, D, E, F]` i `A·x² + B·xy + C·y² + D·x + E·y + F`.
+fn coefficients(e: &Expr) -> Option<[Expr; 6]> {
+    let at = |x: i64, y: i64| {
+        worked_out(&replace_y(&replace_symbol(e, "x", &Expr::int(x)), &Expr::int(y)))
+    };
+    let half = |e: &Expr| bin(Div, e, &Expr::int(2));
+    let f = at(0, 0)?;
+    let along = |plus: Expr, minus: Expr| {
+        let square = bin(Sub, &half(&bin(Add, &plus, &minus)), &f);
+        (square, half(&bin(Sub, &plus, &minus)))
+    };
+    let (a, d) = along(at(1, 0)?, at(-1, 0)?);
+    let (c, e_) = along(at(0, 1)?, at(0, -1)?);
+    let rest = [&a, &c, &d, &e_, &f].into_iter().fold(at(1, 1)?, |sum, k| bin(Sub, &sum, k));
+    Some([a, rest, c, d, e_, f])
+}
+
+/// Er de to likningene samme kurve? `Unknown` når kurvene ligger så tett at figuren ikke kan ha funnet
+/// det de har felles.
+fn same_set(f: &[Expr; 6], g: &[Expr; 6]) -> Option<Related> {
+    let mut pivot = None;
+    for (i, e) in f.iter().enumerate() {
+        if !is_zero(e)? {
+            pivot = Some(i);
+            break;
+        }
+    }
+    let i = pivot?;
+    // De like leddene står i samme forhold når alle disse er 0.
+    let mut apart = Vec::new();
+    for j in 0..6 {
+        let off = bin(Sub, &bin(Mul, &f[i], &g[j]), &bin(Mul, &f[j], &g[i]));
+        if !is_zero(&off)? {
+            apart.push(j);
+        }
+    }
+    Some(match apart.as_slice() {
+        [] => Related::Yes,
+        // Bare konstantleddet er ulikt: parallelle linjer og sirkler med samme sentrum møtes aldri.
+        [5] => Related::No,
+        _ => match close(f, g) {
+            Some(false) => Related::No,
+            _ => Related::Unknown,
+        },
+    })
+}
+
+/// Er likningene like når tallene er rundet av?
+fn close(f: &[Expr; 6], g: &[Expr; 6]) -> Option<bool> {
+    let scaled = |k: &[Expr; 6]| {
+        let k = k.each_ref().map(|e| eval_f64(e, &EmptyEnv).unwrap_or(f64::NAN));
+        let top = k.into_iter().fold(0.0, |m: f64, v| if v.abs() > m.abs() { v } else { m });
+        k.map(|v| v / top)
+    };
+    let (f, g) = (scaled(f), scaled(g));
+    let known = f.iter().chain(&g).all(|v| v.is_finite());
+    known.then(|| f.iter().zip(g).all(|(a, b)| (a - b).abs() <= 1e-9))
+}
+
+/// Er linjene den samme fordi de er laget slik: en parallell til linjen gjennom et punkt på den, eller
+/// en linje gjennom to punkter på den?
+fn same_line(state: &State, a: &GeoObject, b: &GeoObject) -> bool {
+    if !matches!((&a.value, &b.value), (GeoValue::Line(_), GeoValue::Line(_))) {
+        return false;
+    }
+    let shared = |from: &GeoObject, to: &GeoObject| {
+        points(from).into_iter().filter(|p| lies_on(state, *p, to, DEPTH)).count()
+    };
+    let (ab, ba) = (shared(a, b), shared(b, a));
+    ab.max(ba) == 2 || ab.max(ba) == 1 && parallel_by_construction(state, a.id, b.id)
+}
+
+/// Punktene linjen er laget av.
+fn points(line: &GeoObject) -> Vec<ObjectId> {
+    match &line.definition {
+        Definition::LineThrough { a, b } if a != b => vec![*a, *b],
+        Definition::Parallel { point, .. } | Definition::Perpendicular { point, .. } => {
+            vec![*point]
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// Grensen for hvor mange punkter på rad det letes gjennom.
+const DEPTH: usize = 8;
+
+fn lies_on(state: &State, point: ObjectId, line: &GeoObject, depth: usize) -> bool {
+    let Some(depth) = depth.checked_sub(1) else { return false };
+    if points(line).contains(&point) {
+        return true;
+    }
+    match state.get(point).map(|p| &p.definition) {
+        Ok(Definition::PointOnObject { object, .. }) => *object == line.id,
+        Ok(Definition::Intersection { a, b, .. }) => [a, b].contains(&&line.id),
+        Ok(Definition::Midpoint { a, b }) => {
+            lies_on(state, *a, line, depth) && lies_on(state, *b, line, depth)
+        }
+        _ => false,
+    }
+}

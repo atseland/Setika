@@ -8,13 +8,14 @@ use super::answer::Answer;
 use super::features::straight;
 use super::intersect::{
     argument_id, exact_equation, exact_equation_within, given_point, replace_symbol, replace_y,
-    short, square,
+    short, square, zero_side,
 };
 use super::moved;
 use crate::construction::{GeoObject, State};
 use crate::geom::Point2;
 use crate::search;
-use crate::{Definition, ObjectId};
+use crate::space::exact::{worked_out, written};
+use crate::{Definition, GeoValue, ObjectId};
 use setika_cas::Wanted;
 use setika_expr::{BinaryOp, Expr, eval_f64};
 
@@ -178,8 +179,12 @@ pub(super) fn exact_vector(state: &State, id: ObjectId) -> Option<[Expr; 2]> {
     let (from, to) = match &object.definition {
         Definition::Vector { from, to } => (given_point(state, *from)?, given_point(state, *to)?),
         Definition::Expression(e) => {
-            let written = crate::symbolic::expand(e, &crate::symbolic::StateLookup(state)).ok()?;
-            let [x, y] = <[Expr; 2]>::try_from(written.vector_items()?.to_vec()).ok()?;
+            eprintln!("DBGw {e:?} {:?}", written(state, e));
+            let written = written(state, e)?;
+            eprintln!("DBGo {:?}", worked_out(&written));
+            // `2u + v` er et regnestykke med vektorer.
+            let items = crate::vectors::computed(state, &written)?;
+            let [x, y] = <[Expr; 2]>::try_from(items).ok()?;
             let known = x.free_symbols().is_empty() && y.free_symbols().is_empty();
             return known.then_some([x, y]);
         }
@@ -187,6 +192,46 @@ pub(super) fn exact_vector(state: &State, id: ObjectId) -> Option<[Expr; 2]> {
     };
     let ([ax, ay], [bx, by]) = (from, to);
     Some([sub(bx, ax), sub(by, ay)])
+}
+
+/// Punktene i vinkelen `line` halverer.
+fn angle_corners(line: &GeoObject) -> Option<(ObjectId, ObjectId, ObjectId)> {
+    match line.definition {
+        Definition::AngleBisector { a, vertex, c } => Some((a, vertex, c)),
+        _ => None,
+    }
+}
+
+/// Retningen til linjen, linjestykket, strålen eller vektoren `id`, eller stedsvektoren til punktet, når
+/// den er gitt eksakt: ingen av tallene er rundet av underveis.
+pub(crate) fn exact_direction(state: &State, id: ObjectId) -> Option<[Expr; 2]> {
+    let object = state.objects.get(&id)?;
+    let [x, y] = match &object.value {
+        GeoValue::Point(_) => given_point(state, id),
+        GeoValue::Vector { .. } => exact_vector(state, id),
+        _ if angle_corners(object).is_some() => {
+            let (a, vertex, c) = angle_corners(object)?;
+            // Summen av enhetsvektorene langs vinkelbeina.
+            let [p, q, r] = [a, vertex, c].map(|id| given_point(state, id));
+            let ([ax, ay], [vx, vy], [cx, cy]) = (p?, q?, r?);
+            let unit = |x: Expr, y: Expr| {
+                let length = add(square(x.clone()), square(y.clone()));
+                let length = Expr::call("sqrt", vec![length]);
+                [x, y].map(|v| Expr::binary(BinaryOp::Div, v, length.clone()))
+            };
+            let [ux, uy] = unit(sub(ax, vx.clone()), sub(ay, vy.clone()));
+            let [wx, wy] = unit(sub(cx, vx), sub(cy, vy));
+            Some([add(ux, wx), add(uy, wy)])
+        }
+        _ => {
+            let typed =
+                object.effective_expr().and_then(|e| written(state, e)).and_then(|e| zero_side(&e));
+            let equation = typed.or_else(|| exact_equation(state, id))?;
+            let [a, b, _] = coefficients_in(&equation, worked_out)?;
+            Some([b, Expr::negate(a)])
+        }
+    }?;
+    Some([worked_out(&x)?, worked_out(&y)?])
 }
 
 /// `name` som et uttrykk i `other`, fra den lineære likningen `line = 0`.
@@ -199,17 +244,25 @@ pub(super) fn solved(line: &Expr, name: &str, other: &str) -> Option<Expr> {
         .then(|| Expr::negate(Expr::binary(BinaryOp::Div, at(0), slope)))
 }
 
+/// `[a, b, c]` når `e` er `a·x + b·y + c`.
+fn coefficients_in(e: &Expr, simplify: impl Fn(&Expr) -> Option<Expr>) -> Option<[Expr; 3]> {
+    let at = |x, y| {
+        let e = replace_y(&replace_symbol(e, "x", &Expr::int(x)), &Expr::int(y));
+        simplify(&e)
+    };
+    let (c, a, b) = (at(0, 0)?, at(1, 0)?, at(0, 1)?);
+    Some([sub(a, c.clone()), sub(b, c.clone()), c])
+}
+
 /// `[a, b, c]` i `a·x + b·y + c = 0` for linjen `id`: fra likningen slik den er skrevet, og ellers
 /// fra tallene i figuren når de kan være skrevet av eleven ([`short`]).
 pub(super) fn line_coefficients(state: &State, id: ObjectId, depth: u32) -> Option<[Expr; 3]> {
     let line = state.objects.get(&id)?.value.as_linear()?;
-    if let Some(e) = exact_equation_within(state, id, depth) {
-        let at = |x, y| {
-            setika_cas::simplify(&replace_y(&replace_symbol(&e, "x", &Expr::int(x)), &Expr::int(y)))
-        };
-        if let (Ok(c), Ok(a), Ok(b)) = (at(0, 0), at(1, 0), at(0, 1)) {
-            return Some([sub(a, c.clone()), sub(b, c.clone()), c]);
-        }
+    let simplify = |e: &Expr| setika_cas::simplify(e).ok();
+    if let Some(found) =
+        exact_equation_within(state, id, depth).and_then(|e| coefficients_in(&e, simplify))
+    {
+        return Some(found);
     }
     let (o, u) = (line.origin, line.dir);
     if ![o.x, o.y, u.x, u.y].into_iter().all(short) {

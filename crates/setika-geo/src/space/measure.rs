@@ -212,10 +212,10 @@ fn angle(values: &[&GeoValue]) -> Option<f64> {
     }
 }
 
-/// Er de to parallelle (`ErParallell`) eller vinkelrette (`ErVinkelrett`)? Et plan regnes med
-/// normalen: et plan og en linje er parallelle når normalen står vinkelrett på linjen. `None` for
-/// en nullvektor.
-fn directed(hook: Hook, a: &GeoValue, b: &GeoValue) -> Option<bool> {
+/// Er de to så nær parallelle (`ErParallell`) eller vinkelrette (`ErVinkelrett`) at flyttallene ikke
+/// skiller dem? Et plan regnes med normalen: et plan og en linje er parallelle når normalen står
+/// vinkelrett på linjen. `None` for en nullvektor.
+pub(crate) fn directed(hook: Hook, a: &GeoValue, b: &GeoValue) -> Option<bool> {
     // Retningen, og om den er en normal.
     let direction = |v: &GeoValue| {
         Some(match thing(v)? {
@@ -288,9 +288,8 @@ pub(crate) fn apply(hook: Hook, values: &[&GeoValue]) -> Option<f64> {
             _ => None,
         },
         Hook::Slope => None,
-        Hook::IsParallel | Hook::IsPerpendicular => {
-            directed(hook, values.first()?, values.get(1)?).map(|v| f64::from(u8::from(v)))
-        }
+        // Avgjøres med tallene slik de er skrevet, før flyttallene måles (`expression/directed.rs`).
+        Hook::IsParallel | Hook::IsPerpendicular => None,
         // Vektorregningen gjelder planet.
         Hook::Dot | Hook::Cross => None,
     }

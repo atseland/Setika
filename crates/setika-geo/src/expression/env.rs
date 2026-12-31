@@ -1,5 +1,6 @@
 //! `GeoEnv`: konstruksjonen sett fra evaluatoren, med oppslag av funksjonskall, hukommelse og grenser.
 
+use super::directed::{self, Related};
 use super::hooks::hook;
 use super::hooks::{Hook, Measurement};
 use crate::construction::State;
@@ -199,6 +200,38 @@ impl<'a> GeoEnv<'a> {
     }
 }
 
+impl GeoEnv<'_> {
+    /// Figurene i argumentene til en måling, når den kan brukes på dem.
+    fn measured(&self, hook: Hook, args: &[Expr]) -> Option<Vec<(ObjectKind, Cow<'_, GeoValue>)>> {
+        let objects = args
+            .iter()
+            .map(|a| match a {
+                Expr::Symbol(s) => {
+                    self.state.by_name(s).ok().map(|o| (o.kind, Cow::Borrowed(&o.value)))
+                }
+                // Samme fordeling som i typesjekken.
+                other => match other {
+                    Expr::Call { name, args } if crate::space::claims(self.state, name, args) => {
+                        crate::space::nested_value(self.state, other)
+                    }
+                    _ => crate::inline::argument_value(self.state, other),
+                }
+                .map(|(kind, value)| (kind, Cow::Owned(value))),
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let kinds: Vec<ObjectKind> =
+            objects.iter().map(|(k, v)| crate::space::kind_of(*k, v)).collect();
+        hook.accepts(&kinds).then_some(objects)
+    }
+
+    /// `ErParallell(…)` og `ErVinkelrett(…)` av figurene i argumentene.
+    pub(super) fn related(&self, hook: Hook, args: &[Expr]) -> Option<Related> {
+        let objects = self.measured(hook, args)?;
+        let values: Vec<&GeoValue> = objects.iter().map(|(_, v)| &**v).collect();
+        directed::decide(self.state, hook, args, &values)
+    }
+}
+
 impl Env for GeoEnv<'_> {
     fn var(&self, name: &str) -> Option<f64> {
         let Ok(object) = self.state.by_name(name) else {
@@ -223,29 +256,18 @@ impl Env for GeoEnv<'_> {
             return Some(value);
         }
         let hook = hook(name)?;
-        let objects = args
-            .iter()
-            .map(|a| match a {
-                Expr::Symbol(s) => {
-                    self.state.by_name(s).ok().map(|o| (o.kind, Cow::Borrowed(&o.value)))
-                }
-                // Samme fordeling som i typesjekken.
-                other => match other {
-                    Expr::Call { name, args } if crate::space::claims(self.state, name, args) => {
-                        crate::space::nested_value(self.state, other)
-                    }
-                    _ => crate::inline::argument_value(self.state, other),
-                }
-                .map(|(kind, value)| (kind, Cow::Owned(value))),
-            })
-            .collect::<Option<Vec<_>>>()?;
-        let kinds: Vec<ObjectKind> =
-            objects.iter().map(|(k, v)| crate::space::kind_of(*k, v)).collect();
-        if !hook.accepts(&kinds) {
-            return None;
-        }
+        let objects = self.measured(hook, args)?;
         let values: Vec<&GeoValue> = objects.iter().map(|(_, v)| &**v).collect();
-        let value = hook.apply(&values).unwrap_or(f64::NAN);
+        let value = match hook {
+            Hook::IsParallel | Hook::IsPerpendicular => {
+                match directed::decide(self.state, hook, args, &values) {
+                    Some(Related::Yes) => 1.0,
+                    Some(Related::No) => 0.0,
+                    Some(Related::Unknown) | None => f64::NAN,
+                }
+            }
+            _ => hook.apply(&values).unwrap_or(f64::NAN),
+        };
         let value =
             if hook == Hook::Angle && self.state.degrees { value.to_degrees() } else { value };
         Some(Ok(value))
