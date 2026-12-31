@@ -388,3 +388,58 @@ fn the_definition_field_keeps_the_names_from_the_rows() {
         }
     }
 }
+
+/// #279: feltet sammenlignes med teksten eleven så. Skriver eleven tallene navnene hadde
+/// (`(3, 1)` der raden er `(k,1)` og k er 3), er det en endring, og objektet slipper k.
+#[test]
+fn a_definition_typed_with_numbers_no_longer_follows_the_name() {
+    for (surface, first, own, typed, follows, fixed) in [
+        ("plane", "A := (k,1)", 'A', "(3, 1)", "A = (7, 1)", "A = (3, 1)"),
+        ("plane", "A := (k,1)", 'A', "A = (3, 1)", "A = (7, 1)", "A = (3, 1)"),
+        ("plane", "v := [k,2]", 'v', "[3, 2]", "v = [7, 2]", "v = [3, 2]"),
+        ("plane", "f(x) := k*x", 'f', "3*x", "f(x) = 7*x", "f(x) = 3*x"),
+        ("plane", "g: y = k*x", 'g', "y = 3*x", "g: y = 7*x", "g: y = 3*x"),
+        (
+            "plane",
+            "c := Sirkel((0,0),k)",
+            'c',
+            "Sirkel((0, 0), 3)",
+            "x^2 + y^2 = 49",
+            "x^2 + y^2 = 9",
+        ),
+        ("space", "A := (k,2,1)", 'A', "(3, 2, 1)", "A = (7, 2, 1)", "A = (3, 2, 1)"),
+    ] {
+        for value in ["k := 3", "k = 3"] {
+            let what = format!("{value}, {first}, {typed}");
+            let mut host = Host::new(None);
+            rpc(&mut host, "set_surface", json!({ "surface": surface }));
+            crate::common::cas_row_value(&mut host, 1, value);
+            crate::common::cas_row_value(&mut host, 2, first);
+            let id = crate::common::id(&host.session, &own.to_string());
+            let before = written(&mut host);
+            let shown = props(&mut host, id)["definition"].as_str().unwrap().to_owned();
+            // Den samme teksten er ingen endring, heller ikke med mellomrom rundt.
+            for same in [shown.clone(), format!("  {shown} ")] {
+                assert_eq!(update(&mut host, &[id], json!({ "definition": same }))["status"], "ok");
+                assert_eq!(written(&mut host), before, "{what}");
+            }
+            // Et tomt felt er en feil, og raden står.
+            for empty in ["", "   "] {
+                let reply = update(&mut host, &[id], json!({ "definition": empty }));
+                assert_eq!(reply["status"], "error", "{what}: {reply}");
+                assert_eq!(written(&mut host), before, "{what}");
+            }
+            let reply = update(&mut host, &[id], json!({ "definition": typed }));
+            assert_eq!(reply["status"], "ok", "{what}: {reply}");
+            let after = written(&mut host);
+            assert!(after[1].contains('3') && after[1] != before[1], "{what}: {after:?}");
+            crate::common::cas_row_value(&mut host, 1, "k := 7");
+            assert_eq!(answer_of(&mut host, 2), fixed, "{what}");
+            rpc(&mut host, "undo", json!({}));
+            rpc(&mut host, "undo", json!({}));
+            assert_eq!(written(&mut host), before, "{what}");
+            crate::common::cas_row_value(&mut host, 1, "k := 7");
+            assert_eq!(answer_of(&mut host, 2), follows, "{what}, angret");
+        }
+    }
+}
