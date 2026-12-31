@@ -1123,3 +1123,15 @@ fn figures_coincide_only_when_the_numbers_as_written_say_so() {
     s.undo();
     assert_eq!(last(&s), apart);
 }
+
+/// #278: ligger punktet bare nesten på grafen, er tangenten tilnærmet, og en brøk er ikke avrundet.
+#[test]
+fn a_point_beside_a_graph_gives_no_exact_tangent() {
+    check(&[
+        ("f(x) := x^2 ;; Tangent((1, 1.0000000001), f)", "≈ l: y = 2*x - 1"),
+        ("f(x) := x^2 ;; Tangent((1, 1 + 1/10^10), f)", "cas.noTangentFromPoint"),
+        ("f(x) := x^2 ;; Tangent((1.5, 2.25), f)", "l: y = 3*x - 2.25"),
+        ("f(x) := 1/x ;; Tangent((3, 1/3), f)", "l: y = 2/3 - x/9"),
+        ("f(x) := e^x ;; P := (1, f(1)) ;; Tangent(P, f)", "l: y = e*x"),
+    ]);
+}

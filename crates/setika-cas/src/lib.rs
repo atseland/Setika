@@ -651,18 +651,26 @@ pub fn inflection_points(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> R
     })
 }
 
-/// Ligger punktet `(x, y)` på grafen til `expr`? Eksakt likhet teller; ellers avgjør tallverdien
-/// med den samme relative toleransen som geometrien bruker for et punkt på et objekt (`1e-8`).
+/// Ligger punktet `(x, y)` på grafen til `expr`? Eksakt likhet teller. Et punkt med desimaltall kan
+/// være avrundet: da avgjør tallverdien med den samme relative toleransen som geometrien bruker for
+/// et punkt på et objekt (`1e-8`), og svaret er tilnærmet når punktet ikke ligger der som skrevet.
 pub fn on_graph(expr: &Expr, var: &str, x: &Expr, y: &Expr) -> Result<bool> {
     let value = substitute(expr, var, x)?;
     if same_value(&value, y) {
         return Ok(true);
     }
     let number = |e: &Expr| eval_f64(e, &EmptyEnv).ok().filter(|v| v.is_finite());
-    Ok(match (number(&value), number(y)) {
+    let near = match (number(&value), number(y)) {
         (Some(v), Some(w)) => (v - w).abs() <= 1e-8 * (1.0 + w.abs()),
         _ => false,
-    })
+    };
+    if near && decide(&Expr::equation(value, y.clone())) == Some(false) {
+        if !has_decimal(x) && !has_decimal(y) {
+            return Ok(false);
+        }
+        budget::mark_approximated();
+    }
+    Ok(near)
 }
 
 /// Ligger `var = at` innenfor definisjonsmengden til `expr`?

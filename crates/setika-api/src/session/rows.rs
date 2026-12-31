@@ -707,9 +707,9 @@ impl Session {
         let mut rows = document::rows(&self.surface.construction);
         crate::cas::rows::add_missing_solutions(&mut self.surface.construction, &rows);
         // `Skjæring(f, y = a)` uten punkter der raden ble skrevet: den tegnes når de finnes.
-        if rows.iter().any(crate::cas::rows::waits_to_draw) {
+        if rows.iter().any(crate::cas::rows::waits_for_solutions) {
             let _ = self.change_rows(rows, |c, rows| {
-                crate::cas::rows::sync_waiting(c, rows, 1);
+                crate::cas::rows::sync_solutions(c, rows);
                 Ok(())
             });
             rows = document::rows(&self.surface.construction);

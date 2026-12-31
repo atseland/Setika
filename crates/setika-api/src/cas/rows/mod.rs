@@ -106,6 +106,6 @@ pub(crate) use surface::fits_surface;
 pub(crate) use sync::REDEFINED;
 pub(crate) use sync::{
     answers_by_figure, drawable, drawn_kinds, drop_hidden, drop_undrawn, set_shown, show_on_enter,
-    sync, sync_references, sync_removed, sync_rewritten, sync_waiting, waiting, waits_to_draw,
-    withdraw,
+    sync, sync_references, sync_removed, sync_rewritten, sync_solutions, sync_waiting, waiting,
+    waits_for_solutions, withdraw,
 };

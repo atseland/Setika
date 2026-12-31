@@ -166,7 +166,8 @@ impl Construction {
             let Expr::Call { args, .. } = expr.assigned_value().unwrap_or(&expr) else {
                 return None;
             };
-            crate::construction::literal_value(args.last()?).map(|n| n as usize)
+            let number = crate::construction::literal_value(args.last()?)?;
+            (number.fract() == 0.0 && number >= 1.0).then_some(number as usize)
         };
         let has: Vec<usize> = ids.iter().filter_map(number).collect();
         let missing = |n: usize| !has.contains(&n);
@@ -183,6 +184,11 @@ impl Construction {
         if self.state.dimension == Dimension::Space {
             return Ok(());
         }
+        // Det siste tallet er bare et nummer når kallet uten det gir objektet på den plassen
+        // (`PunktPå(c, 3.2, 2.9)` er et punkt, ikke nr. 2.9 av noe).
+        let (Some(at), definition) = (number(&first), &self.state.get(first)?.definition) else {
+            return Ok(());
+        };
         fn only<T>(found: Vec<T>, missing: impl Fn(usize) -> bool) -> Vec<T> {
             (1..).zip(found).filter(|(n, _)| missing(*n)).map(|(_, one)| one).collect()
         }
@@ -190,12 +196,18 @@ impl Construction {
             Intent::Commands(found) => found,
             Intent::Graph(kind, graph_ids) => self.graph_solutions(kind, &graph_ids)?,
             Intent::Split(parts) => {
+                if parts.get(at - 1) != Some(expr.assigned_value().unwrap_or(&expr)) {
+                    return Ok(());
+                }
                 return self.add_solutions(only(parts, missing), shown, |c, call| {
                     c.input_with(call, Sliders::Reject)
                 });
             }
             Intent::Value | Intent::Action => return Ok(()),
         };
+        if found.get(at - 1) != Some(definition) {
+            return Ok(());
+        }
         self.add_solutions(only(found, missing), shown, |c, definition| {
             c.add_with_companions(None, definition)
         })

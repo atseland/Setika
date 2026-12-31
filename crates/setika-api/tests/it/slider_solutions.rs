@@ -132,6 +132,28 @@ fn a_hidden_row_stays_hidden() {
     assert!(visible(&s, "A") && visible(&s, "B"));
 }
 
+/// Det som bygger på et punkt som ikke fantes da raden ble skrevet, kommer med det. En rad som venter på
+/// noe annet enn løsninger, står som før.
+#[test]
+fn what_builds_on_a_new_point_is_drawn_with_it() {
+    let mut s =
+        rows(&["a := -1", "f(x) := x^2", "A := Skjæring(f, y = a)", "Linjestykke(A, (0, 0))"]);
+    assert_eq!(drag(&mut s, 4.0), "b = 2*sqrt(5) | b ≈ 4.472");
+    assert_eq!(drag(&mut s, -1.0), "");
+    let mut s = rows(&["a := 2", "b := 1/(a - 2)"]);
+    drag(&mut s, 3.0);
+    assert!(s.construction().find("b").is_none());
+}
+
+/// Tallet til slutt i `PunktPå(c, x, y)` er en koordinat, ikke nummeret på en løsning.
+#[test]
+fn a_point_on_a_curve_stays_one_point() {
+    let mut s = rows(&["c: x^3 + y^3 = 6x*y", "PunktPå(c, 1)"]);
+    let a = s.construction().find("A").expect("punktet").0;
+    assert!(s.move_point(a, 3.0, 3.0, 0.5, Some(2)));
+    assert!(s.construction().find("B").is_none());
+}
+
 /// Et punkt som dras, gir også alle løsningene.
 #[test]
 fn every_solution_appears_as_a_point_is_dragged() {
