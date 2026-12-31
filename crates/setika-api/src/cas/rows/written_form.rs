@@ -190,12 +190,14 @@ fn lost_domain(question: &Expr, result: &Expr) -> Vec<Expr> {
             && !setika_cas::has_conditions(e)
     };
     match (question, result) {
-        (Expr::Assign { pieces: written, .. }, Expr::Assign { pieces, .. })
+        (Expr::Assign { params, pieces: written, .. }, Expr::Assign { pieces, .. })
             if written.len() == pieces.len() =>
         {
+            // Et navn for en likning (`u := x^2/x = 0`) løses i radene under.
+            let equation = |e: &Expr| params.is_none() && matches!(e, Expr::Equation { .. });
             let mut lost: Vec<Expr> = Vec::new();
             for (w, a) in written.iter().zip(pieces) {
-                if rewritten(&w.value) && answer(&a.value) {
+                if rewritten(&w.value) && (answer(&a.value) || equation(&a.value)) {
                     for c in setika_cas::lost_conditions(&w.value, &a.value, w.condition.as_ref()) {
                         if !lost.contains(&c) {
                             lost.push(c);
@@ -345,7 +347,7 @@ impl<'a> WrittenForm<'a> {
             read = with_pieces(read, |pieces| with_own(pieces, own));
         }
         let mut stands = as_typed;
-        if let (Expr::Assign { pieces: written, .. }, Expr::Assign { params: Some(_), pieces, .. }) =
+        if let (Expr::Assign { pieces: written, .. }, Expr::Assign { params, pieces, .. }) =
             (&self.written, &read)
             && let Expr::Assign { pieces: displayed, .. } = &self.displayed
             && written.len() == pieces.len()
@@ -355,9 +357,12 @@ impl<'a> WrittenForm<'a> {
             // er skrevet: `f(x) := (x + 1)/(x^2 - 1)` svarer `f(x) = (x + 1)/(x^2 - 1)`, ikke
             // `1/(x - 1)`. Det samme når en brøk ble forkortet uten at et krav forsvant:
             // `(2x + 4)/2` og `(x^2 + 1)/(x^2 + 1)` står (R4). Kjente verdier er satt inn i begge.
-            // Ellers vises den forenklet som før (agentens forslag).
-            let cancelled =
-                || written.iter().zip(pieces).any(|(w, r)| self.question.cancelled(w, r));
+            // Ellers vises den forenklet som før (agentens forslag). Et navn uten parameter
+            // (`u := x/x + x`) står som skrevet bare når et krav forsvant (#277).
+            let cancelled = || {
+                params.is_some()
+                    && written.iter().zip(pieces).any(|(w, r)| self.question.cancelled(w, r))
+            };
             // #71 (D345): en funksjonsdefinisjon eleven har skrevet som et rent uttrykk, vises slik
             // den er skrevet, med tallene eleven skrev og uten at leddene slås sammen.
             if as_typed || self.lost || cancelled() {
@@ -384,7 +389,7 @@ impl<'a> WrittenForm<'a> {
         };
         let definitions = self.question.definitions;
         let loses = written.len() == pieces.len()
-            && (params.is_some() && self.lost
+            && (self.lost
                 || engine::derivative_loses_domain(
                     params.as_deref(),
                     written,

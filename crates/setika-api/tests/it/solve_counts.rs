@@ -125,3 +125,48 @@ fn an_edited_definition_drops_the_count() {
     run(1, "f(n) := nPr(n, 1) - nPr(n, 1) + n - 5/2");
     assert_eq!(run(2, "Løs(f(n) = 0)"), "{}");
 }
+
+/// #277: kravet følger et navn uten parameter som det følger `f(n)`, også et navn for en likning,
+/// et punkt eller et navn bygget av navnet.
+#[test]
+fn a_name_without_a_parameter_keeps_its_requirements() {
+    let u = "u := x/x + x";
+    let count = "T := nCr(n, 2) - nCr(n, 2) + n - 5/2";
+    for (rows, expected) in [
+        (&[u][..], "u = x/x + x"),
+        (&[u, "u"], "x + 1"),
+        (&[u, "Løs(u = 1)"], "{}"),
+        (&[u, "Løs(u = 2)"], "x = 1"),
+        (&[u, "Nullpunkt(u - 1)"], "{}"),
+        (&[u, "Bytt(u; x = 0)"], "ERR cas.undefinedAt"),
+        (&[u, "Løs($1 = 1)"], "{}"),
+        (&[u, "w := 3u + 1", "Løs(w = 4)"], "{}"),
+        (&[u, "f(x) := u", "f(0)"], "ERR cas.undefinedAt"),
+        (&["a := 2", "u := (x - a)/(x - a) + x", "Løs(u = 3)"], "{}"),
+        (&["u := sqrt(x)^2", "Løs(u = -1)"], "{}"),
+        (&["u := x^2/x = 0", "Løs(u)"], "{}"),
+        (&["P := (x/x, x)", "Løs(x(P) = 1)"], "x < 0 ∨ x > 0"),
+        (&[count, "Løs(T = 0)"], "{}"),
+        (&[count, "Løs(T + 1/2 = 0)"], "n = 2"),
+        (&[count, "Bytt(T; n = 5/2)"], "ERR cas.undefinedAt"),
+        // Uten tapte krav vises navnet forenklet som før.
+        (&["u := 2x + 3x"], "u = 5*x"),
+        (&["u := (2x + 4)/2"], "u = x + 2"),
+        (&["a := sqrt(2)^2"], "a = 2"),
+    ] {
+        assert_eq!(last(rows), expected, "{rows:?}");
+    }
+    let mut session = Session::new();
+    let mut run = |row: usize, text: &str| {
+        let CasResult::Ok { row } = session.cas_eval(row, text, CasMode::Exact) else {
+            panic!("{text}: kunne ikke leses")
+        };
+        serde_json::to_value(row).unwrap()["output"]["text"].as_str().unwrap_or("-").to_owned()
+    };
+    run(1, u);
+    assert_eq!(run(2, "Løs(u = 1)"), "{}");
+    run(1, "u := x + 1");
+    assert_eq!(run(2, "Løs(u = 1)"), "x = 0");
+    run(1, u);
+    assert_eq!(run(2, "Løs(u = 1)"), "{}");
+}
