@@ -706,12 +706,20 @@ fn intersect(a: &Args<'_>, tys: &[Ty]) -> Option<SpaceValue> {
             _ => None,
         },
         [T::Plane, T::Plane, T::Plane] => {
-            let PlanePlane::Line(line) = plane_plane(&a.plane(0)?, &a.plane(1)?) else {
-                return None;
-            };
-            match line_plane(&line, &a.plane(2)?) {
+            // To av planene som ikke er parallelle, og det tredje.
+            let planes = [a.plane(0)?, a.plane(1)?, a.plane(2)?];
+            let (line, third) =
+                [(0, 1, 2), (0, 2, 1), (1, 2, 0)].into_iter().find_map(|(i, j, k)| {
+                    match plane_plane(&planes[i], &planes[j]) {
+                        PlanePlane::Line(line) => Some((line, &planes[k])),
+                        _ => None,
+                    }
+                })?;
+            match line_plane(&line, third) {
                 LinePlane::Point { point, .. } => Some(SpaceValue::Point(point)),
-                _ => None,
+                // Planene har en hel linje felles.
+                LinePlane::Contained => Some(SpaceValue::Line(line)),
+                LinePlane::Parallel => None,
             }
         }
         [T::Plane, T::Sphere] | [T::Sphere, T::Plane] => {

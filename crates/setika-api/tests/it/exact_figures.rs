@@ -205,3 +205,28 @@ fn unknown_coordinates_are_kept() {
     assert_eq!(eval(&mut s, 1, "B := 4"), "B = 4");
     assert_eq!(eval(&mut s, 2, "2B"), "8");
 }
+
+/// Tre plan møtes i et punkt, i en linje, ingen steder eller overalt.
+#[test]
+fn three_planes_meet_in_a_point_or_a_line() {
+    space(&[
+        ("Skjæring(x = 1, y = 2, z = 1/3)", "→ A = (1, 2, 1/3)"),
+        // To av planene er det samme: rekkefølgen er likegyldig.
+        ("Skjæring(z = 0, 2z = 0, x = 1)", "→ A = (1, 0, 0) + t·[0, 1, 0]"),
+        ("Skjæring(x + y = 1, x - y = 0, 2x = 1)", "→ A = (1/2, 1/2, 0) + t·[0, 0, -1]"),
+        ("Skjæring(x + y + z = 1, x + y + z = 2, z = 0)", "[row.noCrossing]"),
+        ("Skjæring(z = 1, 2z = 2, 3z = 3)", "[row.coincide]"),
+    ]);
+    // Punktet blir en linje når et plan flyttes, og et punkt igjen.
+    let mut s = space_session();
+    eval(&mut s, 1, "a := 1");
+    assert_eq!(eval(&mut s, 2, "P := Skjæring(x = 1, y = 2, a*z = 0)"), "P = (1, 2, 0)");
+    let mut s = space_session();
+    eval(&mut s, 1, "a := 0");
+    assert_eq!(
+        eval(&mut s, 2, "P := Skjæring(x = 1, y = 2, x + a*z = 1)"),
+        "P = (1, 2, 0) + t·[0, 0, 1]"
+    );
+    eval(&mut s, 1, "a := 1");
+    assert_eq!(eval(&mut s, 3, "P"), "(1, 2, 0)");
+}

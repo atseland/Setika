@@ -55,6 +55,8 @@ impl GeoObject {
             (ObjectKind::Circle3, GeoValue::Space(crate::SpaceValue::Point(_))) => {
                 ObjectKind::Point3
             }
+            // Tre plan møtes i et punkt, eller har en linje felles.
+            (ObjectKind::Point3, GeoValue::Space(crate::SpaceValue::Line(_))) => ObjectKind::Line3,
             (kind, _) => kind,
         }
     }

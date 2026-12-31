@@ -499,8 +499,17 @@ fn intersection(crossed: &[Thing]) -> Option<Thing> {
             Some(T::Line(p, v))
         }
         [T::Plane(n, d), T::Plane(m, e), T::Plane(k, f)] => {
-            let (p, v) = two_planes((n, d), (m, e))?;
-            line_plane(&p, &v, k, f).map(T::Point)
+            // Som i figuren: to som ikke er parallelle, og det tredje.
+            let planes = [(n, d), (m, e), (k, f)];
+            let ((p, v), (k, f)) = [(0, 1, 2), (0, 2, 1), (1, 2, 0)]
+                .into_iter()
+                .find_map(|(i, j, k)| Some((two_planes(planes[i], planes[j])?, planes[k])))?;
+            match line_plane(&p, &v, k, f) {
+                Some(point) => Some(T::Point(point)),
+                None => {
+                    is_zero(&Expr::binary(Sub, dot(k, &p), f.clone()))?.then_some(T::Line(p, v))
+                }
+            }
         }
         [T::Plane(n, d), T::Sphere(m, r)] | [T::Sphere(m, r), T::Plane(n, d)] => {
             let squared = exact(&dot(n, n))?;
