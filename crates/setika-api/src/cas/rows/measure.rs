@@ -2,6 +2,7 @@
 //! og eksakt form for punkter og mangekanter. Eier ikke utregningen av raden (`run`).
 
 use super::circle::Circle;
+use super::origin::from_decimals;
 use super::references::rewrite;
 use crate::CasMode;
 use crate::cas::engine::{self, shown};
@@ -217,7 +218,7 @@ pub(super) fn written_figures_named(
     let from_rows = |a: &Expr| {
         rewrite(a, &|e| match e {
             Expr::Symbol(s) if c.find(s).is_none() && !matches!(s.as_str(), "x" | "y" | "z") => {
-                definitions.get(s).and_then(super::run::number_definition).cloned()
+                definitions.get(s).and_then(super::written_form::number_definition).cloned()
             }
             _ => None,
         })
@@ -518,61 +519,6 @@ fn constructed_point(c: &Construction, object: &setika_geo::GeoObject) -> Option
         .map(|(point, decimal)| if decimal { from_decimals(&point) } else { point });
     CONSTRUCTED.with_borrow_mut(|state| state.found.insert(object.id, point.clone()));
     point
-}
-
-/// Punktet `point`, regnet ut fra desimaltall, med hele tall skrevet som desimaltall med samme
-/// tekst (`7`): det står likt, men regelen om desimalsvar ([`in_written_form`]) følger det videre
-/// i kjeden, så `Midtpunkt(M, A)` gir `(0.5, 3.5)` og ikke `(1/2, 7/2)`.
-pub(crate) fn from_decimals(point: &Expr) -> Expr {
-    use setika_expr::Number;
-    let written = |text: &String| match text.parse::<f64>() {
-        Ok(value) => Expr::Number(Number::Decimal { value, text: text.clone() }),
-        Err(_) => Expr::Number(Number::Integer(text.clone())),
-    };
-    match point {
-        Expr::Number(Number::Integer(text)) => written(text),
-        Expr::Number(Number::Rational { num, den }) => {
-            Expr::binary(setika_expr::BinaryOp::Div, written(num), written(den))
-        }
-        // Eksponenten er et helt tall, ikke et mål: `x^2` er fortsatt et polynom.
-        Expr::Binary { op: setika_expr::BinaryOp::Pow, lhs, rhs }
-            if matches!(&**rhs, Expr::Number(Number::Integer(_))) =>
-        {
-            Expr::binary(setika_expr::BinaryOp::Pow, from_decimals(lhs), (**rhs).clone())
-        }
-        other => other.map_children(from_decimals),
-    }
-}
-
-/// Det eksakte svaret bak et avrundet, til radene og regningene under ([`from_decimals`]). `1.0*π`
-/// er π uten noe tall å merke: da står π som `1.0*π`, så radene under også skriver desimaltall.
-pub(crate) fn carried_decimals(answer: &Expr) -> Expr {
-    use setika_expr::Constant;
-    fn constants(e: &Expr) -> Expr {
-        match e {
-            Expr::Constant(Constant::Pi | Constant::E) => {
-                Expr::binary(setika_expr::BinaryOp::Mul, from_decimals(&Expr::int(1)), e.clone())
-            }
-            other => other.map_children(constants),
-        }
-    }
-    let marked = from_decimals(answer);
-    if setika_cas::has_decimal(&marked) { marked } else { constants(&marked) }
-}
-
-/// `e` slik eleven ser det: `1*π` fra [`carried_decimals`] er π. Eleven skriver selv `1` som
-/// heltall og `1.0` med desimaler, så et desimaltall skrevet `1` er alltid merket.
-pub(super) fn without_marks(e: &Expr) -> Expr {
-    use setika_expr::{BinaryOp, Number};
-    rewrite(e, &|e| match e {
-        Expr::Binary { op: BinaryOp::Mul, lhs, rhs }
-            if matches!(&**lhs, Expr::Number(Number::Decimal { text, .. }) if text == "1")
-                && matches!(&**rhs, Expr::Constant(_)) =>
-        {
-            Some((**rhs).clone())
-        }
-        _ => None,
-    })
 }
 
 /// Et punkt i planet som tallpar: et skrevet tallpar, eller et objekt som kan skrives slik.

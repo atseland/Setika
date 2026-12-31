@@ -32,6 +32,8 @@ struct Tree {
     uses_x: bool,
 }
 
+type Real = fn(f64) -> Option<f64>;
+
 const NUMBERS: &[(&str, f64)] = &[
     ("1", 1.0),
     ("2", 2.0),
@@ -75,7 +77,7 @@ fn tree(random: &mut Random, depth: usize, degrees: bool) -> Tree {
     }
     let a = tree(random, depth - 1, degrees);
     let radians = move |v: f64| if degrees { v.to_radians() } else { v };
-    let one: Option<(&str, &str, fn(f64) -> Option<f64>)> = match random.below(100) {
+    let one: Option<(&str, &str, Real)> = match random.below(100) {
         0..12 => Some(("sqrt(", ")", |v| (v >= 0.0).then(|| v.sqrt()))),
         12..18 => Some(("ln(", ")", |v| (v > 0.0).then(|| v.ln()))),
         18..28 => Some(("(", ")^2", |v| Some(v * v))),

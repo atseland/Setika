@@ -4,10 +4,8 @@
 
 use super::locals::{Locals, unknown_command};
 use super::reading::single_equation;
-use super::run::{
-    approximated, as_typed, decided, interval_union, miscounted, plain_definition, run,
-    truth_outcome,
-};
+use super::run::{approximated, as_typed, decided, interval_union, miscounted, run, truth_outcome};
+use super::written_form::plain_definition;
 use crate::cas::degree_answer;
 use crate::cas::engine::{self, Definitions, SymbolicCas, shown};
 use crate::{CasMode, ResultLine, ValueDto};

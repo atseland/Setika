@@ -26,12 +26,11 @@ use super::references::{
 };
 use super::reuse::{Trace, reads_cells};
 use super::row::Row;
-use super::run::{
-    Outcome, as_typed, define, define_sequence, plain_definition, plain_expr, run, with_references,
-};
+use super::run::{Outcome, as_typed, define, define_sequence, run, with_references};
 use super::slider_values::owner_values;
 use super::source::curve_above;
 use super::surface::{can_move, is_space_row, names_in, room_error};
+use super::written_form::{plain_definition, plain_expr};
 use crate::CasMode;
 use crate::ResultSign;
 use crate::cas::engine::{self};

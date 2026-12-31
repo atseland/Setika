@@ -3,8 +3,9 @@
 
 use super::figure_notes::left_as_written;
 use super::locals::Locals;
-use super::measure::{exact_form, from_decimals, measured};
+use super::measure::{exact_form, measured};
 use super::object_rows::value_of;
+use super::origin::from_decimals;
 use super::parameter_line::ParameterLine;
 use super::reading::{UNKNOWNS, known_name};
 use super::row::Row;

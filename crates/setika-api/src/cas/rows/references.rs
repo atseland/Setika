@@ -312,7 +312,7 @@ pub(super) fn substitute<'a>(
     result: impl Fn(usize) -> Option<&'a Expr>,
 ) -> Option<Expr> {
     let values = reference_values(expr, result)?;
-    Some(super::run::with_signs(expr, &|e| match e {
+    Some(super::written_form::with_signs(expr, &|e| match e {
         Expr::Symbol(name) => values.get(name).cloned(),
         _ => None,
     }))
