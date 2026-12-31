@@ -327,3 +327,100 @@ fn rows_under_an_unnamed_derivative_follow_when_it_is_edited_or_deleted() {
     s.cas_delete(1);
     assert!(s.cas_rows().iter().all(|row| row.error.is_some()));
 }
+
+/// #282: kravene er de samme når kommandoen står rett inn, bak `$n`, bak et navn og i en kjede.
+#[test]
+fn every_command_carries_the_domain_the_same_way() {
+    // (kommandoen, variabelen, nivået, det `Løs` gir der, en verdi utenfor)
+    let commands = [
+        ("Deriver(ln(x))", "x", "-1", "{}", "-1"),
+        ("Integral(sqrt(x)^2)", "x", "1/2", "x = 1", "-1"),
+        ("Integral(sqrt(x)^2; x, 0, a)", "a", "2", "a = 2", "-2"),
+        ("Integral(sqrt(x)^2; x, 0, x)", "x", "2", "x = 2", "-2"),
+        ("Grense(sqrt(a)^2*x; x, 1)", "a", "-1", "{}", "-1"),
+        ("Sum(sqrt(a)^2*k; k, 1, 3)", "a", "-6", "{}", "-1"),
+        ("Sum(a^2/a*k; k, 1, 3)", "a", "0", "{}", "0"),
+        ("Produkt(sqrt(a)^2*k; k, 1, 2)", "a", "2", "a = 1", "-1"),
+        ("Bytt(sqrt(x)^4; x = -x)", "x", "4", "x = -2", "1"),
+        ("Bytt(sqrt(x)^2; x = a)", "a", "-1", "{}", "-1"),
+        ("Forenkle(x^2/x)", "x", "0", "{}", "0"),
+        ("Faktoriser(sqrt(x)^2)", "x", "-1", "{}", "-1"),
+        ("Utvid(sqrt(x)^2)", "x", "-1", "{}", "-1"),
+        ("Venstreside(x^2/x = 3)", "x", "0", "{}", "0"),
+    ];
+    let mut wrong = Vec::new();
+    // En rad med en ulikhet etter svaret sier selv at den ikke gjelder der.
+    let refused = [UNDEFINED, "ERR cas.formulaNotValid"];
+    for (command, var, level, solved, outside) in commands {
+        let name = format!("g({var}) := {command}");
+        let at = format!("g({outside})");
+        let direct = format!("Løs({command} = {level}; {var})");
+        let below = format!("Løs($1 = {level}; {var})");
+        let named = format!("Løs(g({var}) = {level}; {var})");
+        let put_in = format!("Bytt($1; {var} = {outside})");
+        for (rows, expected) in [
+            (vec![direct.as_str()], solved),
+            (vec![command, below.as_str()], solved),
+            (vec![command, "Forenkle($1)", &below.replace("$1", "$2")], solved),
+            (vec![name.as_str(), named.as_str()], solved),
+            (vec![command, put_in.as_str()], UNDEFINED),
+            (vec![name.as_str(), at.as_str()], UNDEFINED),
+        ] {
+            let got = run_rows(&rows);
+            let right =
+                if expected == UNDEFINED { refused.contains(&&*got) } else { got == expected };
+            if !right {
+                wrong.push(format!("{rows:?}: ventet {expected}, fikk {got}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn a_chain_of_commands_keeps_the_domain() {
+    let whole = "Integral(sqrt(x)^2; x, 0, a)";
+    let conditioned = "Integral(3*e^(ln(x + 2)); x, 0, x)";
+    check(&[
+        // To grenser på hver sin side.
+        (
+            &[
+                "Produkt((ln(3-x)-ln(3-x)+sqrt(2x+1)^2)*k; k, 1, 2)",
+                "Integral($1; x, 1, x)",
+                "Løs($2 = 0; x)",
+            ],
+            "x = 1",
+        ),
+        (&[whole, "Deriver($1; a)"], "a"),
+        (&[whole, "Deriver($1; a)", "Løs($2 = -2)"], "{}"),
+        (&[whole, "Deriver($1; a)", "Løs($2 = 2)"], "a = 2"),
+        (&["Integral(sqrt(x)^2; x, 0, x)", "Deriver($1)", "Løs($2 = -2)"], "{}"),
+        (&[conditioned, "Deriver($1)"], "3*x + 6"),
+        (&[conditioned, "Deriver($1)", "Løs($2 = -3)"], "{}"),
+        (&["Sum(sqrt(a)^2*k; k, 1, 3)", "Deriver($1^2; a)", "Løs($2 = -72)"], "{}"),
+        // Svaret er det samme før og etter byttet, men kravet er flyttet.
+        (&["Integral(2*sqrt(2*x)^2; x, 1, x)", "Bytt($1; x = -x)", "Løs($2 = 0; x)"], "x = -1"),
+        (&["Bytt(Bytt(Forenkle(sqrt(x)^4); x = -x); x = -x)", "Løs($1 = 4)"], "x = 2"),
+        (&["Løs(Forenkle(x^2/x) + x = 0)"], "{}"),
+        // Det en rekke ikke bruker, stiller ingen krav.
+        (&["Sum(a^2*k; k, 1, 3)", "Løs($1 = 0)"], "a = 0"),
+        (&["Sum(k/(k + 1); k, 1, 2)", "$1 + 1"], "13/6"),
+    ]);
+}
+
+#[test]
+fn rows_under_a_sum_follow_when_it_is_edited_or_deleted() {
+    let mut s = ten_digits();
+    put(&mut s, "Sum(sqrt(a)^2*k; k, 1, 3)");
+    put(&mut s, "Løs($1 = -6)");
+    let second = |s: &Session| answer(&s.cas_rows()[1]);
+    assert_eq!(second(&s), "{}");
+    put_at(&mut s, 1, "Sum(a*k; k, 1, 3)");
+    assert_eq!(second(&s), "a = -1");
+    put_at(&mut s, 1, "Sum(sqrt(a)^2*k; k, 1, 0)");
+    assert_eq!(second(&s), "{}");
+    put_at(&mut s, 1, "Sum(sqrt(a)^2*k; k, 1, 3)");
+    assert_eq!(second(&s), "{}");
+    s.cas_delete(1);
+    assert!(s.cas_rows()[0].error.is_some());
+}

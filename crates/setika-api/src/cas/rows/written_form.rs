@@ -265,43 +265,6 @@ fn known(e: &Expr, bound: &[String], definitions: &Definitions) -> Option<Expr> 
     }
 }
 
-/// Raden med det `Løs`, `Bytt` og de andre som spør hvor et uttrykk har en verdi, skal regne på: en
-/// omskriving som mister et krav, er byttet med uttrykket den skriver om. `Løs(Forenkle(x^2/x) = 0)`
-/// har ingen løsning, akkurat som `Løs(x^2/x = 0)` (#280).
-pub(super) fn with_domains(e: &Expr, cas: &SymbolicCas, definitions: &Definitions) -> Expr {
-    use commands::CasOp;
-    const ASKS: [CasOp; 10] = [
-        CasOp::Solve,
-        CasOp::ComplexSolve,
-        CasOp::Roots,
-        CasOp::Substitute,
-        CasOp::Extremum,
-        CasOp::LocalMaximum,
-        CasOp::LocalMinimum,
-        CasOp::Inflection,
-        CasOp::StationaryInflection,
-        CasOp::Tangent,
-    ];
-    let loses = |e: &Expr, from: &Expr| {
-        let written =
-            rewrite(&engine::inserted(from, definitions), &|e| known(e, &[], definitions));
-        cas.evaluate(CasMode::Exact, e, definitions)
-            .is_ok_and(|answer| !setika_cas::lost_conditions(&written, &answer, None).is_empty())
-    };
-    let inside = |e: &Expr| {
-        rewrite(e, &|e| {
-            let from = unrewritten(rewritten_of(e)?);
-            Some(if loses(e, &from) { from } else { e.clone() })
-        })
-    };
-    rewrite(e, &|e| match e {
-        Expr::Call { name, args } if ASKS.iter().any(|op| engine::calls(e, *op)) => {
-            Some(Expr::call(name.clone(), args.iter().map(inside).collect()))
-        }
-        _ => None,
-    })
-}
-
 /// Kan `e` være udefinert der delene i det er det, for noen verdier av variablene? Kommandoene i
 /// `e` telles ikke med.
 fn has_demands(e: &Expr) -> bool {
