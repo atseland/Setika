@@ -495,9 +495,12 @@ fn curve_plane_adds_new_hits_and_reuses_their_ids() {
     assert_eq!(ids.len(), 1);
     let n = c.objects().count();
     c.set_number(a, 1.).unwrap();
+    c.add_missing_solutions(&ids).unwrap();
     assert_eq!(c.objects().count(), n + 1);
     let second = c.objects().last().unwrap().id;
     assert!(near(point(&c, &c.get(second).unwrap().name).x, 1.));
+    c.add_missing_solutions(&[ids[0], second]).unwrap();
+    assert_eq!(c.len(), n + 1);
     assert!(c.undo());
     assert_eq!(c.len(), n);
     assert!(c.redo());
@@ -505,6 +508,7 @@ fn curve_plane_adds_new_hits_and_reuses_their_ids() {
         Construction::import_in(Dimension::Space, &c.export().unwrap(), Vec::new(), false).unwrap();
     c.set_number(a, 0.).unwrap();
     c.set_number(a, 1.).unwrap();
+    c.add_missing_solutions(&[ids[0], second]).unwrap();
     assert_eq!(c.len(), n + 1);
     assert!(near(point(&c, &c.get(second).unwrap().name).x, 1.));
 }

@@ -781,3 +781,61 @@ fn solutions_that_lie_close_are_separate_points() {
     assert_eq!(intersect("x^2", "x/10^10").unwrap().len(), 2);
     assert_eq!(intersect("x^2, x < 1; 2 - x, x >= 1", "1").unwrap().len(), 2);
 }
+
+/// #277: om en linje berører en graf, avgjøres av likningene slik de er skrevet, ikke av
+/// avrundede tall: ett punkt, uansett hvilket objekt som står først, og også når linja er bygget
+/// av en annen linje.
+#[test]
+fn a_line_that_touches_a_graph_gives_one_point() {
+    for q in 1..=12 {
+        for p in [1, 2, 5, 7, 11] {
+            let at = f64::from(p) / f64::from(q);
+            let line = format!("m: y = {}/{q}*x - {}/{}", 2 * p, p * p, q * q);
+            for call in ["Skjæring(m, f)", "Skjæring(f, m)"] {
+                let mut c = Construction::new();
+                add(&mut c, "f(x) = x^2");
+                add(&mut c, &line);
+                let ids = add(&mut c, call);
+                assert_eq!(ids.len(), 1, "{call}: {line}");
+                let at_line = common::point(&c, ids[0]);
+                let (x, y) = (at_line.x, at_line.y);
+                assert!((x - at).abs() < 1e-9 && (y - at * at).abs() < 1e-9, "{line}: {x}, {y}");
+            }
+        }
+    }
+    for (lines, touch) in [
+        (&["m: y = 2sqrt(2)*x - 2"][..], 2f64.sqrt()),
+        (&["l: y = 2/3*x", "A = (0, -1/9)", "m = Parallell(l, A)"][..], 1.0 / 3.0),
+        (&["l: y = -3/2*x", "A = (0, -1/9)", "m = Normal(l, A)"][..], 1.0 / 3.0),
+        (&["l: y = 2/3*x", "m = Forskyv(l, [0, -1/9])"][..], 1.0 / 3.0),
+        (&["l: y = 1/9", "A = (1/3, 1/9)", "m = Roter(l, A, atan(2/3))"][..], 1.0 / 3.0),
+        (&["l: y = 1/49", "A = (1/7, 1/49)", "m = Roter(l, A, atan(2/7))"][..], 1.0 / 7.0),
+    ] {
+        for call in ["Skjæring(m, f)", "Skjæring(f, m)"] {
+            let mut c = Construction::new();
+            add(&mut c, "f(x) = x^2");
+            for l in lines {
+                add(&mut c, l);
+            }
+            let ids = add(&mut c, call);
+            assert_eq!(ids.len(), 1, "{call}: {lines:?}");
+            assert!((common::point(&c, ids[0]).x - touch).abs() < 1e-6, "{call}: {lines:?}");
+        }
+    }
+}
+
+/// #277: nesten-berøringer avgjøres rett begge veier: to punkter rett over, ingen rett under.
+#[test]
+fn a_line_that_almost_touches_a_graph_is_not_a_touch() {
+    for call in ["Skjæring(m, f)", "Skjæring(f, m)"] {
+        for (line, expected) in
+            [("m: y = 2/3*x - 1/9 + 1/10^17", 2), ("m: y = 2/3*x - 1/9 - 1/10^17", 0)]
+        {
+            let mut c = Construction::new();
+            add(&mut c, "f(x) = x^2");
+            add(&mut c, line);
+            let found = c.input(c.parse(call).unwrap()).map_or(0, |ids| ids.len());
+            assert_eq!(found, expected, "{call}: {line}");
+        }
+    }
+}

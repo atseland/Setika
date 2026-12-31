@@ -444,7 +444,7 @@ impl Args<'_> {
     }
 
     /// Tallet, eller lengden når argumentet er et linjestykke.
-    fn number(&self, i: usize) -> Option<f64> {
+    pub(super) fn number(&self, i: usize) -> Option<f64> {
         if let Some(Straight { line, min, max }) = self.object(i).and_then(value::straight) {
             let length = line.at(max).distance(line.at(min));
             return length.is_finite().then_some(length);

@@ -8,6 +8,7 @@ mod features;
 mod frame;
 mod implicit;
 mod intersect;
+mod line;
 pub(crate) mod reach;
 mod roots;
 mod source;

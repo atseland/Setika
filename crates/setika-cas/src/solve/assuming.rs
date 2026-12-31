@@ -77,6 +77,13 @@ pub fn solve_assuming(
     })
 }
 
+/// Er `item` i et likningssett bare et tall?
+fn is_constant(item: &Expr) -> bool {
+    !matches!(item, Expr::Equation { .. } | Expr::List(_) | Expr::Call { .. })
+        && !is_inequality(item)
+        && item.free_symbols().is_empty()
+}
+
 /// [`solve_assuming`] uten kravet om hele tall i `nCr` og `nPr`; se [`solve::counted`].
 fn solve_written(
     expr: &Expr,
@@ -85,16 +92,21 @@ fn solve_written(
     assumptions: &Assumptions,
 ) -> Result<Vec<Solution>> {
     // `{1, 2}` er en liste med tall, ikke et likningssett: `1 = 0` og `2 = 0` er ikke det eleven spør
-    // om, så et tomt svar ville sett riktig ut.
+    // om, så et tomt svar ville sett riktig ut. Ved siden av likninger er `0` kravet `0 = 0`, som
+    // alltid holder.
     if let Expr::List(items) = expr
         && items.len() > 1
-        && items.iter().any(|item| {
-            !matches!(item, Expr::Equation { .. } | Expr::List(_) | Expr::Call { .. })
-                && !is_inequality(item)
-                && item.free_symbols().is_empty()
-        })
     {
-        return invalid(msg!("cas.notList"));
+        let (numbers, required): (Vec<&Expr>, Vec<&Expr>) =
+            items.iter().partition(|item| is_constant(item));
+        let zero = |e: &Expr| crate::decide(&Expr::equation(e.clone(), Expr::int(0))) == Some(true);
+        if !numbers.is_empty() {
+            if required.is_empty() || !numbers.into_iter().all(zero) {
+                return invalid(msg!("cas.notList"));
+            }
+            let required = Expr::List(required.into_iter().cloned().collect());
+            return solve_written(&required, vars, domain, assumptions);
+        }
     }
     if let Some(found) = within(expr, vars, domain, assumptions)? {
         return Ok(found);

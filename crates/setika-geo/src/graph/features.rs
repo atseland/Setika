@@ -94,9 +94,12 @@ pub(crate) fn intersection_answer(
     from: f64,
     to: f64,
 ) -> Answer {
-    // En loddrett linje har ingen `y` for hver `x`, så søket følger den andre grafen. Det avgjøres
-    // av verdiene nå, for en linje kan bli loddrett når den dras.
-    let (a, b) = match graph(state, a).is_none() && graph(state, b).is_some() {
+    // Søket følger grafen, ikke linjen, så rekkefølgen i kallet ikke betyr noe (#277). En loddrett
+    // linje har heller ingen `y` for hver `x`. Det avgjøres av verdiene nå, for en linje kan bli
+    // loddrett når den dras.
+    let straight = |id| state.objects.get(&id).is_some_and(|o| o.value.as_linear().is_some());
+    let follows = |id| graph(state, id).is_some();
+    let (a, b) = match follows(b) && (!follows(a) || straight(a) && !straight(b)) {
         true => (b, a),
         false => (a, b),
     };

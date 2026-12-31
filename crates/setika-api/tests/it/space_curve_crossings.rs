@@ -55,7 +55,7 @@ fn a_hit_needs_all_three_coordinates() {
             ("Skjæring(r, q)", NONE),
         ],
     );
-    all(&["r(t) := (t, 1/(t+1), t^2)"], &[("Skjæring(r, z = 1)", "= (1, 0.5, 1)")]);
+    all(&["r(t) := (t, 1/(t+1), t^2)"], &[("Skjæring(r, z = 1)", "= (1, 1/2, 1)")]);
 }
 
 /// Berøring der flaten har tall uten endelig desimalform. Med desimaltall ligger kurven så vidt
@@ -74,10 +74,10 @@ fn a_curve_that_touches_an_exact_surface_is_found() {
     all(
         &["r(t) := (t, 0, (t - 1)^2 + 1/3)", "p := Plan(z = 1/3)", "A := (0, 0, 1/3)"],
         &[
-            ("Skjæring(r, z = 1/3)", "≈ (1, 0, 0.333)"),
-            ("Skjæring(r, p)", "≈ (1, 0, 0.333)"),
-            ("Skjæring(r, Plan(A, Vektor(0, 0, 1)))", "≈ (1, 0, 0.333)"),
-            ("Skjæring(r, Plan((0, 0, 1/3), (1, 0, 1/3), (0, 1, 1/3)))", "≈ (1, 0, 0.333)"),
+            ("Skjæring(r, z = 1/3)", "= (1, 0, 1/3)"),
+            ("Skjæring(r, p)", "= (1, 0, 1/3)"),
+            ("Skjæring(r, Plan(A, Vektor(0, 0, 1)))", "= (1, 0, 1/3)"),
+            ("Skjæring(r, Plan((0, 0, 1/3), (1, 0, 1/3), (0, 1, 1/3)))", "= (1, 0, 1/3)"),
             ("Skjæring(r, z = 1/3 - 1/10^9)", NONE),
         ],
     );
@@ -91,17 +91,20 @@ fn a_hit_at_the_bound_is_decided_exactly() {
         &[
             ("Skjæring(r, x = -1/10^9)", NONE),
             ("Skjæring(r, x = 0)", "= (0, 0, 0)"),
-            ("Skjæring(r, x = 1/10^9)", "≈ (1·10^-9, 0, 0)"),
+            ("Skjæring(r, x = 1/10^9)", "= (1/1000000000, 0, 0)"),
             ("Skjæring(r, s)", NONE),
         ],
     );
     all(
         &["r(t) := (t, 0, 0), t > 0"],
-        &[("Skjæring(r, x = 0)", NONE), ("Skjæring(r, x = 1/10^9)", "≈ (1·10^-9, 0, 0)")],
+        &[("Skjæring(r, x = 0)", NONE), ("Skjæring(r, x = 1/10^9)", "= (1/1000000000, 0, 0)")],
     );
     all(
         &["r(t) := (t, 0, 0), 0 < t < 1"],
-        &[("Skjæring(r, x = 1)", NONE), ("Skjæring(r, x = 1 - 1/10^9)", "≈ (1, 0, 0)")],
+        &[
+            ("Skjæring(r, x = 1)", NONE),
+            ("Skjæring(r, x = 1 - 1/10^9)", "= (999999999/1000000000, 0, 0)"),
+        ],
     );
     all(
         &["r(t) := (t, 0, 0), 0 <= t <= 1"],

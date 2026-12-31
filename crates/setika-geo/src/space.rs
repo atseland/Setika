@@ -177,6 +177,14 @@ pub(crate) fn claims(state: &State, name: &str, args: &[Expr]) -> bool {
     command::find(state, name, args).is_some()
 }
 
+/// Hvor mange punkter kallet gir når det er en skjæring med en kurve.
+pub(crate) fn curve_hits(state: &State, name: &str, args: &[Expr]) -> Option<usize> {
+    command::curve_intersection(state, args)
+        .then(|| command::solution_count(state, name, args))
+        .flatten()
+        .and_then(|count| usize::try_from(count).ok())
+}
+
 /// Skjæringer med flere treff deles i ett uttrykk per løsning.
 pub(crate) fn split(state: &State, expr: &Expr) -> Option<Vec<Expr>> {
     let (name, value) = match expr {
@@ -185,14 +193,8 @@ pub(crate) fn split(state: &State, expr: &Expr) -> Option<Vec<Expr>> {
     };
     let Expr::Call { name: call, args } = value else { return None };
     command::solution_count(state, call, args).map(|count| {
-        let dynamic = command::curve_intersection(state, args);
         (1..=count)
             .map(|index| {
-                // Behold kallet uten nummer på første treff. Da kan vi skille
-                // alle treff fra en eksplisitt bestilling av bare treff 1.
-                if dynamic && index == 1 {
-                    return expr.clone();
-                }
                 let value = Expr::call(
                     call.clone(),
                     args.iter().cloned().chain([Expr::int(index)]).collect(),
@@ -204,43 +206,6 @@ pub(crate) fn split(state: &State, expr: &Expr) -> Option<Vec<Expr>> {
             })
             .collect()
     })
-}
-
-/// Bare når en eksisterende kurve får flere treff. Nummererte punkter som
-/// midlertidig er udefinert, brukes igjen med samme navn og stil.
-pub(crate) fn new_intersections(before: &State, state: &State) -> Vec<Expr> {
-    if state.dimension != Dimension::Space {
-        return vec![];
-    }
-    let mut missing = Vec::new();
-    for obj in state.objects.values().filter(|o| o.kind == ObjectKind::Point3) {
-        let Some(Expr::Call { name, args }) = obj.definition.expr() else { continue };
-        if args.len() != 2 {
-            continue;
-        }
-        let Ok(old) = before.get(obj.id) else { continue };
-        if std::ptr::eq(old, obj.as_ref())
-            || old.definition != obj.definition
-            || !command::curve_intersection(state, args)
-        {
-            continue;
-        }
-        let Some(count) = command::solution_count(state, name, args) else { continue };
-        if count <= 1 {
-            continue;
-        }
-        let previous = command::solution_count(before, name, args).unwrap_or(1);
-        for index in previous + 1..=count {
-            let expr =
-                Expr::call(name.clone(), args.iter().cloned().chain([Expr::int(index)]).collect());
-            if !state.objects.values().any(|o| o.definition.expr() == Some(&expr))
-                && !missing.contains(&expr)
-            {
-                missing.push(expr);
-            }
-        }
-    }
-    missing
 }
 
 fn invalid(message: Message) -> GeoError {
@@ -523,6 +488,12 @@ impl Construction {
     /// flere utenfor. `None` når alle er funnet, og for andre objekter.
     pub fn curve_search(&self, id: ObjectId) -> Option<(String, f64, f64)> {
         self.curve_crossing(id)?.searched
+    }
+
+    /// Koordinatene til et skjæringspunkt med en kurve i rommet, regnet eksakt, og om noe i skjæringen
+    /// er skrevet med desimaltall. `None` når de bare er kjent som flyttall, og for andre objekter.
+    pub fn exact_curve_crossing(&self, id: ObjectId) -> Option<([Expr; 3], bool)> {
+        crossing::exact_point(&self.state, self.get(id)?.definition.expr()?)
     }
 
     pub(crate) fn curve_crossing(&self, id: ObjectId) -> Option<crossing::Hits> {

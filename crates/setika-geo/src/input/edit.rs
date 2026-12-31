@@ -133,6 +133,8 @@ impl Construction {
     fn edit_solutions(&mut self, ids: &[ObjectId], parts: Vec<Expr>) -> Result<(), GeoError> {
         let shown = self.any_visible(ids);
         let count = parts.len();
+        let first = parts.first().cloned();
+        let call = first.as_ref().and_then(numbered_call);
         for (at, part) in parts.into_iter().enumerate() {
             if let Some(&id) = ids.get(at) {
                 let was = self.state.get(id)?.kind;
@@ -143,7 +145,43 @@ impl Construction {
             let made = self.input_with(part, Sliders::Reject)?;
             made.into_iter().try_for_each(|id| self.set_visible(id, shown))?;
         }
-        self.drop_solutions(ids.get(count..).unwrap_or_default())
+        // De andre løsningene av det samme kallet står uten verdi, som i en skjæring med en kule, til
+        // de finnes igjen. Da har eleven navnet og stilen, og det som bygger på dem, følger med.
+        let gone = ids.iter().skip(count).copied().filter(|&id| {
+            let now = self.get(id).and_then(|o| o.definition.expr()).and_then(numbered_call);
+            now.is_none() || now != call
+        });
+        self.drop_solutions(&gone.collect::<Vec<_>>())
+    }
+
+    /// Punktene en kurve i rommet har fått i tillegg til `ids`, som er alle løsningene en rad har
+    /// (`Skjæring(r, p)` uten nummer), lages. Objektene endres når et tall eller et punkt dras, uten
+    /// at raden leses på nytt. Er punktene skjult, er de nye det også.
+    pub fn add_missing_solutions(&mut self, ids: &[ObjectId]) -> Result<(), GeoError> {
+        let Some(&first) = ids.first() else { return Ok(()) };
+        let Some(expr) = self.state.get(first)?.definition.expr().cloned() else { return Ok(()) };
+        let Some((name, args)) = numbered_call(&expr) else { return Ok(()) };
+        let Some(count) = crate::space::curve_hits(&self.state, name, args) else { return Ok(()) };
+        if count <= ids.len() {
+            return Ok(());
+        }
+        let shown = self.any_visible(ids);
+        let number = |n: usize| {
+            let number = Expr::int(i64::try_from(n).unwrap_or(i64::MAX));
+            Expr::call(name, args.iter().cloned().chain([number]).collect())
+        };
+        let has = |id: &ObjectId, call: &Expr| {
+            self.get(*id).and_then(|o| o.definition.expr()).is_some_and(|e| e == call)
+        };
+        let missing: Vec<Expr> =
+            (1..=count).map(number).filter(|call| !ids.iter().any(|id| has(id, call))).collect();
+        self.transaction(|c| {
+            for call in missing {
+                let made = c.input_with(call, Sliders::Reject)?;
+                made.into_iter().try_for_each(|id| c.set_visible(id, shown))?;
+            }
+            Ok(())
+        })
     }
 
     /// En løsning med navn fra appen som er blitt et annet slag (et punkt som er blitt en linje),
@@ -202,5 +240,14 @@ impl Construction {
             })?;
             Ok(copy)
         })
+    }
+}
+
+/// Kallet i en definisjon som slutter med et løsningsnummer, uten nummeret: navnet og argumentene.
+fn numbered_call(expr: &Expr) -> Option<(&str, &[Expr])> {
+    let Expr::Call { name, args } = expr.assigned_value().unwrap_or(expr) else { return None };
+    match args.split_last()? {
+        (Expr::Number(_), rest) => Some((name, rest)),
+        _ => None,
     }
 }

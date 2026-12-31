@@ -705,6 +705,7 @@ impl Session {
     /// nye koordinatene. `dragged` er punktene eleven drar.
     pub(crate) fn follow_points(&mut self, dragged: &Dragged) {
         let mut rows = document::rows(&self.surface.construction);
+        crate::cas::rows::add_missing_solutions(&mut self.surface.construction, &rows);
         let c = &self.surface.construction;
         let Some(first) = crate::cas::rows::follow_points(c, &mut rows, dragged) else {
             return;

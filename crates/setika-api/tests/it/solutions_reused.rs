@@ -67,6 +67,13 @@ fn a_written_list_is_still_a_system() {
     assert_eq!(last(&["u := {x + y = 3, x - y = 1}", "Løs(u; x, y)"]), "x = 2, y = 1");
     assert_eq!(last(&["Løs({x + y - 3, x - y - 1}; x, y)"]), "x = 2, y = 1");
     assert_eq!(last(&["Løs({1, 2}; x)"]), "cas.notList");
+    assert_eq!(last(&["Løs({0, 0}; x)"]), "cas.notList");
+    assert_eq!(last(&["Løs({1, x + y - 2, x - y}; x, y)"]), "cas.notList");
+    // `0` ved siden av likninger er `0 = 0`, som et ledd som er forkortet bort (#277).
+    for zero in ["{0, x + y - 2, x - y}", "{x + y - 2, x - y, 1 - 1}"] {
+        assert_eq!(last(&[&format!("Løs({zero}; x, y)")]), "x = 1, y = 1", "{zero}");
+    }
+    assert_eq!(last(&["Løs({0, x - 2}; x)"]), "x = 2");
     assert_eq!(last(&["u := {1, 2}", "Løs(u; x)"]), "cas.notList");
 }
 

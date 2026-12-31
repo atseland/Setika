@@ -446,7 +446,7 @@ impl<'a> Walk<'a> {
 
     /// Det et delutsagn i en sammenligning bygger på, og sannheten når det er et navn eller `$n` som
     /// alt er avgjort i raden sin. `refs` er alle radene raden viser til.
-    fn basis(&self, refs: &[usize], leaf: &Leaf) -> (Basis, Option<bool>) {
+    pub(super) fn basis(&self, refs: &[usize], leaf: &Leaf) -> (Basis, Option<bool>) {
         let refs: Vec<usize> =
             leaf.refs(refs).iter().filter(|n| refs.contains(n)).copied().collect();
         let used = [leaf.used(), &self.figure_names(&refs)].concat();

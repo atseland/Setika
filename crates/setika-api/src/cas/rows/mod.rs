@@ -73,7 +73,7 @@ pub(crate) use give_rows::{
     follow_definitions, give_own_row, give_rows, give_rows_above, give_rows_replacing,
     shown_definitions,
 };
-pub(crate) use groups::{Groups, companion_number, companions};
+pub(crate) use groups::{Groups, add_missing_solutions, companion_number, companions};
 pub(crate) use locals::{Locals, locals_after};
 pub(crate) use measure::{
     built_on_decimals, built_on_long_numbers, decimal_equation, decimal_form, exact_line,
