@@ -522,7 +522,9 @@ Orkestratorens valg:
   `RegulærMangekant` lager hjørnene, som verktøyet (orkestratorens valg, R5; geo
   `add_with_companions`). Raden eier sidene, hjørnene, skjæringspunkt nr. 2 og hjørnene til et
   bilde, og de går med raden. Skrives raden om til andre hjørner, går sidene ingen mangekant har
-  lenger, og de nye lages. Skjæringspunkt nr. 2 eies bare når raden er skrevet uten indeksen. To like
+  lenger, og de nye lages. En side flere mangekanter deler, er tegnet én gang og hører til den øverste
+  av dem; går den raden, eller mister den siden, står siden og hører til den neste, med farge og navn
+  når en rad bruker det (`setika_geo::Sides`; agentens forslag, #276). Skjæringspunkt nr. 2 eies bare når raden er skrevet uten indeksen. To like
   rader (`Nullpunkt(f)` to ganger) lager hvert sitt sett punkter, også når punktene ligger oppå hverandre,
   så den ene kan skjules, slettes og skrives om uten den andre (#272).
 - **Et objekt som slipper raden sin, får sin egen** (agentens forslag, #257): en ny definisjon i Egenskaper av

@@ -140,6 +140,7 @@ impl Construction {
                 auxiliary: false,
                 slider: None,
                 auto_named: o.auto_named,
+                side: false,
             })
             .collect()
     }
@@ -167,6 +168,7 @@ impl Construction {
                     incomplete: false,
                     approximate: false,
                     auto_named: r.auto_named,
+                    side: false,
                 }
             })
             .collect();

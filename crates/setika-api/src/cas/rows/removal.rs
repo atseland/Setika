@@ -48,7 +48,7 @@ pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
     let number =
         c.get(id).is_some_and(|o| matches!(o.kind, ObjectKind::Number | ObjectKind::Angle));
     let groups = Groups::new(c, rows);
-    let mut group: Vec<ObjectId> = std::iter::once(id).chain(groups.of(id)).collect();
+    let mut group: Vec<ObjectId> = std::iter::once(id).chain(groups.going_with(id)).collect();
     // Radens glidere går med den, og da også det andre rader har bygget på dem
     // (`Tangentvektor(r, A)` på glideren til `A`, B27).
     let deleted = |group: &[ObjectId]| {
@@ -66,7 +66,7 @@ pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
         let more: Vec<ObjectId> = doomed_objects
             .iter()
             .flat_map(|g| groups.of(*g))
-            .filter(|o| !group.contains(o))
+            .filter(|o| !group.contains(o) && !groups.stays(*o, &gone))
             .collect();
         if more.is_empty() {
             break;

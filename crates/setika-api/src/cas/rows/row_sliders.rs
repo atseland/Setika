@@ -92,7 +92,7 @@ pub(crate) fn make_sliders(
             let expr = graphics_source_with(known, rows, row, c)?;
             let sides = companions(c, rows, id);
             c.edit_input_with(id, expr, SLIDERS_ON_ENTER)?;
-            drop_old_sides(c, &sides);
+            drop_old_sides(c, rows, &sides);
             // «Lag glidere» viser raden; objektet kan stå skjult fra raden ventet på navnene
             // (E40 (7)).
             c.set_visible(id, true)?;

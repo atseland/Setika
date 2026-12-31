@@ -38,6 +38,9 @@ struct ToolDefinition {
     /// Navnet er valgt av motoren og viker for et navn eleven skriver (D363).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     auto_name: bool,
+    /// Laget som siden i en mangekant (`setika_geo::Sides`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    side: bool,
     /// Uttrykkene bak en dynamisk farge.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     color_rule: Vec<String>,
@@ -366,6 +369,7 @@ fn object_record(record: Record) -> ObjectRecord {
         trace: record.style.look.trace,
         breakpoint: record.style.look.breakpoint,
         auto_name: record.auto_named,
+        side: record.side,
         color_rule: record
             .style
             .look
@@ -522,6 +526,7 @@ fn record(object: &ObjectRecord) -> Result<Record, Message> {
         auxiliary: s.auxiliary,
         slider: tool.slider,
         auto_named: tool.auto_name,
+        side: tool.side,
     })
 }
 

@@ -4,7 +4,7 @@
 use super::object_rows::value_of;
 use super::row::Row;
 use setika_expr::{Expr, Message, msg};
-use setika_geo::{Construction, Definition as Built, ObjectId};
+use setika_geo::{Construction, Definition as Built, ObjectId, Sides};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Objektene teksten i raden lager i tillegg til `main`, og som ingen rad viser: sidene i en
@@ -53,8 +53,8 @@ pub(crate) struct Groups<'c> {
     by_command: HashMap<String, Vec<ObjectId>>,
     /// Objektene med kall og bare ett foreldreobjekt, etter forelderen.
     by_parent: HashMap<ObjectId, Vec<ObjectId>>,
-    /// Sidene til hver mangekant: linjestykkene den er den siste mangekanten før, med
-    /// endepunktene som nabohjørner. En side to mangekanter deler, lages bare med den første.
+    polygons: Sides,
+    /// Sidene til hver mangekant ([`Sides::of`]).
     sides: HashMap<ObjectId, Vec<ObjectId>>,
     /// To like kall eier hvert sitt sett løsninger: en løsning hører til det siste hovedobjektet
     /// før den som ikke alt har løsningen med det nummeret (et kall som er skrevet om, får den
@@ -71,6 +71,7 @@ impl<'c> Groups<'c> {
             calls: HashMap::new(),
             by_command: HashMap::new(),
             by_parent: HashMap::new(),
+            polygons: sides(c, rows),
             sides: HashMap::new(),
             owner: HashMap::new(),
         };
@@ -79,33 +80,9 @@ impl<'c> Groups<'c> {
                 groups.add_row(id, &r.input);
             }
         }
-        // Mangekantene etter nabohjørnene (i begge retninger), etter id. Slås opp per linjestykke,
-        // så ingen linjestykker søker gjennom alle mangekantene (Codex F2).
-        let pair = |p: ObjectId, q: ObjectId| if p < q { (p, q) } else { (q, p) };
-        let mut by_pair: HashMap<(ObjectId, ObjectId), Vec<ObjectId>> = HashMap::new();
-        let mut polygon_ids: Vec<ObjectId> = Vec::new();
         for o in c.objects() {
-            if let Built::Polygon { points } = &o.definition {
-                polygon_ids.push(o.id);
-                for i in 0..points.len() {
-                    let key = pair(points[i], points[(i + 1) % points.len()]);
-                    let list = by_pair.entry(key).or_default();
-                    if list.last() != Some(&o.id) {
-                        list.push(o.id);
-                    }
-                }
-            }
-        }
-        debug_assert!(polygon_ids.is_sorted(), "objektene kommer etter id");
-        for o in c.objects() {
-            if let Built::Segment { a, b } = &o.definition {
-                // Som [`side_of`], blant mangekantene alene: den siste foran linjestykket.
-                let side_of = by_pair
-                    .get(&pair(*a, *b))
-                    .and_then(|ids| ids.iter().copied().take_while(|id| *id < o.id).last());
-                if let Some(polygon) = side_of {
-                    groups.sides.entry(polygon).or_default().push(o.id);
-                }
+            if let Some(polygon) = groups.polygons.of(c, o.id) {
+                groups.sides.entry(polygon).or_default().push(o.id);
             }
             if let Some(Expr::Call { name, args }) = call_of(c, o.id) {
                 groups.by_command.entry(name.clone()).or_default().push(o.id);
@@ -155,6 +132,18 @@ impl<'c> Groups<'c> {
             .into_iter()
             .filter(|id| self.owner.get(id).is_none_or(|m| *m == main))
             .collect()
+    }
+
+    /// Er `id` siden i en mangekant også når objektene i `gone` er borte? Da står den når de går: det er
+    /// den samme siden den andre mangekanten hadde laget (#276).
+    pub(super) fn stays(&self, id: ObjectId, gone: &[ObjectId]) -> bool {
+        self.polygons.without(self.c, id, gone).is_some()
+    }
+
+    /// Det som går med når objektet til en rad går ([`Groups::of`]), uten sidene som står
+    /// ([`Groups::stays`]).
+    pub(super) fn going_with(&self, main: ObjectId) -> Vec<ObjectId> {
+        self.of(main).into_iter().filter(|&o| !self.stays(o, &[main])).collect()
     }
 
     fn candidates(&self, main: ObjectId) -> Vec<ObjectId> {
@@ -228,27 +217,23 @@ pub(crate) fn companion_number(c: &Construction, main: ObjectId, id: ObjectId) -
     }
 }
 
-/// Mangekanten linjestykket `id` er laget som side i: den siste før linjestykket som har
-/// endepunktene som nabohjørner. En side to mangekanter deler, lages bare med den første.
-pub(super) fn side_of(c: &Construction, id: ObjectId) -> Option<ObjectId> {
-    let Some(Built::Segment { a, b }) = c.get(id).map(|o| &o.definition) else { return None };
-    let neighbours = |points: &[ObjectId]| {
-        (0..points.len()).any(|i| {
-            let (p, q) = (points[i], points[(i + 1) % points.len()]);
-            (p, q) == (*a, *b) || (p, q) == (*b, *a)
-        })
-    };
-    c.objects()
-        .filter(|o| o.id < id)
-        .filter(|o| matches!(&o.definition, Built::Polygon { points } if neighbours(points)))
-        .map(|o| o.id)
-        .max()
+/// Sidene i mangekantene, i rekkefølgen radene har.
+pub(super) fn sides(c: &Construction, rows: &[Row]) -> Sides {
+    c.sides(rows.iter().filter_map(|r| r.graphics))
+}
+
+/// Mangekanten linjestykket `id` er siden i ([`Sides::of`]).
+pub(super) fn side_of(c: &Construction, rows: &[Row], id: ObjectId) -> Option<ObjectId> {
+    match c.get(id)?.definition {
+        Built::Segment { .. } => sides(c, rows).of(c, id),
+        _ => None,
+    }
 }
 
 /// Er `id` siden i en mangekant, og viser ingen rad den selv? Navnet har den da fått av motoren da
 /// mangekanten ble tegnet.
 pub(super) fn is_side(c: &Construction, rows: &[Row], id: ObjectId) -> bool {
-    side_of(c, id).is_some() && !rows.iter().any(|r| r.graphics == Some(id))
+    side_of(c, rows, id).is_some() && !rows.iter().any(|r| r.graphics == Some(id))
 }
 
 /// Feilen når en rad eller Egenskaper gir navnet `name`, og rad `row` alt har det. Har en side i en

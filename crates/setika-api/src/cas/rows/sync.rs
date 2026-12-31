@@ -2,7 +2,7 @@
 //! `show_on_enter`), og hva som kan tegnes. Eier ikke hva objektet defineres med (`source`).
 
 use super::above::{Above, locals_for};
-use super::groups::{companion_number, companions, side_of};
+use super::groups::{Groups, companion_number, companions, side_of, sides};
 use super::locals::{Locals, defines};
 use super::object_rows::value_of;
 use super::parse::parse_row;
@@ -19,6 +19,7 @@ use setika_geo::{
     Construction, Definition as Built, Dimension, GeoError, GeoObject, GeoValue, ObjectId,
     ObjectKind, share_names,
 };
+use std::collections::BTreeSet;
 
 /// Fjern objektet en rad viste, med det teksten laget i tillegg ([`companions`]). Bygger andre
 /// objekter på dem, blir de stående skjult.
@@ -26,7 +27,8 @@ pub(crate) fn withdraw(c: &mut Construction, rows: &[Row], id: ObjectId) -> Resu
     if c.get(id).is_none() {
         return Ok(());
     }
-    let group: Vec<ObjectId> = std::iter::once(id).chain(companions(c, rows, id)).collect();
+    let group: Vec<ObjectId> =
+        std::iter::once(id).chain(Groups::new(c, rows).going_with(id)).collect();
     if c.deletion_set(&group).len() == group.len() {
         return c.delete_many(&group).map(drop);
     }
@@ -85,24 +87,31 @@ fn held_name(c: &Construction, rows: &[Row], row: usize) -> Option<ObjectId> {
 
 /// `group` og det som må gå med når den slettes: radene som mister objektet sitt, tar med det
 /// teksten deres laget i tillegg, også det som ikke bygger på `group` (siden `BC` i
-/// `Mangekant(A, B, C)` når `A` går). Gir det som slettes, og alt som går med det.
+/// `Mangekant(A, B, C)` når `A` går). En side en mangekant som står, også har, går ikke; `gone` er
+/// det som alt er borte for den som spør. Gir det som slettes, og alt som går med det.
 fn with_companions(
     c: &Construction,
     rows: &[Row],
-    mut group: Vec<ObjectId>,
+    group: Vec<ObjectId>,
+    gone: &[ObjectId],
 ) -> (Vec<ObjectId>, Vec<ObjectId>) {
+    let groups = Groups::new(c, rows);
+    let stays = |o: ObjectId, doomed: &[ObjectId]| groups.stays(o, &[doomed, gone].concat());
+    let (mut shared, mut group): (Vec<_>, Vec<_>) = group.iter().partition(|&&o| stays(o, &group));
     let mut doomed = c.deletion_set(&group);
     loop {
-        let more: Vec<ObjectId> = rows
+        let more: BTreeSet<ObjectId> = rows
             .iter()
             .filter_map(Row::shown_id)
             .filter(|own| doomed.contains(own))
-            .flat_map(|own| companions(c, rows, own))
-            .filter(|o| !doomed.contains(o))
+            .flat_map(|own| groups.of(own))
+            .chain(shared.iter().copied())
+            .filter(|&o| !doomed.contains(&o) && !stays(o, &doomed))
             .collect();
         if more.is_empty() {
             return (group, doomed);
         }
+        shared.retain(|o| !more.contains(o));
         group.extend(more);
         doomed = c.deletion_set(&group);
     }
@@ -116,12 +125,13 @@ fn drop_built_on(c: &mut Construction, rows: &mut [Row], id: ObjectId) -> bool {
     if c.get(id).is_none() || rows.iter().any(|r| r.graphics == Some(id)) {
         return false;
     }
-    let group: Vec<ObjectId> = std::iter::once(id).chain(companions(c, rows, id)).collect();
+    let group: Vec<ObjectId> =
+        std::iter::once(id).chain(Groups::new(c, rows).going_with(id)).collect();
     let doomed = c.deletion_set(&group);
     if doomed.len() == group.len() {
         return false;
     }
-    let (group, doomed) = with_companions(c, rows, group);
+    let (group, doomed) = with_companions(c, rows, group, &[]);
     drop_rows_of(c, rows, &doomed);
     c.delete_many(&group).is_ok()
 }
@@ -146,20 +156,23 @@ fn let_go(
         return;
     }
     hide_for_engine(c, rows, row, id);
+    // En side en annen mangekant også har, står.
+    let groups = Groups::new(c, rows);
+    let sides: Vec<ObjectId> = sides.iter().copied().filter(|&o| !groups.stays(o, &[id])).collect();
     let group: Vec<ObjectId> = std::iter::once(id).chain(sides.iter().copied()).collect();
     let doomed = c.deletion_set(&group);
     if keep || doomed.len() == group.len() {
         let built_on: Vec<ObjectId> = doomed.into_iter().filter(|o| !group.contains(o)).collect();
         if !built_on.is_empty() {
-            let (built_on, doomed) = with_companions(c, rows, built_on);
+            let (built_on, doomed) = with_companions(c, rows, built_on, &[id]);
             drop_rows_of(c, rows, &doomed);
             let _ = c.delete_many(&built_on);
         }
         let solutions: Vec<ObjectId> =
-            std::iter::once(id).chain(other_solutions(c, id, sides)).collect();
+            std::iter::once(id).chain(other_solutions(c, id, &sides)).collect();
         let _ = c.rest(&solutions);
         // Det andre teksten laget (sidene i en mangekant), lages på nytt med objektet.
-        let left: Vec<ObjectId> = sides.iter().copied().filter(|&o| c.get(o).is_some()).collect();
+        let left: Vec<ObjectId> = sides.into_iter().filter(|&o| c.get(o).is_some()).collect();
         let _ = c.delete_many(&left);
         return;
     }
@@ -173,13 +186,19 @@ fn let_go(
 
 /// D366 for det en rad laget i tillegg (`companions`) når raden ikke lenger gir det: objektene går,
 /// med alt som bygger på dem, og radene som viste det, står igjen ([`drop_rows_of`]), som for
-/// objektet selv ([`drop_built_on`]). Angre gir dem tilbake.
-pub(crate) fn drop_companions(c: &mut Construction, rows: &mut [Row], companions: &[ObjectId]) {
+/// objektet selv ([`drop_built_on`]). Angre gir dem tilbake. `gone` er objektet raden slipper, når
+/// det ikke er borte ennå.
+pub(crate) fn drop_companions(
+    c: &mut Construction,
+    rows: &mut [Row],
+    companions: &[ObjectId],
+    gone: &[ObjectId],
+) {
     let alive: Vec<ObjectId> = companions.iter().copied().filter(|&o| c.get(o).is_some()).collect();
     if alive.is_empty() {
         return;
     }
-    let (alive, doomed) = with_companions(c, rows, alive);
+    let (alive, doomed) = with_companions(c, rows, alive, gone);
     drop_rows_of(c, rows, &doomed);
     let _ = c.delete_many(&alive);
 }
@@ -659,7 +678,7 @@ fn sync_where(
         if c.edit_input(id, expr.clone()).is_ok()
             || (rewritten == Some(row) && edit_alone(c, rows, id, &sides, &expr))
         {
-            drop_old_sides(c, &sides);
+            drop_old_sides(c, rows, &sides);
             swap_solution(c, id, &sides, old_definition);
             if resting {
                 rows[row - 1].hidden_by_engine = false;
@@ -763,7 +782,8 @@ fn rename_for_kind(
         return false;
     }
     let old = object.name.clone();
-    let Ok(name) = c.next_name(id, &super::object_rows::names_beside(rows, &old)) else {
+    let Ok(name) = c.next_name(id, &sides(c, rows), &super::object_rows::names_beside(rows, &old))
+    else {
         return false;
     };
     if c.mark_automatic(id).is_err() || c.rename_automatic(id, &name).is_err() {
@@ -794,9 +814,9 @@ fn drop_lost(c: &mut Construction, rows: &mut [Row], row: usize, before: &[Objec
     let left = rows[row - 1].object(c).map(|o| o.id).map(|id| companions(c, rows, id));
     let left = left.unwrap_or_default();
     // En side en annen mangekant også har, er den mangekantens nå ([`drop_old_sides`]).
-    let lost = |o: &ObjectId| !left.contains(o) && side_of(c, *o).is_none();
+    let lost = |o: &ObjectId| !left.contains(o) && side_of(c, rows, *o).is_none();
     let lost: Vec<ObjectId> = before.iter().copied().filter(lost).collect();
-    drop_companions(c, rows, &lost);
+    drop_companions(c, rows, &lost, &[]);
 }
 
 /// Gi objektet `id` definisjonen `expr` når det bare er det som bygger på det, som hindrer det (en
@@ -814,7 +834,7 @@ fn edit_alone(
     if built_on.is_empty() {
         return false;
     }
-    let (built_on, doomed) = with_companions(c, rows, built_on);
+    let (built_on, doomed) = with_companions(c, rows, built_on, &[id]);
     let edit = |c: &mut Construction| {
         c.delete_many(&built_on)?;
         c.edit_input(id, expr.clone())
@@ -1027,12 +1047,12 @@ fn other_solutions(c: &Construction, main: ObjectId, companions: &[ObjectId]) ->
 
 /// Sidene til en mangekant som har fått andre hjørner, og som ingen mangekant har lenger, går
 /// med raden. Bygger noe på en av dem, blir den stående skjult.
-pub(super) fn drop_old_sides(c: &mut Construction, before: &[ObjectId]) {
+pub(super) fn drop_old_sides(c: &mut Construction, rows: &[Row], before: &[ObjectId]) {
     let stale: Vec<ObjectId> = before
         .iter()
         .copied()
         .filter(|&id| matches!(c.get(id).map(|o| &o.definition), Some(Built::Segment { .. })))
-        .filter(|&id| side_of(c, id).is_none())
+        .filter(|&id| side_of(c, rows, id).is_none())
         .collect();
     for id in stale {
         let _ = if c.deletion_set(&[id]).len() == 1 {

@@ -403,12 +403,13 @@ impl Construction {
             let id = self.insert(names[i].clone(), sides[i].definition.clone())?;
             // Bokstaven er motorens, ikke elevens (#275): et navn eleven skriver, går foran (D363).
             self.mark_automatic(id)?;
-            if labelled && self.labeling == Labeling::Automatic {
-                self.edit(|state| {
-                    state.get_mut(id)?.style.label_visible = true;
-                    Ok(())
-                })?;
-            }
+            let label = labelled && self.labeling == Labeling::Automatic;
+            self.edit(|state| {
+                let object = state.get_mut(id)?;
+                object.side = true;
+                object.style.label_visible |= label;
+                Ok(())
+            })?;
             created[i] = Some(id);
         }
         Ok(created.into_iter().flatten().collect())

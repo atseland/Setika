@@ -45,6 +45,9 @@ pub struct GeoObject {
     /// Navnet er valgt av motoren (`A` for `(1, 2)`), ikke skrevet eller gitt av eleven. Et slikt
     /// navn viker for et navn eleven skriver (D363).
     pub(crate) auto_named: bool,
+    /// Linjestykket er laget som siden i en mangekant, ikke skrevet eller tegnet av eleven. Da kan en
+    /// annen mangekant med den samme siden ta det over ([`super::Sides`]).
+    pub(crate) side: bool,
 }
 
 impl GeoObject {
