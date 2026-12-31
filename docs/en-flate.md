@@ -238,7 +238,7 @@ Orkestratorens valg:
 - **`Nullpunkt`, `Toppunkt`, `Bunnpunkt`, `Vendepunkt`, `Terrassepunkt` og `Skjæring` i CAS:** raden viser punktene den
   tegner, én linje per punkt, og ikke løsningene i tillegg (D383). Svarlinja (`x = -1 ∨ x = 2`) står når ikke hver
   løsning har sitt eget synlige punkt i raden: en familie (`x = k·π`), eksakte løsninger fra et søk som kan
-  ha oversett noen (da er punktene bare ≈, D380), et skjult punkt, et punkt en rad over alt eier, eller et
+  ha oversett noen (da er punktene bare ≈, D380), et skjult punkt eller et
   uttrykk uten graf. `Ekstremalpunkt` beholder den, for den sier hvilken type hvert punkt er. Regelen eies av `cas/point_answer.rs`.
 - **Navnet foran `Nullpunkt`, `Ekstremalpunkt`, `Toppunkt`, `Bunnpunkt`, `Vendepunkt` og `Terrassepunkt` er punktet (#174, #200, D382):** `N = Nullpunkt(f)` viser
   `N = (-1, 0)` først og de andre punktene med neste ledige navn under. `N` under gir punktet,
@@ -499,7 +499,16 @@ Orkestratorens valg:
   `RegulærMangekant` lager hjørnene, som verktøyet (orkestratorens valg, R5; geo
   `add_with_companions`). Raden eier sidene, hjørnene, skjæringspunkt nr. 2 og hjørnene til et
   bilde, og de går med raden. Skrives raden om til andre hjørner, går sidene ingen mangekant har
-  lenger, og de nye lages. Skjæringspunkt nr. 2 eies bare når raden er skrevet uten indeksen.
+  lenger, og de nye lages. Skjæringspunkt nr. 2 eies bare når raden er skrevet uten indeksen. To like
+  rader (`Nullpunkt(f)` to ganger) lager hvert sitt sett punkter, også når punktene ligger oppå hverandre,
+  så den ene kan skjules, slettes og skrives om uten den andre (#272).
+- **Et objekt som slipper raden sin, får sin egen** (agentens forslag, #257): en ny definisjon i Egenskaper av
+  løsning nr. 2 eller en side i en mangekant står i en ny rad rett under den som laget objektet
+  (`give_own_row`), så radene under fortsatt ser det.
+- **En omskrevet rad gir det samme som i et nytt dokument** (D366). Figuren den gamle teksten ga, går når den nye
+  ikke tegner den, også når objektet var skjult. Venter raden på et navn, en retting eller et navn en rad over har
+  tatt, ligger objektet utenfor figuren med id, farge og synlighet til raden virker igjen
+  (`Construction::rest`). `tests/it/edited_as_fresh.rs` og `edited_at_random.rs` krever det.
 - **Et eget verktøy i CAS beholder alle utdata** (agentens forslag, R1): hovedobjektet får
   raden fra verktøyet, og hvert annet utdata sin egen rad. Ingenting eleven har valgt som utdata,
   slettes. Innebygde verktøy følger «det samme som teksten».

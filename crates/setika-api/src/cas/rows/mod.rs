@@ -4,9 +4,11 @@
 
 pub(crate) mod above;
 mod alone;
+pub(crate) mod auto_names;
 mod calculate;
 mod carried;
 pub(crate) mod circle;
+mod comparison;
 pub(crate) mod compute;
 mod corners;
 mod curve_points;
@@ -19,6 +21,7 @@ mod figure_answer;
 mod figure_exact;
 mod figure_fallback;
 mod figure_notes;
+mod figure_numbers;
 mod figure_trial;
 pub(crate) mod form;
 mod give_rows;
@@ -65,7 +68,8 @@ pub(crate) use figure_answer::{
 };
 pub(crate) use figure_exact::exact_measure;
 pub(crate) use give_rows::{
-    follow_definitions, give_rows, give_rows_above, give_rows_replacing, shown_definitions,
+    follow_definitions, give_own_row, give_rows, give_rows_above, give_rows_replacing,
+    shown_definitions,
 };
 pub(crate) use groups::{Groups, companion_number, companions};
 pub(crate) use locals::{Locals, locals_after};
@@ -98,6 +102,6 @@ pub(crate) use surface::fits_surface;
 #[cfg(test)]
 pub(crate) use sync::REDEFINED;
 pub(crate) use sync::{
-    answers_by_figure, drawable, drawn_kinds, drop_undrawn, set_shown, show_on_enter, sync,
-    sync_references, sync_removed, sync_rewritten, sync_waiting, waiting, withdraw,
+    answers_by_figure, drawable, drawn_kinds, drop_hidden, drop_undrawn, set_shown, show_on_enter,
+    sync, sync_references, sync_removed, sync_rewritten, sync_waiting, waiting, withdraw,
 };

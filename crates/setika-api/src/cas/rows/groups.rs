@@ -5,7 +5,7 @@ use super::object_rows::value_of;
 use super::row::Row;
 use setika_expr::Expr;
 use setika_geo::{Construction, Definition as Built, ObjectId};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Objektene teksten i raden lager i tillegg til `main`, og som ingen rad viser: sidene i en
 /// mangekant, hjørnene til en regulær mangekant eller et bilde (`Hjørne(t', 1)`) og de andre
@@ -56,7 +56,9 @@ pub(crate) struct Groups<'c> {
     /// Sidene til hver mangekant: linjestykkene den er den siste mangekanten før, med
     /// endepunktene som nabohjørner. En side to mangekanter deler, lages bare med den første.
     sides: HashMap<ObjectId, Vec<ObjectId>>,
-    // To identiske kall eier hvert sitt sett løsninger, i opprettelsesrekkefølge.
+    /// To like kall eier hvert sitt sett løsninger: en løsning hører til det siste hovedobjektet
+    /// før den som ikke alt har løsningen med det nummeret (et kall som er skrevet om, får den
+    /// andre løsningen etter at kallet under har sin).
     owner: HashMap<ObjectId, ObjectId>,
 }
 
@@ -113,14 +115,32 @@ impl<'c> Groups<'c> {
                 groups.calls.insert(o.id, (name, args));
             }
         }
+        let mut mains: BTreeMap<ObjectId, Vec<ObjectId>> = BTreeMap::new();
         for &main in &groups.in_rows {
             for id in groups.candidates(main) {
-                if main < id {
-                    groups.owner.entry(id).and_modify(|m| *m = (*m).max(main)).or_insert(main);
-                }
+                mains.entry(id).or_default().push(main);
+            }
+        }
+        let mut given: HashSet<(ObjectId, usize)> = HashSet::new();
+        for (id, mut mains) in mains {
+            // Det siste før løsningen først, så de som er laget etter den.
+            mains.sort_by_key(|&m| (m > id, std::cmp::Reverse(m)));
+            let number = groups.number(id);
+            let free = |m: &&ObjectId| number.is_none_or(|n| !given.contains(&(**m, n)));
+            if let Some(&main) = mains.iter().find(free).or(mains.first()) {
+                groups.owner.insert(id, main);
+                given.extend(number.map(|n| (main, n)));
             }
         }
         groups
+    }
+
+    /// Nummeret kallet til `id` slutter med (`Skjæring(c, f, 2)`).
+    fn number(&self, id: ObjectId) -> Option<usize> {
+        match self.calls.get(&id)?.1.last()? {
+            Expr::Number(setika_expr::Number::Integer(n)) => n.parse().ok(),
+            _ => None,
+        }
     }
 
     /// En rad med inndata `input` viser nå `id`.

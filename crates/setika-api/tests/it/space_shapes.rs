@@ -691,13 +691,15 @@ fn a_line_row_rewritten_to_a_point_sum_drops_the_line() {
         put_at(&mut fresh, 1, line);
         assert_eq!(kinds(&s), kinds(&fresh));
     }
-    // En omskriving som gir en feil, beholder linjen til raden er rettet.
+    // En omskriving som gir en feil, tar linjen ut av figuren til raden er rettet (#258).
     let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     put_at(&mut s, 1, "(1, 1, 1) + t*[1, 1, 1]");
     let CasResult::Ok { row } = s.cas_eval(1, "(1, 1, 1) + [1, 1]", CasMode::Exact) else {
         panic!()
     };
     assert_eq!(code(&row), Some("space.planePoint"));
+    assert_eq!(kinds(&s), [""; 0]);
+    put_at(&mut s, 1, "(1, 1, 1) + t*[1, 1, 1]");
     assert_eq!(kinds(&s), ["Line3 l = Linje((1, 1, 1), [1, 1, 1])"]);
 }
 

@@ -263,6 +263,7 @@ pub(crate) fn relocate_rows(c: &Construction, rows: &mut [Row], to: Relocation) 
 /// Navnet rad `row` (fra 1) definerer, lest slik raden selv leses (`parse_row`, `locals::defines`):
 /// med `$n`, og med navnene radene over gir. `A == (1, 2)` (en sjekk), `n = 5` med Løs og
 /// `A = (5, 5)` eller `f(x) = 4` der navnet alt er definert over (Q13, H2) definerer ingenting.
+/// `m: y = 3x` gir alltid navnet, også når det er tatt (raden er da nektet, `name_taken`).
 pub(super) fn row_defines(
     c: &Construction,
     rows: &[Row],
@@ -272,7 +273,16 @@ pub(super) fn row_defines(
     let saved = rows.get(row.wrapping_sub(1))?;
     let locals = super::locals_for(above, rows, row, c, &saved.input);
     let (expr, _) = super::parse_row(saved, row, c, &locals).ok()?;
-    super::locals::defines(&saved.input, saved.mode, &expr).map(|(name, _)| name.to_owned())
+    super::locals::defines(&saved.input, saved.mode, &expr)
+        .map(|(name, _)| name.to_owned())
+        .or_else(|| labelled(&saved.input))
+}
+
+/// Navnet foran likningen i `m: y = 3x`.
+fn labelled(input: &str) -> Option<String> {
+    let name = input.split_once(':').filter(|(_, rest)| !rest.starts_with('='))?.0.trim();
+    let labels = matches!(setika_expr::parse(input), Ok(Expr::Assign { name: n, .. }) if n == name);
+    labels.then(|| name.to_owned())
 }
 
 /// Et navn eleven skriver, går foran et automatisk navn (D363). Definerer rad `row` (fra 1) et navn
@@ -451,7 +461,7 @@ pub(crate) fn defined_names(rows: &[Row]) -> BTreeSet<String> {
 /// Navnene radene definerer eller nevner. Et objekt som må gi fra seg navnet, får ikke et av disse:
 /// radene som viser til det, skrives om, og `Avstand(A, B)` der B mangler, ble ellers
 /// `Avstand(B, B)` med svaret 0 når `A` ble til `B`.
-fn names_in_rows(rows: &[Row]) -> BTreeSet<String> {
+pub(super) fn names_in_rows(rows: &[Row]) -> BTreeSet<String> {
     let mut names = defined_names(rows);
     names.extend(rows.iter().flat_map(|r| mentioned(&r.input)));
     names
@@ -589,8 +599,7 @@ fn eval_number(expr: &Expr) -> Option<f64> {
 fn made_by_text(c: &mut Construction, id: ObjectId, input: &str) -> Vec<(ObjectKind, String)> {
     // Konstruksjonen leser navn som `t'` som navn, ikke som en derivert.
     let Ok(expr) = c.parse(input) else { return Vec::new() };
-    // Navnet har objektet fra før. Med et ledig navn lager teksten alle løsningene på nytt; uten
-    // navn lager `Skjæring(f, g)` bare dem som mangler (E157).
+    // Navnet har objektet fra før, så teksten prøves med et ledig navn.
     let value = match (expr, c.get(id).map(|o| o.kind)) {
         (Expr::Assign { params: None, pieces, .. }, Some(kind)) => {
             Expr::Assign { name: c.free_name(kind, &BTreeSet::new()), params: None, pieces }

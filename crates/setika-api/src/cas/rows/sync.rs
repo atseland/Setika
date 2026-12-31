@@ -291,16 +291,6 @@ pub(crate) fn set_shown_with(
             {
                 return Err(GeoError::NameInUse(name.clone()));
             }
-            // Punktene finnes i en annen rad og står skjult der (`GrafSkjæring(f, g)`): raden viser
-            // dem, som når de er synlige, uten å eie dem.
-            let hidden: Vec<ObjectId> = c
-                .existing_graph_points(&expr)
-                .into_iter()
-                .filter(|&id| c.get(id).is_some_and(|o| !o.style.visible))
-                .collect();
-            if !hidden.is_empty() {
-                return hidden.into_iter().try_for_each(|id| c.set_visible(id, true));
-            }
             let id: ObjectId = *c
                 .input_with(expr, SLIDERS_ON_ENTER)?
                 .first()
@@ -574,11 +564,21 @@ fn sync_where(
         );
         if redefines {
             // Var objektet vist, får raden det igjen når navnet er ledig (#11).
+            // Bygger noe på objektet, følger det raden som nå definerer navnet ([`rehome`]). Ellers
+            // venter raden med objektet, som får tilbake fargen og id-en (#257).
+            if resting {
+                continue;
+            }
             hide_for_engine(c, rows, row, id);
-            let _ = withdraw(c, rows, id);
-            rows[row - 1].graphics = None;
-            rehome(c, rows, id, rewritten);
-            drop_built_on(c, rows, id);
+            let sides = sides_of(c, rows, row, id);
+            if c.deletion_set(&[id]).iter().all(|o| *o == id || sides.contains(o)) {
+                let_go(c, rows, row, id, &sides, true);
+            } else {
+                let _ = withdraw(c, rows, id);
+                rows[row - 1].graphics = None;
+                rehome(c, rows, id, rewritten);
+                drop_built_on(c, rows, id);
+            }
             walked = None;
             continue;
         }
@@ -587,8 +587,14 @@ fn sync_where(
             // Raden venter alt på et navn eller en retting.
             Some(Err(_)) if resting => continue,
             // Den omskrevne raden gir ikke noe uttrykk: skjult til den er rettet, som under (R2).
-            Some(Err(_)) if rewritten == Some(row) => {
+            // Er den skrevet om til noe som aldri tegnes (`$2`), venter den ikke på noe.
+            Some(Err(_)) if rewritten == Some(row) && !no_longer_drawn(c, rows, row, before) => {
                 let_go(c, rows, row, id, &sides_of(c, rows, row, id), true);
+                walked = None;
+                continue;
+            }
+            Some(Err(_)) if rewritten == Some(row) => {
+                drop_object(c, rows, row, id);
                 walked = None;
                 continue;
             }
@@ -607,8 +613,7 @@ fn sync_where(
         // med øyet, står og følger raden (F4).
         if rewritten == Some(row)
             && !c.get(id).is_some_and(is_complex_answer)
-            && before.is_some_and(|old| may_draw(old, row, rows, c, None))
-            && !may_draw(&rows[row - 1], row, rows, c, None)
+            && no_longer_drawn(c, rows, row, before)
         {
             drop_object(c, rows, row, id);
             walked = None;
@@ -655,10 +660,10 @@ fn sync_where(
                 std::iter::once(id).chain(other_solutions(c, id, &sides)).collect();
             let dropped = lost_slider(c, rows, row, id, &expr);
             // Den omskrevne raden gir et svar som ikke er et objekt. Mangler det bare navn, står
-            // det gamle til eleven ber om glidere; hører raden til den andre flaten, står det til
-            // raden er flyttet.
-            let fits = rewritten == Some(row) && c.check_room(&expr).is_ok();
-            let no_object = |e: &GeoError| fits && matches!(e, GeoError::InvalidExpression(_));
+            // det gamle til eleven ber om glidere.
+            let no_object = |e: &GeoError| {
+                rewritten == Some(row) && matches!(e, GeoError::InvalidExpression(_))
+            };
             match c.edit_input_all(&group, expr.clone()) {
                 Ok(()) => {
                     if resting {
@@ -687,14 +692,11 @@ fn sync_where(
                     walked = None;
                 }
                 // Den omskrevne raden mangler navn (`f(x) = a x^2` over en vist `f`, E40 (7)) eller
-                // gir en annen feil (`N := Nullpunkt(g)` med `g` ukjent, R2): figuren viser ikke
-                // den gamle definisjonen som om den var radens. Raden venter med objektet
-                // ([`let_go`]) til eleven trykker «Lag glidere» eller retter den. En rad som hører
-                // til den andre flaten, står vist til den er flyttet.
-                Err(e)
-                    if rewritten == Some(row)
-                        && (fits || matches!(e, GeoError::UndefinedNames(_))) =>
-                {
+                // gir en annen feil (`N := Nullpunkt(g)` med `g` ukjent, R2, eller en rad som hører
+                // til den andre flaten, #258): figuren viser ikke den gamle definisjonen som om den
+                // var radens. Raden venter med objektet ([`let_go`]) til eleven trykker «Lag
+                // glidere» eller retter den.
+                Err(e) if rewritten == Some(row) => {
                     let_go(c, rows, row, id, &sides, matches!(e, GeoError::UndefinedNames(_)));
                     walked = None;
                 }
@@ -745,7 +747,7 @@ fn rename_for_kind(
     }
     let old = object.name.clone();
     let name = c.free_name(object.kind, &super::object_rows::names_beside(rows, &old));
-    if c.rename_automatic(id, &name).is_err() {
+    if c.mark_automatic(id).is_err() || c.rename_automatic(id, &name).is_err() {
         return false;
     }
     // `f(2)` under en funksjon som er blitt en linje, er ikke blitt `l(2)`: funksjonen er borte.
@@ -816,8 +818,8 @@ pub(crate) fn drawn_kinds(
 }
 
 /// Objekter radene tegnet (`drawn`) som er blitt noe en ny rad ikke tegner (`A := (1, 2)` skrevet
-/// om til `A := 5`), går, som i et nytt dokument (D366). Bygger noe på tallet, står det, som når en
-/// ny rad bruker det.
+/// om til `A := 5`), går, som i et nytt dokument (D366). Radene under som bruker tallet, får verdien
+/// i definisjonen (`y = k*x` blir `y = 2x`), som når raden er skrevet slik fra starten (#258).
 pub(crate) fn drop_undrawn(
     c: &mut Construction,
     rows: &mut [Row],
@@ -828,10 +830,49 @@ pub(crate) fn drop_undrawn(
         let Some(at) = rows.iter().position(|r| r.graphics == Some(id)).filter(|_| gone) else {
             continue;
         };
-        if c.deletion_set(&[id]).len() == 1 && c.delete(id).is_ok() {
-            rows[at].graphics = None;
+        rows[at].graphics = None;
+        if c.deletion_set(&[id]).len() > 1 {
+            sync(c, rows, at + 2);
+        }
+        if c.deletion_set(&[id]).len() > 1 || c.delete(id).is_err() {
+            rows[at].graphics = Some(id);
         }
     }
+}
+
+/// Er rad `row` skrevet om fra en rad som tegnes, til en som ikke gjør det? En rad som ikke kan
+/// leses, er under arbeid.
+fn no_longer_drawn(c: &Construction, rows: &[Row], row: usize, before: Option<&Row>) -> bool {
+    let saved = &rows[row - 1];
+    let locals = locals_for(None, rows, row, c, &saved.input);
+    before.is_some_and(|old| may_draw(old, row, rows, c, None))
+        && parse_row(saved, row, c, &locals).is_ok()
+        && !may_draw(saved, row, rows, c, None)
+}
+
+/// Eleven har skjult raden, og den er skrevet om til noe av et annet slag enn før (`drawn`) som
+/// figuren ikke svarer for (`y = 2x` til `(1, 2)`): objektet går, som når en slik rad skjules med
+/// øyet ([`set_shown_with`]). Er det av samme slag, står det skjult med stilen (E131).
+pub(crate) fn drop_hidden(
+    c: &mut Construction,
+    rows: &mut [Row],
+    row: usize,
+    drawn: &[(ObjectId, ObjectKind)],
+) -> Result<(), GeoError> {
+    let saved = &rows[row - 1];
+    let hidden = !saved.hidden_by_engine && !saved.is_marker();
+    let object = saved.object(c).filter(|o| {
+        hidden
+            && !o.style.visible
+            && drawn.iter().any(|(id, kind)| *id == o.id && *kind != o.kind)
+            && !answers_by_figure(c, o)
+    });
+    let Some(id) = object.map(|o| o.id) else { return Ok(()) };
+    withdraw(c, rows, id)?;
+    if c.get(id).is_none() {
+        rows[row - 1].graphics = None;
+    }
+    Ok(())
 }
 
 /// Rad `row` tegner ikke lenger `id`: det går, med det som bygger på det og gliderne grafen hadde
@@ -1323,12 +1364,8 @@ fn show_drawable(
     if let Err(e) = &shown {
         rows[row - 1].graphics = resting;
         // Raden mangler noe den bygger på (et navn, et skjæringspunkt): den tegnes når en rad over
-        // gir det, som i et nytt dokument (D366). Finnes punktene fra før (to like kall), er det
-        // den andre raden som viser dem.
-        if !matches!(e, GeoError::Symbolic(m) if m.is("row.noObject"))
-            && !graphics_source_over(above, rows, row, c)
-                .is_ok_and(|e| !c.existing_graph_points(&e).is_empty())
-        {
+        // gir det, som i et nytt dokument (D366).
+        if !matches!(e, GeoError::Symbolic(m) if m.is("row.noObject")) {
             rows[row - 1].hidden_by_engine = true;
         }
     }
@@ -1366,6 +1403,10 @@ pub(crate) fn show_on_enter(
             Err::<(), _>(GeoError::Symbolic(msg!("row.noObject")))
         });
         if could {
+            // En figur raden gir, finnes skjult, som når raden skjules etterpå.
+            if show_drawable(c, rows, row, above) {
+                let _ = set_shown(c, rows, row, false, above);
+            }
             return;
         }
     }

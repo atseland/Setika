@@ -2,6 +2,7 @@
 //! ut igjen (`Reuse`, `Last`). Eier ikke utregningen (`compute`).
 
 use super::above::Above;
+use super::comparison::Basis;
 use super::locals::Holds;
 use super::memo::Stamp;
 use super::row::Row;
@@ -22,9 +23,11 @@ pub(super) struct Trace {
     /// Verdien raden gir videre, er selv tilnærmet, så radene som bruker den, får `≈`. Et avrundet
     /// svar med en eksakt verdi (`1.5/7`) er ikke det.
     pub(super) inexact: bool,
-    /// Verdien er en fordeling regnet med flyttall. Radene som bruker den, runder den av selv, og
-    /// sammenligner den med sifrene som vises.
-    pub(super) digits_only: bool,
+    /// Det tallet i svaret bygger på, også gjennom navn og `$n`: radene som bruker det,
+    /// sammenligner det etter samme regel som raden selv.
+    pub(super) basis: Basis,
+    /// Sammenligningen raden gir eller gir navn til (`t := p > 0.5`), avgjort.
+    pub(super) truth: Option<bool>,
     /// Svaret er en vinkel i Grader overalt og vises med gradtegn (E146); `$n` og navnet raden
     /// definerer, er da også vinkler.
     pub(super) angle: bool,
@@ -87,7 +90,8 @@ impl Trace {
         Trace {
             approximate: false,
             inexact: false,
-            digits_only: false,
+            basis: Basis::Exact,
+            truth: None,
             angle: false,
             set_to_decimal: false,
             long_exact: false,

@@ -416,6 +416,57 @@ fn a_comparison_with_a_distribution_is_a_truth() {
     ]);
 }
 
+/// Hvert delutsagn avgjøres med tallene det selv bygger på: fordelingen i det ene runder ikke av
+/// tallene i det andre.
+#[test]
+fn an_exact_part_of_a_statement_is_decided_exactly() {
+    let p = "p := Normalfordeling(0, 1, 1)";
+    let exact = "1/3 == 0.3333333333";
+    check(&[
+        (&format!("Normalfordeling(0, 1, 1) > 0 og {exact}"), "≈ false"),
+        (&format!("{p} ;; p > 0 og {exact}"), "≈ false"),
+        (&format!("{p} ;; $1 > 0 og {exact}"), "≈ false"),
+        (&format!("{p} ;; p > 0.9 eller {exact}"), "≈ false"),
+        (&format!("{p} ;; p > 0.5 eller {exact}"), "≈ true"),
+        (&format!("{p} ;; t := (p > 0 og {exact}) ;; t"), "≈ false"),
+        (&format!("n := Numerisk(1/3) ;; n > 0 og {exact}"), "≈ false"),
+        ("n := Numerisk(1/3) ;; n == 1/3 og 1/3 != 0.3333333333", "≈ true"),
+    ]);
+}
+
+/// Et tilnærmet tall sammenlignes likt skrevet inn, gjennom et navn og gjennom `$n`.
+#[test]
+fn an_approximate_number_compares_the_same_through_names() {
+    for (value, comparisons) in [
+        (
+            "Normalfordeling(0, 1, 1)",
+            vec![
+                ("< 0.8413447461", "≈ true"),
+                (">= 0.8413447461", "≈ false"),
+                ("== 0.8413447461", "≈ true"),
+            ],
+        ),
+        ("Normalfordeling(0, 1, 8)", vec![("< 1", "≈ true"), ("== 1", "≈ true")]),
+        (
+            "Integral(sin(x^2); x, 0, 1)",
+            vec![("<= 0.3102683017", "≈ false"), ("== 0.3102683017", "≈ true")],
+        ),
+        ("Numerisk(1/3)", vec![("< 1/3", "≈ false"), ("== 1/3", "≈ true")]),
+    ] {
+        for (comparison, answer) in comparisons {
+            check(&[
+                (&format!("{value} {comparison}"), answer),
+                (&format!("p := {value} ;; p {comparison}"), answer),
+                (&format!("p = {value} ;; p {comparison}"), answer),
+                (&format!("{value} ;; $1 {comparison}"), answer),
+                (&format!("p := {value} ;; q := p + 0 ;; q {comparison}"), answer),
+                (&format!("p := {value} ;; t := p {comparison} ;; t"), answer),
+                (&format!("p := {value} ;; p {comparison} ;; $2"), answer),
+            ]);
+        }
+    }
+}
+
 /// `nCr(n, 2)` er et polynom i `n`, så likningen løses eksakt i de hele tallene (#267).
 #[test]
 fn equations_with_counting_are_solved_exactly() {

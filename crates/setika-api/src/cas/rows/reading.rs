@@ -14,6 +14,7 @@ use setika_expr::commands;
 use setika_expr::msg;
 use setika_expr::{Expr, is_builtin_function};
 use setika_geo::{Construction, ObjectKind};
+use std::collections::BTreeSet;
 
 /// Navn som oftest er ukjente i en likning, så `x = 3` ikke uten videre er en definisjon.
 pub(super) const UNKNOWNS: [&str; 3] = ["x", "y", "z"];
@@ -182,6 +183,31 @@ pub(super) fn own_variables(expr: &Expr) -> Vec<String> {
     if objects { Vec::new() } else { args.iter().filter_map(variable).collect() }
 }
 
+/// Navnene uttrykket trenger en verdi for: variabelen en kommando får oppgitt (`x` i
+/// `Integral(x; x, 0, 2)`, `k` i `Sum(k; k, 1, 3)`), er kommandoens egen.
+pub(super) fn free_names(expr: &Expr) -> BTreeSet<String> {
+    let mut names: BTreeSet<String> = match expr {
+        Expr::Symbol(name) => return BTreeSet::from([name.clone()]),
+        _ if expr.children().is_empty() => return expr.free_symbols(),
+        _ => expr.children().into_iter().flat_map(free_names).collect(),
+    };
+    if let Expr::Call { name, args } = expr {
+        // `Sum(k; k, 1, 2)` har leddene etter semikolonet samlet.
+        let places = args.iter().flat_map(|a| match a {
+            Expr::Call { name, args } if name == ";" => args.as_slice(),
+            other => std::slice::from_ref(other),
+        });
+        for (i, arg) in places.enumerate() {
+            if let Expr::Symbol(variable) = arg
+                && commands::named(name).any(|r| r.signature.get(i) == Some(&"Variabel"))
+            {
+                names.remove(variable);
+            }
+        }
+    }
+    names
+}
+
 /// `Linje(A, B)`, `SkjæringYAkse(ln)`: konstruksjonskommandoene tar objekter, så et nakent navn på
 /// en plass der alle variantene av kommandoen tar et objekt, må være definert. Uten navnet sto
 /// raden som et ekko med = (E138 (f), E141), eller med «Forventet et uttrykk, ikke et punkt» i
@@ -268,12 +294,12 @@ fn unknown_object(name: &str, args: &[Expr], c: &Construction) -> Vec<(String, b
     for (i, arg) in args.iter().enumerate() {
         match arg {
             _ if fixed_at(i) && !plane(arg) => {
-                names.extend(arg.free_symbols().into_iter().map(|n| (n, true)));
+                names.extend(free_names(arg).into_iter().map(|n| (n, true)));
             }
             // En plass som følger en glider (#185): andre navn kan bli glidere (D364), men `x`, `y`,
             // `z` og `t` er variabler og ingen tall.
             _ if action.is_none() && only_constructions && follows(i) => names.extend(
-                arg.free_symbols()
+                free_names(arg)
                     .into_iter()
                     .filter(|n| UNKNOWNS.contains(&n.as_str()) || n == "t")
                     .map(|n| (n, true)),
@@ -321,7 +347,7 @@ pub(crate) fn slider_places(
     let mut names = Vec::new();
     for (i, arg) in args.iter().enumerate() {
         let found = match places.contains(&i) {
-            true => arg.free_symbols().into_iter().collect(),
+            true => free_names(arg).into_iter().collect(),
             false if builds => written_numbers(arg, &known, c),
             false => continue,
         };

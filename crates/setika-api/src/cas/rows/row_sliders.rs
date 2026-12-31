@@ -105,8 +105,8 @@ pub(crate) fn make_sliders(
     drop_unused_sliders(c, rows, row)
 }
 
-/// Gliderne raden eier som ikke lenger står i teksten (raden er skrevet om), går med. Bygger noe
-/// annet enn raden selv på dem, blir de stående.
+/// Gliderne raden eier som ikke lenger står i teksten (raden er skrevet om), eller som en rad over
+/// nå definerer (`k := 2`, #258), går med. Bygger noe annet enn raden selv på dem, blir de stående.
 pub(crate) fn drop_unused_sliders(
     c: &mut Construction,
     rows: &mut [Row],
@@ -116,10 +116,14 @@ pub(crate) fn drop_unused_sliders(
         return Ok(());
     }
     // Raden leses slik CAS-raden leses: en skjult kurverad er fortsatt en funksjon (D357, E167).
-    let Ok(expr) = Walk::above(rows, row, c).parse(&rows[row - 1], row, c) else { return Ok(()) };
+    let above = Walk::above(rows, row, c);
+    let Ok(expr) = above.parse(&rows[row - 1], row, c) else { return Ok(()) };
     let used = expr.free_symbols();
-    let (keep, gone): (Vec<RowSlider>, Vec<RowSlider>) =
-        rows[row - 1].sliders.iter().cloned().partition(|s| used.contains(&s.name));
+    let (keep, gone): (Vec<RowSlider>, Vec<RowSlider>) = rows[row - 1]
+        .sliders
+        .iter()
+        .cloned()
+        .partition(|s| used.contains(&s.name) && !above.locals().contains_key(&s.name));
     let mut kept = keep;
     for slider in gone {
         if c.deletion_set(&[slider.id]).len() == 1 {

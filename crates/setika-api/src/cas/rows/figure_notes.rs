@@ -128,7 +128,7 @@ pub(super) fn figure_refusal(
         Expr::Assign { params: None, .. } => full.assigned_value().unwrap_or(full),
         other => other,
     };
-    let Expr::Call { name, .. } = value else { return None };
+    let Expr::Call { name, args } = value else { return None };
     let call = name.as_str();
     if !commands::named(name).any(|r| r.owner() != commands::Owner::Cas) {
         return None;
@@ -163,38 +163,17 @@ pub(super) fn figure_refusal(
         }
         // `Boksplott(3)`: uten melding sto kallet uregnet (A6).
         GeoError::InvalidExpression(m) if m.is("geo.listRequired") => Some(msg!("list.required")),
+        // `Kule(x, 2)`: en koordinat er verken et punkt eller et tall, og kan ikke bli en glider
+        // (#257). Et annet navn gir «Lag glidere» eller sies av den som kaller.
+        GeoError::UnknownName(n)
+            if UNKNOWNS.contains(&n.as_str()) && commands::accepts_count(name, args.len()) =>
+        {
+            Some(commands::usage(name, args.len()))
+        }
         // CAS-motoren nektet kallet inne i figuren (`Ekstremalpunkt(f, x, -20, 20)`): meldingen er
         // svaret, ikke et ekko av inndata (E106).
         GeoError::Symbolic(m) => Some(m),
         _ => None,
-    }
-}
-
-/// E157: punktene `Skjæring(f, g)` (eller `Nullpunkt(f)`) uten navn gir, når alle finnes fra før,
-/// for eksempel fra `GrafSkjæring(f, g)`. Raden lager ingen nye, men viser dem som finnes. Tom ellers.
-pub(super) fn existing_points(
-    c: &Construction,
-    rows: &[Row],
-    row: usize,
-    full: &Expr,
-) -> Vec<setika_geo::ObjectId> {
-    // Bare grafkommandoene: kilden under er en gjennomgang av radene over.
-    let Expr::Call { name, .. } = full else { return Vec::new() };
-    let graph_command = commands::named(name).any(|r| {
-        matches!(
-            r.op,
-            Op::Construction {
-                tag: "Root" | "Extremum" | "Intersection" | "GraphIntersection",
-                ..
-            }
-        )
-    });
-    if !graph_command {
-        return Vec::new();
-    }
-    match graphics_source(rows, row, c) {
-        Ok(expr @ Expr::Call { .. }) => c.existing_graph_points(&expr),
-        _ => Vec::new(),
     }
 }
 

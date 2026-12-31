@@ -5,6 +5,7 @@ use setika_geo::{
     CustomTool, CustomToolSession, NextPick, SpaceTool, SpaceToolSession, Tool, ToolSession,
 };
 
+#[derive(Clone)]
 enum Running {
     Plane(ToolSession),
     Custom(Box<CustomToolSession>),
@@ -12,7 +13,7 @@ enum Running {
 }
 
 /// Høyst ett påbegynt verktøy. Å begynne på et annet forkaster det som pågikk.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(crate) struct ActiveTool(Option<Running>);
 
 impl ActiveTool {

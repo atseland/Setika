@@ -449,14 +449,13 @@ fn f5_two_rows_with_the_same_call_do_not_show_each_others_points() {
     let named = |row: &CasRowDto| -> Vec<String> {
         lines(row).into_iter().filter(|l| l.contains(" = (")).collect()
     };
-    // Bare én av radene tegner punktene om gangen; den andre sier ingenting om dem.
     let rows = s.cas_rows();
-    assert_eq!((named(&rows[1]).len(), named(&rows[2]).len()), (2, 0), "{rows:?}");
+    assert_eq!(named(&rows[1]), ["A = (-1, 0)", "B = (1, 0)"]);
+    assert_eq!(named(&rows[2]), ["C = (-1, 0)", "D = (1, 0)"]);
     assert!(matches!(s.cas_show(2, false), CasResult::Ok { .. }));
-    assert!(matches!(s.cas_show(3, true), CasResult::Ok { .. }));
     let rows = s.cas_rows();
     assert_eq!((named(&rows[1]).len(), named(&rows[2]).len()), (0, 2), "{rows:?}");
-    assert_eq!((rows[1].defines.as_deref(), rows[2].defines.as_deref()), (None, Some("A")));
+    assert_eq!((rows[1].defines.as_deref(), rows[2].defines.as_deref()), (None, Some("C")));
 }
 
 /// F6: punkter uten verdi (f endret til `x^2 + 1`) kommer ikke med i raden.

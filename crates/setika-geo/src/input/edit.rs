@@ -58,10 +58,10 @@ impl Construction {
                         if woken || c.state.get(id)?.definition != *definition =>
                     {
                         let sides = polygon_sides(c, points);
-                        c.redefine(id, definition.clone())?;
+                        c.redefine_with_corners(id, definition.clone(), woken)?;
                         c.insert_sides(sides).map(drop)
                     }
-                    [definition] => c.redefine(id, definition.clone()),
+                    [definition] => c.redefine_with_corners(id, definition.clone(), woken),
                     [] => Err(no_points()),
                     several => Err(several_solutions(&expr, several.len())),
                 };

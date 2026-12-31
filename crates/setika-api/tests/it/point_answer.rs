@@ -77,11 +77,11 @@ fn the_answer_line_stays_when_a_solution_has_no_point() {
     assert_eq!(answer("f(x) := x^2 + 1", "Nullpunkt(f)"), ["{}"]);
     assert_eq!(answer("f(x) := x", "Nullpunkt(x^2 - 4)"), ["x = -2 ∨ x = 2"]);
     assert_eq!(answer("f(x) := sin(x)", "Nullpunkt(f)")[0], "x = k·π (k ∈ ℤ)");
-    // Raden under eier ikke punktene, og viser dem ikke.
+    // To like rader har hvert sitt sett punkter (#272).
     let mut s = Session::new();
     put(&mut s, "f(x) := x^2 - 4");
     put(&mut s, "Nullpunkt(f)");
-    assert_eq!(lines(&put(&mut s, "Nullpunkt(f)")), ["x = -2 ∨ x = 2"]);
+    assert_eq!(lines(&put(&mut s, "Nullpunkt(f)")), ["C = (-2, 0)", "D = (2, 0)"]);
     // Et rom har ingen punkter på grafen.
     let mut s = crate::common::session_on(setika_api::SurfaceKind::Space);
     put(&mut s, "f(x) := x^2 - 4");

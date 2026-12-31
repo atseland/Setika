@@ -139,16 +139,18 @@ impl Work {
     }
 
     /// Gjetningen fra teksten rettes med svaret: et tall fra `$n` eller en kommando
-    /// (`s := Sum(…)`) er et produkt i `s(2)`. Ble den rettet?
+    /// (`s := Sum(…)`) er et produkt i `s(2)`. Et punkt skrevet med koordinatene er lest riktig,
+    /// også når raden er skjult og figuren ikke har det: `x(A)` er koordinaten. Ble den rettet?
     pub(super) fn correct_guess(&mut self) -> bool {
-        if let Some((_, _, _, holds)) = &mut self.passed
+        if let Some((_, _, _, holds @ Holds::Expression)) = &mut self.passed
             && let Some(definition) = &self.after
             && definition.params.is_none()
             && let [piece] = definition.pieces.as_slice()
             && piece.condition.is_none()
             && is_number_value(&piece.value)
         {
-            return std::mem::replace(holds, Holds::Value) != Holds::Value;
+            *holds = Holds::Value;
+            return true;
         }
         false
     }

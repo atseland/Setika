@@ -3,6 +3,7 @@
 
 use super::above::Above;
 use super::curve_points::{Seen, tangent_at_point};
+use super::figure_numbers::with_numbers;
 use super::locals::{Locals, advance, defines, is_number_value};
 use super::parse::parse_row;
 use super::reading::{name_taken, statement_of};
@@ -643,6 +644,7 @@ impl Walk {
             {
                 answer = Ok(point);
             }
+            answer = answer.map(|e| with_numbers(e, c));
             // Bare grafen følger raden sine glidere; svaret og radene under har `a` fritt (G1).
             if let Ok(shown) = &answer {
                 answer =

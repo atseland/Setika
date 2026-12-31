@@ -10,6 +10,7 @@ use crate::symbolic::{self, StateLookup};
 use crate::{Construction, Dash, Definition, GeoError, Labeling, ObjectId, ObjectKind, SliderSpec};
 use setika_expr::Expr;
 use std::collections::BTreeSet;
+use std::ops::Range;
 
 impl Construction {
     pub(super) fn taken_names(&self) -> BTreeSet<String> {
@@ -257,22 +258,10 @@ impl Construction {
         definition: Definition,
     ) -> Result<Vec<ObjectId>, GeoError> {
         self.transaction(|c| {
-            let corners = image_source(&c.state, &definition)
-                .and_then(|source| c.get(source))
-                .filter(|o| o.kind == ObjectKind::Polygon)
-                .and_then(|o| match (&o.definition, o.value.as_polygon()) {
-                    (Definition::Polygon { points }, _) => Some(points.len()),
-                    (Definition::RegularPolygon { n, .. }, _) => Some(*n as usize),
-                    (_, points) => points.map(<[_]>::len),
-                })
-                .map_or(0..0, |n| 0..n);
+            let corners = c.own_corners(&definition);
             let sides = match &definition {
                 Definition::Polygon { points } => polygon_sides(c, points),
                 _ => Vec::new(),
-            };
-            let corners = match &definition {
-                Definition::RegularPolygon { n, .. } => 2..*n as usize,
-                _ => corners,
             };
             let id = c.insert(name, definition)?;
             let mut created = vec![id];
@@ -282,6 +271,72 @@ impl Construction {
             created.extend(c.insert_sides(sides)?);
             Ok(created)
         })
+    }
+
+    /// Hjørnene som lages med figuren `definition`: de nye i en regulær mangekant, og alle i bildet
+    /// av en mangekant.
+    fn own_corners(&self, definition: &Definition) -> Range<usize> {
+        if let Definition::RegularPolygon { n, .. } = definition {
+            return 2..*n as usize;
+        }
+        image_source(&self.state, definition)
+            .and_then(|source| self.get(source))
+            .filter(|o| o.kind == ObjectKind::Polygon)
+            .and_then(|o| match (&o.definition, o.value.as_polygon()) {
+                (Definition::Polygon { points }, _) => Some(points.len()),
+                (Definition::RegularPolygon { n, .. }, _) => Some(*n as usize),
+                (_, points) => points.map(<[_]>::len),
+            })
+            .map_or(0..0, |n| 0..n)
+    }
+
+    /// Gi `id` definisjonen `definition`. Får mangekanten, eller bildene av den, flere hjørner enn
+    /// før, lages de som når figuren skrives inn, og får de færre, går de overflødige med det som bygger
+    /// på dem. Hjørner eleven har slettet, kommer ikke tilbake, bortsett fra når figuren har vært
+    /// borte og kommer igjen (`woken`).
+    pub(super) fn redefine_with_corners(
+        &mut self,
+        id: ObjectId,
+        definition: Definition,
+        woken: bool,
+    ) -> Result<(), GeoError> {
+        let own = |c: &Self, id: ObjectId| {
+            c.get(id).map_or(0..0, |object| c.own_corners(&object.definition))
+        };
+        let figures: Vec<(ObjectId, Range<usize>)> = self
+            .deletion_set(&[id])
+            .into_iter()
+            .map(|figure| (figure, own(self, figure)))
+            .filter(|(figure, corners)| *figure == id || !corners.is_empty())
+            .collect();
+        self.redefine(id, definition)?;
+        for (figure, before) in figures {
+            let now = own(self, figure);
+            let corners: Vec<(usize, ObjectId)> = self
+                .objects()
+                .filter_map(|o| match o.definition {
+                    Definition::PolygonVertex { polygon, index } if polygon == figure => {
+                        Some((index, o.id))
+                    }
+                    _ => None,
+                })
+                .collect();
+            let gone = |(index, id): &(usize, ObjectId)| (*index >= now.end).then_some(*id);
+            let gone: Vec<ObjectId> = corners.iter().filter_map(gone).collect();
+            if !now.is_empty() && !gone.is_empty() {
+                self.delete_many(&gone)?;
+            }
+            let visible = self.get(figure).is_some_and(|o| o.style.visible);
+            let missing = |index: &usize| {
+                (woken || *index >= before.end) && !corners.iter().any(|(i, _)| i == index)
+            };
+            for index in now.filter(missing) {
+                let vertex = Definition::PolygonVertex { polygon: figure, index };
+                let corner = self.insert(None, vertex)?;
+                self.set_visible(corner, visible)?;
+            }
+        }
+        Ok(())
     }
 }
 

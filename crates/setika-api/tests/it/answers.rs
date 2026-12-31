@@ -1015,8 +1015,8 @@ fn issue108_every_axis_number_in_the_figure_is_whole_and_clear_of_the_axis_name(
     assert!(!texts.contains(&"5".to_owned()) && texts.contains(&"-5".to_owned()), "{texts:?}");
 }
 
-/// D383: `Nullpunkt(f)` viser ett punkt per linje. Eier en rad i en annen deloppgave et av dem,
-/// rammer figuren inn det også.
+/// D383: `Nullpunkt(f)` viser ett punkt per linje, også når en rad i en annen deloppgave har et av
+/// dem, og figuren rammer inn alle.
 #[test]
 fn the_figure_frames_every_point_line_also_one_from_another_subtask() {
     let mut s = setika_api::Session::new();
@@ -1026,7 +1026,7 @@ fn the_figure_frames_every_point_line_also_one_from_another_subtask() {
         crate::common::put_at(&mut s, i + 1, row);
     }
     let lines: Vec<String> = s.cas_rows()[4].result.iter().map(|l| l.value.text.clone()).collect();
-    assert_eq!(lines, ["A = (-1, 0)", "B = (1, 0)", "N = (30, 0)"]);
+    assert_eq!(lines, ["A = (-1, 0)", "B = (1, 0)", "C = (30, 0)"]);
     let figure = s.answer_figure(Some("b"), None, false, 600.0, 400.0).unwrap();
     let b = figure.bounds;
     assert!(b.xmin < -1.0 && b.xmax > 30.0, "{b:?}");

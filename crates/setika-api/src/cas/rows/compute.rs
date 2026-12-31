@@ -2,12 +2,14 @@
 //! sannsynlighetspanelet. Gjenbruk av forrige gjennomgang ligger i `reuse`, hukommelsen i `memo`.
 
 use super::carried::Carried;
+use super::comparison::{Basis, Leaf};
 use super::figure_notes::{figure_message, wanted_sliders};
 use super::give_rows::new_points;
 use super::locals::{Holds, Locals};
 use super::measure::owned_definition;
 use super::parse::parse_row_read;
 use super::present::{Work, marker_row};
+use super::references::placeholder;
 use super::reuse::{Reuse, Trace, words};
 use super::row::Row;
 use super::row_points::give_exact_points;
@@ -350,9 +352,7 @@ impl<'a> Walk<'a> {
         };
         let (_, refs) = super::references::placeholders(&saved.input);
         let built_on_inexact = self.built_on_inexact(&refs, &outcome.used);
-        if built_on_inexact || self.uses(&refs, &outcome.used, |t| t.digits_only) {
-            outcome = outcome.on_inexact();
-        }
+        outcome = outcome.on_inexact(&|leaf| self.basis(&refs, leaf));
         let mut shown = self.shown(saved, &mut work, &mut outcome);
         let from_figure = figure_message(c, self.cas, &work.figure);
         let mut listed = Vec::new();
@@ -361,7 +361,11 @@ impl<'a> Walk<'a> {
         work.reads.extend(work.figure.iter().cloned());
         work.reads.extend(seen.finish());
         let approximate = outcome.approximate || built_on_inexact;
-        let outcome_digits = outcome.digits_only;
+        let truth = outcome.settled.or(outcome.boolean);
+        let basis = match outcome.boolean {
+            Some(_) => outcome.own,
+            None => outcome.own.max(self.built_on(&refs, &outcome.used)),
+        };
         let inexact = built_on_inexact || outcome.approximate && outcome.exact.is_none();
         // Numerisk modus gir det eksakte svaret videre og merkes ikke; der er et heltall eksakt.
         if approximate {
@@ -382,7 +386,8 @@ impl<'a> Walk<'a> {
         let trace = Trace {
             approximate,
             inexact,
-            digits_only: outcome_digits,
+            basis,
+            truth,
             angle: work.angle,
             set_to_decimal: shown.set_to_decimal,
             long_exact: shown.long_exact,
@@ -418,6 +423,29 @@ impl<'a> Walk<'a> {
         refs.iter()
             .any(|n| n.checked_sub(1).and_then(|i| self.traces.get(i)).is_some_and(|t| rule(t)))
             || used.iter().any(|name| given_by_row(&self.traces, name).is_some_and(&rule))
+    }
+
+    /// Det et delutsagn i en sammenligning bygger på, og sannheten når det er et navn eller `$n` som
+    /// alt er avgjort i raden sin. `refs` er alle radene raden viser til.
+    fn basis(&self, refs: &[usize], leaf: &Leaf) -> (Basis, Option<bool>) {
+        let basis = self.built_on(leaf.refs(refs), leaf.used());
+        let row = leaf.name().and_then(|name| match placeholder(name) {
+            Some(n) => self.traces.get(n.checked_sub(1)?).map(AsRef::as_ref),
+            None => given_by_row(&self.traces, name),
+        });
+        (basis, row.and_then(|t| t.truth))
+    }
+
+    /// Det svakeste av det radene `refs` og navnene `used` står for, bygger på.
+    fn built_on(&self, refs: &[usize], used: &[String]) -> Basis {
+        let below = [Basis::Rounded, Basis::Computed, Basis::Digits];
+        let row = below.into_iter().find(|b| self.uses(refs, used, |t| t.basis == *b));
+        let row = row.unwrap_or_default();
+        // Et mål i figuren, og en verdi raden har rundet av, er bare sifrene som vises.
+        if row < Basis::Computed && self.built_on_inexact(refs, used) {
+            return Basis::Rounded;
+        }
+        row
     }
 
     /// Bygger svaret på en verdi som selv er tilnærmet, fra en rad over eller fra figuren?

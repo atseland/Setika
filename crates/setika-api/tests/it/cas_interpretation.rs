@@ -306,9 +306,10 @@ fn a_line_rewritten_to_an_equation_in_x_is_no_longer_drawn() {
         assert!(s.objects().iter().all(|o| o.name.as_deref() != Some("l")), "{first}");
         // Navnet er ledig: en ny linje får l.
         assert_eq!(text(&put_at(&mut s, 2, "y = 3")), "l: y = 3", "{first}");
-        // Skrevet tilbake til en linje tegnes raden igjen, med neste ledige navn.
+        // Skrevet tilbake til en linje tegnes raden igjen, med navnene en ny fil gir (#258).
         let row = put_at(&mut s, 1, first);
-        assert!(row.shown && row.defines.as_deref() == Some("m"), "{first}: {row:?}");
+        assert!(row.shown && row.defines.as_deref() == Some("l"), "{first}: {row:?}");
+        assert_eq!(text(&s.cas_rows()[1]), "m: y = 3", "{first}");
     }
 }
 

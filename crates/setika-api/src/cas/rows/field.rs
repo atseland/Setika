@@ -2,8 +2,8 @@
 //! ny rad nederst leser det: navnene radene over gir et tall (`a := 2`), kan stå der (D400). Eier
 //! ikke feltene, og ikke raden verktøyet lager (`object_rows`).
 
-use super::alone::{Question, alone};
 use super::figure_notes::intersection_call;
+use super::figure_numbers::number_from_cas;
 use super::locals::locals_before;
 use super::object_rows::{missing_from_below, value_of, write_definition};
 use super::parse::parse_row;
@@ -11,10 +11,9 @@ use super::reading::slider_places;
 use super::row::Row;
 use super::source::graphics_source;
 use crate::CasMode;
-use crate::cas::engine::{Definitions, SymbolicCas};
 use crate::format::field_value;
-use setika_expr::{EmptyEnv, Expr, eval_f64};
-use setika_geo::{Construction, GeoError, ObjectId, angles};
+use setika_expr::Expr;
+use setika_geo::{Construction, GeoError, ObjectId};
 
 /// Et felt med navn fra radene.
 pub(crate) struct RowNumber {
@@ -28,9 +27,6 @@ pub(crate) struct RowNumber {
 /// kan leses: da gjelder teksten slik konstruksjonen leser den, med feilene derfra.
 pub(crate) fn row_number(c: &Construction, text: &str) -> Option<RowNumber> {
     let mut rows = crate::storage::document::rows(c);
-    if rows.is_empty() {
-        return None;
-    }
     rows.push(Row {
         input: text.trim().to_owned(),
         mode: CasMode::Exact,
@@ -52,15 +48,12 @@ pub(crate) fn row_number(c: &Construction, text: &str) -> Option<RowNumber> {
         return None;
     }
     let source = graphics_source(&rows, row, c).ok()?;
-    if source == written {
-        return None;
-    }
     if c.eval(&source).is_err()
-        && let Some(answer) = answer(c, &source)
+        && let Some(answer) = number_from_cas(c, &source).filter(|answer| c.eval(answer).is_ok())
     {
-        return Some(RowNumber { written: answer.clone(), source: answer });
+        return Some(RowNumber { written, source: answer });
     }
-    Some(RowNumber { written, source })
+    (source != written).then_some(RowNumber { written, source })
 }
 
 /// Definisjonen `text` av objektet `id`, lest slik raden som viser det, leser den: tall fra radene
@@ -107,19 +100,9 @@ pub(crate) fn definition_error(
     if intersection_call(expr) { error.of_crossing() } else { error.of_search() }
 }
 
-/// Tallet bare CAS-en kan regne ut (`s := Integral(x; 0, 2)`). Figuren har ikke kommandoen, så den
-/// får svaret.
-fn answer(c: &Construction, source: &Expr) -> Option<Expr> {
-    let asked = if c.degrees() { angles::radian_form(source) } else { source.clone() };
-    let question = Question { text: "", written: source, asked: &asked, angle: false };
-    let cas = SymbolicCas::default();
-    let read = alone(&question, c, &cas, &Definitions::new(), &|_| false, &|_| false).ok()?.read;
-    c.eval(&read).is_ok().then_some(read)
-}
-
 /// Raden som viser `id`, skrives med verdien slik eleven skrev den i feltet: verdien står sist i
-/// kallet (`Sirkel(A, a)`). Antall hjørner lagres som et tall, og en rad kan ikke skrive et tall fra
-/// figuren der (`geo.argumentFixed`, #185); da blir tallet stående.
+/// kallet (`Sirkel(A, a)`). Antall hjørner lagres som et tall, og en rad kan ikke skrive et tall som
+/// følger en glider der (`geo.argumentFixed`, #185); da blir tallet stående.
 pub(crate) fn write_last_argument(
     c: &Construction,
     rows: &mut [Row],
@@ -133,7 +116,7 @@ pub(crate) fn write_last_argument(
     };
     let mut args = args.clone();
     let Some(last) = args.last_mut() else { return false };
-    if *last != number.source && eval_f64(&number.source, &EmptyEnv).is_err() {
+    if *last != number.source && !number.source.free_symbols().is_empty() {
         return false;
     }
     *last = number.written.clone();

@@ -258,7 +258,7 @@ fn a_value_for_the_parameter_gives_the_point() {
 /// Navnet er tatt når en rad over definerer det, også når raden er skrevet med kolon.
 #[test]
 fn a_name_that_is_taken_is_refused_with_a_colon_too() {
-    let mut s = with(Space, &["Linje((0,0,0), (1,3,1))"]);
+    let mut s = with(Space, &["l := Linje((0,0,0), (1,3,1))"]);
     for text in [
         "l: (1,2,0) + t*[1,1,1]",
         "l: X = (1,2,0) + t*[1,1,1]",
@@ -267,6 +267,10 @@ fn a_name_that_is_taken_is_refused_with_a_colon_too() {
     ] {
         assert_eq!(told(&put_at(&mut s, 2, text)), "cas.nameTaken", "{text}");
     }
+    // Navnet motoren har gitt en rad, viker (D363).
+    let mut s = with(Space, &["Linje((0,0,0), (1,3,1))"]);
+    assert_eq!(told(&put(&mut s, "l: (1,2,0) + t*[1,1,1]")), "→ l = (1, 2, 0) + t·[1, 1, 1]");
+    assert!(told(&s.cas_rows()[0]).starts_with("→ m"), "{}", told(&s.cas_rows()[0]));
     let mut s = with(Plane, &["a := 3"]);
     let row = put(&mut s, "a: 5");
     // «Sjekk i stedet» bytter `=` med `==`, og her er det ingen `=`.

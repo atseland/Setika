@@ -738,26 +738,17 @@ fn a_graph_along_an_asymptote_gives_no_false_points() {
     }
 }
 
-/// E157: finnes punktene en grafkommando gir fra før (fra `GrafSkjæring` eller samme kommando),
-/// lages ingen nye, og [`Construction::existing_graph_points`] gir de som finnes.
+/// En grafkommando lager punktene sine selv, også når en annen har laget de samme (#272).
 #[test]
-fn a_graph_command_whose_points_exist_reuses_them() {
+fn a_graph_command_makes_its_own_points() {
     let mut c = Construction::new();
     add(&mut c, "f(x) = sin(x)");
     add(&mut c, "g(x) = 0.1x");
     let first = add(&mut c, "GrafSkjæring(f, g)");
     assert_eq!(first.len(), 7);
-    let again = c.parse("Skjæring(f, g)").unwrap();
-    assert_eq!(c.existing_graph_points(&again), first);
-    add(&mut c, "h(x) = x^2 - 4");
-    let roots = c.parse("Nullpunkt(h)").unwrap();
-    assert!(c.existing_graph_points(&roots).is_empty(), "ingen finnes ennå");
-    let made = add(&mut c, "Nullpunkt(h)");
-    assert_eq!(made.len(), 2);
-    let count = c.objects().count();
-    assert!(c.input(roots.clone()).is_err(), "ingen nye punkter");
-    assert_eq!(c.objects().count(), count);
-    assert_eq!(c.existing_graph_points(&roots), made);
+    let again = add(&mut c, "Skjæring(f, g)");
+    assert_eq!(again.len(), 7);
+    assert!(again.iter().all(|id| !first.contains(id)));
 }
 
 /// Å endre en rad som eier alle skjæringspunktene, til en skjæring søket ikke finner i

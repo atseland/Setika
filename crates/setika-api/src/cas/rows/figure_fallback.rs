@@ -9,27 +9,21 @@ use super::figure_answer::{
     parameter_line_answer, point_expr, written_as_parameter_line,
 };
 use super::figure_notes::{
-    builds, conditional_echo, existing_points, figure_refusal, intersection_call, left_as_written,
-    results, unknown_in_echo,
+    builds, conditional_echo, figure_refusal, intersection_call, left_as_written, results,
+    unknown_in_echo,
 };
 use super::parameter_line::ParameterLine;
 use super::present::Work;
 use super::reading::{known_name, slider_places};
-use super::row::Row;
 use super::row_points::{filled_in, numbered_point, root_point};
 use super::run::{Outcome, run};
-use crate::ResultLine;
+use crate::CasMode;
 use crate::ResultSign;
 use crate::cas::engine::shown;
 use crate::cas::point_answer::PointAnswer;
 use crate::result;
-use crate::{CasMode, CasStatus};
 use setika_expr::Expr;
 use setika_expr::msg;
-use setika_geo::ObjectId;
-
-/// Linjene, desimaltallene og merknaden til punkter som finnes fra før.
-type ExistingLines = (Vec<ResultLine>, Option<Vec<ResultLine>>, Option<setika_expr::Message>);
 
 impl Walk<'_> {
     /// Svaret fra motoren, eller figurens når motoren lot raden stå.
@@ -81,22 +75,10 @@ impl Walk<'_> {
             && !owns.is_empty()
             && results(c, owns).iter().all(|o| !o.value.is_defined() && !c.is_pending(o.id));
         let filled = outcome.error.is_none() && filled_in(saved, full, outcome.result.as_ref(), c);
-        // E157: punktene finnes fra før (`GrafSkjæring(f, g)` over): raden viser dem.
-        // E164: også når motoren svarte (`Nullpunkt(f)` to ganger), tegner raden
-        // som eier punktene, dem; et øye her kunne ikke lage noen.
-        let existing = match saved.object(c).is_none() {
-            true => existing_points(c, rows, row, full),
-            false => Vec::new(),
-        };
-        work.cannot_draw |= !existing.is_empty();
-        let existing = match unbuilt {
-            true => existing,
-            false => Vec::new(),
-        };
         // En handling prøves alltid i figuren: motoren kan ha regnet kallet ut som et
         // ekko (`SettVerdi(α, (1, 2))` på en glider), så figurens nei må med (E138 (b)).
         let action = super::sync::is_action(full);
-        let refused = match (unbuilt && existing.is_empty()) || emptied || action {
+        let refused = match unbuilt || emptied || action {
             true => figure_refusal(c, rows, row, full, &mut self.trial.borrow_mut()),
             false => None,
         };
@@ -115,19 +97,6 @@ impl Walk<'_> {
             Outcome { note: Some(message), ..Outcome::echo(full.clone()) }
         } else if let Some(message) = refused.filter(|_| !emptied) {
             Outcome::failed(message)
-        } else if let Some((lines, decimal, note)) = self.existing_lines(saved, &existing) {
-            // Punktene følger grafene og utsnittet: raden regnes ut på nytt når de endres, som
-            // raden som eier dem.
-            work.reads.extend(existing.iter().filter_map(|id| c.get(*id)).map(|o| o.name.clone()));
-            Outcome {
-                output: lines.first().map(|l| l.value.clone()),
-                status: CasStatus::Ok,
-                error: None,
-                lines,
-                decimal,
-                note,
-                ..outcome
-            }
         } else if filled
             || builds_figure(saved, full, parameter, &outcome, c, &self.locals)
             || named_echo
@@ -160,25 +129,6 @@ impl Walk<'_> {
     fn waits_for_number(&self, full: &Expr) -> bool {
         let value = full.assigned_value().unwrap_or(full);
         !slider_places(value, &|n| known_name(n, self.c, &self.locals), self.c).is_empty()
-    }
-
-    /// Linjene for punktene som finnes fra før, med desimaltallene knappen bytter til, som i raden
-    /// som eier dem (D383).
-    fn existing_lines(&self, saved: &Row, existing: &[ObjectId]) -> Option<ExistingLines> {
-        let lines = |decimal: bool| {
-            crate::cas::names::existing_point_lines(
-                self.c,
-                self.cas,
-                &saved.input,
-                existing,
-                decimal,
-            )
-        };
-        let given = matches!(saved.mode, CasMode::Numeric | CasMode::Keep);
-        let (shown, note) = lines(given && self.shows_decimals(saved))?;
-        let decimal =
-            (!given).then(|| lines(true)).flatten().map(|(d, _)| d).filter(|d| *d != shown);
-        Some((shown, decimal, note))
     }
 
     /// Svaret til raden figuren har laget objektet for, med punktet radene under regner med.

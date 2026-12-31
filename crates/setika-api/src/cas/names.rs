@@ -140,8 +140,7 @@ pub(crate) fn name_rows(
                 return None;
             }
             let main = rows.get(index).and_then(|r| r.object(c))?;
-            let mut shown = shown_by(c, &companions[index], main, &rows[index]);
-            all_graph_points(c, &rows[index], &mut shown);
+            let shown = shown_by(c, &companions[index], main, &rows[index]);
             (!shown.is_empty()).then_some((main, shown))
         })
         .collect();
@@ -429,29 +428,6 @@ fn with_parameter(value: ValueDto, input: &str, c: &Construction) -> ValueDto {
 /// Objektene rad `index` viser: hovedobjektet og følgeobjektene den selv lager. De som raden ikke
 /// har navnet på fra før (`P := …` har det), får det satt på; alle kan få eksakte koordinater.
 /// Tom når objektet står igjen etter en omskriving grafikken avviste.
-/// E163: raden ber om alle punktene (`Skjæring(f, g)`, `Nullpunkt(f)`, uten nummer eller
-/// intervall), men noen fantes fra før og ble ikke laget på nytt. De står i raden med de nye,
-/// sortert etter x, så raden ikke ser ut til å ha færre punkter enn grafene har.
-fn all_graph_points<'c>(c: &'c Construction, saved: &Row, shown: &mut Vec<&'c GeoObject>) {
-    let Some(first) = shown.first() else { return };
-    let siblings = c.graph_point_siblings(first.id);
-    if siblings.len() <= shown.len() || !shown.iter().all(|o| siblings.contains(&o.id)) {
-        return;
-    }
-    let parents = c.get(first.id).map_or(0, |o| o.parents().len());
-    let all = setika_expr::parse(&saved.input).is_ok_and(|e| {
-        matches!(e.assigned_value().unwrap_or(&e), Expr::Call { args, .. } if args.len() == parents)
-    });
-    if !all {
-        return;
-    }
-    *shown = siblings
-        .iter()
-        .filter_map(|id| c.get(*id))
-        .filter(|o| o.style.visible && o.value.is_defined())
-        .collect();
-}
-
 fn shown_by<'c>(
     c: &'c Construction,
     companions: &[ObjectId],
@@ -580,8 +556,8 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
         return;
     }
     let mut others = named;
-    // Navnet raden definerer: hovedobjektet når raden viser det, også når punkter som fantes fra
-    // før, står foran (E163); `CasTools` bruker det når en kommando brukes på raden.
+    // Navnet raden definerer: hovedobjektet når raden viser det; `CasTools` bruker det når en
+    // kommando brukes på raden.
     let defined = if named.iter().any(|o| o.id == main.id) { main } else { named[0] };
     // Svaret er objektet når det har formen til objektet: `(1, 2)` for et punkt, en funksjon for
     // en funksjon. `Nullpunkt(f)` svarer med løsningene av likningen, så punktene står under.
@@ -592,7 +568,6 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
         };
     // `Skjæring(f, g)` og `Vektor(A, B)` svarer med kallet selv når motoren ikke har regnet det ut;
     // da er objektene svaret.
-    // Punktene som fantes fra før, kan stå foran hovedobjektet (E163).
     if !answers && named.iter().any(|o| o.id == main.id) && echoes_command(c, main, dto) {
         dto.result.remove(0);
         let lines: Vec<ResultLine> = named.iter().flat_map(|o| lines_of(o)).collect();
@@ -641,29 +616,6 @@ fn name_row(dto: &mut CasRowDto, row: &NamedRow, found: Found, told: Told, named
         dto.result.extend(lines_of(o));
     }
     dto.defines = dto.defines.take().or_else(|| Some(defined.name.clone()));
-}
-
-/// E157: linjene og merknaden for punkter raden viser uten å eie dem (punktene finnes fra før, se
-/// `existing_points`): navn og verdi som i raden som eier dem, og samme merknad om søket.
-pub(crate) fn existing_point_lines(
-    c: &Construction,
-    cas: &SymbolicCas,
-    input: &str,
-    ids: &[ObjectId],
-    decimal_first: bool,
-) -> Option<(Vec<ResultLine>, Option<setika_expr::Message>)> {
-    let shown: Vec<&GeoObject> =
-        ids.iter().filter_map(|id| c.get(*id)).filter(|o| o.value.is_defined()).collect();
-    let main = *shown.first()?;
-    let found = points::solutions(c, main, &shown).listed(shown.len());
-    let note =
-        match (found.searched || (found.crowded && points::asks_for_all(input)), found.periodic) {
-            (true, _) => Some(setika_expr::msg!("cas.searchedPoints")),
-            (false, true) => Some(setika_expr::msg!("cas.periodicPoints")),
-            _ => None,
-        };
-    let lines = shown.iter().flat_map(|o| point_lines(c, cas, o, decimal_first, &found)).collect();
-    Some((lines, note))
 }
 
 /// Svarlinjene for et objekt ved siden av svaret. Har motoren en eksakt verdi for punktet, står den
@@ -1147,9 +1099,19 @@ fn object_line(
     vec![result::line(sign, value)]
 }
 
-/// Svarlinjen til en linje eller sirkel i rommet: eksakt når den har en eksakt form, ellers med
-/// svarrundingen, og ≈ når siffer er falt bort (D374). `None` for andre objekter.
+/// Svarlinjen til en linje eller sirkel i rommet, med navnet foran ([`space_answer`]).
 fn space_line(c: &Construction, o: &GeoObject, decimal_first: bool) -> Option<ResultLine> {
+    let line = space_answer(c, o, decimal_first)?;
+    Some(result::line(line.sign, prefixed(c, o, &line.value)))
+}
+
+/// Linjen eller sirkelen i rommet som svar: eksakt når den har en eksakt form, ellers med
+/// svarrundingen, og ≈ når siffer er falt bort (D374). `None` for andre objekter.
+pub(super) fn space_answer(
+    c: &Construction,
+    o: &GeoObject,
+    decimal_first: bool,
+) -> Option<ResultLine> {
     if !matches!(o.shown_kind(), ObjectKind::Line3 | ObjectKind::Circle3) {
         return None;
     }
@@ -1169,7 +1131,7 @@ fn space_line(c: &Construction, o: &GeoObject, decimal_first: bool) -> Option<Re
     {
         value.latex = to_latex(&written);
     }
-    Some(result::line(sign, prefixed(c, o, &value)))
+    Some(result::line(sign, value))
 }
 
 /// Svarlinjen til en vinkel fra `Vinkel` (K1, K2): tallet med svarrundingen, i grader eller i

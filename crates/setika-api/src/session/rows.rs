@@ -368,6 +368,7 @@ impl Session {
             None => rows.push(saved),
         }
         let stored = self.change_rows(rows, |c, rows| {
+            let names = crate::cas::rows::auto_names::Before::new(c, &old_rows);
             c.reserve_names(crate::cas::rows::defined_names(rows));
             // Et navn eleven skriver, går foran et automatisk navn (D363), i samme angresteg. Det
             // som er husket om radene over, kjenner det gamle navnet.
@@ -412,6 +413,7 @@ impl Session {
                 crate::cas::rows::sync(c, rows, row + 1);
             }
             crate::cas::rows::drop_undrawn(c, rows, &drawn);
+            crate::cas::rows::drop_hidden(c, rows, row, &drawn)?;
             // Gliderne raden ikke bruker lenger, går med (G1).
             crate::cas::rows::drop_unused_sliders(c, rows, row)?;
             if let Some(point) = &on_curve {
@@ -435,13 +437,16 @@ impl Session {
             } else {
                 crate::cas::rows::sync_waiting(c, rows, row + 1);
             }
+            for below in row + 1..=rows.len() {
+                crate::cas::rows::drop_unused_sliders(c, rows, below)?;
+            }
             // Har eleven skrevet navnet objektet har (`(1, 2)` skrevet om til `A := (1, 2)`), viker
             // det ikke lenger (D363). Bare når teksten er endret: å bytte svarform (`cas_cycle`)
             // skriver raden med samme tekst, og verktøyets navn er fortsatt motorens.
             if before.as_ref().is_none_or(|b| b.input != rows[row - 1].input) {
                 crate::cas::rows::mark_written(c, rows, row, above.as_deref())?;
             }
-            Ok(())
+            crate::cas::rows::auto_names::settle(c, rows, &names)
         });
         match stored {
             Ok(()) => self.settled_result(row),
