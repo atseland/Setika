@@ -3,6 +3,7 @@
 //! både glideren og et fritt navn. Det symbolske svaret slår dem sammen (`0`), så raden må
 //! regnes med glidertallene eller gi en feil.
 
+use super::figure_refs::renamed;
 use super::references::placeholder;
 use super::row::Row;
 use super::source::is_substitute;
@@ -235,14 +236,6 @@ fn mentions(e: &Expr, hit: &dyn Fn(&str) -> bool) -> bool {
         Expr::Symbol(n) if hit(n) => true,
         Expr::Call { name, .. } if hit(name) => true,
         other => other.children().into_iter().any(|c| mentions(c, hit)),
-    }
-}
-
-/// `e` med symbolet `from` skrevet som `to`.
-fn renamed(e: &Expr, from: &str, to: &str) -> Expr {
-    match e {
-        Expr::Symbol(n) if n == from => Expr::symbol(to.to_owned()),
-        other => other.map_children(|c| renamed(c, from, to)),
     }
 }
 

@@ -22,6 +22,7 @@ mod figure_exact;
 mod figure_fallback;
 mod figure_notes;
 mod figure_numbers;
+mod figure_refs;
 mod figure_trial;
 pub(crate) mod form;
 mod give_rows;
@@ -62,6 +63,7 @@ use exact_space::{Degenerate, degenerate_sphere};
 pub(crate) use exact_space::{exact_equation, exact_space_circle, exact_space_line};
 pub(crate) use field::{
     RowNumber, definition_error, field_number, row_definition, row_number, write_last_argument,
+    written_definition,
 };
 pub(crate) use figure_answer::{
     exact_angle, exact_length, measured_angle, name_is_approximate, name_value,
@@ -86,7 +88,7 @@ pub(crate) use object_rows::{
 };
 pub(crate) use origin::{carried_decimals, from_decimals};
 pub(crate) use parse::{edit_latex, parse_input, parse_row};
-pub(crate) use point_rows::follow_points;
+pub(crate) use point_rows::{Dragged, follow_points};
 pub(crate) use references::{copy_outputs, rewrite, unchanged_with_gone};
 pub(crate) use removal::{Removal, removal, remove_rows};
 pub(crate) use reuse::{cell_like, changed_since, reads_cells, with_descendants};

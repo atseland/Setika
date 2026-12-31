@@ -573,7 +573,9 @@ mod panic_tests;
 
 mod edit;
 mod resting;
+mod sides;
 mod state;
 pub(crate) use edit::{assign_number, claims_derivative, free_number, image_source, primed_in_use};
+pub use sides::Sides;
 pub use state::{GeoObject, TextRow};
 pub(crate) use state::{State, literal, literal_value, moved, normalize, same_number};

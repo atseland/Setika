@@ -3,10 +3,10 @@
 //! eleven har brukt i en rad, står, og et navn som ble ledig da en rad ble slettet, flytter ikke de
 //! andre objektene.
 
-use super::groups::{Groups, companion_number};
+use super::groups::{Groups, companion_number, sides};
 use super::object_rows::names_in_rows;
 use super::row::Row;
-use setika_geo::{Construction, GeoError, GeoObject, NameSeries, ObjectId, ObjectKind};
+use setika_geo::{Construction, GeoError, GeoObject, NameSeries, ObjectId, ObjectKind, Sides};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// Objektene slik de var før raden ble skrevet om, og navnene radene definerte.
@@ -19,8 +19,9 @@ pub(crate) struct Before {
 
 impl Before {
     pub(crate) fn new(c: &Construction, rows: &[Row]) -> Before {
+        let sides = &sides(c, rows);
         let objects: HashMap<_, _> =
-            c.objects().map(|o| (o.id, (o.name.clone(), series_of(c, o)))).collect();
+            c.objects().map(|o| (o.id, (o.name.clone(), series_of(c, o, sides)))).collect();
         let mut names: HashSet<String> = super::defined_names(rows).into_iter().collect();
         names.extend(objects.values().map(|(name, _)| name.clone()));
         Before { objects, names }
@@ -29,8 +30,8 @@ impl Before {
 
 /// Rekken navnet er fra når det er motorens. Er den en annen enn før, er objektet blitt noe som heter
 /// noe annet (en trekant er blitt en firkant), også når slaget er det samme.
-fn series_of(c: &Construction, object: &GeoObject) -> Option<NameSeries> {
-    object.auto_named().then(|| c.name_series(object.id).ok()).flatten()
+fn series_of(c: &Construction, object: &GeoObject, sides: &Sides) -> Option<NameSeries> {
+    object.auto_named().then(|| c.name_series(object.id, sides).ok()).flatten()
 }
 
 /// Et objekt med et navn motoren kan bytte, i rekkefølgen radene lager dem.
@@ -45,9 +46,11 @@ struct Movable {
 /// Gir objektene uten navn navnene radene gir dem fra toppen og ned, etter at en rad er skrevet om.
 /// Bare navn omskrivingen har frigjort eller delt ut, skifter eier.
 pub(crate) fn settle(c: &mut Construction, rows: &[Row], before: &Before) -> Result<(), GeoError> {
+    // Bare navn endres under, så oppslaget gjelder hele veien.
+    let sides = &sides(c, rows);
     let is_new = |o: &GeoObject| {
         before.objects.get(&o.id).is_none_or(|(name, series)| {
-            *name != o.name || series.is_none() || *series != series_of(c, o)
+            *name != o.name || series.is_none() || *series != series_of(c, o, sides)
         })
     };
     let defined = super::defined_names(rows);
@@ -89,7 +92,7 @@ pub(crate) fn settle(c: &mut Construction, rows: &[Row], before: &Before) -> Res
         // Navnene objektene i radene under har, er ledige: raden over velger først.
         let below = |n: &str| owner.get(n).copied().filter(|&i| i > at);
         let new = if unnamed {
-            c.automatic_name(id, |n| {
+            c.automatic_name(id, sides, |n| {
                 let free = n == own
                     || freed.contains(n)
                     || below(n).is_some()
@@ -103,13 +106,13 @@ pub(crate) fn settle(c: &mut Construction, rows: &[Row], before: &Before) -> Res
             let given = waiting.iter().map(|&i| movable[i].name.as_str());
             let mut given = given.filter(|n| before.names.contains(*n)).peekable();
             if freed.is_empty() && given.peek().is_none()
-                || c.earliest_name(id, [own.as_str()])?.is_none()
+                || c.earliest_name(id, sides, [own.as_str()])?.is_none()
             {
                 continue;
             }
             let names =
                 std::iter::once(own.as_str()).chain(freed.iter().map(String::as_str)).chain(given);
-            c.earliest_name(id, names)?.unwrap_or(&own).to_owned()
+            c.earliest_name(id, sides, names)?.unwrap_or(&own).to_owned()
         };
         if new == own {
             continue;

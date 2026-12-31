@@ -274,3 +274,117 @@ fn a_new_definition_of_another_solution_or_a_side_gets_its_own_row() {
         assert_eq!(rows(&mut host), before);
     }
 }
+
+/// Radene, uten feilene.
+fn written(host: &mut Host) -> Vec<String> {
+    rows(host).into_iter().map(|(input, _)| input).collect()
+}
+
+/// #276: bare det eleven endrer i Egenskaper, skrives tilbake. `(k,2)` med `k := 2` i raden over er
+/// et punkt med tall for figuren, men raden og navnet er elevens.
+#[test]
+fn only_what_the_student_changes_is_written_back() {
+    let patches = [
+        json!({ "color": "#112233" }),
+        json!({ "pointSize": 7.0 }),
+        json!({ "labelVisible": false }),
+        json!({ "labelContent": "caption", "caption": "hei" }),
+        json!({ "visible": false }),
+        json!({ "layer": 2, "selectable": false }),
+        json!({ "fixed": true }),
+        json!({ "trace": true }),
+    ];
+    for (surface, above, below, after) in [
+        ("plane", "M := (k,k)", "A := (k,2)", "A = (7, 2)"),
+        ("plane", "M := (k,k)", "(3,k)", "A = (3, 7)"),
+        ("plane", "M := (k,k)", "A = (k,2)", "A = (7, 2)"),
+        ("space", "M := (k,k,k)", "A := (k,2,1)", "A = (7, 2, 1)"),
+    ] {
+        let mut host = Host::new(None);
+        rpc(&mut host, "set_surface", json!({ "surface": surface }));
+        for (i, text) in ["k := 2", above, below].iter().enumerate() {
+            crate::common::cas_row_value(&mut host, i + 1, text);
+        }
+        let before = written(&mut host);
+        let id = crate::common::id(&host.session, "A");
+        for patch in &patches {
+            let reply = update(&mut host, &[id], patch.clone());
+            assert_eq!(reply["status"], "ok", "{patch}: {reply}");
+            assert_eq!(written(&mut host), before, "{patch}");
+        }
+        crate::common::cas_row_value(&mut host, 1, "k := 7");
+        let answer = answer_of(&mut host, 3);
+        assert!(after.ends_with(&answer), "{answer}");
+    }
+}
+
+fn answer_of(host: &mut Host, row: usize) -> String {
+    let rows = host.session.cas_rows();
+    crate::common::answer(&rows[row - 1])
+}
+
+/// #276: å dra et annet punkt skriver ikke om `(k,2)`. Drar eleven punktet selv, får raden
+/// koordinaten som er flyttet, og den andre står.
+#[test]
+fn dragging_writes_back_only_the_point_that_moved() {
+    let mut host = Host::new(None);
+    for (i, text) in ["k := 2", "A := (k,2)", "B := (5,5)", "Avstand(A,B)"].iter().enumerate() {
+        crate::common::cas_row_value(&mut host, i + 1, text);
+    }
+    let of = |host: &Host, name: &str| crate::common::id(&host.session, name);
+    let (a, b) = (of(&host, "A"), of(&host, "B"));
+    assert!(host.session.move_point(b, 6.0, 6.0, 0.01, Some(1)));
+    assert_eq!(written(&mut host)[1..3], ["A := (k,2)", "B := (6, 6)"]);
+    assert!(host.session.move_point(a, 2.0, -1.0, 0.01, Some(2)));
+    assert_eq!(written(&mut host)[1], "A := (k, -1)");
+    assert!(host.session.move_point(a, 3.0, -1.0, 0.01, Some(3)));
+    assert_eq!(written(&mut host)[1], "A := (3, -1)");
+    rpc(&mut host, "undo", json!({}));
+    assert_eq!(written(&mut host)[1], "A := (k, -1)");
+    rpc(&mut host, "undo", json!({}));
+    assert_eq!(written(&mut host)[1], "A := (k,2)");
+    // En parameter fra en rad over følger også punktet når eleven drar det.
+    let mut host = Host::new(None);
+    for (i, text) in ["k := 2", "P := PunktPå(x^2, k)"].iter().enumerate() {
+        crate::common::cas_row_value(&mut host, i + 1, text);
+    }
+    let p = of(&host, "P");
+    assert!(host.session.move_point(p, -1.0, 1.0, 0.01, Some(1)));
+    assert_eq!(written(&mut host)[1], "P := PunktPå(x^2, -1)");
+    assert_eq!(answer_of(&mut host, 2), "(-1, 1)");
+}
+
+/// #276: Definisjon viser og lagrer navnene fra radene, også med null som verdi.
+#[test]
+fn the_definition_field_keeps_the_names_from_the_rows() {
+    for (first, definition, shown, after) in [
+        ("A := (0,0)", "(k,1)", "A = (k, 1)", "A = (7, 1)"),
+        ("A := (0,0)", "A = (1,k)", "A = (1, k)", "A = (1, 7)"),
+        ("f(x) := x", "k*x", "f(x) = k*x", "f(x) = 7*x"),
+        (
+            "c := Sirkel((0,0),1)",
+            "Sirkel((0,0),k+1)",
+            "c = Sirkel((0, 0), k + 1)",
+            "x^2 + y^2 = 64",
+        ),
+    ] {
+        for value in ["k := 3", "k := 0"] {
+            let mut host = Host::new(None);
+            crate::common::cas_row_value(&mut host, 1, value);
+            crate::common::cas_row_value(&mut host, 2, first);
+            let name = &first[..1];
+            let id = crate::common::id(&host.session, name);
+            let reply = update(&mut host, &[id], json!({ "definition": definition }));
+            assert_eq!(reply["status"], "ok", "{definition}: {reply}");
+            assert_eq!(props(&mut host, id)["definition"], shown);
+            let before = written(&mut host);
+            assert!(before[1].contains('k'), "{before:?}");
+            // Teksten feltet viser, sendt tilbake med en annen endring, er ingen endring.
+            let same = json!({ "definition": shown, "color": "#112233" });
+            assert_eq!(update(&mut host, &[id], same)["status"], "ok");
+            assert_eq!(written(&mut host), before);
+            crate::common::cas_row_value(&mut host, 1, "k := 7");
+            assert_eq!(answer_of(&mut host, 2), after);
+        }
+    }
+}

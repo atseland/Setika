@@ -29,6 +29,8 @@ pub struct Record {
     pub slider: Option<SliderSpec>,
     /// Navnet er valgt av motoren og viker for et navn eleven skriver (D363).
     pub auto_named: bool,
+    /// Laget som siden i en mangekant ([`crate::Sides`]).
+    pub side: bool,
 }
 
 fn broken(name: &str, reason: Message) -> LoadError {
@@ -129,6 +131,7 @@ impl Construction {
                     auxiliary: object.auxiliary,
                     slider: object.slider,
                     auto_named: object.auto_named,
+                    side: object.side,
                 })
             })
             .collect()
@@ -214,6 +217,7 @@ impl Construction {
                 object.auxiliary = record.auxiliary;
                 object.named = named;
                 object.auto_named = record.auto_named;
+                object.side = record.side;
                 object.slider = record.slider.filter(SliderSpec::is_valid);
                 Ok(())
             })

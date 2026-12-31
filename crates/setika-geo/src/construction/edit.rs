@@ -1,7 +1,7 @@
 //! Opprette og endre objekter: add, insert, glidere, set_number, redefine, rename, delete og utseende.
 
 use super::state::default_style;
-use super::{Construction, GeoObject, State, literal, normalize};
+use super::{Construction, GeoObject, Sides, State, literal, normalize};
 use crate::compute::analyze;
 use crate::expression;
 use crate::naming::{NameSeries, Series, is_valid_name, name_error};
@@ -108,6 +108,7 @@ impl Construction {
             incomplete: false,
             approximate: false,
             auto_named,
+            side: false,
         };
         Arc::make_mut(&mut state.names).insert(name, id);
         state.objects.insert(id, Arc::new(object));
@@ -288,25 +289,31 @@ impl Construction {
     pub fn automatic_name(
         &self,
         id: ObjectId,
+        sides: &Sides,
         taken: impl Fn(&str) -> bool,
     ) -> Result<String, GeoError> {
         let object = self.state.get(id)?;
         let taken = |n: &str| taken(n) || self.derivative_blocks(object, n);
         Ok(image_name(&self.state, &object.definition, taken)
-            .unwrap_or_else(|| self.series(object).first_free(taken)))
+            .unwrap_or_else(|| self.series(object, sides).first_free(taken)))
     }
 
-    /// Rekken objektet får automatisk navn fra.
-    pub fn name_series(&self, id: ObjectId) -> Result<NameSeries, GeoError> {
+    /// Rekken objektet får automatisk navn fra. `sides` er [`Self::sides`], bygd én gang for alle.
+    pub fn name_series(&self, id: ObjectId, sides: &Sides) -> Result<NameSeries, GeoError> {
         let object = self.state.get(id)?;
         let image = image_name(&self.state, &object.definition, |_| false);
-        Ok(NameSeries { image, series: self.series(object) })
+        Ok(NameSeries { image, series: self.series(object, sides) })
     }
 
     /// Et nytt ledig navn for objektet, også utenom navnene i `extra`. Som [`Self::free_name`], men
     /// i objektets egen rekke: `trekant2` for en trekant og `a_1` for siden `a` i den.
-    pub fn next_name(&self, id: ObjectId, extra: &BTreeSet<String>) -> Result<String, GeoError> {
-        self.automatic_name(id, |n| self.name_taken(n) || extra.contains(n))
+    pub fn next_name(
+        &self,
+        id: ObjectId,
+        sides: &Sides,
+        extra: &BTreeSet<String>,
+    ) -> Result<String, GeoError> {
+        self.automatic_name(id, sides, |n| self.name_taken(n) || extra.contains(n))
     }
 
     /// Det av `names` objektet ville valgt om det ble laget nå, uten navn: det som kommer først i
@@ -314,10 +321,11 @@ impl Construction {
     pub fn earliest_name<'n>(
         &self,
         id: ObjectId,
+        sides: &Sides,
         names: impl IntoIterator<Item = &'n str>,
     ) -> Result<Option<&'n str>, GeoError> {
         let object = self.state.get(id)?;
-        let NameSeries { image, series } = self.name_series(id)?;
+        let NameSeries { image, series } = self.name_series(id, sides)?;
         Ok(names
             .into_iter()
             .filter_map(|n| match image.as_deref() == Some(n) {
@@ -337,33 +345,9 @@ impl Construction {
 
     /// Rekken objektet får automatisk navn fra. Siden i en trekant har sin egen, etter hjørnet
     /// overfor.
-    fn series(&self, object: &GeoObject) -> Series {
-        self.side_series(object).unwrap_or_else(|| series(&object.definition, object.kind))
-    }
-
-    /// Rekken for `object` når det er siden trekanten laget: det første linjestykket mellom to
-    /// hjørner etter den siste mangekanten før det som har dem som nabohjørner. `None` for andre
-    /// objekter, og når hjørnet overfor ikke gir en bokstav.
-    fn side_series(&self, object: &GeoObject) -> Option<Series> {
-        let Definition::Segment { a, b } = &object.definition else { return None };
-        let ends = |p: &ObjectId, q: &ObjectId| (p, q) == (a, b) || (p, q) == (b, a);
-        let mut corners: Option<&[ObjectId]> = None;
-        for (_, o) in self.state.objects.iter().take_while(|(id, _)| **id < object.id) {
-            match &o.definition {
-                Definition::Polygon { points } => {
-                    let next = |i: usize| &points[(i + 1) % points.len()];
-                    if (0..points.len()).any(|i| ends(&points[i], next(i))) {
-                        corners = Some(points);
-                    }
-                }
-                // Et linjestykke til mellom de samme hjørnene har eleven laget selv.
-                Definition::Segment { a, b } if ends(a, b) => corners = None,
-                _ => {}
-            }
-        }
-        let [p, q, r] = corners? else { return None };
-        let opposite = [p, q, r].into_iter().find(|c| *c != a && *c != b)?;
-        Series::of_side(&self.get(*opposite)?.name)
+    fn series(&self, object: &GeoObject, sides: &Sides) -> Series {
+        let side = sides.series(self, object.id);
+        side.unwrap_or_else(|| series(&object.definition, object.kind))
     }
 
     /// Eleven har skrevet navnet objektet har (`A := (3, 3)` i raden som viste `(1, 2)` som `A`):

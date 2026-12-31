@@ -1,7 +1,7 @@
 //! Navnene motoren gir (D363, #275): de følger radene slik de står, viker for elevens, og en rad som
 //! skrives om til noe med en annen navnerekke, gir alltid et svar.
 
-use setika_api::{CasMode, CasRowDto, ObjectPatch, Session, SurfaceKind};
+use setika_api::{CasMode, CasRowDto, ObjectDto, ObjectPatch, Session, SurfaceKind};
 
 use crate::edited_as_fresh::{differences, fresh, reopened};
 use SurfaceKind::{Plane, Space};
@@ -168,6 +168,121 @@ fn a_side_another_row_uses_keeps_its_name() {
         put(&mut s, 5, "a := 3");
         assert!(s.cas_rows()[4].error.is_none(), "{used}, slettet");
     }
+}
+
+/// Navnet, definisjonen og synligheten til alt i figuren, og svarene i radene. Siden fra `A` til `D` er den
+/// samme som fra `D` til `A`.
+fn drawn(s: &Session) -> Vec<String> {
+    let ends = |o: &ObjectDto| match o.text.split_once("Linjestykke(") {
+        Some((name, ends)) => {
+            let mut ends: Vec<&str> = ends.trim_end_matches(')').split(", ").collect();
+            ends.sort_unstable();
+            format!("{name}Linjestykke{ends:?}")
+        }
+        None => o.text.clone(),
+    };
+    let object = |o: &ObjectDto| format!("{:?} {} {}", o.name, ends(o), o.visible);
+    let mut seen: Vec<String> = s.objects().iter().map(object).collect();
+    seen.sort();
+    seen.extend(s.cas_rows().iter().map(|r| format!("{:?} {:?}", r.output, r.error)));
+    seen
+}
+
+/// To mangekanter deler en side, som er tegnet én gang. Skrives den ene om, står siden til den andre,
+/// med navnet et nytt dokument gir den. Slettes den ene, står siden også (#276).
+#[test]
+fn a_shared_side_stays_with_the_other_polygon() {
+    const T: &str = "t := Mangekant(A, B, C)";
+    let points = ["A := (0, 0)", "B := (4, 0)", "C := (0, 3)", "D := (2, -3)"];
+    let of = |rows: &[&str]| fresh(Plane, &[&points[..], rows].concat());
+    let v = "v := Mangekant(B, A, (6, 6))";
+    for u in ["Mangekant(D, B, A)", "u := Mangekant(A, B, C, D)"] {
+        for (rows, at) in [([T, u, v], 5), ([u, T, v], 6)] {
+            for text in [
+                "t := Mangekant(A, D, C)",
+                "t := Mangekant(A, (4, 1), C)",
+                "5",
+                "t := A",
+                "t := 2q",
+            ] {
+                let what = format!("{rows:?}, rad {at} til {text}");
+                let mut s = of(&rows);
+                let before = reopened(&s, Plane);
+                put(&mut s, at, text);
+                let mut want = rows;
+                want[at - 5] = text;
+                assert_eq!(drawn(&s), drawn(&of(&want)), "{what}");
+                let saved = reopened(&s, Plane);
+                assert_eq!(drawn(&saved), drawn(&of(&want)), "{what}, åpnet");
+                assert!(s.undo());
+                assert_eq!(drawn(&s), drawn(&before), "{what}, angret");
+                assert!(s.redo());
+                put(&mut s, at, T);
+                assert_eq!(drawn(&s), drawn(&of(&rows)), "{what}, tilbake");
+            }
+            // Slettes radene én for én, gjenstår sidene til dem som står, og de første går igjen
+            // når den siste går. Navnene flyttes ikke av en sletting (#258).
+            let mut s = of(&rows);
+            for left in (0..rows.len()).rev() {
+                assert!(s.cas_delete(5));
+                let rest = of(&rows[rows.len() - left..]);
+                assert_eq!(names(&s).len(), names(&rest).len(), "{rows:?}, {left} igjen");
+                assert_eq!(reopened(&s, Plane).objects().len(), s.objects().len(), "{rows:?}");
+            }
+            // Punktet `D` tar med seg bare mangekantene som bruker det.
+            let mut s = of(&rows);
+            assert!(s.cas_delete(4));
+            let without = fresh(Plane, &[&points[..3], &[T, v]].concat());
+            assert_eq!(names(&s).len(), names(&without).len(), "{rows:?} uten D");
+            assert!(s.undo());
+            assert_eq!(drawn(&s), drawn(&of(&rows)), "D er tilbake");
+        }
+    }
+}
+
+/// En rad som bruker siden, følger den til den andre mangekanten, med fargen den har. Et linjestykke
+/// eleven har skrevet selv, er aldri siden til en mangekant (#276).
+#[test]
+fn a_shared_side_in_use_keeps_its_name_and_colour() {
+    let rows = [
+        "A := (0, 0)",
+        "B := (4, 0)",
+        "C := (0, 3)",
+        "D := (2, -3)",
+        "t := Mangekant(A, B, C)",
+        "u := Mangekant(A, B, D)",
+        "c + 1",
+        "M := Midtpunkt(c)",
+    ];
+    let side = |s: &Session| s.objects().into_iter().find(|o| o.name.as_deref() == Some("c"));
+    for save in [false, true] {
+        let mut s = fresh(Plane, &rows);
+        let answers: Vec<CasRowDto> = s.cas_rows()[5..].to_vec();
+        let id = side(&s).unwrap().id;
+        let patch = ObjectPatch { color: Some("#123456".into()), ..ObjectPatch::default() };
+        s.update_objects(&[id], &patch);
+        if save {
+            s = reopened(&s, Plane);
+        }
+        for text in ["t := Mangekant(A, D, C)", "7", "t := Mangekant(A, B, (1, 1))"] {
+            put(&mut s, 5, text);
+            assert_eq!(side(&s).unwrap().color, "#123456", "{text}");
+            for (row, want) in s.cas_rows()[5..].iter().zip(&answers) {
+                assert_eq!((&row.output, &row.error), (&want.output, &want.error), "{text}");
+            }
+        }
+        assert!(s.cas_delete(5));
+        assert_eq!(side(&s).unwrap().color, "#123456", "slettet");
+        // Den siste mangekanten med siden tar den med seg, og raden som bygger på den.
+        put(&mut s, 5, "u := Mangekant(A, C, D)");
+        assert_eq!(s.cas_rows()[5].output.as_ref().map(|o| o.text.as_str()), Some("c + 1"));
+    }
+    let written = ["A := (0, 0)", "B := (4, 0)", "C := (0, 3)", "Linjestykke(A, B)"];
+    let mut s = fresh(Plane, &[&written[..], &["t := Mangekant(A, B, C)"]].concat());
+    put(&mut s, 5, "t := Mangekant(A, (4, 1), C)");
+    assert!(s.cas_rows()[3].object.is_some());
+    assert!(s.cas_delete(5));
+    assert_eq!(names(&s), names(&fresh(Plane, &written)));
 }
 
 /// Tar en rad over navnet til et objekt andre rader bygger på, følger de den nye raden, men fargen

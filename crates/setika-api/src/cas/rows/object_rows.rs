@@ -3,7 +3,7 @@
 
 use super::figure_answer::written;
 use super::give_rows::typed_intersection;
-use super::groups::{is_side, side_of};
+use super::groups::{is_side, side_of, sides};
 use super::references::{PLACEHOLDER, placeholders, rewrite};
 use super::row::Row;
 use crate::CasMode;
@@ -126,7 +126,11 @@ pub(crate) fn missing_from_below(
 }
 
 /// [`object_row_input`] med definisjonen slik den er skrevet (`expr`).
-fn written_row_input(c: &Construction, id: ObjectId, expr: &Expr) -> Result<String, GeoError> {
+pub(super) fn written_row_input(
+    c: &Construction,
+    id: ObjectId,
+    expr: &Expr,
+) -> Result<String, GeoError> {
     let name = c.get(id).map(|o| o.name.clone()).ok_or(GeoError::UnknownObject(id))?;
     Ok(match expr {
         Expr::Assign { name: n, params, pieces } if *n == name && pieces.len() == 1 => {
@@ -327,7 +331,7 @@ pub(crate) fn give_way(
         .collect();
     let mut taken = names_in_rows(rows);
     taken.extend(defines.iter().flatten().cloned());
-    let new = c.next_name(id, &taken)?;
+    let new = c.next_name(id, &sides(c, rows), &taken)?;
     // Teksten står i raden som eier objektet uten navn, og i de andre radene som definerer navnet
     // selv. Raden et verktøy skrev (`A := (1, 1)`), følger objektet som ved «Gi nytt navn».
     let kept: Vec<(usize, String)> = rows
@@ -408,7 +412,7 @@ pub(crate) fn give_up_name(
     let hidden = !c.get(id).is_some_and(super::sync::drawable) || unusable();
     if hidden {
         let others: Vec<ObjectId> = companions.iter().copied().filter(|&o| o != id).collect();
-        super::sync::drop_companions(c, rows, &others);
+        super::sync::drop_companions(c, rows, &others, &[id]);
         super::sync::withdraw(c, rows, id)?;
         if c.get(id).is_none() {
             rows[row - 1].graphics = None;
@@ -439,7 +443,7 @@ pub(crate) fn give_up_name(
     });
     if claimed {
         let taken = names_in_rows(rows);
-        c.rename_automatic(id, &c.next_name(id, &taken)?)?;
+        c.rename_automatic(id, &c.next_name(id, &sides(c, rows), &taken)?)?;
     }
     Ok(true)
 }
@@ -775,7 +779,7 @@ pub(crate) fn adopt(
         let free = is_free_point(c, id);
         let key = (object.kind, format!("{:?}", object.value));
         // Sidene verktøyet tegnet, er de teksten lager; teksten ser dem som tegnet fra før.
-        if free || id == main || parts.contains(&id) || side_of(c, id) == Some(main) {
+        if free || id == main || parts.contains(&id) || side_of(c, rows, id) == Some(main) {
             kept.push(id);
         } else if let Some(i) = also.iter().position(|k| *k == key) {
             also.swap_remove(i);

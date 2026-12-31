@@ -4,6 +4,7 @@
 use super::above::Above;
 use super::curve_points::{Seen, tangent_at_point};
 use super::figure_numbers::with_numbers;
+use super::figure_refs::{map_places, own_names, with_names};
 use super::locals::{Locals, advance, defines, is_number_value};
 use super::parse::parse_row;
 use super::reading::{name_taken, statement_of};
@@ -140,6 +141,20 @@ fn inline(expr: &Expr, sources: &HashMap<String, Source>, hidden: &dyn Fn(&str) 
                 }
             }
             Some(Expr::call(name, out))
+        }
+        // `n` i `Sum(n*x; n, 1, 3)` er løpevariabelen, ikke `n := 5` i raden over (#276). Grensene
+        // etter den leser navnene som ellers.
+        Expr::Call { name, args }
+            if find(name).is_none()
+                && own_names(name, args).iter().any(|(_, own)| find(own).is_some()) =>
+        {
+            let own = own_names(name, args);
+            let put = |place: usize, arg: &Expr| {
+                inline(arg, sources, &|n| {
+                    hidden(n) || own.iter().any(|(at, name)| place <= *at && *name == n)
+                })
+            };
+            Some(Expr::call(name, map_places(args, &put)))
         }
         // `RegModell(data; a x + b)`: navnene i modellen er variabelen og konstantene som
         // tilpasses, ikke definisjonene over raden (docs/regresjon.md).
@@ -683,22 +698,18 @@ impl Walk {
 }
 
 /// `asked` med navnet på linjestykket eller buen for `$n`, så grafen til `f(x) := $4*x` og
-/// `Sirkel(A, $4)` følger lengden som når navnet står der (#275). En rad som bare gir figuren et navn
-/// (`n := $4`), får figuren selv.
+/// `Sirkel(A, $4)` følger lengden som når navnet står der (#275), også når raden bruker det samme
+/// navnet selv ([`with_names`]).
 fn lengths_by_name<'e>(asked: &'e Expr, rows: &[Row], c: &Construction) -> Cow<'e, Expr> {
-    if asked.assigned_value().is_some_and(|v| matches!(v, Expr::Symbol(_))) {
-        return Cow::Borrowed(asked);
-    }
-    let length = |e: &Expr| {
-        let Expr::Symbol(name) = e else { return None };
+    let length = |name: &str| {
         let row = rows.get(placeholder(name)?.checked_sub(1)?)?;
         let object = c.get(row.shown_id()?)?;
         matches!(object.kind, ObjectKind::Segment | ObjectKind::Segment3 | ObjectKind::Arc)
-            .then(|| Expr::symbol(object.name.clone()))
+            .then(|| object.name.clone())
     };
     let refers = asked.free_symbols().iter().any(|n| placeholder(n).is_some());
     match refers {
-        true => Cow::Owned(rewrite(asked, &length)),
+        true => Cow::Owned(with_names(asked, &length, &|name| c.find(name).is_some())),
         false => Cow::Borrowed(asked),
     }
 }

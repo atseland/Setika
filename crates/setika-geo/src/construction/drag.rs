@@ -62,6 +62,20 @@ impl Construction {
         collect_movers(&self.state, id, &mut movers) && !movers.is_empty()
     }
 
+    /// Punktene som får nye tall når `id` dras ([`Self::drag_object`]): punktet selv, eller de frie
+    /// punktene objektet hviler på.
+    pub fn moved_with(&self, id: ObjectId) -> BTreeSet<ObjectId> {
+        let point = |o: &crate::GeoObject| matches!(o.kind, ObjectKind::Point | ObjectKind::Point3);
+        if self.get(id).is_some_and(point) {
+            return BTreeSet::from([id]);
+        }
+        let mut movers = BTreeSet::new();
+        match collect_movers(&self.state, id, &mut movers) {
+            true => movers,
+            false => BTreeSet::new(),
+        }
+    }
+
     /// Dra et fritt punkt, et punkt på et objekt (projiseres på bæreren) eller endepunktet til et
     /// linjestykke med fast lengde (dreies). Legg hele bevegelsen i en gruppe for ett angresteg.
     pub fn drag_point(&mut self, id: ObjectId, x: f64, y: f64) -> Result<(), GeoError> {

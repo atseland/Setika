@@ -268,9 +268,11 @@ Orkestratorens valg:
   bruker navnet, står med ≈. En vinkel fra `Vinkel` er vinkelen i vinkelmålet appen står i
   (antall grader i gradmodus, radianer ellers), eksakt når
   motoren regner den fra punktene (`exact_angle`), ellers figurens tall med ≈. Er to av punktene
-  like, har vinkelen ingen verdi, og raden får merknaden `cas.undefined`. En sirkel
-  eller linje laget med en kommando eller et verktøy er likningen
-  (`k + 1` gir `cas.notRelation`), i samme form i raden som lager den og i radene under. Er
+  like, har vinkelen ingen verdi, og raden får merknaden `cas.undefined`. En sirkel,
+  et kjeglesnitt eller en linje laget med en kommando eller et verktøy er likningen
+  (`k + 1` gir `cas.notRelation`), i samme form i raden som lager den og i radene under, også for
+  `$n` alene (#276). Et kjeglesnitt som bare står med desimaltall, regnes videre med alle sifrene i
+  figuren, med ≈. Er
   punktene skrevet med desimaltall, regnes likningen eksakt og vises med desimaltall (D45); en
   linje uten eksakt form (`exact_line` i `measure.rs`) er figurens tall, og raden og radene under
   har ≈. Et punkt eller en vektor er koordinatene, med samme regel: eksakt når de har en eksakt
@@ -280,8 +282,11 @@ Orkestratorens valg:
   som før. `x(N)` der `N` står for alle løsningene (en periodisk funksjon), gir
   `cas.coordinateOfSolutions`, aldri punktet utsnittet valgte. Verdien kommer fra
   `figure_answer.rs::name_value`, feilene fra `name_error`. `$n` til en rad med en figur er det
-  samme som navnet på figuren (`calculate.rs::figures_by_name`), også i grafen til `f(x) := $4*x`;
-  har figuren ingen verdi, eller flere punkter, står «$4» i `fn.unusable` (#275, agentens forslag).
+  verdien navnet på figuren har, uansett hva radens egne parametre, ukjente og løpevariabler heter
+  (`f(a) := $1*a`, `Løs($1*a = 10; a)`, `Sum($1*n; n, 1, 3)`, #276): `figure_refs.rs` avgjør for
+  svaret og grafen om `$n` er verdien eller selve figuren (`Midtpunkt($1)`). Grafen skriver navnet på
+  figuren, så den følger når figuren dras, og gir radens eget navn et nytt når de er like (objektet
+  står som `f(x) = a*x`, agentens forslag). Har figuren ingen verdi, eller flere punkter, står «$4» i `fn.unusable` (#275, agentens forslag).
   Feilet raden som definerer navnet, får kommandoen som bruker det (`Areal(m)`), `unknownName` med
   navnet, ikke `cas.usageHelp`: feilen står i raden over.
 - **Sletting:** slettes raden til et punkt eller en funksjon (C5, orkestratorens valg 2026-12-09), går
@@ -375,6 +380,12 @@ Orkestratorens valg:
     skrives med `°` i begge vinkelenhetene, så et bytte av enhet aldri flytter et punkt eleven har
     plassert (E114; stedfortrederens forslag 2026-12-17, ikke eierens valg; se ARCHITECTURE.md
     under «Én vinkelenhet per dokument»).
+    Bare det eleven endret, skrives i raden (#276): `A := (k, 2)` står med `k` når farge, størrelse,
+    etikett eller synlighet endres, når et annet objekt dras, og når `k` får en ny verdi. Dras `A`
+    selv, får den tallene, men en koordinat som ikke flyttet seg, beholder navnet (`(k, -1)`,
+    agentens forslag). Egenskaper viser definisjonen med navnene fra raden (`written_definition` i
+    `cas/rows/field.rs`), så det eleven ikke rører der, også følger raden (`Dragged` og
+    `follow_points` i `cas/rows/point_rows.rs`).
   - R-d: følger (`a(1) := 1`, `a(n) := …`) er én definisjon. Python og regneark som kjøres på nytt,
     oppdaterer sine egne objekter og er ingen ny definisjon.
   - `a = 5` uten `:=`: er a definert over, er raden nektet og gir ingen påstand (Q13:
@@ -511,7 +522,9 @@ Orkestratorens valg:
   `RegulærMangekant` lager hjørnene, som verktøyet (orkestratorens valg, R5; geo
   `add_with_companions`). Raden eier sidene, hjørnene, skjæringspunkt nr. 2 og hjørnene til et
   bilde, og de går med raden. Skrives raden om til andre hjørner, går sidene ingen mangekant har
-  lenger, og de nye lages. Skjæringspunkt nr. 2 eies bare når raden er skrevet uten indeksen. To like
+  lenger, og de nye lages. En side flere mangekanter deler, er tegnet én gang og hører til den øverste
+  av dem; går den raden, eller mister den siden, står siden og hører til den neste, med farge og navn
+  når en rad bruker det (`setika_geo::Sides`; agentens forslag, #276). Skjæringspunkt nr. 2 eies bare når raden er skrevet uten indeksen. To like
   rader (`Nullpunkt(f)` to ganger) lager hvert sitt sett punkter, også når punktene ligger oppå hverandre,
   så den ene kan skjules, slettes og skrives om uten den andre (#272).
 - **Et objekt som slipper raden sin, får sin egen** (agentens forslag, #257): en ny definisjon i Egenskaper av

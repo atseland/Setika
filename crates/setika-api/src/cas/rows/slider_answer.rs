@@ -368,7 +368,7 @@ impl Walk<'_> {
         if outcome.error.is_some() {
             return outcome;
         }
-        let mut shared = shared_slider(q.written, &self.valued, &self.carried, &self.traces);
+        let mut shared = shared_slider(q.named, &self.valued, &self.carried, &self.traces);
         shared.retain(|(name, ..)| {
             outcome.result.as_ref().is_some_and(|r| !r.free_symbols().contains(name))
         });

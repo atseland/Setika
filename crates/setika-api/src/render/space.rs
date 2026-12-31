@@ -12,6 +12,7 @@ use setika_expr::msg;
 use setika_geo::{GeoValue, ObjectId, SpaceClick, SpaceToolSession, SpaceValue, ToolOutcome};
 use setika_space::{AxisOptions, Grid, Item3, Quality, Scene3, Style3, Vec3, ViewBox, axes};
 
+use crate::cas::rows::Dragged;
 use crate::format::{Value, decimal_text, pixel_coordinate, tidy_coordinates};
 use crate::render::labels;
 use crate::toolbox;
@@ -206,9 +207,10 @@ impl Session {
         self.continue_gesture(gesture.map(|g| (id, g)));
         // Raden som viser punktet, får de nye koordinatene.
         self.grouped(|s| {
+            let before = Dragged::before(&s.surface.construction, ObjectId(id));
             let moved = s.surface.construction.drag_point3(ObjectId(id), to).is_ok();
             if moved {
-                s.follow_points();
+                s.follow_points(&before);
                 s.settle_refusals();
             }
             moved

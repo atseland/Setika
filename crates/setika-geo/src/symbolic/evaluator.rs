@@ -633,6 +633,16 @@ impl Evaluator<'_> {
         let in_figure = self.lookup.binding(name).is_none()
             && commands::named(name)
                 .any(|r| matches!(r.owner(), Owner::Construction | Owner::Curve));
+        // Parameteren i `Kurve(2a, a^2, a, 0, 1)` er kurvens egen, også når a er definert (#276).
+        let own_parameter = args.len().checked_sub(3).and_then(|at| match args.get(at) {
+            Some(Expr::Symbol(name)) => Some(name.clone()),
+            _ => None,
+        });
+        let is_curve = in_figure && commands::named(name).any(|r| r.owner() == Owner::Curve);
+        let bound = &match own_parameter.filter(|_| is_curve) {
+            Some(parameter) => bound.iter().cloned().chain([parameter]).collect(),
+            None => bound.clone(),
+        };
         // I `Hvis` gjelder bruddene bare i det som regnes ut (se etter løkka).
         let choosing = name == "If" && watched::active();
         let mut broken = Vec::new();

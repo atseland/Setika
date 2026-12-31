@@ -10,7 +10,7 @@ use setika_geo::{
     Point2, PointStyle, SliderSpec, Sliders, long_hex,
 };
 
-use crate::cas::rows::RowNumber;
+use crate::cas::rows::{Dragged, RowNumber, written_definition};
 use crate::errors::geo_error;
 use crate::session::input_error;
 use crate::{InputResult, ObjectKind, Session};
@@ -132,7 +132,8 @@ impl Session {
                     id: raw,
                     name: object.name.clone(),
                     kind: dto.kind,
-                    definition: dto.text,
+                    // Navn fra radene står i definisjonen, som i raden: `(k, 1)`, ikke `(3, 1)` (#276).
+                    definition: written_definition(c, object.id).unwrap_or(dto.text),
                     caption: style.look.caption.clone(),
                     visible: style.visible,
                     label_visible: style.label_visible,
@@ -188,7 +189,7 @@ impl Session {
                     s.surface.construction.set_rows(rows);
                 }
             }
-            s.follow_points();
+            s.follow_points(&Dragged::default());
             result
         })
     }
@@ -223,7 +224,8 @@ impl Session {
             let c = &self.surface.construction;
             let unchanged = [c.shown_definition_expr(first), c.definition_expr(first)]
                 .into_iter()
-                .any(|e| e.is_ok_and(|e| to_text(&e) == *text));
+                .any(|e| e.is_ok_and(|e| to_text(&e) == *text))
+                || written_definition(c, first).is_some_and(|written| written == *text);
             if !unchanged {
                 source = text;
                 if let Some(result) = self.reject_custom(text) {

@@ -215,6 +215,30 @@ fn a_corrected_guess_keeps_what_is_known_about_the_rows_above() {
     assert_eq!(answers(&s)[3..], ["56", "parse.notAFunction"]);
 }
 
+/// `A := Nullpunkt(…)` retter også gjetningen, og en rad under har lest `A(x)` med alle radene. En
+/// senere rad leser da raden over på samme måte, også når bare den er ny (#276).
+#[test]
+fn a_row_below_a_corrected_guess_is_read_as_before() {
+    for first in ["A := Nullpunkt(x^2 + 1)", "A := Sum(k; k, 1, 3)"] {
+        let mut s = session(&[first, "g(x) := A(x) + 1"]);
+        add(&mut s, "g(2)");
+        add(&mut s, "2 + 2");
+        let before = answers(&s);
+        assert_eq!(before[3], "4");
+        for text in ["A := (1, 2)", "A := 3", "A(x) := x^2", "0"] {
+            write(&mut s, 1, text);
+            let edited = answers(&s);
+            s.undo();
+            assert_eq!(answers(&s), before, "{text}, angret");
+            s.redo();
+            assert_eq!(answers(&s), edited, "{text}, gjort om");
+            s.undo();
+        }
+        s.cas_delete(1);
+        assert_eq!(answers(&s)[2], "4");
+    }
+}
+
 /// Å slette en rad midt i, og å angre det, regner bare ut radene som leste det raden ga, og
 /// radene som viser til et radnummer (E10). Resten spilles av på de nye plassene.
 #[test]

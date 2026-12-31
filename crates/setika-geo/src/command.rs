@@ -1050,6 +1050,15 @@ fn resolve(
         (None, None) if expression::is_angle_of_pieces(scratch, name, args) => {
             GeoError::InvalidExpression(msg!("geo.angleOfPieces", name = name))
         }
+        // Også når likningen til kjeglesnittet er en graf for motoren (`x^2 = y`).
+        (None, None)
+            if specs_named(name).any(|s| s.tag == "LocalMaximum")
+                && matches!(args, [Expr::Symbol(s)] if scratch.by_name(s).is_ok_and(|o| {
+                    matches!(o.kind, ObjectKind::Conic | ObjectKind::Circle)
+                })) =>
+        {
+            GeoError::Symbolic(msg!("cas.conicAxisPoint"))
+        }
         (None, None) => GeoError::Arguments {
             command: name.to_owned(),
             expected: expected(name),

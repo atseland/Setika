@@ -62,7 +62,9 @@ pub(crate) fn info(object: &GeoObject) -> Option<ConicDto> {
         ConicShape::Empty => ConicStandard::Empty,
     };
     // Bryteren vises bare når den endrer likningen som vises (eksakt når den finnes).
-    let shown = |general| written(conic, general, true).or_else(|| written(conic, general, false));
+    let shown = |general| {
+        written(conic, general, Numbers::Exact).or_else(|| written(conic, general, Numbers::Shown))
+    };
     let standard = (shown(false) != shown(true)).then_some(standard);
     Some(ConicDto { general: object.style.look.general_form, standard })
 }
@@ -72,9 +74,20 @@ fn rational(v: f64) -> Option<(i64, i64)> {
     fraction::rational(v, DENOMINATOR, EXACT)
 }
 
-/// Teksten og LaTeX-en bygges side om side. Tallene skrives eksakt eller med desimaler.
+/// Hvordan tallene i likningen skrives.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Numbers {
+    /// Brøker med liten nevner; ellers finnes ikke formen.
+    Exact,
+    /// Desimaltallene eleven ser.
+    Shown,
+    /// Desimaltall med alle sifrene i figuren, for regning.
+    All,
+}
+
+/// Teksten og LaTeX-en bygges side om side.
 struct Writer {
-    exact: bool,
+    numbers: Numbers,
 }
 
 /// Et stykke tekst i begge former.
@@ -110,7 +123,10 @@ impl Writer {
     /// Et tall uten fortegn. `None` når den eksakte formen ikke finnes.
     fn magnitude(&self, v: f64) -> Option<Piece> {
         let v = v.abs();
-        if !self.exact {
+        if self.numbers == Numbers::All {
+            return Some(Piece::same(v.to_string()));
+        }
+        if self.numbers == Numbers::Shown {
             // Likningen skal kunne skrives inn igjen (skjermleser, redigering): ti siffer, ikke
             // dokumentets avrunding (`y^2 = -3(x - 0.333)` ga konstantleddet 0.999, ikke 1).
             let text = unrounded(|| decimal_text(v));
@@ -339,21 +355,27 @@ fn normalised(q: [f64; 6]) -> [f64; 6] {
     fraction::scale_to_integers(q, DENOMINATOR, EXACT)
 }
 
-fn written(conic: &Conic, general: bool, exact: bool) -> Option<ValueDto> {
-    let writer = Writer { exact };
+fn written(conic: &Conic, general: bool, numbers: Numbers) -> Option<ValueDto> {
+    let writer = Writer { numbers };
     let piece = if general { writer.general(conic) } else { writer.standard(conic) };
     piece.map(Piece::dto)
 }
 
 /// Likningen med desimaltall, på formen objektet er satt til.
 pub(crate) fn decimal(object: &GeoObject, conic: &Conic) -> Option<ValueDto> {
-    written(conic, object.style.look.general_form, false)
+    written(conic, object.style.look.general_form, Numbers::Shown)
+}
+
+/// Likningen med desimaltall med alle sifrene, for radene som regner med navnet.
+pub(crate) fn full(object: &GeoObject) -> Option<ValueDto> {
+    let GeoValue::Conic(c) = &object.value else { return None };
+    written(c, object.style.look.general_form, Numbers::All)
 }
 
 /// Den eksakte likningen, når den finnes.
 pub(crate) fn exact(object: &GeoObject) -> Option<ValueDto> {
     let GeoValue::Conic(c) = &object.value else { return None };
-    written(c, object.style.look.general_form, true)
+    written(c, object.style.look.general_form, Numbers::Exact)
 }
 
 /// Er den eksakte likningen `shown` den samme som kjeglesnittet `id` slik det er skrevet, opp til en
@@ -396,7 +418,7 @@ pub(crate) fn as_written(shown: &ValueDto, c: &Construction, id: ObjectId) -> Op
 
 /// Standardformen som tekst som kan tolkes igjen, til skjermleseren.
 pub(crate) fn equation_text(conic: &Conic) -> Option<String> {
-    written(conic, false, false).map(|v| v.text)
+    written(conic, false, Numbers::Shown).map(|v| v.text)
 }
 
 #[derive(Deserialize)]

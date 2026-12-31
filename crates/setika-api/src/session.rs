@@ -11,6 +11,7 @@ use setika_geo::{
 };
 
 use crate::cas::engine::SymbolicCas;
+use crate::cas::rows::Dragged;
 use crate::cas::rows::{Display, Row};
 use crate::errors::geo_error;
 use crate::format::pixel_coordinate;
@@ -415,7 +416,7 @@ impl Session {
                     // Grensene kommer fra kurven og er alltid gyldige for en radglider som finnes.
                     let _ = crate::cas::rows::follow_ranges(c, &rows, &ranges);
                 }
-                s.follow_points();
+                s.follow_points(&Dragged::default());
                 s.settle_refusals();
             }
             moved
@@ -452,13 +453,14 @@ impl Session {
         self.continue_gesture(gesture.map(|g| (id, g)));
         self.record_traces();
         let moved = self.grouped(|s| {
+            let before = Dragged::before(&s.surface.construction, ObjectId(id));
             let moved = s
                 .surface
                 .construction
                 .drag_point_within(ObjectId(id), to_x, to_y, units_per_px / 2.0)
                 .is_ok();
             if moved {
-                s.follow_points();
+                s.follow_points(&before);
                 s.settle_refusals();
             }
             moved
@@ -476,13 +478,14 @@ impl Session {
         self.continue_gesture(Some((id, gesture)));
         let applied = self.surface.gesture.as_ref().map_or((0.0, 0.0), |g| g.applied);
         self.record_traces();
+        let before = Dragged::before(&self.surface.construction, ObjectId(id));
         let moved = self
             .surface
             .construction
             .drag_object(ObjectId(id), dx - applied.0, dy - applied.1)
             .is_ok();
         if moved {
-            self.follow_points();
+            self.follow_points(&before);
             self.settle_refusals();
         }
         self.record_traces();

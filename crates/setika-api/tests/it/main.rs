@@ -14,6 +14,7 @@ mod beta_r2_geo;
 mod beta_r2_stat;
 mod beta_r3_cas;
 mod beta_r3_statgeo;
+mod bound_names;
 mod calculator;
 mod cas_all_tools;
 mod cas_buttons;

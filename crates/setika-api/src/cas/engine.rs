@@ -401,6 +401,11 @@ impl Drop for Seen {
     }
 }
 
+/// Har motoren slått opp `name` siden den innerste [`Seen::start`]?
+pub(crate) fn looked_up(name: &str) -> bool {
+    SEEN.with_borrow(|s| s.as_ref().is_some_and(|seen| seen.contains(name)))
+}
+
 fn saw<'a>(names: impl Iterator<Item = &'a String>) {
     SEEN.with(|s| {
         if let Some(seen) = s.borrow_mut().as_mut() {

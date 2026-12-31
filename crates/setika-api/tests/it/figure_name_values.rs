@@ -67,6 +67,98 @@ fn a_circle_and_a_line_are_their_equations() {
     assert_eq!(code(&put(&mut s, "c + 1")), Some("cas.notRelation"));
 }
 
+/// #276: ellipsen, hyperbelen og parabelen er likningen sin som sirkelen, på formen raden viser, og
+/// eksakt bare når raden viser den eksakt.
+#[test]
+fn a_conic_is_its_equation_as_the_row_shows_it() {
+    for figure in [
+        "Ellipse((-3, 0), (3, 0), (0, 4))",
+        "Ellipse((-3.5, 0), (3.5, 0), (0, 4))",
+        "Ellipse((-1, 0), (1, 0), (1, 1))",
+        "Ellipse((1/3, 0), (2, 1), (0, 4))",
+        "Hyperbel((-5, 0), (5, 0), (3, 0))",
+        "Parabel((0, 1), y = -1)",
+        "Kjeglesnitt((0, 0), (4, 0), (0, 2), (4, 2), (2, 3))",
+        "Sirkel((0.1, 0), 1.3)",
+        "Sirkel(Roter((1, 2), (0, 0), 20°), 2)",
+    ] {
+        let mut s = rows(&[&format!("k := {figure}"), "k", "$1", "$3"]);
+        let shown = |r: &setika_api::CasRowDto| (r.result[0].sign, r.result[0].value.text.clone());
+        let (sign, equation) = shown(&s.cas_rows()[0]);
+        for row in 1..4 {
+            assert_eq!(shown(&s.cas_rows()[row]), (sign, equation.clone()), "{figure} {row}");
+        }
+        assert_eq!(code(&put(&mut s, "k + 1")), Some("cas.notRelation"), "{figure}");
+    }
+    let mut s = rows(&["k := Ellipse((-3, 0), (3, 0), (0, 4))"]);
+    assert_eq!(answer_of(&mut s, "Bytt(k; x, 0)"), "y^2/16 = 1");
+    assert_eq!(answer_of(&mut s, "Areal(k)"), "20*π");
+    assert_eq!(answer_of(&mut s, "m := k"), "m: x^2/25 + y^2/16 = 1");
+}
+
+/// #276: målene regnes av det ellipsen er skrevet med, så de er eksakte også når likningen bare finnes
+/// med desimaltall. Raden som regner med likningen, er tilnærmet.
+#[test]
+fn a_measure_of_a_conic_is_exact_when_the_equation_is_not() {
+    use setika_api::ResultSign::Approx;
+    for figure in ["k := Ellipse((0, 0), (3, 1), (4, 4))", "Ellipse((0, 0), (3, 1), (4, 4))"] {
+        let mut s = rows(&[figure]);
+        let name = s.construction().objects().last().unwrap().name.clone();
+        assert_eq!(s.cas_rows()[0].result[0].sign, Approx);
+        for text in ["Areal(#)", "Areal(#) > 10", "a := Areal(#)", "Areal(#)*x"] {
+            for by in [&*name, "$1"] {
+                let row = put(&mut s, &text.replace('#', by));
+                assert_ne!(row.result[0].sign, Approx, "{text} {by} {figure}");
+                s.undo();
+            }
+        }
+        for text in ["#", "Bytt(#; x, 0)", "VenstreSide(#)", "Areal(#) + HøyreSide(#)"] {
+            for by in [&*name, "$1"] {
+                let row = put(&mut s, &text.replace('#', by));
+                assert_eq!(row.result[0].sign, Approx, "{text} {by} {figure}");
+                s.undo();
+            }
+        }
+    }
+    // Målet av en ellipse som blir eksakt, og tilbake.
+    let mut s = rows(&["b := 4", "k := Ellipse((0, 0), (3, 1), (4, b))", "Areal(k)", "Areal($2)"]);
+    let area = |s: &Session| s.cas_rows()[2..].iter().map(|r| r.result[0].sign).collect::<Vec<_>>();
+    let exact = area(&s);
+    assert!(!exact.contains(&Approx));
+    put_at(&mut s, 2, "k := Ellipse((0, 0), (4, 0), (4, 3))");
+    assert_eq!(seen(&s)[2..], ["8*sqrt(3)*π"; 2]);
+    s.undo();
+    assert_eq!(area(&s), exact);
+}
+
+#[test]
+fn the_name_of_a_conic_follows_the_row_and_its_form() {
+    let mut s =
+        rows(&["a := 3", "k := Ellipse((-a, 0), (a, 0), (0, 4))", "k", "$2", "Løs(k; y)", "x + 1"]);
+    let below = |s: &Session| seen(s)[2..4].to_vec();
+    assert_eq!(below(&s), ["x^2/25 + y^2/16 = 1"; 2]);
+    put_at(&mut s, 1, "a := 0");
+    assert_eq!(below(&s), ["x^2 + y^2 = 16"; 2]);
+    put_at(&mut s, 1, "a := 3");
+    let id = s.cas_rows()[1].object.unwrap();
+    assert!(s.conic_form(id, true));
+    assert_eq!(seen(&s)[1], "16x^2 + 25y^2 - 400 = 0");
+    assert_eq!(below(&s), ["16x^2 + 25y^2 - 400 = 0"; 2]);
+    s.undo();
+    assert_eq!(below(&s), ["x^2/25 + y^2/16 = 1"; 2]);
+    // Punktet på linjestykket mellom brennpunktene gir ingen ellipse, og navnet ingen likning.
+    put_at(&mut s, 2, "k := Ellipse((-a, 0), (a, 0), (0, 0))");
+    assert_eq!(below(&s), ["ERR fn.unusable"; 2]);
+    s.undo();
+    assert_eq!(below(&s), ["x^2/25 + y^2/16 = 1"; 2]);
+    assert!(s.cas_delete(2));
+    assert_eq!(seen(&s)[1..3], ["k", "ERR cas.rowDeleted"]);
+    s.undo();
+    assert_eq!(below(&s), ["x^2/25 + y^2/16 = 1"; 2]);
+    s.redo();
+    assert_eq!(seen(&s)[1], "k");
+}
+
 #[test]
 fn a_figure_without_one_number_cannot_be_used_in_arithmetic() {
     let mut s =
@@ -817,6 +909,9 @@ fn a_reference_to_a_figure_is_what_its_name_is() {
         "Vinkel(A, B, C)",
         "Polylinje(A, B, C)",
         "Linjestykke((0, 0), (sqrt(2), sin(1)))",
+        "Ellipse((-3, 0), (3, 0), 5)",
+        "Ellipse(A, B, 6)",
+        "Parabel(B, y = 1)",
     ];
     for figure in named {
         let mut s = rows(points);
@@ -838,8 +933,7 @@ fn a_reference_to_a_figure_is_what_its_name_is() {
             assert_eq!(shown(&by_row), shown(&by_name), "{by_row} for {figure}");
         }
     }
-    for figure in ["Mangekant(A, B, C)", "Stråle(A, B)", "Sektor(A, C, (4, 0))", "Ellipse(A, B, 6)"]
-    {
+    for figure in ["Mangekant(A, B, C)", "Stråle(A, B)", "Sektor(A, C, (4, 0))"] {
         let mut s = rows(points);
         for text in [figure, "$4", "$4 + 1", "$4 == 3", "m := $4", "$8", "Areal($4)"] {
             put(&mut s, text);

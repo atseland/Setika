@@ -701,11 +701,12 @@ impl Session {
         Ok(kept)
     }
 
-    /// Etter at punkter er dratt: radene som viser et fritt punkt, får de nye koordinatene.
-    pub(crate) fn follow_points(&mut self) {
+    /// Etter at punkter er dratt eller en glider er flyttet: radene som viser et fritt punkt, får de
+    /// nye koordinatene. `dragged` er punktene eleven drar.
+    pub(crate) fn follow_points(&mut self, dragged: &Dragged) {
         let mut rows = document::rows(&self.surface.construction);
-        let Some(first) = crate::cas::rows::follow_points(&self.surface.construction, &mut rows)
-        else {
+        let c = &self.surface.construction;
+        let Some(first) = crate::cas::rows::follow_points(c, &mut rows, dragged) else {
             return;
         };
         // Grafene som bruker svaret på den endrede raden (`$n`), er laget av teksten den ga
