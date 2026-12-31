@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use setika_expr::commands::{self, Command, Op, Owner, Param as P};
 use setika_expr::{EmptyEnv, Expr, eval_f64};
 
-use crate::compute::{analyze, intersect, intersection_count, meeting, total};
+use crate::compute::{analyze, intersection_count, meeting, total};
 use crate::conic;
 use crate::construction::{State, literal, literal_value};
 use crate::distributions;
@@ -1379,8 +1379,7 @@ fn trim_solutions(state: &State, found: &mut Vec<Definition>) -> Result<(), GeoE
                     found.truncate(1);
                 }
             } else if intersection_count(first.kind, second.kind) == 4 {
-                let count =
-                    (0..4).filter(|i| intersect(&first.value, &second.value, *i).is_some()).count();
+                let count = (0..4).filter(|i| meeting(state, a, b, *i).is_some()).count();
                 found.truncate(if count == 0 { 2 } else { count });
             }
         }

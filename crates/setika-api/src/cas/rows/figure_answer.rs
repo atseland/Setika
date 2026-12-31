@@ -1172,9 +1172,11 @@ fn conic_form(
         // Desimaler i inndata gir desimalsvar; ≈ når avrundingen endrer et tall (`1/3` blir
         // `0.3333333333`).
         Some(exact) if setika_cas::has_decimal(written) => decimal().map(|d| {
-            let sign =
-                if same_numbers(&exact, &d) { ResultSign::Gives } else { ResultSign::Approx };
-            (d, sign)
+            // Et tall med flere sifre enn figuren har (`y = -1.00000000000000001`), er avrundet
+            // alt i figuren, så det skrevne avgjør også her (#225).
+            let shown = same_numbers(&exact, &d)
+                && crate::render::conic::as_written(&exact, c, object.id) != Some(false);
+            (d, if shown { ResultSign::Gives } else { ResultSign::Approx })
         }),
         // Brøkene i den eksakte formen er funnet fra flyttall. Likningen eleven skrev, eller den
         // bygd fra tallene i definisjonen, avgjør om de stemmer (#46): ellers står desimalformen

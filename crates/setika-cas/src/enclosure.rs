@@ -21,6 +21,8 @@ use crate::node::{Cn, Node};
 
 /// Flere biter enn dette regnes ikke ut.
 const MAX_BITS: u64 = 4_000;
+/// Sikre biter i [`value`].
+pub(crate) const RELATIVE: u64 = 1_000;
 /// Biter til avrundingen underveis.
 const GUARD: u64 = 256;
 /// Biter i et [`Enclosed`]. En følge der feilen åttedobles for hvert ledd (`3.9a(1 - a)`), har
@@ -119,6 +121,27 @@ pub(crate) fn compare(a: &Node, b: &Node) -> Option<Ordering> {
     }
     let close = difference.err.bits() + 2 < GUARD;
     (close && need.is_some_and(|n| n <= MAX_BITS)).then_some(Ordering::Equal)
+}
+
+/// Verdien til et konstant uttrykk, med en relativ feil under `2^-RELATIVE`. Den er null når den ikke
+/// kan skilles fra null med dobbelt så mange biter. `None` når verdien ikke lar seg regne ut.
+pub(crate) fn value(node: &Node) -> Option<BigRational> {
+    for bits in [RELATIVE + 400, 2 * RELATIVE + 400] {
+        let ball = Precision(bits).value(node, &|_| None)?;
+        if ball.mid.bits() > ball.err.bits() + RELATIVE {
+            return Some(BigRational::new(ball.mid, BigInt::one() << bits));
+        }
+        if bits > 2 * RELATIVE && ball.mid.abs() <= ball.err && ball.err.bits() < GUARD {
+            return Some(BigRational::zero());
+        }
+    }
+    None
+}
+
+/// Er verdien til et konstant uttrykk bevist ulik null, eller lar den seg ikke regne ut?
+pub(crate) fn differs_from_zero(node: &Node) -> bool {
+    let ball = Precision(RELATIVE + 400).value(node, &|_| None);
+    ball.is_none_or(|b| b.mid.abs() > b.err)
 }
 
 /// Fortegnet til et konstant uttrykk, bare når det er bevist: verdien er lenger fra null enn

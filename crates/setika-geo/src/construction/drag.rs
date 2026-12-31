@@ -125,9 +125,9 @@ impl Construction {
         self.edit(|state| {
             let movers: Vec<ObjectId> = movers.into_iter().collect();
             for m in &movers {
-                if let Definition::FreePoint { x, y } = &mut state.get_mut(*m)?.definition {
-                    *x += dx;
-                    *y += dy;
+                let object = state.get_mut(*m)?;
+                if let Some([x, y]) = object.definition.free_point() {
+                    object.definition = Definition::FreePoint { x: x + dx, y: y + dy };
                 }
             }
             state.recompute(&movers);
@@ -154,7 +154,7 @@ fn collect_point(state: &State, id: ObjectId, movers: &mut BTreeSet<ObjectId>) -
         return false;
     }
     match state.get(id).map(|o| &o.definition) {
-        Ok(Definition::FreePoint { .. }) => {
+        Ok(d) if d.free_point().is_some() => {
             movers.insert(id);
             true
         }
@@ -268,7 +268,7 @@ fn move_point(state: &mut State, id: ObjectId, target: Point2) -> Result<(), Geo
         return Ok(());
     }
     let new_param = match &state.get(id)?.definition {
-        Definition::FreePoint { .. } => None,
+        d if d.free_point().is_some() => None,
         Definition::PointOnObject { object, .. } => compute::project_on(state, *object, target),
         // Ankeret blir punktet pekeren fører til på kurven; finnes det ikke, står punktet.
         Definition::PointOnImplicit { object, .. } => {
@@ -296,7 +296,9 @@ fn move_point(state: &mut State, id: ObjectId, target: Point2) -> Result<(), Geo
         _ => return Err(GeoError::NotDraggable),
     };
     match &mut state.get_mut(id)?.definition {
-        Definition::FreePoint { x, y } => (*x, *y) = (target.x, target.y),
+        d if d.free_point().is_some() => {
+            *d = Definition::FreePoint { x: target.x, y: target.y };
+        }
         Definition::PointOnObject { param, .. } => *param = new_param.unwrap_or(*param),
         Definition::PointAtDistance { angle, .. } => *angle = new_param.unwrap_or(*angle),
         _ => {}

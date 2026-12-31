@@ -15835,6 +15835,15 @@
               "error": null,
               "note": null
             }
+          },
+          {
+            "flipped": null,
+            "input": "f^(-1)",
+            "shown": {
+              "answer": [],
+              "error": "f^(-1) kan bety to ting. Skriv Invers(f) for den inverse funksjonen, eller 1/f(x) for én delt på f.",
+              "note": null
+            }
           }
         ],
         [
@@ -15865,7 +15874,8 @@
         "parse.notAFunction",
         "parse.spacedProduct",
         "parse.product",
-        "parse.functionPower"
+        "parse.functionPower",
+        "parse.inverseAlone"
       ],
       "file": "gangetegn.md",
       "id": "gangetegn",

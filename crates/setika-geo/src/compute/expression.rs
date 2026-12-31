@@ -1,6 +1,6 @@
 //! Verdien til et uttrykksobjekt, tolket etter typen objektet har.
 
-use setika_expr::{Expr, eval_f64};
+use setika_expr::{Expr, eval_number};
 
 use super::radians;
 use crate::conic;
@@ -13,10 +13,7 @@ use crate::{AngleValue, GeoValue, Line, ObjectKind};
 
 /// Linjen `lhs = rhs`, eller `None` når den degenererer (`0x = 1`).
 fn equation_line(lhs: &Expr, rhs: &Expr, env: &GeoEnv<'_>) -> Option<Line> {
-    let mut k = polynomial::line(lhs, rhs, env, |whole| {
-        let lookup = crate::symbolic::StateLookup(env.state());
-        setika_cas::quadratic_coefficients(&crate::symbolic::expand(whole, &lookup).ok()?)
-    })?;
+    let mut k = polynomial::line(lhs, rhs, env)?;
     // Retningen peker mot høyre, og oppover for loddrette linjer.
     if k[1] < 0.0 || (k[1] == 0.0 && k[0] > 0.0) {
         k = k.map(|v| -v);
@@ -34,7 +31,7 @@ pub(super) fn value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<G
     if let Some(value) = engines().find_map(|engine| engine.value(kind, env.state(), expr)) {
         return value;
     }
-    let eval = |e: &Expr| eval_f64(&vectors::scalar(env.state(), e), env).ok();
+    let eval = |e: &Expr| eval_number(&vectors::scalar(env.state(), e), env).ok();
     let pair = |items: &[Expr]| Some(Point2::new(eval(items.first()?)?, eval(items.get(1)?)?));
     Some(match (kind, expr) {
         (ObjectKind::Function, _) => GeoValue::Function,

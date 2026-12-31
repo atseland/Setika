@@ -18,17 +18,15 @@ pub(crate) fn carries(object: &GeoObject) -> bool {
 }
 
 /// Punktet på grafen ved `x`, når grafen har en verdi der. Ligger `x` utenfor definisjonsmengden
-/// (den har krympet forbi punktet), står punktet ved nærmeste ende, som når det dras dit; `x`
-/// beholdes, så punktet går tilbake når mengden blir stor nok igjen (E21 (4)).
+/// (den har krympet forbi punktet), står punktet i nærmeste ende når den er med, som når det dras
+/// dit; `x` beholdes, så punktet går tilbake når mengden blir stor nok igjen (E21 (4)). En åpen ende
+/// har ingen verdi, og da har ikke punktet det heller: rekken `Sum(x^k; k, 0, ∞)` divergerer i 1 og
+/// -1, og `PunktPå(f, 2)` var ellers et punkt ved asymptoten (#247).
 pub(crate) fn point_at(state: &State, id: ObjectId, x: f64) -> Option<Point2> {
     let g = graph(state, id).filter(|_| carries_id(state, id))?;
     // Ett punkt, ikke en kurve: `1/(1/x)` har ingen verdi i 0.
     let env = GeoEnv::strict(state);
-    // `allowed` har lukkede intervaller; en åpen ende (`x < a` med `x = a`) gir ingen verdi, og
-    // punktet legges da like innenfor, som ved projeksjon (G2).
-    let inside = allowed(&g, &env).iter().any(|(from, to)| (*from..=*to).contains(&x))
-        && g.at(&env, x).is_finite();
-    let x = if inside { x } else { project(state, id, Point2::new(x, 0.0))? };
+    let (x, ..) = nearest(&g, &env, x)?;
     let p = Point2::new(x, g.at(&env, x));
     p.is_finite().then_some(p)
 }
@@ -40,7 +38,8 @@ fn carries_id(state: &State, id: ObjectId) -> bool {
 /// `x` for punktet på grafen som `target` peker på: loddrett projeksjon, så `x` styrer og
 /// pekeren kan stå langt fra grafen. Utenfor definisjonsmengden går punktet til nærmeste ende;
 /// der grafen ikke har noen verdi (uten at funksjonen har oppgitt en definisjonsmengde), er det
-/// ingen projeksjon, og punktet blir stående.
+/// ingen projeksjon, og punktet blir stående. Det gjør det også ved en åpen ende grafen vokser uten
+/// grense mot.
 pub(crate) fn project(state: &State, id: ObjectId, target: Point2) -> Option<f64> {
     let g = graph(state, id).filter(|_| carries_id(state, id))?;
     let env = GeoEnv::strict(state);
@@ -48,16 +47,7 @@ pub(crate) fn project(state: &State, id: ObjectId, target: Point2) -> Option<f64
     if !x.is_finite() {
         return None;
     }
-    let mut best: Option<(f64, f64, f64)> = None;
-    for (from, to) in allowed(&g, &env) {
-        let at = x.clamp(from, to);
-        let distance = (at - x).abs();
-        if best.is_none_or(|(d, ..)| distance < d) {
-            best = Some((distance, from, to));
-        }
-    }
-    let (_, from, to) = best?;
-    let at = x.clamp(from, to);
+    let (at, from, to) = nearest(&g, &env, x)?;
     if g.at(&env, at).is_finite() {
         return Some(at);
     }
@@ -71,7 +61,26 @@ pub(crate) fn project(state: &State, id: ObjectId, target: Point2) -> Option<f64
     } else {
         return None;
     };
-    (from..=to).contains(&inside).then_some(inside).filter(|x| g.at(&env, *x).is_finite())
+    // Vokser grafen uten grense mot den åpne enden (`1/(1 - x)` mot 1), er det ikke noe punkt der:
+    // de siste skrittene mot enden endrer verdien like mye som de forrige.
+    let step = |factor: f64| g.at(&env, at + (inside - at) * factor);
+    let (near, nearer) = ((step(1e6) - step(1e3)).abs(), (step(1e3) - step(1.0)).abs());
+    let unbounded = nearer > 1e-6 * step(1.0).abs().max(1.0) && nearer >= 0.9 * near;
+    ((from..=to).contains(&inside) && !unbounded)
+        .then_some(inside)
+        .filter(|x| g.at(&env, *x).is_finite())
+}
+
+/// Den lovlige `x` nærmest `x`, og intervallet den ligger i.
+fn nearest(g: &Graph<'_>, env: &GeoEnv<'_>, x: f64) -> Option<(f64, f64, f64)> {
+    let mut best: Option<(f64, f64, f64)> = None;
+    for (from, to) in allowed(g, env) {
+        let at = x.clamp(from, to);
+        if best.is_none_or(|(b, ..)| (at - x).abs() < (b - x).abs()) {
+            best = Some((at, from, to));
+        }
+    }
+    best
 }
 
 /// Fra minste til største `x` et punkt på grafen `id` kan ha: endene av definisjonsmengden, uendelig

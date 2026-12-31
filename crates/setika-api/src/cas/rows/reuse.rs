@@ -22,6 +22,9 @@ pub(super) struct Trace {
     /// Verdien raden gir videre, er selv tilnærmet, så radene som bruker den, får `≈`. Et avrundet
     /// svar med en eksakt verdi (`1.5/7`) er ikke det.
     pub(super) inexact: bool,
+    /// Verdien er en fordeling regnet med flyttall. Radene som bruker den, runder den av selv, og
+    /// sammenligner den med sifrene som vises.
+    pub(super) digits_only: bool,
     /// Svaret er en vinkel i Grader overalt og vises med gradtegn (E146); `$n` og navnet raden
     /// definerer, er da også vinkler.
     pub(super) angle: bool,
@@ -80,6 +83,7 @@ impl Trace {
         Trace {
             approximate: false,
             inexact: false,
+            digits_only: false,
             angle: false,
             set_to_decimal: false,
             long_exact: false,

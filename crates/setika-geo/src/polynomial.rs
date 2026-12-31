@@ -78,6 +78,9 @@ pub(crate) fn sphere(f: &Expr, env: &dyn Env) -> Option<Sphere> {
     let variables = &["x", "y", "z"];
     let constant = |e: &Expr| !mentions(e, variables);
     let p = Expansion { variables, env, max_degree: 2, constant: &constant }.polynomial(f)?;
+    if p.undecided() {
+        return None;
+    }
     let k = p.coefficient([2, 0, 0]);
     let same = |v: f64| (v - k).abs() <= ROUNDING * k.abs();
     let mixed = [[1, 1, 0], [1, 0, 1], [0, 1, 1]].iter().any(|m| p.coefficient(*m) != 0.0);
@@ -95,6 +98,9 @@ pub(crate) fn sphere(f: &Expr, env: &dyn Env) -> Option<Sphere> {
     Sphere::new(setika_space::Vec3::from(center), squared.sqrt()).ok()
 }
 
+/// Avrundingen i forholdet mellom to koeffisienter (`x²/3 + y²/3`).
+const ROUNDING: f64 = 16.0 * f64::EPSILON;
+
 fn expanded(expr: &Expr, env: &dyn Env) -> Option<Polynomial> {
     degree(expr, &CONIC)?;
     let constant = |e: &Expr| degree(e, &CONIC) == Some(0);
@@ -103,31 +109,12 @@ fn expanded(expr: &Expr, env: &dyn Env) -> Option<Polynomial> {
 }
 
 fn settled(p: &Polynomial) -> Option<Quadratic> {
-    // Andregradsleddene og de lineære leddene er uten avrundingsrester (`0.1 y² + 0.2 y² − 0.3 y²`),
-    // så klassifiseringen kan regne en liten koeffisient som det eleven skrev (#103). En rest er
-    // avrunding bare når den er noen få siffer av leddene den er summen av. Kan tallene regnes
-    // eksakt, har [`Expansion`] alt gjort det, og da står differansen (#178). Mellom de to kan
-    // flyttallene ikke avgjøre det: da ingen kurve.
-    // Konstantleddet summeres som det er: langt fra origo opphever store ledd hverandre med rette
-    // (#51), og klassifiseringen vurderer det mot de andre leddene.
-    let mut out = [0.0; 6];
+    // En koeffisient som nesten forsvinner i leddene den er summen av, har [`Expansion`] alt regnet
+    // eksakt eller med mange siffer (#178, #225). Da er null null (`0.1 y² + 0.2 y² − 0.3 y²`), og en
+    // liten koeffisient den eleven skrev (#103). Lot det seg ikke avgjøre, er det ingen kurve.
     let powers = [[2, 0, 0], [1, 1, 0], [0, 2, 0], [1, 0, 0], [0, 1, 0], [0, 0, 0]];
-    for (into, powers) in out.iter_mut().zip(powers).take(5) {
-        let (v, size) = (p.sum(powers), p.size(powers));
-        *into = match v.abs() {
-            r if r <= ROUNDING * size => 0.0,
-            r if r < UNCERTAIN * size => return None,
-            _ => v,
-        };
-    }
-    out[5] = p.sum([0, 0, 0]);
-    Some(out)
+    (!p.undecided()).then(|| powers.map(|powers| p.sum(powers)))
 }
-
-/// Avrundingen i en sum av ledd er høyst noen få enheter i siste siffer av leddenes størrelse.
-const ROUNDING: f64 = 16.0 * f64::EPSILON;
-/// En rest under dette (og over [`ROUNDING`]) kan være avrunding eller en ekte koeffisient.
-const UNCERTAIN: f64 = 1e-14;
 
 /// Koeffisientene `[a, b, c]` i `a·x + b·y + c` for et uttrykk av grad høyst én.
 pub(crate) fn linear(expr: &Expr, env: &dyn Env) -> Option<[f64; 3]> {
@@ -137,24 +124,9 @@ pub(crate) fn linear(expr: &Expr, env: &dyn Env) -> Option<[f64; 3]> {
 }
 
 /// Koeffisientene `[a, b, c]` i `a·x + b·y + c` for linjen `lhs = rhs`. Regnet som ett uttrykk, så
-/// ledd som opphever hverandre på tvers av likhetstegnet, blir null. Kan verken flyttallene eller
-/// brøkene avgjøre om de gjør det (`(10^15 + sqrt(2)) x = 10^15 x + y`), gjelder `precise`, og uten
-/// den differansen av sidene.
-pub(crate) fn line(
-    lhs: &Expr,
-    rhs: &Expr,
-    env: &dyn Env,
-    precise: impl FnOnce(&Expr) -> Option<Quadratic>,
-) -> Option<[f64; 3]> {
-    let whole = Expr::binary(BinaryOp::Sub, lhs.clone(), rhs.clone());
-    (degree(&whole, &LINE)? <= 1).then_some(())?;
-    let p = expanded(&whole, env)?;
-    let found = if p.undecided() { precise(&whole) } else { Some(settled(&p)?) };
-    if let Some([.., x, y, one]) = found {
-        return Some([x, y, one]);
-    }
-    let (l, r) = (linear(lhs, env)?, linear(rhs, env)?);
-    Some(std::array::from_fn(|i| l[i] - r[i]))
+/// ledd som opphever hverandre på tvers av likhetstegnet, blir null.
+pub(crate) fn line(lhs: &Expr, rhs: &Expr, env: &dyn Env) -> Option<[f64; 3]> {
+    linear(&Expr::binary(BinaryOp::Sub, lhs.clone(), rhs.clone()), env)
 }
 
 #[cfg(test)]

@@ -153,7 +153,10 @@ impl Session {
             && let Err(e) = parse_with(text, &self.construction().parse_context())
             && matches!(
                 &*e.message.code,
-                "parse.functionPower" | "parse.inverseNotation" | "parse.inverseCall"
+                "parse.functionPower"
+                    | "parse.inverseNotation"
+                    | "parse.inverseCall"
+                    | "parse.inverseAlone"
             )
             && let Some(name) = e.message.text_param("name")
         {
@@ -164,6 +167,7 @@ impl Session {
         let mut limited = None;
         let mut previous = Vec::new();
         let mut inexact = Vec::new();
+        let mut digits_only = Vec::new();
         for name in used.iter().filter(|n| names_answer(n)) {
             let answer = match answer_number(name) {
                 Some("") => answers.last(),
@@ -194,6 +198,8 @@ impl Session {
             previous.push((name.clone(), value.clone()));
             if answer.approximate {
                 inexact.push(name.clone());
+            } else if !answer.from_decimals && setika_cas::has_decimal(&value) {
+                digits_only.push(name.clone());
             }
             definitions.insert(name.clone(), Definition::plain(None, radians(value)));
         }
@@ -213,7 +219,8 @@ impl Session {
         let asked = radians(expr.clone());
         let question = Question { text, written: &expr, asked: &asked, angle };
         let inexact = |name: &str| inexact.iter().any(|n| n == name);
-        let answered = || alone(&question, c, self.cas(), &definitions, &inexact);
+        let digits_only = |name: &str| digits_only.iter().any(|n| n == name);
+        let answered = || alone(&question, c, self.cas(), &definitions, &inexact, &digits_only);
         let answer = match answered() {
             Ok(answer) => answer,
             Err(message) => return failure(refusal(message), text),
