@@ -2055,7 +2055,11 @@ impl Evaluator<'_> {
         let fit::Command::RSquared = command else {
             let fit::Command::Fit(model) = command else { unreachable!() };
             let walked = self.walk_regression(model, args, keep, depth)?;
-            return fit::expression(model, &walked, &var);
+            let fitted = fit::expression(model, &walked, &var)?;
+            if !fit::is_exact(model, &walked, &fitted, &var) {
+                cas::raise_approximation(cas::Approximation::Rounded);
+            }
+            return Ok(fitted);
         };
         // `Forklaringsgrad(f)` eller `Forklaringsgrad(RegLin(l))`: dataene står i regresjonen.
         let (data, function, written) = match args {

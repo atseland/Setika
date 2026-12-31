@@ -3,7 +3,7 @@
 //! figuren svarer for når motoren ikke kan, i `figure_fallback`.
 
 use super::carried::{self, Carried};
-use super::compute::{Walk, carries};
+use super::compute::{Walk, carries, given_by_row};
 use super::curve_points::{Seen, tangent_at_point};
 use super::figure_answer::{
     FIGURE_ERRORS, answered_by_cas, figure_outcome, figure_row, name_error, unusable_name,
@@ -26,7 +26,7 @@ use super::references::{
 };
 use super::reuse::{Trace, reads_cells};
 use super::row::Row;
-use super::run::{Outcome, as_typed, define, define_sequence, run, with_references};
+use super::run::{Outcome, as_typed, define, define_sequence, run, solutions_of, with_references};
 use super::slider_values::owner_values;
 use super::source::curve_above;
 use super::surface::{can_move, is_space_row, names_in, room_error};
@@ -64,6 +64,8 @@ pub(super) struct Asked<'a> {
     pub(super) apart: &'a BTreeSet<String>,
     /// Det eleven skrev, er en vinkel (E146).
     pub(super) angle: bool,
+    /// Se [`super::reuse::Trace::solved`].
+    pub(super) solved: Option<Expr>,
     /// Navnet eleven ikke har valgt lesning av ennå. En uklar rad står som uløst likning til
     /// eleven har valgt: den regnes ikke ut mot en tidligere definisjon av samme navn.
     pub(super) unasked: Option<&'a str>,
@@ -113,6 +115,16 @@ impl Walk<'_> {
                 [CasOp::Solve, CasOp::ComplexSolve].into_iter().any(|op| engine::calls(e, op))
             })
             .map(|e| engine::inserted(e, definitions));
+        work.solved = match full.as_ref().and_then(crate::solve_note::solved) {
+            Some(call) => Some(engine::inserted(call, definitions)),
+            None => crate::solve_note::repeated(&asked).and_then(|name| {
+                let above = match placeholder(name) {
+                    Some(n) => self.traces.get(n.checked_sub(1)?).map(AsRef::as_ref),
+                    None => given_by_row(&self.traces, name),
+                };
+                above?.solved.clone()
+            }),
+        };
         // Navnene `$n` setter inn, leses også.
         work.reads.extend(full.iter().flat_map(Expr::free_symbols));
         // En del av en følgedefinisjon vises som den er; leddene regnes ut når de brukes.
@@ -178,6 +190,7 @@ impl Walk<'_> {
                     own_hidden: &own_hidden,
                     apart: &apart,
                     angle: work.angle,
+                    solved: work.solved.clone(),
                     unasked: unasked_name(&work.interpretation, full),
                     typed: self.typed(saved, &asked, full, &refs, definitions),
                 };
@@ -466,7 +479,11 @@ impl Walk<'_> {
     ) -> Outcome {
         let answer = || {
             crate::cas::degree_answer::asking(q.angle, || {
-                as_typed(typed, || run(q.saved.mode, expr.clone(), self.c, self.cas, definitions))
+                as_typed(typed, || {
+                    solutions_of(q.solved.as_ref(), || {
+                        run(q.saved.mode, expr.clone(), self.c, self.cas, definitions)
+                    })
+                })
             })
         };
         match q.values.is_empty() {

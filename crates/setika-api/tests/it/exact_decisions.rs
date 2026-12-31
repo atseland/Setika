@@ -2,10 +2,10 @@
 //! avgjøres med eksakte tall (#225, #255), og `=` står bare foran det som er helt likt. Hver sak
 //! er rader atskilt med ` ;; ` og det den siste raden viser.
 
-use crate::common::{names, put, put_at, ten_digits};
+use crate::common::{id, names, put, put_at, ten_digits, ten_digits_on};
 use serde_json::{Value, to_value};
 use setika_api::probability::{Mode, Settings};
-use setika_api::{CasMode, CasResult, Session};
+use setika_api::{CasMode, CasResult, Session, SurfaceKind};
 use std::collections::BTreeMap;
 
 /// Svarene på en rad med tegnet foran (`= 2`, `≈ 1.414`, `→ x = 1`), eller feilkoden.
@@ -242,6 +242,130 @@ fn a_named_truth_follows_its_row() {
     assert_eq!((shown(&s, 2), shown(&s, 4)), ("false".into(), "x < -2 ∨ x > 2".into()));
 }
 
+/// Det er opphavet som avgjør hvordan ei liste med ulikheter vises: svaret fra `Løs` har ∨ mellom
+/// intervallene, også gjennom `$1` og navn, og ei liste eleven har skrevet, står som liste (#247).
+#[test]
+fn a_written_list_is_no_solution() {
+    let written = "{x > 0, x < 1}";
+    check(&[
+        ("{x > 0, x < 1}", written),
+        ("{x > 0, x < 1} ;; $1", written),
+        ("l := {x > 0, x < 1}", "l = {x > 0, x < 1}"),
+        ("l := {x > 0, x < 1} ;; l", written),
+        ("l := {x > 0, x < 1} ;; $1", written),
+        ("l := {x > 0, x < 1} ;; Element(l; 1)", "x > 0"),
+        ("l := {x > 0, x < 1} ;; Antall(l)", "= 2"),
+        ("{x > 0}", "{x > 0}"),
+        ("Løs(x^2 > 4) ;; m := $1 ;; m", "x < -2 ∨ x > 2"),
+        ("Løs(x^2 > 4) ;; $1 ;; $2", "x < -2 ∨ x > 2"),
+        ("u := Løs(x^2 > 4) ;; u", "x < -2 ∨ x > 2"),
+        ("u := Løs(x^2 > 4) ;; Element(u; 2)", "x > 2"),
+        ("u := Løs(x^2 > 4) ;; Antall(u)", "= 2"),
+        ("Løs(x^2 > 2) ;; Numerisk($1)", "≈ x < -1.414213562 ∨ x > 1.414213562"),
+    ]);
+}
+
+/// Løsningene som er vinkler, har gradtegn også når en rad gjentar dem (#267 N4).
+#[test]
+fn repeated_angles_keep_the_degree_sign() {
+    let both = "x = 30° ∨ x = 150°";
+    let asked = "Løs(sin(x) = 1/2, 0 <= x <= 360)";
+    let shown = |rows: &str, degrees: bool| {
+        let mut s = ten_digits();
+        let settings = setika_api::DocSettings {
+            angle_unit: match degrees {
+                true => setika_doc::AngleUnit::Degrees,
+                false => setika_doc::AngleUnit::Radians,
+            },
+            ..Default::default()
+        };
+        s.set_settings(settings);
+        run(&mut s, rows)
+    };
+    for rows in ["$1", "m := $1 ;; m", "$1 ;; $2", "Numerisk($1)"] {
+        assert_eq!(shown(&format!("{asked} ;; {rows}"), true), both, "{rows}");
+    }
+    assert_eq!(shown(&format!("u := {asked} ;; u"), true), both);
+    assert_eq!(shown("Løs(x^2 = 900) ;; $1", true), "x = -30 ∨ x = 30");
+    assert_eq!(shown("{x = 30, sin(x) = 1/2} ;; $1", true), "{x = 30, sin(x) = 1/2}");
+    assert_eq!(shown("Løs(sin(x) = 1/2, 0 <= x <= 2π) ;; $1", false), "x = π/6 ∨ x = 5*π/6");
+}
+
+/// Opphavet følger raden når den endres, angres, lagres og slettes, også når de to listene er like.
+#[test]
+fn a_list_and_a_solution_with_the_same_value_are_told_apart() {
+    let mut s = ten_digits();
+    run(&mut s, "l := Løs(x^2 > 4) ;; l ;; $1 ;; $2");
+    let shown = |s: &Session| -> Vec<String> {
+        s.cas_rows()[1..].iter().map(|r| said(&to_value(r).unwrap())).collect()
+    };
+    let solved = vec!["x < -2 ∨ x > 2"; 3];
+    let written = vec!["{x < -2, x > 2}"; 3];
+    assert_eq!(shown(&s), solved);
+    put_at(&mut s, 1, "l := {x < -2, x > 2}");
+    assert_eq!(shown(&s), written);
+    let mut opened = Session::new();
+    opened.load_document(&s.to_document().unwrap()).unwrap();
+    assert_eq!(shown(&opened), written);
+    assert!(s.undo());
+    assert_eq!(shown(&s), solved);
+    let mut opened = Session::new();
+    opened.load_document(&s.to_document().unwrap()).unwrap();
+    assert_eq!(shown(&opened), solved);
+    assert!(opened.cas_delete(1));
+    assert!(shown(&opened).iter().all(|r| !r.contains('∨')), "{:?}", shown(&opened));
+}
+
+/// Koordinaten som ikke flyttes, beholder det skrevne tallet når et punkt flyttes loddrett eller
+/// vannrett, og med null forskyvning (#255).
+#[test]
+fn a_coordinate_that_stands_still_keeps_its_number() {
+    let long = "1.00000000000000001";
+    let start = format!("P := ({long}, 0.12345678901234567)");
+    let mut s = ten_digits();
+    run(&mut s, &format!("{start} ;; Q := ({long}, 3) ;; t := Linjestykke(P, Q)"));
+    let point = |s: &Session, row: usize| s.cas_rows()[row - 1].input.clone();
+    let (p, t) = (id(&s, "P"), id(&s, "t"));
+    assert!(s.nudge_point(p, [0.0, 0.0, 0.0], 0.01));
+    assert!(s.drag_object(p, 0.0, 0.0, 1));
+    assert_eq!(point(&s, 1), start);
+    // Loddrett, vannrett tilbake igjen, og begge veier.
+    assert!(s.nudge_point(p, [0.0, 1.0, 0.0], 0.01));
+    assert_eq!(point(&s, 1), format!("P := ({long}, 1.12)"));
+    assert!(s.undo());
+    assert_eq!(point(&s, 1), start);
+    assert!(s.nudge_point(p, [1.0, 0.0, 0.0], 0.01));
+    assert_eq!(point(&s, 1), "P := (2, 0.12345678901234567)");
+    assert!(s.undo());
+    // Hele linjestykket flyttes med begge endepunktene.
+    assert!(s.drag_object(t, 0.0, 2.0, 2) && s.drag_object(t, 0.0, 1.0, 2));
+    assert_eq!(point(&s, 2), format!("Q := ({long}, 4)"));
+    assert!(point(&s, 1).starts_with(&format!("P := ({long}, 1.12345678901234")));
+    let mut opened = Session::new();
+    opened.load_document(&s.to_document().unwrap()).unwrap();
+    assert_eq!(point(&opened, 2), format!("Q := ({long}, 4)"));
+    let q = id(&opened, "Q");
+    assert!(opened.move_point(q, 1.0, 0.0, 0.01, None));
+    assert_eq!(point(&opened, 2), format!("Q := ({long}, 0)"));
+    assert!(opened.move_point(q, 0.0, 0.0, 0.01, None));
+    assert_eq!(point(&opened, 2), "Q := (0, 0)");
+}
+
+/// Det samme i rommet.
+#[test]
+fn a_coordinate_in_space_that_stands_still_keeps_its_number() {
+    let mut s = ten_digits_on(SurfaceKind::Space);
+    run(&mut s, "P := (1.00000000000000001, 0.12345678901234567, 2)");
+    let p = id(&s, "P");
+    let shown = |s: &Session| s.cas_rows()[0].input.clone();
+    assert!(s.nudge_point(p, [0.0, 0.0, 1.0], 0.01));
+    assert_eq!(shown(&s), "P := (1.00000000000000001, 0.12345678901234567, 3)");
+    assert!(s.nudge_point(p, [0.0, 1.0, 0.0], 0.01));
+    assert_eq!(shown(&s), "P := (1.00000000000000001, 1.12, 3)");
+    assert!(s.undo() && s.undo());
+    assert_eq!(shown(&s), "P := (1.00000000000000001, 0.12345678901234567, 2)");
+}
+
 /// Et tall i et felt regnes eksakt, både skrevet i feltet og hentet fra en rad (#255).
 #[test]
 fn a_field_reads_the_whole_number() {
@@ -263,4 +387,116 @@ fn a_field_reads_the_whole_number() {
     assert_eq!(probability("a"), half);
     assert_eq!(probability("10^16 + 0.5 - 10^16"), half);
     assert_eq!(probability("10^16 + 2 - 10^16"), None);
+}
+
+/// En sammenligning med en fordeling er sann eller usann, ikke 1 eller 0, og avgjøres med brøken når
+/// den finnes (#267).
+#[test]
+fn a_comparison_with_a_distribution_is_a_truth() {
+    check(&[
+        ("Normalfordeling(0, 1, 1) > 0.5", "≈ true"),
+        ("0.5 < Normalfordeling(0, 1, 1)", "≈ true"),
+        ("2*Normalfordeling(0, 1, 1) < 0.5", "≈ false"),
+        ("0.1 < Normalfordeling(0, 1, 1) < 0.9", "≈ true"),
+        ("Normalfordeling(0, 1, 1) > 0.5 og 1 < 0", "≈ false"),
+        ("Normalfordeling(0, 1, 1) > Normalfordeling(0, 1, 2)", "≈ false"),
+        ("Normalfordeling(0, 1, 1) > 0.5 ;; $1", "≈ true"),
+        ("t := Normalfordeling(0, 1, 1) > 0.5 ;; t", "≈ true"),
+        ("p := Normalfordeling(0, 1, 1) ;; 0.1 < p < 0.9", "≈ true"),
+        // Likhet leses med sifrene som vises, ulikhet med alle.
+        ("Normalfordeling(0, 1, 1) == 0.8413447461", "≈ true"),
+        ("Normalfordeling(0, 1, 1) != 0.8413447461", "≈ false"),
+        ("Normalfordeling(0, 1, 1) == 0.84", "≈ false"),
+        ("Binomisk(60, 0.5, 59, sann) < 1", "≈ true"),
+        ("1 - Binomisk(60, 0.5, 59, sann) > 0", "≈ true"),
+        ("Binomisk(3, 1/3, 1) == 4/9", "true"),
+        ("Binomisk(3, 1/3, 1) > 4/9", "false"),
+        ("f(p) := Binomisk(3, p, 1) ;; f(1/3) == 4/9", "true"),
+        ("Normalfordeling(0, -1, 1) > 0.5", "prob.sigmaPositive"),
+    ]);
+}
+
+/// `nCr(n, 2)` er et polynom i `n`, så likningen løses eksakt i de hele tallene (#267).
+#[test]
+fn equations_with_counting_are_solved_exactly() {
+    check(&[
+        ("Løs(nCr(n, 2) = n*(n-1)/2; n)", "cas.holdsWhereCounted"),
+        ("Løs(nPr(n, 2) = n^2 - n; n)", "cas.holdsWhereCounted"),
+        ("Løs(nCr(n, 2) = n*(n-1)/2 + 1; n)", "= {}"),
+        ("Løs(nCr(n, 2) = 10; n)", "n = 5"),
+        ("Løs(nCr(n, 2) = 11; n)", "= {}"),
+        ("Løs(nCr(n, 2) = 0; n)", "n = 0 ∨ n = 1"),
+        ("Løs(nPr(n, 2) = 20; n)", "n = 5"),
+        ("Løs(nCr(n + 1, 2) = 10; n)", "n = 4"),
+        ("Løs(nCr(n, 2) = 2n; n)", "n = 0 ∨ n = 5"),
+        ("Løs(nCr(n, 2) = 10, 0 <= n <= 4; n)", "= {}"),
+        ("Løs(nCr(n, 2)/n = 2; n)", "n = 5"),
+    ]);
+}
+
+/// Koeffisienter som bare finnes avrundet, er tilnærmet også når alle sifrene vises, og tallene
+/// sammenlignes slik de vises (#267).
+#[test]
+fn rounded_regressions_are_not_called_equal() {
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.rounding =
+        setika_doc::Rounding { mode: setika_doc::RoundingMode::Decimals, digits: 12 };
+    s.set_settings(settings);
+    let mut last = |rows: &str| {
+        for i in (1..=s.cas_rows().len()).rev() {
+            s.cas_delete(i);
+        }
+        run(&mut s, rows)
+    };
+    let thirds = "f := RegLin({(0, 1/3), (1, 11/6), (2, 10/3)})";
+    assert_eq!(last(thirds), "f ≈ 1.5*x + 0.333333333333");
+    assert_eq!(last(&format!("{thirds} ;; f")), "≈ 1.5*x + 0.333333333333");
+    assert_eq!(last(&format!("{thirds} ;; f(1) == 11/6")), "≈ true");
+    // Nøyaktig 0.6 og 0.1, også uten at linjen går gjennom punktene.
+    let exact = "f := RegLin({(0, 0), (1, 1), (2, 1), (3, 2)})";
+    assert_eq!(last(exact), "f = 0.6*x + 0.1");
+    assert_eq!(last(&format!("{exact} ;; f(1)")), "= 0.7");
+    assert_eq!(last(&format!("{exact} ;; f(1) == 0.7")), "true");
+    assert_eq!(last("f := RegPoly({(0, 0), (1, 1), (2, 4)}; 2)"), "f = x^2");
+    // R² er 27/28.
+    let data = "{(1, 1), (2, 3), (3, 4)}";
+    let r = format!("Forklaringsgrad({data}; RegLin({data}))");
+    assert_eq!(last(&format!("{r} == 27/28")), "≈ true");
+    assert_eq!(last(&format!("r := {r} ;; r == 27/28")), "≈ true");
+    assert_eq!(last(&format!("{r} == 26/27")), "≈ false");
+    assert_eq!(last("Numerisk(1/3) == 1/3"), "≈ true");
+    assert_eq!(last("Numerisk(1/3; 3) == 1/3"), "≈ false");
+}
+
+/// En koeffisient som er rundet til 1, skrives ikke (#267).
+#[test]
+fn a_factor_rounded_to_one_is_left_out() {
+    check(&[
+        ("1.00000000001*x", "≈ x"),
+        ("-1.00000000001*x", "≈ -x"),
+        ("y = 1.00000000001x", "≈ l: y = x"),
+        ("y = 2 - 1.00000000001x", "≈ l: y = 2 - x"),
+        ("g := 1.00000000001x", "≈ g = x"),
+        ("1.00000000001*2^x", "≈ 2^x"),
+        ("x/1.00000000001", "≈ x"),
+        ("2*1.00000000001*x", "≈ 2*x"),
+        ("f(x) := 1.00000000001x ;; f(1) == 1", "false"),
+        ("1.5*x", "= 1.5*x"),
+    ]);
+}
+
+/// En linje der sifrene i punktene faller bort, er tilnærmet (#267).
+#[test]
+fn a_line_that_loses_digits_is_approximate() {
+    check(&[
+        ("Linje((0, 0), (1.0000000000001, 1))", "≈ l: y = x"),
+        ("Linje((0, 0), (1.00000000001, 2))", "≈ l: y = 2x"),
+        ("A := (1.0000000000001, 1) ;; Linje((0, 0), A)", "≈ l: y = x"),
+        ("Linje((1.0000000000001, 0), (1.0000000000001, 1))", "≈ l: x = 1"),
+        ("Midtnormal((0, 0), (1.0000000000001, 1))", "≈ l: y = -x + 1"),
+        ("Linje((0, 0), (0.1, 0.3))", "l: y = 3x"),
+        ("Linje((0, 0), (3, 1))", "l: y = x/3"),
+        ("Linje((0, 0), (sqrt(2), 1))", "l: y = sqrt(2)*x/2"),
+    ]);
 }

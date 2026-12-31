@@ -22,10 +22,16 @@ const ROUNDED_BITS: u64 = 1_000;
 const ZERO_BITS: u64 = 500;
 /// Eksakte koeffisienter med flere biter avrundes.
 const MAX_BITS: u64 = 3_000;
-/// Nøyaktigheten på en rot, i biter av tallinjen røttene ligger på.
-const ROOT_BITS: u64 = 250;
-/// En koordinat så mye mindre enn leddene den er summen av, er null.
-const COORDINATE_BITS: u64 = 150;
+/// To røtter som ligger tettere enn dette, i biter av tallinjen røttene ligger på, skilles ikke.
+const SEPARATION_BITS: u64 = 1_000;
+/// Gjeldende biter i en rot. Den første er nok for nesten alle; de neste er for koordinater som er
+/// svært små mot leddene de er summen av.
+const ROOT_BITS: [u64; 5] = [250, 500, 1_000, 2_000, 4_000];
+/// Biter i en koordinat etter usikkerheten i roten, så flyttallet er riktig.
+const SAFE_BITS: u64 = 67;
+/// Er koeffisientene avrundet, kan ikke en koordinat så mye mindre enn leddene den er summen av,
+/// skilles fra null.
+const COORDINATE_ZERO_BITS: u64 = 400;
 
 fn sum(terms: &[BigInt], digits: Digits) -> BigInt {
     let sum: BigInt = terms.iter().sum();
@@ -129,71 +135,152 @@ impl Poly {
         Some(chain)
     }
 
-    /// De reelle røttene, stigende og hver én gang.
-    fn roots(&self, digits: Digits) -> Option<Vec<Dyadic>> {
-        if self.0.len() < 2 {
-            return Some(Vec::new());
+    /// Uten gjentatte faktorer; polynomet skifter da fortegn i hver rot.
+    fn simple(&self, digits: Digits) -> Option<Self> {
+        Some(self.divided(self.chain(digits)?.last()?, digits)?.0.short(digits))
+    }
+
+    /// Største felles faktor, regnet uten avrunding.
+    fn common(&self, other: &Poly) -> Option<Self> {
+        let (mut a, mut b) = (self.clone(), other.clone());
+        while !b.0.is_empty() {
+            let rest = a.divided(&b, Digits::Exact)?.1.short(Digits::Exact);
+            a = std::mem::replace(&mut b, rest);
         }
-        // Uten gjentatte faktorer skifter polynomet fortegn i hver rot.
-        let simple = self.divided(self.chain(digits)?.last()?, digits)?.0.short(digits);
+        Some(a)
+    }
+
+    /// De reelle røttene. Polynomet har ingen gjentatte faktorer.
+    fn roots(&self, digits: Digits) -> Option<Separated> {
         // Alle røttene ligger mellom `-2^m` og `2^m` (Cauchy), så med `u = 2^m·t` ligger `t` mellom
         // -1 og 1.
-        let top = simple.0.last()?.bits();
-        let m = simple.0.iter().map(BigInt::bits).max()?.saturating_sub(top) + 2;
-        let inner = Poly((0u64..).zip(&simple.0).map(|(i, c)| c << (m * i)).collect());
+        let top = self.0.last()?.bits();
+        let m = self.0.iter().map(BigInt::bits).max()?.saturating_sub(top) + 2;
+        let inner = Poly((0u64..).zip(&self.0).map(|(i, c)| c << (m * i)).collect());
         let chain = inner.chain(digits)?;
-        let changes = |x: &Dyadic| {
-            let values = chain.iter().map(|p| p.at(x)).filter(|v| !v.is_zero());
-            let signs: Vec<bool> = values.map(|v| v.is_positive()).collect();
-            signs.windows(2).filter(|w| w[0] != w[1]).count()
-        };
         // Et intervall `(n/2^s, (n + 1)/2^s]` og fortegnsskiftene i endene.
-        let ends = [-1, 0, 1].map(|n: i64| changes(&Dyadic { n: n.into(), s: 0 }));
+        let ends = [-1, 0, 1].map(|n: i64| changes(&chain, &Dyadic { n: n.into(), s: 0 }));
         let mut pending =
             vec![(BigInt::zero(), 0, ends[1], ends[2]), (BigInt::from(-1), 0, ends[0], ends[1])];
         let mut roots = Vec::new();
         while let Some((n, s, before, after)) = pending.pop() {
             match before.checked_sub(after)? {
                 0 => {}
-                1 => roots.push(refined(&inner, n, s)),
+                1 => roots.push((n, s)),
                 // Røttene kan ikke skilles.
-                _ if s >= ROOT_BITS => return None,
+                _ if s >= SEPARATION_BITS => return None,
                 _ => {
                     let middle = Dyadic { n: &n * 2 + 1, s: s + 1 };
-                    let between = changes(&middle);
+                    let between = changes(&chain, &middle);
                     pending.push((middle.n, s + 1, between, after));
                     pending.push((n * 2, s + 1, before, between));
                 }
             }
         }
-        Some(roots.into_iter().map(|t| Dyadic { n: t.n << m, s: t.s }).collect())
+        Some(Separated { p: inner, m, intervals: roots })
     }
 }
 
-/// Den ene roten i `(n/2^s, (n + 1)/2^s]`.
-fn refined(p: &Poly, mut n: BigInt, mut s: u64) -> Dyadic {
-    let end = Dyadic { n: &n + 1, s };
-    let above = p.at(&end);
-    if above.is_zero() {
-        return end;
+/// Fortegnsskiftene i kjeden ved `x`.
+fn changes(chain: &[Poly], x: &Dyadic) -> usize {
+    let values = chain.iter().map(|p| p.at(x)).filter(|v| !v.is_zero());
+    let signs: Vec<bool> = values.map(|v| v.is_positive()).collect();
+    signs.windows(2).filter(|w| w[0] != w[1]).count()
+}
+
+/// Røttene til et polynom skilt fra hverandre: et intervall `(n/2^s, (n + 1)/2^s]` for hver, stigende,
+/// og polynomet og eksponenten `m` de er skrevet i ([`Root`]).
+struct Separated {
+    p: Poly,
+    m: u64,
+    intervals: Vec<(BigInt, u64)>,
+}
+
+/// Den ene roten `p` har i `(n/2^s, (n + 1)/2^s]`, i enheten `2^m`.
+struct Root<'a> {
+    p: &'a Poly,
+    m: u64,
+    n: BigInt,
+    s: u64,
+    /// Fortegnet til `p` i den øvre enden.
+    above: bool,
+    /// Roten er nøyaktig den øvre enden.
+    exact: bool,
+}
+
+impl<'a> Root<'a> {
+    fn new(p: &'a Poly, m: u64, n: BigInt, s: u64) -> Self {
+        let above = p.at(&Dyadic { n: &n + 1, s });
+        Root { p, m, n, s, above: above.is_positive(), exact: above.is_zero() }
     }
-    while s < ROOT_BITS {
-        let middle = Dyadic { n: &n * 2 + 1, s: s + 1 };
-        let value = p.at(&middle);
-        if value.is_zero() {
-            return middle;
+
+    /// Halver intervallet til roten har `bits` gjeldende biter. En rot som ikke er null, er større
+    /// enn en grense gitt av koeffisientene (Cauchy), så det stanser alltid.
+    fn narrow(&mut self, bits: u64) {
+        while !self.exact && self.n.bits() <= bits {
+            let middle = Dyadic { n: &self.n * 2 + 1, s: self.s + 1 };
+            let value = self.p.at(&middle);
+            self.s += 1;
+            self.exact = value.is_zero();
+            self.n = match self.exact || value.is_positive() == self.above {
+                true => middle.n - 1,
+                false => middle.n,
+            };
         }
-        n = if value.is_positive() == above.is_positive() { n * 2 } else { middle.n };
-        s += 1;
     }
-    Dyadic { n: n * 2 + 1, s: s + 1 }
+
+    fn at(&self, n: BigInt, s: u64) -> Dyadic {
+        Dyadic { n: n << self.m, s }
+    }
+
+    /// Roten, med minst bitene fra [`Root::narrow`].
+    fn value(&self) -> Dyadic {
+        match self.exact {
+            true => self.at(&self.n + 1, self.s),
+            false => self.at(&self.n * 2 + 1, self.s + 1),
+        }
+    }
+
+    /// Er roten også en rot i `other`? Alle røttene i `other` er røtter i polynomet roten hører til,
+    /// så det er nok å se etter en i intervallet.
+    fn shared(&self, other: &Poly) -> Option<bool> {
+        if other.0.len() < 2 {
+            return Some(false);
+        }
+        if self.exact {
+            return Some(other.at(&self.value()).is_zero());
+        }
+        let chain = other.simple(Digits::Exact)?.chain(Digits::Exact)?;
+        let ends = [&self.n, &(&self.n + 1)].map(|n| changes(&chain, &self.at(n.clone(), self.s)));
+        Some(ends[0] != ends[1])
+    }
 }
 
-/// `n/d` som flyttall, og 0 når den er forsvinnende liten mot `size/d`.
-fn quotient(n: &BigInt, size: &BigInt, d: &BigInt) -> Option<f64> {
-    if n.bits() + COORDINATE_BITS < size.bits() || n.is_zero() {
-        return Some(0.0);
+/// En koordinat `n/d`, der leddene i `n` er til sammen `size`.
+struct Coordinate {
+    n: BigInt,
+    size: BigInt,
+    d: BigInt,
+}
+
+impl Coordinate {
+    /// Er tallet riktig når roten har `bits` biter?
+    fn certain(&self, bits: u64) -> bool {
+        self.n.bits() + bits > self.size.bits() + SAFE_BITS
     }
+
+    /// Verdien. `zero` sier om den er null; `None` når det ikke er avgjort.
+    fn value(&self, bits: u64, zero: Option<bool>) -> Option<f64> {
+        let gone = || self.n.bits() + COORDINATE_ZERO_BITS < self.size.bits();
+        match zero.unwrap_or_else(gone) || self.n.is_zero() {
+            true => Some(0.0),
+            false => self.certain(bits).then(|| quotient(&self.n, &self.d))?,
+        }
+    }
+}
+
+/// `n/d` som flyttall.
+fn quotient(n: &BigInt, d: &BigInt) -> Option<f64> {
     // 80 biter, så avrundingen i roten ikke når de sifrene flyttallet har.
     let shift = 80 + d.bits() as i64 - n.bits() as i64;
     let (n, d) = if shift >= 0 { (n << shift, d.clone()) } else { (n.clone(), d << -shift) };
@@ -265,32 +352,80 @@ fn sheared(
     if resultant.0.is_empty() || m01.0.is_empty() {
         return None;
     }
-    // Er begge null i samme `u`, har to møtepunkter den.
-    if let [c, slope] = m01.0.as_slice() {
-        let powers = [slope * slope, -(c * slope), c * c];
-        let terms: Vec<BigInt> = m02.0.iter().zip(&powers).map(|(k, v)| k * v).collect();
-        if sum(&terms, digits).is_zero() {
+    // Er begge null i samme `u`, er likningene i `w` proporsjonale der. En dobbel rot er ett punkt
+    // (to linjepar gjennom samme punkt), `w = -p1/(2·p2)`; ellers har to møtepunkter samme `u`.
+    let double = match m01.0.as_slice() {
+        [c, slope] => {
+            let powers = [slope * slope, -(c * slope), c * c];
+            let vanishes = |p: &Poly| {
+                let terms: Vec<BigInt> = p.0.iter().zip(&powers).map(|(k, v)| k * v).collect();
+                sum(&terms, digits).is_zero()
+            };
+            let four = Poly(p0.0.iter().map(|c| c * 4).collect());
+            match vanishes(&m02) {
+                true if vanishes(&minor(&p1, &four, &p2, &p1)) => true,
+                true => return None,
+                false => false,
+            }
+        }
+        _ => false,
+    };
+    let twice = Poly(p2.0.iter().map(|c| c * 2).collect());
+    // Møtepunktene med `x = 0` og med `y = 0`.
+    let on_axes = match digits {
+        Digits::Exact => {
+            let at_zero_x = |[_, _, c, _, e, f]: &[BigInt; 6]| {
+                Poly::new(vec![f * (n * n), -(e * (m * n)), c * (m * m)])
+            };
+            Some([at_zero_x(p).common(&at_zero_x(q))?, p0.common(&q0)?])
+        }
+        Digits::Rounded => None,
+    };
+    let simple = resultant.simple(digits)?;
+    let point = |root: &mut Root, bits: u64| -> Option<(f64, f64)> {
+        root.narrow(bits);
+        let u = root.value();
+        // `w = -t/b`, begge skalert med `2^(s·grad)`.
+        let (over, under) = match double && root.shared(&m01)? {
+            true => (&p1, &twice),
+            false => (&m02, &m01),
+        };
+        let scaled = |p: &Poly, other: &Poly| {
+            let shift = u.s * other.0.len().saturating_sub(1) as u64;
+            let terms = p.terms_at(&u);
+            let size: BigInt = terms.iter().map(Signed::abs).sum();
+            (terms.iter().sum::<BigInt>() << shift, size << shift)
+        };
+        let ((t, t_size), (b, b_size)) = (scaled(over, under), scaled(under, over));
+        let bits = if root.exact { u64::MAX / 2 } else { bits };
+        let below = Coordinate { n: b.clone(), size: b_size.clone(), d: BigInt::one() };
+        if b.is_zero() || !below.certain(bits) {
             return None;
         }
-    }
-    resultant
-        .roots(digits)?
+        let (t, b) = if b.is_negative() { (t, -b) } else { (-t, b) };
+        // `x = u + n·w` med felles nevner `2^s·b`.
+        let x = Coordinate {
+            n: &u.n * &b + ((&t * n) << u.s),
+            size: u.n.abs() * &b_size + ((&t_size * n.abs()) << u.s),
+            d: &b << u.s,
+        };
+        let y = Coordinate { n: t * m, size: t_size * m, d: b };
+        let zero = |axis: usize| match &on_axes {
+            Some(shared) => root.shared(&shared[axis]).map(Some),
+            None => Some(None),
+        };
+        Some((x.value(bits, zero(0)?)?, y.value(bits, zero(1)?)?))
+    };
+    let tries = match digits {
+        Digits::Exact => ROOT_BITS.as_slice(),
+        Digits::Rounded => &ROOT_BITS[1..2],
+    };
+    let Separated { p: inner, m, intervals: roots } = simple.roots(digits)?;
+    roots
         .into_iter()
-        .map(|u| {
-            // `w = -t/b`, begge skalert med `2^(s·grad)`.
-            let (terms, below) = (m02.terms_at(&u), m01.at(&u));
-            let (t, b) = (
-                terms.iter().sum::<BigInt>() << (u.s * (m01.0.len() - 1) as u64),
-                below << (u.s * m02.0.len().saturating_sub(1) as u64),
-            );
-            let size =
-                terms.iter().map(Signed::abs).sum::<BigInt>() << (u.s * (m01.0.len() - 1) as u64);
-            let (t, b) = if b.is_negative() { (t, -b) } else { (-t, b) };
-            // `x = u + n·w` med felles nevner `2^s·b`.
-            let (own, shift) = (&u.n * &b, (&t * n) << u.s);
-            let reach = own.abs() + ((&size * n.abs()) << u.s);
-            let x = quotient(&(own + shift), &reach, &(&b << u.s))?;
-            Some((x, quotient(&(t * m), &(size * m), &b)?))
+        .map(|(n, s)| {
+            let mut root = Root::new(&inner, m, n, s);
+            tries.iter().find_map(|bits| point(&mut root, *bits))
         })
         .collect()
 }

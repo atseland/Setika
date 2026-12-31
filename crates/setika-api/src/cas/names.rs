@@ -278,7 +278,7 @@ fn name_one(dto: &mut CasRowDto, row: &NamedRow) {
     let from_decimals = !dto.result.is_empty()
         && dto.result.iter().all(|l| l.sign == ResultSign::Approx)
         && rows::built_on_decimals(row.c, row.main.id);
-    let approximate = rows::form::from_inputs(dto.form.as_ref()) || from_decimals;
+    let approximate = rows::form::from_inputs(dto) || from_decimals;
     dto.form = rows::form::of_row(dto, approximate);
 }
 
@@ -1095,8 +1095,15 @@ fn object_line(
         }
         return vec![line];
     }
-    // Bygger objektet på et punkt funnet numerisk, er tallene flyttall (#52).
-    let sign = match rows::found_numerically(c, o.id) {
+    // Bygger objektet på et punkt funnet numerisk, er tallene flyttall (#52). En linje gjennom
+    // skrevne punkter (`Linje((0, 0), (1.0000000000001, 1))`) er avrundet når den eksakte likningen er
+    // en annen enn den som står (#267).
+    let shown = value.text.strip_prefix(&format!("{}: ", o.name)).unwrap_or(&value.text);
+    let other = match rows::exact_line(c, o, cas) {
+        Some(exact) => !result::same_value(&exact, shown),
+        None => o.kind == ObjectKind::Line && rows::built_on_long_numbers(c, o.id),
+    };
+    let sign = match other || rows::found_numerically(c, o.id) {
         true => ResultSign::Approx,
         false => ResultSign::Gives,
     };

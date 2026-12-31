@@ -429,6 +429,14 @@ pub(crate) fn built_on_decimals(c: &Construction, id: ObjectId) -> bool {
     rests_on(c, id, &expression_with_decimals)
 }
 
+/// Bygger objektet på et fritt punkt med flere siffer enn motoren regner eksakt med
+/// ([`exact_form`])? Da er tallene det står med, avrundet (#267).
+pub(crate) fn built_on_long_numbers(c: &Construction, id: ObjectId) -> bool {
+    rests_on(c, id, &|object| {
+        matches!(object.definition, Built::FreePoint { .. }) && exact_form(c, object.id).is_none()
+    })
+}
+
 /// Er `id`, eller noe det bygger på, slik `test` sier?
 fn rests_on(c: &Construction, id: ObjectId, test: &dyn Fn(&setika_geo::GeoObject) -> bool) -> bool {
     let mut seen = std::collections::HashSet::new();

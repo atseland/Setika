@@ -14,8 +14,12 @@
 //! eksponential- og potensmodellen (`nonlinear`). De siste er ikke koblet til kommandoene ennå
 //! (docs/regresjon.md, Q14).
 
+use std::ops::RangeInclusive;
+
+use num_rational::BigRational;
+use num_traits::{ToPrimitive, Zero};
 use serde::Serialize;
-use setika_expr::{BinaryOp, Constant, Expr, Message, Number, msg};
+use setika_expr::{BinaryOp, Constant, Expr, Message, Number, UnaryOp, msg};
 
 use crate::stats::sum;
 
@@ -409,6 +413,51 @@ fn least_squares(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
         x[k] = (b[k] - known) / a[k][k];
     }
     x.iter().all(|v| v.is_finite()).then_some(x)
+}
+
+/// Er `model` nøyaktig den minste kvadraters tilpasning med leddene `x^k` for `k` i `powers`? Da er
+/// avvikene ganget med hver potens til sammen 0, regnet med brøker.
+pub fn is_least_squares(
+    points: &Points,
+    model: &Expr,
+    var: &str,
+    powers: RangeInclusive<usize>,
+) -> bool {
+    fn value(e: &Expr, var: &str, x: &BigRational) -> Option<BigRational> {
+        Some(match e {
+            Expr::Number(n) => n.to_rational()?,
+            Expr::Symbol(name) if name == var => x.clone(),
+            Expr::Unary { op: UnaryOp::Neg, expr } => -value(expr, var, x)?,
+            Expr::Binary { op: BinaryOp::Pow, lhs, rhs } => {
+                let Expr::Number(n) = rhs.as_ref() else { return None };
+                let n = n.to_rational().filter(BigRational::is_integer)?.to_integer();
+                num_traits::pow(value(lhs, var, x)?, n.to_usize().filter(|n| *n <= MAX_DEGREE)?)
+            }
+            Expr::Binary { op, lhs, rhs } => {
+                let (a, b) = (value(lhs, var, x)?, value(rhs, var, x)?);
+                match op {
+                    BinaryOp::Add => a + b,
+                    BinaryOp::Sub => a - b,
+                    BinaryOp::Mul => a * b,
+                    BinaryOp::Div if !b.is_zero() => a / b,
+                    _ => return None,
+                }
+            }
+            _ => return None,
+        })
+    }
+    // Som eleven skrev det: `0.1` er 1/10, ikke flyttallet nærmest.
+    let written = |v: f64| Number::decimal(v)?.to_rational();
+    let residuals = points.iter().map(|&(x, y)| {
+        let x = written(x)?;
+        let deviation = written(y)? - value(model, var, &x)?;
+        Some((x, deviation))
+    });
+    let Some(residuals) = residuals.collect::<Option<Vec<_>>>() else { return false };
+    powers.into_iter().all(|k| {
+        let terms = residuals.iter().map(|(x, r)| r * num_traits::pow(x.clone(), k));
+        terms.sum::<BigRational>().is_zero()
+    })
 }
 
 /// Polynomregresjon av grad `degree` (0–12).

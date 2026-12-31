@@ -3,6 +3,7 @@
 //! ikke har, hoppes over. Selve byttet gjør `Session::cas_cycle`.
 
 use crate::{CasMode, CasRowDto, CasStatus, ErrorDto, FormCycleDto, ResultSign, RowForm};
+use setika_expr::commands::{self, Owner};
 use setika_expr::{Expr, msg};
 
 /// Det en rad vet om svaret sitt.
@@ -103,8 +104,8 @@ pub(crate) fn of_row(dto: &CasRowDto, approximate: bool) -> Option<FormCycleDto>
     let reason = match note {
         Some(note) => Some(note),
         None if dto.mode == CasMode::Keep || facts.kept_by_engine => None,
-        None if approximate => Some(msg!("cas.onlyApproximate").into()),
-        None if no_exact => Some(msg!("cas.noExactForm").into()),
+        None if approximate && !fits_itself(dto) => Some(msg!("cas.onlyApproximate").into()),
+        None if approximate || no_exact => Some(msg!("cas.noExactForm").into()),
         None if chosen => Some(msg!("cas.decimalByChoice").into()),
         None => None,
     };
@@ -113,10 +114,21 @@ pub(crate) fn of_row(dto: &CasRowDto, approximate: bool) -> Option<FormCycleDto>
 
 /// Bygde svaret på tilnærmede verdier, slik `compute` fant det? Lest av knappen raden fikk der,
 /// for navngivingen (`cas/names.rs`), som regner knappen på nytt uten å vite det selv.
-pub(crate) fn from_inputs(form: Option<&FormCycleDto>) -> bool {
-    form.is_some_and(|f| {
-        f.approximate && f.reason.as_ref().is_none_or(|r| r.code != "cas.noExactForm")
+pub(crate) fn from_inputs(dto: &CasRowDto) -> bool {
+    dto.form.as_ref().is_some_and(|f| {
+        let no_exact = f.reason.as_ref().is_some_and(|r| r.code == "cas.noExactForm");
+        f.approximate && (!no_exact || fits_itself(dto))
     })
+}
+
+/// Regner raden ut en regresjon selv (`f := RegLin(…)`)? Tallene er da avrundet av regresjonen, ikke
+/// av noe raden bygger på (#267).
+fn fits_itself(dto: &CasRowDto) -> bool {
+    fn fits(e: &Expr) -> bool {
+        matches!(e, Expr::Call { name, .. } if commands::find(Owner::Regression, name).is_some())
+            || e.children().into_iter().any(fits)
+    }
+    setika_expr::parse(&dto.input).is_ok_and(|e| fits(&e))
 }
 
 /// Er raden skrevet som en definisjon av navnet den definerer (`f(x) := …`, `a = 3` lest som

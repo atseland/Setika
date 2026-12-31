@@ -417,6 +417,36 @@ pub(crate) fn passes_through(
         })
 }
 
+/// Flest datapunkter [`is_exact`] prøver; med flere regnes tilpasningen som avrundet.
+const MAX_CHECKED: usize = 300;
+
+/// Er koeffisientene i tilpasningen `body` nøyaktig de minste kvadraters metode gir? De er flyttall, så
+/// `RegLin((0, 0), (1, 1), (2, 1), (3, 2))` er `0.6x + 0.1`, mens `1/3` bare finnes avrundet. For et
+/// polynom er avvikene ganget med hver potens av `x` da til sammen 0. Andre modeller er eksakte når de går
+/// gjennom alle punktene.
+pub(crate) fn is_exact(model: Model, written: &[Expr], body: &Expr, var: &str) -> bool {
+    fn plain(e: &Expr) -> bool {
+        match literal_value(e) {
+            Some(v) => same_number(e, v),
+            None => {
+                (matches!(e, Expr::Tuple(_) | Expr::List(_)) || e.as_options().is_some())
+                    && e.children().into_iter().all(plain)
+            }
+        }
+    }
+    let Ok((points, degree)) = points(model, written) else { return false };
+    let powers = match model {
+        Model::Proportional => 1..=1,
+        Model::Linear | Model::Polynomial => 0..=degree,
+        Model::Custom => return false,
+        _ => return passes_through(written, &points, body, var),
+    };
+    if points.len() > MAX_CHECKED || !written.iter().all(plain) {
+        return false;
+    }
+    setika_num::is_least_squares(&points, body, var, powers)
+}
+
 impl crate::Construction {
     /// Forklaringsgraden til et objekt definert av en regresjon; `None` for andre objekter.
     pub fn regression_r_squared(&self, id: crate::ObjectId) -> Option<f64> {

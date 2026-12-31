@@ -367,10 +367,14 @@ fn two_spheres_say_the_command_does_not_fit() {
 /// E141: en innebygd funksjon uten argument er ikke en graf. Radiusen i `Sirkel(M, r)` kan bli en
 /// glider og får ikke «Ukjent navn».
 #[test]
-fn a_construction_on_a_bare_function_name_is_an_unknown_name() {
+fn a_construction_on_a_bare_function_name_is_missing_an_argument() {
     let mut host = Host::new(None);
-    let r = cas_row_value(&mut host, 1, "SkjæringYAkse(ln)");
-    assert_eq!(r["error"]["code"], "unknownName", "{r}");
+    let r = rpc(
+        &mut host,
+        "cas_eval",
+        json!({ "row": 1, "text": "SkjæringYAkse(ln)", "mode": "exact" }),
+    );
+    assert_eq!(r["code"], "parse.missingArgument", "{r}");
     let r = cas_row_value(&mut host, 2, "Sirkel((0, 0), r)");
     assert_ne!(r["error"]["code"], "unknownName", "{r}");
 }

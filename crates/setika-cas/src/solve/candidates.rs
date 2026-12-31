@@ -542,6 +542,11 @@ pub(crate) fn equation(expr: &Expr, var: &str, domain: Domain) -> Result<Roots> 
     if p.is_identity(var) {
         return Ok(Roots { list: Vec::new(), all: true });
     }
+    if domain == Domain::Real
+        && let Some(found) = counting::counted(&p, var)
+    {
+        return found;
+    }
     let (mut roots, searched) = p.candidates(var, domain)?;
     // Betingelsene fra omformingene er brukt opp; `admissible` legger til grenser på parameteren.
     for root in &mut roots.list {
