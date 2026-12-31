@@ -721,9 +721,9 @@ fn figure_number(c: &Construction, e: &Expr) -> Option<f64> {
 /// det raden som lager figuren, viser, og om det er tilnærmet. Et linjestykke og en bue er
 /// lengden sin, eksakt når den kan avgjøres (D53), ellers figurens flyttall med full presisjon og
 /// merket tilnærmet, så radene som bruker navnet, arver ≈. En sirkel, et kjeglesnitt og en linje er
-/// likningen, og
-/// et punkt eller en vektor er koordinatene ([`coordinate_value`]). `None` for figurene uten ett
-/// tall eller én likning (mangekant, stråle, legeme): de kan ikke brukes i regning.
+/// likningen, og et punkt eller en vektor er koordinatene ([`coordinate_value`]). `None` for
+/// figurene uten ett tall eller én likning (mangekant, stråle, legeme): de kan ikke brukes i
+/// regning.
 pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Option<(Expr, bool)> {
     if !object.value.is_defined() {
         return None;

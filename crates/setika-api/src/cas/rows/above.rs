@@ -128,7 +128,11 @@ impl Above {
             ),
             _ => return None,
         };
+        // Når en rad over skriver navnet med den rettede gjetningen foran `(`, avhenger navnene den
+        // gir av gjetningen: `g(x) := A(x) + 1` definerer `g` bare når `A(` leses som et kall (#276).
+        let corrected = self.corrected_from.is_some_and(|from| from < row);
         if !same_below
+            || corrected && self.diverges
             || c.revision() != self.revision
             || c.degrees() != self.degrees
             || rows.get(..at) != self.rows.get(..at)
@@ -137,7 +141,7 @@ impl Above {
         }
         // Med en rettet gjetning over er bare lesingen av `navn(` ulik (`locals_for`).
         debug_assert!(
-            match self.corrected_from.is_some_and(|from| from < row) {
+            match corrected {
                 false => locals.sees_the_same(&locals_before(rows, row, c)),
                 true => locals.defines_the_same(&locals_before(rows, row, c)),
             },
