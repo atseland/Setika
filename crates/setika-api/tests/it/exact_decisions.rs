@@ -1407,3 +1407,30 @@ fn segments_on_the_same_line_in_space() {
         .collect();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+
+/// #281: et linjestykke med navn er lengden sin i regning. Punktet en kommando lager av det i rommet,
+/// er likevel punktet, uten kallet med lengdene i, verken som svar eller som desimalform.
+#[test]
+fn a_point_from_a_named_segment_in_space() {
+    let mut s = ten_digits_on(SurfaceKind::Space);
+    run(&mut s, "s := Linjestykke((0, 0, 0), (3, 3, 0)) ;; t := Linjestykke((0, 2, 0), (2, 0, 0))");
+    run(&mut s, "Skjæring(s, t) ;; Midtpunkt(s) ;; M := Midtpunkt(s) ;; Avstand(M, (0, 0, 0))");
+    run(&mut s, "Avstand($4, (0, 0, 0)) ;; M + [1, 1, 1]");
+    let shown = |s: &Session| {
+        s.cas_rows()[2..].iter().map(|row| said(&to_value(row).unwrap())).collect::<Vec<_>>()
+    };
+    let middle = "(3/2, 3/2, 0)";
+    let far = "= 3*sqrt(2)/2";
+    let named = format!("B = {middle}");
+    let expected = ["A = (1, 1, 0)", &named, middle, far, far, "C = (5/2, 5/2, 1)"];
+    assert_eq!(shown(&s), expected);
+    put_at(&mut s, 1, "s := Linjestykke((0, 0, 0), (1/2, 1/2, 0))");
+    let after = shown(&s);
+    assert_eq!(after[..3], ["row.noCrossing", "B = (1/4, 1/4, 0)", "(1/4, 1/4, 0)"]);
+    put_at(&mut s, 1, "s := Linjestykke((0, 0, 0), (3, 3, 0))");
+    assert_eq!(shown(&s), expected);
+    // Punktene går med linjestykket, og målene som er igjen, har ikke noe gammelt svar.
+    s.cas_delete(1);
+    let left: Vec<_> = s.cas_rows()[1..].iter().map(|row| row.error.is_some()).collect();
+    assert_eq!(left, [true, true]);
+}
