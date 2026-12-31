@@ -58,10 +58,11 @@ impl Walk<'_> {
         // E165: motoren lot `P := Skjæring(f, g)` stå uregnet, men figuren har
         // punktet: raden svarer med figurens objekt, som når motoren nekter kallet.
         // Det samme gjelder de andre punktene figuren lager (`Q := SkjæringYAkse(x^2 + 1)`), så `Q` er
-        // punktet i radene under også (#248).
-        let point = saved
-            .object(c)
-            .is_some_and(|o| o.kind == setika_geo::ObjectKind::Point && o.value.is_defined());
+        // punktet i radene under også (#248), også i rommet (`M := Midtpunkt(s)`, #281).
+        let point = saved.object(c).is_some_and(|o| {
+            use setika_geo::ObjectKind::{Point, Point3};
+            matches!(o.kind, Point | Point3) && o.value.is_defined()
+        });
         let named = matches!(full, Expr::Assign { params: None, .. })
             && (intersection_call(full) || (point && builds(full)));
         let named_echo = named

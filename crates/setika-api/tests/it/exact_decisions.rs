@@ -1266,6 +1266,122 @@ fn segments_on_the_same_line_share_a_stretch_an_end_or_nothing() {
     ]);
 }
 
+/// Et punkt er med bare når det ligger på begge figurene med tallene slik de er skrevet: i biten av
+/// funksjonen som gjelder der, og på begge linjestykkene i alle koordinatene (#281).
+#[test]
+fn a_shared_end_lies_on_both_figures() {
+    let (apart, overlap) = ("row.noCrossing", "geo.graphsOverlap");
+    let f = "f(x) := x, x <= 1 ;; Skjæring(f, Linjestykke";
+    let jump = "f(x) := Hvis(x < 1, x, 5) ;; Skjæring(f, Linjestykke";
+    let corner = "f(x) := abs(x) ;; Skjæring(f, Linjestykke";
+    let cases = [
+        (format!("{jump}((1, 1), (6, 6)))"), "A = (5, 5)"),
+        (format!("{jump}((6, 6), (1, 1)))"), "A = (5, 5)"),
+        (format!("{jump}((1, 1), (4, 4)))"), apart),
+        (format!("{jump}((1 - 1/10^12, 1 - 1/10^12), (4, 4)))"), overlap),
+        ("Skjæring(Hvis(x < 1, x, 5), Linjestykke((1, 1), (6, 6)))".into(), "A = (5, 5)"),
+        (format!("{f}((1, 1), (2, 2)))"), "A = (1, 1)"),
+        (format!("{f}((1 - 1/10^12, 1 - 1/10^12), (2, 2)))"), overlap),
+        (format!("{f}((1 + 1/10^12, 1 + 1/10^12), (2, 2)))"), apart),
+        (
+            "f(x) := x, x <= sqrt(2) ;; Skjæring(f, Linjestykke((sqrt(2), sqrt(2)), (2, 2)))"
+                .into(),
+            "A ≈ (1.414213562, 1.414213562)",
+        ),
+        (
+            "f(x) := x, 0 <= x <= 1 ;; Skjæring(f, Linjestykke((1 + 1/10^12, 1 + 1/10^12), (2, 2)))".into(),
+            apart,
+        ),
+        (
+            "f(x) := x, 0 <= x <= 1 ;; Skjæring(f, Linjestykke((-2, -2), (1/10^12, 1/10^12)))".into(),
+            overlap,
+        ),
+        ("f(x) := x, x <= 1 ;; g(x) := x, x >= 1 ;; Skjæring(f, g)".into(), "A ≈ (1, 1)"),
+        ("f(x) := x, x <= 1 ;; g(x) := x, x >= 1 + 1/10^17 ;; Skjæring(f, g)".into(), apart),
+        (format!("{corner}((-2, -2), (1/10^12, 1/10^12)))"), overlap),
+        (format!("{corner}((-2, -2), (-1/10^12, -1/10^12)))"), apart),
+        (
+            "Skjæring(Linjestykke((0, 0), (1, 0)), Linjestykke((1, 1/10^12), (2, 1/10^12)))".into(),
+            apart,
+        ),
+        ("Skjæring(Linjestykke((0, 0), (1, 0)), Linjestykke((1, 0), (2, 0)))".into(), "A = (1, 0)"),
+        // En implisitt kurve som følger linjen bare på den ene siden.
+        ("Skjæring(Linjestykke((-2, -2), (-1, -1)), abs(y) = x)".into(), apart),
+        ("Skjæring(Linjestykke((-2, -2), (0, 0)), abs(y) = x)".into(), "A = (0, 0)"),
+        ("Skjæring(Linjestykke((-2, -2), (2, 2)), abs(y) = x)".into(), overlap),
+    ];
+    let cases: Vec<(&str, &str)> =
+        cases.iter().map(|(rows, shown)| (rows.as_str(), *shown)).collect();
+    check(&cases);
+}
+
+/// Definisjonsmengden følger med når grensen er et navn (#281).
+#[test]
+fn a_named_bound_limits_the_crossings() {
+    let f = "a := 1 ;; f(x) := x^2, x <= a ;; ";
+    let cases = [
+        ("Skjæring(f, y = 4)", "A = (-2, 4)"),
+        ("Skjæring(f(x), y = 4)", "A = (-2, 4)"),
+        ("Skjæring(f, x = 2)", "row.noCrossing"),
+        ("Skjæring(f, x = 1)", "A = (1, 1)"),
+        ("Skjæring(f, x + 1)", "A = (1/2 - sqrt(5)/2, 3/2 - sqrt(5)/2)"),
+        ("g(x) := f(x) + 1 ;; Skjæring(g, y = 5)", "A = (-2, 5)"),
+        ("g(x) := f(x) - 4 ;; Nullpunkt(g)", "A = (-2, 0)"),
+        ("Sirkel((0, 0), f(1))", "c: x^2 + y^2 = 1"),
+        ("Sirkel((0, 0), f(2))", "cas.undefined"),
+    ];
+    let cases: Vec<(String, &str)> =
+        cases.into_iter().map(|(rows, shown)| (format!("{f}{rows}"), shown)).collect();
+    let mut cases: Vec<(&str, &str)> =
+        cases.iter().map(|(rows, shown)| (rows.as_str(), *shown)).collect();
+    cases.extend([
+        ("a := 3 ;; f(x) := x^2, x <= a ;; Skjæring(f, y = 4)", "A = (-2, 4) | B = (2, 4)"),
+        ("a := 2 ;; f(x) := x^2, x < a ;; Skjæring(f, y = 4)", "A = (-2, 4)"),
+        ("a := 0 ;; f(x) := x^2, x >= a ;; Skjæring(f, y = 0)", "A = (0, 0)"),
+        (
+            "a := 1 ;; f(x) := x, x <= a ;; Skjæring(f, Linjestykke((3, 3), (4, 4)))",
+            "row.noCrossing",
+        ),
+        ("a := 1 ;; f(x) := x, x <= a ;; Skjæring(f, Linjestykke((1, 1), (4, 4)))", "A = (1, 1)"),
+    ]);
+    check(&cases);
+}
+
+/// En endret grense gir et nytt svar i radene under, og en slettet rad gir ikke punktet fra før.
+#[test]
+fn an_edited_bound_moves_the_crossings() {
+    let mut s = ten_digits();
+    let rows = "a := 1 ;; f(x) := x, x <= a ;; Skjæring(f, Linjestykke((1, 1), (4, 4)))";
+    assert_eq!(run(&mut s, rows), "A = (1, 1)");
+    let third = |s: &Session| said(&to_value(&s.cas_rows()[2]).unwrap());
+    for (bound, shown) in
+        [("a := 0", "row.noCrossing"), ("a := 2", "geo.graphsOverlap"), ("a := 1", "A = (1, 1)")]
+    {
+        put_at(&mut s, 1, bound);
+        assert_eq!(third(&s), shown, "{bound}");
+    }
+}
+
+/// En linje som er en del av kurven, har uendelig mange punkter felles med den (#281).
+#[test]
+fn a_line_that_is_part_of_a_conic() {
+    let (stretch, two) = ("row.coincide", "A = (0, 0)");
+    check(&[
+        ("Skjæring(y = x, x^2 - y^2 = 0)", stretch),
+        ("Skjæring(x^2 - y^2 = 0, y = x)", stretch),
+        ("Skjæring(y = 2x, (y - 2x)*(x - 1) = 0)", stretch),
+        ("Skjæring(x = 1, (y - 2x)*(x - 1) = 0)", stretch),
+        ("Skjæring(y = x, (y - x)^2 = 0)", stretch),
+        ("Skjæring(y = sqrt(2)*x, 2x^2 - y^2 = 0)", stretch),
+        ("Skjæring(Linjestykke((0, 0), (1, 1)), x^2 - y^2 = 0)", stretch),
+        ("Skjæring(Stråle((1, 1), (0, 0)), x^2 - y^2 = 0)", stretch),
+        ("Skjæring(y = x, x^3 - y^3 = 0)", "geo.graphsOverlap"),
+        ("Skjæring(y = 0, x^2 - y^2 = 0)", two),
+        ("Skjæring(y = (1 + 1/10^12)*x, x^2 - y^2 = 0)", two),
+        ("Skjæring(y = x + 1, x^2 - y^2 = 0)", "A = (-1/2, 1/2)"),
+    ]);
+}
+
 /// Det samme i rommet, også med et linjestykke i et plan (#280).
 #[test]
 fn segments_on_the_same_line_in_space() {
@@ -1290,4 +1406,31 @@ fn segments_on_the_same_line_in_space() {
         })
         .collect();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// #281: et linjestykke med navn er lengden sin i regning. Punktet en kommando lager av det i rommet,
+/// er likevel punktet, uten kallet med lengdene i, verken som svar eller som desimalform.
+#[test]
+fn a_point_from_a_named_segment_in_space() {
+    let mut s = ten_digits_on(SurfaceKind::Space);
+    run(&mut s, "s := Linjestykke((0, 0, 0), (3, 3, 0)) ;; t := Linjestykke((0, 2, 0), (2, 0, 0))");
+    run(&mut s, "Skjæring(s, t) ;; Midtpunkt(s) ;; M := Midtpunkt(s) ;; Avstand(M, (0, 0, 0))");
+    run(&mut s, "Avstand($4, (0, 0, 0)) ;; M + [1, 1, 1]");
+    let shown = |s: &Session| {
+        s.cas_rows()[2..].iter().map(|row| said(&to_value(row).unwrap())).collect::<Vec<_>>()
+    };
+    let middle = "(3/2, 3/2, 0)";
+    let far = "= 3*sqrt(2)/2";
+    let named = format!("B = {middle}");
+    let expected = ["A = (1, 1, 0)", &named, middle, far, far, "C = (5/2, 5/2, 1)"];
+    assert_eq!(shown(&s), expected);
+    put_at(&mut s, 1, "s := Linjestykke((0, 0, 0), (1/2, 1/2, 0))");
+    let after = shown(&s);
+    assert_eq!(after[..3], ["row.noCrossing", "B = (1/4, 1/4, 0)", "(1/4, 1/4, 0)"]);
+    put_at(&mut s, 1, "s := Linjestykke((0, 0, 0), (3, 3, 0))");
+    assert_eq!(shown(&s), expected);
+    // Punktene går med linjestykket, og målene som er igjen, har ikke noe gammelt svar.
+    s.cas_delete(1);
+    let left: Vec<_> = s.cas_rows()[1..].iter().map(|row| row.error.is_some()).collect();
+    assert_eq!(left, [true, true]);
 }

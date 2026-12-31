@@ -203,6 +203,18 @@ pub(super) fn branches(state: &State, id: ObjectId) -> Vec<Branch> {
     }
 }
 
+/// Definisjonsmengden brukeren ga en funksjon med én forskrift, i `x`. `f(x)` i en gren fra
+/// [`branches`] har den med for motoren, men ikke når forskriften settes inn.
+pub(super) fn own_domain(object: &GeoObject) -> Option<Expr> {
+    let Expr::Assign { params: Some(params), pieces, .. } = object.effective_expr()? else {
+        return None;
+    };
+    match (params.as_slice(), pieces.as_slice()) {
+        ([var], [Piece { condition: Some(domain), .. }]) => Some(rename(domain, var, "x")),
+        _ => None,
+    }
+}
+
 /// Forskjellen mellom to grener som spørring: med betingelsene som definisjonsmengde når det er noen.
 pub(super) fn difference(a: &Branch, b: &Branch) -> Expr {
     let value = Expr::binary(BinaryOp::Sub, a.value.clone(), b.value.clone());

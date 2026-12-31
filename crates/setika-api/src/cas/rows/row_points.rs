@@ -80,7 +80,7 @@ pub(super) fn numbered_point(full: &Expr, saved: &Row, c: &Construction) -> bool
 /// E132, E138 (g): raden lager et punkt med verdi, og motoren lot kallet stå med verdien av et
 /// figurobjekt i stedet for navnet: lengden av et linjestykke (siden `c` i en mangekant, så
 /// `PunktPå(c, 1)` blir `PunktPå(4, 1)`) eller uttrykket til en funksjon (`PunktPå(f, 1)` blir
-/// `PunktPå(x^2, 1)`). Punktet i figuren er svaret. Grafpunktene (`Skjæring(f, g, 1)`) har sin
+/// `PunktPå(x^2, 1)`), også i rommet (`Skjæring(s, t)` blir `Skjæring(6.9, 6.9)`, #281). Punktet i figuren er svaret. Grafpunktene (`Skjæring(f, g, 1)`) har sin
 /// egen vei i navngivingen.
 pub(super) fn filled_in(saved: &Row, full: &Expr, result: Option<&Expr>, c: &Construction) -> bool {
     let call = |e: &Expr| match e.assigned_value().unwrap_or(e) {
@@ -95,7 +95,13 @@ pub(super) fn filled_in(saved: &Row, full: &Expr, result: Option<&Expr>, c: &Con
         && before.iter().zip(&after).any(|(b, a)| match b {
             Expr::Symbol(name) if a != b => {
                 c.find(name).and_then(|id| c.get(id)).is_some_and(|o| {
-                    matches!(o.kind, ObjectKind::Segment | ObjectKind::Arc | ObjectKind::Function)
+                    matches!(
+                        o.kind,
+                        ObjectKind::Segment
+                            | ObjectKind::Segment3
+                            | ObjectKind::Arc
+                            | ObjectKind::Function
+                    )
                 })
             }
             _ => false,

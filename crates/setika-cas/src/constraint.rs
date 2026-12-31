@@ -140,7 +140,8 @@ pub(crate) fn broken_between(conditions: &[Constraint], var: &str, low: f64, hig
 thread_local! {
     /// Svarene fra kommandoer inni det som løses (`Integral(…)` i `Løs(Integral(…) = 12; m)`).
     static COMPUTED: std::cell::RefCell<Vec<Expr>> = const { std::cell::RefCell::new(Vec::new()) };
-    /// Deriverte inni det som løses, med funksjonen de er derivert av (`(1/x, ln(x))`).
+    /// Deriverte inni det som løses, med funksjonen de er derivert av (`(1/x, ln(x))`), og integraler
+    /// og grenser med betingelsene de har arvet ([`inherited`]).
     static DERIVED: std::cell::RefCell<Vec<(Expr, Expr)>> =
         const { std::cell::RefCell::new(Vec::new()) };
     /// Funksjonene fra [`DERIVED`] som [`as_written`] leser nå.
@@ -156,7 +157,72 @@ thread_local! {
 pub fn computed_scope<E>(
     run: impl FnOnce() -> std::result::Result<Expr, E>,
 ) -> std::result::Result<Expr, E> {
-    scope(None, run)
+    scope(Source::Computed, run)
+}
+
+/// Hva svaret på en kommando arver av uttrykket den fikk.
+enum Source<'a> {
+    /// Ingenting: betingelsene i svaret er ikke skrevet av brukeren.
+    Computed,
+    /// Den deriverte av funksjonen: betingelsene i begge.
+    Derivative(&'a Expr),
+    /// Bare betingelsene som er samlet i uttrykket ([`inherited`]), ikke dem i svaret.
+    Inherited(Option<&'a Expr>),
+}
+
+/// Kjør `Integral(…)` eller `Grense(…)`. Svaret er bare definert der betingelsene i `conditions`
+/// ([`inherited`]) holder: `Integral(sqrt(x)^2)` er `x^2/2` bare for `x ≥ 0` (#281). `None` når de
+/// leses av kommandoen som kjøres inni.
+pub fn inherited_scope<E>(
+    conditions: Option<&Expr>,
+    run: impl FnOnce() -> std::result::Result<Expr, E>,
+) -> std::result::Result<Expr, E> {
+    scope(Source::Inherited(conditions), run)
+}
+
+/// Betingelsene svaret på et integral eller en grense av `f` i variabelen `over` arver, samlet i et
+/// uttrykk som stiller dem. Det som ikke har med variabelen å gjøre, gjelder som det er, også i
+/// grensene `bounds`. Et integral (`within`) finnes bare der `f` gjør det; randen er med, og en nevner
+/// gir ingen betingelse, som i [`computed_range`]. Hvor nær en grense kommer det `f` ikke er
+/// definert for, sier ikke `f` alene, så der gir variabelen ingen betingelse.
+pub(crate) fn inherited(f: &Expr, over: &str, bounds: &[Expr], within: bool) -> Option<Expr> {
+    let mut found = Vec::new();
+    for e in std::iter::once(f).chain(bounds) {
+        for var in e.free_symbols() {
+            as_written(e, &var, &mut found);
+        }
+    }
+    let ends: Vec<Node> = bounds.iter().filter_map(|b| convert::from_expr(b).ok()).collect();
+    let mut kept = Vec::new();
+    for c in found {
+        if !c.argument().depends_on(over) {
+            kept.push(c);
+            continue;
+        }
+        let (true, Constraint::Positive(g) | Constraint::NonNegative(g)) = (within, &c) else {
+            continue;
+        };
+        match ends.as_slice() {
+            [] => kept.push(Constraint::NonNegative(g.clone())),
+            ends => kept.extend(
+                ends.iter()
+                    .filter_map(|end| simplify::simplify(&g.subs(over, end)).ok())
+                    .filter(|g| *g != Node::Undefined && g.has_symbols())
+                    .map(Constraint::NonNegative),
+            ),
+        }
+    }
+    let none = Assumptions::new();
+    let kept = crate::condition::tidy(kept).into_iter().filter(|c| !c.proven(&none));
+    let asks = |c: Constraint| {
+        let g = convert::to_expr(c.argument()).ok()?;
+        Some(match c {
+            Constraint::NonZero(_) => Expr::binary(BinaryOp::Div, Expr::int(1), g),
+            Constraint::Positive(_) => Expr::call("ln", vec![g]),
+            Constraint::NonNegative(_) => Expr::call("sqrt", vec![g]),
+        })
+    };
+    kept.filter_map(asks).reduce(|a, b| Expr::binary(BinaryOp::Add, a, b))
 }
 
 /// Kjør en derivasjon av `function`. Den deriverte er bare definert der funksjonen er, så
@@ -167,11 +233,11 @@ pub fn derivative_scope<E>(
     function: &Expr,
     run: impl FnOnce() -> std::result::Result<Expr, E>,
 ) -> std::result::Result<Expr, E> {
-    scope(Some(function), run)
+    scope(Source::Derivative(function), run)
 }
 
 fn scope<E>(
-    derived_from: Option<&Expr>,
+    source: Source<'_>,
     run: impl FnOnce() -> std::result::Result<Expr, E>,
 ) -> std::result::Result<Expr, E> {
     let nested = RUNNING.with(|r| r.replace(r.get() + 1)) > 0;
@@ -188,14 +254,21 @@ fn scope<E>(
         DERIVED.with(|c| c.replace(beside));
     }
     if let Ok(answer) = &result {
-        match derived_from {
-            None if nested => COMPUTED.with(|c| c.borrow_mut().push(answer.clone())),
-            Some(f) if nested || REMEMBERING.get() => DERIVED.with(|c| {
+        let read = nested || REMEMBERING.get();
+        if nested && !matches!(source, Source::Derivative(_)) {
+            COMPUTED.with(|c| c.borrow_mut().push(answer.clone()));
+        }
+        let function = match source {
+            Source::Computed => return result,
+            Source::Derivative(f) => Some(f.assigned_value().unwrap_or(f)),
+            Source::Inherited(conditions) => conditions,
+        };
+        if read {
+            DERIVED.with(|c| {
                 let mut c = c.borrow_mut();
                 c.extend(inner.into_iter().filter(|(d, _)| d == answer));
-                c.push((answer.clone(), f.assigned_value().unwrap_or(f).clone()));
-            }),
-            _ => {}
+                c.extend(function.map(|f| (answer.clone(), f.clone())));
+            });
         }
     }
     result
@@ -340,9 +413,6 @@ pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
 /// Som [`as_written`]. Med `values` leses kravene i ett punkt: en variabel eksponent får verdien sin
 /// først, så `x^x` i -2 er `x^(-2)`.
 fn collect(expr: &Expr, var: &str, values: Option<&[(String, Expr)]>, out: &mut Vec<Constraint>) {
-    if COMPUTED.with(|c| c.borrow().contains(expr)) {
-        return;
-    }
     // Funksjonene som er derivert til `expr`. En som allerede leses lenger ute hoppes over: den
     // deriverte av `e^x` er `e^x`, og den ville ellers lest seg selv uten ende.
     let functions: Vec<Expr> = DERIVED.with(|c| {
@@ -360,6 +430,9 @@ fn collect(expr: &Expr, var: &str, values: Option<&[(String, Expr)]>, out: &mut 
     }
     if outermost {
         READING.with(|r| r.borrow_mut().clear());
+    }
+    if COMPUTED.with(|c| c.borrow().contains(expr)) {
+        return;
     }
     let add = |out: &mut Vec<Constraint>, e: &Expr, make: fn(Node) -> Constraint| {
         if e.free_symbols().contains(var)

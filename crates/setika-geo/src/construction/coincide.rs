@@ -6,7 +6,8 @@ use crate::alongside::{End, Reach, Shared, overlap, slack};
 use crate::expression::{Related, measured, parallel_by_construction};
 use crate::geom::Linear;
 use crate::graph::{
-    argument_id, exact_equation, exact_image, given_point, replace_symbol, replace_y,
+    LINE_DEPTH, argument_id, exact_equation, exact_image, given_point, line_coefficients,
+    replace_symbol, replace_y,
 };
 use crate::space::exact::{bin, is_zero, worked_out};
 use crate::{ConicShape, ConicType, Definition, GeoObject, GeoValue, ObjectId};
@@ -68,9 +69,60 @@ impl Construction {
     }
 }
 
+/// Det to kurver har felles når de ligger på samme linje: linjer og linjestykker med ender, eller en
+/// linje i et kjeglesnitt som er to linjer (`x² - y² = 0`). `None` når de møtes som andre kurver.
+pub(crate) fn shared(state: &State, a: &GeoObject, b: &GeoObject) -> Option<Shared<ObjectId>> {
+    let within = || match (straight(&a.value), straight(&b.value)) {
+        (Some(line), None) => within_conic(state, (a, line), b),
+        (None, Some(line)) => within_conic(state, (b, line), a),
+        _ => None,
+    };
+    alongside(state, a, b).or_else(within)
+}
+
+/// Er linjen en del av kjeglesnittet? Da er likningen 0 = 0 når linjen settes inn (#281). Er
+/// kjeglesnittet to linjer, holder det at den er den ene.
+fn within_conic(
+    state: &State,
+    (object, line): (&GeoObject, Linear),
+    conic: &GeoObject,
+) -> Option<Shared<ObjectId>> {
+    let GeoValue::Conic(c) = &conic.value else { return None };
+    let size = c.q.iter().fold(0.0, |m: f64, v| m.max(v.abs()));
+    // En likning av andre grad i parameteren er 0 overalt når den er det tre steder.
+    let near = |t: f64| {
+        let p = line.at(t);
+        let far = 1.0 + p.x.abs().max(p.y.abs());
+        crate::conic::value_at(&c.q, p).abs() <= 1e-9 * size * far * far
+    };
+    if ![0.0, 0.5, 1.0].into_iter().all(near) {
+        return None;
+    }
+    let exact = || {
+        let curve = exact_equation(state, conic.id)?;
+        let [a, b, c] = line_coefficients(state, object.id, LINE_DEPTH)?;
+        let upright = is_zero(&b)?;
+        let (along, across) = if upright { (&b, &a) } else { (&a, &b) };
+        for t in [0, 1, 2].map(Expr::int) {
+            let rest = bin(Add, &bin(Mul, along, &t), &c);
+            let other = Expr::negate(bin(Div, &rest, across));
+            let (x, y) = if upright { (other, t) } else { (t, other) };
+            if !is_zero(&replace_y(&replace_symbol(&curve, "x", &x), &y))? {
+                return Some(false);
+            }
+        }
+        Some(true)
+    };
+    match exact() {
+        Some(true) => Some(Shared::Stretch),
+        Some(false) => None,
+        None => Some(Shared::Unknown),
+    }
+}
+
 /// Har de to objektene i planet felles punkter overalt?
 fn coinciding(state: &State, a: &GeoObject, b: &GeoObject) -> Related {
-    if let Some(shared) = alongside(state, a, b) {
+    if let Some(shared) = shared(state, a, b) {
         return match shared {
             Shared::Stretch => Related::Yes,
             Shared::Unknown => Related::Unknown,
@@ -115,9 +167,12 @@ pub(crate) fn alongside(state: &State, a: &GeoObject, b: &GeoObject) -> Option<S
     if turned > 1e-12 + (near - 1e-9) / shortest || u.cross(m.origin - l.origin).abs() > near {
         return None;
     }
-    let reach =
-        |o: &GeoObject, l: Linear| Reach { dir: vec![l.dir.x, l.dir.y], ends: ends(state, o, l) };
-    overlap(&reach(a, l), &reach(b, m), || same_curve(state, a, b, true))
+    overlap(&[&reach(state, a, l), &reach(state, b, m)], || same_curve(state, a, b, true))
+}
+
+/// Retningen og endene til linjen, strålen eller linjestykket `object`, der `line` er verdien.
+pub(crate) fn reach(state: &State, object: &GeoObject, line: Linear) -> Reach<ObjectId> {
+    Reach { dir: vec![line.dir.x, line.dir.y], ends: ends(state, object, line) }
 }
 
 /// Linjen, strålen eller linjestykket.
@@ -135,7 +190,7 @@ fn ends(state: &State, object: &GeoObject, line: Linear) -> [Option<End<ObjectId
     [line.min, line.max].map(|t| {
         let at = t.is_finite().then(|| line.at(t))?;
         let (key, exact) = known.next().unwrap_or_default();
-        Some(End { at: vec![at.x, at.y], key, exact: exact.map(Vec::from) })
+        Some(End { at: vec![at.x, at.y], key, exact: exact.map(Vec::from), open: false })
     })
 }
 

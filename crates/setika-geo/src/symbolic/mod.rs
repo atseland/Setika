@@ -284,8 +284,8 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
     cas::remembering_derivatives(|| evaluated(expr, lookup))
 }
 
-/// Kravene en derivert i funksjonen `body` av `params` har mistet: `1/x`, den deriverte av `ln(x)`,
-/// mister `x > 0`. Er det noen, må den som bruker funksjonen, regne med `body` slik den er skrevet.
+/// Kravene en derivert, et integral eller en grense i funksjonen `body` av `params` har mistet: `1/x`,
+/// den deriverte av `ln(x)`, mister `x > 0`, og `Integral(sqrt(x)^2)` mister `x ≥ 0`. Er det noen, må den som bruker funksjonen, regne med `body` slik den er skrevet.
 /// `domain` er den oppgitte definisjonsmengden.
 pub fn lost_by_derivative(
     body: &Expr,
@@ -297,8 +297,10 @@ pub fn lost_by_derivative(
         let derivative = match e {
             Expr::Symbol(name) => derived_parameter(name, lookup).is_some(),
             Expr::Call { name, .. } => {
-                family(name) == Some(Family::Derivative)
-                    || derived_parameter(name, lookup).is_some()
+                matches!(
+                    family(name),
+                    Some(Family::Derivative | Family::Integral | Family::Between | Family::Limit)
+                ) || derived_parameter(name, lookup).is_some()
             }
             _ => false,
         };

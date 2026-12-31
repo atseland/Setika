@@ -12,6 +12,7 @@ Gir grenseverdien når variabelen går mot verdien. Verdien kan være `inf` elle
 - Uttrykket må være definert nær verdien. `Grense(sqrt(x); x, -1)` gir feilmelding. Er det bare definert på den ene siden, er det grensen derfra som gis: `Grense(sqrt(x); x, 0)`.
 - Noen grenseverdier regnes ut numerisk og står med ≈, også når den eksakte verdien er et helt tall.
 - Har uttrykket bare én variabel, kan den utelates: `Grense(x^2; 3)`.
+- Utregninger med grensen holder seg der uttrykket er definert. `Grense((ln(x+h) - ln(x))/h; h, 0)` gir $\frac{1}{x}$, men bare for $x > 0$.
 
 ## Se også
 

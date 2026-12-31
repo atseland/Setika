@@ -83,12 +83,21 @@ fn source_of(full: &Expr, live: bool) -> Option<Source> {
         // En flate `P(s, t) := (s, t, s + t)` vises, men `P(1, 2)` er et punkt på den (E88).
         Some(Function { params: params.clone(), value: value.clone(), domain: None })
     } else {
-        debug_assert!(pieces.len() == 1);
-        params.as_ref().filter(|_| !live).map(|params| Function {
+        // Definisjonsmengden følger med, som i raden selv: `f(x) := x^2, x <= a` med en glider (#281).
+        let domain = match pieces.as_slice() {
+            [piece] if params.is_some() => piece.condition.as_ref(),
+            _ => None,
+        };
+        let value = match domain {
+            Some(domain) => Expr::call("If", vec![domain.clone(), value.clone()]),
+            None => value.clone(),
+        };
+        let function = params.as_ref().map(|params| Function {
             params: params.clone(),
             value: value.clone(),
             domain: None,
-        })
+        });
+        return (!live).then_some(Source { named: Some(value), function });
     };
     (named.is_some() || function.is_some()).then_some(Source { named, function })
 }
@@ -603,7 +612,7 @@ impl Walk {
                     .map(|p| {
                         setika_expr::Piece::new(
                             inline(&p.value, &self.sources, &hidden),
-                            p.condition,
+                            p.condition.map(|c| inline(&c, &self.sources, &hidden)),
                         )
                     })
                     .collect();
