@@ -74,13 +74,13 @@ pub(crate) fn intersection(
     index: usize,
 ) -> Option<GeoValue> {
     let (va, vb) = (value_of(state, a)?, value_of(state, b)?);
-    match crate::construction::alongside(state, state.get(a).ok()?, state.get(b).ok()?) {
-        Some(Shared::Nothing | Shared::Stretch) => return None,
+    match crate::construction::shared(state, state.get(a).ok()?, state.get(b).ok()?) {
+        Some(Shared::Nothing | Shared::Stretch | Shared::Unknown) => return None,
         Some(Shared::Point(end)) => {
             let point = (index == 0).then(|| Point2::new(end.at[0], end.at[1]))?;
             return Some(GeoValue::Point(point));
         }
-        Some(Shared::Unknown) | None => {}
+        None => {}
     }
     let float = curves::intersect(va, vb, index);
     let point = match curves::exact_crossings(state, [a, b]) {

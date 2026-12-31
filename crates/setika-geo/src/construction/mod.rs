@@ -478,7 +478,7 @@ fn command_head(text: &str) -> Option<&str> {
 }
 
 mod coincide;
-pub(crate) use coincide::{alongside, coefficients};
+pub(crate) use coincide::{alongside, coefficients, reach, shared};
 mod drag;
 mod history;
 

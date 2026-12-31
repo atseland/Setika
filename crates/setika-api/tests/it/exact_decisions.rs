@@ -1266,6 +1266,75 @@ fn segments_on_the_same_line_share_a_stretch_an_end_or_nothing() {
     ]);
 }
 
+/// Et punkt er med bare når det ligger på begge figurene med tallene slik de er skrevet: i biten av
+/// funksjonen som gjelder der, og på begge linjestykkene i alle koordinatene (#281).
+#[test]
+fn a_shared_end_lies_on_both_figures() {
+    let (apart, overlap) = ("row.noCrossing", "geo.graphsOverlap");
+    let f = "f(x) := x, x <= 1 ;; Skjæring(f, Linjestykke";
+    let jump = "f(x) := Hvis(x < 1, x, 5) ;; Skjæring(f, Linjestykke";
+    let corner = "f(x) := abs(x) ;; Skjæring(f, Linjestykke";
+    let cases = [
+        (format!("{jump}((1, 1), (6, 6)))"), "A = (5, 5)"),
+        (format!("{jump}((6, 6), (1, 1)))"), "A = (5, 5)"),
+        (format!("{jump}((1, 1), (4, 4)))"), apart),
+        (format!("{jump}((1 - 1/10^12, 1 - 1/10^12), (4, 4)))"), overlap),
+        ("Skjæring(Hvis(x < 1, x, 5), Linjestykke((1, 1), (6, 6)))".into(), "A = (5, 5)"),
+        (format!("{f}((1, 1), (2, 2)))"), "A = (1, 1)"),
+        (format!("{f}((1 - 1/10^12, 1 - 1/10^12), (2, 2)))"), overlap),
+        (format!("{f}((1 + 1/10^12, 1 + 1/10^12), (2, 2)))"), apart),
+        (
+            "f(x) := x, x <= sqrt(2) ;; Skjæring(f, Linjestykke((sqrt(2), sqrt(2)), (2, 2)))"
+                .into(),
+            "A ≈ (1.414213562, 1.414213562)",
+        ),
+        (
+            "f(x) := x, 0 <= x <= 1 ;; Skjæring(f, Linjestykke((1 + 1/10^12, 1 + 1/10^12), (2, 2)))".into(),
+            apart,
+        ),
+        (
+            "f(x) := x, 0 <= x <= 1 ;; Skjæring(f, Linjestykke((-2, -2), (1/10^12, 1/10^12)))".into(),
+            overlap,
+        ),
+        ("f(x) := x, x <= 1 ;; g(x) := x, x >= 1 ;; Skjæring(f, g)".into(), "A ≈ (1, 1)"),
+        ("f(x) := x, x <= 1 ;; g(x) := x, x >= 1 + 1/10^17 ;; Skjæring(f, g)".into(), apart),
+        (format!("{corner}((-2, -2), (1/10^12, 1/10^12)))"), overlap),
+        (format!("{corner}((-2, -2), (-1/10^12, -1/10^12)))"), apart),
+        (
+            "Skjæring(Linjestykke((0, 0), (1, 0)), Linjestykke((1, 1/10^12), (2, 1/10^12)))".into(),
+            apart,
+        ),
+        ("Skjæring(Linjestykke((0, 0), (1, 0)), Linjestykke((1, 0), (2, 0)))".into(), "A = (1, 0)"),
+        // En implisitt kurve som følger linjen bare på den ene siden.
+        ("Skjæring(Linjestykke((-2, -2), (-1, -1)), abs(y) = x)".into(), apart),
+        ("Skjæring(Linjestykke((-2, -2), (0, 0)), abs(y) = x)".into(), "A = (0, 0)"),
+        ("Skjæring(Linjestykke((-2, -2), (2, 2)), abs(y) = x)".into(), overlap),
+    ];
+    let cases: Vec<(&str, &str)> =
+        cases.iter().map(|(rows, shown)| (rows.as_str(), *shown)).collect();
+    check(&cases);
+}
+
+/// En linje som er en del av kurven, har uendelig mange punkter felles med den (#281).
+#[test]
+fn a_line_that_is_part_of_a_conic() {
+    let (stretch, two) = ("row.coincide", "A = (0, 0)");
+    check(&[
+        ("Skjæring(y = x, x^2 - y^2 = 0)", stretch),
+        ("Skjæring(x^2 - y^2 = 0, y = x)", stretch),
+        ("Skjæring(y = 2x, (y - 2x)*(x - 1) = 0)", stretch),
+        ("Skjæring(x = 1, (y - 2x)*(x - 1) = 0)", stretch),
+        ("Skjæring(y = x, (y - x)^2 = 0)", stretch),
+        ("Skjæring(y = sqrt(2)*x, 2x^2 - y^2 = 0)", stretch),
+        ("Skjæring(Linjestykke((0, 0), (1, 1)), x^2 - y^2 = 0)", stretch),
+        ("Skjæring(Stråle((1, 1), (0, 0)), x^2 - y^2 = 0)", stretch),
+        ("Skjæring(y = x, x^3 - y^3 = 0)", "geo.graphsOverlap"),
+        ("Skjæring(y = 0, x^2 - y^2 = 0)", two),
+        ("Skjæring(y = (1 + 1/10^12)*x, x^2 - y^2 = 0)", two),
+        ("Skjæring(y = x + 1, x^2 - y^2 = 0)", "A = (-1/2, 1/2)"),
+    ]);
+}
+
 /// Det samme i rommet, også med et linjestykke i et plan (#280).
 #[test]
 fn segments_on_the_same_line_in_space() {

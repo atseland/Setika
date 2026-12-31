@@ -504,7 +504,7 @@ fn alongside(
                 };
                 [(0, a), (1, b)].map(|(i, p)| {
                     let key = keys.as_ref().and_then(|keys| keys.get(i).cloned());
-                    Some(End { at: vec![p.x, p.y, p.z], key, exact: exact(i) })
+                    Some(End { at: vec![p.x, p.y, p.z], key, exact: exact(i), open: false })
                 })
             }
             _ => [None, None],
@@ -515,7 +515,7 @@ fn alongside(
         let related = || exact::coincide(&reader.read(a.0)?, &reader.read(b.0)?);
         related().unwrap_or(Related::Unknown)
     };
-    overlap(&reach(a, l.dir), &reach(b, m.dir), same)
+    overlap(&[&reach(a, l.dir), &reach(b, m.dir)], same)
 }
 
 /// Punktene linjestykket `arg` er skrevet med.

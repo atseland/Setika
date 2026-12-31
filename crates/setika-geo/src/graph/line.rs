@@ -269,7 +269,7 @@ fn coefficients_in(e: &Expr, simplify: impl Fn(&Expr) -> Option<Expr>) -> Option
 
 /// `[a, b, c]` i `a·x + b·y + c = 0` for linjen `id`: fra likningen slik den er skrevet, og ellers
 /// fra tallene i figuren når de kan være skrevet av eleven ([`short`]).
-pub(super) fn line_coefficients(state: &State, id: ObjectId, depth: u32) -> Option<[Expr; 3]> {
+pub(crate) fn line_coefficients(state: &State, id: ObjectId, depth: u32) -> Option<[Expr; 3]> {
     let line = state.objects.get(&id)?.value.as_linear()?;
     let simplify = |e: &Expr| setika_cas::simplify(e).ok();
     if let Some(found) =

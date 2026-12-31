@@ -6,16 +6,18 @@ use super::line::{
     exact_line, line_coefficients, line_in_x, solved, touches_settled, written_line,
 };
 use super::moved;
-use super::roots::{Branch, branches, difference, interval};
+use super::roots::{Branch, branches, difference, interval, own_domain};
 use super::source::{bounds_of, graph, is_implicit, piecewise};
-use crate::alongside::Shared;
+use crate::alongside::{End, Reach, Shared, overlap, slack};
 use crate::construction::{GeoObject, State};
-use crate::expression::GeoEnv;
+use crate::expression::{GeoEnv, Related};
 use crate::geom::{self, Linear, Point2};
 use crate::search;
+use crate::space::exact::{is_zero, worked_out, written};
 use crate::{ArcValue, Definition, GeoValue, ObjectId, ShapeDef};
 use setika_cas::Wanted;
-use setika_expr::pieces::{self, Span};
+use setika_expr::domain::{self, Bound, Bounds};
+use setika_expr::pieces::Span;
 use setika_expr::{BinaryOp, Expr, Piece, UnaryOp, eval_f64};
 use setika_num::roots_in_checked;
 
@@ -69,19 +71,36 @@ pub(super) fn find_intersections(
         }
         let on_line = |p: &Point2| l.contains_param(l.project_unbounded(*p));
         let targets: Vec<_> = own.iter().map(|branch| difference(branch, &line)).collect();
-        let reach = across(l);
-        let spans = branch_spans(state, a);
-        let mut found = Answer::together(targets.iter().zip(spans).map(|(target, span)| {
-            let search = |from, to| crossings(state, vec![target.clone()], from, to, &f);
-            let found = search(from, to);
-            match reach {
-                Some(reach) if found.everywhere || found.stretch.is_some() => {
-                    along_segment(found, span, reach, (from, to), &f, search)
+        // Punktet på linjen: like ved en grense kan `f` være en annen bit.
+        let y = |x: f64| {
+            let on = l.at((x - l.origin.x) / l.dir.x).y;
+            let own = f(x);
+            if (own - on).abs() <= slack([[x, on].as_slice()]) { own } else { on }
+        };
+        let segment = x_reach(crate::construction::reach(state, other, l), 0);
+        let bounded = segment.ends.iter().any(Option::is_some);
+        let spans = branch_reaches(state, a);
+        let object = state.objects.get(&a);
+        let mut found = Answer::together(own.iter().zip(&targets).zip(spans).map(
+            |((branch, target), span)| {
+                let search = |from, to| crossings(state, vec![target.clone()], from, to, &f);
+                let found = search(from, to);
+                match span {
+                    Some(span) if found.everywhere => {
+                        where_all_are_defined(found, &[&span, &segment], (from, to), &y)
+                    }
+                    _ if bounded && found.stretch.is_some() => {
+                        let own = Branch {
+                            value: branch.value.clone(),
+                            condition: branch.condition.clone().or_else(|| own_domain(object?)),
+                        };
+                        let probed = difference(&own, &line);
+                        along_segment(state, &probed, &segment, (from, to), &y, search)
+                    }
+                    _ => found,
                 }
-                _ if found.everywhere => where_both_are_defined(found, span, from, to, &f),
-                _ => found,
-            }
-        }));
+            },
+        ));
         if !exact {
             found = touches_settled(state, found, targets, interval(from, to), &f);
         }
@@ -174,73 +193,177 @@ pub(super) fn find_intersections(
     if first.is_empty() || second.is_empty() || graph(state, b).is_none() {
         return Answer::of(Vec::new());
     }
-    let (spans_a, spans_b) = (branch_spans(state, a), branch_spans(state, b));
+    let (spans_a, spans_b) = (branch_reaches(state, a), branch_reaches(state, b));
     let pairs = first.iter().zip(spans_a).flat_map(|(x, sx)| {
-        second.iter().zip(spans_b.clone()).map(move |(y, sy)| (difference(x, y), common(sx, sy)))
+        second.iter().zip(spans_b.clone()).map(move |(y, sy)| (difference(x, y), sx.clone(), sy))
     });
-    Answer::together(pairs.map(|(target, span)| {
+    Answer::together(pairs.map(|(target, sx, sy)| {
         let found = crossings(state, vec![target], from, to, &f);
-        if found.everywhere { where_both_are_defined(found, span, from, to, &f) } else { found }
+        match (sx, sy) {
+            (Some(sx), Some(sy)) if found.everywhere => {
+                where_all_are_defined(found, &[&sx, &sy], (from, to), &f)
+            }
+            _ => found,
+        }
     }))
 }
 
-/// De `x` linjestykket eller strålen ligger over. `None` for en hel linje.
-fn across(l: Linear) -> Option<(f64, f64)> {
-    let end = |t: f64, open: f64| if t.is_finite() { l.at(t).x } else { open * l.dir.x };
-    let ends = [end(l.min, f64::NEG_INFINITY), end(l.max, f64::INFINITY)];
-    let (from, to) = (ends[0].min(ends[1]), ends[0].max(ends[1]));
-    (from.is_finite() || to.is_finite()).then_some((from, to))
+/// `x` en gren eller et linjestykke finnes for. `y` for det som letes etter langs en loddrett linje.
+type Across = Reach<ObjectId>;
+
+/// Koordinat nr. `axis` av det linjen, linjestykket eller strålen dekker.
+fn x_reach(line: Across, axis: usize) -> Across {
+    let one = |end: End<ObjectId>| End {
+        at: vec![end.at[axis]],
+        key: None,
+        exact: end.exact.and_then(|e| e.get(axis).cloned()).map(|e| vec![e]),
+        open: end.open,
+    };
+    Reach { dir: vec![line.dir[axis]], ends: line.ends.map(|end| end.map(one)) }
 }
 
-/// Svaret der grafen følger linjen et stykke, begrenset til linjestykket eller strålen over `reach`
-/// (#280): et stykke, bare endepunktet, eller ingenting. `search` leter i et annet intervall.
-fn along_segment(
+/// Søkeområdet. Et tall med få sifre er det eleven skrev.
+fn searched((from, to): (f64, f64)) -> Across {
+    let end = |v: f64| {
+        let exact = short(v).then(|| crate::construction::literal(v).ok()).flatten();
+        v.is_finite().then(|| End {
+            at: vec![v],
+            key: None,
+            exact: exact.map(|e| vec![e]),
+            open: false,
+        })
+    };
+    Reach { dir: vec![1.0], ends: [end(from), end(to)] }
+}
+
+/// Motoren viste at differansen er null overalt, men det gjelder bare der alt i `spans` finnes: begge
+/// grenene er definert (E34 (6)), eller grenen er det og linjestykket ligger der (#280). Møtes de ikke,
+/// er det ingen skjæring; møtes de i ett punkt, er det punktet skjæringen. Ellers faller de sammen på
+/// en strekning. Avgjort med grensene slik de er skrevet (#281).
+fn where_all_are_defined(
     found: Answer,
-    span: Option<Span>,
-    reach: (f64, f64),
+    spans: &[&Across],
     range: (f64, f64),
-    f: &dyn Fn(f64) -> f64,
+    y: &dyn Fn(f64) -> f64,
+) -> Answer {
+    let range = searched(range);
+    let all: Vec<&Across> = spans.iter().copied().chain([&range]).collect();
+    match overlap(&all, || Related::Yes) {
+        Some(Shared::Stretch) | None => found,
+        Some(Shared::Nothing) => Answer::of(Vec::new()),
+        Some(Shared::Point(end)) => {
+            let p = Point2::new(end.at[0], y(end.at[0]));
+            Answer::of(Some(p).filter(|p| p.is_finite()).into_iter().collect())
+        }
+        Some(Shared::Unknown) => Answer::of_none(),
+    }
+}
+
+/// Svaret der kurven følger linjen et stykke (`abs(x)` og `y = x`), begrenset til linjestykket eller
+/// strålen `segment` (#280). `difference` er kurven minus linjen, og `search` leter i et annet intervall.
+///
+/// Hvor stykket slutter er bare kjent som flyttall. Slutter linjestykket like ved, avgjør
+/// differansen i enden slik den er skrevet, og like innenfor den, om de har et stykke, bare enden eller
+/// ingenting felles (#281).
+fn along_segment(
+    state: &State,
+    difference: &Expr,
+    segment: &Across,
+    range: (f64, f64),
+    y: &dyn Fn(f64) -> f64,
     search: impl Fn(f64, f64) -> Answer,
 ) -> Answer {
-    let (from, to) = (reach.0.max(range.0), reach.1.min(range.1));
-    let finite = [from, to].map(|x| if x.is_finite() { x } else { 0.0 });
-    let near = crate::alongside::slack([finite.as_slice()]);
-    let point = |x: f64| {
-        let points: Vec<_> =
-            Some(Point2::new(x, f(x))).filter(|p| p.is_finite()).into_iter().collect();
-        Answer::of(points)
-    };
-    let clipped = |found: Answer, lo: f64, hi: f64| {
-        let (lo, hi) = (lo.max(from), hi.min(to));
-        match hi - lo {
-            // Uendelig minus uendelig: hele tallinja.
-            apart if apart > near || apart.is_nan() => found,
-            apart if apart < -near => Answer { everywhere: false, stretch: None, ..found },
-            _ => {
-                let end = point(if lo > from { lo } else { hi });
-                let rest = Answer { everywhere: false, stretch: None, ..found };
-                let known = |p: &Point2| rest.points.iter().any(|q| q.distance(*p) <= near);
-                let end = end.filtered(|p| !known(p));
-                Answer::together([rest, end])
-            }
-        }
-    };
-    if found.everywhere {
-        return match span {
-            Some(span) if span.is_empty() => Answer::of(Vec::new()),
-            Some(span) => clipped(found, span.from, span.to),
-            None => found,
-        };
-    }
-    // Grafen kan følge linjen flere steder, så det letes på nytt der linjestykket er.
-    if from > to {
+    let difference = with_names(state, difference);
+    let turned = segment.dir[0] < 0.0;
+    let [first, last] = &segment.ends;
+    let (first, last) = if turned { (last, first) } else { (first, last) };
+    let place = |end: &Option<End<ObjectId>>, open: f64| end.as_ref().map_or(open, |e| e.at[0]);
+    let (from, to) = (place(first, f64::NEG_INFINITY), place(last, f64::INFINITY));
+    let near = slack([[from, to].map(|x| if x.is_finite() { x } else { 0.0 }).as_slice()]);
+    // Litt videre enn flyttallene, så et knekkpunkt i enden (`1/3`) er med.
+    let (low, high) = ((from - near).max(range.0), (to + near).min(range.1));
+    if low > high {
         return Answer::of(Vec::new());
     }
-    let found = search(from, to);
-    match found.stretch {
-        Some((lo, hi)) => clipped(found, lo, hi),
-        None => found,
+    let mut found = search(low, high);
+    let stretch = found.stretch.take();
+    let along = found.everywhere || stretch.is_some_and(|(a, b)| b.min(to) - a.max(from) > near);
+    let inside_ends = |x: f64| (from..=to).contains(&x);
+    let mut ends = Vec::new();
+    let mut shared = along;
+    for (end, inward) in [(first, 1), (last, -1)] {
+        let Some(end) = end else { continue };
+        let x = end.at[0];
+        if x < range.0 || x > range.1 {
+            continue;
+        }
+        let beside = |p: f64| (p - x).abs() <= near;
+        let exact = end.exact.as_ref().and_then(|e| e.first());
+        let at = exact.and_then(|x| vanishes(difference.as_ref()?, x));
+        let inside = exact.and_then(|x| vanishes(difference.as_ref()?, &just_inside(x, inward)));
+        match (at, inside) {
+            (Some(true), Some(true)) => {
+                found = found.filtered(|p| !beside(p.x));
+                shared = true;
+            }
+            (Some(true), Some(false)) => {
+                found = found.filtered(|p| !beside(p.x));
+                ends.push(Point2::new(x, y(x)));
+            }
+            (Some(false), _) => found = found.filtered(|p| !beside(p.x) || inside_ends(p.x)),
+            // Bare et stykke som slutter her, er uavklart; et punkt har søket funnet selv.
+            _ if !along && stretch.is_some_and(|(a, b)| beside(a) || beside(b)) => {
+                found = found.filtered(|p| !beside(p.x));
+                found.incomplete = true;
+            }
+            _ => found = found.filtered(|p| !beside(p.x) || inside_ends(p.x)),
+        }
     }
+    if shared {
+        found.stretch = Some(stretch.unwrap_or((from, to)));
+    }
+    ends.retain(|p| p.is_finite());
+    Answer::together([found, Answer::of(ends)])
+}
+
+/// Differansen med funksjonene og tallene den bruker, satt inn. `None` når noen er målt i figuren.
+fn with_names(state: &State, difference: &Expr) -> Option<Expr> {
+    match difference {
+        Expr::Assign { name, params, pieces } => {
+            let one = |p: &Piece| {
+                let condition = match &p.condition {
+                    Some(c) => Some(written(state, c)?),
+                    None => None,
+                };
+                Some(Piece { value: written(state, &p.value)?, condition })
+            };
+            let pieces = pieces.iter().map(one).collect::<Option<_>>()?;
+            Some(Expr::Assign { name: name.clone(), params: params.clone(), pieces })
+        }
+        value => written(state, value),
+    }
+}
+
+/// Er differansen null i `x`, med tallene slik de er skrevet? Utenfor definisjonsmengden er den ikke
+/// det. `None` når det ikke kan avgjøres.
+fn vanishes(difference: &Expr, x: &Expr) -> Option<bool> {
+    let at = |e: &Expr| replace_symbol(e, "x", x);
+    match difference {
+        Expr::Assign { pieces, .. } => {
+            let [Piece { value, condition: Some(condition) }] = pieces.as_slice() else {
+                return None;
+            };
+            Some(setika_cas::decide(&at(condition))? && is_zero(&at(value))?)
+        }
+        value => is_zero(&at(value)),
+    }
+}
+
+/// `x` flyttet så lite til siden at ingen skrevet grense ligger imellom.
+fn just_inside(x: &Expr, side: i64) -> Expr {
+    let step = Expr::binary(BinaryOp::Pow, Expr::int(10), Expr::int(-60));
+    let op = if side > 0 { BinaryOp::Add } else { BinaryOp::Sub };
+    Expr::binary(op, x.clone(), step)
 }
 
 /// Hvor mange steder grafen prøves for å finne ut hvor den følger buen, mellom stedene der den kan
@@ -326,7 +449,8 @@ fn implicit_crossings(
         let (value, _) = line_in_x(state, object, slope, l.origin.y - slope * l.origin.x);
         let Some(value) = value else { return Answer::of_none() };
         let f = |x: f64| l.origin.y + slope * (x - l.origin.x);
-        return crossings(state, vec![replace_y(&e, &value)], from, to, &f).filtered(on_line);
+        let along = replace_y(&e, &value);
+        return along_implicit(state, (object, l, 0), &along, (from, to), &f).filtered(on_line);
     }
     let value = exact_equation(state, a)
         .and_then(|line| solved(&line, "x", "y"))
@@ -337,12 +461,29 @@ fn implicit_crossings(
         crate::symbolic::substitute(e, &[("x".into(), x), ("y".into(), Expr::symbol("x"))])
     };
     let along = y_as_x(&e, y_as_x(&value, Expr::int(0)));
-    let mut found =
-        crossings(state, vec![along], search::WHOLE_LINE.0, search::WHOLE_LINE.1, &|y| y);
+    let mut found = along_implicit(state, (object, l, 1), &along, search::WHOLE_LINE, &|y| y);
     for p in &mut found.points {
         *p = Point2::new(l.origin.x + (p.y - l.origin.y) * unit.x / unit.y, p.y);
     }
     found.filtered(|p| on_line(p) && p.x >= from && p.x <= to)
+}
+
+/// Nullpunktene til `along`, den implisitte kurven langs linjen, begrenset til linjestykket når kurven
+/// følger det et stykke. Søket går i koordinat nr. `axis`.
+fn along_implicit(
+    state: &State,
+    (object, line, axis): (&GeoObject, Linear, usize),
+    along: &Expr,
+    (from, to): (f64, f64),
+    y: &dyn Fn(f64) -> f64,
+) -> Answer {
+    let search = |from, to| crossings(state, vec![along.clone()], from, to, y);
+    let found = search(from, to);
+    let segment = x_reach(crate::construction::reach(state, object, line), axis);
+    match found.stretch.is_some() && segment.ends.iter().any(Option::is_some) {
+        true => along_segment(state, along, &segment, (from, to), y, search),
+        false => found,
+    }
 }
 
 /// Møtepunktene mellom grafen og kjeglesnittet hos motoren, og om likningen var eksakt. Den eksakte
@@ -389,60 +530,31 @@ fn conic_crossings(
     (float.map(Answer::unblurred), false)
 }
 
-/// Motoren viste at differansen er null overalt, men det gjelder bare der begge grenene er
-/// definert (E34 (6)). Møtes definisjonsmengdene ikke, er det ingen skjæring; møtes de i ett
-/// punkt, er det punktet skjæringen. Ellers faller grafene sammen på en strekning.
-fn where_both_are_defined(
-    found: Answer,
-    span: Option<Span>,
-    from: f64,
-    to: f64,
-    f: &dyn Fn(f64) -> f64,
-) -> Answer {
-    let Some(span) = span else { return found };
-    let inside = |x: f64| x >= from && x <= to;
-    if span.is_empty() || span.to < from || span.from > to {
-        return Answer::of(Vec::new());
-    }
-    #[expect(clippy::float_cmp, reason = "like endepunkter er ett punkt")]
-    let single = span.from == span.to;
-    if single {
-        let p = Point2::new(span.from, f(span.from));
-        return Answer::of(Some(p).filter(|p| p.is_finite() && inside(p.x)).into_iter().collect());
-    }
-    found
-}
-
-/// Definisjonsmengden til hver gren fra [`branches`], i samme rekkefølge: bitens betingelse, eller
+/// Det hver gren fra [`branches`] er definert for, i samme rekkefølge: bitens betingelse, eller
 /// den oppgitte definisjonsmengden til en funksjon med én forskrift. `None` når den ikke kan
 /// regnes ut.
-fn branch_spans(state: &State, id: ObjectId) -> Vec<Option<Span>> {
+fn branch_reaches(state: &State, id: ObjectId) -> Vec<Option<Across>> {
     let Some(object) = state.objects.get(&id) else { return Vec::new() };
     let env = GeoEnv::new(state);
+    let reach = |bounds: &Bounds| {
+        let span = Span::of(bounds, &env)?;
+        let end = |bound: &Option<Bound>, at: f64, closed: bool| {
+            let bound = bound.as_ref().filter(|_| at.is_finite())?;
+            let exact = written(state, &bound.value).and_then(|e| worked_out(&e));
+            Some(End { at: vec![at], key: None, exact: exact.map(|e| vec![e]), open: !closed })
+        };
+        let from = end(&bounds.lower, span.from, span.from_closed);
+        let to = end(&bounds.upper, span.to, span.to_closed);
+        Some(Reach { dir: vec![1.0], ends: [from, to] })
+    };
     if let Some((var, pieces)) = piecewise(object) {
-        return pieces.iter().map(|piece| pieces::span(piece, var, &env)).collect();
+        let bounds = |piece: &Piece| match &piece.condition {
+            Some(condition) => domain::bounds(condition, var).ok(),
+            None => Some(Bounds::default()),
+        };
+        return pieces.iter().map(|piece| reach(&bounds(piece)?)).collect();
     }
-    let span = match bounds_of(object) {
-        Some(bounds) => Span::of(&bounds, &env),
-        None => Some(Span::WHOLE),
-    };
-    vec![span]
-}
-
-/// Snittet av to intervaller; `None` når et av dem ikke er kjent.
-fn common(a: Option<Span>, b: Option<Span>) -> Option<Span> {
-    let (a, b) = (a?, b?);
-    let (from, from_closed) = match a.from.total_cmp(&b.from) {
-        std::cmp::Ordering::Less => (b.from, b.from_closed),
-        std::cmp::Ordering::Greater => (a.from, a.from_closed),
-        std::cmp::Ordering::Equal => (a.from, a.from_closed && b.from_closed),
-    };
-    let (to, to_closed) = match a.to.total_cmp(&b.to) {
-        std::cmp::Ordering::Less => (a.to, a.to_closed),
-        std::cmp::Ordering::Greater => (b.to, b.to_closed),
-        std::cmp::Ordering::Equal => (a.to, a.to_closed && b.to_closed),
-    };
-    Some(Span { from, from_closed, to, to_closed })
+    vec![reach(&bounds_of(object).unwrap_or_default())]
 }
 
 /// Punktene der grafen møter en sirkel eller et kjeglesnitt, spurt hos den symbolske motoren.
@@ -650,7 +762,7 @@ pub(crate) fn exact_equation(state: &State, id: ObjectId) -> Option<Expr> {
 }
 
 /// Hvor mange linjer på rad som følges (en parallell til en parallell). Grensen verner stakken.
-pub(super) const LINE_DEPTH: u32 = 8;
+pub(crate) const LINE_DEPTH: u32 = 8;
 
 /// [`exact_equation`], der en linje kan bygge på `depth` andre linjer.
 pub(super) fn exact_equation_within(state: &State, id: ObjectId, depth: u32) -> Option<Expr> {

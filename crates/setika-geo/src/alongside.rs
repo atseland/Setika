@@ -5,6 +5,7 @@ use crate::expression::Related;
 use crate::space::exact::{bin, is_positive, is_zero};
 use setika_expr::BinaryOp::Sub;
 use setika_expr::Expr;
+use std::cmp::Ordering;
 
 /// En ende: stedet i figuren, det som er skrevet eller laget der, og koordinatene uten avrunding.
 #[derive(Debug, Clone)]
@@ -13,9 +14,12 @@ pub(crate) struct End<K> {
     /// To ender med samme nøkkel er samme punkt, også når koordinatene bare er kjent som flyttall.
     pub key: Option<K>,
     pub exact: Option<Vec<Expr>>,
+    /// Er punktet selv ikke med, som i `x < 1`?
+    pub open: bool,
 }
 
-/// Retningen og endene til en rett kurve; `None` der den fortsetter i det uendelige.
+/// Retningen og endene til en rett kurve; `None` der den fortsetter i det uendelige. For en graf er det
+/// `x` den er definert for, med én koordinat.
 #[derive(Debug, Clone)]
 pub(crate) struct Reach<K> {
     pub dir: Vec<f64>,
@@ -44,27 +48,86 @@ pub(crate) fn slack<'a>(places: impl IntoIterator<Item = &'a [f64]>) -> f64 {
     1e-9 + 16.0 * f64::EPSILON * size
 }
 
+/// Hvilken av to ender som kommer først langs `unit`. Er de så tett at flyttallene ikke skiller dem,
+/// avgjør tallene slik de er skrevet; `None` når de ikke er kjent.
+fn order<K: PartialEq>(p: &End<K>, q: &End<K>, unit: &[f64]) -> Option<Ordering> {
+    let apart = dot(&q.at, unit) - dot(&p.at, unit);
+    if apart.abs() > slack([p.at.as_slice(), q.at.as_slice()]) {
+        return Some(0.0f64.total_cmp(&apart));
+    }
+    if p.key.is_some() && p.key == q.key {
+        return Some(Ordering::Equal);
+    }
+    // Avstanden langs aksen linjen følger mest.
+    let axis = (0..unit.len()).max_by(|i, j| unit[*i].abs().total_cmp(&unit[*j].abs()))?;
+    let apart = bin(Sub, q.exact.as_ref()?.get(axis)?, p.exact.as_ref()?.get(axis)?);
+    Some(match is_zero(&apart)? {
+        true => Ordering::Equal,
+        false if is_positive(&apart)? == (unit[axis] > 0.0) => Ordering::Less,
+        false => Ordering::Greater,
+    })
+}
+
+/// Er de to endene det samme punktet, i alle koordinatene?
+fn same_place<K: PartialEq>(p: &End<K>, q: &End<K>) -> Option<bool> {
+    if p.key.is_some() && p.key == q.key {
+        return Some(true);
+    }
+    let pairs = p.exact.as_ref()?.iter().zip(q.exact.as_ref()?);
+    let mut same = Some(true);
+    for (a, b) in pairs {
+        match is_zero(&bin(Sub, a, b)) {
+            Some(true) => {}
+            Some(false) => return Some(false),
+            None => same = None,
+        }
+    }
+    same
+}
+
 /// Det kurvene har felles, når figuren ser dem på samme linje. `same_line` sier om de ligger der også
 /// med tallene slik de er skrevet; `None` når de ikke gjør det og kan møtes i ett punkt.
+///
+/// Eneste sted som avgjør hva kurver med ender har felles, i planet, i rommet og for grafer (#281). Et
+/// punkt er svaret bare når det er vist at begge kurvene har det.
 pub(crate) fn overlap<K: PartialEq + Clone>(
-    a: &Reach<K>,
-    b: &Reach<K>,
+    curves: &[&Reach<K>],
     same_line: impl FnOnce() -> Related,
 ) -> Option<Shared<K>> {
-    let length = dot(&a.dir, &a.dir).sqrt();
-    let unit: Vec<f64> = a.dir.iter().map(|v| v / length).collect();
-    let along = |e: &End<K>| dot(&e.at, &unit);
-    let ahead = |r: &Reach<K>, i: usize| {
-        let turned = dot(&r.dir, &unit) < 0.0;
-        r.ends[if turned { 1 - i } else { i }].clone()
+    let first = curves.first()?;
+    let length = dot(&first.dir, &first.dir).sqrt();
+    let unit: Vec<f64> = first.dir.iter().map(|v| v / length).collect();
+    // Den siste av startene og den første av slutningene, og om det er avgjort hvilken det er.
+    let mut decided = true;
+    let mut pick = |stop: bool| {
+        let ends = curves.iter().filter_map(|r| {
+            let turned = dot(&r.dir, &unit) < 0.0;
+            r.ends[usize::from(turned != stop)].clone()
+        });
+        ends.reduce(|p, q| {
+            let found = order(&p, &q, &unit);
+            decided &= found.is_some();
+            match found {
+                Some(Ordering::Equal) => End { open: p.open || q.open, ..p },
+                Some(Ordering::Less) => {
+                    if stop {
+                        p
+                    } else {
+                        q
+                    }
+                }
+                Some(Ordering::Greater) => {
+                    if stop {
+                        q
+                    } else {
+                        p
+                    }
+                }
+                None => p,
+            }
+        })
     };
-    // Den siste av startene og den første av slutningene.
-    let pick = |p: Option<End<K>>, q: Option<End<K>>, last: bool| match (p, q) {
-        (Some(p), Some(q)) => Some(if (along(&p) >= along(&q)) == last { p } else { q }),
-        (p, q) => p.or(q),
-    };
-    let start = pick(ahead(a, 0), ahead(b, 0), true);
-    let stop = pick(ahead(a, 1), ahead(b, 1), false);
+    let (start, stop) = (pick(false), pick(true));
     let overlapping = |same: Related| match same {
         Related::Yes => Some(Shared::Stretch),
         Related::Unknown => Some(Shared::Unknown),
@@ -72,30 +135,16 @@ pub(crate) fn overlap<K: PartialEq + Clone>(
     };
     let (Some(start), Some(stop)) = (start, stop) else { return overlapping(same_line()) };
     let near = slack([start.at.as_slice(), stop.at.as_slice()]);
-    let length = along(&stop) - along(&start);
-    if length > near {
-        return overlapping(same_line());
-    }
-    if length < -near {
-        return Some(Shared::Nothing);
-    }
-    if start.key.is_some() && start.key == stop.key {
-        return Some(Shared::Point(start));
-    }
-    // Avstanden langs aksen linjen følger mest.
-    let axis = (0..unit.len()).max_by(|i, j| unit[*i].abs().total_cmp(&unit[*j].abs()))?;
-    let ahead = || {
-        let (p, q) = (start.exact.as_ref()?, stop.exact.as_ref()?);
-        let apart = bin(Sub, q.get(axis)?, p.get(axis)?);
-        match is_zero(&apart)? {
-            true => Some(None),
-            false => Some(Some(is_positive(&apart)? == (unit[axis] > 0.0))),
-        }
-    };
-    match ahead() {
-        Some(None) => Some(Shared::Point(start)),
-        Some(Some(false)) => Some(Shared::Nothing),
-        Some(Some(true)) => overlapping(same_line()),
+    let far = (dot(&stop.at, &unit) - dot(&start.at, &unit)).abs() > near;
+    match order(&start, &stop, &unit).filter(|_| decided || far) {
+        Some(Ordering::Less) => overlapping(same_line()),
+        Some(Ordering::Greater) => Some(Shared::Nothing),
+        Some(Ordering::Equal) if start.open || stop.open => Some(Shared::Nothing),
+        Some(Ordering::Equal) => Some(match same_place(&start, &stop) {
+            Some(true) => Shared::Point(start),
+            Some(false) => Shared::Nothing,
+            None => Shared::Unknown,
+        }),
         None => Some(Shared::Unknown),
     }
 }
