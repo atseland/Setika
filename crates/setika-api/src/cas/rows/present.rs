@@ -185,6 +185,18 @@ pub(super) struct Shown {
 }
 
 impl Walk<'_> {
+    /// Navnet på figuren raden viser når den bare er `$n`: figuren til rad n, eller den rad n selv
+    /// viser med navnet eller et nytt `$n`.
+    fn figure_shown(&self, input: &str) -> Option<String> {
+        let (marked, _) = placeholders(input);
+        let above = self.traces.get(placeholder(marked.trim())?.checked_sub(1)?)?;
+        let row = &above.saved;
+        match row.object(self.c).or_else(|| self.c.get(self.c.find(row.input.trim())?)) {
+            Some(figure) => Some(figure.name.clone()),
+            None => self.figure_shown(&row.input),
+        }
+    }
+
     /// Svaret `outcome` i formen raden viser det. Motoren har regnet eksakt; svarformen avgjør bare
     /// hvilke linjer som vises.
     pub(super) fn shown(&self, saved: &Row, work: &mut Work, outcome: &mut Outcome) -> Shown {
@@ -206,21 +218,28 @@ impl Walk<'_> {
                     && setika_expr::eval_f64(r, &setika_expr::EmptyEnv).is_ok()
             });
         let no_graph = number_only || (outcome.error.is_none() && work.cannot_draw);
-        // `c` etter `c := Sirkel(…)` eller `c: (x - 1)^2 + (y - 2)^2 = 9` viser den samme likningen.
-        let named = match &work.row_expr {
-            Some(Expr::Symbol(name))
+        // `c` etter `c := Sirkel(…)` eller `c: (x - 1)^2 + (y - 2)^2 = 9` viser den samme likningen,
+        // og `$n` gjør det også (T5).
+        let figure = self.figure_shown(&saved.input).or_else(|| match &work.row_expr {
+            Some(Expr::Symbol(name)) => Some(name.clone()),
+            _ => None,
+        });
+        let named = match figure {
+            Some(name)
                 if saved.mode == CasMode::Exact
                     && !work.is_figure
                     && outcome.error.is_none()
                     && matches!(outcome.result, Some(Expr::Equation { .. })) =>
             {
                 let decimal = (form == AnswerForm::Decimal) != saved.flipped;
-                named_conic(name, c, cas, &self.sequential, decimal)
+                named_conic(&name, c, cas, &self.sequential, decimal)
             }
             _ => None,
         };
         let named = named.map(|(equation, sign, expr)| {
             work.circle = expr;
+            // Motoren har skrevet likningen om, og avrundingen der gjelder ikke den som vises.
+            outcome.approximate = sign == crate::ResultSign::Approx;
             (equation, sign)
         });
         // Navnet beholder konstruksjonen, mens $n og #n får likningen.

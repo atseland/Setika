@@ -268,9 +268,11 @@ Orkestratorens valg:
   bruker navnet, står med ≈. En vinkel fra `Vinkel` er vinkelen i vinkelmålet appen står i
   (antall grader i gradmodus, radianer ellers), eksakt når
   motoren regner den fra punktene (`exact_angle`), ellers figurens tall med ≈. Er to av punktene
-  like, har vinkelen ingen verdi, og raden får merknaden `cas.undefined`. En sirkel
-  eller linje laget med en kommando eller et verktøy er likningen
-  (`k + 1` gir `cas.notRelation`), i samme form i raden som lager den og i radene under. Er
+  like, har vinkelen ingen verdi, og raden får merknaden `cas.undefined`. En sirkel,
+  et kjeglesnitt eller en linje laget med en kommando eller et verktøy er likningen
+  (`k + 1` gir `cas.notRelation`), i samme form i raden som lager den og i radene under, også for
+  `$n` alene (#276). Et kjeglesnitt som bare står med desimaltall, regnes videre med alle sifrene i
+  figuren, med ≈. Er
   punktene skrevet med desimaltall, regnes likningen eksakt og vises med desimaltall (D45); en
   linje uten eksakt form (`exact_line` i `measure.rs`) er figurens tall, og raden og radene under
   har ≈. Et punkt eller en vektor er koordinatene, med samme regel: eksakt når de har en eksakt

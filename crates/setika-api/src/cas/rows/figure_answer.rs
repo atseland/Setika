@@ -720,7 +720,8 @@ fn figure_number(c: &Construction, e: &Expr) -> Option<f64> {
 /// Det navnet på figuren `object` står for i regningen (#176, D376 og D377):
 /// det raden som lager figuren, viser, og om det er tilnærmet. Et linjestykke og en bue er
 /// lengden sin, eksakt når den kan avgjøres (D53), ellers figurens flyttall med full presisjon og
-/// merket tilnærmet, så radene som bruker navnet, arver ≈. En sirkel og en linje er likningen, og
+/// merket tilnærmet, så radene som bruker navnet, arver ≈. En sirkel, et kjeglesnitt og en linje er
+/// likningen, og
 /// et punkt eller en vektor er koordinatene ([`coordinate_value`]). `None` for figurene uten ett
 /// tall eller én likning (mangekant, stråle, legeme): de kan ikke brukes i regning.
 pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Option<(Expr, bool)> {
@@ -761,6 +762,7 @@ pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Op
         }
         ObjectKind::Circle => circle_answer(c, object.id, &cas, &Definitions::new(), false)
             .map(|(_, exact, e)| (e, !exact)),
+        ObjectKind::Conic => conic_value(c, object),
         ObjectKind::Line => super::measure::exact_line(c, object, &cas)
             .map(|e| (e, false))
             .or_else(|| Some((measured_line(c, object)?, true))),
@@ -892,7 +894,7 @@ pub(crate) fn name_is_approximate(c: &Construction, name: &str, from_row: bool) 
                     | ObjectKind::Sphere
             ) || !from_row
                 && (super::measure::is_point_or_vector(o.kind) && exact_form(c, o.id).is_none()
-                    || o.kind == ObjectKind::Line
+                    || matches!(o.kind, ObjectKind::Line | ObjectKind::Conic)
                         && matches!(
                             symbolic::lookup(c).binding(name),
                             Some(symbolic::Binding::Unusable)
@@ -1186,15 +1188,34 @@ pub(super) fn named_conic(
         let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
         return Some((shown, sign, Some(expr)));
     }
-    let written = object.definition.expr();
-    let (shown, sign) = match (object.kind, written) {
+    let written = c.definition_expr(object.id).ok();
+    let (shown, sign) = match (object.kind, written.as_ref()) {
         // Et plan skrevet som likning står slik det er skrevet.
         (ObjectKind::Plane, Some(Expr::Equation { .. })) => return None,
         (ObjectKind::Surface, _) => sphere_form(object, c)?,
         (ObjectKind::Plane | ObjectKind::Sphere, _) => surface_form(object, c, decimal)?,
-        _ => conic_form(object, written?, c, true)?,
+        _ => conic_form(object, written.as_ref()?, c, true)?,
     };
     Some((shown, sign, None))
+}
+
+/// Likningen navnet på et kjeglesnitt står for i regning: den raden viser, og med alle sifrene i
+/// figuren når den bare finnes med desimaltall.
+fn conic_value(c: &Construction, object: &setika_geo::GeoObject) -> Option<(Expr, bool)> {
+    use crate::render::conic;
+    let written = c.definition_expr(object.id).ok()?;
+    let equation = |value: ValueDto| match setika_expr::parse(&value.text) {
+        Ok(e @ Expr::Equation { .. }) => Some(e),
+        _ => None,
+    };
+    match conic::exact(object) {
+        Some(exact) if conic::as_written(&exact, c, object.id) != Some(false) => {
+            let exact = equation(exact)?;
+            let decimal = setika_cas::has_decimal(&written);
+            Some((if decimal { from_decimals(&exact) } else { exact }, false))
+        }
+        _ => Some((equation(conic::full(object)?)?, true)),
+    }
 }
 
 fn conic_form(
