@@ -20,6 +20,10 @@ use crate::symbolic;
 #[derive(Default)]
 pub(crate) struct Hits {
     pub points: Vec<Point3>,
+    /// Parameteren på (den første) kurven i hvert punkt, når den er løsningen av en likning.
+    at: Vec<f64>,
+    /// Løsningene som er funnet eksakt underveis, med tallet hver av dem er.
+    roots: Vec<(f64, Expr)>,
     /// Parameteren og området punktene er fra, når det kan finnes flere utenfor.
     pub searched: Option<(String, f64, f64)>,
     /// Kurven ligger i det andre, så de har felles punkter overalt.
@@ -42,9 +46,12 @@ impl Hits {
 const FIRST: &str = "x";
 const SECOND: &str = "y";
 
+/// Koordinatene til et punkt, som uttrykk.
+type Triple = [Expr; 3];
+
 /// Kurven i et argument: koordinatene, parameteren og området den er gitt i.
 struct Curve {
-    components: [Expr; 3],
+    components: Triple,
     param: String,
     ends: [f64; 2],
     /// Endene slik de er skrevet.
@@ -141,8 +148,35 @@ impl Curve {
         Some(true)
     }
 
+    /// Finnes alle koordinatene for `root`, slik de er skrevet? `(t^2 - 2)/(t^2 - 2)` har et hull i
+    /// `sqrt(2)`, også når flyttallet der er 1.
+    fn exists_at(&self, state: &State, root: &Expr) -> bool {
+        let at = [(FIRST.to_owned(), root.clone())];
+        self.written(state).iter().all(|c| setika_cas::undefined_where(c, &at, false).is_empty())
+    }
+
+    /// Er det bevist at koordinatene finnes for alle parameterverdier?
+    fn exists_everywhere(&self, state: &State) -> bool {
+        self.written(state).iter().all(|c| setika_cas::defined_everywhere(c, FIRST))
+    }
+
+    /// Koordinatene i [`FIRST`] med navnene satt inn.
+    fn written(&self, state: &State) -> Triple {
+        self.renamed(FIRST).map(|c| exact::written(state, &c).unwrap_or(exact::floats(state, &c)))
+    }
+
+    /// Koordinatene for `root`, regnet eksakt. `None` når noe i dem bare er kjent som flyttall.
+    fn exact_at(&self, state: &State, root: &Expr) -> Option<Triple> {
+        let at = [(FIRST.to_owned(), root.clone())];
+        let items = self.renamed(FIRST).map(|c| {
+            let value = symbolic::substitute(&exact::written(state, &c)?, &at);
+            exact::worked_out(&value).filter(|v| v.free_symbols().is_empty())
+        });
+        items.into_iter().collect::<Option<Vec<_>>>()?.try_into().ok()
+    }
+
     /// Koordinatene med parameteren byttet mot `name`.
-    fn renamed(&self, name: &str) -> [Expr; 3] {
+    fn renamed(&self, name: &str) -> Triple {
         let to = [(self.param.clone(), Expr::symbol(name))];
         self.components.each_ref().map(|c| symbolic::substitute(c, &to))
     }
@@ -318,15 +352,28 @@ impl Target {
         let equation = Expr::equation(self.exact.clone()?, Expr::int(0));
         let unknown = [FIRST.to_owned()];
         let found = setika_cas::solve_in(&equation, &unknown, setika_cas::Domain::Real).ok()?;
-        found.into_iter().find_map(|solution| {
+        let near = found.into_iter().filter_map(|solution| {
             let setika_cas::Solution::Values { values, exact: true, .. } = solution else {
                 return None;
             };
             let [(_, value)] = values.as_slice() else { return None };
-            let at = eval_f64(value, &EmptyEnv).ok()?;
-            ((at - t).abs() <= 1e-9 * (1.0 + t.abs())).then(|| value.clone())
-        })
+            let value = &member_near(value, t)?;
+            let off = (eval_f64(value, &EmptyEnv).ok()? - t).abs();
+            (off <= 1e-9 * (1.0 + t.abs())).then(|| (off, value.clone()))
+        });
+        near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, value)| value)
     }
+}
+
+/// Leddet nærmest `t` når løsningen `value` er en familie (`π/2 + k·π`), og ellers løsningen selv.
+fn member_near(value: &Expr, t: f64) -> Option<Expr> {
+    let names: Vec<String> = value.free_symbols().into_iter().collect();
+    let [number] = names.as_slice() else { return names.is_empty().then(|| value.clone()) };
+    let member = |k: Expr| symbolic::substitute(value, &[(number.clone(), k)]);
+    let at = |k| eval_f64(&member(Expr::int(k)), &EmptyEnv).ok();
+    let (first, step) = (at(0)?, at(1)? - at(0)?);
+    let k = ((t - first) / step).round();
+    (k.abs() < 1e9).then(|| member(Expr::int(k as i64)))
 }
 
 /// Punktene på kurven for løsningene `roots`: de som er i definisjonsmengden, og der alle
@@ -334,6 +381,7 @@ impl Target {
 fn place(state: &State, curve: &Curve, target: &Target, roots: &[f64]) -> Hits {
     let env = GeoEnv::new(state);
     let mut found = Vec::new();
+    let everywhere = curve.exists_everywhere(state);
     for &t in roots {
         let nearest = |end: f64| roots.iter().all(|r| (r - end).abs() >= (t - end).abs());
         let is_end = |i| target.is_zero_at(&curve.bound(state, i)?);
@@ -342,6 +390,10 @@ fn place(state: &State, curve: &Curve, target: &Target, roots: &[f64]) -> Hits {
             Some(false) => continue,
             None => return Hits::undecided(),
         }
+        // Med avrundede tall i flaten er den nærmeste løsningen ikke den eksakte, og flyttallet avgjør.
+        if !everywhere && target.root_near(t).is_some_and(|root| !curve.exists_at(state, &root)) {
+            continue;
+        }
         match point_at(state, curve, &env, t, &|| target.root_near(t)) {
             Some(Some(p)) => found.push((t, p)),
             Some(None) => {}
@@ -349,7 +401,7 @@ fn place(state: &State, curve: &Curve, target: &Target, roots: &[f64]) -> Hits {
         }
     }
     match apart_exactly(found) {
-        Some(points) => Hits { points, ..Hits::default() },
+        Some((at, points)) => Hits { points, at, ..Hits::default() },
         None => Hits::undecided(),
     }
 }
@@ -377,16 +429,14 @@ fn point_at(
     }
     // En kant av definisjonsmengden: `sqrt(t - sqrt(2))` finnes i `sqrt(2)`, `1/(t^2 - 2)` ikke.
     let exact = root().and_then(|root| {
-        let put = [(FIRST.to_owned(), root)];
-        let mut numbers = [0.0; 3];
-        for (number, component) in numbers.iter_mut().zip(curve.renamed(FIRST)) {
-            let value = symbolic::substitute(&exact::written(state, &component)?, &put);
-            *number = setika_cas::simplify(&value)
-                .ok()
-                .and_then(|v| eval_f64(&v, &EmptyEnv).ok())
-                .unwrap_or(f64::NAN);
-        }
-        Some(Point3::from(numbers))
+        let items = curve.renamed(FIRST).map(|c| {
+            let put = [(FIRST.to_owned(), root.clone())];
+            let value = symbolic::substitute(&exact::written(state, &c)?, &put);
+            let value = setika_cas::simplify(&value).ok();
+            Some(value.and_then(|v| eval_f64(&v, &EmptyEnv).ok()).unwrap_or(f64::NAN))
+        });
+        let [x, y, z] = items;
+        Some(Point3::new(x?, y?, z?))
     });
     match exact {
         Some(p) => Some(p.is_finite().then_some(p)),
@@ -409,7 +459,7 @@ fn apart(points: impl Iterator<Item = Point3>) -> Vec<Point3> {
 /// Som [`apart`] for løsninger av likningen, der to punkter kan ligge tett. `None` når flyttallene
 /// ikke skiller dem.
 #[expect(clippy::float_cmp, reason = "samme parameter er samme løsning")]
-fn apart_exactly(points: Vec<(f64, Point3)>) -> Option<Vec<Point3>> {
+fn apart_exactly(points: Vec<(f64, Point3)>) -> Option<(Vec<f64>, Vec<Point3>)> {
     let mut found: Vec<(f64, Point3)> = Vec::new();
     for (t, p) in points {
         let noise = 1e-12 * (1.0 + t.abs()) * (1.0 + p.length());
@@ -419,7 +469,7 @@ fn apart_exactly(points: Vec<(f64, Point3)>) -> Option<Vec<Point3>> {
             None => found.push((t, p)),
         }
     }
-    Some(found.into_iter().map(|(_, p)| p).collect())
+    Some(found.into_iter().unzip())
 }
 
 /// Tallet som uttrykk.
@@ -554,7 +604,7 @@ fn solved_curves(state: &State, a: &Curve, b: &Curve) -> Option<Hits> {
     let unknowns = [FIRST.to_owned(), SECOND.to_owned()];
     let found =
         setika_cas::solve_in(&Expr::List(equations), &unknowns, setika_cas::Domain::Real).ok()?;
-    let mut hits = Vec::new();
+    let (mut hits, mut roots) = (Vec::new(), Vec::new());
     for solution in found {
         let setika_cas::Solution::Values { values, exact: true, conditions } = solution else {
             return None;
@@ -584,17 +634,23 @@ fn solved_curves(state: &State, a: &Curve, b: &Curve) -> Option<Hits> {
             _ => return Some(Hits::undecided()),
         }
         // Begge kurvene må være definert der.
+        if !(a.exists_at(state, root) && b.exists_at(state, other)) {
+            continue;
+        }
         let first = point_at(state, a, &env, t, &|| Some(root.clone()));
         let second = point_at(state, b, &env, u, &|| Some(other.clone()));
         match (first, second) {
-            (Some(Some(p)), Some(Some(_))) => hits.push((t, p)),
+            (Some(Some(p)), Some(Some(_))) => {
+                hits.push((t, p));
+                roots.push((t, root.clone()));
+            }
             (Some(None), _) | (_, Some(None)) => {}
             _ => return Some(Hits::undecided()),
         }
     }
     hits.sort_by(|p, q| p.0.total_cmp(&q.0));
     Some(match apart_exactly(hits) {
-        Some(points) => Hits { points, ..Hits::default() },
+        Some((at, points)) => Hits { points, at, roots, ..Hits::default() },
         None => Hits::undecided(),
     })
 }
@@ -603,6 +659,27 @@ fn solved_curves(state: &State, a: &Curve, b: &Curve) -> Option<Hits> {
 pub(crate) fn of_object(state: &State, expr: &Expr) -> Option<Hits> {
     let args = find_intersection(state, expr)?;
     hits(&arguments(state, args))
+}
+
+/// Koordinatene til skjæringspunktet `expr` med en kurve, regnet eksakt, og om noe i skjæringen er
+/// skrevet med desimaltall. `None` når parameteren der, eller noe i figurene, bare er et flyttall.
+pub(crate) fn exact_point(state: &State, expr: &Expr) -> Option<(Triple, bool)> {
+    let args = find_intersection(state, expr)?;
+    let a = arguments(state, args);
+    let hits = hits(&a)?;
+    let index = if args.len() > 2 { a.number(2)? } else { 1.0 };
+    let t = *hits.at.get((index as usize).checked_sub(1)?)?;
+    let i = usize::from(type_of(state, &args[0]) != Ty::Curve);
+    let curve = Curve::read(state, &args[i])?;
+    let (root, others) = if type_of(state, &args[1 - i]) == Ty::Curve {
+        let known = hits.roots.iter().find(|(at, _)| at.total_cmp(&t).is_eq());
+        (known?.1.clone(), Curve::read(state, &args[1 - i])?.written(state).to_vec())
+    } else {
+        let target = Target::new(state, &curve, &surface(&a, 1 - i)?);
+        (target.root_near(t)?, vec![target.exact?])
+    };
+    let decimal = curve.written(state).iter().chain(&others).any(setika_cas::has_decimal);
+    Some((curve.exact_at(state, &root)?, decimal))
 }
 
 // Newton i normaliserte parameterintervaller. For to kurver brukes minste kvadrater.

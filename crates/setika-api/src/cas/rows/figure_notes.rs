@@ -276,10 +276,9 @@ pub(super) fn crossing_note(
             ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Line3 | ObjectKind::Circle3
         ) && !o.value.is_defined()
     });
-    // En kurve i rommet uten definisjonsmengde, der bare en del av den er undersøkt (#272). De andre
-    // treffene står på egne rader med nummer, og merknaden står på den første.
+    // En kurve i rommet uten definisjonsmengde, der bare en del av den er undersøkt (#272).
     let searched = match objects.as_slice() {
-        [first] if args.len() == 2 => c.curve_search(first.id),
+        [first, ..] if args.len() == 2 => c.curve_search(first.id),
         _ => None,
     };
     if !empty {

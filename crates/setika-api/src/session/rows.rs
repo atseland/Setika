@@ -704,6 +704,7 @@ impl Session {
     /// Etter at punkter er dratt: radene som viser et fritt punkt, får de nye koordinatene.
     pub(crate) fn follow_points(&mut self) {
         let mut rows = document::rows(&self.surface.construction);
+        crate::cas::rows::add_missing_solutions(&mut self.surface.construction, &rows);
         let Some(first) = crate::cas::rows::follow_points(&self.surface.construction, &mut rows)
         else {
             return;

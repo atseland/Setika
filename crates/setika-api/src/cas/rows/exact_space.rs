@@ -305,8 +305,8 @@ pub(super) fn matches_figure(exact: &[Expr], figure: &[f64]) -> bool {
 
 /// Tallene `items` slik svaret viser dem: med desimaler når noe er skrevet med desimaltall (D45),
 /// og `None` når desimalene er avrundet.
-fn shown_form(reader: &Reader<'_>, exact: Expr) -> Option<Expr> {
-    match reader.has_decimal() {
+fn shown_form(decimal: bool, exact: Expr) -> Option<Expr> {
+    match decimal {
         true => decimal_form(exact).map(|e| from_decimals(&e)),
         false => Some(exact),
     }
@@ -329,12 +329,18 @@ pub(super) fn exact_coordinates(c: &Construction, object: &GeoObject) -> Option<
     if object.definition.expr().is_some_and(|e| e.coordinates().is_some()) {
         return None;
     }
-    let (reader, thing) = read(c, object)?;
+    let (thing, decimal) = match c.exact_curve_crossing(object.id) {
+        Some((items, decimal)) => (Thing::Point(items), decimal),
+        None => {
+            let (reader, thing) = read(c, object)?;
+            (thing, reader.has_decimal())
+        }
+    };
     let (Thing::Point(items) | Thing::Vector(items)) = &thing else { return None };
     if !matches_figure(items, &[figure.x, figure.y, figure.z]) {
         return None;
     }
-    shown_form(&reader, canonical(&thing)?)
+    shown_form(decimal, canonical(&thing)?)
 }
 
 /// Punktet og retningen til linjen `object` i rommet, slik svaret viser dem.
@@ -358,7 +364,10 @@ pub(crate) fn exact_space_line(c: &Construction, object: &GeoObject) -> Option<(
     if !same {
         return None;
     }
-    Some((shown_form(&reader, tuple(&point))?, shown_form(&reader, vector(&direction))?))
+    Some((
+        shown_form(reader.has_decimal(), tuple(&point))?,
+        shown_form(reader.has_decimal(), vector(&direction))?,
+    ))
 }
 
 /// Sentrum og radius til sirkelen `object` i rommet.
@@ -372,7 +381,10 @@ pub(crate) fn exact_space_circle(c: &Construction, object: &GeoObject) -> Option
     if !same {
         return None;
     }
-    Some((shown_form(&reader, tuple(&center))?, shown_form(&reader, radius)?))
+    Some((
+        shown_form(reader.has_decimal(), tuple(&center))?,
+        shown_form(reader.has_decimal(), radius)?,
+    ))
 }
 
 /// Likningen til planet eller kula `object`, og om noe av den er skrevet med desimaltall.

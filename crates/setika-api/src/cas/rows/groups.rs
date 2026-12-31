@@ -4,7 +4,7 @@
 use super::object_rows::value_of;
 use super::row::Row;
 use setika_expr::{Expr, Message, msg};
-use setika_geo::{Construction, Definition as Built, ObjectId};
+use setika_geo::{Construction, Definition as Built, Dimension, ObjectId};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Objektene teksten i raden lager i tillegg til `main`, og som ingen rad viser: sidene i en
@@ -35,6 +35,20 @@ fn call_value(c: &Construction, id: ObjectId) -> Option<Expr> {
     let name = &c.get(id)?.name;
     let expr = c.definition_expr(id).ok()?;
     Some(value_of(&expr, name).unwrap_or(&expr).clone())
+}
+
+/// Punktene en kurve i rommet har fått flere av etter at et tall eller et punkt er dratt, lages for
+/// radene som viser alle ([`Construction::add_missing_solutions`]).
+pub(crate) fn add_missing_solutions(c: &mut Construction, rows: &[Row]) {
+    if c.dimension() != Dimension::Space {
+        return;
+    }
+    let mut found = Groups::new(c, rows).solutions();
+    found.sort_unstable();
+    for ids in found {
+        // Kan punktene ikke lages, står raden med dem den har.
+        let _ = c.add_missing_solutions(&ids);
+    }
 }
 
 /// Oppslaget [`companions`] svarer fra, for én konstruksjon og ett sett rader: verdien til hvert
@@ -157,6 +171,22 @@ impl<'c> Groups<'c> {
             .collect()
     }
 
+    /// Lager raden til `main` alle løsningene av kallet? Bare når teksten er skrevet uten indeksen
+    /// (`Skjæring(c, f)`); `Skjæring(c, f, 1)` lager én. Teksten tolkes bare for et kall med indeks til
+    /// slutt; ellers tolket hver forespørsel alle radene (E10).
+    fn makes_all_solutions(&self, main: ObjectId, args: &[Expr]) -> bool {
+        let written = || self.first_input.get(&main).and_then(|input| written_args(input));
+        matches!(args.last(), Some(Expr::Number(_))) && written().is_none_or(|n| n < args.len())
+    }
+
+    /// Løsningene hver rad med alle løsningene av et kall har nå, hovedobjektet først.
+    fn solutions(&self) -> Vec<Vec<ObjectId>> {
+        let mains = self.in_rows.iter().filter(|id| {
+            self.calls.get(id).is_some_and(|(_, args)| self.makes_all_solutions(**id, args))
+        });
+        mains.map(|&id| std::iter::once(id).chain(self.of(id)).collect()).collect()
+    }
+
     fn candidates(&self, main: ObjectId) -> Vec<ObjectId> {
         let Some(object) = self.c.get(main) else { return Vec::new() };
         let free = |id: &ObjectId| !self.in_rows.contains(id);
@@ -166,12 +196,7 @@ impl<'c> Groups<'c> {
         }
         let Some((command, args)) = self.calls.get(&main) else { return Vec::new() };
         let symbol = Expr::symbol(object.name.clone());
-        // Raden lager de andre løsningene bare når teksten er skrevet uten indeksen
-        // (`Skjæring(c, f)`); `Skjæring(c, f, 1)` lager én. Teksten tolkes bare for et kall med
-        // indeks til slutt; ellers tolket hver forespørsel alle radene (E10).
-        let indexed = matches!(args.last(), Some(Expr::Number(_)));
-        let written = || self.first_input.get(&main).and_then(|input| written_args(input));
-        let all_solutions = indexed && written().is_none_or(|n| n < args.len());
+        let all_solutions = self.makes_all_solutions(main, args);
         // Samme kall med en annen indeks til slutt.
         let same_call = |other: &[Expr]| {
             all_solutions

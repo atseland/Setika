@@ -342,3 +342,98 @@ fn a_crossing_is_used_as_what_it_is() {
     put_at(&mut s, 1, "p := Plan(z = 0)");
     assert_eq!(told(&second(&s)), "→ A = (1, 2, 0)");
 }
+
+/// Punktene i rad `at`, som [`told`].
+fn told_at(s: &Session, at: usize) -> String {
+    told(&s.cas_rows()[at])
+}
+
+/// #277: en skjæring med en kurve gir alle punktene i raden, som i planet, og eksakt når
+/// parameteren er det. Et nummer velger ett av dem.
+#[test]
+fn a_curve_in_space_gives_all_the_crossings_in_the_row() {
+    let parabola = "q(t) := [t, t^2, 0]";
+    assert_eq!(last(&[parabola, "Skjæring(y = 4, q)"]), "→ A = (-2, 4, 0) | → B = (2, 4, 0)");
+    assert_eq!(last(&[parabola, "Skjæring(q, y = 4)"]), "→ A = (-2, 4, 0) | → B = (2, 4, 0)");
+    assert_eq!(
+        last(&[parabola, "P := Skjæring(q, y = 5)"]),
+        "→ P = (-sqrt(5), 5, 0) | → A = (sqrt(5), 5, 0)"
+    );
+    assert_eq!(last(&[parabola, "Skjæring(q, y = 4)", "Avstand(A, B)"]), "= 4");
+    let cubic = "q(t) := [t^3 - t, t, 0]";
+    assert_eq!(
+        last(&[cubic, "Skjæring(q, x = 0)"]),
+        "→ A = (0, -1, 0) | → B = (0, 0, 0) | → C = (0, 1, 0)"
+    );
+    assert_eq!(last(&[cubic, "Skjæring(q, x = 0, 3)"]), "→ A = (0, 1, 0)");
+    assert_eq!(note(&[cubic, "Skjæring(q, x = 0, 4)"]).as_deref(), Some("row.noCrossing"));
+    let line = "s(t) := (t, 2, 0)";
+    assert_eq!(
+        last(&["r(t) := (t, t^2, 0)", line, "Skjæring(r, s)"]),
+        "→ A = (-sqrt(2), 2, 0) | → B = (sqrt(2), 2, 0)"
+    );
+    let circle = "r(t) := (cos(t), sin(t), t), 0 <= t <= 2pi";
+    assert_eq!(last(&[circle, "Skjæring(r, x = 0)"]), "→ A = (0, 1, π/2) | → B = (0, -1, 3*π/2)");
+    // Med desimaltall i tallene er punktene avrundet (D45).
+    let rounded = last(&["q(t) := [t, t^2, 0.5]", "Skjæring(q, y = 2)"]);
+    assert_eq!(rounded, "→ A ≈ (-1.414, 2, 0.5) | → B ≈ (1.414, 2, 0.5)");
+}
+
+/// #277: raden eier punktene når kurven, raden eller en glider endres, og når noe angres.
+#[test]
+fn the_row_keeps_all_the_crossings_with_a_curve() {
+    let both = "→ A = (-2, 4, 0) | → B = (2, 4, 0)";
+    let mut s = space(&["f(t) := [t, t^2, 0]", "Skjæring(f, y = 4)", "l := Linje(B, (0, 0, 1))"]);
+    for (curve, wanted) in
+        [("[t, t^2 + 4, 0]", "→ A = (0, 4, 0)"), ("[t, t^2 + 5, 0]", ""), ("[t, t^2, 0]", both)]
+    {
+        put_at(&mut s, 1, &format!("f(t) := {curve}"));
+        assert_eq!(told_at(&s, 1), wanted, "{curve}");
+        assert_eq!(s.cas_rows().len(), 3, "{curve}");
+    }
+    assert!(!told_at(&s, 2).is_empty());
+    put_at(&mut s, 2, "Skjæring(f, y = 4, 2)");
+    assert_eq!(told_at(&s, 1), "→ A = (2, 4, 0)");
+    assert!(s.undo());
+    assert_eq!(told_at(&s, 1), both);
+    assert!(s.cas_delete(2));
+    assert!(s.construction().objects().all(|o| o.name != "A" && o.name != "B"));
+
+    let mut s = space(&["a := 0", "f(t) := [t, t^2, 0]", "Skjæring(f, y = a)"]);
+    s.cas_show(1, true);
+    put_at(&mut s, 3, "Skjæring(f, y = a)");
+    assert_eq!(told_at(&s, 2), "→ A = (0, 0, 0)");
+    let a = s.construction().find("a").expect("glideren").0;
+    assert!(s.set_slider(a, 4.0, None));
+    assert_eq!(told_at(&s, 2), both);
+    assert!(s.set_slider(a, -1.0, None));
+    assert_eq!(told_at(&s, 2), "");
+    assert!(s.set_slider(a, 4.0, None));
+    assert_eq!((told_at(&s, 2).as_str(), s.cas_rows().len()), (both, 3));
+    let mut opened = session_on(SurfaceKind::Space);
+    opened.load_document(&s.to_document().expect("lagret")).expect("åpnet");
+    opened.set_surface(SurfaceKind::Space);
+    assert_eq!((told_at(&opened, 2).as_str(), opened.cas_rows().len()), (both, 3));
+    while told_at(&s, 2) != "→ A = (0, 0, 0)" {
+        assert!(s.undo());
+    }
+    assert!(s.construction().find("B").is_none());
+}
+
+/// #277: der koordinatene ikke er definert slik de er skrevet, er det et hull og ikke noe treff.
+#[test]
+fn a_hole_in_a_curve_in_space_is_not_a_crossing() {
+    let hole = "r(t) := (sqrt(t), (t^2 - 2)/(t^2 - 2), t^2)";
+    let line = "r(t) := (t, (t^2 - 4)/(t - 2), t^2)";
+    for rows in [
+        &[hole, "Skjæring(r, z = 2)"] as &[&str],
+        &[line, "Skjæring(r, x = 2)"],
+        &["r(t) := (t, t/t, 0)", "s(t) := (0, 1, t)", "Skjæring(r, s)"],
+        &["r(t) := (t, t/t, 0)", "s(t) := (0, 1, t)", "Skjæring(s, r)"],
+    ] {
+        assert_eq!(last(rows), "", "{rows:?}");
+        assert_eq!(note(rows).as_deref(), Some("row.noCrossing"), "{rows:?}");
+    }
+    assert_eq!(last(&[line, "Skjæring(r, z = 4)"]), "→ A = (-2, 0, 4)");
+    assert_eq!(last(&[hole, "Skjæring(r, z = 4)"]), "→ A = (sqrt(2), 1, 4)");
+}

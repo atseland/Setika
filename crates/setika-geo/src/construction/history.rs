@@ -40,17 +40,6 @@ impl Construction {
                 }
                 // Et boksplott under er slettet eller definert om: de over flytter seg ned.
                 crate::paths::restack(Some(&before.state), &mut self.state);
-                for expr in crate::space::new_intersections(&before.state, &self.state) {
-                    self.next_id += 1;
-                    Self::insert_object(
-                        &mut self.state,
-                        ObjectId(self.next_id),
-                        None,
-                        crate::Definition::Expression(expr),
-                        self.labeling,
-                        &self.reserved,
-                    )?;
-                }
             }
             Ok((value, changed))
         }));

@@ -124,6 +124,12 @@ svaret med svarrundingen og ≈. Skriv ikke en egen eksakt regel for ett par av 
 kurve er innenfor grensene i mengden, og om alle tre koordinatene finnes der. Lar det seg ikke avgjøre, er objektet
 udefinert med `space.crossingTooClose`, også inne i et annet kall; «skjærer ikke» sies bare når det er avgjort.
 
+En kurve kan ha mange punkter felles med det andre. Da er raden som i planet: ett objekt per punkt, med nummeret i
+kallet, og raden eier dem alle. Får kurven flere punkter mens en glider eller et punkt dras, lager økta dem for radene
+uten nummer (`cas/rows/groups.rs::add_missing_solutions`). Punktene er eksakte når parameteren er løsningen av en
+likning (`space/crossing.rs::exact_point`), og om koordinatene finnes der, avgjør CAS av uttrykkene slik de er skrevet:
+`(t^2 - 2)/(t^2 - 2)` har et hull i `sqrt(2)`.
+
 ### Parameterframstilling
 
 En linje kan skrives `P + t*v`, eller som likning (D402): `(x, y, z) = P + t*v`, `[x, y, z] = …`, `X = P + t*v` og

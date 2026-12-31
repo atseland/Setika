@@ -4,12 +4,12 @@ kommando: Skjæring
 
 ## Svaret
 
-Lager skjæringspunktene i grafikken og viser koordinatene, ett per linje, for eksempel $A = (-2, 0)$ og $B = (3, 5)$. Finner Setika koordinatene eksakt, står punktene eksakt, og knappen til høyre i raden bytter dem til desimaltall. Er en eksakt koordinat lang, står desimaltallet på linja under. Kan skjæringen bare finnes ved et numerisk søk i utsnittet, står punktene bare med ≈ og en merknad om at det kan finnes flere. Skjærer grafene hverandre i uendelig mange punkter, som $\sin(x)$ og $y = 0$, står punktene i utsnittet med en merknad om det. Gi en av funksjonene en definisjonsmengde, for eksempel `f(x) := sin(x), 0 <= x <= 7`, så står alle punktene i den. I **3D-grafikk** kan svaret være et punkt, en linje eller en sirkel med sentrum $M$ og radius $r$, og tre plan som `Skjæring(x + y + z = 1, y = 0, z = 0)` gir punktet der de møtes.
+Lager skjæringspunktene i grafikken og viser koordinatene, ett per linje, for eksempel $A = (-2, 0)$ og $B = (3, 5)$. Finner Setika koordinatene eksakt, står punktene eksakt, og knappen til høyre i raden bytter dem til desimaltall. Er en eksakt koordinat lang, står desimaltallet på linja under. Kan skjæringen bare finnes ved et numerisk søk i utsnittet, står punktene bare med ≈ og en merknad om at det kan finnes flere. Skjærer grafene hverandre i uendelig mange punkter, som $\sin(x)$ og $y = 0$, står punktene i utsnittet med en merknad om det. Gi en av funksjonene en definisjonsmengde, for eksempel `f(x) := sin(x), 0 <= x <= 7`, så står alle punktene i den. I **3D-grafikk** kan svaret være ett eller flere punkter, en linje eller en sirkel med sentrum $M$ og radius $r$, og tre plan som `Skjæring(x + y + z = 1, y = 0, z = 0)` gir punktet der de møtes.
 
 ## Begrensninger
 
 - To kuler som skjærer hverandre, har en sirkel felles. Den lager ikke Setika, og raden sier det.
-- I planet kan argumentene være `x` og tall: `x` er grafen $y = x$, og `4` er grafen $y = 4$. Skriv `Skjæring(f, g, 2)` med to grafer og et nummer for å få punkt nummer 2.
+- I planet kan argumentene være `x` og tall: `x` er grafen $y = x$, og `4` er grafen $y = 4$. Skriv `Skjæring(f, g, 2)` med to grafer og et nummer for å få punkt nummer 2. Det virker også med en kurve i 3D-grafikk.
 - En likning som `x^3 + y^3 = 9` kan skjære en linje, et linjestykke eller en graf. To slike kurver, eller en slik kurve og en sirkel, kan Setika ikke skjære. Da står det i raden.
 - Kan Setika vise at objektene ikke skjærer hverandre, står «Objektene skjærer ikke hverandre.» under raden: som feil for to funksjoner, som merknad for en sirkel og en linje.
 - Faller objektene sammen, som to like linjer eller plan, står «Objektene faller sammen, så de har felles punkter overalt.» som merknad.
