@@ -284,11 +284,10 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
     cas::remembering_derivatives(|| evaluated(expr, lookup))
 }
 
-/// Kravene en derivert eller en kommando i `body` har mistet ([`cas::carries_conditions`]): `1/x`, den
-/// deriverte av `ln(x)`, mister `x > 0`, og `Integral(sqrt(x)^2)` mister `x ≥ 0`. Er det noen, må den
-/// som bruker `body`, regne med den slik den er skrevet. `params` er variablene når det er en funksjon.
+/// Kravene en derivert i funksjonen `body` av `params` har mistet: `1/x`, den deriverte av `ln(x)`,
+/// mister `x > 0`. Er det noen, må den som bruker funksjonen, regne med `body` slik den er skrevet.
 /// `domain` er den oppgitte definisjonsmengden.
-pub fn lost_by_command(
+pub fn lost_by_derivative(
     body: &Expr,
     params: &[String],
     domain: Option<&Expr>,
@@ -298,7 +297,8 @@ pub fn lost_by_command(
         let derivative = match e {
             Expr::Symbol(name) => derived_parameter(name, lookup).is_some(),
             Expr::Call { name, .. } => {
-                cas::carries_conditions(name) || derived_parameter(name, lookup).is_some()
+                family(name) == Some(Family::Derivative)
+                    || derived_parameter(name, lookup).is_some()
             }
             _ => false,
         };
@@ -391,7 +391,7 @@ fn evaluated(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
         }
         other => {
             let result = finish(&mut evaluator, other, &Names::new())?;
-            let mut found = std::mem::take(&mut evaluator.restrictions);
+            let found = std::mem::take(&mut evaluator.restrictions);
             if found.is_empty() {
                 return Ok(result);
             }
@@ -411,8 +411,6 @@ fn evaluated(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
                 result => {
                     // Også et konstant svar (`Deriver(u)` med `u(x) := 2x`) gjelder bare på mengden.
                     let params = vec![single_variable(&found)?];
-                    let (result, domain) = conditions_as_domain(result, Some(&params));
-                    found.extend(domain);
                     let pieces = somewhere(carried(
                         vec![Piece::plain(result)],
                         &found,

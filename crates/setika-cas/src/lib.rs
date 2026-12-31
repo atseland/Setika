@@ -85,7 +85,8 @@ pub use budget::{
 pub use command::command_names;
 pub use command::{
     Mode, Where, command_op, counted_names, eval_command, eval_command_written, eval_graph,
-    integral_between, is_command, is_matrix_command, takes_function, tangent_curve_is_second,
+    integral_between, is_command, is_matrix_command, nothing_found, takes_function,
+    tangent_curve_is_second,
 };
 pub use condition::{
     ALL, ALL_COMPLEX, Assumptions, Sign, SplitAnswer, WHEN, all_unknowns, condition_text,
@@ -93,9 +94,9 @@ pub use condition::{
     solutions_as_statement, split_condition,
 };
 pub use constraint::{
-    carries_conditions, command_scope, derived_mark, derived_since, holes, lost_conditions,
-    remember_answer, remember_derivative, remembering_derivatives, replace_derived,
-    undefined_message, undefined_where, written_domain,
+    computed_scope, derivative_scope, derived_mark, derived_since, holes, lost_conditions,
+    remember_derivative, remembering_derivatives, replace_derived, undefined_message,
+    undefined_where, written_domain,
 };
 pub use decimal::{decimalize, has_decimal};
 pub use enclosure::Enclosed;

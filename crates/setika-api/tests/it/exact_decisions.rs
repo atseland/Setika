@@ -976,63 +976,6 @@ fn a_moved_line_beside_a_curve_does_not_touch_it() {
     assert_eq!(last(&s), "row.noCrossing");
 }
 
-/// #278: `$n` står for uttrykket slik det er skrevet når forkortingen tok bort et krav. Raden viser
-/// det samme som før.
-#[test]
-fn a_fetched_answer_keeps_the_conditions_it_was_written_with() {
-    check(&[
-        ("x/x + x", "= x + 1"),
-        ("x/x + x ;; $1", "= x + 1"),
-        ("x/x + x ;; Løs($1 = 1)", "= {}"),
-        ("x/x + x ;; Løs($1 = 3)", "x = 2"),
-        ("x/x + x ;; $1 + 1", "= x + 2"),
-        ("x/x + x ;; Bytt($1; x = 0)", "cas.undefinedAt"),
-        ("Forenkle(x/x + x) ;; Løs($1 = 1)", "= {}"),
-        ("Faktoriser((x^2 - 1)/(x - 1)) ;; Løs($1 = 2)", "= {}"),
-        ("x^2/x = 0 ;; Løs($1)", "= {}"),
-        ("x^2/x = 2 ;; Løs($1)", "x = 2"),
-        ("(x^2 - 1)/(x - 1) ;; f(x) := $1 ;; f(1)", "cas.undefinedAt"),
-        ("sqrt(x)^2 ;; Løs($1 = -1)", "= {}"),
-        ("x + x ;; Løs($1 = 0)", "x = 0"),
-    ]);
-    let mut s = ten_digits();
-    run(&mut s, "x/x + x ;; Løs($1 = 1)");
-    let last = |s: &Session| said(&to_value(&s.cas_rows()[1]).unwrap());
-    put_at(&mut s, 1, "1 + x");
-    assert_eq!(last(&s), "x = 0");
-    s.undo();
-    assert_eq!(last(&s), "= {}");
-}
-
-/// #280: en omskriving inne i et uttrykk tar ikke kravene med seg bort, verken gjennom `$n`, et navn,
-/// en funksjon eller rett inn i `Løs`. Det raden viser, er det samme som før.
-#[test]
-fn a_rewrite_inside_an_expression_keeps_its_conditions() {
-    check(&[
-        ("Forenkle((x^2 - 1)/(x - 1)) + 1", "f(x) = x + 2"),
-        ("Forenkle((x^2 - 1)/(x - 1)) + 1 ;; Løs($1 = 3)", "= {}"),
-        ("Forenkle((x^2 - 1)/(x - 1)) + 1 ;; Løs($1 = 4)", "x = 2"),
-        ("Faktoriser(x^2 - 1)/(x - 1) ;; Løs($1 = 2)", "= {}"),
-        ("u := Forenkle((x^2 - 1)/(x - 1)) + 1", "u = x + 2"),
-        ("u := Forenkle((x^2 - 1)/(x - 1)) + 1 ;; Løs(u = 3)", "= {}"),
-        ("u := (x^2 - 1)/(x - 1) ;; Forenkle(u) + 1 ;; Løs($2 = 3)", "= {}"),
-        ("f(x) := Forenkle((x^2 - 1)/(x - 1)) ;; f(1)", "cas.undefinedAt"),
-        ("f(x) := Utvid(x^2/x) + 1 ;; f(0)", "cas.undefinedAt"),
-        ("f(x) := Utvid(x^2/x) + 1 ;; f(2)", "= 3"),
-        ("f(x) := Hvis(x < 5, Forenkle(x^2/x) + 1, 7) ;; f(0)", "cas.undefinedAt"),
-        ("f(x) := Forenkle(sqrt(x)^2) + 1 ;; Løs(f(x) = 0)", "= {}"),
-        ("Løs(Forenkle((x^2 - 1)/(x - 1)) = 2)", "= {}"),
-        ("Løs(Forenkle((x^2 - 4)/(x - 2)) > 0)", "-2 < x < 2 ∨ x > 2"),
-        ("Bytt(Forenkle((x^2 - 1)/(x - 1)); x = 1)", "cas.undefinedAt"),
-        ("Høyreside(y = Forenkle(x^2/x)) ;; Løs($1 = 0)", "= {}"),
-        ("Deriver(x^3) + x/x ;; Løs($1 = 1)", "= {}"),
-        // Formen eleven ba om, står når ingen krav er i fare.
-        ("Bytt(Faktoriser(x^2 - 1); x = a)", "= (a - 1)*(a + 1)"),
-        ("Høyreside(Faktoriser(y = x^2 - 1))", "= (x - 1)*(x + 1)"),
-        ("Løs(Faktoriser(x^2 - 5x + 6) = 0)", "x = 2 ∨ x = 3"),
-    ]);
-}
-
 /// #278: vektorer, linjer og plan avgjøres med tallene slik de er skrevet, også når typene er
 /// blandet, i rommet og når argumentet er skrevet rett inn. Nullvektoren har ingen retning.
 #[test]
@@ -1490,5 +1433,34 @@ fn a_periodic_graph_meets_a_long_segment_everywhere() {
             "Skjæring(sin(x), Linjestykke((4*pi, 0), (1, 0)))",
             "A = (π, 0) | B = (2*π, 0) | C = (3*π, 0) | D = (4*π, 0)",
         ),
+    ]);
+}
+
+/// #282: et søk uten treff i én bit av en delt funksjon tar ikke løsningene fra de andre bitene.
+#[test]
+fn a_search_without_hits_in_one_piece_keeps_the_solutions_of_the_others() {
+    check(&[
+        ("Løs(Hvis(x > -2, ln(x), x) + ln(x) = -1)", "x = 1/sqrt(e)"),
+        ("Løs(Hvis(x > 1, x^2, x) + ln(x) = 3)", "x ≈ 1.592142937"),
+        ("Løs(Hvis(x > 1, ln(x), x) + x = -4)", "x = -2"),
+        ("Løs(Hvis(x > 1, ln(x) + x, e^x + 1) = -4)", "cas.noSolutionInInterval"),
+    ]);
+}
+
+/// #282: et søk langs hele linjestykket uten treff viser ikke at de ikke møtes.
+#[test]
+fn a_search_along_a_segment_without_hits_is_not_a_proof() {
+    let narrow =
+        "Skjæring(e^(-10^12*(x - 1.234567)^2) - 1/2 + sin(x)/10, Linjestykke((1, 0), (2, 0)))";
+    assert_ne!(run(&mut ten_digits(), narrow), "row.noCrossing");
+    check(&[("Skjæring(x^2 + 1, Linjestykke((-1, 0), (1, 0)))", "row.noCrossing")]);
+}
+
+/// D345: `$n` er svaret raden viser. En forenkling som tok bort et krav, gir en verdi i hullet også.
+#[test]
+fn a_fetched_simplification_is_the_answer_shown() {
+    check(&[
+        ("f(x) := (x + 1)/(x^2 - 1) ;; Forenkle(f(x)) ;; g(x) := $2 ;; g(-1)", "= -1/2"),
+        ("f(x) := (x + 1)/(x^2 - 1) ;; f(-1)", "cas.undefinedAt"),
     ]);
 }

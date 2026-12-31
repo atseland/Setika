@@ -189,13 +189,12 @@ fn lost_domain(question: &Expr, result: &Expr) -> Vec<Expr> {
         !matches!(e, Expr::Equation { .. } | Expr::Relation { .. } | Expr::Text(_))
             && !setika_cas::has_conditions(e)
     };
-    let statement = |e: &Expr| matches!(e, Expr::Equation { .. } | Expr::Relation { .. });
     match (question, result) {
         (Expr::Assign { params, pieces: written, .. }, Expr::Assign { pieces, .. })
             if written.len() == pieces.len() =>
         {
             // Et navn for en likning (`u := x^2/x = 0`) løses i radene under.
-            let equation = |e: &Expr| params.is_none() && statement(e);
+            let equation = |e: &Expr| params.is_none() && matches!(e, Expr::Equation { .. });
             let mut lost: Vec<Expr> = Vec::new();
             for (w, a) in written.iter().zip(pieces) {
                 if rewritten(&w.value) && (answer(&a.value) || equation(&a.value)) {
@@ -209,10 +208,7 @@ fn lost_domain(question: &Expr, result: &Expr) -> Vec<Expr> {
             lost
         }
         (Expr::Assign { .. }, _) | (_, Expr::Assign { .. }) => Vec::new(),
-        // Også en likning uten navn løses i radene under, med `$n` (#278).
-        (q, r) if rewritten(q) && (answer(r) || statement(q) && statement(r)) => {
-            setika_cas::lost_conditions(q, r, None)
-        }
+        (q, r) if rewritten(q) && answer(r) => setika_cas::lost_conditions(q, r, None),
         _ => Vec::new(),
     }
 }
@@ -225,59 +221,6 @@ fn loses_count(written: &Expr, result: &Expr) -> bool {
         }
         _ => false,
     }
-}
-
-/// Uttrykket en kommando bare skriver om (`Forenkle(x/x + x)`): det har samme verdi, og alle kravene
-/// sine.
-fn rewritten_of(e: &Expr) -> Option<&Expr> {
-    let Expr::Call { args, .. } = e else { return None };
-    let rewrites = REWRITES.iter().chain(&[commands::CasOp::ComplexFactor]);
-    rewrites.into_iter().any(|op| engine::calls(e, *op)).then(|| args.first())?
-}
-
-/// `e` der hver kommando som bare skriver om, er byttet med uttrykket den skriver om, også inne i
-/// et annet uttrykk: `Forenkle(x/x) + x` er `x/x + x`.
-fn unrewritten(e: &Expr) -> Expr {
-    rewrite(e, &|e| rewritten_of(e).or_else(|| side_of(e)).map(unrewritten))
-}
-
-/// Siden `Venstreside` og `Høyreside` henter ut av en likning som står i kallet.
-fn side_of(e: &Expr) -> Option<&Expr> {
-    let Expr::Call { args, .. } = e else { return None };
-    let [Expr::Equation { lhs, rhs }] = args.as_slice() else { return None };
-    match () {
-        () if engine::calls(e, commands::CasOp::LeftSide) => Some(lhs),
-        () if engine::calls(e, commands::CasOp::RightSide) => Some(rhs),
-        () => None,
-    }
-}
-
-/// Navn uten parameter med verdien sin satt inn. Variablene i `bound` er definisjonens egne.
-fn known(e: &Expr, bound: &[String], definitions: &Definitions) -> Option<Expr> {
-    match e {
-        Expr::Symbol(n) if !bound.contains(n) => match definitions.get(n)? {
-            Definition { params: None, sequence: None, pieces, .. } if pieces.len() == 1 => {
-                Some(pieces[0].value.clone())
-            }
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
-/// Kan `e` være udefinert der delene i det er det, for noen verdier av variablene? Kommandoene i
-/// `e` telles ikke med.
-fn has_demands(e: &Expr) -> bool {
-    let here = match e {
-        Expr::Binary { op: BinaryOp::Div, rhs, .. } => !matches!(**rhs, Expr::Number(_)),
-        Expr::Binary { op: BinaryOp::Pow, rhs, .. } => {
-            !matches!(&**rhs, Expr::Number(Number::Integer(n)) if !n.starts_with('-'))
-        }
-        Expr::Call { name, .. } if setika_cas::command_op(name).is_some() => return false,
-        Expr::Call { .. } => true,
-        _ => false,
-    };
-    here || e.children().into_iter().any(has_demands)
 }
 
 /// Raden som er regnet ut, og det den slås opp i.
@@ -302,15 +245,10 @@ pub(super) struct WrittenForm<'a> {
     pub(super) written: Expr,
     /// Det samme slik det vises: i grader i gradmodus (K2), og med fortegnet trukket sammen (#125).
     displayed: Expr,
-    /// Forenklingen tok bort et krav, så definisjonen vises slik den er skrevet.
+    /// Forenklingen tok bort et krav.
     lost: bool,
-    /// `written` slik radene under regner med det når et krav gikk tapt, også i en omskriving inne i
-    /// uttrykket (`Forenkle(x/x) + x`, #280).
-    demanding: Option<Expr>,
     /// Bitene som står uten forenkling når én skrevet bit ble regnet ut som flere.
     divided: Option<Vec<Option<Piece>>>,
-    /// De samme bitene for radene under, som `demanding`.
-    divided_demanding: Option<Vec<Option<Piece>>>,
     /// Bitene som har fått definisjonsmengden av funksjonene i dem.
     inherited: Vec<bool>,
     /// En av dem vises avrundet.
@@ -346,7 +284,15 @@ impl<'a> WrittenForm<'a> {
             Expr::Assign { params: Some(p), .. } => p,
             _ => &[],
         };
-        let known = |e: &Expr| known(e, bound, definitions);
+        let known = |e: &Expr| match e {
+            Expr::Symbol(n) if !bound.contains(n) => match definitions.get(n)? {
+                Definition { params: None, sequence: None, pieces, .. } if pieces.len() == 1 => {
+                    Some(pieces[0].value.clone())
+                }
+                _ => None,
+            },
+            _ => None,
+        };
         let written = each_piece(inserted, &|e| rewrite(e, &known));
         let shown_from = match question.referenced {
             Some((written, values)) => {
@@ -383,21 +329,8 @@ impl<'a> WrittenForm<'a> {
         let inherited: Vec<bool> = differs(asked, exact);
         let rounded_domain = inherited.iter().zip(differs(exact, result)).any(|(i, r)| *i && r);
         let lost = question.loses_domain(&written, result);
-        let plain = question.unrewritten(&written);
-        let demanding = question.loses_domain(&plain, result).then_some(plain);
-        let divided = question.divided(asked, &written, result);
-        let divided_demanding = question.divided(&unrewritten(asked), &written, result);
-        WrittenForm {
-            question,
-            written,
-            displayed,
-            lost,
-            demanding,
-            divided,
-            divided_demanding,
-            inherited,
-            rounded_domain,
-        }
+        let divided = question.divided(&written, result);
+        WrittenForm { question, written, displayed, lost, divided, inherited, rounded_domain }
     }
 
     /// Svaret `read` slik det vises, og om det er definisjonen slik den er skrevet, uten avrunding.
@@ -445,51 +378,27 @@ impl<'a> WrittenForm<'a> {
     /// kravet er fjernet (D345 B1). Det samme når en derivert i definisjonen mistet et krav:
     /// `g(x) := f'(x)` med `f(x) := ln(x)` vises som `1/x`, men `g(-1)` er ikke definert.
     pub(super) fn passed(&self, passed: Expr) -> Expr {
-        let passed = match &self.divided_demanding {
+        let passed = match &self.divided {
             Some(own) => with_pieces(passed, |pieces| with_own(pieces, own.iter().cloned())),
             None => passed,
         };
-        let plain = each_piece(&self.written, &unrewritten);
         let (Expr::Assign { pieces: written, .. }, Expr::Assign { params, pieces, .. }) =
-            (&plain, &passed)
+            (&self.written, &passed)
         else {
             return passed;
         };
-        if written.len() != pieces.len() {
-            return passed;
-        }
         let definitions = self.question.definitions;
-        let derived =
-            engine::derivative_loses_domain(params.as_deref(), written, pieces, definitions);
-        // Den deriverte står i definisjonen, så kravet følger med; ellers er den regnet ut.
-        let own = match derived {
-            true => Some(plain),
-            false => self.demanding.clone(),
-        };
-        match own {
-            Some(Expr::Assign { pieces: own, .. }) => {
-                with_pieces(passed, |pieces| self.as_written(&own, &pieces))
-            }
-            _ => passed,
-        }
-    }
-
-    /// Det `$n` står for når svaret på en rad uten navn har mistet et krav (#278): uttrykket slik det
-    /// er skrevet, så `Løs($1 = 1)` under `x/x + x` ikke gir `x = 0`. Et punkt og en vektor står med
-    /// koordinatene figuren har.
-    pub(super) fn fetched(&self, answer: &Expr) -> Option<Expr> {
-        let unnamed =
-            ![&self.written, answer].into_iter().any(|e| matches!(e, Expr::Assign { .. }));
-        if !unnamed || answer.coordinates().is_some() {
-            return None;
-        }
-        // Den deriverte står i raden, så kravet følger med, som i [`Self::passed`] (#281).
-        let written = unrewritten(&self.written);
-        let pieces = [&written, answer].map(|e| [Piece::plain(e.clone())]);
-        let definitions = self.question.definitions;
-        match engine::derivative_loses_domain(None, &pieces[0], &pieces[1], definitions) {
-            true => Some(written),
-            false => self.demanding.clone(),
+        let loses = written.len() == pieces.len()
+            && (self.lost
+                || engine::derivative_loses_domain(
+                    params.as_deref(),
+                    written,
+                    pieces,
+                    definitions,
+                ));
+        match loses {
+            true => with_pieces(passed, |pieces| self.as_written(written, &pieces)),
+            false => passed,
         }
     }
 
@@ -504,29 +413,6 @@ impl<'a> WrittenForm<'a> {
 }
 
 impl Question<'_> {
-    /// Raden uten omskrivingene ([`unrewritten`]), og med de andre kommandoene i uttrykket regnet ut
-    /// når resten stiller krav: `Deriver(x^3) + x/x` er `3x^2 + x/x`. En rad som selv er en
-    /// kommando (`Løs`, `Deriver`), har egne regler og står.
-    fn unrewritten(&self, written: &Expr) -> Expr {
-        let command = |e: &Expr| matches!(e, Expr::Call { name, .. } if setika_cas::command_op(name).is_some());
-        let put = |e: &Expr| {
-            let e = unrewritten(e);
-            if command(&e) || !has_demands(&e) {
-                return e;
-            }
-            rewrite(&e, &|e| {
-                let answer = command(e)
-                    .then(|| self.cas.evaluate(CasMode::Exact, e, self.definitions).ok())??;
-                plain_expr(&answer, false, &[], &Definitions::new()).then_some(answer)
-            })
-        };
-        match written {
-            Expr::Assign { .. } => each_piece(written, &put),
-            // En rad uten navn har ikke fått verdiene satt inn ennå (`Forenkle(u) + 1`).
-            other => put(&rewrite(other, &|e| known(e, &[], self.definitions))),
-        }
-    }
-
     /// Viser `result` ikke alle kravene i `written`? Et navn med en verdi uten definisjon her (en
     /// glider i figuren) er ingen ukjent, så et krav om det teller ikke.
     fn loses_domain(&self, written: &Expr, result: &Expr) -> bool {
@@ -540,7 +426,7 @@ impl Question<'_> {
 
     /// `f(x) := Hvis(x < 5, x/x, 7)` og `g(x) := f(x)` med en delt `f` er skrevet som én bit, men
     /// regnes ut som flere. En bit som mistet et krav, står uten forenkling.
-    fn divided(&self, asked: &Expr, written: &Expr, result: &Expr) -> Option<Vec<Option<Piece>>> {
+    fn divided(&self, written: &Expr, result: &Expr) -> Option<Vec<Option<Piece>>> {
         let (
             Expr::Assign { pieces: written, .. },
             Expr::Assign { name, params: params @ Some(_), pieces },
@@ -551,7 +437,7 @@ impl Question<'_> {
         if written.len() == pieces.len() {
             return None;
         }
-        let own = engine::divided(asked, self.definitions).filter(|own| {
+        let own = engine::divided(self.asked, self.definitions).filter(|own| {
             own.len() == pieces.len()
                 && own.iter().zip(pieces).all(|(o, r)| o.condition == r.condition)
         })?;

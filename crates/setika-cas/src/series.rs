@@ -50,7 +50,7 @@ pub fn product(term: &Expr, index: &Expr, from: &Expr, to: &Expr) -> Result<Expr
 }
 
 /// Løpevariabelen og leddet. `e` og `i` leses som konstanter av parseren, men er her navn.
-pub(crate) fn index_of(term: &Expr, index: &Expr) -> Result<(String, Expr)> {
+fn index_of(term: &Expr, index: &Expr) -> Result<(String, Expr)> {
     match index {
         Expr::Symbol(s) => Ok((s.clone(), term.clone())),
         Expr::Constant(c @ (Constant::E | Constant::I)) => {
