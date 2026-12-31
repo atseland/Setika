@@ -147,6 +147,20 @@ def _file_of(filename):
     return None if not filename or filename == FILENAME else os.path.basename(filename)
 
 
+def _bare_else(exc, code):
+    """Linjen og teksten for `ellers` uten kolon rett over et innrykk Python ikke venter.
+
+    Python leser `ellers` alene som et navn, og feilen havner på linjen under."""
+    if not isinstance(exc, IndentationError) or exc.msg != "unexpected indent" or not exc.lineno:
+        return None
+    lines = code.split("\n")
+    for at in range(exc.lineno - 1, 0, -1):
+        text = lines[at - 1].split("#")[0].strip()
+        if text:
+            return (at, lines[at - 1]) if text in ("ellers", "elles") else None
+    return None
+
+
 def _error(exc, syntax=False):
     te = traceback.TracebackException.from_exception(exc)
     frames = [f for f in te.stack if _own(f.filename)]
@@ -216,6 +230,9 @@ def _run(code):
         compiled = compile(code, FILENAME, "exec")
     except SyntaxError as exc:
         result["error"] = _error(exc, syntax=True)
+        above = _bare_else(exc, code)
+        if above:
+            result["error"]["line"], result["error"]["text"] = above
         return json.dumps(result)
     try:
         exec(compiled, namespace)
