@@ -135,7 +135,7 @@ fn a_numeric_row_that_is_exact_has_equals() {
 fn a_line_with_rounded_numbers_has_approx() {
     use ResultSign::{Approx, Gives};
     let mut s = Session::new();
-    assert_eq!(lines(&put(&mut s, "y = 0.9996x")), [(Approx, "l: y = 1*x".to_owned())]);
+    assert_eq!(lines(&put(&mut s, "y = 0.9996x")), [(Approx, "l: y = x".to_owned())]);
     assert_eq!(lines(&put(&mut s, "y = 2.0004x + 1")), [(Approx, "m: y = 2*x + 1".to_owned())]);
     assert_eq!(lines(&put(&mut s, "n: y = 0.12345x")), [(Approx, "n: y = 0.123*x".to_owned())]);
     // Tallene vises som de er: pil.

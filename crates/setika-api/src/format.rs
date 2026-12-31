@@ -107,6 +107,7 @@ pub(crate) fn field_value(c: &Construction, text: &str) -> Option<f64> {
 /// Uttrykket slik det vises: lange desimaltall rundes av etter dokumentets valg.
 pub(crate) fn rounded_expr(expr: &Expr) -> Expr {
     let mut out = expr.clone();
+    leave_out_ones(&mut out);
     if ROUNDING.get().is_some() {
         round_numbers(&mut out);
     }
@@ -116,6 +117,7 @@ pub(crate) fn rounded_expr(expr: &Expr) -> Expr {
 /// Uttrykket med alle desimaltall avrundet, også uten et valg i dokumentet.
 pub(crate) fn short_expr(expr: &Expr) -> Expr {
     let mut out = expr.clone();
+    leave_out_ones(&mut out);
     round_numbers(&mut out);
     out
 }
@@ -332,6 +334,44 @@ fn round_numbers(expr: &mut Expr) {
             }
         }
         other => other.children_mut().into_iter().for_each(round_numbers),
+    }
+}
+
+/// `x` for `1.00001*x`, `x/1.00001` og `x^1.00001` når tallet vises som 1: `1*x` ser ut som et ledd
+/// eleven kan forkorte. Et tall ganget med et tall står.
+fn leave_out_ones(expr: &mut Expr) {
+    match *expr {
+        // Vilkårene rundes ikke, se [`round_numbers`].
+        Expr::Assign { ref mut pieces, .. } => {
+            pieces.iter_mut().for_each(|piece| leave_out_ones(&mut piece.value));
+        }
+        ref mut other => other.children_mut().into_iter().for_each(leave_out_ones),
+    }
+    let Expr::Binary { op, lhs, rhs } = expr else { return };
+    let kept = match op {
+        BinaryOp::Mul => shown_as_one(lhs)
+            .map(|negative| (&**rhs, negative))
+            .or_else(|| shown_as_one(rhs).map(|negative| (&**lhs, negative))),
+        BinaryOp::Div => shown_as_one(rhs).map(|negative| (&**lhs, negative)),
+        BinaryOp::Pow => shown_as_one(rhs).filter(|negative| !negative).map(|_| (&**lhs, false)),
+        _ => None,
+    };
+    let Some((kept, negative)) = kept.filter(|(kept, _)| !kept.free_symbols().is_empty()) else {
+        return;
+    };
+    *expr = if negative { Expr::negate(kept.clone()) } else { kept.clone() };
+}
+
+/// Er `e` et desimaltall som vises som 1 eller -1? Svaret er om det er negativt.
+fn shown_as_one(e: &Expr) -> Option<bool> {
+    match e {
+        Expr::Unary { op: UnaryOp::Neg, expr } => shown_as_one(expr).map(|negative| !negative),
+        Expr::Number(Number::Decimal { value, .. }) => match decimal_text(*value).as_str() {
+            "1" => Some(false),
+            "-1" => Some(true),
+            _ => None,
+        },
+        _ => None,
     }
 }
 

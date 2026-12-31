@@ -107,6 +107,10 @@ const CHAINS: &[&[&str]] = &[
     &["1/3", "#", "3*#", "sqrt(#)"],
     &["2>3", "#"],
     &["Løs(x^2 = 2)", "#"],
+    &["Løs(sin(x) = 1/2)", "#"],
+    &["Løs(sin(x) > 1/2, 0 <= x <= 6)", "#"],
+    &["Løs(x^2 > 4)", "#"],
+    &["{x > 0, x < 1}", "#"],
     &["-4", "ln(#)"],
     // Et avrundet svar med desimaltall regnes videre med eksakt (eierens valg 2026-12-31).
     &["1.5/7", "#", "#+1", "2*#"],

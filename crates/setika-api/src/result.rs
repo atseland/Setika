@@ -292,27 +292,29 @@ fn rounded_statement(line: &mut ResultLine, expr: &Expr) {
     if line.value.text != shown(&rounded_expr(expr)).text || !digits_lost(expr) {
         return;
     }
-    match binding(expr) {
-        // En definisjon har pil og `≈` også med ukjente (`g := 1.23456x` gir `g ≈ 1.235*x`); i en
-        // likning er `=` en del av svaret (`y = 0.9996x`), så der står `≈` foran.
-        Some((name, rhs))
-            if rhs.free_symbols().is_empty() || matches!(expr, Expr::Assign { .. }) =>
-        {
-            let head = shown(&name);
-            let text = line.value.text.strip_prefix(&format!("{} = ", head.text));
-            let latex = line.value.latex.strip_prefix(&format!("{} = ", head.latex));
-            if let (Some(text), Some(latex)) = (text, latex) {
-                let value = ValueDto {
-                    text: format!("{} ≈ {text}", head.text),
-                    latex: format!(r"{} \approx {latex}", head.latex),
-                };
-                set_value(line, value);
-            } else {
-                line.sign = ResultSign::Approx;
-            }
-        }
-        _ => line.sign = ResultSign::Approx,
+    if !approximate_name(line, expr) {
+        line.sign = ResultSign::Approx;
     }
+}
+
+/// Setter `≈` mellom navnet og verdien i `a := 1.23456` og `g := 1.23456x`. En definisjon har pil og
+/// `≈` også med ukjente (`g ≈ 1.235*x`); i en likning er `=` en del av svaret (`y = 0.9996x`), så den
+/// er uendret, og svaret er usant.
+pub(crate) fn approximate_name(line: &mut ResultLine, expr: &Expr) -> bool {
+    let Some((name, rhs)) = binding(expr) else { return false };
+    if !rhs.free_symbols().is_empty() && !matches!(expr, Expr::Assign { .. }) {
+        return false;
+    }
+    let head = shown(&name);
+    let text = line.value.text.strip_prefix(&format!("{} = ", head.text));
+    let latex = line.value.latex.strip_prefix(&format!("{} = ", head.latex));
+    let (Some(text), Some(latex)) = (text, latex) else { return false };
+    let value = ValueDto {
+        text: format!("{} ≈ {text}", head.text),
+        latex: format!(r"{} \approx {latex}", head.latex),
+    };
+    set_value(line, value);
+    true
 }
 
 /// Faller siffer bort når tallene i `expr` rundes av til visning? Standardform alene

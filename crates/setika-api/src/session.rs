@@ -441,14 +441,20 @@ impl Session {
         // Et punkt på et objekt projiseres fra stedet pekeren slapp, og parameteren rundes av
         // der; bare koordinatene til andre punkter rundes av (S2).
         let on_object = self.surface.construction.rounds_parameter(ObjectId(id));
-        let round = |v: f64| if on_object { v } else { pixel_coordinate(v, units_per_px) };
+        // En koordinat som ikke flyttes (piltast), beholder tallet slik det er skrevet.
+        let at = self.surface.construction.get(ObjectId(id)).and_then(|o| o.value.as_point());
+        let round = |v: f64, now: Option<f64>| match on_object || now == Some(v) {
+            true => v,
+            false => pixel_coordinate(v, units_per_px),
+        };
+        let (to_x, to_y) = (round(x, at.map(|p| p.x)), round(y, at.map(|p| p.y)));
         self.continue_gesture(gesture.map(|g| (id, g)));
         self.record_traces();
         let moved = self.grouped(|s| {
             let moved = s
                 .surface
                 .construction
-                .drag_point_within(ObjectId(id), round(x), round(y), units_per_px / 2.0)
+                .drag_point_within(ObjectId(id), to_x, to_y, units_per_px / 2.0)
                 .is_ok();
             if moved {
                 s.follow_points();

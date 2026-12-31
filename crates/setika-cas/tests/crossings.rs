@@ -147,3 +147,54 @@ fn two_close_meetings_are_two_points() {
     assert!((a.abs() - 1.265e-8).abs() < 1e-10, "{found:?}");
     assert_eq!(crossings("x^2 + y^2 - 1", "x^2/4 + (y - 2)^2 - 1"), Some(vec![(0.0, 1.0)]));
 }
+
+/// Avstanden fra null er en brøk av verdien, så et lite tall har like mange riktige sifre som et stort.
+#[track_caller]
+fn close(found: &[(f64, f64)], expected: &[(f64, f64)]) {
+    let near = |a: f64, b: f64| (a - b).abs() <= 1e-14 * b.abs();
+    let mut found = found.to_vec();
+    found.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let same = found.len() == expected.len()
+        && found.iter().zip(expected).all(|(f, e)| near(f.0, e.0) && near(f.1, e.1));
+    assert!(same, "{found:?} skulle vært {expected:?}");
+}
+
+/// En koordinat er 0 bare når den er det, og et punkt nær origo står med alle sifrene selv om et
+/// annet møtepunkt ligger langt unna.
+#[test]
+fn small_coordinates_are_not_lost() {
+    let half = |n: i32| 10f64.powi(-n) * 1.6f64.sqrt();
+    let near_top = |n: i32| {
+        let curve = format!("x^2/4 + (y - 2 + 1/10^{n})^2 - 1");
+        crossings("x^2 + y^2 - 1", &curve).unwrap()
+    };
+    close(&near_top(100), &[(-half(50), 1.0), (half(50), 1.0)]);
+    close(&near_top(300), &[(-half(150), 1.0), (half(150), 1.0)]);
+    // Her er det y som er liten.
+    let right = crossings("x^2 + y^2 - 1", "y^2/4 + (x - 2 + 1/10^100)^2 - 1").unwrap();
+    close(&right, &[(1.0, -half(50)), (1.0, half(50))]);
+    // En rot nær 1 og en nær -10^100.
+    let far = crossings("x*y - 1", "x*y + x^2/10^100 + x - 2").unwrap();
+    close(&far, &[(-1e100, -1e-100), (1.0, 1.0)]);
+    let near = crossings("x*y - 1", "x*y + x^2/10^100 + x - 1 - 1/10^60").unwrap();
+    close(&near, &[(-1e100, -1e-100), (1e-60, 1e60)]);
+    // Nøyaktig null: på hver av aksene, og i origo sammen med et annet punkt.
+    let axes = crossings("x^2 + y^2 - 1", "x^2 + 3*x*y + y^2 - 1").unwrap();
+    close(&axes, &[(-1.0, 0.0), (0.0, -1.0), (0.0, 1.0), (1.0, 0.0)]);
+    close(&crossings("x^2 + y^2 - x", "x^2 + 2*y^2 - x").unwrap(), &[(0.0, 0.0), (1.0, 0.0)]);
+    // Med røtter i koeffisientene er en liten koordinat fortsatt ikke null.
+    let rounded = crossings("x^2 + y^2 - 2", "x^2/4 + (y - sqrt(2) - 1 + 1/10^60)^2 - 1").unwrap();
+    assert!(rounded.len() == 2 && rounded.iter().all(|p| (1e-31..1e-29).contains(&p.0.abs())));
+}
+
+/// To linjepar gjennom samme punkt møtes bare der.
+#[test]
+fn two_pairs_of_lines_meet_in_their_common_point() {
+    for (a, b, point) in [
+        ("x^2 - y^2", "x^2 - 4*y^2", (0.0, 0.0)),
+        ("(x - 1)^2 - (y - 2)^2", "(x - 1)^2 - 9*(y - 2)^2", (1.0, 2.0)),
+        ("x^2 + y^2", "x^2 + 3*y^2", (0.0, 0.0)),
+    ] {
+        assert_eq!(crossings(a, b), Some(vec![point]), "{a}, {b}");
+    }
+}

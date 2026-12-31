@@ -828,15 +828,13 @@ fn top(e: &Expr, latex: bool) -> String {
             groups.iter().map(|g| g.iter().map(|eq| binding(eq, latex)).collect()).collect();
         return join_solutions(&shown, latex);
     }
-    match interval_union(e) {
-        Some(union) => plain(&union, latex),
-        None => display(e, latex),
-    }
+    display(e, latex)
 }
 
 /// Løsningene av en ulikhet (`{x <= -2, x >= 2}`, `{-2 < x ∧ x < 2}`) som ett utsagn med ∨ mellom
 /// intervallene for den samme ukjente; `None` for alt annet. Alternativene skrives som løsningene
-/// av en likning, ikke med komma som kan leses som «og» (E140).
+/// av en likning, ikke med komma som kan leses som «og» (E140). Den som kaller, vet at lista er et
+/// svar fra `Løs`: en liste eleven har skrevet, ser lik ut og skal stå som liste (#247).
 pub fn interval_union(read: &Expr) -> Option<Expr> {
     let Expr::List(items) = read else { return None };
     fn sides(e: &Expr) -> Option<Vec<&Expr>> {

@@ -4,7 +4,7 @@ type: begrep
 title: Gangetegn, og når du må skrive *
 summary: Hvor Setika leser ganging uten tegn, og hvor du må skrive * mellom faktorene.
 commands: Utvid
-errors: parse.notAFunction, parse.spacedProduct, parse.product, parse.functionPower, parse.inverseAlone
+errors: parse.notAFunction, parse.spacedProduct, parse.product, parse.functionPower, parse.inverseNotation, parse.inverseCall, parse.inverseAlone
 ---
 
 Ganging uten tegn er lov der det bare kan bety én ting. Der Setika ellers måtte gjette, må du skrive `*`.
@@ -46,6 +46,15 @@ f(3)^2
 = 49
 f^(-1)
 Feil: f^(-1) kan bety to ting. Skriv Invers(f) for den inverse funksjonen, eller 1/f(x) for én delt på f.
+```
+
+Det samme gjelder innebygde funksjoner som `ln`. Bare de trigonometriske har skrivemåten: `sin^(-1)(x)` er `asin(x)`.
+
+```cas
+ln^(-1)(x)
+Feil: ln^(-1) leses ikke. Mente du den inverse funksjonen, Invers(ln(x))?
+Invers(ln(x))
+→ e^x
 ```
 
 ## To bokstaver

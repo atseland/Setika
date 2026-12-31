@@ -374,6 +374,21 @@ pub(crate) fn literal_value(expr: &Expr) -> Option<f64> {
     }
 }
 
+/// Det frie punktet `written` flyttet til `to`. En koordinat som ikke er flyttet, beholder tallet slik
+/// det er skrevet, også når det har flere sifre enn et flyttall.
+pub(crate) fn moved(written: &Definition, to: &[f64]) -> Result<Definition, GeoError> {
+    let old = match written {
+        Definition::Expression(Expr::Tuple(items)) => items.as_slice(),
+        _ => &[],
+    };
+    let coordinate = |(i, v): (usize, &f64)| match old.get(i) {
+        Some(e) if literal_value(e) == Some(*v) => Ok(e.clone()),
+        _ => literal(*v),
+    };
+    let items = to.iter().enumerate().map(coordinate).collect::<Result<_, _>>()?;
+    Ok(normalize(Definition::Expression(Expr::Tuple(items))))
+}
+
 /// Tallet skrevet slik parseren ville laget det.
 pub(crate) fn literal(value: f64) -> Result<Expr, GeoError> {
     if value < 0.0 {

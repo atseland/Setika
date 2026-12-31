@@ -15625,6 +15625,17 @@
         [
           {
             "flipped": null,
+            "input": "2*sin",
+            "shown": {
+              "answer": [],
+              "error": "«sin» mangler et argument.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
             "input": "Lengde(1)",
             "shown": {
               "answer": [],
@@ -15660,7 +15671,8 @@
       "errors": [
         "geo.arguments",
         "arity",
-        "cas.usage"
+        "cas.usage",
+        "parse.missingArgument"
       ],
       "file": "feil-argumenter.md",
       "id": "feil-argumenter",
@@ -15842,6 +15854,32 @@
         [
           {
             "flipped": null,
+            "input": "ln^(-1)(x)",
+            "shown": {
+              "answer": [],
+              "error": "ln^(-1) leses ikke. Mente du den inverse funksjonen, Invers(ln(x))?",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Invers(ln(x))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\mathrm{e}^{x}",
+                  "sign": "→",
+                  "text": "e^x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
             "input": "Utvid(ab)",
             "shown": {
               "answer": [],
@@ -15868,6 +15906,8 @@
         "parse.spacedProduct",
         "parse.product",
         "parse.functionPower",
+        "parse.inverseNotation",
+        "parse.inverseCall",
         "parse.inverseAlone"
       ],
       "file": "gangetegn.md",

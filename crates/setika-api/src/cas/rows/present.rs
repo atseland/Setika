@@ -81,6 +81,8 @@ pub(super) struct Work {
     /// Raden slik den er skrevet, når den har en rekke med bokstav i grensen (E33).
     pub(super) counted_form: Option<Expr>,
     pub(super) question: Option<Expr>,
+    /// Se [`Trace::solved`].
+    pub(super) solved: Option<Expr>,
     /// Likningen raden er skrevet som, når den er en linje (D402).
     pub(super) row_equation: Option<Expr>,
     pub(super) angle: bool,
@@ -128,6 +130,7 @@ impl Work {
             candidate: false,
             counted_form: None,
             question: None,
+            solved: None,
             row_equation: None,
             angle: false,
             row_expr: None,

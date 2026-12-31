@@ -26,7 +26,7 @@ use setika_expr::commands::{self, Owner};
 use setika_expr::{Env, Expr, eval_f64};
 use setika_space::{Input3, Kind3, classify_with};
 
-use crate::construction::{State, literal, literal_value};
+use crate::construction::{State, literal, literal_value, moved};
 use crate::curve_point;
 use crate::expression::{self, Checked, GeoEnv};
 use crate::polynomial;
@@ -495,9 +495,9 @@ impl Construction {
                 Ok(())
             });
         }
-        let expr = point_expr(to)?;
         self.edit(|state| {
-            state.get_mut(id)?.definition = Definition::Expression(expr);
+            let object = state.get_mut(id)?;
+            object.definition = moved(&object.definition, &to)?;
             state.recompute(&[id]);
             Ok(())
         })

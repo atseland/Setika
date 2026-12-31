@@ -121,7 +121,7 @@ fn two_equal_waves_with_different_angles_are_exact() {
         ("Løs(sin(x) = sin(3x), 0 <= x <= π)", "x = 0 ∨ x = π/4 ∨ x = 3*π/4 ∨ x = π"),
         (
             "Løs(sin(x) + cos(3x) > 0, 0 <= x <= 2π)",
-            "0 <= x < π/4 ∨ 3*π/8 < x < 7*π/8 ∨ 5*π/4 < x < 11*π/8 ∨ 15*π/8 < x <= 2*π",
+            "{0 <= x < π/4, 3*π/8 < x < 7*π/8, 5*π/4 < x < 11*π/8, 15*π/8 < x <= 2*π}",
         ),
         // Med `a = 1` er alle tall løsninger, og det ville ikke svaret sagt.
         ("Løs(cos(x) = cos(a*x); x)", "cas.cannotSolve"),
@@ -143,7 +143,7 @@ fn a_periodic_answer_is_joined_across_the_period() {
         ("Løs(tan(x) > 1)", "π/4 + k·π < x < π/2 + k·π (k ∈ ℤ)"),
         ("Løs(tan(x) < 1)", "π/2 + k·π < x < 5*π/4 + k·π (k ∈ ℤ)"),
         ("Løs(sin(x + 2π) = sin(x))", "{x ∈ ℝ}"),
-        ("Løs(sin(x + 2π) = sin(x), 0 <= x <= 5)", "0 <= x <= 5"),
+        ("Løs(sin(x + 2π) = sin(x), 0 <= x <= 5)", "{0 <= x <= 5}"),
     ]);
 }
 
@@ -153,12 +153,12 @@ fn an_inequality_searches_the_given_interval() {
     table(&[
         (
             "Løs(e^(-0.1x)*sin(x) > 0.2, 0 <= x <= 20)",
-            "0.205600002855 < x < 2.87179877053 ∨ 6.68406125992 < x < 8.91524567286 ∨ 13.4403641632 < x < 14.6600570285",
+            "{0.205600002855 < x < 2.87179877053, 6.68406125992 < x < 8.91524567286, 13.4403641632 < x < 14.6600570285}",
         ),
         // Ingen treff i et søk er ikke et bevis for at det ikke finnes noen.
         ("Løs(x*sin(x) > 100, 0 <= x <= 10)", "cas.noSolutionInInterval"),
         ("Løs(sin(x) + cos(3x) >= 2, 0 <= x <= 2π)", "cas.noSolutionInInterval"),
-        ("Løs(x*sin(x) < 100, 0 <= x <= 10)", "0 <= x <= 10"),
+        ("Løs(x*sin(x) < 100, 0 <= x <= 10)", "{0 <= x <= 10}"),
     ]);
     setika_cas::set_caveat(setika_cas::Caveat::default());
     coded("Løs(x*sin(x) > 1, 0 <= x <= 10)");

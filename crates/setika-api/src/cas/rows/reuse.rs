@@ -41,6 +41,10 @@ pub(super) struct Trace {
     pub(super) points: Option<std::sync::Arc<PointAnswer>>,
     /// Spørsmålet raden regnet, med `$n` satt inn (`Løs(x/(x - a) = 0; x)`).
     pub(super) question: Option<Expr>,
+    /// `Løs`-kallet svaret kommer fra, også når raden bare gjentar det (`$1`, `m := $1`): det sier
+    /// om løsningene er vinkler og at intervallene er alternativer. En liste eleven har skrevet,
+    /// ser lik ut, men har ikke noe slikt kall.
+    pub(super) solved: Option<Expr>,
     /// En sum med bokstav i grensen slik raden står skrevet (`Sum(2k; k, 1, n)`). `$n` setter inn
     /// denne i stedet for `result`, så `Løs($1 = 110)` kan lese antall ledd; `#n` kopierer `result`.
     pub(super) counted: Option<Expr>,
@@ -90,6 +94,7 @@ impl Trace {
             result: None,
             points: None,
             question: None,
+            solved: None,
             counted: None,
             equation: None,
             marks: BTreeSet::new(),
