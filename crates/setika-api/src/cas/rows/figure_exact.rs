@@ -561,6 +561,30 @@ pub(super) fn line_of(c: &Construction, id: ObjectId) -> Option<[Expr; 3]> {
     }
 }
 
+/// Retningen til linjen, strålen eller linjestykket `id` i planet.
+fn line_direction(c: &Construction, id: ObjectId) -> Option<Pair> {
+    let object = c.get(id)?;
+    if object.kind == ObjectKind::Line {
+        // `a·x + b·y = k` har retningen `[b, -a]`.
+        let [a, b, _] = line_of(c, id)?;
+        return Some((b, Expr::negate(a)));
+    }
+    match exact_plane::shape_of(c, object)? {
+        Shape::Segment(p, q) | Shape::Ray(p, q) => Some((bin(Sub, q.0, p.0), bin(Sub, q.1, p.1))),
+        _ => None,
+    }
+}
+
+/// Retningen til den rette figuren `e` er navnet på, i planet eller rommet, som vektor.
+pub(super) fn straight_direction(c: &Construction, e: &Expr) -> Option<Expr> {
+    let Expr::Symbol(name) = e else { return None };
+    let id = c.find(name)?;
+    match super::exact_space::exact_space_line(c, c.get(id)?) {
+        Some((_, direction)) => Some(direction),
+        None => line_direction(c, id).map(|(x, y)| Expr::vector(vec![x, y])),
+    }
+}
+
 /// Retningene til `a` og `b` i planet, skrevet med tall, slik motoren måler vinkelen mellom dem:
 /// to vektorer, eller to linjer når minst én av dem er en linje, stråle eller et linjestykke.
 pub(super) fn plane_directions(c: &Construction, a: &Expr, b: &Expr) -> Option<[Expr; 2]> {
@@ -572,22 +596,11 @@ pub(super) fn plane_directions(c: &Construction, a: &Expr, b: &Expr) -> Option<[
         }
         let Expr::Symbol(name) = e else { return None };
         let id = c.find(name)?;
-        let object = c.get(id)?;
-        let (x, y) = match object.kind {
-            ObjectKind::Vector => {
-                let (x, y) = vector_of(c, id)?;
-                return Some((x, y, true));
-            }
-            // `a·x + b·y = k` har retningen `[b, -a]`.
-            ObjectKind::Line => {
-                let [a, b, _] = line_of(c, id)?;
-                (b, Expr::negate(a))
-            }
-            _ => match exact_plane::shape_of(c, object)? {
-                Shape::Segment(p, q) | Shape::Ray(p, q) => (bin(Sub, q.0, p.0), bin(Sub, q.1, p.1)),
-                _ => return None,
-            },
-        };
+        if c.get(id)?.kind == ObjectKind::Vector {
+            let (x, y) = vector_of(c, id)?;
+            return Some((x, y, true));
+        }
+        let (x, y) = line_direction(c, id)?;
         Some((x, y, false))
     };
     let (a, b) = (direction(a)?, direction(b)?);

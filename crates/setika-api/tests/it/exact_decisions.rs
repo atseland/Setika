@@ -819,3 +819,41 @@ fn a_condition_follows_the_comparison_in_its_own_row() {
     s.undo();
     assert_eq!(at(&s, "f(3)"), 3.0);
 }
+
+/// #277: `ErParallell` og `ErVinkelrett` avgjøres med tallene linjene er skrevet med, ikke med
+/// flyttallene i figuren.
+#[test]
+fn parallel_lines_are_decided_by_the_numbers_as_written() {
+    let near = "l: y = x/3 ;; m: y = 0.3333333333*x + 1 ;; ";
+    let across = "l: y = x/3 ;; m: y = -3.0000000001*x ;; ";
+    let through = "A := (sqrt(2), 1/7) ;; B := (2, 5/3) ;; l: Linje(A, B) ;; ";
+    let cases = [
+        format!("{near}ErParallell(l, m)"),
+        format!("{across}ErVinkelrett(l, m)"),
+        "ErParallell([1, 2], [1, 2.0000000001])".into(),
+        "ErVinkelrett([1, 2], [-2.0000000001, 1])".into(),
+        format!("{through}m: Normal(l, (4, 1)) ;; ErParallell(l, m)"),
+        "l: x = 3 ;; m: y = 2 ;; ErParallell(l, m)".into(),
+    ];
+    for rows in &cases {
+        check(&[(rows, "false")]);
+    }
+    let cases = [
+        "l: y = x/3 ;; m: 3y = x + 1 ;; ErParallell(l, m)".into(),
+        format!("{through}m: Parallell(l, (4, 1)) ;; ErParallell(l, m)"),
+        format!("{through}m: Normal(l, (4, 1)) ;; ErVinkelrett(l, m)"),
+        "l: x = 3 ;; m: y = 2 ;; ErVinkelrett(l, m)".into(),
+        "u := [1, 2] ;; l: y = 2x ;; ErParallell(u, l)".into(),
+    ];
+    for rows in &cases {
+        check(&[(rows, "true")]);
+    }
+    // Svaret følger linjen når den skrives om.
+    let mut s = ten_digits();
+    assert_eq!(run(&mut s, &format!("{near}ErParallell(l, m)")), "false");
+    let last = |s: &Session| said(&to_value(&s.cas_rows()[2]).unwrap());
+    put_at(&mut s, 2, "m: y = x/3 + 1");
+    assert_eq!(last(&s), "true");
+    s.undo();
+    assert_eq!(last(&s), "false");
+}

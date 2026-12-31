@@ -3,6 +3,7 @@
 
 use super::comparison::{Basis, Checked, Computed, Leaf};
 use super::corners::measured_fault;
+use super::figure_exact::straight_direction;
 use super::measure::{
     Measures, bare_r_squared, distribution_lines, exact_points_inserted, measured_from,
     measures_solutions, regression_asked, wrong_list_arity,
@@ -411,10 +412,21 @@ fn refused(expr: &Expr, c: &Construction, definitions: &Definitions) -> Option<M
 }
 
 /// `ErParallell([1, 0], [2, 0])`: avgjort her, så svaret blir 1 eller 0 som fra figuren. Kan det
-/// ikke avgjøres eksakt, sier raden det.
-fn predicate_decided(expr: &Expr, definitions: &Definitions) -> Result<Expr, Message> {
+/// ikke avgjøres eksakt, sier raden det. Linjer i figuren avgjøres likt når retningen er kjent
+/// eksakt: `y = x/3` og `y = 0.3333333333*x` er ikke parallelle (#277). Ellers svarer figuren.
+fn predicate_decided(
+    expr: &Expr,
+    c: &Construction,
+    definitions: &Definitions,
+) -> Result<Expr, Message> {
     let undecided = RefCell::new(None);
-    let expr = rewrite(expr, &|e| match written_vectors_truth(e, definitions)? {
+    let lines = |e: &Expr| {
+        let Expr::Call { name, args } = e else { return None };
+        let args = args.iter().map(|a| straight_direction(c, a)).collect::<Option<_>>()?;
+        written_vectors_truth(&Expr::call(name.clone(), args), definitions)?.ok()
+    };
+    let truth = |e: &Expr| written_vectors_truth(e, definitions).or_else(|| lines(e).map(Ok));
+    let expr = rewrite(expr, &|e| match truth(e)? {
         Ok(truth) => Some(Expr::int(i64::from(truth))),
         Err(name) => {
             undecided.replace(Some(name));
@@ -488,7 +500,7 @@ fn run_rounded(
     }
     let predicate = is_predicate(&expr);
     let expr = match predicate {
-        true => match predicate_decided(&expr, definitions) {
+        true => match predicate_decided(&expr, c, definitions) {
             Ok(expr) => expr,
             Err(message) => return Outcome::failed(message),
         },
@@ -1250,7 +1262,7 @@ fn written_vectors_truth(value: &Expr, definitions: &Definitions) -> Option<Resu
         if value == Expr::int(0) {
             continue;
         }
-        let exact = matches!(value, Expr::Number(_));
+        let exact = super::measure::only_written_numbers(&value);
         let at = setika_expr::eval_f64(&value, &setika_expr::EmptyEnv).ok();
         let limit = 1e-6_f64.max(1e-9 * scale);
         if !exact && !at.is_some_and(|v| v.is_finite() && limit.is_finite() && v.abs() > limit) {
