@@ -113,11 +113,16 @@ lages ikke; raden sier det (`space.twoSpheres`), eller at kulene er like eller i
 
 ### Eksakte svar i rommet
 
-Figuren regner med flyttall. `cas/rows/exact_space.rs` leser den samme figuren på nytt med eksakte tall: et punkt, en
+Figuren regner med flyttall. `setika_geo::exact_space` leser den samme figuren på nytt med eksakte tall: et punkt, en
 linje, et plan, en kule, en sirkel, en mangekant eller et legeme er tallene det er bygd av, enten det har navn, er
 skrevet rett inn i kallet eller er laget av en annen kommando. Koordinater, likninger, avstander og størrelser regnes av
 denne formen, og svaret er eksakt bare når det også stemmer med figuren. Kan noe av det ikke regnes eksakt, står
-svaret med svarrundingen og ≈. Skriv ikke en egen eksakt regel for ett par av figurer; gi figuren en form her.
+svaret med svarrundingen og ≈. Skriv ikke en egen eksakt regel for ett par av figurer; gi figuren en form der. CAS-raden
+(`cas/rows/exact_space.rs`) og `Skjæring` i figuren bruker samme leser.
+
+`Skjæring` avgjør med de eksakte tallene det flyttallene ikke kan: om to figurer berører hverandre, om et treff på en
+kurve er innenfor grensene i mengden, og om alle tre koordinatene finnes der. Lar det seg ikke avgjøre, er objektet
+udefinert med `space.crossingTooClose`, også inne i et annet kall; «skjærer ikke» sies bare når det er avgjort.
 
 ### Parameterframstilling
 

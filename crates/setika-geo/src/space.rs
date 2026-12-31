@@ -9,6 +9,7 @@
 mod command;
 mod corners;
 mod crossing;
+pub mod exact;
 mod extent;
 mod forms;
 mod gate;
@@ -34,6 +35,7 @@ use crate::polynomial;
 use crate::symbolic;
 use crate::{Construction, Definition, Dimension, GeoError, GeoValue, ObjectId, ObjectKind};
 
+pub(crate) use command::too_close;
 pub use corners::{corner_fault, space_polygon_area};
 pub(crate) use gate::{check as gate, check_row as gate_row, room};
 pub(crate) use measure::{accepts, apply, involves_space};
@@ -525,6 +527,12 @@ impl Construction {
 
     pub(crate) fn curve_crossing(&self, id: ObjectId) -> Option<crossing::Hits> {
         crossing::of_object(&self.state, self.get(id)?.definition.expr()?)
+    }
+
+    /// Er det en skjæring i `expr` der tallene ligger for tett til at figuren kan avgjøre den, så den
+    /// ikke har verdi?
+    pub fn crossing_too_close(&self, expr: &Expr) -> bool {
+        too_close(&self.state, expr)
     }
 
     /// Flytt et fritt punkt, eller punktet på en kurve, i rommet. Legg hele bevegelsen i en gruppe for ett angresteg.

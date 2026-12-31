@@ -13,6 +13,7 @@ use crate::result;
 use crate::{ResultLine, ResultSign, ValueDto};
 use setika_expr::commands::{self, CasOp, MeasureOp, Op, SpaceOp};
 use setika_expr::{Expr, is_builtin_function};
+use setika_geo::exact_space::{sphere_parts, written_sphere};
 use setika_geo::{Construction, Definition as Built, ObjectId, ObjectKind};
 use setika_geo::{angles, symbolic};
 use std::cell::RefCell;
@@ -1228,53 +1229,6 @@ pub(super) fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Opti
         }
         _ => None,
     }
-}
-
-/// `Kule(M, r)` skrevet rett inn.
-fn written_sphere(arg: &Expr) -> bool {
-    matches!(arg, Expr::Call { name, .. }
-        if commands::named(name).any(|r| r.op == Op::Space(SpaceOp::Sphere)))
-}
-
-/// Planet skrevet som likning eller `Plan(likning)`: venstre side minus høyre, og normalen. `None`
-/// når det ikke er et plan.
-pub(super) fn plane_function(plane: &Expr) -> Option<(Expr, Vec<Expr>)> {
-    let equation = match plane {
-        Expr::Call { name, args }
-            if commands::named(name).any(|r| r.op == Op::Space(SpaceOp::Plane)) =>
-        {
-            match args.as_slice() {
-                [e] => e,
-                _ => return None,
-            }
-        }
-        e => e,
-    };
-    let Expr::Equation { lhs, rhs } = equation else { return None };
-    let f = Expr::binary(setika_expr::BinaryOp::Sub, (**lhs).clone(), (**rhs).clone());
-    let normal = ["x", "y", "z"]
-        .iter()
-        .map(|v| setika_cas::derivative(&f, v, 1).ok().filter(|n| n.free_symbols().is_empty()))
-        .collect::<Option<_>>()?;
-    Some((f, normal))
-}
-
-/// Sentrum og radius til en kule i rommet, skrevet som `Kule(M, r)` eller som likning i `x`, `y`
-/// og `z`.
-pub(super) fn sphere_parts(form: &Expr) -> Option<(Expr, Expr)> {
-    let sphere = written_sphere(form)
-        || matches!(form, Expr::Equation { .. } if form.free_symbols().iter().any(|n| n == "z"));
-    if !sphere {
-        return None;
-    }
-    let center = commands::of(commands::Owner::Construction)
-        .find(|r| matches!(r.op, Op::Construction { tag: "Center", .. }))?;
-    let radius = commands::norwegian(Op::Measure(MeasureOp::Radius));
-    let one = std::slice::from_ref(form);
-    Some((
-        setika_cas::space_measure(center.name(), one).ok().flatten()?,
-        setika_cas::space_measure(radius, one).ok().flatten()?,
-    ))
 }
 
 /// Avstanden fra en kuleflate til et plan eller en annen kuleflate (E61 (1)): 0 når de møtes,

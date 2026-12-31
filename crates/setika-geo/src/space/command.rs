@@ -12,7 +12,8 @@ use setika_space::{
     plane_plane, plane_sphere,
 };
 
-use super::crossing;
+use super::crossing::{self, Hits};
+use super::exact::{self, Common};
 use super::value::{self, Solid, SpaceValue, Straight};
 use crate::construction::State;
 use crate::expression::{self, Checked, GeoEnv};
@@ -241,7 +242,17 @@ fn ty_of_kind(kind: ObjectKind) -> Ty {
 /// en romkommando.
 pub(super) fn check_nested(state: &State, arg: &Expr) -> Option<Result<Checked, GeoError>> {
     let Expr::Call { name, args } = arg else { return None };
-    find(state, name, args).map(|cmd| check(state, cmd, args))
+    let checked = find(state, name, args).map(|cmd| check(state, cmd, args))?;
+    Some(
+        checked.and_then(|checked| undecided_circle(state, arg, &checked).map_or(Ok(checked), Err)),
+    )
+}
+
+/// En skjæring uten verdi leses som en sirkel. Er det fordi tallene ligger for tett, sier feilen det,
+/// og ikke at kommandoen rundt vil ha noe annet enn en sirkel.
+fn undecided_circle(state: &State, arg: &Expr, checked: &Checked) -> Option<GeoError> {
+    (checked.kind == ObjectKind::Circle3 && too_close(state, arg))
+        .then(|| GeoError::InvalidDefinition(msg!("space.crossingTooClose")))
 }
 
 /// Verdien av et nøstet kall.
@@ -356,7 +367,11 @@ pub(super) fn check(state: &State, cmd: Cmd, args: &[Expr]) -> Result<Checked, G
             Expr::Symbol(_) | Expr::Tuple(_) => None,
             _ => crate::vectors::check(state, arg),
         } {
-            parents.extend(nested?.parents);
+            let nested = nested?;
+            if let Some(error) = undecided_circle(state, arg, &nested) {
+                return Err(error);
+            }
+            parents.extend(nested.parents);
             continue;
         }
         match (arg, ty) {
@@ -517,12 +532,114 @@ pub(super) fn arguments<'a>(state: &'a State, args: &'a [Expr]) -> Args<'a> {
     Args { state, args, nested }
 }
 
+/// Det objektene har felles. `None` når de ikke møtes, og når tallene ligger for tett til at figuren
+/// kan avgjøre det ([`too_close`]): ellers ville det som bygger på skjæringen, regnet med et punkt
+/// som ikke finnes.
 fn intersect(a: &Args<'_>, tys: &[Ty]) -> Option<SpaceValue> {
+    let found = in_figure(a, tys);
+    (!contradicted(a, tys, found.as_ref())).then_some(found).flatten()
+}
+
+/// Er objektene så nær å være parallelle eller å røre hverandre at de eksakte tallene må avgjøre det,
+/// og sier de noe annet enn figuren?
+fn contradicted(a: &Args<'_>, tys: &[Ty], found: Option<&SpaceValue>) -> bool {
+    if !delicate(a, tys).unwrap_or(false) {
+        return false;
+    }
+    let figure = match found {
+        _ if let Some(hits) = on_sphere(a, tys) => match hits {
+            LineSphere::Two(..) => Common::TwoPoints,
+            LineSphere::Tangent(_) => Common::Point,
+            LineSphere::Miss => Common::Other,
+        },
+        Some(SpaceValue::Point(_)) => Common::Point,
+        Some(SpaceValue::Line(_)) => Common::Line,
+        Some(SpaceValue::Circle(_)) => Common::Circle,
+        _ => Common::Other,
+    };
+    exact::contradicts(a.state, a.args, &figure)
+}
+
+/// Treffene mellom linjen og kula, når det er dem skjæringen gjelder.
+fn on_sphere(a: &Args<'_>, tys: &[Ty]) -> Option<LineSphere> {
+    let (l, s) = match tys {
+        [Ty::Straight, Ty::Sphere, ..] => (0, 1),
+        [Ty::Sphere, Ty::Straight, ..] => (1, 0),
+        _ => return None,
+    };
+    Some(line_sphere(&a.straight(l)?.line, &a.sphere(s)?))
+}
+
+/// Ligger tallene så tett at avrundingen kan avgjøre hva objektene har felles?
+fn delicate(a: &Args<'_>, tys: &[Ty]) -> Option<bool> {
+    use Ty as T;
+    const NEAR: f64 = 1e-6;
+    let unit = |v: Vec3| v.normalized();
+    let touches = |distance: f64, sphere: &Sphere| {
+        let size = 1.0 + sphere.radius + sphere.center.length();
+        (distance.abs() - sphere.radius).abs() < NEAR * size
+    };
+    Some(match tys {
+        // To linjer møtes bare når avstanden mellom dem er null.
+        [T::Straight, T::Straight] => true,
+        [T::Straight, T::Plane] | [T::Plane, T::Straight] => {
+            let (l, p) = if tys[0] == T::Straight { (0, 1) } else { (1, 0) };
+            unit(a.straight(l)?.line.dir)?.dot(unit(a.plane(p)?.normal)?).abs() < NEAR
+        }
+        [T::Plane, T::Plane] => {
+            unit(a.plane(0)?.normal)?.cross(unit(a.plane(1)?.normal)?).length() < NEAR
+        }
+        [T::Plane, T::Plane, T::Plane] => {
+            let n = |i| unit(a.plane(i)?.normal);
+            n(0)?.cross(n(1)?).dot(n(2)?).abs() < NEAR
+        }
+        [T::Plane, T::Sphere] | [T::Sphere, T::Plane] => {
+            let (p, s) = if tys[0] == T::Plane { (0, 1) } else { (1, 0) };
+            let sphere = a.sphere(s)?;
+            touches(a.plane(p)?.signed_distance(sphere.center), &sphere)
+        }
+        [T::Straight, T::Sphere, ..] | [T::Sphere, T::Straight, ..] => {
+            let (l, s) = if tys[0] == T::Straight { (0, 1) } else { (1, 0) };
+            let (line, sphere) = (a.straight(l)?.line, a.sphere(s)?);
+            touches((sphere.center - line.point).cross(unit(line.dir)?).length(), &sphere)
+        }
+        _ => false,
+    })
+}
+
+/// Er `expr` en skjæring der tallene ligger for tett til at figuren kan avgjøre den, eller bygger
+/// den på en, også skrevet rett inn i en annen kommando?
+pub(crate) fn too_close(state: &State, expr: &Expr) -> bool {
+    let own = |e: &Expr| {
+        let Expr::Call { name, args } = e else { return false };
+        if find(state, name, args) != Some(Cmd::Intersect) {
+            return false;
+        }
+        let (a, tys) = (arguments(state, args), read_types(state, Cmd::Intersect, args));
+        match crossing_of_curve(&tys) {
+            true => crossing::hits(&a).is_some_and(|h| h.undecided),
+            false => contradicted(&a, &tys, in_figure(&a, &tys).as_ref()),
+        }
+    };
+    let found = std::cell::Cell::new(false);
+    crate::symbolic::rewrite(expr, &|e| {
+        found.set(found.get() || own(e));
+        None
+    });
+    found.get()
+}
+
+fn crossing_of_curve(tys: &[Ty]) -> bool {
+    tys.get(..2).is_some_and(|pair| pair.contains(&Ty::Curve))
+}
+
+/// Det figuren finner med flyttall.
+fn in_figure(a: &Args<'_>, tys: &[Ty]) -> Option<SpaceValue> {
     use Ty as T;
     match tys {
         [T::Curve, T::Plane | T::Surface | T::Sphere | T::Curve]
         | [T::Plane | T::Surface | T::Sphere, T::Curve] => {
-            crossing::hits(a)?.points.first().copied().map(SpaceValue::Point)
+            known(crossing::hits(a)?)?.points.first().copied().map(SpaceValue::Point)
         }
         [T::Curve, T::Plane | T::Surface | T::Sphere | T::Curve, T::Number]
         | [T::Plane | T::Surface | T::Sphere, T::Curve, T::Number] => {
@@ -530,7 +647,11 @@ fn intersect(a: &Args<'_>, tys: &[Ty]) -> Option<SpaceValue> {
             if index.fract() != 0.0 || index < 1.0 {
                 return None;
             }
-            crossing::hits(a)?.points.get(index as usize - 1).copied().map(SpaceValue::Point)
+            known(crossing::hits(a)?)?
+                .points
+                .get(index as usize - 1)
+                .copied()
+                .map(SpaceValue::Point)
         }
         [T::Straight, T::Straight] => {
             let (p, q) = (a.straight(0)?, a.straight(1)?);
@@ -582,10 +703,9 @@ fn intersect(a: &Args<'_>, tys: &[Ty]) -> Option<SpaceValue> {
             }
         }
         [T::Straight, T::Sphere, T::Number] | [T::Sphere, T::Straight, T::Number] => {
-            let (l, s) = if tys[0] == T::Straight { (0, 1) } else { (1, 0) };
-            let straight = a.straight(l)?;
+            let straight = a.straight(usize::from(tys[0] == T::Sphere))?;
             let index = a.number(2)?;
-            let hit = match (line_sphere(&straight.line, &a.sphere(s)?), index) {
+            let hit = match (on_sphere(a, tys)?, index) {
                 (LineSphere::Tangent(p), 1.0) => p,
                 (LineSphere::Two(p, _), 1.0) => p,
                 (LineSphere::Two(_, q), 2.0) => q,
@@ -595,6 +715,11 @@ fn intersect(a: &Args<'_>, tys: &[Ty]) -> Option<SpaceValue> {
         }
         _ => None,
     }
+}
+
+/// Treffene når det er avgjort hvor mange de er.
+fn known(hits: Hits) -> Option<Hits> {
+    (!hits.undecided).then_some(hits)
 }
 
 /// Verdien av en 3D-kommando, `None` når den er udefinert for disse verdiene.
