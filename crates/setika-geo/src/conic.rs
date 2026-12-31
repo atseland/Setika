@@ -22,7 +22,7 @@ pub(crate) use expr::{coefficients, is_conic_equation};
 pub use solve::polar;
 pub(crate) use solve::tangent;
 pub(crate) use solve::{
-    delicate, five_points, intersect_all, linear_conic, lone_touch, order, real_roots,
+    delicate, delicate_pair, five_points, intersect_all, linear_conic, order, real_roots,
     shared_origin,
 };
 

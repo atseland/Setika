@@ -113,7 +113,7 @@ fn answer(c: &Construction, source: &Expr) -> Option<Expr> {
     let asked = if c.degrees() { angles::radian_form(source) } else { source.clone() };
     let question = Question { text: "", written: source, asked: &asked, angle: false };
     let cas = SymbolicCas::default();
-    let read = alone(&question, c, &cas, &Definitions::new(), &|_| false).ok()?.read;
+    let read = alone(&question, c, &cas, &Definitions::new(), &|_| false, &|_| false).ok()?.read;
     c.eval(&read).is_ok().then_some(read)
 }
 

@@ -371,9 +371,8 @@ fn same_start(
         _ => false,
     };
     let plain = |d: &Built| match d {
-        Built::FreePoint { .. } => true,
-        Built::Expression(e) => number(e.assigned_value().unwrap_or(e)),
-        _ => false,
+        Built::Expression(e) if number(e.assigned_value().unwrap_or(e)) => true,
+        d => d.free_point().is_some(),
     };
     // Objektene står i samme rekkefølge som sist ([`Last::objects`]).
     c.len() == last.objects.len()

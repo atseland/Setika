@@ -149,28 +149,30 @@ const DELICATE: f64 = 1e-5;
 /// Er det i flyttall usikkert om `a` og `b` møtes, eller hvor? Det er nær en berøring, når to
 /// linjer nesten er parallelle, og når en linje nesten er parallell med en asymptote.
 fn delicate(a: &GeoValue, b: &GeoValue) -> bool {
-    match (round(a), round(b)) {
-        (Some((c1, r1)), Some((c2, r2))) => {
-            let d = c1.distance(c2);
-            let gap = (d - r1 - r2).abs().min((d - (r1 - r2).abs()).abs());
-            gap <= DELICATE * (r1 + r2)
-        }
-        (Some((c, r)), None) | (None, Some((c, r))) => {
-            let Some(l) = a.as_linear().or_else(|| b.as_linear()) else { return false };
-            let d = c.distance(l.at(l.project_unbounded(c)));
-            (d - r).abs() <= DELICATE * r
-        }
-        (None, None) => match (a, b) {
-            (GeoValue::Conic(c), other) | (other, GeoValue::Conic(c)) => {
-                other.as_linear().is_some_and(|l| conic::delicate(l, c, DELICATE))
-            }
-            _ => match (a.as_linear(), b.as_linear()) {
-                (Some(l), Some(m)) => match (l.dir.unit(), m.dir.unit()) {
-                    (Some(u), Some(v)) => u.cross(v).abs() <= DELICATE,
-                    _ => false,
-                },
+    if let (Some((c1, r1)), Some((c2, r2))) = (round(a), round(b)) {
+        let d = c1.distance(c2);
+        let gap = (d - r1 - r2).abs().min((d - (r1 - r2).abs()).abs());
+        return gap <= DELICATE * (r1 + r2);
+    }
+    match (a.as_linear(), b.as_linear()) {
+        (Some(l), Some(m)) => match (l.dir.unit(), m.dir.unit()) {
+            (Some(u), Some(v)) => u.cross(v).abs() <= DELICATE,
+            _ => false,
+        },
+        (Some(line), None) | (None, Some(line)) => {
+            let curve = if a.as_linear().is_some() { b } else { a };
+            match (round(curve), curve) {
+                (Some((c, r)), _) => {
+                    let d = c.distance(line.at(line.project_unbounded(c)));
+                    (d - r).abs() <= DELICATE * r
+                }
+                (None, GeoValue::Conic(c)) => conic::delicate(line, c, DELICATE),
                 _ => false,
-            },
+            }
+        }
+        (None, None) => match (as_conic(a), as_conic(b)) {
+            (Some(c), Some(d)) => conic::delicate_pair(&c, &d),
+            _ => false,
         },
     }
 }
@@ -194,7 +196,7 @@ fn round(v: &GeoValue) -> Option<(Point2, f64)> {
 pub(crate) fn exact_crossings(state: &State, [a, b]: [ObjectId; 2]) -> Option<Vec<Option<Point2>>> {
     let (va, vb) = (&state.objects.get(&a)?.value, &state.objects.get(&b)?.value);
     if !delicate(va, vb) {
-        return without_false_touch(state, [a, b]);
+        return None;
     }
     let (ea, eb) = (graph::exact_equation(state, a)?, graph::exact_equation(state, b)?);
     let mut points: Vec<Point2> = setika_cas::exact_crossings([&ea, &eb])?
@@ -236,30 +238,6 @@ pub(crate) fn exact_crossings(state: &State, [a, b]: [ObjectId; 2]) -> Option<Ve
     }
     let on_lines = |p: &Point2| lines.iter().all(|l| l.contains_param(l.project_unbounded(*p)));
     Some(points.into_iter().map(|p| Some(p).filter(on_lines)).collect())
-}
-
-/// Skjæringspunktene mellom to kjeglesnitt uten et punkt der de ser ut til å berøre hverandre, men
-/// går klar (#219). Antallet møtepunkter er avgjort av likningene slik de er skrevet
-/// ([`setika_cas::conic_meetings`]). `None` når flyttallene står: det er ingen slik berøring, eller
-/// den lar seg ikke motbevise.
-fn without_false_touch(state: &State, [a, b]: [ObjectId; 2]) -> Option<Vec<Option<Point2>>> {
-    use setika_cas::Meetings;
-    let curve = |id| as_conic(&state.objects.get(&id)?.value);
-    let (p, q) = (curve(a)?, curve(b)?);
-    let mut points = conic::intersect_all(&p, &q);
-    let touch = conic::lone_touch(&p, &q, &points)?;
-    let (ea, eb) = (graph::exact_equation(state, a)?, graph::exact_equation(state, b)?);
-    // Møtes kurvene to ganger, og begge punktene er andre steder, er det ingen her. Møtes de ingen
-    // eller fire ganger, uten andre punkter, er det ingen: høyst to kan ligge så tett.
-    let apart = match (setika_cas::conic_meetings([&ea, &eb])?, points.len() - 1) {
-        (Meetings::Two, others) => others == 2,
-        (Meetings::NoneOrFour, others) => others == 0,
-        (Meetings::Touching, _) => false,
-    };
-    apart.then(|| {
-        points.remove(touch);
-        points.into_iter().map(Some).collect()
-    })
 }
 
 /// Punktet med gitt parameter på en bærer.

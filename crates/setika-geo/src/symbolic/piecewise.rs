@@ -831,7 +831,7 @@ fn split_and<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
 }
 
 /// Et uttrykk med ukjente som ikke er en liste eller et kall som ikke kunne regnes ut.
-fn function_like(e: &Expr) -> bool {
+pub(super) fn function_like(e: &Expr) -> bool {
     fn has_command(e: &Expr) -> bool {
         matches!(e, Expr::Call { name, .. } if commands::named(name).next().is_some())
             || e.children().into_iter().any(has_command)

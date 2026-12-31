@@ -7,10 +7,12 @@ use std::collections::BTreeMap;
 use num_rational::BigRational;
 use num_traits::{ToPrimitive, Zero};
 
-use crate::{BinaryOp, Env, Expr, Number, UnaryOp, eval_f64};
+use crate::{BinaryOp, Env, Expr, UnaryOp, eval_f64};
 
 /// Så liten del av summen av leddene kan være ren avrunding.
 const NOISE: f64 = 1e-14;
+/// En koeffisient så liten mot leddene den er summen av, har mistet over halvparten av sifrene.
+pub(crate) const THIN: f64 = 1e-7;
 
 /// Flest variabler et polynom kan ha.
 const VARIABLES: usize = 3;
@@ -43,6 +45,11 @@ impl Measured {
     fn drowned(&self) -> bool {
         self.size > 0.0 && self.value.abs() <= NOISE * self.size
     }
+
+    /// Har koeffisienten mistet så mange sifre at den må regnes på nytt?
+    fn thin(&self) -> bool {
+        self.size > 0.0 && self.value.abs() <= THIN * self.size
+    }
 }
 
 impl Coefficient for Measured {
@@ -68,7 +75,7 @@ impl Coefficient for Measured {
     }
 }
 
-/// Koeffisienten som eksakt brøk; `None` når den ikke kan regnes slik (`sqrt(2)`, `π`), eller
+/// Koeffisienten som eksakt brøk; `None` når den ikke kan regnes slik (`sqrt(2)`, `π`, navn), eller
 /// tallene blir for store.
 type Exact = Option<BigRational>;
 
@@ -103,6 +110,40 @@ impl Coefficient for Exact {
     fn divide(self, divisor: &Self) -> Self {
         let divisor = divisor.as_ref().filter(|d| !d.is_zero())?;
         bounded(self? / divisor)
+    }
+}
+
+/// Koeffisienten som uttrykket den er regnet av, og hvor mange tall det har; `None` når det er for
+/// langt.
+type Written = Option<(Expr, usize)>;
+
+/// Flest tall i et [`Written`]. Gjentatte produkter dobler det for hver gang.
+const MAX_WRITTEN: usize = 500;
+
+fn joined(op: BinaryOp, a: Written, b: Written) -> Written {
+    let ((a, n), (b, m)) = (a?, b?);
+    (n + m <= MAX_WRITTEN).then(|| (Expr::binary(op, a, b), n + m))
+}
+
+impl Coefficient for Written {
+    fn number(v: i64) -> Self {
+        Some((Expr::int(v), 1))
+    }
+
+    fn add(self, other: Self) -> Self {
+        joined(BinaryOp::Add, self, other)
+    }
+
+    fn negate(self) -> Self {
+        self.map(|(e, n)| (Expr::negate(e), n))
+    }
+
+    fn multiply(&self, other: &Self) -> Self {
+        joined(BinaryOp::Mul, self.clone(), other.clone())
+    }
+
+    fn divide(self, divisor: &Self) -> Self {
+        joined(BinaryOp::Div, self, divisor.clone())
     }
 }
 
@@ -165,9 +206,10 @@ impl<C: Coefficient> Terms<C> {
 
 /// Et polynom: hvert ledd med koeffisienten og størrelsen på det den er summen av, så
 /// avrundingsrester (`0.1 + 0.2 - 0.3`) kan skilles fra små koeffisienter. Ledd som opphever
-/// hverandre, blir stående med koeffisienten null. En koeffisient som forsvinner i leddene den er
-/// summen av, er regnet i eksakte brøker når tallene er skrevet slik, og er da ikke avrunding:
-/// `200000000000001 − 200000000000000` er 1 (#178).
+/// hverandre, blir stående med koeffisienten null. En koeffisient som er svært liten mot leddene den
+/// er summen av, er regnet i eksakte brøker, eller med mange siffer av miljøet ([`Env::precise`]),
+/// og er da ikke avrunding: `200000000000001 − 200000000000000` er 1 (#178), og
+/// `(10^15 + sqrt(2)) − 10^15` er `sqrt(2)` (#225).
 #[derive(Debug, Clone)]
 pub struct Polynomial(Terms<Measured>);
 
@@ -192,8 +234,8 @@ impl Polynomial {
         self.0.0.get(&powers).map_or(0.0, |c| if c.drowned() { 0.0 } else { c.value })
     }
 
-    /// Forsvinner en koeffisient i leddene den er summen av, uten at brøkene kunne avgjøre om den
-    /// er null (`(10^15 + sqrt(2)) x − 10^15 x`)?
+    /// Forsvinner en koeffisient i leddene den er summen av, uten at det lot seg avgjøre om den er
+    /// null?
     pub fn undecided(&self) -> bool {
         self.0.0.values().any(Measured::drowned)
     }
@@ -232,49 +274,25 @@ impl Expansion<'_> {
     /// annen funksjon av en variabel, en variabel i en nevner eller eksponent, eller for høy grad.
     pub fn polynomial(&self, expr: &Expr) -> Option<Polynomial> {
         let mut found = self.expand(expr, &|e| self.value(e).map(Measured::new))?;
-        // Bare når flyttallene ikke avgjør det: brøkene koster mer.
-        if found.0.values().any(Measured::drowned)
-            && let Some(exact) = self.expand(expr, &|e| Some(self.exact(e)))
-        {
-            for (powers, c) in found.0.iter_mut().filter(|(_, c)| c.drowned()) {
-                let known = exact.0.get(powers).and_then(|v| v.as_ref()?.to_f64());
-                if let Some(v) = known.filter(|v| v.is_finite()) {
+        // Bare når flyttallene ikke holder: resten koster mer.
+        let settle = |found: &mut Terms<Measured>, known: &dyn Fn(&Powers) -> Option<f64>| {
+            for (powers, c) in found.0.iter_mut().filter(|(_, c)| c.thin()) {
+                if let Some(v) = known(powers).filter(|v| v.is_finite()) {
                     *c = Measured::new(v);
                 }
             }
+        };
+        if found.0.values().any(Measured::thin)
+            && let Some(exact) = self.expand(expr, &|e| Some(exact(e)))
+        {
+            settle(&mut found, &|powers| exact.0.get(powers)?.as_ref()?.to_f64());
+        }
+        if found.0.values().any(Measured::thin)
+            && let Some(written) = self.expand(expr, &|e| Some(Some((e.clone(), 1))))
+        {
+            settle(&mut found, &|powers| self.env.precise(&written.0.get(powers)?.as_ref()?.0));
         }
         Some(Polynomial(found))
-    }
-
-    /// Verdien av et konstant deluttrykk som eksakt brøk: tall slik de er skrevet, og de fire
-    /// regneartene. Et navn har bare flyttallet sitt, så det teller når det er et helt tall eller
-    /// har så få sifre at det ikke er avrundet.
-    fn exact(&self, expr: &Expr) -> Exact {
-        let go = |e: &Expr| self.exact(e);
-        match expr {
-            Expr::Number(n) => n.to_rational().and_then(bounded),
-            Expr::Symbol(s) => {
-                let v = self.env.var(s)?;
-                let whole = v.fract() == 0.0 && v.abs() < 9_007_199_254_740_992.0;
-                (whole || few_digits(v)).then(|| Number::decimal(v)?.to_rational())?
-            }
-            Expr::Unary { op: UnaryOp::Neg, expr } => go(expr).negate(),
-            Expr::Unary { op: UnaryOp::Percent, expr } => go(expr).divide(&Exact::number(100)),
-            Expr::Binary { op, lhs, rhs } => match op {
-                BinaryOp::Add => go(lhs).add(go(rhs)),
-                BinaryOp::Sub => go(lhs).add(go(rhs).negate()),
-                BinaryOp::Mul => go(lhs).multiply(&go(rhs)),
-                BinaryOp::Div => go(lhs).divide(&go(rhs)),
-                BinaryOp::Pow => {
-                    let (base, n) = (go(lhs)?, go(rhs).filter(BigRational::is_integer)?);
-                    let n = n.to_i32().filter(|n| n.unsigned_abs() <= MAX_EXPONENT)?;
-                    let fits = bits(&base).saturating_mul(n.unsigned_abs().into()) <= MAX_BITS;
-                    (fits && (n >= 0 || !base.is_zero())).then(|| base.pow(n))
-                }
-                _ => None,
-            },
-            _ => None,
-        }
     }
 
     /// Uttrykket ganget ut, med koeffisienter der `value` gir verdien av et konstant deluttrykk.
@@ -323,15 +341,32 @@ impl Expansion<'_> {
     }
 }
 
+/// Verdien av et konstant uttrykk som eksakt brøk: tall slik de er skrevet, og de fire regneartene.
+/// Et navn har bare flyttallet sitt i miljøet, og det kan være avrundet.
+fn exact(expr: &Expr) -> Exact {
+    match expr {
+        Expr::Number(n) => n.to_rational().and_then(bounded),
+        Expr::Unary { op: UnaryOp::Neg, expr } => exact(expr).negate(),
+        Expr::Unary { op: UnaryOp::Percent, expr } => exact(expr).divide(&Exact::number(100)),
+        Expr::Binary { op, lhs, rhs } => match op {
+            BinaryOp::Add => exact(lhs).add(exact(rhs)),
+            BinaryOp::Sub => exact(lhs).add(exact(rhs).negate()),
+            BinaryOp::Mul => exact(lhs).multiply(&exact(rhs)),
+            BinaryOp::Div => exact(lhs).divide(&exact(rhs)),
+            BinaryOp::Pow => {
+                let (base, n) = (exact(lhs)?, exact(rhs).filter(BigRational::is_integer)?);
+                let n = n.to_i32().filter(|n| n.unsigned_abs() <= MAX_EXPONENT)?;
+                let fits = bits(&base).saturating_mul(n.unsigned_abs().into()) <= MAX_BITS;
+                (fits && (n >= 0 || !base.is_zero())).then(|| base.pow(n))
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// Største eksponent en konstant regnes eksakt med; tallene vokser med den.
 const MAX_EXPONENT: u32 = 1000;
-
-/// Har tallet så få gjeldende sifre (høyst 12) at det er skrevet slik, og ikke avrundet?
-fn few_digits(v: f64) -> bool {
-    let text = format!("{v:e}");
-    let mantissa = text.split('e').next().unwrap_or_default();
-    v.is_finite() && mantissa.chars().filter(char::is_ascii_digit).count() <= 12
-}
 
 #[cfg(test)]
 mod tests {

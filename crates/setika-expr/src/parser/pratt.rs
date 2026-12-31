@@ -108,6 +108,11 @@ impl Parser {
         self.tokens[self.pos].span
     }
 
+    /// Stedet til symbolet som sist ble lest.
+    pub(super) fn last_span(&self) -> Span {
+        self.tokens[self.pos.saturating_sub(1)].span
+    }
+
     /// Gå ett steg frem. Står stille på `Eof`.
     pub(super) fn bump(&mut self) -> Tok {
         let tok = self.tokens[self.pos].tok.clone();

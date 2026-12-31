@@ -747,13 +747,14 @@ så lagring, angring og navnebytte følger med.
   `graph::carries` avgjør at den er en graf, en implisitt likning er ikke det). Parameteren er `x`,
   og punktet er `(x, f(x))`; en endret `f` flytter punktet, og filformatet er uendret. Å dra
   projiserer loddrett (`x` fra pekeren, `graph::project`) og holder punktet innenfor
-  definisjonsmengden: utenfor går det til nærmeste ende, ved en åpen ende like innenfor, og der
+  definisjonsmengden: utenfor går det til nærmeste ende, ved en åpen ende like innenfor (blir
+  stående når grafen vokser uten grense mot enden), og der
   grafen ikke har verdi uten oppgitt definisjonsmengde (`sqrt(x)` for negativ `x`) blir punktet
   stående. `compute::point_on` og `compute::project_on` er inngangen for alle bærere; de som
   trenger tilstanden (graf) og de som bare trenger verdien (kurver) skilles der. Tangentverktøyet
   på en graf (`tools/build.rs`) legger inn kommandoen `Tangent(punkt, f)` (CAS-motoren), så linjen
   følger både punktet og funksjonen. Krymper definisjonsmengden forbi punktet, står det ved
-  nærmeste ende (`graph::point_at`, samme regel som draing); `x` beholdes, så punktet går tilbake når
+  nærmeste ende når den er med i mengden (`graph::point_at`), ellers er det udefinert; `x` beholdes, så punktet går tilbake når
   mengden blir stor nok igjen. Punktet kan animeres og drive `GeometriskSted`
   (`graph::span`): animasjonen går mellom endene av en lukket definisjonsmengde, ellers over
   utsnittet; stedet går over en lukket mengde, ellers over hele tallinja fra enden (`Domain::Positive`)

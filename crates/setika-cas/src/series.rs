@@ -737,6 +737,9 @@ fn closed(body: &Expr, var: &str, a: &Node, b: &Node, lower: Option<i64>) -> Res
     Ok(Some(Expr::call(condition::WHEN, conditions)))
 }
 
+/// Hele tall under denne er nøyaktige som flyttall (`2^53`).
+const WHOLE_FLOATS: f64 = 9_007_199_254_740_992.0;
+
 fn term_by_term(kind: Kind, body: &Expr, var: &str, from: i64, count: i64) -> Result<Expr> {
     let symbolic = body.free_symbols().iter().any(|s| s != var);
     if count <= EXACT_TERMS
@@ -752,6 +755,7 @@ fn term_by_term(kind: Kind, body: &Expr, var: &str, from: i64, count: i64) -> Re
     }
     let (mut total, mut lost) = (if kind == Kind::Sum { 0.0 } else { 1.0 }, 0.0f64);
     let mut size = 0.0f64;
+    let mut whole = true;
     for k in from..from + count {
         if crate::budget::charge(50) {
             return Err(CasError::TooLarge);
@@ -761,6 +765,7 @@ fn term_by_term(kind: Kind, body: &Expr, var: &str, from: i64, count: i64) -> Re
         if !v.is_finite() {
             return Err(CasError::Undefined);
         }
+        whole &= v.fract() == 0.0;
         match kind {
             Kind::Sum => {
                 // Kahan-summering.
@@ -782,6 +787,10 @@ fn term_by_term(kind: Kind, body: &Expr, var: &str, from: i64, count: i64) -> Re
     }
     if kind == Kind::Sum && size * 1e-15 > 1e-10 * total.abs() {
         return unsupported(msg!("cas.unreliableSum"));
+    }
+    // Flyttall ledd for ledd: sifrene står, men svaret er avrundet. Hele tall er regnet eksakt.
+    if !whole || size.max(total.abs()) >= WHOLE_FLOATS {
+        crate::budget::mark_rounded();
     }
     decimal::decimal_expr(total, DIGITS)
 }

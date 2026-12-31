@@ -1,0 +1,266 @@
+//! Om en koeffisient er 0, om to kurver tangerer hverandre og om en sammenligning er sann,
+//! avgjøres med eksakte tall (#225, #255), og `=` står bare foran det som er helt likt. Hver sak
+//! er rader atskilt med ` ;; ` og det den siste raden viser.
+
+use crate::common::{names, put, put_at, ten_digits};
+use serde_json::{Value, to_value};
+use setika_api::probability::{Mode, Settings};
+use setika_api::{CasMode, CasResult, Session};
+use std::collections::BTreeMap;
+
+/// Svarene på en rad med tegnet foran (`= 2`, `≈ 1.414`, `→ x = 1`), eller feilkoden.
+fn said(row: &Value) -> String {
+    if let Some(code) = row["error"]["code"].as_str() {
+        return code.to_owned();
+    }
+    let lines: Vec<String> = row["result"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|line| {
+            let text = line["value"]["text"].as_str().unwrap();
+            let sign = match line["sign"].as_str().unwrap() {
+                "equals" => "= ",
+                "approx" => "≈ ",
+                _ => "",
+            };
+            format!("{sign}{text}")
+        })
+        .collect();
+    if lines.is_empty() {
+        return row["note"]["code"].as_str().unwrap_or("tomt").to_owned();
+    }
+    lines.join(" | ")
+}
+
+fn run(s: &mut Session, rows: &str) -> String {
+    let mut shown = String::new();
+    for text in rows.split(" ;; ") {
+        let n = s.cas_rows().len() + 1;
+        shown = match s.cas_eval(n, text, CasMode::Exact) {
+            CasResult::Ok { row } => said(&to_value(row).unwrap()),
+            CasResult::Error { error, .. } => error.code,
+        };
+    }
+    shown
+}
+
+/// Kjører hver sak i en ny økt og viser alle avvikene samlet.
+fn check(cases: &[(&str, &str)]) {
+    let wrong: Vec<String> = cases
+        .iter()
+        .filter_map(|(rows, expected)| {
+            let shown = run(&mut ten_digits(), rows);
+            (shown != *expected).then(|| format!("{rows}\n  ventet {expected}\n  fikk   {shown}"))
+        })
+        .collect();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Uendelig ved enden: integralet finnes når potensen er mindre enn 1, samme hvor nær 1 den er (#247).
+#[test]
+fn integrals_with_an_open_end_are_decided_by_the_order_there() {
+    check(&[
+        ("Integral(1/x^(10/11); x, 0, 1)", "= 11"),
+        ("Integral(1/x^(99/100); x, 0, 1)", "= 100"),
+        ("Integral(1/x; x, 0, 1)", "cas.divergentIntegral"),
+        ("Integral(1/x^(11/10); x, 0, 1)", "cas.divergentIntegral"),
+        ("Integral(1/x^(10/11); x, 0, b)", "= 11*b^(1/11)"),
+        ("Integral(1/x^(10/11); x, -1, 1)", "= 22"),
+    ]);
+}
+
+/// Kravet `(n-1)! ≠ 0` er alltid oppfylt og står ikke i svaret, og sidene til en ulikhet er
+/// ikke entydige (#247).
+#[test]
+fn an_answer_has_no_condition_that_is_always_met() {
+    check(&[
+        ("Løs(n!/(n-1)! = n; n)", "{n ∈ ℝ når n ≥ 1}"),
+        ("Høyreside(x < 2)", "cas.sideNotEquation"),
+        ("Venstreside(x + 1 >= 2)", "cas.sideNotEquation"),
+        ("Høyreside(x + 1 = 2)", "= 2"),
+    ]);
+}
+
+/// Sum, Antall og de andre tar en liste, også gjennom en funksjon (#247).
+#[test]
+fn a_summary_of_a_function_is_refused() {
+    check(&[
+        ("Sum(x^2)", "list.summaryFunction"),
+        ("f(x) := x^2 ;; Sum(f)", "list.summaryFunction"),
+        ("f(x) := x^2 ;; Antall(f)", "list.summaryFunction"),
+        ("f(x) := x^2 ;; Snitt(f(x))", "list.summaryFunction"),
+        ("f(l) := Produkt(l)", "list.summaryFunction"),
+        ("f(x) := x^2 ;; Median(f)", "list.summaryFunction"),
+        ("f(x) := Sum({1, x, 2}) ;; f(3)", "= 6"),
+        ("f(x) := x^2 ;; Sum(f({1,2,3}))", "= 14"),
+        ("Sum({})", "= 0"),
+        ("Antall({})", "= 0"),
+        ("Antall({0})", "= 1"),
+    ]);
+}
+
+/// En koeffisient som nesten forsvinner mot store tall, er med, og en som er 0, er borte (#225).
+#[test]
+fn a_small_coefficient_beside_long_ones_is_kept() {
+    check(&[
+        ("x^2 + (10^15 + sqrt(2))x = 10^15x + y", "≈ c: (x + 0.7071067812)^2 = (y + 0.5)"),
+        ("x^2 + (10^17 + π)x = 10^17x + y", "≈ c: (x + 1.570796327)^2 = (y + 2.4674011)"),
+        ("x^2 + sqrt(2)*sqrt(3)*x - sqrt(6)*x = y", "eq1: x^2 = y"),
+        ("a := 10^15 + sqrt(2) ;; x^2 + a*x = 10^15x + y", "≈ c: (x + 0.7071067812)^2 = (y + 0.5)"),
+    ]);
+}
+
+/// Kurver som nesten tangerer, har ingen eller to punkter, og en ekte tangering har ett (#225).
+#[test]
+fn a_near_touch_is_no_touch() {
+    check(&[
+        ("a: x^2+y^2=1 ;; b: x^2/4+(y-2)^2=1 ;; Skjæring(a,b)", "A = (0, 1)"),
+        ("a: x^2+y^2=1 ;; b: x^2/4+(y-2.0000000000000001)^2=1 ;; Skjæring(a,b)", "row.noCrossing"),
+        (
+            "a: x^2+y^2=1 ;; b: x^2/4+(y-1.9999999999999999)^2=1 ;; Skjæring(a,b)",
+            "A ≈ (-1.264911064·10^-8, 1) | B ≈ (1.264911064·10^-8, 1)",
+        ),
+        ("a: x^2+y^2=1 ;; b: x^2/4+y^2=1 ;; Skjæring(a,b)", "A = (0, -1) | B = (0, 1)"),
+        (
+            "a: x^2+y^2=1 ;; b: x^2/4+y^2=0.9999999999999999 ;; Skjæring(a,b)",
+            "A ≈ (-1.154700538·10^-8, -1) | B ≈ (-1.154700538·10^-8, 1) | C ≈ (1.154700538·10^-8, -1) | D ≈ (1.154700538·10^-8, 1)",
+        ),
+        ("a: x^2+y^2=1 ;; b: x^2/4+y^2=1.0000000000000001 ;; Skjæring(a,b)", "row.noCrossing"),
+        (
+            "a: x^2+y^2=2 ;; b: x^2/4+(y-sqrt(2)-1)^2=1 ;; Skjæring(a,b)",
+            "A ≈ (8.659560562·10^-17, 1.414213562)",
+        ),
+        ("a: x^2+y^2=2 ;; b: x^2/4+(y-sqrt(2)-1-10^(-17))^2=1 ;; Skjæring(a,b)", "row.noCrossing"),
+        ("a: x^2+y^2=π^2 ;; b: x^2/4+(y-π-1-10^(-17))^2=1 ;; Skjæring(a,b)", "row.noCrossing"),
+        (
+            "a: x^2-y^2=1 ;; b: 2-x = y^2+1 ;; Skjæring(a,b)",
+            "A = (-2, -sqrt(3)) | B = (-2, sqrt(3)) | C = (1, 0)",
+        ),
+    ]);
+}
+
+/// Et navngitt punkt og en styrelinje med et langt tall gir kurven hele tallet (#225).
+#[test]
+fn curves_use_the_whole_number_of_a_named_point() {
+    check(&[
+        ("P := (1, 0) ;; c := Sirkel(P, 1) ;; Skjæring(c, x=0)", "A = (0, 0)"),
+        (
+            "P := (1.00000000000000001, 0) ;; c := Sirkel(P, 1) ;; Skjæring(c, x=0)",
+            "row.noCrossing",
+        ),
+        (
+            "P := (0.99999999999999999, 0) ;; c := Sirkel(P, 1) ;; Skjæring(c, x=0)",
+            "A ≈ (0, -4.472135955·10^-9) | B ≈ (0, 4.472135955·10^-9)",
+        ),
+        ("P := (1.00000000000000001, 0) ;; x(P) - 1", "= 1*10^-17"),
+        (
+            "q := Parabel((0,1), y=-1.00000000000000001) ;; Skjæring(q, y=0)",
+            "A ≈ (-4.472135955·10^-9, 0) | B ≈ (4.472135955·10^-9, 0)",
+        ),
+        ("f(x) := (x-1)(x-1.00000001) ;; Nullpunkt(f)", "A = (1, 0) | B = (1.00000001, 0)"),
+        ("a := 10^16 + 1 - 10^16 ;; Sirkel((0,0), a)", "c: x^2 + y^2 = 1"),
+    ]);
+}
+
+/// En løsning og en sannhetsverdi vises likt gjennom `$1` og et navn, og ≈ står bare når
+/// svaret bygger på avrundede tall (#255).
+#[test]
+fn an_inequality_and_a_truth_are_shown_the_same_by_name() {
+    check(&[
+        ("Løs(x^2 > 4) ;; $1", "x < -2 ∨ x > 2"),
+        ("u := Løs((x-1)(x-3) > 0) ;; u", "x < 1 ∨ x > 3"),
+        ("p := 2 > 3 ;; p", "false"),
+        ("p := 2 < 3 ;; p", "true"),
+        ("p := 0 = 0 ;; p", "true"),
+        ("p := x > 1/3 ;; p", "x > 1/3"),
+        ("sqrt(2) == 1.414", "false"),
+        ("sqrt(2)*sqrt(2) == 2", "true"),
+        ("sin(30°) == 0.5", "true"),
+        ("p := sqrt(2) == 1.414 ;; p", "false"),
+        ("sqrt(2)*1.0 ;; Numerisk(sqrt(2)) ;; $2 == sqrt(2)", "≈ true"),
+    ]);
+}
+
+/// Det som er summert med desimaltall, får ≈, og det som er helt likt, får = (#255).
+#[test]
+fn rounded_sums_are_not_called_equal() {
+    check(&[
+        ("Forklaringsgrad(RegLin({(1,1),(2,2),(3,4)}))", "≈ 0.964285714286"),
+        ("f := RegLin({(1,1),(2,2),(3,4)}) ;; Forklaringsgrad(f)", "≈ 0.964285714286"),
+        ("f := RegLin({(1,1),(2,2),(3,4)}) ;; r := Forklaringsgrad(f)", "r ≈ 0.964285714286"),
+        ("f := RegLin({(1,1),(2,2),(3,3)}) ;; Forklaringsgrad(f)", "= 1"),
+        ("Sum(1/k; k,1,2000)", "≈ 8.17836810361"),
+        ("Sum(k; k,1,2000)", "= 2001000"),
+    ]);
+}
+
+/// `f^(-1)` uten argument kan bety to ting (#255).
+#[test]
+fn the_inverse_notation_alone_is_ambiguous() {
+    check(&[
+        ("f(x) := x^3+1 ;; f^(-1)", "parse.inverseAlone"),
+        ("f(x) := x^3+1 ;; f^(-1)(9)", "parse.inverseCall"),
+        ("sin^(-1)", "parse.inverseAlone"),
+    ]);
+}
+
+/// Hele tallet i punktet følger med når raden endres, angres, lagres og slettes.
+#[test]
+fn the_long_number_of_a_point_survives_editing() {
+    let mut s = ten_digits();
+    run(&mut s, "P := (1.00000000000000001, 0) ;; c := Sirkel(P, 1) ;; Skjæring(c, x=0)");
+    let points = |s: &Session| said(&to_value(&s.cas_rows()[2]).unwrap());
+    let (none, two) =
+        ("row.noCrossing", "A ≈ (0, -4.472135955·10^-9) | B ≈ (0, 4.472135955·10^-9)");
+    assert_eq!(points(&s), none);
+    put_at(&mut s, 1, "P := (0.99999999999999999, 0)");
+    assert_eq!(points(&s), two);
+    assert!(s.undo());
+    assert_eq!(points(&s), none);
+    assert!(s.redo());
+    let mut opened = Session::new();
+    opened.load_document(&s.to_document().unwrap()).unwrap();
+    assert_eq!(points(&opened), two);
+    assert!(opened.cas_delete(2));
+    assert!(!names(&opened).contains(&"c".to_owned()));
+}
+
+/// `$1` og navnet følger raden når den endres, også fra to intervaller til ett og til ingen.
+#[test]
+fn a_named_truth_follows_its_row() {
+    let mut s = ten_digits();
+    run(&mut s, "p := 2 > 3 ;; p ;; Løs(x^2 > 4) ;; $3");
+    let shown = |s: &Session, row: usize| said(&to_value(&s.cas_rows()[row - 1]).unwrap());
+    assert_eq!((shown(&s, 2), shown(&s, 4)), ("false".into(), "x < -2 ∨ x > 2".into()));
+    put_at(&mut s, 1, "p := 4 > 3");
+    put_at(&mut s, 3, "Løs(x^2 < 4)");
+    assert_eq!((shown(&s, 2), shown(&s, 4)), ("true".into(), "-2 < x < 2".into()));
+    put_at(&mut s, 3, "Løs(x^2 < 0)");
+    assert_eq!(shown(&s, 4), shown(&s, 3));
+    assert!(s.undo() && s.undo() && s.undo());
+    assert_eq!((shown(&s, 2), shown(&s, 4)), ("false".into(), "x < -2 ∨ x > 2".into()));
+}
+
+/// Et tall i et felt regnes eksakt, både skrevet i feltet og hentet fra en rad (#255).
+#[test]
+fn a_field_reads_the_whole_number() {
+    let mut s = ten_digits();
+    put(&mut s, "a := 10^16 + 0.5 - 10^16");
+    let probability = |p: &str| {
+        let params = [("n", "10"), ("p", p)].map(|(k, v)| (k.to_owned(), v.to_owned()));
+        let settings = Settings {
+            distribution: "binomial".into(),
+            params: BTreeMap::from([("binomial".into(), BTreeMap::from(params))]),
+            mode: Mode::Left,
+            b: "5".into(),
+            ..Settings::default()
+        };
+        s.probability(&settings, None).result.map(|r| r.probability)
+    };
+    let half = probability("0.5");
+    assert!(half.is_some());
+    assert_eq!(probability("a"), half);
+    assert_eq!(probability("10^16 + 0.5 - 10^16"), half);
+    assert_eq!(probability("10^16 + 2 - 10^16"), None);
+}

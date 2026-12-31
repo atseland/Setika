@@ -1349,9 +1349,7 @@ fn side(right: bool, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> 
     }
     fn of(right: bool, e: &Expr) -> Result<Expr> {
         match e {
-            Expr::Equation { lhs, rhs } | Expr::Relation { lhs, rhs, .. } => {
-                crate::simplify(if right { rhs } else { lhs })
-            }
+            Expr::Equation { lhs, rhs } => crate::simplify(if right { rhs } else { lhs }),
             // Én løsning av et likningssett: `x = 2 ∧ y = 1` eller `(x = 2, y = 1)`.
             Expr::Binary { op: BinaryOp::And, lhs, rhs } => {
                 let mut sides = match of(right, lhs)? {
@@ -1365,7 +1363,8 @@ fn side(right: bool, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> 
                 Ok(Expr::List(items.iter().map(|i| of(right, i)).collect::<Result<_>>()?))
             }
             // En periodisk løsning (`x = k·π` der k er et helt tall): siden har k i seg. Andre
-            // vilkår ville falt bort uten at det synes, så de gir feil.
+            // vilkår ville falt bort uten at det synes, så de gir feil. Det gjør ulikheter også: med
+            // bare sidene ville `x < -2 ∨ x > 2` blitt `{-2, 2}`, som svaret på en likning.
             Expr::Call { name, args } if name == crate::condition::WHEN => match args.as_slice() {
                 [equation, Expr::Call { name: kind, .. }] if kind == angle::INTEGER => {
                     of(right, equation)

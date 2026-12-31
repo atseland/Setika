@@ -3,7 +3,7 @@
 
 use super::pratt::{BP_UNARY, Parser};
 use crate::lexer::{self, NameKind, Tok};
-use crate::{BinaryOp, Expr, Number, ParseError, builtins, msg};
+use crate::{BinaryOp, Expr, Number, ParseError, Span, builtins, msg};
 
 impl Parser {
     /// Kan neste enhet være argumentet til `sin x`?
@@ -75,6 +75,7 @@ impl Parser {
             return self.finish_builtin(name, base, args);
         }
         let mut exponent = None;
+        let name_span = self.last_span();
         if elementary {
             match self.peek() {
                 Tok::Caret => {
@@ -100,11 +101,22 @@ impl Parser {
         } else {
             None
         };
+        let minus_one = Expr::negate(Expr::Number(Number::from(1)));
         let Some(args) = args else {
             if base.is_some() {
                 return Err(self.error(msg!("parse.logArgument")));
             }
-            let symbol = Expr::Symbol(name);
+            let symbol = Expr::Symbol(name.clone());
+            // `sin^(-1)` uten argument er arcsinus i lærebøkene og `1/sin(x)` som potens.
+            if exponent == Some(minus_one) {
+                let inverse = match builtins::inverse_trig(&name) {
+                    Some(inverse) => format!("{inverse}(x)"),
+                    None => super::inverse_of(&name, false),
+                };
+                let end = self.last_span().end;
+                let span = Span::new(name_span.start, end);
+                return Err(ParseError::new(super::lone_inverse(&name, inverse), span));
+            }
             return Ok(match exponent {
                 Some(e) => Expr::binary(BinaryOp::Pow, symbol, e),
                 None => symbol,
@@ -115,7 +127,6 @@ impl Parser {
             Some(e) => {
                 // `sin^2(x)` legger en potens over kallet.
                 self.tallest += 1;
-                let minus_one = Expr::negate(Expr::Number(Number::from(1)));
                 match builtins::inverse_trig(&name) {
                     Some(inverse) if e == minus_one => {
                         self.finish_builtin(inverse.to_owned(), base, args)

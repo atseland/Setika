@@ -22,7 +22,8 @@ pub(crate) fn singularity(
     b: f64,
     extrema: bool,
 ) -> bool {
-    let mut suspects: Vec<f64> = Vec::new();
+    // Stedene, med den eksakte verdien når den finnes.
+    let mut suspects: Vec<(f64, Option<Node>)> = Vec::new();
     let mut targets: Vec<Node> = expr_conditions.iter().map(|c| c.argument().clone()).collect();
     if let Ok(d) = crate::factor::denominator(f) {
         targets.push(d);
@@ -35,32 +36,45 @@ pub(crate) fn singularity(
             .ok()
             .filter(|r| r.list.iter().all(|r| r.param.is_none()));
         match exact {
-            Some(r) => suspects.extend(r.list.iter().filter_map(|r| numeric::value(&r.value))),
+            Some(r) => suspects.extend(r.list.iter().filter_map(|r| {
+                Some((numeric::value(&r.value)?, r.exact.then(|| r.value.clone())))
+            })),
             None => {
                 if let Ok(fun) = Fun::new(&g, x) {
-                    suspects.extend(numeric::roots_in(&|t| fun.at(t), a, b));
+                    let found = numeric::roots_in(&|t| fun.at(t), a, b);
+                    suspects.extend(found.into_iter().map(|s| (s, None)));
                 }
             }
         }
     }
     let Ok(fun) = Fun::new(f, x) else { return false };
-    suspects.into_iter().filter(|s| *s >= a - 1e-12 && *s <= b + 1e-12).any(|s| {
+    suspects.into_iter().filter(|(s, _)| *s >= a - 1e-12 && *s <= b + 1e-12).any(|(s, at)| {
         // Også en integrerbar indre singularitet kan gjøre funksjonen ubegrenset.
         if extrema && s > a && s < b && !fun.at(s).is_finite() {
             return true;
         }
         let side = |direction: f64| {
             let inside = s + direction * 1e-6 >= a && s + direction * 1e-6 <= b;
-            inside && diverges_beside(&fun, s, direction)
+            inside && diverges_beside(f, &fun, x, (s, at.as_ref()), direction)
         };
         side(1.0) || side(-1.0)
     })
 }
 
 /// Vokser `|f|` minst som `1/|x − s|` når `x` går mot `s` fra høyre (`direction = 1`) eller venstre
-/// (`-1`)? Da er singulariteten ikke integrerbar.
-pub(crate) fn diverges_beside(f: &Fun, s: f64, direction: f64) -> bool {
-    let scaled = |h: f64| (f.at(s + direction * h) * h).abs();
+/// (`-1`)? Da er singulariteten ikke integrerbar. Ordenen leses eksakt når stedet `at` er kjent:
+/// `x^(-10/11)` er integrerbar i 0, men skilles ikke fra `1/x` i flyttall.
+pub(crate) fn diverges_beside(
+    f: &Node,
+    fun: &Fun,
+    x: &str,
+    (s, at): (f64, Option<&Node>),
+    direction: f64,
+) -> bool {
+    if let Some(order) = at.and_then(|at| order_at(f, x, at)) {
+        return order <= -BigRational::one();
+    }
+    let scaled = |h: f64| (fun.at(s + direction * h) * h).abs();
     // Tett nok på forsvinner nevneren i avrundingen (`1 + cos(x)` ved π). Da måles det lenger ute,
     // med det samme forholdet mellom avstandene.
     let (near, nearer) = match scaled(1e-9) {
@@ -68,6 +82,35 @@ pub(crate) fn diverges_beside(f: &Fun, s: f64, direction: f64) -> bool {
         _ => (scaled(1e-3), scaled(1e-6)),
     };
     nearer.is_finite() && nearer > 1e-12 && nearer > 0.5 * near
+}
+
+/// Den eksakte ordenen `k` når `f` oppfører seg som `c·(x − at)^k` med `c ≠ 0` nær `at`: produkter og
+/// potenser av faktorer som kan deriveres i `at`. `None` når formen er en annen.
+fn order_at(f: &Node, x: &str, at: &Node) -> Option<BigRational> {
+    /// Så mange deriverte prøves for å finne ordenen til et nullpunkt.
+    const DERIVATIVES: i64 = 4;
+    match f {
+        Node::Mul(factors) => {
+            factors.iter().try_fold(BigRational::zero(), |sum, g| Some(sum + order_at(g, x, at)?))
+        }
+        Node::Pow(base, exponent) if exponent.as_num().is_some() => {
+            Some(order_at(base, x, at)? * exponent.as_num()?)
+        }
+        _ => {
+            let mut g = f.clone();
+            for k in 0..=DERIVATIVES {
+                let value = simplify(&g.subs(x, at)).ok()?;
+                if value == Node::Undefined || value.any(&|n| *n == node::inf()) {
+                    return None;
+                }
+                if !simplify::is_zero(&value) {
+                    return Some(BigRational::from_integer(k.into()));
+                }
+                g = differentiate(&g, x).ok()?;
+            }
+            None
+        }
+    }
 }
 
 /// Er funksjonen ikke definert et sted mellom `a` og `b`, selv om endene ligger i definisjonsmengden

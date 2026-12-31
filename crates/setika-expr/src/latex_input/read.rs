@@ -341,14 +341,16 @@ fn parenthesized(text: &str) -> String {
     if simple(text) { text.to_owned() } else { format!("({text})") }
 }
 
-/// Bare `\prime` (en eller flere) i en eksponent: derivert.
-fn primes(node: &Node) -> Option<usize> {
+/// `\prime` (en eller flere) først i en eksponent: derivert. Gir også resten av eksponenten, for
+/// MathLive skriver `f'^2` som `f^{\prime2}`.
+fn primes(node: &Node) -> Option<(usize, &[Node])> {
     let is_prime = |n: &Node| matches!(n, Node::Cmd(name, _) if name == "prime");
     match node {
-        Node::Group(items, _) if !items.is_empty() && items.iter().all(is_prime) => {
-            Some(items.len())
+        Node::Group(items, _) => {
+            let count = items.iter().take_while(|n| is_prime(n)).count();
+            (count > 0).then(|| (count, &items[count..]))
         }
-        n if is_prime(n) => Some(1),
+        n if is_prime(n) => Some((1, &[])),
         _ => None,
     }
 }
@@ -470,9 +472,13 @@ fn item(nodes: &[Node], i: usize, out: &mut Out) -> Result<usize, ParseError> {
         Node::Char(c @ ('^' | '_'), _) => {
             let arg = nodes.get(i + 1);
             if *c == '^'
-                && let Some(n) = arg.and_then(primes)
+                && let Some((n, power)) = arg.and_then(primes)
             {
                 out.push(&"'".repeat(n));
+                if !power.is_empty() {
+                    let power = Node::Group(power.to_vec(), span);
+                    item(&[Node::Char('^', span), power], 0, out)?;
+                }
                 return Ok(i + 2);
             }
             let next = nodes.get(i + 2);

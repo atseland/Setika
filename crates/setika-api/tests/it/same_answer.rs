@@ -101,6 +101,9 @@ const ASKED: &[&str] = &[
 const CHAINS: &[&[&str]] = &[
     &["Numerisk(1/3; 2)", "#", "#+1", "2*#", "#^2"],
     &["Normalfordeling(100, 15, 120)", "1-#", "#*100"],
+    // En sammenligning med en fordeling bruker sifrene som vises.
+    &["Binomisk(20, 0.25, 4, sann)", "#==0.4148415025"],
+    &["Normalfordeling(0, 1, 1)", "#>0.5"],
     &["1/3", "#", "3*#", "sqrt(#)"],
     &["2>3", "#"],
     &["Løs(x^2 = 2)", "#"],

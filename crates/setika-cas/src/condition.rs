@@ -6,6 +6,7 @@
 //! delene samles inn for seg ([`domain`]).
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 
 use num_traits::{One, Signed, Zero};
 use setika_expr::domain::{as_whole, needs_whole, split_whole, whole};
@@ -111,7 +112,7 @@ impl Assumptions {
     }
 
     /// Avviser antakelser som motsier hverandre eller gjelder navn som ikke finnes.
-    pub(crate) fn check(&self, symbols: &std::collections::BTreeSet<String>) -> Result<()> {
+    pub(crate) fn check(&self, symbols: &BTreeSet<String>) -> Result<()> {
         for (name, _) in &self.0 {
             if !symbols.contains(name) {
                 return invalid(msg!("cas.assumptionOtherName", name = name));
@@ -369,8 +370,7 @@ fn interval(list: &[Constraint]) -> Option<Option<Vec<Constraint>>> {
 /// Verdiene betingelser på ett symbol gir, løst som ulikheter. `None` når de alt står som grenser
 /// på symbolet, gjelder flere symboler, eller ikke lar seg løse eksakt.
 pub(crate) fn solved(list: &[Constraint]) -> Option<(String, Vec<crate::Solution>)> {
-    let symbols: std::collections::BTreeSet<String> =
-        list.iter().flat_map(|c| c.argument().symbols()).collect();
+    let symbols: BTreeSet<String> = list.iter().flat_map(|c| c.argument().symbols()).collect();
     let (Some(name), 1) = (symbols.first(), symbols.len()) else { return None };
     let relations = list.iter().map(relation).collect::<Result<Vec<_>>>().ok()?;
     let plain =
@@ -828,7 +828,40 @@ fn top(e: &Expr, latex: bool) -> String {
             groups.iter().map(|g| g.iter().map(|eq| binding(eq, latex)).collect()).collect();
         return join_solutions(&shown, latex);
     }
-    display(e, latex)
+    match interval_union(e) {
+        Some(union) => plain(&union, latex),
+        None => display(e, latex),
+    }
+}
+
+/// Løsningene av en ulikhet (`{x <= -2, x >= 2}`, `{-2 < x ∧ x < 2}`) som ett utsagn med ∨ mellom
+/// intervallene for den samme ukjente; `None` for alt annet. Alternativene skrives som løsningene
+/// av en likning, ikke med komma som kan leses som «og» (E140).
+pub fn interval_union(read: &Expr) -> Option<Expr> {
+    let Expr::List(items) = read else { return None };
+    fn sides(e: &Expr) -> Option<Vec<&Expr>> {
+        match e {
+            Expr::Relation { lhs, rhs, .. } => Some(vec![lhs, rhs]),
+            _ => None,
+        }
+    }
+    let interval = |e: &Expr| -> Option<BTreeSet<String>> {
+        let sides = match e {
+            Expr::Binary { op: BinaryOp::And, lhs, rhs } => [sides(lhs)?, sides(rhs)?].concat(),
+            other => sides(other)?,
+        };
+        let alone = |e: &&Expr| match e {
+            Expr::Symbol(s) => Some(s.clone()),
+            _ => None,
+        };
+        Some(sides.iter().filter_map(alone).collect())
+    };
+    let unknowns = items.iter().map(interval).collect::<Option<Vec<_>>>()?;
+    let common = unknowns.into_iter().reduce(|a, b| &a & &b)?;
+    if common.is_empty() {
+        return None;
+    }
+    items.iter().cloned().reduce(|a, b| Expr::binary(BinaryOp::Or, a, b))
 }
 
 /// En løsning `x = verdi`; alene ville likningen blitt skrevet `x == verdi`.

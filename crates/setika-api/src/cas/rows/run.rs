@@ -97,6 +97,11 @@ pub(super) struct Outcome {
     pub(super) long: bool,
     /// Sammenligningen er avgjort til sann eller usann.
     pub(super) boolean: Option<bool>,
+    /// Sammenligningen avgjort med tallene rundet av som i visningen. Gjelder når et av dem er
+    /// tilnærmet ([`Outcome::on_inexact`]).
+    pub(super) boolean_rounded: Option<bool>,
+    /// Svaret er en fordeling regnet ut med flyttall: tallet finnes bare som sifre.
+    pub(super) digits_only: bool,
     pub(super) note: Option<Message>,
     /// Navnene som ble slått opp i dokumentets definisjoner (og målt mot objekter) for svaret.
     pub(super) used: Vec<String>,
@@ -126,11 +131,25 @@ impl Outcome {
             error: None,
             result: Some(result),
             boolean: None,
+            boolean_rounded: None,
+            digits_only: false,
             approximate: false,
             note: None,
             used: Vec::new(),
             exact: None,
             exact_behind: false,
+        }
+    }
+
+    /// Svaret når raden bygger på et tilnærmet tall: sifrene bak det som vises, er ikke til å stole
+    /// på, så en sammenligning avgjøres med de avrundede tallene.
+    pub(super) fn on_inexact(self) -> Self {
+        match self.boolean_rounded {
+            Some(truth) if self.boolean != Some(truth) => {
+                Outcome { boolean: Some(truth), approximate: true, ..truth_outcome(truth, self) }
+            }
+            Some(_) => Outcome { approximate: true, ..self },
+            None => self,
         }
     }
 
@@ -144,6 +163,8 @@ impl Outcome {
             decimal: None,
             long: false,
             boolean: None,
+            boolean_rounded: None,
+            digits_only: false,
             approximate: false,
             note: None,
             used: Vec::new(),
@@ -168,6 +189,8 @@ impl Outcome {
             decimal: None,
             long: false,
             boolean: None,
+            boolean_rounded: None,
+            digits_only: false,
             approximate: false,
             note: None,
             used: Vec::new(),
@@ -450,7 +473,8 @@ fn run_rounded(
         let (output, lines) = distribution_lines(mode, &read, c.degrees());
         let note = crate::probability::fraction_note(&expr);
         let answered = Outcome::answered(mode, c, &read, output, result);
-        return Outcome { used, lines, note, ..answered };
+        let digits_only = lines.iter().any(|line| line.sign == ResultSign::Approx);
+        return Outcome { used, lines, note, digits_only, ..answered };
     }
     let engine::Tracked { answer, names: mut used, outside } =
         cas.evaluate_tracked(mode, &expr, definitions);
@@ -525,12 +549,21 @@ fn run_rounded(
     let read = read_back(&angles::degree_form(&inserted), &result, precise, more_digits, c);
     // `Løs` på en ulikhet: intervallene er alternativer og skrives med ∨, som løsningene av en
     // likning, ikke med komma som kan leses som «og» (E140).
-    let union = matches!(solve, Some(CasOp::Solve)).then(|| interval_union(&read)).flatten();
+    let union =
+        matches!(solve, Some(CasOp::Solve)).then(|| setika_cas::interval_union(&read)).flatten();
     let read = union.unwrap_or(read);
     let note = crate::solve_note::empty_solution(&asked, &result, |complex| {
         cas.evaluate(CasMode::Exact, &complex, definitions).ok()
     });
     let read = if approximate { with_shown_digits(&read) } else { read };
+    // `p := sqrt(2) == 1.414` vises med tallene som sammenlignes, ikke som `1.414 = 1.414` (#255).
+    let named_comparison = !approximate
+        && mode == CasMode::Exact
+        && exact_answer.as_ref().and_then(named_value).is_some_and(|value| {
+            matches!(value, Expr::Relation { .. } | Expr::Equation { .. })
+                && setika_cas::decide(value).is_some()
+        });
+    let read = if named_comparison { inserted.clone() } else { read };
     // Raden med `$n` som plassholdere, når det er denne raden som regnes (#141).
     let referenced = REFERENCES.with_borrow(|r| {
         let (written, values) = r.as_ref()?;
@@ -573,8 +606,16 @@ fn run_rounded(
     };
     let decided = match predicate {
         true => predicate_truth(&result),
-        false => decided(mode, &expr, &result),
+        false => {
+            // Tallene som sammenlignes, er de eksakte, ikke de som er rundet av til visning:
+            // `sqrt(2)` er verken 1.414 eller 1.4142135623730951 (#255).
+            let compared = carried.as_ref().or(exact_answer.as_ref()).unwrap_or(&result);
+            let compared = numeric_of.as_ref().unwrap_or(compared);
+            decided(mode, compared_question(&expr, definitions), compared)
+        }
     };
+    let rounded_truth =
+        decided.and_then(|_| self::decided(mode, compared_question(&expr, definitions), &result));
     let hides_exact =
         exact_answer.as_ref().is_some_and(|exact| !setika_cas::same_value(exact, &result));
     // Et vist desimalsvar som er avrundet, har alltid `≈`, også når raden under arver det eksakte
@@ -603,18 +644,28 @@ fn run_rounded(
     let passed = carried.or_else(behind).unwrap_or(result);
     let passed = form.passed(if from_decimals { carried_decimals(&passed) } else { passed });
     let mut outcome = Outcome { note, used, ..Outcome::answered(mode, c, &read, value, passed) };
-    outcome.approximate = approximate || rounded || rounded_by_command;
-    outcome.exact = exact;
+    // Sann og usann er ikke avrundet når tallene som ble sammenlignet, er eksakte.
+    outcome.approximate = approximate
+        || (decided.is_none() && (rounded_by_command || (rounded && !named_comparison)));
+    outcome.exact = exact.filter(|_| decided.is_none());
     if let Some(note) = crate::solve_note::caveat(solve, caveat, approximate) {
         outcome.note = Some(note);
     }
     outcome.decimal = result::decimal_lines(mode, &read, &outcome.lines, c.degrees());
+    outcome.decimal = outcome.decimal.filter(|_| !named_comparison);
+    if named_comparison {
+        outcome.lines.truncate(1);
+    }
     outcome.long = outcome.decimal.is_some() && result::long(&read);
     if let (Some(sign), Some(line)) = (sign, outcome.lines.first_mut()) {
         sign.put_on(line);
     }
     match decided {
-        Some(truth) => Outcome { boolean: Some(truth), ..truth_outcome(truth, outcome) },
+        Some(truth) => Outcome {
+            boolean: Some(truth),
+            boolean_rounded: rounded_truth,
+            ..truth_outcome(truth, outcome)
+        },
         None => outcome,
     }
 }
@@ -718,21 +769,6 @@ pub(super) fn approximated(lines: &mut [ResultLine]) {
     }
 }
 
-/// Løsningene av en ulikhet (`{x <= -2, x >= 2}`, `{-2 < x ∧ x < 2}`) som ett utsagn med ∨ mellom
-/// intervallene; `None` for alt annet.
-pub(super) fn interval_union(read: &Expr) -> Option<Expr> {
-    let Expr::List(items) = read else { return None };
-    let relation = |e: &Expr| matches!(e, Expr::Relation { .. });
-    let interval = |e: &Expr| match e {
-        Expr::Binary { op: BinaryOp::And, lhs, rhs } => relation(lhs) && relation(rhs),
-        other => relation(other),
-    };
-    if !items.iter().all(interval) {
-        return None;
-    }
-    items.iter().cloned().reduce(|a, b| Expr::binary(BinaryOp::Or, a, b))
-}
-
 /// D1: en kommando som trenger tallverdier (`Ekstremalpunkt(f)`) kan ikke regne med en radglider,
 /// for raden under står symbolsk. Punktet tegnes med gliderverdiene, og raden sier hva som mangler i
 /// stedet for «Ukjent navn».
@@ -790,6 +826,21 @@ pub(super) fn define_sequence(
     match sequences::define(row, definitions) {
         Ok(()) => outcome,
         Err(message) => Outcome::failed(message),
+    }
+}
+
+/// Sammenligningen raden spør om: et navn alene gjentar svaret det står for, også når det var sann
+/// eller usann, og `Numerisk` endrer ikke på det.
+fn compared_question<'a>(expr: &'a Expr, definitions: &'a Definitions) -> &'a Expr {
+    match expr {
+        Expr::Call { args, .. } if args.len() == 1 && engine::calls(expr, CasOp::Numeric) => {
+            compared_question(&args[0], definitions)
+        }
+        Expr::Symbol(name) => match definitions.get(name.as_str()) {
+            Some(d) if d.params.is_none() => d.pieces.first().map_or(expr, |piece| &piece.value),
+            _ => expr,
+        },
+        _ => expr,
     }
 }
 
@@ -956,6 +1007,14 @@ fn predicate_truth(result: &Expr) -> Option<bool> {
         Some(false)
     } else {
         None
+    }
+}
+
+/// Verdien i `navn := verdi`.
+fn named_value(definition: &Expr) -> Option<&Expr> {
+    match definition {
+        Expr::Assign { params: None, .. } => definition.assigned_value(),
+        _ => None,
     }
 }
 

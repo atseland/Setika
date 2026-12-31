@@ -258,6 +258,15 @@ impl Env for GeoEnv<'_> {
     fn strict(&self) -> bool {
         self.strict
     }
+
+    fn precise(&self, expr: &Expr) -> Option<f64> {
+        let written = match self.state.degrees {
+            true => crate::angles::radian_form(expr),
+            false => expr.clone(),
+        };
+        let lookup = crate::symbolic::StateLookup(self.state);
+        setika_cas::precise_value(&crate::symbolic::expand(&written, &lookup).ok()?)
+    }
 }
 
 fn eval_bound(body: &Expr, params: &[String], args: &[f64], env: &dyn Env) -> f64 {

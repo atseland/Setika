@@ -87,6 +87,9 @@ fn latex_commands_become_todays_syntax() {
         (r"a_1+a_{12}+a_{ij}", "a_1+a_12+a_{ij}"),
         (r"f'(x)", "f'(x)"),
         (r"f^{\prime\prime}(x)", "f''(x)"),
+        // MathLive legger potensen i samme eksponent (#255).
+        (r"f^{\prime2}(3)", "f'^2(3)"),
+        (r"f^{\prime\prime n}", "f''^n"),
         (r"\sqrt8", "sqrt(8)"),
         (r"\sqrt{x+1}", "sqrt(x+1)"),
         (r"\sqrt[3]{x}", "nroot(x, 3)"),

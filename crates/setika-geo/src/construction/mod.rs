@@ -4,7 +4,9 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use setika_expr::msg;
-use setika_expr::{Env, Expr, ParseContext, ParseError, Span, eval_f64, parse_stored, parse_with};
+use setika_expr::{
+    Env, Expr, ParseContext, ParseError, Span, eval_number, parse_stored, parse_with,
+};
 use setika_num::Viewport;
 
 use crate::expression::{self, GeoEnv, LimitReached};
@@ -408,7 +410,7 @@ impl Construction {
     /// Valider og regn ut et tall­uttrykk. `NaN` betyr udefinert.
     pub fn eval(&self, expr: &Expr) -> Result<f64, GeoError> {
         expression::check_numeric(&self.state, expr)?;
-        eval_f64(expr, &self.env()).map_err(|e| GeoError::InvalidExpression(e.message()))
+        eval_number(expr, &self.env()).map_err(|e| GeoError::InvalidExpression(e.message()))
     }
 
     /// Verdien til et funksjonsobjekt, f.eks. ved plotting.
@@ -547,4 +549,4 @@ mod resting;
 mod state;
 pub(crate) use edit::{assign_number, claims_derivative, free_number, image_source, primed_in_use};
 pub use state::{GeoObject, TextRow};
-pub(crate) use state::{State, literal, literal_value, normalize};
+pub(crate) use state::{State, literal, literal_value, normalize, same_number};

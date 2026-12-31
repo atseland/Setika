@@ -178,7 +178,7 @@ fn identities_respect_assumptions_and_bounds() {
     assert_eq!(text("Løs(x^2/x = a x, x > 0; x)"), "{x > 0 når a = 1}");
     assert_eq!(text("Løs(x^2/x = a x, a > 0; x)"), "{x < 0 når a = 1, x > 0 når a = 1}");
     assert_eq!(text("Løs(x^2/x = a x, a < 0; x)"), "{}");
-    assert_eq!(text("Løs(x/x = 1, x > 0; x)"), "{x > 0}");
+    assert_eq!(text("Løs(x/x = 1, x > 0; x)"), "x > 0");
     assert_eq!(
         text("Løs(x^2/x = a x, -5 <= x <= 5; x)"),
         "{-5 <= x < 0 når a = 1, 0 < x <= 5 når a = 1}"

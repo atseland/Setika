@@ -114,18 +114,20 @@ fn conditions(
         .map(|(s, i)| (s, node::ratio(1009 + 211 * i, 997)))
         .collect();
     let sample = |n: &Node| letters.iter().fold(n.clone(), |n, (s, v)| n.subs(s, v));
-    let Ok(sampled) = Fun::new(&sample(&f), x) else { return Ok(Vec::new()) };
+    let sampled = sample(&f);
+    let Ok(fun) = Fun::new(&sampled, x) else { return Ok(Vec::new()) };
     if cuts.iter().all(|c| c.value.is_some())
         && let Some((start, exact, other)) = known
     {
-        return around(&sampled, given, x, (start, exact), &cuts, other);
+        return around((&sampled, &fun), given, x, (start, exact), &cuts, other);
     }
     // Uten en kjent grense: begge må ligge på samme side av hver pol.
     let poles: Vec<&Cut> = cuts
         .iter()
         .filter(|c| {
-            numeric::value(&sample(&c.at)).is_some_and(|p| {
-                diverges_beside(&sampled, p, 1.0) || diverges_beside(&sampled, p, -1.0)
+            let at = sample(&c.at);
+            numeric::value(&at).is_some_and(|p| {
+                [1.0, -1.0].iter().any(|d| diverges_beside(&sampled, &fun, x, (p, Some(&at)), *d))
             })
         })
         .collect();
@@ -192,7 +194,7 @@ fn members(root: &Root, near: f64) -> Option<Vec<Root>> {
 /// Grensene for den ukjente enden når integralet starter i `start`: til den første polen eller
 /// enden av definisjonsmengden på hver side.
 fn around(
-    f: &Fun,
+    (f, fun): (&Node, &Fun),
     given: &[Constraint],
     x: &str,
     (start, exact): (f64, &Node),
@@ -247,13 +249,16 @@ fn around(
                 break;
             }
             // Polen i startpunktet (`∫₀ᵃ 1/x dx`) gjelder begge veier.
-            if from.1.is_none() && undefined_at_start && diverges_beside(f, start, ahead_of) {
+            if from.1.is_none()
+                && undefined_at_start
+                && diverges_beside(f, fun, x, (start, Some(exact)), ahead_of)
+            {
                 limits.push(bound(end, exact, above, true)?);
                 break;
             }
             open += 1;
             let Some(node) = node else { break };
-            if diverges_beside(f, to, -ahead_of) {
+            if diverges_beside(f, fun, x, (to, Some(node)), -ahead_of) {
                 limits.push(bound(end, node, above, false)?);
                 break;
             }
