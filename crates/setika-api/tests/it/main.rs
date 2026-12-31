@@ -49,6 +49,7 @@ mod document_state;
 mod domain;
 mod domain_everywhere;
 mod edited_as_fresh;
+mod edited_at_random;
 mod en_flate_review;
 mod exact_distributions;
 mod exact_measure;

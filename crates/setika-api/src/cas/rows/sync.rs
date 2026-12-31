@@ -564,24 +564,12 @@ fn sync_where(
             }
             _ => continue,
         };
-        // Den omskrevne raden er blitt en likning eller et uttrykk en ny rad ikke tegner (`x = 5`
-        // skrevet om til `2x + 1 = 7`, `y = 2x` til `2x + 3`, D344 K1): objektet raden tegnet selv
-        // ved Enter, går, med navnet og det som bygger på det, som under (review F3, #144). Et
-        // objekt eleven har vist med øyet (den gamle raden tegnet seg ikke selv), står og følger
-        // raden (F4).
+        // Tegnet den gamle raden seg selv ved Enter, og gjør en ny rad med den nye teksten ikke det
+        // (`y = 2x` skrevet om til `2x + 3`, `A := (1, 2)` til `Deriver(f)` eller `$1`): objektet
+        // går, med navnet og det som bygger på det (D344 K1, D366, #144). Et objekt eleven har vist
+        // med øyet, står og følger raden (F4).
         if rewritten == Some(row)
             && before.is_some_and(|old| may_draw(old, row, rows, c, None))
-            && (matches!(
-                expr,
-                Expr::Equation { .. }
-                    | Expr::Relation { .. }
-                    | Expr::Assign { params: Some(_), .. }
-            ) || is_plain_expression(
-                &rows[row - 1],
-                row,
-                c,
-                &locals_for(None, rows, row, c, &rows[row - 1].input),
-            ))
             && !may_draw(&rows[row - 1], row, rows, c, None)
         {
             drop_object(c, rows, row, id);
@@ -604,7 +592,8 @@ fn sync_where(
         REDEFINED.set(REDEFINED.get() + 1);
         let sides = sides_of(c, rows, row, id);
         let was = c.get(id).or_else(|| c.resting(id).and_then(<[_]>::first));
-        let was_point = was.is_some_and(is_point);
+        let family = was.map(name_family);
+        let drawn_kind = was.filter(|o| drawable(o) && !is_complex_answer(o)).map(|o| o.kind);
         let old_name = was.map(|o| o.name.clone());
         if c.edit_input(id, expr.clone()).is_ok()
             || (rewritten == Some(row) && edit_alone(c, rows, id, &sides, &expr))
@@ -614,7 +603,9 @@ fn sync_where(
                 rows[row - 1].hidden_by_engine = false;
                 walked = None;
             }
-            if rewritten == Some(row) && rename_for_kind(c, rows, row, id, &expr, was_point) {
+            if rewritten == Some(row)
+                && family.is_some_and(|family| rename_for_kind(c, rows, row, id, &expr, family))
+            {
                 walked = None;
             }
         } else {
@@ -678,33 +669,49 @@ fn sync_where(
                 _ => {}
             }
         }
+        // Et punkt eller en graf er blitt et tall (`A := (1, 2)` skrevet om til `a := 3` eller
+        // `sqrt(-4)`), også når raden ventet på et navn imens: en ny rad tegner ikke tallet. Bygger
+        // noe på det, står det.
+        if (rewritten == Some(row) || resting)
+            && let Some(kind) = drawn_kind
+            && rows[row - 1]
+                .object(c)
+                .is_some_and(|o| o.kind != kind && !drawable(o) || is_complex_answer(o))
+            && c.deletion_set(&[id]).len() == 1
+        {
+            drop_object(c, rows, row, id);
+            walked = None;
+        }
     }
 }
 
-/// En omskrevet rad uten eget navn som går fra linje til punkt (eller tilbake), får navnet en ny rad
-/// med samme tekst får (E104). Objektet er det samme, så det som bygger på det, følger med. `true`
-/// når navnet er endret.
+/// En omskrevet rad uten eget navn som går fra linje til punkt eller fra funksjon til linje (eller
+/// tilbake), får navnet en ny rad med samme tekst får (E104). Objektet er det samme, så det som
+/// bygger på det, følger med. `true` når navnet er endret.
 fn rename_for_kind(
     c: &mut Construction,
     rows: &mut [Row],
     row: usize,
     id: ObjectId,
     expr: &Expr,
-    was_point: bool,
+    before: NameFamily,
 ) -> bool {
     let Some(object) = c.get(id).filter(|_| !matches!(expr, Expr::Assign { .. })) else {
         return false;
     };
     let unnamed = [ObjectKind::Number, ObjectKind::Angle, ObjectKind::Text, ObjectKind::List];
-    if is_point(object) == was_point || unnamed.contains(&object.kind) {
+    if name_family(object) == before || unnamed.contains(&object.kind) {
         return false;
     }
     let old = object.name.clone();
-    let name = c.free_name(object.kind, &super::object_rows::names_in_rows(rows));
+    let name = c.free_name(object.kind, &super::object_rows::names_beside(rows, &old));
     if c.rename_automatic(id, &name).is_err() {
         return false;
     }
-    rows_follow(c, rows, row, id, &old);
+    // `f(2)` under en funksjon som er blitt en linje, er ikke blitt `l(2)`: funksjonen er borte.
+    if before != NameFamily::Function {
+        rows_follow(c, rows, row, id, &old);
+    }
     true
 }
 
@@ -838,8 +845,21 @@ fn hide_for_engine(c: &Construction, rows: &mut [Row], row: usize, id: ObjectId)
     }
 }
 
-fn is_point(o: &setika_geo::GeoObject) -> bool {
-    matches!(o.kind, ObjectKind::Point | ObjectKind::Point3)
+/// Slagene som ikke kan arve navn av hverandre: et punkt heter `A`, en funksjon `f`, og en linje
+/// eller figur ingen av delene.
+#[derive(Clone, Copy, PartialEq)]
+enum NameFamily {
+    Point,
+    Function,
+    Figure,
+}
+
+fn name_family(o: &setika_geo::GeoObject) -> NameFamily {
+    match o.kind {
+        ObjectKind::Point | ObjectKind::Point3 => NameFamily::Point,
+        ObjectKind::Function => NameFamily::Function,
+        _ => NameFamily::Figure,
+    }
 }
 
 // Radene `sync` redefinerte objektet til, så en test kan se at de uendrede hoppes over.
@@ -1219,6 +1239,17 @@ pub(crate) fn drawable(o: &setika_geo::GeoObject) -> bool {
     }
 }
 
+/// Er objektet et komplekst svar satt som punkt (`b := sqrt(-4)` i (0, 2))? Øyet viser det, men raden
+/// tegner det ikke selv.
+fn is_complex_answer(o: &setika_geo::GeoObject) -> bool {
+    let part = |op| commands::norwegian(Op::Cas(op));
+    matches!(&o.definition, Built::Expression(Expr::Tuple(parts))
+        if matches!(parts.as_slice(), [Expr::Call { name: re, args }, Expr::Call { name: im, .. }]
+            if re == part(commands::CasOp::RealPart)
+                && im == part(commands::CasOp::ImaginaryPart)
+                && args.first().is_some_and(|e| complex_point(e).is_some())))
+}
+
 /// Glidere lages ikke ved Enter (Å4): en rad med navn som ikke er definert, står uvist, og
 /// øyeknappen spør før den lager glidere. «Lag glidere» gir raden egne glidere (G1, brukerens valg
 /// 2026-12-14, `row_sliders`), så ingen andre rader ser dem, og `Løs(…; a, b)` med
@@ -1240,18 +1271,7 @@ fn show_drawable(
     let shown = c.transaction(|c| {
         set_shown(c, rows, row, true, above)?;
         match rows[row - 1].object(c) {
-            Some(o) if drawable(o) => {
-                if let setika_geo::Definition::Expression(Expr::Tuple(parts)) = &o.definition
-                    && let [Expr::Call { name, args }, Expr::Call { name: im, .. }] =
-                        parts.as_slice()
-                    && name == commands::norwegian(Op::Cas(commands::CasOp::RealPart))
-                    && im == commands::norwegian(Op::Cas(commands::CasOp::ImaginaryPart))
-                    && args.first().is_some_and(|e| complex_point(e).is_some())
-                {
-                    return Err(GeoError::Symbolic(msg!("row.noObject")));
-                }
-                Ok(())
-            }
+            Some(o) if drawable(o) && !is_complex_answer(o) => Ok(()),
             // En handling er gjort og står; raden viser ikke noe eget objekt.
             None if graphics_source_over(above, rows, row, c).is_ok_and(|e| is_action(&e)) => {
                 Ok(())

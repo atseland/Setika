@@ -445,6 +445,16 @@ const SOLUTIONS: &[Case] = &[
 
 /// Raden gir et annet slag objekt enn før, eller sitt første, og radene under bygger på det.
 const ANOTHER_KIND: &[Case] = &[
+    // Den nye teksten tegner ikke seg selv, så figuren raden hadde, går.
+    case(Plane, &["f(x) := x^2", "A := (1, 2)"], &[(2, "Deriver(f)")], &["f(3)"]),
+    case(Plane, &["B := (3, 1)", "f(x) := 1/x"], &[(2, "$1")], &["Avstand(B, (0, 0))"]),
+    case(Plane, &["l: y = 2x", "f(x) := x^2"], &[(2, "Stigning(l)")], &["5"]),
+    case(Plane, &["a := -4", "f(x) := x^2"], &[(2, "b := sqrt(a)")], &["b^2"]),
+    // Raden ventet på et navn før den ble et tall.
+    case(Plane, &["f(x) := x^2"], &[(1, "b := sqrt(a)"), (1, "b := 2")], &["b + 1"]),
+    case(Plane, &["5", "l: y = 2x"], &[(2, "b := a + 1"), (1, "a := 1/3")], &["b + 1"]),
+    // En linje heter ikke `f`.
+    case(Plane, &["f(x) := x^2 - 1"], &[(1, "y = 2x")], &["Stigning(l)"]),
     // Radene under tegnes etter raden, så de ikke tar navnet dens.
     case(
         Plane,
@@ -544,7 +554,7 @@ fn write(s: &mut Session, rows: &[&str]) {
     }
 }
 
-fn fresh(surface: SurfaceKind, rows: &[&str]) -> Session {
+pub(crate) fn fresh(surface: SurfaceKind, rows: &[&str]) -> Session {
     let mut s = ten_digits_on(surface);
     write(&mut s, rows);
     s
@@ -564,7 +574,7 @@ fn make_sliders(s: &mut Session, row: usize) -> bool {
 }
 
 /// Hva som er ulikt i de to øktene, tomt når eleven ser det samme.
-fn differences(what: &str, edited: &Session, fresh: &Session) -> Vec<String> {
+pub(crate) fn differences(what: &str, edited: &Session, fresh: &Session) -> Vec<String> {
     let ((rows, objects), (want_rows, want_objects)) = (seen(edited), seen(fresh));
     let mut found = Vec::new();
     if rows.len() != want_rows.len() {

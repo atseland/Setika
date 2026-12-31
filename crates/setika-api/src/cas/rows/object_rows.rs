@@ -418,23 +418,31 @@ pub(crate) fn defined_names(rows: &[Row]) -> BTreeSet<String> {
     names.iter().filter(|n| !derived(n)).cloned().collect()
 }
 
-/// Navnene radene definerer eller nevner. Et objekt som bytter navn, får ikke et av disse: radene
-/// som viser til objektet, skrives om, og `Avstand(A, B)` der B mangler, ble ellers `Avstand(B, B)`
-/// med svaret 0 når `A` ble til `B`.
-pub(super) fn names_in_rows(rows: &[Row]) -> BTreeSet<String> {
+/// Navnene radene definerer eller nevner. Et objekt som må gi fra seg navnet, får ikke et av disse:
+/// radene som viser til det, skrives om, og `Avstand(A, B)` der B mangler, ble ellers
+/// `Avstand(B, B)` med svaret 0 når `A` ble til `B`.
+fn names_in_rows(rows: &[Row]) -> BTreeSet<String> {
     let mut names = defined_names(rows);
-    for row in rows {
-        match setika_expr::parse(&row.input) {
-            Ok(expr) => names.extend(super::surface::names_in(&expr)),
-            // Kan ikke leses alene (`$1 + B`): hvert ord i teksten kan være et navn.
-            Err(_) => {
-                let word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'';
-                let words = row.input.split(|c| !word(c)).filter(|w| !w.is_empty());
-                names.extend(words.map(str::to_owned));
-            }
+    names.extend(rows.iter().flat_map(|r| mentioned(&r.input)));
+    names
+}
+
+/// Som [`names_in_rows`], men bare med navnene i radene som viser til `old` og dermed skrives om.
+pub(super) fn names_beside(rows: &[Row], old: &str) -> BTreeSet<String> {
+    let mut names = defined_names(rows);
+    names.extend(rows.iter().map(|r| mentioned(&r.input)).filter(|m| m.contains(old)).flatten());
+    names
+}
+
+fn mentioned(input: &str) -> BTreeSet<String> {
+    match setika_expr::parse(input) {
+        Ok(expr) => super::surface::names_in(&expr),
+        // Kan ikke leses alene (`$1 + B`): hvert ord i teksten kan være et navn.
+        Err(_) => {
+            let word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'';
+            input.split(|c| !word(c)).filter(|w| !w.is_empty()).map(str::to_owned).collect()
         }
     }
-    names
 }
 
 /// Navnet én rad gir en verdi. Svaret hviler bare på teksten, så det huskes per tekst: hver
