@@ -697,7 +697,11 @@ impl Evaluator<'_> {
             && let ([arg], [value]) = (args, walked.as_slice())
         {
             return match value.coordinates() {
-                Some(items) => items.get(index).cloned().ok_or_else(|| msg!("cas.pointOperation")),
+                Some(items) => {
+                    let item = items.get(index).ok_or_else(|| msg!("cas.pointOperation"))?;
+                    self.restrictions.extend(lost_beside(items, item));
+                    Ok(item.clone())
+                }
                 None => {
                     let suggestion = format!("{name}*({})", setika_expr::to_text(arg));
                     Err(msg!("cas.coordinateOfValue", name = name, suggestion = suggestion))
@@ -2409,4 +2413,11 @@ fn is_integral_of_variable(e: &Expr) -> bool {
 fn is_local_maximum(name: &str) -> bool {
     use setika_expr::commands::{self, CasOp, Op, Owner};
     commands::find_any_case(Owner::Cas, name).is_some_and(|c| c.op == Op::Cas(CasOp::LocalMaximum))
+}
+
+/// Kravene de andre koordinatene i `items` stiller, og som `item` alene ikke viser: `x(r(t))` med
+/// `r(t) := [t^2, sqrt(t)]` finnes bare for `t ≥ 0`, der punktet finnes.
+fn lost_beside(items: &[Expr], item: &Expr) -> Vec<Expr> {
+    let whole = items.iter().cloned().reduce(|a, b| Expr::binary(BinaryOp::Add, a, b));
+    whole.map_or_else(Vec::new, |whole| cas::lost_conditions(&whole, item, None))
 }

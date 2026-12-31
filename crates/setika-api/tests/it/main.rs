@@ -113,6 +113,7 @@ mod solutions_reused;
 mod solve_counts;
 mod solve_numeric;
 mod space_answers;
+mod space_curve_crossings;
 mod space_rows;
 mod space_shapes;
 mod subtasks;

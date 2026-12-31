@@ -141,10 +141,14 @@ fn an_expression_with_a_bounded_function_keeps_its_domain() {
         (&[F, "Bytt(f(x) + x; x = 3)"], "ERR cas.undefinedAt"),
         (&[F, "Bytt(f(x) + x; x, 1/2)"], "3/4"),
         (&[F, "f(x) + x"], "x^2 + x, 0 <= x <= 1"),
-        // En likning blir et objekt med navn, som ikke kan ha mengden: feil, aldri `eq1: y = x^2`
-        // uten den (kontroll S23 F2).
+        // En likning i to ukjente blir et objekt med navn, som ikke kan ha mengden: feil, aldri
+        // `eq1: y = x^2` uten den (kontroll S23 F2). Med én ukjent står den med mengden (#274).
         (&[F, "y = f(x)"], "ERR fn.domainNotCarried"),
-        (&[F, "f(x) = 1/2"], "ERR fn.domainNotCarried"),
+        (&[F, "f(x) = 1/2"], "x^2 = 1/2, 0 <= x <= 1"),
+        (&[F, "Løs(f(x) = 1/4)"], "x = 1/2"),
+        (&["S(r) := Areal(Sirkel((0, 0), r))", "S(r) = 4"], "π*r^2 = 4, r > 0"),
+        (&["S(r) := Areal(Sirkel((0, 0), r))", "Løs(S(r) = 4)"], "r = 2/sqrt(π)"),
+        (&["S(r) := Areal(Sirkel((0, 0), r))", "S(r) = 0"], "π*r^2 = 0, r > 0"),
         (&[F, "y = f(1/2)"], "l: y = 1/4"),
         (&[F, "Faktoriser(f(x) - x)"], "x*(x - 1), 0 <= x <= 1"),
         (&[F, "Deriver(f)"], "2*x, 0 <= x <= 1"),
