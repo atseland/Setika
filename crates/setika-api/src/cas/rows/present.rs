@@ -4,7 +4,7 @@
 use super::carried::Carried;
 use super::compute::Walk;
 use super::figure_answer::{conic_answer, named_conic};
-use super::locals::{Locals, is_number_value};
+use super::locals::{Holds, Locals, is_number_value};
 use super::parse::edit_latex;
 use super::reading::Statement;
 use super::references::{only_sums, placeholder, placeholders};
@@ -75,7 +75,7 @@ pub(super) struct Work {
     pub(super) statement: Option<Statement>,
     pub(super) can_check: bool,
     /// Navnet raden definerer for radene under ([`Trace::passed`]).
-    pub(super) passed: Option<(String, bool, bool, bool)>,
+    pub(super) passed: Option<(String, bool, bool, Holds)>,
     /// #48: raden ville definert et navn uten merket `Row::refused` ([`Trace::candidate`]).
     pub(super) candidate: bool,
     /// Raden slik den er skrevet, når den har en rekke med bokstav i grensen (E33).
@@ -145,7 +145,7 @@ impl Work {
             && piece.condition.is_none()
             && is_number_value(&piece.value)
         {
-            return std::mem::replace(holds, false);
+            return std::mem::replace(holds, Holds::Value) != Holds::Value;
         }
         false
     }

@@ -13,6 +13,9 @@ fn space_session() -> Session {
 /// Linjene i raden, eller feilkoden med `!` foran.
 fn eval(s: &mut Session, row: usize, text: &str) -> String {
     match s.cas_eval(row, text, CasMode::Exact) {
+        CasResult::Ok { row } if row.error.is_some() => {
+            format!("!{}", row.error.expect("raden har en feil").code)
+        }
         CasResult::Ok { row } => {
             let lines: Vec<String> = row.result.into_iter().map(|l| l.value.text).collect();
             lines.join(" | ")
@@ -166,4 +169,39 @@ fn the_name_of_a_plane_or_a_sphere_shows_the_equation() {
     // En sirkel i rommet har ikke én likning.
     eval(&mut s, 4, "C := Skjæring(Kule((0, 0, 0), 2), z = 1)");
     assert_eq!(eval(&mut s, 5, "C"), "!fn.unusable");
+}
+
+/// En vektor og et punkt med en ukjent koordinat regnes med som andre, også når figuren ikke kan
+/// tegne dem.
+#[test]
+fn unknown_coordinates_are_kept() {
+    plane(&[
+        ("Vektor((0, 0), (1, a))", "= [1, a]"),
+        ("Vektor((1, b), (a, 2))", "= [a - 1, 2 - b]"),
+        ("B := (3, k) ;; x(B)", "= 3"),
+        ("B := (3, k) ;; y(B)", "= k"),
+        ("A := (1, 2) ;; B := (3, k) ;; v := Vektor(A, B) ;; v * [1, 1]", "= k"),
+        ("A := (1, 2) ;; B := (3, k) ;; M := Midtpunkt(A, B) ;; y(M)", "= k/2 + 1"),
+        ("w := [1, c] ;; y(w)", "= c"),
+    ]);
+    space(&[
+        ("v := Vektor((0, 0, 0), (1, a, 2)) ;; v", "= [1, a, 2]"),
+        ("P := (1, 2, a) ;; z(P)", "= a"),
+    ]);
+    // Får den ukjente en verdi, gjelder den; slettes den, er den ukjent igjen.
+    let mut s = Session::new();
+    let b_and_v = |s: &mut Session| {
+        eval(s, 2, "B := (3, k)");
+        eval(s, 3, "v := Vektor((1, 2), B)");
+        eval(s, 4, "v")
+    };
+    assert_eq!(b_and_v(&mut s), "[2, k - 2]");
+    assert_eq!(eval(&mut s, 5, "x(v)"), "2");
+    eval(&mut s, 1, "k := 5");
+    assert_eq!(b_and_v(&mut s), "[2, 3]");
+    assert!(s.cas_delete(1));
+    assert_eq!(eval(&mut s, 3, "v"), "[2, k - 2]");
+    // Navnet kan bli et tall igjen.
+    assert_eq!(eval(&mut s, 1, "B := 4"), "B = 4");
+    assert_eq!(eval(&mut s, 2, "2B"), "8");
 }

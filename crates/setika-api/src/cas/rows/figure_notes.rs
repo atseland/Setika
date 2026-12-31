@@ -82,6 +82,8 @@ pub(super) fn left_as_written(result: Option<&Expr>, full: &Expr) -> bool {
         }
     }
     match (result.map(bare), bare(full)) {
+        // Koordinatene er et svar på `Vektor(A, B)`, også om de står i et kall med samme navn.
+        (Some(vector), full) if vector.vector_items().is_some() => vector == full,
         (Some(Expr::Call { name: a, .. }), Expr::Call { name: b, .. }) => a == b,
         (result, full) => result == Some(full),
     }

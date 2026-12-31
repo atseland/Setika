@@ -178,18 +178,21 @@ impl Locals {
 
     /// Rad `row` (fra 1) er gjennomgått: navnet den definerer og objektene den eier, er definert
     /// for radene under. `defined` er `None` for en rad som ikke definerer noe, og for en som feiler
-    /// på R-a. Den er navnet, om det er en funksjon, om det er en følge og om det holder et
-    /// uttrykk ([`holding`]).
-    pub(super) fn pass(&mut self, row: usize, defined: Option<(&str, bool, bool, bool)>) {
+    /// på R-a. Den er navnet, om det er en funksjon, om det er en følge og hva det holder
+    /// ([`holding`]).
+    pub(super) fn pass(&mut self, row: usize, defined: Option<(&str, bool, bool, Holds)>) {
         if let Some((name, function, sequence, holding)) = defined {
             self.names.insert(name.to_owned(), function);
             // Siste definisjon gjelder, som i `names`.
             if function {
                 self.context.define_function(name);
-            } else if holding {
-                self.context.define_holding(name);
             } else {
-                self.context.define_variable(name);
+                match holding {
+                    Holds::Expression => self.context.define_holding(name),
+                    Holds::Point => self.context.define_point(name),
+                    Holds::Vector => self.context.define_vector(name),
+                    Holds::Value => self.context.define_variable(name),
+                }
             }
             if !self.defined_in.contains_key(name) {
                 self.defined_in.insert(name.to_owned(), row);
@@ -235,14 +238,43 @@ pub(super) fn defines<'a>(text: &str, mode: CasMode, expr: &'a Expr) -> Option<(
     engine::command_of(mode).is_none().then_some((name.as_str(), params.is_some()))
 }
 
+/// Hva et navn uten parametre holder, for lesingen av radene under.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Holds {
+    /// Et tall eller en annen verdi.
+    Value,
+    /// Et uttrykk: `g(2)` er et kall.
+    Expression,
+    /// Et punkt eller en vektor skrevet med koordinatene, også når en av dem er ukjent og figuren
+    /// ikke har det: `x(P)` er koordinaten.
+    Point,
+    Vector,
+}
+
 /// Holder `expr`, en definisjon uten parametre (`g := Deriver(f)`), noe annet enn et tall? Da er
 /// `g(` et kall i radene under, ikke et produkt (T2-C-1). Avgjøres fra teksten og radene over,
 /// ikke fra svaret, så svaret, objektet raden viser og mattefeltet leser raden likt. Et tall er
 /// tall, konstanter, regning med dem, innebygde funksjoner av dem og navn som selv er tall:
 /// `K := 5000` gir `K(1 + 0.05)` som produkt, som før.
-pub(super) fn holding(expr: &Expr, locals: &Locals) -> bool {
-    let Expr::Assign { params: None, pieces, .. } = expr else { return false };
-    let [piece] = pieces.as_slice() else { return false };
+pub(super) fn holding(expr: &Expr, locals: &Locals) -> Holds {
+    let Expr::Assign { params: None, pieces, .. } = expr else { return Holds::Value };
+    let [piece] = pieces.as_slice() else { return Holds::Value };
+    match &piece.value {
+        Expr::Tuple(items) if matches!(items.len(), 2 | 3) => return Holds::Point,
+        value if value.vector_items().is_some_and(|v| matches!(v.len(), 2 | 3)) => {
+            return Holds::Vector;
+        }
+        Expr::Call { name, args } if args.len() == 2 => {
+            let is = |op: &dyn Fn(&commands::Op) -> bool| commands::named(name).any(|r| op(&r.op));
+            if is(&|op| *op == commands::Op::Vector(commands::VectorOp::Position)) {
+                return Holds::Vector;
+            }
+            if is(&|op| matches!(op, commands::Op::Construction { tag: "Midpoint", .. })) {
+                return Holds::Point;
+            }
+        }
+        _ => {}
+    }
     let plain = !matches!(
         piece.value,
         Expr::Tuple(_)
@@ -254,10 +286,11 @@ pub(super) fn holding(expr: &Expr, locals: &Locals) -> bool {
             | Expr::Assign { .. }
             | Expr::Text(_)
     );
-    piece.condition.is_none()
+    let expression = piece.condition.is_none()
         && plain
         && !is_number(&piece.value, locals)
-        && !is_figure(&piece.value)
+        && !is_figure(&piece.value);
+    if expression { Holds::Expression } else { Holds::Value }
 }
 
 /// Er `value` et kall som lager en figur (`Linje(A, B)`, `Kule(M, r)`)? En figur er ingen funksjon,

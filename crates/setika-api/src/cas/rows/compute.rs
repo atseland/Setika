@@ -4,7 +4,7 @@
 use super::carried::Carried;
 use super::figure_notes::{figure_message, wanted_sliders};
 use super::give_rows::new_points;
-use super::locals::Locals;
+use super::locals::{Holds, Locals};
 use super::measure::owned_definition;
 use super::parse::parse_row_read;
 use super::present::{Work, marker_row};
@@ -284,7 +284,7 @@ impl<'a> Walk<'a> {
     }
 
     /// Radene under ser navnet raden definerer, og objektene den eier (R-b).
-    fn pass_names(&mut self, row: usize, passed: Option<&(String, bool, bool, bool)>) {
+    fn pass_names(&mut self, row: usize, passed: Option<&(String, bool, bool, Holds)>) {
         self.locals.pass(row, passed.map(|(name, f, s, h)| (name.as_str(), *f, *s, *h)));
         for name in self.locals.owned_by(row) {
             if !self.sequential.contains_key(name)

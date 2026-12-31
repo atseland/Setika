@@ -54,8 +54,8 @@ pub(super) fn measured_from(
         {
             return items.get(i).cloned();
         }
-        if let Some(midpoint) = symbolic_midpoint(name, args, c, definitions) {
-            return Some(midpoint);
+        if let Some(form) = symbolic_figure(name, args, c, definitions) {
+            return Some(form);
         }
         let object = |a: &Expr| matches!(a, Expr::Symbol(s) if c.find(s).is_some() && !for_solutions(s, c, definitions));
         // Avstanden fra et punkt til en sirkel skrevet rett inn regnes her (E64 (6)).
@@ -533,29 +533,32 @@ pub(crate) fn plane_point(c: &Construction, e: &Expr) -> Option<Expr> {
     }
 }
 
-/// `Midtpunkt(A, C)` med et punkt skrevet med en ukjent (`C = (t + 3, 2t + 1)` i CAS): figuren kan
-/// ikke tegne punktet, men midtpunktet er tallparet av gjennomsnittene, som motoren regner med
-/// videre (`x(M)`, #48). `None` når figuren kan lage punktet, eller et argument ikke er et tallpar.
-fn symbolic_midpoint(
+/// `Midtpunkt(A, C)` og `Vektor(A, C)` med et punkt skrevet med en ukjent (`C = (t + 3, 2t + 1)` i
+/// CAS): figuren kan ikke tegne punktet, men midtpunktet er tallparet av gjennomsnittene og vektoren
+/// er differansene, som motoren regner med videre (`x(M)`, #48, #258). `None` når figuren kan lage
+/// punktet, eller et argument ikke er et punkt.
+fn symbolic_figure(
     name: &str,
     args: &[Expr],
     c: &Construction,
     definitions: &Definitions,
 ) -> Option<Expr> {
+    use setika_expr::commands::VectorOp;
     let midpoint =
         commands::named(name).any(|r| matches!(r.op, Op::Construction { tag: "Midpoint", .. }));
+    let vector = commands::named(name).any(|r| r.op == Op::Vector(VectorOp::Position));
     let [a, b] = args else { return None };
-    if !midpoint {
+    if !midpoint && !vector {
         return None;
     }
-    let pair = |e: &Expr| match e {
-        Expr::Tuple(items) if items.len() == 2 => Some(e.clone()),
+    let point = |e: &Expr| matches!(e, Expr::Tuple(items) if matches!(items.len(), 2 | 3));
+    let coordinates = |e: &Expr| match e {
+        e if point(e) => Some(e.clone()),
         Expr::Symbol(s) => match definitions.get(s) {
             Some(Definition { params: None, pieces, sequence: None }) => match pieces.as_slice() {
-                [piece] if piece.condition.is_none() => match &piece.value {
-                    pair @ Expr::Tuple(items) if items.len() == 2 => Some(pair.clone()),
-                    _ => None,
-                },
+                [piece] if piece.condition.is_none() && point(&piece.value) => {
+                    Some(piece.value.clone())
+                }
                 _ => None,
             },
             Some(_) => None,
@@ -563,11 +566,19 @@ fn symbolic_midpoint(
         },
         _ => None,
     };
-    let (p, q) = (pair(a)?, pair(b)?);
+    let (p, q) = (coordinates(a)?, coordinates(b)?);
     let unknown = |e: &Expr| {
         e.free_symbols().iter().any(|n| c.find(n).is_none() && !definitions.contains_key(n))
     };
-    (unknown(&p) || unknown(&q)).then(|| midpoint_form(&p, &q)).flatten()
+    if !unknown(&p) && !unknown(&q) {
+        return None;
+    }
+    if midpoint {
+        return midpoint_form(&p, &q);
+    }
+    let between = vector_between(Expr::call(name, vec![p, q]));
+    // Et kall med ulikt antall koordinater er ingen vektor; motoren gir feilen.
+    between.vector_items().is_some_and(|items| items.len() > 1).then_some(between)
 }
 
 /// Midtpunktet mellom to punkter med like mange koordinater, som tuppel.
