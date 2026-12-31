@@ -516,11 +516,7 @@ fn intersection(crossed: &[Thing]) -> Option<Thing> {
             let over = exact(&Expr::binary(Sub, dot(n, m), d.clone()))?;
             let t = exact(&Expr::negate(bin(Div, &over, &squared)))?;
             let center = exact_triple(&along(m, &t, n))?;
-            let rest = Expr::binary(
-                Sub,
-                bin(Mul, r, r),
-                Expr::binary(Div, bin(Mul, &over, &over), squared),
-            );
+            let rest = left_of_radius((n, d), (m, r))?;
             Some(match is_zero(&rest)? {
                 true => T::Point(center),
                 false => T::Circle { center, radius: exact(&root(rest))? },
@@ -793,6 +789,96 @@ pub(super) fn point_to_segment(c: &Construction, a: &Expr, b: &Expr) -> Option<E
         exact_triple(&along(&q, &t, &v))?
     };
     length(&from_to(&nearest, &p))
+}
+
+/// Sier de eksakte tallene noe annet enn figuren om hva objektene i skjæringen `object` har felles?
+/// Figuren regner med flyttall og kan ta to plan som nesten er parallelle, for parallelle. `false`
+/// når de eksakte tallene ikke er kjent.
+pub(super) fn contradicts(c: &Construction, object: &GeoObject) -> bool {
+    let Built::Expression(definition) = &object.definition else { return false };
+    let Expr::Call { name, args } = definition.assigned_value().unwrap_or(definition) else {
+        return false;
+    };
+    if operation(name) != Some(SpaceOp::Intersect) {
+        return false;
+    }
+    let reader = Reader::new(c);
+    let crossed = args.iter().map(|a| reader.thing(a, DEPTH)).collect::<Option<Vec<_>>>();
+    let Some(kind) = crossed.and_then(|crossed| common(&crossed)) else { return false };
+    let figure = match &object.value {
+        GeoValue::Space(SpaceValue::Point(_)) => Common::Point,
+        GeoValue::Space(SpaceValue::Line(_)) => Common::Line,
+        GeoValue::Space(SpaceValue::Circle(_)) => Common::Circle,
+        _ => Common::Other,
+    };
+    kind != figure
+}
+
+/// Hva to eller tre figurer har felles.
+#[derive(PartialEq)]
+enum Common {
+    Point,
+    Line,
+    Circle,
+    /// Ingenting, eller et helt plan.
+    Other,
+}
+
+/// Hva figurene har felles, avgjort av motoren. `None` for andre figurer og når den ikke kan
+/// avgjøre det. For linjestykker, der endene også teller, gjelder figuren.
+fn common(crossed: &[Thing]) -> Option<Common> {
+    use Thing as T;
+    let plane_line = |n: &Triple, v: &Triple| match is_zero(&dot(n, v))? {
+        true => Some(Common::Other),
+        false => Some(Common::Point),
+    };
+    match crossed {
+        [T::Plane(n, _), T::Plane(m, _)] => Some(match all_zero(&cross(n, m))? {
+            true => Common::Other,
+            false => Common::Line,
+        }),
+        [T::Plane(n, d), T::Plane(m, e), T::Plane(k, f)] => {
+            if !is_zero(&dot(&cross(n, m), k))? {
+                return Some(Common::Point);
+            }
+            let planes = [(n, d), (m, e), (k, f)];
+            let found = [(0, 1, 2), (0, 2, 1), (1, 2, 0)].into_iter().find_map(|(i, j, k)| {
+                let (n, m) = (planes[i].0, planes[j].0);
+                (all_zero(&cross(n, m)) == Some(false)).then_some((i, j, k))
+            });
+            let Some((i, j, k)) = found else { return Some(Common::Other) };
+            let (p, _) = two_planes(planes[i], planes[j])?;
+            let (normal, level) = planes[k];
+            Some(match is_zero(&bin(Sub, &dot(normal, &p), level))? {
+                true => Common::Line,
+                false => Common::Other,
+            })
+        }
+        [T::Plane(n, d), T::Sphere(m, r)] | [T::Sphere(m, r), T::Plane(n, d)] => {
+            let rest = left_of_radius((n, d), (m, r))?;
+            Some(match is_zero(&rest)? {
+                true => Common::Point,
+                false if eval_f64(&rest, &EmptyEnv).ok()? > 0.0 => Common::Circle,
+                false => Common::Other,
+            })
+        }
+        [T::Plane(n, _), T::Line(_, v)] | [T::Line(_, v), T::Plane(n, _)] => plane_line(n, v),
+        [T::Line(p, u), T::Line(q, v)] => {
+            let n = exact_triple(&cross(u, v))?;
+            Some(match all_zero(&n)? || !is_zero(&dot(&from_to(p, q), &n))? {
+                true => Common::Other,
+                false => Common::Point,
+            })
+        }
+        _ => None,
+    }
+}
+
+/// Kvadratet av radien i snittet mellom et plan og en kule. Negativt når de ikke møtes.
+fn left_of_radius((n, d): (&Triple, &Expr), (m, r): (&Triple, &Expr)) -> Option<Expr> {
+    let over = Expr::binary(Sub, dot(n, m), d.clone());
+    let away = Expr::binary(Div, bin(Mul, &over, &over), dot(n, n));
+    exact(&Expr::binary(Sub, bin(Mul, r, r), away))
 }
 
 /// Er de eksakte tallene tallene i figuren?

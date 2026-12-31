@@ -41,7 +41,6 @@ pub use analytic::{
     reflect_point, reflect_vector,
 };
 pub use error::SpaceError;
-pub(crate) use geom::EPS;
 pub use geom::{Circle3, Line3, Plane, Polygon3, Segment3, Sphere, in_one_plane, parallel};
 pub use implicit::implicit_surface;
 pub use input::{Input3, Kind3, classify, classify_with, eval_point};

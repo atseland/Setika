@@ -1,6 +1,6 @@
 //! Svaret CAS-raden gir for en figur i rommet: målene, og objektene med navn.
 
-use crate::common::{code, put, session_on};
+use crate::common::{code, put, put_at, session_on};
 use setika_api::{CasRowDto, ResultSign, Session, SurfaceKind};
 
 fn space(rows: &[&str]) -> Session {
@@ -229,4 +229,116 @@ fn a_line_in_space_has_a_decimal_form() {
     settings.answer_form = setika_doc::AnswerForm::Decimal;
     s.set_settings(settings);
     assert_eq!(told(&s.cas_rows()[0]), decimal);
+}
+
+/// Koordinatene til punktene dokumentet har, i den rekkefølgen de ble laget.
+fn points(s: &Session) -> Vec<[f64; 3]> {
+    s.construction()
+        .objects()
+        .filter_map(|o| match &o.value {
+            setika_geo::GeoValue::Space(setika_geo::SpaceValue::Point(p)) => Some([p.x, p.y, p.z]),
+            _ => None,
+        })
+        .collect()
+}
+
+fn near(found: &[[f64; 3]], wanted: &[[f64; 3]]) -> bool {
+    found.len() == wanted.len()
+        && found.iter().zip(wanted).all(|(p, q)| p.iter().zip(q).all(|(a, b)| (a - b).abs() < 1e-6))
+}
+
+/// #272: en kurve i rommet uten definisjonsmengde går over alle parameterverdier, så `Skjæring`
+/// finner også punktene der parameteren er langt fra null.
+#[test]
+fn a_curve_in_space_is_met_wherever_the_parameter_goes() {
+    let parabola = "r(t) := (t, t^2, 1)";
+    let turn = "r(t) := (cos(t), sin(t), t)";
+    for (rows, wanted) in [
+        ([parabola, "Skjæring(x = 20, r)"], vec![[20., 400., 1.]]),
+        ([parabola, "Skjæring(y = 400, r)"], vec![[-20., 400., 1.], [20., 400., 1.]]),
+        ([parabola, "Skjæring(r, x = 1/10^9)"], vec![[1e-9, 1e-18, 1.]]),
+        ([turn, "Skjæring(z = 50, r)"], vec![[50f64.cos(), 50f64.sin(), 50.]]),
+        (
+            ["r(t) := (t, 0, 0)", "Skjæring(Kule((0,0,0),50), r)"],
+            vec![[-50., 0., 0.], [50., 0., 0.]],
+        ),
+        (["r(t) := (t, 0, 0), t > 0", "Skjæring(Kule((0,0,0),50), r)"], vec![[50., 0., 0.]]),
+        (
+            ["r(t) := (t, t^2, 0)", "Skjæring(r, z = x^2 + y^2 - 160400)"],
+            vec![[-20., 400., 0.], [20., 400., 0.]],
+        ),
+    ] {
+        let found = points(&space(&rows));
+        assert!(near(&found, &wanted), "{rows:?}: {found:?}");
+        assert_eq!(note(&rows), None, "{rows:?}");
+    }
+    let crossed = space(&["r(t) := (t, 30, 1)", "s(t) := (25, t, 1)", "Skjæring(r, s)"]);
+    assert!(near(&points(&crossed), &[[25., 30., 1.]]), "{:?}", points(&crossed));
+}
+
+/// Kan ikke alle treffene finnes, sier raden hvor det er lett. Ligger kurven i det andre, sier den det.
+#[test]
+fn a_search_along_a_curve_in_space_tells_where_it_looked() {
+    let turn = "r(t) := (cos(t), sin(t), t)";
+    for (rows, wanted) in [
+        (vec![turn, "Skjæring(x = 0, r)"], "row.curveSearched"),
+        (vec!["r(t) := (0, cos(t) + t/20, 0)", "Skjæring(y = 2, r)"], "row.curveNotFound"),
+        (vec!["r(t) := (cos(t), sin(t), 1)", "Skjæring(z = 1, r)"], "row.coincide"),
+        (vec!["r(t) := (t, t, t)", "s(t) := (2t, 2t, 2t)", "Skjæring(r, s)"], "row.coincide"),
+        (vec!["r(t) := (t, t^2, 1)", "Skjæring(y = -1, r)"], "row.noCrossing"),
+    ] {
+        assert_eq!(note(&rows).as_deref(), Some(wanted), "{rows:?}");
+    }
+}
+
+/// Codex-funnene på S71 (F1, F2): to objekter som nesten berører hverandre, eller nesten er
+/// parallelle, svarer etter de eksakte tallene. Er de tettere enn figuren kan skille, sier raden det.
+#[test]
+fn nearly_touching_objects_are_told_apart_by_the_exact_numbers() {
+    for (row, told, note_code) in [
+        ("Skjæring(x = 1, y = 2, x = 1 + 1/10^12)", "", Some("row.noCrossing")),
+        ("Skjæring(x = 1, y = 2, x + z/10^12 = 1)", "→ A = (1, 2, 0)", None),
+        ("Skjæring(x = 1, y = 2, 2x = 2)", "→ A = (1, 2, 0) + t·[0, 0, 1]", None),
+        ("Skjæring(Kule((0,0,0),1), z = 1 + 1/10^12)", "", Some("row.noCrossing")),
+        ("Skjæring(Kule((0,0,0),1), z = 1)", "→ c = (0, 0, 1)", None),
+        ("Skjæring(Kule((0,0,0),sqrt(1/2)), z = sqrt(2)/2)", "→ c = (0, 0, sqrt(2)/2)", None),
+        ("Skjæring(z = 0, z = 0)", "", Some("row.coincide")),
+        // Flyttallene er like, eller vinkelen mellom planene er for liten for figuren.
+        ("Skjæring(x = 1, y = 2, x = 1 + 1/10^17)", "space.crossingTooClose", None),
+        ("Skjæring(Kule((0,0,0),1), z = 1 + 1/10^17)", "space.crossingTooClose", None),
+        ("Skjæring(z = 0, z + x/10^12 = 0)", "space.crossingTooClose", None),
+    ] {
+        let found = last(&[row]);
+        let exact = found.split(" | ").next().unwrap_or_default();
+        assert_eq!(exact, told, "{row}");
+        assert_eq!(note(&[row]).as_deref(), note_code, "{row}");
+    }
+    let small = last(&["Skjæring(Kule((0,0,0),1), z = 1 - 1/10^12)"]);
+    assert!(small.contains("sqrt(1999999999999)/1000000000000"), "{small}");
+}
+
+/// Codex-funnene på S71 (F4, F6): en skjæring brukes videre som det den er nå, med navn og skrevet
+/// rett inn, også etter at planet er endret.
+#[test]
+fn a_crossing_is_used_as_what_it_is() {
+    let line = "l := Skjæring(z = 0, 2z = 0, x = 1)";
+    assert_eq!(last(&[line, "Skjæring(l, y = 2)"]), "→ A = (1, 2, 0)");
+    assert_eq!(last(&["Skjæring(Skjæring(z = 0, 2z = 0, x = 1), y = 2)"]), "→ A = (1, 2, 0)");
+    let touching = "Skjæring(Kule((0,0,0),1), z = 1)";
+    let through = "→ l = (0, 0, 1) + t·[0, 0, -1]";
+    assert_eq!(last(&[&format!("P := {touching}"), "Linje(P, (0,0,0))"]), through);
+    assert_eq!(last(&[&format!("Linje({touching}, (0,0,0))")]), through);
+    // Et ekte snitt er en sirkel, som det ikke går en linje gjennom.
+    let cut = "Linje(Skjæring(Kule((0,0,0),1), z = 0), (0,0,0))";
+    assert_eq!(last(&[cut]), "geo.invalidDefinition");
+
+    // Planet flyttes: linjen blir et punkt, og tilbake.
+    let mut s =
+        space(&["p := Plan(2z = 0)", "l := Skjæring(z = 0, p, x = 1)", "Skjæring(l, y = 2)"]);
+    let second = |s: &Session| s.cas_rows()[2].clone();
+    assert_eq!(told(&second(&s)), "→ A = (1, 2, 0)");
+    put_at(&mut s, 1, "p := Plan(y = 2)");
+    assert_ne!(told(&second(&s)), "→ A = (1, 2, 0)");
+    put_at(&mut s, 1, "p := Plan(z = 0)");
+    assert_eq!(told(&second(&s)), "→ A = (1, 2, 0)");
 }

@@ -272,6 +272,9 @@ impl Construction {
     /// fordi de har felles punkter overalt, ikke fordi de ikke møtes (E160).
     pub fn rests_on_coinciding(&self, id: ObjectId) -> bool {
         let Some(object) = self.get(id) else { return false };
+        if let Some(found) = self.curve_crossing(id) {
+            return found.overlap;
+        }
         let pair = |state: &State, parents: &[ObjectId]| match parents {
             &[a, b] => match (state.get(a), state.get(b)) {
                 (Ok(a), Ok(b)) => coinciding(&a.value, &b.value),

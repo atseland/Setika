@@ -311,6 +311,11 @@ pub(crate) fn rounding(points: &[Point3]) -> f64 {
     64.0 * f64::EPSILON * (1.0 + points.iter().map(|p| p.max_abs()).fold(0.0, f64::max))
 }
 
+/// Så mye kan to figurer som berører hverandre, eller en linje som ligger i et plan, sprike etter at
+/// koordinatene er regnet ut. Et større avvik er en virkelig avstand: planet `z = 1 + 10^-12` berører
+/// ikke kula med radius 1.
+pub(crate) const NOISE: f64 = 1024.0 * f64::EPSILON;
+
 pub(crate) fn coincide(a: Point3, b: Point3) -> bool {
     a.distance(b) <= tolerance(&[a, b])
 }

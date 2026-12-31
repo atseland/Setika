@@ -8,6 +8,7 @@
 
 mod command;
 mod corners;
+mod crossing;
 mod extent;
 mod forms;
 mod gate;
@@ -372,13 +373,22 @@ fn written_out(state: &State, expr: &Expr) -> Expr {
     symbolic::written_out(expr, &symbolic::StateLookup(state))
 }
 
-/// Slaget kommandoene regner med: en flate gitt ved likningen til en kule er en kule, og snittet
-/// mellom en kule og tangentplanet er et punkt, så lenge tallene gir det.
+/// Slaget en skjæring i rommet har nå: snittet mellom en kule og tangentplanet er et punkt, og tre
+/// plan kan ha en linje felles, så lenge tallene gir det.
+pub(crate) fn crossing_kind(kind: ObjectKind, value: &GeoValue) -> ObjectKind {
+    match (kind, value) {
+        (ObjectKind::Circle3, GeoValue::Space(SpaceValue::Point(_))) => ObjectKind::Point3,
+        (ObjectKind::Point3, GeoValue::Space(SpaceValue::Line(_))) => ObjectKind::Line3,
+        _ => kind,
+    }
+}
+
+/// Slaget kommandoene regner med: slaget figuren har nå ([`crossing_kind`]), og en flate gitt ved
+/// likningen til en kule er en kule.
 pub(crate) fn kind_of(kind: ObjectKind, value: &GeoValue) -> ObjectKind {
     match value {
         GeoValue::Space(SpaceValue::Sphere(_)) => ObjectKind::Sphere,
-        GeoValue::Space(SpaceValue::Point(_)) if kind == ObjectKind::Circle3 => ObjectKind::Point3,
-        _ => kind,
+        _ => crossing_kind(kind, value),
     }
 }
 
@@ -505,6 +515,16 @@ impl Construction {
     /// Kan objektet dras i rommet?
     pub fn is_free_point3(&self, id: ObjectId) -> bool {
         self.get(id).is_some_and(|o| !o.style.look.fixed && is_free_point(&o.definition))
+    }
+
+    /// Parameteren og området punktene i en skjæring med en kurve i rommet er fra, når det kan finnes
+    /// flere utenfor. `None` når alle er funnet, og for andre objekter.
+    pub fn curve_search(&self, id: ObjectId) -> Option<(String, f64, f64)> {
+        self.curve_crossing(id)?.searched
+    }
+
+    pub(crate) fn curve_crossing(&self, id: ObjectId) -> Option<crossing::Hits> {
+        crossing::of_object(&self.state, self.get(id)?.definition.expr()?)
     }
 
     /// Flytt et fritt punkt, eller punktet på en kurve, i rommet. Legg hele bevegelsen i en gruppe for ett angresteg.

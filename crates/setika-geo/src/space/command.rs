@@ -5,13 +5,14 @@ use setika_expr::msg;
 use std::collections::BTreeSet;
 
 use setika_expr::commands::{self, Op, Owner, SpaceOp};
-use setika_expr::{Expr, Message, eval_f64, eval_number};
+use setika_expr::{Expr, Message, eval_number};
 use setika_space::{
     Cone, Cylinder, Line3, LineLine, LinePlane, LineSphere, Plane, PlanePlane, PlaneSphere, Point3,
     Polygon3, Polyhedron, Regular, SpaceError, Sphere, Vec3, line_line, line_plane, line_sphere,
     plane_plane, plane_sphere,
 };
 
+use super::crossing;
 use super::value::{self, Solid, SpaceValue, Straight};
 use crate::construction::State;
 use crate::expression::{self, Checked, GeoEnv};
@@ -121,7 +122,7 @@ pub(super) fn is_vector(state: &State, name: &str, args: &[Expr]) -> bool {
 
 /// Slaget argument.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Ty {
+pub(super) enum Ty {
     Surface,
     Curve,
     Point,
@@ -136,7 +137,7 @@ enum Ty {
     Other,
 }
 
-fn type_of(state: &State, arg: &Expr) -> Ty {
+pub(super) fn type_of(state: &State, arg: &Expr) -> Ty {
     use ObjectKind as K;
     match arg {
         Expr::Symbol(name) => match state.by_name(name).map(|o| super::kind_of(o.kind, &o.value)) {
@@ -168,7 +169,11 @@ fn type_of(state: &State, arg: &Expr) -> Ty {
             Some(kind) => ty_of_kind(kind),
             None => Ty::Number,
         },
-        Expr::Call { .. } if let Some((.., kind)) = inner(state, arg) => ty_of_kind(kind),
+        // En skjæring kan være et punkt, en linje eller en sirkel: verdien avgjør, som for et navn.
+        Expr::Call { .. } if let Some((cmd, args, kind)) = inner(state, arg) => {
+            let value = (cmd == Cmd::Intersect).then(|| evaluate(state, cmd, args)).flatten();
+            ty_of_kind(value.map_or(kind, |v| super::kind_of(kind, &GeoValue::Space(v))))
+        }
         // En kurve skrevet rett inn (`Kurve((t, t^2, t), t, 0, 3)`).
         Expr::Call { .. } if super::shaped_kind(state, arg) == Some(K::Curve3) => Ty::Curve,
         // Et regnestykke med punkter og vektorer (`2*v`, `A + v`) er punktet eller vektoren det gir.
@@ -283,10 +288,10 @@ fn signature(cmd: Cmd, tys: &[Ty]) -> Option<ObjectKind> {
         (Cmd::Intersect, [T::Straight, T::Plane] | [T::Plane, T::Straight]) => K::Point3,
         (
             Cmd::Intersect,
-            [T::Curve, T::Plane | T::Surface | T::Curve]
-            | [T::Plane | T::Surface, T::Curve]
-            | [T::Curve, T::Plane | T::Surface | T::Curve, T::Number]
-            | [T::Plane | T::Surface, T::Curve, T::Number],
+            [T::Curve, T::Plane | T::Surface | T::Sphere | T::Curve]
+            | [T::Plane | T::Surface | T::Sphere, T::Curve]
+            | [T::Curve, T::Plane | T::Surface | T::Sphere | T::Curve, T::Number]
+            | [T::Plane | T::Surface | T::Sphere, T::Curve, T::Number],
         ) => K::Point3,
         (Cmd::Intersect, [T::Plane, T::Plane]) => K::Line3,
         (Cmd::Intersect, [T::Plane, T::Plane, T::Plane]) => K::Point3,
@@ -300,8 +305,17 @@ fn signature(cmd: Cmd, tys: &[Ty]) -> Option<ObjectKind> {
 pub(super) fn curve_intersection(state: &State, args: &[Expr]) -> bool {
     matches!(
         types(state, args).as_slice(),
-        [Ty::Curve, Ty::Plane | Ty::Surface | Ty::Curve] | [Ty::Plane | Ty::Surface, Ty::Curve]
+        [Ty::Curve, Ty::Plane | Ty::Surface | Ty::Sphere | Ty::Curve]
+            | [Ty::Plane | Ty::Surface | Ty::Sphere, Ty::Curve]
     )
+}
+
+/// Argumentene når `expr` er en skjæring med en kurve i rommet, med eller uten nummer.
+pub(super) fn find_intersection<'a>(state: &State, expr: &'a Expr) -> Option<&'a [Expr]> {
+    let Expr::Call { name, args } = expr.assigned_value().unwrap_or(expr) else { return None };
+    let pair = args.get(..2)?;
+    (find(state, name, args) == Some(Cmd::Intersect) && curve_intersection(state, pair))
+        .then_some(args.as_slice())
 }
 
 /// Uten løsningsnummer får hvert treff en egen definisjon.
@@ -311,199 +325,13 @@ pub(super) fn solution_count(state: &State, name: &str, args: &[Expr]) -> Option
     }
     match types(state, args).as_slice() {
         [Ty::Straight, Ty::Sphere] | [Ty::Sphere, Ty::Straight] => Some(2),
-        [Ty::Curve, Ty::Plane | Ty::Surface | Ty::Curve] | [Ty::Plane | Ty::Surface, Ty::Curve] => {
-            let hits = curve_hits(&arguments(state, args)).unwrap_or_default();
-            Some(hits.len().max(1) as i64)
+        [Ty::Curve, Ty::Plane | Ty::Surface | Ty::Sphere | Ty::Curve]
+        | [Ty::Plane | Ty::Surface | Ty::Sphere, Ty::Curve] => {
+            let hits = crossing::hits(&arguments(state, args));
+            Some(hits.map_or(0, |h| h.points.len()).max(1) as i64)
         }
         _ => None,
     }
-}
-
-// Newton i normaliserte parameterintervaller. For to kurver brukes minste kvadrater.
-// Avvis rangtap langs sammenfallende kurver og sjekk alltid avstanden i rommet.
-fn param_hits(
-    a: &dyn Fn(f64) -> Vec3,
-    t: [f64; 2],
-    u: [f64; 2],
-    v: Option<[f64; 2]>,
-    b: &dyn Fn(f64, f64) -> Vec3,
-    keep: &dyn Fn(f64, f64) -> bool,
-) -> Vec<Point3> {
-    let val = |[l, h]: [f64; 2], r: f64| l + (h - l) * r;
-    let point = |r: f64| a(val(t, r));
-    let residual = |[x, y, z]: [f64; 3]| point(x) - b(val(u, y), v.map_or(0., |r| val(r, z)));
-    let mut hits = Vec::<(f64, Point3)>::new();
-    let m = if v.is_some() { 6 } else { 14 };
-    let seed = |i: i32| f64::from(i) / f64::from(m);
-    for i in 0..=m {
-        for j in 0..=m {
-            for k in 0..=if v.is_some() { m } else { 0 } {
-                let mut r = [seed(i), seed(j), seed(k)];
-                for _ in 0..32 {
-                    let f = residual(r);
-                    if !f.length().is_finite() {
-                        break;
-                    }
-                    let diff = |idx: usize| {
-                        let mut l = r;
-                        let mut h = r;
-                        let step = 1e-5;
-                        if r[idx] < step || r[idx] > 1. - step {
-                            let d = if r[idx] < step { step } else { -step };
-                            l[idx] += d;
-                            h[idx] += 2. * d;
-                            let first = residual(l) - f;
-                            let tangent = first * 4. - (residual(h) - f);
-                            if tangent.length() < 1e-6 * first.length() {
-                                return Vec3::new(0., 0., 0.);
-                            }
-                            return tangent / (2. * d);
-                        }
-                        l[idx] -= step;
-                        h[idx] += step;
-                        (residual(h) - residual(l)) / (2. * step)
-                    };
-                    let (x, y) = (diff(0), diff(1));
-                    let z = if v.is_some() { diff(2) } else { x.cross(y) };
-                    let det = x.dot(y.cross(z));
-                    if !det.is_finite() || det.abs() <= 1e-7 * x.length() * y.length() * z.length()
-                    {
-                        break;
-                    }
-                    let delta = [
-                        f.dot(y.cross(z)) / det,
-                        f.dot(z.cross(x)) / det,
-                        if v.is_some() { f.dot(x.cross(y)) / det } else { 0. },
-                    ];
-                    if f.length() < 1e-8 && delta.iter().all(|d| d.abs() < 1e-9) {
-                        let p = point(r[0]);
-                        if keep(val(t, r[0]), val(u, r[1]))
-                            && !hits.iter().any(|(_, q)| q.distance(p) < 1e-7)
-                        {
-                            hits.push((r[0], p));
-                        }
-                        break;
-                    }
-                    let next = std::array::from_fn(|d| (r[d] - delta[d]).clamp(0., 1.));
-                    if next.map(f64::to_bits) == r.map(f64::to_bits) {
-                        break;
-                    }
-                    r = next;
-                }
-            }
-        }
-    }
-    hits.sort_by(|a, b| a.0.total_cmp(&b.0));
-    hits.into_iter().map(|(_, p)| p).collect()
-}
-
-fn curve_hits(a: &Args<'_>) -> Option<Vec<Point3>> {
-    let i = usize::from(type_of(a.state, &a.args[0]) != Ty::Curve);
-    let expr = match &a.args[i] {
-        Expr::Symbol(name) => a.state.by_name(name).ok()?.effective_expr()?,
-        written => written,
-    };
-    let env = GeoEnv::new(a.state);
-    let Kind3::ParametricCurve { components, param, range } = super::kind3(a.state, expr, &env)?
-    else {
-        return None;
-    };
-    let (lo, hi) = match range {
-        Some([lo, hi]) => (eval_f64(&lo, &env).ok()?, eval_f64(&hi, &env).ok()?),
-        None => setika_space::Quality::default().curve_range,
-    };
-    if !(lo.is_finite() && hi.is_finite() && lo < hi) {
-        return None;
-    }
-    // Et treff på en åpen grense er utenfor definisjonsmengden.
-    let inside = |s: f64, [l, h]: [f64; 2], [low, high]: [bool; 2]| {
-        let edge = 1e-7 * (h - l);
-        !(low && s - l < edge || high && h - s < edge)
-    };
-    let open = expression::open_ends(expr);
-    let at = |t| {
-        let bound = BindVar { name: &param, value: t, parent: &env };
-        let [x, y, z] = components.each_ref().map(|c| eval_f64(c, &bound).unwrap_or(f64::NAN));
-        Vec3::new(x, y, z)
-    };
-    use setika_expr::BindVar;
-    use setika_space::Kind3;
-    let other = &a.args[1 - i];
-    let distance: Box<dyn Fn(f64) -> f64 + '_> = if let Some(plane) = a.plane(1 - i) {
-        Box::new(move |t| plane.signed_distance(at(t)))
-    } else {
-        let rhs = match other {
-            Expr::Symbol(n) => a.state.by_name(n).ok()?.effective_expr()?,
-            _ => other,
-        };
-        let interval = |[l, h]: [Expr; 2]| {
-            let l = eval_f64(&l, &env).ok()?;
-            let h = eval_f64(&h, &env).ok()?;
-            (l.is_finite() && h.is_finite() && l < h).then_some([l, h])
-        };
-        let parent = &env;
-        match super::kind3(a.state, rhs, parent)? {
-            Kind3::FunctionSurface { z, vars } => Box::new(move |t| {
-                let p = at(t);
-                let x = BindVar { name: &vars[0], value: p.x, parent };
-                let y = BindVar { name: &vars[1], value: p.y, parent: &x };
-                p.z - eval_f64(&z, &y).unwrap_or(f64::NAN)
-            }),
-            Kind3::ImplicitSurface(f) => Box::new(move |t| {
-                let p = at(t);
-                let x = BindVar { name: "x", value: p.x, parent };
-                let y = BindVar { name: "y", value: p.y, parent: &x };
-                let z = BindVar { name: "z", value: p.z, parent: &y };
-                eval_f64(&f, &z).unwrap_or(f64::NAN)
-            }),
-            Kind3::ParametricCurve { components: c, param: s, range: Some(r) } => {
-                let other = interval(r)?;
-                let other_open = expression::open_ends(rhs);
-                return Some(param_hits(
-                    &at,
-                    [lo, hi],
-                    other,
-                    None,
-                    &|u, _| {
-                        let bind = BindVar { name: &s, value: u, parent };
-                        Vec3::from(c.each_ref().map(|e| eval_f64(e, &bind).unwrap_or(f64::NAN)))
-                    },
-                    &|t, u| inside(t, [lo, hi], open) && inside(u, other, other_open),
-                ));
-            }
-            Kind3::ParametricSurface { components: c, params, ranges: Some([r, s]) } => {
-                return Some(param_hits(
-                    &at,
-                    [lo, hi],
-                    interval(r)?,
-                    Some(interval(s)?),
-                    &|u, v| {
-                        let first = BindVar { name: &params[0], value: u, parent };
-                        let second = BindVar { name: &params[1], value: v, parent: &first };
-                        Vec3::from(c.each_ref().map(|e| eval_f64(e, &second).unwrap_or(f64::NAN)))
-                    },
-                    &|t, _| inside(t, [lo, hi], open),
-                ));
-            }
-            _ => return None,
-        }
-    };
-    // Varier avstanden mellom prøvene så en periodisk kurve ikke alltid treffes i samme fase.
-    if (0..=16).all(|k| distance(lo + (hi - lo) * (f64::from(k) / 16.0).powf(1.5)).abs() < 1e-12) {
-        return None;
-    }
-    let roots = setika_num::roots_in_checked(&distance, lo, hi, &|_| false);
-    let mut hits = Vec::new();
-    for t in roots.points {
-        let p = at(t);
-        if distance(t).abs() < 1e-7
-            && inside(t, [lo, hi], open)
-            && !hits.iter().any(|q: &Point3| q.distance(p) < 1e-8)
-        {
-            hits.push(p);
-        }
-    }
-    Some(hits)
 }
 
 pub(super) fn check(state: &State, cmd: Cmd, args: &[Expr]) -> Result<Checked, GeoError> {
@@ -574,9 +402,9 @@ fn two_spheres(a: &Args<'_>) -> Message {
 }
 
 /// Oppslag av argumentverdier.
-struct Args<'a> {
-    state: &'a State,
-    args: &'a [Expr],
+pub(super) struct Args<'a> {
+    pub(super) state: &'a State,
+    pub(super) args: &'a [Expr],
     /// Verdiene av argumentene som selv er kommandoer.
     nested: Vec<Option<GeoValue>>,
 }
@@ -613,11 +441,11 @@ impl Args<'_> {
         value::straight(self.object(i)?)
     }
 
-    fn plane(&self, i: usize) -> Option<Plane> {
+    pub(super) fn plane(&self, i: usize) -> Option<Plane> {
         value::plane(self.object(i)?)
     }
 
-    fn sphere(&self, i: usize) -> Option<Sphere> {
+    pub(super) fn sphere(&self, i: usize) -> Option<Sphere> {
         value::sphere(self.object(i)?)
     }
 }
@@ -671,7 +499,7 @@ fn platonic(a: &Args<'_>, tys: &[Ty], kind: Regular) -> Option<Polyhedron> {
     Polyhedron::regular_on_edge(kind, first, second, toward).ok()
 }
 
-fn arguments<'a>(state: &'a State, args: &'a [Expr]) -> Args<'a> {
+pub(super) fn arguments<'a>(state: &'a State, args: &'a [Expr]) -> Args<'a> {
     let nested = args
         .iter()
         .map(|a| match a {
@@ -692,16 +520,17 @@ fn arguments<'a>(state: &'a State, args: &'a [Expr]) -> Args<'a> {
 fn intersect(a: &Args<'_>, tys: &[Ty]) -> Option<SpaceValue> {
     use Ty as T;
     match tys {
-        [T::Curve, T::Plane | T::Surface | T::Curve] | [T::Plane | T::Surface, T::Curve] => {
-            curve_hits(a)?.first().copied().map(SpaceValue::Point)
+        [T::Curve, T::Plane | T::Surface | T::Sphere | T::Curve]
+        | [T::Plane | T::Surface | T::Sphere, T::Curve] => {
+            crossing::hits(a)?.points.first().copied().map(SpaceValue::Point)
         }
-        [T::Curve, T::Plane | T::Surface | T::Curve, T::Number]
-        | [T::Plane | T::Surface, T::Curve, T::Number] => {
+        [T::Curve, T::Plane | T::Surface | T::Sphere | T::Curve, T::Number]
+        | [T::Plane | T::Surface | T::Sphere, T::Curve, T::Number] => {
             let index = a.number(2)?;
             if index.fract() != 0.0 || index < 1.0 {
                 return None;
             }
-            curve_hits(a)?.get(index as usize - 1).copied().map(SpaceValue::Point)
+            crossing::hits(a)?.points.get(index as usize - 1).copied().map(SpaceValue::Point)
         }
         [T::Straight, T::Straight] => {
             let (p, q) = (a.straight(0)?, a.straight(1)?);

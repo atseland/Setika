@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::geom::{parallel, rounding, tolerance};
+use crate::geom::{NOISE, parallel, rounding, tolerance};
 use crate::{Circle3, Line3, Plane, Point3, Segment3, Sphere, Vec3};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -64,8 +64,11 @@ pub enum PlaneSphere {
 pub fn line_plane(line: &Line3, plane: &Plane) -> LinePlane {
     let n = plane.unit_normal();
     let dir = line.dir.normalized().unwrap_or(Vec3::X);
-    if n.dot(dir).abs() <= crate::EPS {
-        return if plane.contains(line.point) { LinePlane::Contained } else { LinePlane::Parallel };
+    if n.dot(dir).abs() <= NOISE {
+        // Avviket kan vokse med koordinatene, men ikke være så stort som en virkelig avstand.
+        let size = 1.0 + line.point.max_abs().max(plane.anchor().max_abs());
+        let within = plane.signed_distance(line.point).abs() <= NOISE * size;
+        return if within { LinePlane::Contained } else { LinePlane::Parallel };
     }
     let t = (plane.d - plane.normal.dot(line.point)) / plane.normal.dot(line.dir);
     LinePlane::Point { point: line.at(t), t }
@@ -126,7 +129,7 @@ pub fn line_sphere(line: &Line3, sphere: &Sphere) -> LineSphere {
     let h = foot.distance(sphere.center);
     // Berøring måles mot kulen; koordinatene bidrar bare med avrundingen, ellers ble linjen
     // gjennom en kule med sentrum i x = 10^10 en tangent (#51).
-    let tol = rounding(&[sphere.center, foot]) + crate::EPS * sphere.radius;
+    let tol = rounding(&[sphere.center, foot]) + NOISE * sphere.radius;
     if (h - sphere.radius).abs() <= tol {
         return LineSphere::Tangent(foot);
     }
@@ -141,7 +144,7 @@ pub fn line_sphere(line: &Line3, sphere: &Sphere) -> LineSphere {
 pub fn plane_sphere(plane: &Plane, sphere: &Sphere) -> PlaneSphere {
     let s = plane.signed_distance(sphere.center);
     let center = project_on_plane(sphere.center, plane);
-    let tol = rounding(&[sphere.center, center]) + crate::EPS * sphere.radius;
+    let tol = rounding(&[sphere.center, center]) + NOISE * sphere.radius;
     if (s.abs() - sphere.radius).abs() <= tol {
         return PlaneSphere::Tangent(center);
     }
