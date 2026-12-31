@@ -330,3 +330,143 @@ fn the_colour_stays_with_the_row_that_lost_the_name() {
         }
     }
 }
+
+/// Synligheten til sidene i to trekanter `t` og `u` som deler AB, og til trekantene.
+fn seen(s: &Session) -> String {
+    let c = s.construction();
+    let at = |id| c.get(id).map(|o| o.name.clone()).unwrap_or_default();
+    let mut all: Vec<String> = c
+        .objects()
+        .filter_map(|o| {
+            let name = match o.definition {
+                setika_geo::Definition::Segment { a, b } => {
+                    let mut ends = [at(a), at(b)];
+                    ends.sort();
+                    ends.concat()
+                }
+                setika_geo::Definition::Polygon { .. } => o.name.clone(),
+                _ => return None,
+            };
+            o.style.visible.then_some(name)
+        })
+        .collect();
+    all.sort();
+    all.join(" ")
+}
+
+const SHARED: [&str; 6] = [
+    "A := (0, 0)",
+    "B := (4, 0)",
+    "C := (0, 3)",
+    "D := (2, -3)",
+    "t := Mangekant(A, B, C)",
+    "u := Mangekant(A, B, D)",
+];
+
+/// #279: en side er synlig når minst én av mangekantene som har den, er synlig, uansett hvordan de
+/// andre ble skjult, slettet eller skrevet om, og også etter angre, gjør om, lagre og åpne.
+#[test]
+fn a_shared_side_shows_while_one_of_its_polygons_does() {
+    const ALL: &str = "AB AC AD BC BD t u";
+    type Step = (&'static str, fn(&mut Session));
+    let hide_t: Step = ("AB AD BD u", |s| drop(s.cas_show(5, false)));
+    let hide_u: Step = ("AB AC BC t", |s| drop(s.cas_show(6, false)));
+    let both: Step = ("", |s| drop(s.cas_show(6, false)));
+    let cases: &[&[Step]] = &[
+        &[hide_t, (ALL, |s| drop(s.cas_show(5, true)))],
+        &[hide_t, both, ("AB AC BC t", |s| drop(s.cas_show(5, true)))],
+        &[hide_t, both, ("AB AD BD u", |s| drop(s.cas_show(6, true)))],
+        &[hide_t, ("AB AD BD u", |s| assert!(s.cas_delete(5)))],
+        &[hide_u, ("AB AC BC t", |s| assert!(s.cas_delete(6)))],
+        &[hide_u, ("", |s| assert!(s.cas_delete(5)))],
+        &[hide_t, ("", |s| assert!(s.cas_delete(6)))],
+        &[hide_t, ("AC AD CD u", |s| put(s, 6, "u := Mangekant(A, C, D)"))],
+        &[
+            hide_t,
+            ("AB AD BD u", |s| put(s, 5, "t := Mangekant(A, D, C)")),
+            ("AB AC AD BD CD t u", |s| drop(s.cas_show(5, true))),
+        ],
+        &[
+            hide_t,
+            both,
+            ("AB AW BW w", |s| {
+                put(s, 7, "W := (9, 9)");
+                put(s, 8, "w := Mangekant(A, B, W)");
+            }),
+        ],
+    ];
+    for steps in cases {
+        let mut s = fresh(Plane, &SHARED);
+        assert_eq!(seen(&s), ALL);
+        let mut states = vec![s.objects()];
+        for (at, (want, step)) in steps.iter().enumerate() {
+            step(&mut s);
+            assert_eq!(seen(&s), *want, "steg {at}");
+            // Filen husker det, og neste steg virker likt i den.
+            let mut opened = reopened(&s, Plane);
+            assert_eq!(seen(&opened), *want, "steg {at}, åpnet");
+            if let Some((after, next)) = steps.get(at + 1) {
+                next(&mut opened);
+                assert_eq!(seen(&opened), *after, "steg {at}, fortsatt i filen");
+            }
+            states.push(s.objects());
+        }
+        while s.undo() && states.len() > 1 && s.objects() != states[0] {}
+        assert_eq!(seen(&s), ALL, "angret");
+        while s.redo() {}
+        assert_eq!(seen(&s), steps.last().unwrap().0, "gjort om");
+    }
+}
+
+/// #279: en side eleven selv har skjult, står skjult når mangekanten skjules og vises, og en
+/// mangekant skjult alene i Egenskaper beholder sidene.
+#[test]
+fn a_side_the_student_hid_stays_hidden() {
+    let mut s = fresh(Plane, &SHARED);
+    let find = |s: &Session, p: &str, q: &str| {
+        let c = s.construction();
+        let is = |id, name: &str| c.get(id).is_some_and(|o| o.name == name);
+        let side = c.objects().find(|o| match o.definition {
+            setika_geo::Definition::Segment { a, b } => is(a, p) && is(b, q),
+            _ => false,
+        });
+        side.unwrap().id
+    };
+    let hidden = ObjectPatch { visible: Some(false), ..Default::default() };
+    let side = find(&s, "A", "B").0;
+    let _ = s.update_objects(&[side], &hidden);
+    assert_eq!(seen(&s), "AC AD BC BD t u");
+    for (row, shown, want) in
+        [(5, false, "AD BD u"), (6, false, ""), (5, true, "AC BC t"), (6, true, "AC AD BC BD t u")]
+    {
+        s.cas_show(row, shown);
+        assert_eq!(seen(&s), want, "rad {row} {shown}");
+        s = reopened(&s, Plane);
+    }
+    let mut s = fresh(Plane, &SHARED);
+    let t = crate::common::id(&s, "t");
+    let _ = s.update_objects(&[t], &hidden);
+    assert_eq!(seen(&s), "AB AC AD BC BD u");
+    s.cas_show(6, false);
+    assert_eq!(seen(&s), "AB AC BC");
+}
+
+/// #279: en side eleven har gitt en ny definisjon, har egen rad og følger ikke mangekanten.
+#[test]
+fn a_side_with_a_definition_of_its_own_does_not_follow_the_polygon() {
+    for definition in ["Linjestykke(A, C)", "Linjestykke(D, B)"] {
+        let mut s = fresh(Plane, &SHARED);
+        let side = crate::common::id(&s, "c");
+        let patch = ObjectPatch { definition: Some(definition.into()), ..Default::default() };
+        let _ = s.update_objects(&[side], &patch);
+        assert_eq!(s.cas_rows()[5].input, format!("c := {definition}"));
+        let visible = |s: &Session| s.objects().iter().any(|o| o.id == side && o.visible);
+        s.cas_show(5, false);
+        s.cas_show(7, false);
+        assert!(visible(&s), "{definition}");
+        s.cas_show(6, false);
+        s.cas_show(5, true);
+        s.cas_show(7, true);
+        assert!(!visible(&s), "{definition}");
+    }
+}

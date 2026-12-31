@@ -31,7 +31,29 @@ pub(crate) fn withdraw(c: &mut Construction, rows: &[Row], id: ObjectId) -> Resu
     if c.deletion_set(&group).len() == group.len() {
         return c.delete_many(&group).map(drop);
     }
+    hide(c, id, group)
+}
+
+fn is_polygon(c: &Construction, id: ObjectId) -> bool {
+    c.get(id).is_some_and(|o| matches!(o.definition, Built::Polygon { .. }))
+}
+
+/// Skjul `id` med det raden laget i tillegg (`group`, også `id` selv). Sidene i en mangekant følger
+/// mangekantene som har dem ([`Construction::hide_with_sides`]).
+fn hide(c: &mut Construction, id: ObjectId, group: Vec<ObjectId>) -> Result<(), GeoError> {
+    if is_polygon(c, id) {
+        return c.hide_with_sides(id);
+    }
     group.into_iter().try_for_each(|id| c.set_visible(id, false))
+}
+
+/// Vis `id` med alt raden laget i tillegg; sidene i en mangekant følger den selv ([`hide`]).
+pub(crate) fn show_all(c: &mut Construction, rows: &[Row], id: ObjectId) -> Result<(), GeoError> {
+    c.set_visible(id, true)?;
+    if is_polygon(c, id) {
+        return Ok(());
+    }
+    companions(c, rows, id).into_iter().try_for_each(|o| c.set_visible(o, true))
 }
 
 /// Objektet `id` står igjen skjult uten rad fordi noe bygger på det, og holder navnet (#11).
@@ -69,9 +91,7 @@ pub(super) fn rehome(c: &mut Construction, rows: &mut [Row], id: ObjectId, shown
         rows[heir - 1].graphics = Some(id);
         rows[heir - 1].hidden_by_engine = false;
         if show {
-            for o in std::iter::once(id).chain(companions(c, rows, id)) {
-                let _ = c.set_visible(o, true);
-            }
+            let _ = show_all(c, rows, id);
         }
     }
 }
@@ -267,7 +287,7 @@ pub(crate) fn set_shown_with(
         }
         (false, Some(id)) => {
             let visible = |id| c.get(id).is_some_and(|o| o.style.visible);
-            if visible(id) {
+            if visible(id) && !is_polygon(c, id) {
                 let hidden = companions(c, rows, id).into_iter().filter(|o| !visible(*o));
                 rows[row - 1].hidden_companions =
                     hidden.filter_map(|o| companion_number(c, id, o)).collect();
@@ -277,7 +297,7 @@ pub(crate) fn set_shown_with(
             if c.get(id).is_some_and(|o| answers_by_figure(c, o)) {
                 let mut group = vec![id];
                 group.extend(companions(c, rows, id));
-                return group.into_iter().try_for_each(|id| c.set_visible(id, false));
+                return hide(c, id, group);
             }
             withdraw(c, rows, id)?;
             // Et objekt andre bygger på, står også skjult. Er det borte, er koblingen det også.
@@ -343,7 +363,7 @@ pub(crate) fn answers_by_figure(c: &Construction, o: &GeoObject) -> bool {
 }
 
 /// Vis det rad `row` laget i tillegg til `id`, uten dem eleven hadde skjult da raden ble skjult med
-/// øyet ([`Row::hidden_companions`]).
+/// øyet ([`Row::hidden_companions`]). Sidene i en mangekant følger den selv ([`hide`]).
 fn show_companions(
     c: &mut Construction,
     rows: &mut [Row],
@@ -351,6 +371,9 @@ fn show_companions(
     id: ObjectId,
 ) -> Result<(), GeoError> {
     let hidden = std::mem::take(&mut rows[row - 1].hidden_companions);
+    if is_polygon(c, id) {
+        return Ok(());
+    }
     companions(c, rows, id).into_iter().try_for_each(|o| {
         let chosen = companion_number(c, id, o).is_some_and(|n| hidden.contains(&n));
         c.set_visible(o, !chosen)

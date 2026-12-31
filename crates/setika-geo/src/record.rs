@@ -31,6 +31,8 @@ pub struct Record {
     pub auto_named: bool,
     /// Laget som siden i en mangekant ([`crate::Sides`]).
     pub side: bool,
+    /// Skjult med øyet på mangekanten: mangekanten selv og sidene som gikk med den.
+    pub hidden_with_sides: bool,
 }
 
 fn broken(name: &str, reason: Message) -> LoadError {
@@ -132,6 +134,7 @@ impl Construction {
                     slider: object.slider,
                     auto_named: object.auto_named,
                     side: object.side,
+                    hidden_with_sides: object.hidden_with_sides,
                 })
             })
             .collect()
@@ -218,6 +221,7 @@ impl Construction {
                 object.named = named;
                 object.auto_named = record.auto_named;
                 object.side = record.side;
+                object.hidden_with_sides = record.hidden_with_sides;
                 object.slider = record.slider.filter(SliderSpec::is_valid);
                 Ok(())
             })

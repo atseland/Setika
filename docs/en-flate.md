@@ -524,7 +524,10 @@ Orkestratorens valg:
   bilde, og de går med raden. Skrives raden om til andre hjørner, går sidene ingen mangekant har
   lenger, og de nye lages. En side flere mangekanter deler, er tegnet én gang og hører til den øverste
   av dem; går den raden, eller mister den siden, står siden og hører til den neste, med farge og navn
-  når en rad bruker det (`setika_geo::Sides`; agentens forslag, #276). Skjæringspunkt nr. 2 eies bare når raden er skrevet uten indeksen. To like
+  når en rad bruker det (`setika_geo::Sides`; agentens forslag, #276). En side er synlig når minst én
+  av mangekantene som har den, er det: øyet på den ene lar den stå så lenge den andre vises, og den kommer og går
+  med mangekantene som skjules, vises, slettes og skrives om (#279). En side eleven selv har skjult, står skjult,
+  og en mangekant skjult alene i Egenskaper beholder sidene (agentens forslag; `sides.rs::follow_polygons`). Skjæringspunkt nr. 2 eies bare når raden er skrevet uten indeksen. To like
   rader (`Nullpunkt(f)` to ganger) lager hvert sitt sett punkter, også når punktene ligger oppå hverandre,
   så den ene kan skjules, slettes og skrives om uten den andre (#272).
 - **Et objekt som slipper raden sin, får sin egen** (agentens forslag, #257): en ny definisjon i Egenskaper av
