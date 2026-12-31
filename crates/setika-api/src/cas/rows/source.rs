@@ -710,7 +710,12 @@ fn lengths_by_name<'e>(asked: &'e Expr, rows: &[Row], c: &Construction) -> Cow<'
     };
     let refers = asked.free_symbols().iter().any(|n| placeholder(n).is_some());
     match refers {
-        true => Cow::Owned(with_names(asked, &length, &|name| c.find(name).is_some())),
+        true => {
+            // Et navn bare en rad kjenner (`n := 7`), er også i bruk (#279).
+            let defined = super::object_rows::defined_names(rows);
+            let taken = |name: &str| c.find(name).is_some() || defined.contains(name);
+            Cow::Owned(with_names(asked, &length, &taken))
+        }
         false => Cow::Borrowed(asked),
     }
 }
