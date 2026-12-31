@@ -238,19 +238,13 @@ pub fn circle_circle(c1: Point2, r1: f64, c2: Point2, r2: f64) -> [Option<Point2
     once([Some(base + u.perp() * h), Some(base - u.perp() * h)])
 }
 
-/// Berøringspunktet og tangentretningen for tangent nr. `index` (0 eller 1) fra `p` til sirkelen.
-/// `None` når punktet ligger inni sirkelen, og for den andre tangenten når det ligger på den: der er
-/// det bare én.
-pub fn tangent(p: Point2, center: Point2, radius: f64, index: usize) -> Option<(Point2, Vec2)> {
+/// Berøringspunktet og tangentretningen for en av de to tangentene (`sign` er 1 eller -1) til sirkelen
+/// fra et punkt utenfor den. `None` når punktet ligger inni.
+pub fn tangent(p: Point2, center: Point2, radius: f64, sign: f64) -> Option<(Point2, Vec2)> {
     let radial = p - center;
     let d = radial.norm();
-    let tol = EPS * (1.0 + radius);
-    if index > 1 || radius <= 0.0 || d < radius - tol {
+    if radius <= 0.0 || d <= radius {
         return None;
-    }
-    let sign = if index == 0 { 1.0 } else { -1.0 };
-    if d <= radius + tol {
-        return (index == 0).then_some((p, radial.unit()?.perp()));
     }
     let touch = center + Point2::polar(radial.angle() + sign * (radius / d).acos()) * radius;
     Some((touch, touch - p))
@@ -523,13 +517,9 @@ mod tests {
 
     #[test]
     fn tangents() {
-        let (t, _) = tangent(p(2.0, 0.0), p(0.0, 0.0), 1.0, 0).unwrap();
+        let (t, _) = tangent(p(2.0, 0.0), p(0.0, 0.0), 1.0, 1.0).unwrap();
         assert!(near(t, p(0.5, 3f64.sqrt() / 2.0)));
-        let (t, d) = tangent(p(1.0, 0.0), p(0.0, 0.0), 1.0, 0).unwrap();
-        assert!(near(t, p(1.0, 0.0)) && near(d, p(0.0, 1.0)));
-        // Fra et punkt på sirkelen er det bare én tangent (#268).
-        assert!(tangent(p(1.0, 0.0), p(0.0, 0.0), 1.0, 1).is_none());
-        assert!(tangent(p(0.5, 0.0), p(0.0, 0.0), 1.0, 0).is_none());
+        assert!(tangent(p(0.5, 0.0), p(0.0, 0.0), 1.0, 1.0).is_none());
     }
 
     #[test]

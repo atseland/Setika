@@ -774,8 +774,11 @@ så lagring, angring og navnebytte følger med.
   `GeometriskSted` (`geo.locusImplicit`): kurven har ingen parameter å følge. `Punkt(c)` i CAS for
   en bane i planet (sirkel, kjeglesnitt, linje, graf, implisitt kurve) skrives om til
   `PunktPå(c, 0)` (`cas/rows/curve_points.rs`), som `Punkt(r)` for en kurvefunksjon blir
-  `Punkt(r(a))`. Valgene i E21 (2) (x-frøet, `PunktPå(c, 0)` og at et punkt på en tallfunksjon
-  `Punkt(f)` nå er et punkt på grafen) er forslag fra sporet `vektor` 2026-12-17. `Tangent(P, f)` med `P` utenfor grafen gir
+  `Punkt(r(a))`. Ligger det et punkt i figuren på stedet, eller mangler kurven verdi der, skrives et
+  annet sted (`Construction::free_place`, #280; agentens forslag). Valgene i E21 (2) (x-frøet, `PunktPå(c, 0)` og at et punkt på en tallfunksjon
+  `Punkt(f)` nå er et punkt på grafen) er forslag fra sporet `vektor` 2026-12-17. Om `P` ligger på kurven, avgjør `setika_cas::position` for
+  både raden og figuren (`conic/place.rs`): tallene slik de er skrevet, og toleransen bare når et av dem er
+  et desimaltall eller ikke er kjent eksakt. `Tangent(P, f)` med `P` utenfor grafen gir
   tangentene gjennom punktet (`command/run.rs::tangents_through` i setika-cas): røringspunktene `a`
   løser `f(a) + f'(a)·(x₀ − a) = y₀`, like linjer telles én gang, og bare et endelig sett røtter
   godtas (ellers `cas.tangentsFromPoint`).

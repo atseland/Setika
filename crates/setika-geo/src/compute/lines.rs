@@ -138,20 +138,13 @@ pub(super) fn tangent_kind(
 pub(super) fn tangent(
     state: &State,
     point: ObjectId,
-    curve: ObjectId,
+    id: ObjectId,
     index: usize,
 ) -> Option<GeoValue> {
     let from = point_of(state, point)?;
-    let curve = value_of(state, curve)?;
-    let nth = |i: usize| match curve {
-        GeoValue::Conic(c) => crate::tangent(c, from, i),
-        round => {
-            let (center, radius) = round.as_circle()?;
-            let (touch, dir) = geom::tangent(from, center, radius, i)?;
-            Some((touch, Line::new(from, dir)?))
-        }
-    };
-    let mut found: Vec<_> = [0, 1].into_iter().filter_map(nth).collect();
+    let curve = value_of(state, id)?;
+    let place = crate::conic::place(state, point, id)?;
+    let mut found = crate::conic::tangents(curve, from, place)?;
     // Sett fra punktet går det med klokka fra tangent 1 til tangent 2, så numrene ikke bytter mens
     // punktet dras rundt kurven. Motoren har samme rekkefølge (`implicit_tangents_through` i
     // setika-cas), så nummeret gir den samme linjen i raden og i figuren (#251).

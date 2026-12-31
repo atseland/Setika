@@ -1,7 +1,7 @@
 //! Utførelsen av kommandoene, én funksjon per kommando.
 
 use super::*;
-use crate::PointKind;
+use crate::{PointKind, Position};
 use setika_expr::RelOp;
 use setika_expr::domain::Bound;
 
@@ -1109,7 +1109,7 @@ fn written_circle(e: &Expr) -> Option<Expr> {
 
 /// `F(x, y) = G(x, y)` som `F − G` når likningen er en kurve i x og y og ikke en funksjon
 /// (`y = …`, `f(x) = …`).
-fn implicit_curve(e: &Expr) -> Option<Expr> {
+pub(crate) fn implicit_curve(e: &Expr) -> Option<Expr> {
     if let Some(circle) = written_circle(e) {
         return Some(circle);
     }
@@ -1120,6 +1120,26 @@ fn implicit_curve(e: &Expr) -> Option<Expr> {
     let free = e.free_symbols();
     (free.contains("x") && free.contains("y"))
         .then(|| Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone()))
+}
+
+/// Hvor `(x0, y0)` ligger i forhold til kurven `curve = 0`. Avstanden dit er omtrent |F| / |∇F|.
+pub(crate) fn implicit_position(curve: &Expr, x0: &Expr, y0: &Expr) -> Result<Position> {
+    let values = [("x".to_owned(), x0.clone()), ("y".to_owned(), y0.clone())];
+    let at_point = |e: &Expr| crate::simplify(&crate::substitute_all(e, &values)?);
+    let number = |e: &Expr| eval_f64(e, &EmptyEnv).unwrap_or(f64::NAN);
+    let off = at_point(curve)?;
+    let slope = |v: &str| Result::Ok(number(&at_point(&crate::derivative(curve, v, 1)?)?));
+    let far = crate::ROUNDED * (1.0 + number(x0).hypot(number(y0)));
+    let near = number(&off).abs() <= far * f64::hypot(slope("x")?, slope("y")?);
+    let decimals = crate::has_decimal(x0) || crate::has_decimal(y0);
+    Ok(crate::position(&off, decimals, near))
+}
+
+/// Uttrykket og variabelen til funksjonen `curve`.
+pub(crate) fn curve_body(curve: &Expr) -> Option<(Expr, String)> {
+    let (body, hint) = function(curve).ok()?;
+    let var = variable_of(&body, hint).ok()?;
+    Some((body, var))
 }
 
 /// Tangenten til kurven `curve = 0` i punktet `at`: normalen er gradienten (F_x, F_y) i punktet.
@@ -1133,27 +1153,23 @@ fn implicit_tangent(curve: Expr, at: &Expr, wrong: Wrong) -> Result<Expr> {
         Some(answer) => answer,
         None => eval_f64(e, &EmptyEnv).is_ok_and(|v| v.abs() <= 1e-9),
     };
-    let off_by = at_point(&curve)?;
     let mut fx = at_point(&crate::derivative(&curve, "x", 1)?)?;
     let mut fy = at_point(&crate::derivative(&curve, "y", 1)?)?;
-    if !zero(&off_by) {
-        // Et punkt med desimaltall kan være avrundet (`PunktPå(c, 60°)`): da ligger det på kurven når
-        // avstanden dit, |F| / |∇F|, er innenfor toleransen [`crate::on_graph`] har for grafer.
-        let number = |e: &Expr| eval_f64(e, &EmptyEnv).unwrap_or(f64::NAN);
-        let far = 1e-8 * (1.0 + number(x0).hypot(number(y0)));
-        let length = number(&fx).hypot(number(&fy));
-        let rounded = crate::has_decimal(at) && number(&off_by).abs() <= far * length;
-        if !rounded {
-            // Et punkt utenfor kurven gir tangentene gjennom punktet, som for grafer (E94).
-            return implicit_tangents_through(&curve, x0, y0, wrong);
-        }
-        crate::budget::mark_approximated();
-        // Avrundingsresten i en vannrett eller loddrett tangent (`PunktPå(c, 180°)`) er null.
-        for part in [&mut fx, &mut fy] {
-            if number(part).abs() <= 1e-9 * length {
-                *part = Expr::int(0);
+    match implicit_position(&curve, x0, y0)? {
+        // Et punkt utenfor kurven gir tangentene gjennom punktet, som for grafer (E94).
+        Position::Beside => return implicit_tangents_through(&curve, x0, y0, wrong),
+        Position::Rounded => {
+            crate::budget::mark_approximated();
+            // Avrundingsresten i en vannrett eller loddrett tangent (`PunktPå(c, 180°)`) er null.
+            let number = |e: &Expr| eval_f64(e, &EmptyEnv).unwrap_or(f64::NAN);
+            let length = number(&fx).hypot(number(&fy));
+            for part in [&mut fx, &mut fy] {
+                if number(part).abs() <= 1e-9 * length {
+                    *part = Expr::int(0);
+                }
             }
         }
+        Position::On => {}
     }
     match (zero(&fx), zero(&fy)) {
         (true, true) => Err(CasError::InvalidInput(msg!("cas.tangentSingular"))),

@@ -84,7 +84,6 @@ use serde::{Deserialize, Serialize};
 pub use actions::ColorRule;
 pub use color::{hex_digits, long_hex};
 pub use command::written_graphs;
-pub(crate) use conic::tangent;
 pub use conic::{Conic, ConicDef, ConicShape, ConicType, polar};
 pub use construction::{
     Construction, Dimension, GeoObject, SPACE_FIRST_ID, Sides, TextRow, register,

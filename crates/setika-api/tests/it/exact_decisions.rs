@@ -1178,6 +1178,30 @@ fn a_point_beside_a_graph_gives_no_exact_tangent() {
     ]);
 }
 
+/// #280: raden og figuren er enige om punktet ligger på kurven, også når det har et navn, så
+/// stigningstallet og skjæringen hører til linja raden viser.
+#[test]
+fn the_row_and_the_figure_agree_on_a_point_beside_the_curve() {
+    let f = "f(x) := x^2 ;; P := (1, 1 - 1/10^10) ;; l := Tangent(P, f)";
+    let k = "k := Sirkel((0, 0), 1) ;; P := ";
+    let cases = [
+        (format!("{f} ;; Stigning(l)"), "= 99999/50000 | ≈ 1.99998"),
+        (
+            format!("{f} ;; Skjæring(l, f)"),
+            "A = (99999/100000, 9999800001/10000000000) | A ≈ (0.99999, 0.9999800001)",
+        ),
+        (f.replace(" - 1/", " + 1/"), "cas.noTangentFromPoint"),
+        (f.replace("1 - 1/10^10", "0.9999999999"), "≈ l: y = 2*x - 1"),
+        (f.replace("1 - 1/10^10", "1") + " ;; Stigning(l)", "= 2"),
+        (format!("{k}(1 - 1/10^10, 0) ;; Tangent(P, k)"), "cas.noTangentFromPoint"),
+        (format!("{k}(3/5, 4/5) ;; Tangent(P, k)"), "l: y = 5/4 - 3*x/4"),
+        (format!("{k}(0.70710678, 0.70710678) ;; Tangent(P, k)"), "≈ l: y = 1.41421356 - x"),
+    ];
+    let cases: Vec<(&str, &str)> =
+        cases.iter().map(|(rows, shown)| (rows.as_str(), *shown)).collect();
+    check(&cases);
+}
+
 /// Et linjestykke på en linje har uendelig mange punkter felles med den. To linjestykker på samme
 /// linje kan også møtes bare i et endepunkt, eller ikke i det hele tatt (#280).
 #[test]

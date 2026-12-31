@@ -4,6 +4,7 @@
 
 mod define;
 mod expr;
+mod place;
 mod sample;
 mod solve;
 
@@ -20,8 +21,8 @@ pub(crate) use define::{
     tangent_count,
 };
 pub(crate) use expr::{coefficients, is_conic_equation};
+pub(crate) use place::{Place, place, tangents};
 pub use solve::polar;
-pub(crate) use solve::tangent;
 pub(crate) use solve::{
     delicate, delicate_pair, five_points, intersect_all, linear_conic, order, real_roots,
     shared_origin,

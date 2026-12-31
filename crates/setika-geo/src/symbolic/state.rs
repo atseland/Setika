@@ -159,6 +159,13 @@ impl Lookup for StateLookup<'_> {
         self.0.by_name(name).is_ok_and(|o| o.kind == ObjectKind::Matrix)
     }
 
+    fn exact_point(&self, name: &str) -> Option<Expr> {
+        let object = self.0.by_name(name).ok().filter(|o| o.kind == ObjectKind::Point)?;
+        let known = !expression::measured(self.0, object.id, &mut Default::default());
+        let point = known.then(|| crate::graph::given_point(self.0, object.id))??;
+        Some(Expr::Tuple(point.to_vec()))
+    }
+
     fn definition(&self, name: &str) -> Option<Expr> {
         self.0.by_name(name).ok()?.definition.expr().cloned()
     }

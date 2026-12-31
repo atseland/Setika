@@ -205,7 +205,7 @@ fn near(a: &GeoValue, b: &GeoValue) -> Option<bool> {
 }
 
 /// `[A, B, C, D, E, F]` i `A·x² + B·xy + C·y² + D·x + E·y + F`.
-fn coefficients(e: &Expr) -> Option<[Expr; 6]> {
+pub(crate) fn coefficients(e: &Expr) -> Option<[Expr; 6]> {
     let at = |x: i64, y: i64| {
         worked_out(&replace_y(&replace_symbol(e, "x", &Expr::int(x)), &Expr::int(y)))
     };

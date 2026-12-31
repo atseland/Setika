@@ -10,6 +10,7 @@ mod run;
 pub use counts::counted_names;
 pub use run::curve_is_second as tangent_curve_is_second;
 use run::run;
+pub(crate) use run::{curve_body, implicit_curve, implicit_position};
 
 use crate::angle;
 use crate::condition::Assumptions;
