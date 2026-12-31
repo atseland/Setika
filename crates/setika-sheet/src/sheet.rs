@@ -14,7 +14,7 @@ use crate::formula::{Formula, compile, explain_missing_function};
 use crate::functions::Scope;
 use crate::number::{WrittenNumber, parse_number, parse_percent};
 use crate::refs::{CellRange, CellRef, MAX_ROWS};
-use crate::scan::with_upper_references;
+use crate::scan::{primes_after, with_renamed, with_upper_references};
 
 /// Den utregnede verdien i en celle.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -390,6 +390,22 @@ impl Sheet {
     /// Formlene som bruker navnet utenfor regnearket.
     pub fn users_of(&self, name: &str) -> impl Iterator<Item = CellRef> {
         self.external_dependents.get(name).into_iter().flatten().copied()
+    }
+
+    /// Formlene som bruker `old` eller `old'`, med navnet byttet til `new`.
+    pub fn with_new_name(&self, old: &str, new: &str) -> Vec<(CellRef, String)> {
+        self.external_dependents
+            .iter()
+            .filter(|(name, _)| primes_after(name, old).is_some())
+            .flat_map(|(_, users)| users.iter().copied())
+            .collect::<BTreeSet<CellRef>>()
+            .into_iter()
+            .filter_map(|c| {
+                let input = self.input(c);
+                let body = input.trim_start().strip_prefix('=')?;
+                Some((c, format!("={}", with_renamed(body, old, new, &self.context)?)))
+            })
+            .collect()
     }
 
     /// Navnene utenfor regnearket som formlene bruker.

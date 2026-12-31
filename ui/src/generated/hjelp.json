@@ -14279,6 +14279,7 @@
         "cellRange",
         "cas.cellNotNumber",
         "cas.cellName",
+        "cas.cellLinked",
         "cell.casName"
       ],
       "file": "celleomrade-i-cas.md",

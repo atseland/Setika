@@ -392,6 +392,15 @@ fn sync_names(state: &mut State) {
     state.sheet.names = Some(Arc::new(names));
 }
 
+/// Formlene i arket følger når objektet `old` får navnet `new`, som definisjonene gjør.
+pub(crate) fn rename_in_formulas(state: &mut State, old: &str, new: &str) {
+    let formulas = state.sheet.sheet.with_new_name(old, new);
+    sync_names(state);
+    if !formulas.is_empty() {
+        with_sheet(state, |sheet, env| sheet.restore(formulas, env));
+    }
+}
+
 fn changed_cells(before: &Sheet, after: &Sheet) -> BTreeSet<CellRef> {
     before.cells().chain(after.cells()).filter(|c| before.value(*c) != after.value(*c)).collect()
 }
@@ -673,7 +682,7 @@ impl Construction {
 
     /// Lim inn et utklipp som er klippet ut, på en ny plass. Er området det ble klippet ut fra
     /// fortsatt tomt, følger formler, diagrammer og objekter som viser til cellene med, som i Excel.
-    /// `cut` er nummeret på utklippet når det ble klippet ut av dette arket. Er det alt flyttet én
+    /// `cut` er nummeret på utklippet når det ble klippet ut av dette arket. Er det alt limt inn én
     /// gang, viser det som står igjen, ikke til det: da er en ny `=A1` skrevet etterpå. Ellers er
     /// det ingen flytting lenger: det som viser til cellene, står, og bare referansene inne i
     /// blokken følger den. Gir flyttingen når det som viser til cellene, fulgte med.
@@ -690,8 +699,10 @@ impl Construction {
             let follow = cut.is_some()
                 && cut != state.sheet.moved
                 && state.sheet.sheet.is_blank(clip.source());
-            if follow {
+            if cut.is_some() {
                 state.sheet.moved = cut;
+            }
+            if follow {
                 relocate(state, to, |sheet, env| sheet.paste_moved(clip, to, true, env))?;
             } else {
                 with_sheet(state, |sheet, env| sheet.paste_moved(clip, to, false, env))

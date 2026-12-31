@@ -333,6 +333,71 @@ fn upper_references(text: &str, ctx: &ParseContext) -> Option<String> {
     (out != text).then_some(out)
 }
 
+/// Formelen (uten det ledende `=`) med navnet `old` byttet til `new`, og `old'` til `new'`. `None`
+/// når navnet ikke er der. Et navn som er en celle, kan bare byttes inn der det kalles.
+pub(crate) fn with_renamed(src: &str, old: &str, new: &str, ctx: &ParseContext) -> Option<String> {
+    let mut pieces = scan(src, ctx);
+    let mut found = false;
+    for piece in &mut pieces {
+        if let Piece::Text(text) = piece
+            && let Some(renamed) = renamed(text, old, new)
+        {
+            *text = renamed;
+            found = true;
+        }
+    }
+    found.then(|| source(&pieces))
+}
+
+/// [`with_renamed`] for en bit uten tekstkonstanter og referanser.
+fn renamed(text: &str, old: &str, new: &str) -> Option<String> {
+    let is_cell = whole_ref(new).is_some();
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        let len = name_length(rest).unwrap_or(c.len_utf8());
+        let (word, after) = rest.split_at(len);
+        match primes_after(word, old) {
+            Some(primes) if !is_cell || after.trim_start().starts_with('(') => {
+                out.push_str(new);
+                out.push_str(primes);
+            }
+            _ => out.push_str(word),
+        }
+        rest = after;
+    }
+    (out != text).then_some(out)
+}
+
+/// Apostrofene etter `name` når `word` er navnet eller den deriverte av det (`f`, `f'`).
+pub(crate) fn primes_after<'w>(word: &'w str, name: &str) -> Option<&'w str> {
+    word.strip_prefix(name).filter(|rest| rest.chars().all(is_prime))
+}
+
+/// Lengden på navnet først i `s`, med indeks (`a_1`, `a_{12}`) og apostrofer (`f'`). En gresk
+/// bokstav er et navn for seg, med tallet etter.
+fn name_length(s: &str) -> Option<usize> {
+    let first = s.chars().next()?;
+    let mut n = if is_greek(first) {
+        first.len_utf8() + span(&s[first.len_utf8()..], |c| c.is_ascii_digit())
+    } else if is_word_letter(first) {
+        span(s, |c| is_word_letter(c) || c.is_ascii_digit())
+    } else {
+        return None;
+    };
+    while let Some(index) = s[n..].strip_prefix('_') {
+        let len = match index.strip_prefix('{') {
+            Some(inner) => inner.find('}').map_or(0, |i| i + 2),
+            None => span(index, |c| is_word_letter(c) || c.is_ascii_digit()),
+        };
+        if len == 0 {
+            break;
+        }
+        n += 1 + len;
+    }
+    Some(n + span(&s[n..], is_prime))
+}
+
 /// Teksten brukeren ser.
 pub(crate) fn source(pieces: &[Piece]) -> String {
     let mut s = String::new();

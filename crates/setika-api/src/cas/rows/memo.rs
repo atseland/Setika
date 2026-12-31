@@ -12,7 +12,7 @@ use crate::CasRowDto;
 use crate::cas::engine::SymbolicCas;
 use crate::cas::names::Names;
 use setika_doc::{AngleUnit, AnswerForm, Language, Rounding};
-use setika_geo::Construction;
+use setika_geo::{Construction, ObjectId, ObjectKind};
 
 pub(crate) fn evaluate(
     rows: &[Row],
@@ -242,15 +242,28 @@ impl Memo {
 
     /// Merknaden under en rad som regner med navnet på en celle med innhold: CAS leser ikke
     /// cellene (D116), så `B3` er en bokstav der. Settes hver gang, for cellene endres uten at
-    /// radene regnes ut på nytt. En rad som har en feil eller en annen merknad, står. Det gjør
-    /// også en rad med et objekt (`f(x) := A1*x`, en liste laget fra regnearket): objektet leser
-    /// cellen, og radene under regner med verdien.
+    /// radene regnes ut på nytt. En rad som har en feil eller en annen merknad, står. En rad med et
+    /// objekt (`f(x) := A1*x`) sier at grafikken bruker verdien: raden viser bokstaven, mens
+    /// objektet og radene under følger cellen. En liste laget fra regnearket viser cellene sine
+    /// selv og får ingen merknad.
     pub(crate) fn tell_cells(&self, dtos: &mut [std::sync::Arc<CasRowDto>], c: &Construction) {
         let Some(last) = self.last.as_ref().filter(|_| c.sheet().used_range().is_some()) else {
             return;
         };
         for (dto, trace) in dtos.iter_mut().zip(&last.traces) {
-            if dto.error.is_some() || dto.note.is_some() || dto.object.is_some() {
+            if dto.error.is_some() || dto.note.is_some() {
+                continue;
+            }
+            let object = dto.object.and_then(|id| c.get(ObjectId(id)));
+            if let Some(object) = object {
+                let cell = (object.kind != ObjectKind::List)
+                    .then(|| c.definition_expr(object.id).ok())
+                    .flatten()
+                    .and_then(|e| e.free_symbols().into_iter().find(|n| c.is_filled_cell(n)));
+                if let Some(name) = cell {
+                    std::sync::Arc::make_mut(dto).note =
+                        Some(setika_expr::msg!("cas.cellLinked", name = name).into());
+                }
                 continue;
             }
             let Some(result) = &trace.result else { continue };

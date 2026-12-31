@@ -251,7 +251,7 @@ impl Construction {
         })
     }
 
-    /// Gi nytt navn. Uttrykk som viser til objektet oppdateres. Den deriverte `f'` følger med når
+    /// Gi nytt navn. Uttrykk og formler i regnearket som viser til objektet, oppdateres. Den deriverte `f'` følger med når
     /// `f` får nytt navn (D335), og alt er ett angresteg; ved feil er ingenting endret.
     pub fn rename(&mut self, id: ObjectId, new: &str) -> Result<(), GeoError> {
         self.transaction(|c| {
@@ -369,6 +369,7 @@ impl Construction {
             for d in dependents {
                 state.reanalyze(d)?;
             }
+            crate::sheet::rename_in_formulas(state, &old, new);
             Ok(())
         })
     }
