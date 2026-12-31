@@ -580,8 +580,10 @@ fn the_conic_vertex_is_called_aksepunkt_and_toppunkt_is_only_for_functions() {
     input(&mut s, "f(x) = x^3 - 3x");
     input(&mut s, "t = Toppunkt(f)");
     input(&mut s, "Aksepunkt(x^2/25 + y^2/9 = 1)");
+    // Likningen `x^2 = y` er en graf for motoren, men parabelen er et kjeglesnitt (#276).
+    input(&mut s, "p = Parabel((0, 1/4), y = -1/4)");
     // Et kjeglesnitt i `Toppunkt` og `Vertex` gir en feil som viser til `Aksepunkt`.
-    for text in ["Toppunkt(k)", "toppunkt(k)", "Toppunkt(x^2/25 + y^2/9 = 1)"] {
+    for text in ["Toppunkt(k)", "toppunkt(k)", "Toppunkt(p)", "Toppunkt(x^2/25 + y^2/9 = 1)"] {
         match eval(&mut s, text) {
             InputResult::Error { error, .. } => {
                 assert!(error.message.contains("Aksepunkt"), "{text}: {}", error.message);
