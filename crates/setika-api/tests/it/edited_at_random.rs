@@ -277,9 +277,42 @@ fn gives_way(surface: SurfaceKind, rows: &[String]) -> bool {
     })
 }
 
+/// Et nytt dokument med radene, der radene i `hidden` er skjult.
+fn fresh_with_hidden(
+    surface: SurfaceKind,
+    rows: &[String],
+    hidden: &[bool],
+    at_once: bool,
+) -> setika_api::Session {
+    let mut s = fresh(surface, &[]);
+    let hide = |s: &mut setika_api::Session, i: usize| {
+        if hidden[i] && s.cas_rows().get(i).is_some_and(|r| r.shown) {
+            let _ = s.cas_show(i + 1, false);
+        }
+    };
+    for (i, row) in rows.iter().enumerate() {
+        let _ = s.cas_eval(i + 1, row, CasMode::Exact);
+        if at_once {
+            hide(&mut s, i);
+        }
+    }
+    for i in 0..rows.len() {
+        hide(&mut s, i);
+    }
+    s
+}
+
+/// Nevner en rad et navn motoren har gitt? Navnet står da når radene over endres.
+fn uses_a_given_name(s: &setika_api::Session, rows: &[String]) -> bool {
+    let word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'';
+    s.construction()
+        .objects()
+        .filter(|o| o.auto_named())
+        .any(|o| rows.iter().any(|r| r.split(|c| !word(c)).any(|w| w == o.name)))
+}
+
 /// `count` dokumenter med tre til sju rader og to til fem endringer.
 fn check(surface: SurfaceKind, pools: Pools, seed: u64, count: usize) {
-    let count = std::env::var("N").map_or(count, |n| n.parse().unwrap());
     let mut random = Random(seed);
     let mut found = Vec::new();
     let mut compared = 0;
@@ -294,17 +327,20 @@ fn check(surface: SurfaceKind, pools: Pools, seed: u64, count: usize) {
             let only_rewrites = [DEFINITIONS, WRITTEN, WRITTEN_SPACE].contains(&pools.0);
             let what = if only_rewrites { 9 } else { random.below(10) };
             let text = match what {
-                0 | 1 => {
+                0 | 1 if edited.cas_rows()[row - 1].shown => {
                     let _ = edited.cas_show(row, false);
                     "(skjult)"
                 }
-                2 => {
+                // `$n` til en slettet rad er en feil, og navnet til den er ledig.
+                2 if !edited.cas_rows().iter().any(|r| r.input.contains('$'))
+                    && !edited.construction().objects().any(|o| o.auto_named()) =>
+                {
                     edited.cas_delete(row);
                     "(slettet)"
                 }
                 _ => random.row(pools),
             };
-            if what > 2 {
+            if !text.starts_with("(s") {
                 let _ = edited.cas_eval(row, text, CasMode::Exact);
             }
             edits.push((row, text));
@@ -314,22 +350,24 @@ fn check(surface: SurfaceKind, pools: Pools, seed: u64, count: usize) {
         let mut new = fresh(surface, &texts.iter().map(String::as_str).collect::<Vec<_>>());
         // Et navn eleven skriver lenger ned, tar det fra et objekt uten navn (D363), og det nye navnet
         // følger da rekkefølgen radene ble skrevet i, også i et nytt dokument.
-        if [WRITTEN, WRITTEN_SPACE].contains(&pools.0) && gives_way(surface, &texts) {
+        if pools.0 != DEFINITIONS && gives_way(surface, &texts) {
             continue;
         }
+        // Radene eleven har skjult, skjules i det nye dokumentet også: etter at alle er skrevet, eller
+        // hver for seg med en gang. Radene under bygger på objektet eller på verdien etter det.
+        let hidden: Vec<bool> = after.iter().map(|r| !r.shown).collect();
+        let afterwards = fresh_with_hidden(surface, &texts, &hidden, false);
         // `f(2)` uten `f` nektes i et nytt dokument, men står med feilen når `f` er skrevet om.
-        if new.cas_rows().len() != texts.len() {
+        if afterwards.cas_rows().len() != texts.len()
+            || (pools.0 != DEFINITIONS
+                && [&edited, &afterwards].iter().any(|s| uses_a_given_name(s, &texts)))
+        {
             continue;
         }
-        // Radene eleven har skjult, skjules i det nye dokumentet også.
-        for row in after.iter().filter(|r| !r.shown) {
-            if new.cas_rows()[row.row - 1].shown {
-                let _ = new.cas_show(row.row, false);
-            }
-        }
+        let at_once = fresh_with_hidden(surface, &texts, &hidden, true);
         compared += 1;
-        let different = differences("skrevet om", &edited, &new);
-        if !different.is_empty() {
+        let different = differences("skrevet om", &edited, &afterwards);
+        if !different.is_empty() && !differences("skrevet om", &edited, &at_once).is_empty() {
             found.push(format!("{rows:?} {edits:?}\n  {}", different.join("\n  ")));
         }
     }

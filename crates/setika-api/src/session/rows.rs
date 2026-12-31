@@ -413,6 +413,7 @@ impl Session {
                 crate::cas::rows::sync(c, rows, row + 1);
             }
             crate::cas::rows::drop_undrawn(c, rows, &drawn);
+            crate::cas::rows::drop_hidden(c, rows, row, &drawn)?;
             // Gliderne raden ikke bruker lenger, går med (G1).
             crate::cas::rows::drop_unused_sliders(c, rows, row)?;
             if let Some(point) = &on_curve {
@@ -435,6 +436,9 @@ impl Session {
                 crate::cas::rows::sync(c, rows, row + 1);
             } else {
                 crate::cas::rows::sync_waiting(c, rows, row + 1);
+            }
+            for below in row + 1..=rows.len() {
+                crate::cas::rows::drop_unused_sliders(c, rows, below)?;
             }
             // Har eleven skrevet navnet objektet har (`(1, 2)` skrevet om til `A := (1, 2)`), viker
             // det ikke lenger (D363). Bare når teksten er endret: å bytte svarform (`cas_cycle`)

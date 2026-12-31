@@ -188,9 +188,9 @@ fn two_rows_with_the_same_points_do_not_touch_each_other() {
         note(&mut s, call);
         note(&mut s, call);
         note(&mut s, &format!("S := {call}"));
-        let count = lines(&s, 3).len();
+        let count = s.cas_rows()[2].owns.len();
         for row in 3..=5 {
-            assert_eq!(lines(&s, row).len(), count, "{call}: {:?}", lines(&s, row));
+            assert_eq!(lines(&s, row).len(), lines(&s, 3).len(), "{call}: {:?}", lines(&s, row));
             assert_eq!(s.cas_rows()[row - 1].owns.len(), count, "{call}");
         }
         let _ = s.cas_eval(1, "f(x) := x^3 - 4x + 1", CasMode::Exact);
@@ -208,10 +208,10 @@ fn two_rows_with_the_same_points_do_not_touch_each_other() {
         assert!(matches!(s.cas_show(3, true), CasResult::Ok { .. }));
         assert_eq!(points(&s), 3 * count, "{call}");
         let _ = s.cas_eval(3, "3", CasMode::Exact);
-        assert_eq!(lines(&s, 5).len(), count, "{call}");
+        assert_eq!(lines(&s, 5).len(), named.len(), "{call}");
         assert_eq!(points(&s), 2 * count, "{call}");
         assert!(s.cas_delete(5));
-        assert_eq!(lines(&s, 4).len(), count, "{call}");
+        assert_eq!(lines(&s, 4).len(), fourth.len(), "{call}");
         assert_eq!(points(&s), count, "{call}");
         assert!(s.undo() && s.undo());
         assert_eq!(points(&s), 3 * count, "{call}");

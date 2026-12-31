@@ -337,7 +337,7 @@ fn a_new_name_with_a_number_asks_in_both() {
     }
 }
 
-/// En rad som var gyldig i 2D og er skrevet om til et romuttrykk, eier fortsatt objektet sitt.
+/// En rad som var gyldig i 2D og er skrevet om til et romuttrykk, venter med objektet sitt.
 /// Bygger andre rader på det, ville flyttingen tatt dem med seg (som å slette raden). Valget
 /// (agentens): da får raden ikke tilbudet, og `cas_move_to_space` nekter, så ingenting forsvinner
 /// stille. Bygger ingenting på objektet, flyttes raden og objektet går bort sammen med den.
@@ -349,7 +349,9 @@ fn a_row_other_rows_build_on_is_not_moved() {
     }
     let CasResult::Ok { row } = s.cas_eval(1, "A = (1, 2, 3)", CasMode::Exact) else { panic!() };
     assert_eq!(code(&row), Some("plane.spaceValue"));
-    assert!(row.shown, "raden eier fortsatt det gamle punktet");
+    // Figuren viser ikke punktet raden ga før (#258).
+    assert!(!row.shown);
+    assert_eq!(s.construction().objects().count(), 1, "bare B");
     assert_eq!(row.offer, None);
     let revision = s.document_revision();
     assert_eq!(s.cas_move_to_space(1).unwrap_err().code, "cas.cannotMove");

@@ -843,3 +843,117 @@ fn a_figure_with_a_number_from_the_cas_is_as_in_a_new_document() {
 fn a_polygon_with_another_number_of_corners_is_as_in_a_new_document() {
     check_all(CORNERS);
 }
+
+/// En figur skrevet om til et tall: tallet tegnes ikke, og radene under bruker verdien.
+const FIGURES_TO_NUMBERS: &[Case] = &[
+    case(
+        Plane,
+        &["k := Linjestykke((0, 0), (3, 4))", "c := Sirkel((0, 0), k)", "y = k*x"],
+        &[(1, "k := 2"), (1, "k := 0"), (1, "k := Linjestykke((0, 0), (0, 2))"), (1, "k := 3")],
+        &["Areal(c)", "k + 1"],
+    ),
+    case(
+        Plane,
+        &["k := Linjestykke((0, 0), (3, 4))", "q := k + 1", "y = q*x", "Skjæring($3, x = 1)"],
+        &[(1, "k := 2"), (2, "q := 1")],
+        &["2q"],
+    ),
+    case(
+        Space,
+        &["k := Linjestykke((0, 0, 0), (3, 4, 0))", "K := Kule((0, 0, 0), k)", "Volum(K)"],
+        &[(1, "k := 2")],
+        &["Overflate(K)"],
+    ),
+    // `$n` alene tegnes aldri, heller ikke når raden den viser til, feiler.
+    case(Plane, &["y = 2x", "Sirkel((0, 0), 2)"], &[(2, "$1")], &["y = 3x"]),
+    case(Space, &["Kule((0, 0, 0), 1)", "z = 1"], &[(2, "$1"), (1, "Kule((0, 0, 0), t)")], &[]),
+];
+
+#[test]
+fn a_figure_rewritten_to_a_number_is_as_in_a_new_document() {
+    check_all(FIGURES_TO_NUMBERS);
+}
+
+/// En skjult rad tegner ikke noe. Et punkt i den er fortsatt et punkt for radene under.
+#[test]
+fn a_hidden_point_still_has_coordinates() {
+    for (surface, row, uses, answer) in [
+        (Plane, "A := (1, 2)", "x(A)", "1"),
+        (Plane, "v := [1, 2]", "y(v)", "2"),
+        (Space, "A := (1, 2, 3)", "z(A)", "3"),
+    ] {
+        let mut s = ten_digits_on(surface);
+        write(&mut s, &[row]);
+        assert!(matches!(s.cas_show(1, false), CasResult::Ok { .. }));
+        assert!(
+            matches!(s.cas_eval(2, uses, CasMode::Exact), CasResult::Ok { .. }),
+            "{row}, så {uses}"
+        );
+        assert_eq!(s.cas_rows()[1].output.as_ref().map(|o| o.text.as_str()), Some(answer));
+    }
+}
+
+/// En rad eleven har skjult, forblir skjult når den skrives om, og figuren bak byttes med raden.
+#[test]
+fn a_hidden_row_rewritten_to_something_else_leaves_no_object() {
+    for text in ["(1, 2)", "k := 2", "$1"] {
+        let mut s = ten_digits_on(Plane);
+        write(&mut s, &["x + 1", "y = 2x"]);
+        assert!(matches!(s.cas_show(2, false), CasResult::Ok { .. }));
+        assert!(matches!(s.cas_eval(2, text, CasMode::Exact), CasResult::Ok { .. }));
+        assert_eq!(s.construction().objects().count(), 0, "{text}");
+        assert!(!s.cas_rows()[1].shown, "{text}");
+        s.undo();
+        assert_eq!(s.construction().objects().count(), 1, "{text}");
+        assert!(matches!(s.cas_show(2, true), CasResult::Ok { .. }));
+    }
+}
+
+/// En rad under har en glider for `k`, og så definerer raden over `k`: verdien derfra gjelder, og
+/// glideren går, som i et nytt dokument.
+#[test]
+fn a_slider_goes_when_a_row_above_defines_the_name() {
+    let mut found = Vec::new();
+    for (surface, first, below) in [
+        (Plane, "y = 2x", ["c := Sirkel((0, 0), k)", "Areal(c)"]),
+        (Plane, "y = 2x", ["y = k*x + 1", "f(x) := k*x"]),
+        (Space, "z = 1", ["z = k*x", "Kule((0, 0, 0), k)"]),
+    ] {
+        for text in ["k := 2", "k := 0", "k := Avstand((0, 0), (3, 4))", "k := Snitt(2, 4)"] {
+            let mut s = fresh(surface, &[first, below[0], below[1]]);
+            assert!(make_sliders(&mut s, 2), "{below:?}");
+            make_sliders(&mut s, 3);
+            let before = seen(&s);
+            let _ = s.cas_eval(1, text, CasMode::Exact);
+            let new = fresh(surface, &[text, below[0], below[1]]);
+            found.extend(differences(text, &s, &new));
+            s.undo();
+            assert_eq!(seen(&s), before, "{text}, angret");
+        }
+    }
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+/// En rad skrevet om til noe som hører til den andre flaten, er en feil, og figuren den tegnet, er
+/// ikke lenger der.
+#[test]
+fn a_row_rewritten_to_the_other_surface_leaves_nothing_in_the_figure() {
+    const CASES: &[Case] = &[
+        case(Space, &["z = 1"], &[(1, "k := Avstand((0, 0), (3, 4))")], &["z = 2"]),
+        case(
+            Space,
+            &["A := (1, 2, 3)", "d := Sirkel(A, 2, [0, 0, 1])"],
+            &[(2, "d := Sirkel((0, 0), 2)")],
+            &["d := z = 1"],
+        ),
+        case(
+            Space,
+            &["A := (1, 2, 3)", "K := Kule(A, 2)"],
+            &[(1, "A := Kule((0, 0), 2)")],
+            &["(0, 0, 1)"],
+        ),
+        case(Plane, &["y = 1"], &[(1, "k := Avstand((0, 0, 0), (3, 4, 0))")], &["y = 2"]),
+        case(Plane, &["A := (1, 2)", "Sirkel(A, 2)"], &[(1, "A := (1, 2, 3)")], &["(0, 1)"]),
+    ];
+    check_all(CASES);
+}
