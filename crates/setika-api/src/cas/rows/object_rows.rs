@@ -281,7 +281,7 @@ pub(crate) fn give_way(
             _ => defined_name(&r.input),
         })
         .collect();
-    let mut taken = defined_names(rows);
+    let mut taken = names_in_rows(rows);
     taken.extend(defines.iter().flatten().cloned());
     let new = c.free_name(kind, &taken);
     // Teksten står i raden som eier objektet uten navn, og i de andre radene som definerer navnet
@@ -387,7 +387,7 @@ pub(crate) fn give_up_name(
             && row_defines(c, rows, k, None).as_ref() == Some(&name)
     });
     if claimed {
-        let taken = defined_names(rows);
+        let taken = names_in_rows(rows);
         c.rename_automatic(id, &c.free_name(kind, &taken))?;
     }
     Ok(true)
@@ -416,6 +416,25 @@ pub(crate) fn defined_names(rows: &[Row]) -> BTreeSet<String> {
         base.len() < n.len() && names.contains(base)
     };
     names.iter().filter(|n| !derived(n)).cloned().collect()
+}
+
+/// Navnene radene definerer eller nevner. Et objekt som bytter navn, får ikke et av disse: radene
+/// som viser til objektet, skrives om, og `Avstand(A, B)` der B mangler, ble ellers `Avstand(B, B)`
+/// med svaret 0 når `A` ble til `B`.
+pub(super) fn names_in_rows(rows: &[Row]) -> BTreeSet<String> {
+    let mut names = defined_names(rows);
+    for row in rows {
+        match setika_expr::parse(&row.input) {
+            Ok(expr) => names.extend(super::surface::names_in(&expr)),
+            // Kan ikke leses alene (`$1 + B`): hvert ord i teksten kan være et navn.
+            Err(_) => {
+                let word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'';
+                let words = row.input.split(|c| !word(c)).filter(|w| !w.is_empty());
+                names.extend(words.map(str::to_owned));
+            }
+        }
+    }
+    names
 }
 
 /// Navnet én rad gir en verdi. Svaret hviler bare på teksten, så det huskes per tekst: hver

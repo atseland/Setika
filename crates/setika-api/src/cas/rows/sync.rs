@@ -700,7 +700,7 @@ fn rename_for_kind(
         return false;
     }
     let old = object.name.clone();
-    let name = c.free_name(object.kind, &super::object_rows::defined_names(rows));
+    let name = c.free_name(object.kind, &super::object_rows::names_in_rows(rows));
     if c.rename_automatic(id, &name).is_err() {
         return false;
     }

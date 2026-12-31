@@ -271,3 +271,28 @@ fn the_automatic_name_still_gives_way_after_save_and_open() {
     let r = put(&mut loaded, "A := (5, 5)");
     assert_eq!(code(&r), Some("cas.alreadyDefined"));
 }
+
+#[test]
+fn the_new_name_is_not_one_a_row_already_uses() {
+    // `B` er ukjent i rad 2. Fikk punktet det navnet, ble raden `Avstand(B, B)` med svaret 0.
+    for (row, renamed) in [
+        ("Avstand(A, B)", "Avstand(C, B)"),
+        ("v := Vektor(A, B)", "v := Vektor(C, B)"),
+        ("Avstand($1, B)", "Avstand($1, B)"),
+    ] {
+        let mut s = ten_digits();
+        put(&mut s, "(3, 1)");
+        put(&mut s, row);
+        put(&mut s, "A := (1, 2)");
+        assert_eq!(inputs(&s), ["(3, 1)", renamed, "A := (1, 2)"]);
+        assert_eq!(answer(&s.cas_rows()[0]), "C = (3, 1)");
+        assert_eq!(code(&s.cas_rows()[1]), Some("unknownName"), "{row}");
+    }
+    // En linje som skrives om til et punkt, får et nytt navn på samme måte.
+    let mut s = ten_digits();
+    put(&mut s, "y = 2x");
+    put(&mut s, "Avstand(A, l)");
+    put_at(&mut s, 1, "(3, 1)");
+    assert_ne!(inputs(&s)[1], "Avstand(A, A)");
+    assert!(code(&s.cas_rows()[1]).is_some());
+}
