@@ -4,6 +4,7 @@
 
 pub(crate) mod above;
 mod alone;
+pub(crate) mod auto_names;
 mod calculate;
 mod carried;
 pub(crate) mod circle;
@@ -20,6 +21,7 @@ mod figure_answer;
 mod figure_exact;
 mod figure_fallback;
 mod figure_notes;
+mod figure_numbers;
 mod figure_trial;
 pub(crate) mod form;
 mod give_rows;

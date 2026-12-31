@@ -220,8 +220,6 @@ impl Construction {
 
     /// Punktene av samme slag på de samme grafene som grafpunktet `id` (`Skjæring(f, g)`,
     /// `Nullpunkt(f)`, `Ekstremalpunkt(f)`), med `id` selv, sortert etter x. Tom for andre objekter.
-    /// En rad som ber om alle punktene, viser også dem som fantes fra før og derfor ikke ble laget
-    /// på nytt (E163).
     pub fn graph_point_siblings(&self, id: ObjectId) -> Vec<ObjectId> {
         let Some(object) = self.get(id) else { return Vec::new() };
         let Some(kind) = graph::graph_point(&object.definition) else { return Vec::new() };

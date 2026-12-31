@@ -771,3 +771,75 @@ fn a_hidden_figure_stays_hidden_when_the_row_gets_more_solutions() {
 fn a_row_rewritten_to_another_kind_is_as_in_a_new_document() {
     check_all(ANOTHER_KIND);
 }
+
+/// #255: tall bare CAS-en kan regne ut, i figurene.
+const NUMBERS_FROM_THE_CAS: &[Case] = &[
+    case(
+        Plane,
+        &["A := (1, 1)", "s := Integral(x; x, 0, 2)", "c := Sirkel(A, s)", "Areal(c)", "(s, 1)"],
+        &[
+            (2, "s := Integral(x; x, 0, 4)"),
+            (2, "s := Sum(k; k, 1, 3)"),
+            (2, "s := Integral(x; x, 0, -2)"),
+            (2, "s := 2"),
+            (2, "s := Integral(x; x, 0, 0)"),
+        ],
+        &["k := (1, 2)", "Sirkel(A, s)", "Areal(Sirkel(A, s))"],
+    ),
+    case(
+        Plane,
+        &["f(x) := x^2", "c := Sirkel((0, 0), f'(2))", "Radius(c)"],
+        &[(1, "f(x) := x^3"), (1, "f(x) := 3"), (1, "f(x) := 2x")],
+        &["Areal(c)"],
+    ),
+    case(
+        Plane,
+        &[
+            "A := (0, 0)",
+            "B := (1, 0)",
+            "m := Snitt(4, 6)",
+            "T := RegulærMangekant(A, B, m)",
+            "Omkrets(T)",
+        ],
+        &[(3, "m := Snitt(6, 8)"), (3, "m := Snitt(3, 3)"), (3, "m := 4")],
+        &["Areal(T)"],
+    ),
+    case(
+        Space,
+        &["A := (0, 0, 0)", "b := Binomisk(3, 0.5, 1)", "K := Kule(A, b)", "Volum(K)"],
+        &[(2, "b := Snitt(2, 4)"), (2, "b := Integral(x; x, 0, 2)")],
+        &["Overflate(K)"],
+    ),
+];
+
+/// En mangekant med flere eller færre hjørner får hjørnene en ny rad får, også bildet av den.
+const CORNERS: &[Case] = &[
+    case(
+        Plane,
+        &["A := (0, 0)", "B := (1, 0)", "RegulærMangekant(A, B, 4)", "Avstand(A, C)"],
+        &[(3, "RegulærMangekant(A, B, 6)"), (3, "RegulærMangekant(A, B, 3)")],
+        &["Avstand(B, C)"],
+    ),
+    case(
+        Plane,
+        &[
+            "A := (0, 0)",
+            "B := (1, 0)",
+            "n := 6",
+            "T := RegulærMangekant(A, B, n)",
+            "U := Forskyv(T, [3, 0])",
+        ],
+        &[(3, "n := 3"), (3, "n := 5"), (3, "n := (1, 2)"), (3, "n := 4")],
+        &["Areal(U)"],
+    ),
+];
+
+#[test]
+fn a_figure_with_a_number_from_the_cas_is_as_in_a_new_document() {
+    check_all(NUMBERS_FROM_THE_CAS);
+}
+
+#[test]
+fn a_polygon_with_another_number_of_corners_is_as_in_a_new_document() {
+    check_all(CORNERS);
+}

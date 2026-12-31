@@ -136,7 +136,7 @@ fn decimals_keep_the_search_note() {
     assert_eq!(note(&mut s, "Skjæring(f, g)"), points);
 }
 
-/// E157: `Skjæring(f, g)` etter `GrafSkjæring(f, g)` gir punktene (med merknaden), ikke «skjærer
+/// `Skjæring(f, g)` etter `GrafSkjæring(f, g)` gir punktene (med merknaden), ikke «skjærer
 /// ikke», også når bare grafikken kan svare (`0.1x`).
 #[test]
 fn intersections_after_the_graph_search_are_not_lost() {
@@ -172,40 +172,53 @@ fn one_point_of_a_family_has_no_family_note() {
     }
 }
 
-/// R2: raden lager ikke nye punkter oppå de som finnes, og følger med når de endres eller går.
+/// #272: to rader med samme skjæring har hvert sitt sett punkter. Begge følger grafene, og å
+/// skjule, slette eller skrive om den ene rører ikke den andre.
 #[test]
-fn intersections_after_the_graph_search_follow_the_figure() {
-    let mut s = Session::new();
-    note(&mut s, "f(x) := sin(x)");
-    note(&mut s, "g(x) := 0.1x");
-    note(&mut s, "GrafSkjæring(f, g)");
-    let before = s.construction().objects().count();
-    note(&mut s, "Skjæring(f, g)");
-    assert_eq!(s.construction().objects().count(), before, "ingen nye punkter");
-    let lines = |s: &Session| -> Vec<String> {
-        let row = &s.cas_rows()[3];
+fn two_rows_with_the_same_points_do_not_touch_each_other() {
+    let lines = |s: &Session, row: usize| -> Vec<String> {
+        let row = &s.cas_rows()[row - 1];
         assert!(row.error.is_none(), "{:?}", row.error);
         row.result.iter().map(|l| l.value.text.clone()).collect()
     };
-    assert_eq!(lines(&s).len(), 7);
-    assert!(lines(&s)[0].starts_with("A ≈ "), "{:?}", lines(&s));
-    // Punktene følger g.
-    let _ = s.cas_eval(2, "g(x) := 0.2x", CasMode::Exact);
-    assert_eq!(lines(&s), ["A ≈ (-2.596, -0.519)", "B ≈ (0, 0)", "C ≈ (2.596, 0.519)"]);
-    // Skjules punktene, står svaret, og øyet i raden viser dem igjen (#258).
-    assert!(matches!(s.cas_show(3, false), CasResult::Ok { .. }));
-    assert_eq!(lines(&s).len(), 3, "{:?}", lines(&s));
-    assert!(matches!(s.cas_show(4, true), CasResult::Ok { .. }));
-    assert!(s.cas_rows()[2].shown);
-    assert_eq!(lines(&s).len(), 3, "{:?}", lines(&s));
-    // Slettes raden som eier dem, tegner raden sine egne.
-    assert!(s.cas_delete(3));
-    assert!(matches!(s.cas_show(3, true), CasResult::Ok { .. }));
-    assert_eq!(s.cas_rows()[2].result.len(), 3);
-    assert!(s.cas_rows()[2].shown);
+    for call in ["Skjæring(f, g)", "Nullpunkt(f)", "Ekstremalpunkt(f)"] {
+        let mut s = Session::new();
+        note(&mut s, "f(x) := x^3 - 3x + 1");
+        note(&mut s, "g(x) := x/10");
+        note(&mut s, call);
+        note(&mut s, call);
+        note(&mut s, &format!("S := {call}"));
+        let count = lines(&s, 3).len();
+        for row in 3..=5 {
+            assert_eq!(lines(&s, row).len(), count, "{call}: {:?}", lines(&s, row));
+            assert_eq!(s.cas_rows()[row - 1].owns.len(), count, "{call}");
+        }
+        let _ = s.cas_eval(1, "f(x) := x^3 - 4x + 1", CasMode::Exact);
+        let (fourth, named) = (lines(&s, 4), lines(&s, 5));
+        assert!(matches!(s.cas_show(3, false), CasResult::Ok { .. }));
+        assert_eq!((lines(&s, 4), lines(&s, 5)), (fourth.clone(), named.clone()), "{call}");
+        assert!(s.cas_rows()[3].shown && s.cas_rows()[4].shown);
+        let points = |s: &Session| {
+            s.construction()
+                .objects()
+                .filter(|o| o.style.visible && o.kind == setika_geo::ObjectKind::Point)
+                .count()
+        };
+        assert_eq!(points(&s), 2 * count, "{call}");
+        assert!(matches!(s.cas_show(3, true), CasResult::Ok { .. }));
+        assert_eq!(points(&s), 3 * count, "{call}");
+        let _ = s.cas_eval(3, "3", CasMode::Exact);
+        assert_eq!(lines(&s, 5).len(), count, "{call}");
+        assert_eq!(points(&s), 2 * count, "{call}");
+        assert!(s.cas_delete(5));
+        assert_eq!(lines(&s, 4).len(), count, "{call}");
+        assert_eq!(points(&s), count, "{call}");
+        assert!(s.undo() && s.undo());
+        assert_eq!(points(&s), 3 * count, "{call}");
+    }
 }
 
-/// R2: punktene følger utsnittet; raden som viser dem uten å eie dem, følger med.
+/// R2: punktene følger utsnittet, også i den andre av to like rader.
 #[test]
 fn intersections_after_the_graph_search_follow_the_view() {
     use setika_api::ViewUpdate;
@@ -215,15 +228,17 @@ fn intersections_after_the_graph_search_follow_the_view() {
     note(&mut s, "g(x) := 0");
     note(&mut s, "GrafSkjæring(f, g)");
     note(&mut s, "Skjæring(f, g)");
-    let lines = |s: &Session, row: usize| -> Vec<String> {
-        s.cas_rows()[row].result.iter().map(|l| l.value.text.clone()).collect()
+    // Verdiene uten navnet foran.
+    let values = |s: &Session, row: usize| -> Vec<String> {
+        let result = &s.cas_rows()[row].result;
+        result.iter().map(|l| l.value.text[1..].to_owned()).collect()
     };
     let generation = s.view_state().generation;
     let bounds = ViewportBounds { xmin: 20.0, xmax: 28.0, ymin: -3.0, ymax: 3.0 };
     let update = ViewUpdate { generation, graphics: Some(bounds), ..Default::default() };
     assert!(s.set_view_state(update).accepted);
-    assert!(lines(&s, 2)[0].starts_with("A ≈ (21.99"), "{:?}", lines(&s, 2));
-    assert_eq!(lines(&s, 3), lines(&s, 2));
+    assert!(values(&s, 2)[0].starts_with(" ≈ (21.99"), "{:?}", values(&s, 2));
+    assert_eq!(values(&s, 3), values(&s, 2));
 }
 
 /// K1: en liste som er kuttet ved grensen for punkter, viser ikke alle i utsnittet.
@@ -246,9 +261,9 @@ fn a_cut_list_of_a_family_says_there_may_be_more() {
     }
 }
 
-/// K2: punktene raden viser uten å eie dem, står i samme svarform som i raden som eier dem.
+/// K2: to rader med de samme punktene står i samme svarform.
 #[test]
-fn existing_points_follow_the_answer_form() {
+fn the_same_points_follow_the_answer_form() {
     let mut s = Session::new();
     let mut settings = s.settings();
     settings.answer_form = setika_doc::AnswerForm::Decimal;
@@ -258,7 +273,9 @@ fn existing_points_follow_the_answer_form() {
     note(&mut s, "GrafSkjæring(f, g)");
     note(&mut s, "Skjæring(f, g)");
     let rows = s.cas_rows();
-    let lines = |i: usize| rows[i].result.iter().map(|l| l.value.text.clone()).collect::<Vec<_>>();
+    let lines = |i: usize| -> Vec<String> {
+        rows[i].result.iter().map(|l| l.value.text[1..].to_owned()).collect()
+    };
     assert_eq!(lines(3), lines(2));
     assert!(lines(3)[0].contains("1.414"), "{:?}", lines(3));
 }

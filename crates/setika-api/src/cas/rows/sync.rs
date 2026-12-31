@@ -291,16 +291,6 @@ pub(crate) fn set_shown_with(
             {
                 return Err(GeoError::NameInUse(name.clone()));
             }
-            // Punktene finnes i en annen rad og står skjult der (`GrafSkjæring(f, g)`): raden viser
-            // dem, som når de er synlige, uten å eie dem.
-            let hidden: Vec<ObjectId> = c
-                .existing_graph_points(&expr)
-                .into_iter()
-                .filter(|&id| c.get(id).is_some_and(|o| !o.style.visible))
-                .collect();
-            if !hidden.is_empty() {
-                return hidden.into_iter().try_for_each(|id| c.set_visible(id, true));
-            }
             let id: ObjectId = *c
                 .input_with(expr, SLIDERS_ON_ENTER)?
                 .first()
@@ -745,7 +735,7 @@ fn rename_for_kind(
     }
     let old = object.name.clone();
     let name = c.free_name(object.kind, &super::object_rows::names_beside(rows, &old));
-    if c.rename_automatic(id, &name).is_err() {
+    if c.mark_automatic(id).is_err() || c.rename_automatic(id, &name).is_err() {
         return false;
     }
     // `f(2)` under en funksjon som er blitt en linje, er ikke blitt `l(2)`: funksjonen er borte.
@@ -1323,12 +1313,8 @@ fn show_drawable(
     if let Err(e) = &shown {
         rows[row - 1].graphics = resting;
         // Raden mangler noe den bygger på (et navn, et skjæringspunkt): den tegnes når en rad over
-        // gir det, som i et nytt dokument (D366). Finnes punktene fra før (to like kall), er det
-        // den andre raden som viser dem.
-        if !matches!(e, GeoError::Symbolic(m) if m.is("row.noObject"))
-            && !graphics_source_over(above, rows, row, c)
-                .is_ok_and(|e| !c.existing_graph_points(&e).is_empty())
-        {
+        // gir det, som i et nytt dokument (D366).
+        if !matches!(e, GeoError::Symbolic(m) if m.is("row.noObject")) {
             rows[row - 1].hidden_by_engine = true;
         }
     }

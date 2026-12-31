@@ -195,16 +195,14 @@ impl Construction {
                             .is_some_and(|p| same_place(p, point) && !other_is_closer(p, point))
                 })
                 .map(|o| o.id);
-            if existing.is_none() {
-                let twin = |p: &Point2| match answer.approximate {
-                    true => same_place(*p, point),
-                    false => *p == point,
-                };
-                if placed.iter().any(twin) {
-                    continue;
-                }
-                placed.push(point);
+            let twin = |p: &Point2| match answer.approximate {
+                true => same_place(*p, point),
+                false => *p == point,
+            };
+            if placed.iter().any(twin) {
+                continue;
             }
+            placed.push(point);
             out.push((definition, existing));
         }
         Ok(out)

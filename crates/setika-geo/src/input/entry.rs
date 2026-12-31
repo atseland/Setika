@@ -342,14 +342,15 @@ impl Construction {
     ) -> Result<Vec<ObjectId>, GeoError> {
         self.reject_same_graphs(kind, ids)?;
         let (from, to) = WHOLE_LINE;
-        let created = match self.graph_search(kind, ids) {
-            Some((a, b, search)) => self.graph_points(a, b, search, from, to)?,
+        // Kommandoen lager punktene sine selv, også når en annen har laget de samme.
+        let found = match self.graph_search(kind, ids) {
+            Some((a, b, search)) => self.graph_found(a, b, search, from, to)?,
             None => Vec::new(),
         };
-        if created.is_empty() {
+        if found.is_empty() {
             return Err(self.nothing_in_range(kind, ids).unwrap_or_else(no_points));
         }
-        Ok(created)
+        found.into_iter().map(|(definition, _)| self.insert(None, definition)).collect()
     }
 
     /// Grafen, den andre grafen og forslaget grafkommandoen søker med, med typen ekstremalpunkt.
@@ -367,29 +368,6 @@ impl Construction {
             }
             _ => None,
         }
-    }
-
-    /// Punktene en grafkommando uten navn (`Skjæring(f, g)`, `Nullpunkt(f)`) gir, når alle finnes
-    /// fra før: da lager kommandoen ingen nye, og en CAS-rad viser de som finnes (E157). Tom ellers.
-    pub fn existing_graph_points(&self, expr: &Expr) -> Vec<ObjectId> {
-        let Ok(Intent::Graph(kind, ids)) = self.classify(expr) else { return Vec::new() };
-        let Some((a, b, search)) = self.graph_search(kind, &ids) else { return Vec::new() };
-        let (from, to) = WHOLE_LINE;
-        let Ok(found) = self.graph_found(a, b, search, from, to) else { return Vec::new() };
-        let Some(mut existing) =
-            found.into_iter().map(|(_, existing)| existing).collect::<Option<Vec<_>>>()
-        else {
-            return Vec::new();
-        };
-        // Et tangeringspunkt kan være funnet to ganger.
-        let mut seen = Vec::new();
-        existing.retain(|id| {
-            !seen.contains(id) && {
-                seen.push(*id);
-                true
-            }
-        });
-        existing
     }
 
     /// Faller to grafer sammen? Sant når de har samme verdi (innenfor avrundingsfeil) i minst fem

@@ -83,20 +83,10 @@ impl Construction {
         }
         let auto_named = name.is_none();
         let name = name.unwrap_or_else(|| {
-            // Bildet av `A` under en avbildning heter `A'` når det er ledig.
-            image_name(state, &definition).unwrap_or_else(|| {
-                let taken = |n: &str| {
-                    state.names.contains_key(n)
-                        || reserved.contains(n)
-                        || (function && primed_in_use(state, reserved, n).is_some())
-                };
-                match &definition {
-                    Definition::Polygon { points } => polygon_name(points.len(), taken),
-                    Definition::Expression(expr) if analysis.kind == ObjectKind::Locus => {
-                        locus_name(expr, taken)
-                    }
-                    _ => auto_name(analysis.kind, taken),
-                }
+            automatic_name(state, &definition, analysis.kind, |n| {
+                state.names.contains_key(n)
+                    || reserved.contains(n)
+                    || (function && primed_in_use(state, reserved, n).is_some())
             })
         });
         set_function_name(definition.expr_mut(), &name);
@@ -285,6 +275,21 @@ impl Construction {
         })
     }
 
+    /// Navnet objektet ville fått om det ble laget nå, uten navn: det første etter slaget som
+    /// `taken` ikke har, og `A'` for bildet av `A`. Navnet objektet har, er ledig om `taken` sier
+    /// det.
+    pub fn automatic_name(
+        &self,
+        id: ObjectId,
+        taken: impl Fn(&str) -> bool,
+    ) -> Result<String, GeoError> {
+        let object = self.state.get(id)?;
+        let function = object.kind == ObjectKind::Function;
+        Ok(automatic_name(&self.state, &object.definition, object.kind, |n| {
+            taken(n) || (function && primed_in_use(&self.state, &self.reserved, n).is_some())
+        }))
+    }
+
     /// Eleven har skrevet navnet objektet har (`A := (3, 3)` i raden som viste `(1, 2)` som `A`):
     /// det viker ikke lenger (D363).
     pub fn mark_written(&mut self, id: ObjectId) -> Result<(), GeoError> {
@@ -299,13 +304,17 @@ impl Construction {
 
     /// Navnet objektet har, er motorens og kan vike (D363): motoren skrev det selv inn i raden
     /// (punktet fra et klikk på en kurve, `A := Punkt(r(a))`), eller raden eleven skrev det i,
-    /// nevner det ikke lenger (`A := (3, 3)` skrevet om til `(3, 3)`).
+    /// nevner det ikke lenger (`A := (3, 3)` skrevet om til `(3, 3)`). En likning står da uten
+    /// navnet foran.
     pub fn mark_automatic(&mut self, id: ObjectId) -> Result<(), GeoError> {
-        if self.state.get(id)?.auto_named {
+        let object = self.state.get(id)?;
+        if object.auto_named && !object.named {
             return Ok(());
         }
         self.edit(|state| {
-            state.get_mut(id)?.auto_named = true;
+            let object = state.get_mut(id)?;
+            object.auto_named = true;
+            object.named = false;
             Ok(())
         })
     }
@@ -516,7 +525,7 @@ fn set_function_name(expr: Option<&mut Expr>, new: &str) {
     }
 }
 
-fn image_name(state: &State, def: &Definition) -> Option<String> {
+fn image_name(state: &State, def: &Definition, taken: impl Fn(&str) -> bool) -> Option<String> {
     let source = match def {
         Definition::PolygonVertex { polygon, index } => {
             // Hjørnet i bildet av en mangekant får navnet til det tilsvarende hjørnet med merke.
@@ -529,7 +538,22 @@ fn image_name(state: &State, def: &Definition) -> Option<String> {
         other => state.get(image_source(state, other)?).ok()?,
     };
     let name = format!("{}'", source.name);
-    (is_valid_name(&name) && !state.names.contains_key(&name)).then_some(name)
+    (is_valid_name(&name) && !taken(&name)).then_some(name)
+}
+
+/// Navnet motoren gir et objekt uten navn: det første etter slaget som `taken` ikke har. Bildet av
+/// `A` under en avbildning heter `A'` når det er ledig.
+fn automatic_name(
+    state: &State,
+    definition: &Definition,
+    kind: ObjectKind,
+    taken: impl Fn(&str) -> bool,
+) -> String {
+    image_name(state, definition, &taken).unwrap_or_else(|| match definition {
+        Definition::Polygon { points } => polygon_name(points.len(), taken),
+        Definition::Expression(expr) if kind == ObjectKind::Locus => locus_name(expr, taken),
+        _ => auto_name(kind, taken),
+    })
 }
 
 /// Som [`transformed_source`], også når avbildningen har skrevne argumenter, `Speil(A, y = x)`.

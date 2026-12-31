@@ -368,6 +368,7 @@ impl Session {
             None => rows.push(saved),
         }
         let stored = self.change_rows(rows, |c, rows| {
+            let names = crate::cas::rows::auto_names::Before::new(c, &old_rows);
             c.reserve_names(crate::cas::rows::defined_names(rows));
             // Et navn eleven skriver, går foran et automatisk navn (D363), i samme angresteg. Det
             // som er husket om radene over, kjenner det gamle navnet.
@@ -441,7 +442,7 @@ impl Session {
             if before.as_ref().is_none_or(|b| b.input != rows[row - 1].input) {
                 crate::cas::rows::mark_written(c, rows, row, above.as_deref())?;
             }
-            Ok(())
+            crate::cas::rows::auto_names::settle(c, rows, &names)
         });
         match stored {
             Ok(()) => self.settled_result(row),

@@ -166,9 +166,8 @@ fn a_missing_solution_number_is_not_no_crossing() {
     assert_eq!(code(&mut host, 3, "Skjæring(f, g, 2)"), "geo.noSuchSolution");
 }
 
-/// E161: en skjæring som mister punktene sine når en graf endres, sier hvorfor. En vist rad
-/// beholder punktene uten verdi og får en merknad; en skjult rad har ingen punkter og får feilen,
-/// som en ny rad. Når grafen endres tilbake, kommer punktene igjen, og den skjulte raden er
+/// E161: en skjæring som mister punktene sine når en graf endres, sier hvorfor. Raden
+/// beholder punktene uten verdi og får en merknad, også når den er skjult. Når grafen endres tilbake, kommer punktene igjen, og den skjulte raden er
 /// fortsatt skjult.
 #[test]
 fn an_intersection_that_loses_its_points_says_why() {
@@ -186,7 +185,7 @@ fn an_intersection_that_loses_its_points_says_why() {
     let _ = s.cas_eval(2, "g(x) := x^2 + 4", CasMode::Exact);
     assert_eq!(error(&s, 3), None);
     assert_eq!(note(&s, 3).as_deref(), Some("row.noCrossing"));
-    assert_eq!(error(&s, 4).as_deref(), Some("row.noCrossing"));
+    assert_eq!((error(&s, 4), note(&s, 4).as_deref()), (None, Some("row.noCrossing")));
     let _ = s.cas_eval(2, "g(x) := x^2 - 4", CasMode::Exact);
     let rows = s.cas_rows();
     let lines: Vec<_> = rows[2].result.iter().map(|l| l.value.text.as_str()).collect();
@@ -270,10 +269,10 @@ fn parallel_planes_say_they_do_not_cross() {
     }
 }
 
-/// E163: `Skjæring(f, g)` under `Skjæring(f, g, 1)` lager bare punktene som ikke fantes, men viser
-/// alle, også det som fantes fra før. Raden med nummer viser bare sitt eget.
+/// `Skjæring(f, g)` under `Skjæring(f, g, 1)` gir alle punktene, og raden med nummer bare sitt
+/// eget (#272).
 #[test]
-fn all_intersections_are_shown_also_those_that_existed() {
+fn all_intersections_are_shown_also_below_one_of_them() {
     let lines = |s: &Session, row: usize| -> Vec<String> {
         s.cas_rows()[row - 1].result.iter().map(|l| l.value.text.clone()).collect()
     };
@@ -284,8 +283,7 @@ fn all_intersections_are_shown_also_those_that_existed() {
         let _ = s.cas_eval(row, text, CasMode::Exact);
     }
     assert_eq!(lines(&s, 3), ["A = (-2, 0)"]);
-    assert_eq!(lines(&s, 4), ["A = (-2, 0)", "B = (2, 0)"]);
-    // Raden definerer punktet den eier (B), selv om A står først (F2 i rettingsrunden).
+    assert_eq!(lines(&s, 4), ["B = (-2, 0)", "C = (2, 0)"]);
     let defines = |s: &Session| -> Vec<Option<String>> {
         s.cas_rows().iter().map(|r| r.defines.clone()).collect()
     };
@@ -297,32 +295,8 @@ fn all_intersections_are_shown_also_those_that_existed() {
         let _ = s.cas_eval(row, text, CasMode::Exact);
     }
     assert_eq!(lines(&s, 3), ["A = (0, 0)"]);
-    assert_eq!(lines(&s, 4), ["B = (-1, 0)", "A = (0, 0)", "C = (1, 0)"]);
+    assert_eq!(lines(&s, 4), ["B = (-1, 0)", "C = (0, 0)", "D = (1, 0)"]);
     assert_eq!(defines(&s)[3], Some("B".to_owned()));
-}
-
-/// E164: en rad som viser punkter en annen rad eier, har ikke øye. Raden som eier dem, tegner dem,
-/// og øyet her kunne ikke lage noen («fant ingen punkter»).
-#[test]
-fn a_row_showing_points_another_row_owns_has_no_eye() {
-    let mut s = Session::new();
-    let rows = [
-        "f(x) := x^2 - 4",
-        "g(x) := 0",
-        "GrafSkjæring(f, g)",
-        "Skjæring(f, g)",
-        "Nullpunkt(f)",
-        "Nullpunkt(f)",
-    ];
-    for (i, text) in rows.iter().enumerate() {
-        let _ = s.cas_eval(i + 1, text, CasMode::Exact);
-    }
-    let eyes: Vec<bool> = s.cas_rows().iter().map(|r| !r.no_graph).collect();
-    assert_eq!(eyes, [true, true, true, false, true, false]);
-    // Skjules raden som eier punktene, har ingen rad dem, og øyet kan tegne dem.
-    let _ = s.cas_show(5, false);
-    assert!(!s.cas_rows()[5].no_graph);
-    assert!(matches!(s.cas_show(6, true), CasResult::Ok { .. }));
 }
 
 /// E138 (c): figuren godtar kallet, men objektet har ingen verdi: raden sier «Ikke definert.»
