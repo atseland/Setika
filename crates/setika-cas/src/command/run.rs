@@ -188,12 +188,21 @@ fn solve_rows(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Re
     // Den eksakte veien har sitt eget budsjett: går det tomt (`TooLarge`), har det numeriske søket
     // fortsatt sitt.
     set_only_searched(false);
-    let exact = if command == Command::Solve {
-        crate::budget::outside(|| {
-            crate::budget::run(&[first], || solve_exact(command, first, rest, wrong))
-        })
-    } else {
-        solve_exact(command, first, rest, wrong)
+    let (exact, searched) = crate::budget::searching(|| {
+        if command == Command::Solve {
+            crate::budget::outside(|| {
+                crate::budget::run(&[first], || solve_exact(command, first, rest, wrong))
+            })
+        } else {
+            solve_exact(command, first, rest, wrong)
+        }
+    });
+    // Et søk uten treff viser ikke at likningen ikke har løsninger.
+    let exact = match exact {
+        Ok(Expr::List(found)) if command == Command::Solve && searched && found.is_empty() => {
+            Err(CasError::CannotSolve)
+        }
+        other => other,
     };
     // Er svaret bare tall funnet ved søk, er det ikke bevist: det grundigere numeriske søket får
     // sjekke det (en rot like ved en pol kan ellers skrives som selve polen). Gir det ikke svar,
@@ -590,7 +599,8 @@ fn within(
 /// ved en ende. Et treff har tolv sifre, så roten `2π` ble `6.28318530718 > 2π` og falt ut av
 /// `x <= 2π`, og `π/2` ble `1.57079632679 < π/2` og ble med i `x < π/2`. Derfor spørres enden selv:
 /// - Er den en løsning, er treffet enden, og hører med når intervallet er lukket der.
-/// - Er den bevist ikke en løsning, er treffet en rot innenfor: søket gikk bare i intervallet.
+/// - Er den bevist ikke en løsning, også fordi likningen er udefinert der (`ln(x - 2)` i 2), er treffet
+///   en rot innenfor: søket gikk bare i intervallet.
 /// - Kan det ikke avgjøres, teller et treff som er enden i alle sifre, som enden.
 fn at_end(v: f64, ends: &[Bound], var: &str, equation: &Expr) -> Option<bool> {
     // En dobbel rot finnes bare med halvparten av sifrene.
@@ -613,9 +623,19 @@ fn at_end(v: f64, ends: &[Bound], var: &str, equation: &Expr) -> Option<bool> {
             Some(true) => Some(end.closed),
             _ if distance > ROUNDED => None,
             Some(false) => Some(true),
+            None if undefined_at(&zero, var, &end.value) => Some(true),
             None => Some(end.closed),
         }
     })
+}
+
+/// Bryter `at` et krav likningen stiller (`ln(x - 2)` i 2)?
+fn undefined_at(equation: &Expr, var: &str, at: &Expr) -> bool {
+    let Ok(at) = crate::convert::from_expr(at) else { return false };
+    let mut demands = Vec::new();
+    crate::constraint::as_written(equation, var, &mut demands);
+    let at = [(var.to_owned(), at)];
+    demands.iter().any(|c| !c.allows(&at, true))
 }
 
 fn derivative(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
