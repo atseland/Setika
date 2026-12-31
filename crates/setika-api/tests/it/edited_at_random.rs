@@ -347,7 +347,6 @@ fn check(surface: SurfaceKind, pools: Pools, seed: u64, count: usize) {
         }
         let after = edited.cas_rows();
         let texts: Vec<String> = after.iter().map(|r| r.input.clone()).collect();
-        let mut new = fresh(surface, &texts.iter().map(String::as_str).collect::<Vec<_>>());
         // Et navn eleven skriver lenger ned, tar det fra et objekt uten navn (D363), og det nye navnet
         // følger da rekkefølgen radene ble skrevet i, også i et nytt dokument.
         if pools.0 != DEFINITIONS && gives_way(surface, &texts) {

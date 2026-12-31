@@ -564,11 +564,21 @@ fn sync_where(
         );
         if redefines {
             // Var objektet vist, får raden det igjen når navnet er ledig (#11).
+            // Bygger noe på objektet, følger det raden som nå definerer navnet ([`rehome`]). Ellers
+            // venter raden med objektet, som får tilbake fargen og id-en (#257).
+            if resting {
+                continue;
+            }
             hide_for_engine(c, rows, row, id);
-            let _ = withdraw(c, rows, id);
-            rows[row - 1].graphics = None;
-            rehome(c, rows, id, rewritten);
-            drop_built_on(c, rows, id);
+            let sides = sides_of(c, rows, row, id);
+            if c.deletion_set(&[id]).iter().all(|o| *o == id || sides.contains(o)) {
+                let_go(c, rows, row, id, &sides, true);
+            } else {
+                let _ = withdraw(c, rows, id);
+                rows[row - 1].graphics = None;
+                rehome(c, rows, id, rewritten);
+                drop_built_on(c, rows, id);
+            }
             walked = None;
             continue;
         }

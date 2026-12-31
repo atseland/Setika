@@ -957,3 +957,62 @@ fn a_row_rewritten_to_the_other_surface_leaves_nothing_in_the_figure() {
     ];
     check_all(CASES);
 }
+
+/// Et navn en rad over definerer, tar raden ut av figuren. Blir navnet ledig, er objektet det samme
+/// med fargen, også når raden samtidig venter på et navn og når fila er lagret imens (#257).
+#[test]
+fn a_row_gets_its_object_back_with_the_colour_when_the_name_is_free_again() {
+    let steps: [&[(usize, &str)]; 4] = [
+        &[(1, "A := 5"), (1, "x + 1")],
+        &[(3, "q"), (1, "A := 5"), (1, "x + 1"), (3, "")],
+        &[(1, "A := 5"), (3, "q"), (1, "x + 1"), (3, "")],
+        &[(1, "A := (3, 4)"), (1, "A := x^2"), (1, "x + 1")],
+    ];
+    for (surface, row) in [
+        (Plane, "A := (k, 2)"),
+        (Plane, "A = (k, 2)"),
+        (Plane, "A: x^2 + y^2 = k"),
+        (Plane, "A := Sirkel((0, 0), k)"),
+        (Space, "A := Kule((0, 0, 0), k)"),
+    ] {
+        for (steps, visible) in steps.iter().flat_map(|s| [(s, true), (s, false)]) {
+            let mut s = fresh(surface, &["x + 1", "k := 2", row]);
+            let id = s.cas_rows()[2].object.expect(row);
+            let patch = ObjectPatch {
+                color: Some("#123456".into()),
+                visible: Some(visible),
+                ..ObjectPatch::default()
+            };
+            s.update_objects(&[id], &patch);
+            for (i, (at, text)) in steps.iter().enumerate() {
+                if i == 1 {
+                    s = reopened(&s, surface);
+                }
+                // `q` er raden uten verdi for tallet, og tom tekst er raden slik den var.
+                let missing = row.replace('k', "q");
+                let text = match *text {
+                    "q" => missing.as_str(),
+                    "" => row,
+                    text => text,
+                };
+                let _ = s.cas_eval(*at, text, CasMode::Exact);
+                if *at == 1 && text.starts_with("A :=") {
+                    assert_eq!(s.cas_rows()[2].object, None, "{row}, {text}");
+                }
+            }
+            let object = s.objects().into_iter().find(|o| o.name.as_deref() == Some("A"));
+            let object = object.map(|o| (o.color, o.visible));
+            assert_eq!(object, Some(("#123456".into(), visible)), "{row} etter {steps:?}");
+            assert_eq!(s.cas_rows()[2].shown, visible, "{row} etter {steps:?}");
+        }
+    }
+    // Samme id når dokumentet ikke er åpnet på nytt, og angre går samme vei.
+    let mut s = fresh(Plane, &["x + 1", "A := (1, 2)"]);
+    let id = s.cas_rows()[1].object;
+    let _ = s.cas_eval(1, "A := 5", CasMode::Exact);
+    s.undo();
+    assert_eq!(s.cas_rows()[1].object, id);
+    s.redo();
+    let _ = s.cas_eval(1, "3", CasMode::Exact);
+    assert_eq!(s.cas_rows()[1].object, id);
+}

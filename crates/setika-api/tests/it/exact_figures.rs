@@ -171,6 +171,31 @@ fn the_name_of_a_plane_or_a_sphere_shows_the_equation() {
     assert_eq!(eval(&mut s, 5, "C"), "!fn.unusable");
 }
 
+/// Navnet på en linje i rommet, og `$n` for raden, viser linjen (#272), også når raden er skjult.
+#[test]
+fn the_name_of_a_line_in_space_shows_the_line() {
+    space(&[
+        ("l := Linje((0, 0, 0), (1, 1, 1)) ;; l", "→ (0, 0, 0) + t·[1, 1, 1]"),
+        ("l := Linje((0, 0, 0), (1, 1, 1)) ;; $1", "→ (0, 0, 0) + t·[1, 1, 1]"),
+        ("l := Linje((0, 0, 0), (1, 1, 1)) ;; $1 ;; $2", "→ (0, 0, 0) + t·[1, 1, 1]"),
+        ("l := Linje((0, 0, 0), (1/3, 1, 1)) ;; l", "→ (0, 0, 0) + t·[1/3, 1, 1]"),
+        ("Linje((0, 0, 0), (1, 1, 1)) ;; $1", "→ (0, 0, 0) + t·[1, 1, 1]"),
+    ]);
+    let mut s = space_session();
+    let line = "l := Linje((0, 0, 0), (1, 1, 1))";
+    eval(&mut s, 1, line);
+    let shown = eval(&mut s, 2, "l");
+    s.cas_show(1, false);
+    assert_eq!(s.cas_rows()[1].output.as_ref().map(|o| o.text.clone()), Some(shown.clone()));
+    // Linjen er ikke noe tall å regne med.
+    assert_eq!(eval(&mut s, 3, "l + 1"), "!fn.unusable");
+    // Raden følger linjen, og sier fra når den er borte.
+    eval(&mut s, 1, "l := Linje((0, 0, 0), (0, 0, 2))");
+    assert_ne!(s.cas_rows()[1].output.as_ref().map(|o| o.text.clone()), Some(shown));
+    s.cas_delete(1);
+    assert!(s.cas_rows()[0].output.as_ref().is_none_or(|o| o.text == "l"));
+}
+
 /// En vektor og et punkt med en ukjent koordinat regnes med som andre, også når figuren ikke kan
 /// tegne dem.
 #[test]

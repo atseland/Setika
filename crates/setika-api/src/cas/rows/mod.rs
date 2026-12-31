@@ -68,7 +68,8 @@ pub(crate) use figure_answer::{
 };
 pub(crate) use figure_exact::exact_measure;
 pub(crate) use give_rows::{
-    follow_definitions, give_rows, give_rows_above, give_rows_replacing, shown_definitions,
+    follow_definitions, give_own_row, give_rows, give_rows_above, give_rows_replacing,
+    shown_definitions,
 };
 pub(crate) use groups::{Groups, companion_number, companions};
 pub(crate) use locals::{Locals, locals_after};

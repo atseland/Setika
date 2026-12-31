@@ -37,6 +37,7 @@ use crate::CasMode;
 use crate::ResultSign;
 use crate::cas::engine::{self};
 use crate::cas::engine::{Definition, Definitions};
+use crate::cas::names::space_answer;
 use crate::cas::sequences;
 use setika_doc::AnswerForm;
 use setika_expr::Expr;
@@ -284,6 +285,7 @@ impl Walk<'_> {
         }
         let outcome = self.pass_on(saved, sequence.as_ref(), outcome, work);
         let outcome = self.late_errors(&expr, outcome, work);
+        let outcome = self.line_in_space(saved, &expr, outcome);
         // `f(x) = 2` med f definert over raden er en likning i x; raden sier hvor f er
         // definert. (`a = 5` med a definert er nektet og alt en feil.)
         let outcome = match (&work.statement, outcome.error.is_none()) {
@@ -628,6 +630,37 @@ impl Walk<'_> {
         };
         work.defined = outcome.error.is_none().then(|| name.clone());
         outcome
+    }
+
+    /// En rad som bare er navnet på en linje i rommet (`l`, `$1`): motoren regner ikke med den, og
+    /// raden viser den som raden over gjør (#272), slik `l` i planet er likningen. En sirkel i rommet
+    /// har ikke én likning.
+    fn line_in_space(&self, saved: &Row, expr: &Expr, outcome: Outcome) -> Outcome {
+        let Expr::Symbol(name) = expr else { return outcome };
+        let id = match placeholder(name) {
+            Some(n) => n.checked_sub(1).and_then(|i| {
+                let above = || match self.traces.get(i)?.result.as_ref()? {
+                    Expr::Symbol(name) => self.c.find(name),
+                    _ => None,
+                };
+                self.rows.get(i)?.shown_id().or_else(above)
+            }),
+            None => self.c.find(name),
+        };
+        let object = id
+            .and_then(|id| self.c.get(id))
+            .filter(|o| o.kind == ObjectKind::Line3 && o.value.is_defined());
+        let line =
+            object.and_then(|o| Some((o, space_answer(self.c, o, self.shows_decimals(saved))?)));
+        match line {
+            Some((o, line)) => {
+                let output = Some(line.value.clone());
+                let approximate = line.sign == ResultSign::Approx;
+                let result = Expr::symbol(o.name.clone());
+                Outcome { lines: vec![line], output, approximate, ..Outcome::echo(result) }
+            }
+            None => outcome,
+        }
     }
 
     /// Feilene som først er kjent når raden er regnet og navnet er gitt videre.

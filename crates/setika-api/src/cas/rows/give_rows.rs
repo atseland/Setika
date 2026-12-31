@@ -51,23 +51,41 @@ pub(crate) fn give_rows(c: &Construction, rows: &mut Vec<Row>, made: &[ObjectId]
         else {
             continue;
         };
-        rows.push(Row {
-            input,
-            mode: CasMode::Exact,
-            graphics: Some(id),
-            interpretation: None,
-            flipped: false,
-            long_exact: false,
-            kept_from: None,
-            included: None,
-            hidden_by_engine: false,
-            hidden_companions: Vec::new(),
-            refused: false,
-            sliders: Vec::new(),
-        });
+        rows.push(figure_row(id, input));
         groups.add_row(id, &rows[rows.len() - 1].input);
         owned.extend(owned_with(c, &groups, id));
     }
+}
+
+fn figure_row(id: ObjectId, input: String) -> Row {
+    Row {
+        input,
+        mode: CasMode::Exact,
+        graphics: Some(id),
+        interpretation: None,
+        flipped: false,
+        long_exact: false,
+        kept_from: None,
+        included: None,
+        hidden_by_engine: false,
+        hidden_companions: Vec::new(),
+        refused: false,
+        sliders: Vec::new(),
+    }
+}
+
+/// Objektet har sluppet raden `owner` (fra 1), som laget det, og får sin egen rett under den, også
+/// når et annet objekt er laget av det ([`owned_with`]). `true` når raden kom til.
+pub(crate) fn give_own_row(
+    c: &Construction,
+    rows: &mut Vec<Row>,
+    owner: usize,
+    id: ObjectId,
+) -> bool {
+    let Ok(input) = object_row_input(c, id) else { return false };
+    let before = rows.len();
+    rows.push(figure_row(id, input));
+    place_rows(rows, before, owner + 1, 0) > 0
 }
 
 /// Objektene i `made` som ingen rad eier, får figurrader rett over rad `row` (fra 1), så raden og
@@ -100,6 +118,11 @@ fn insert_object_rows(
 ) -> usize {
     let before = rows.len();
     give_rows(c, rows, made);
+    place_rows(rows, before, row, replaced)
+}
+
+/// Flytt radene fra og med plass `before` (fra 0) til rett over rad `row`.
+fn place_rows(rows: &mut Vec<Row>, before: usize, row: usize, replaced: usize) -> usize {
     let added = rows.len() - before;
     if added == 0 {
         return 0;

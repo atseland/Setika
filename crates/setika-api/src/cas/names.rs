@@ -1099,9 +1099,19 @@ fn object_line(
     vec![result::line(sign, value)]
 }
 
-/// Svarlinjen til en linje eller sirkel i rommet: eksakt når den har en eksakt form, ellers med
-/// svarrundingen, og ≈ når siffer er falt bort (D374). `None` for andre objekter.
+/// Svarlinjen til en linje eller sirkel i rommet, med navnet foran ([`space_answer`]).
 fn space_line(c: &Construction, o: &GeoObject, decimal_first: bool) -> Option<ResultLine> {
+    let line = space_answer(c, o, decimal_first)?;
+    Some(result::line(line.sign, prefixed(c, o, &line.value)))
+}
+
+/// Linjen eller sirkelen i rommet som svar: eksakt når den har en eksakt form, ellers med
+/// svarrundingen, og ≈ når siffer er falt bort (D374). `None` for andre objekter.
+pub(super) fn space_answer(
+    c: &Construction,
+    o: &GeoObject,
+    decimal_first: bool,
+) -> Option<ResultLine> {
     if !matches!(o.shown_kind(), ObjectKind::Line3 | ObjectKind::Circle3) {
         return None;
     }
@@ -1121,7 +1131,7 @@ fn space_line(c: &Construction, o: &GeoObject, decimal_first: bool) -> Option<Re
     {
         value.latex = to_latex(&written);
     }
-    Some(result::line(sign, prefixed(c, o, &value)))
+    Some(result::line(sign, value))
 }
 
 /// Svarlinjen til en vinkel fra `Vinkel` (K1, K2): tallet med svarrundingen, i grader eller i

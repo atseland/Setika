@@ -209,3 +209,68 @@ fn a_definition_cannot_use_what_a_row_below_defines() {
         assert!(after.iter().all(|r| r[2].is_null()), "{edit:?}: {after:?}");
     }
 }
+
+/// Teksten i radene med feilkoden, og objektet hver rad viser.
+fn rows(host: &mut Host) -> Vec<(String, String)> {
+    let rows = rpc(host, "cas_rows", json!({}));
+    let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+    let row = |r: &Value| (text(&r["input"]), text(&r["error"]["code"]));
+    rows.as_array().unwrap().iter().map(row).collect()
+}
+
+/// #257: får løsning nummer to eller en side i en mangekant en ny definisjon i Egenskaper, står den
+/// i en egen rad rett under den som laget den, så radene under fortsatt ser den.
+#[test]
+fn a_new_definition_of_another_solution_or_a_side_gets_its_own_row() {
+    for (written, name, definition, row, at) in [
+        (
+            &["f(x) := x^2 - 4", "Nullpunkt(f)", "Avstand(A, B)"][..],
+            "B",
+            "(5, 1)",
+            "B := (5, 1)",
+            2,
+        ),
+        (
+            &["c := Sirkel((0, 0), 5)", "Skjæring(c, y = 3)", "Linje(A, B)"],
+            "B",
+            "(1, 1)",
+            "B := (1, 1)",
+            2,
+        ),
+        (
+            &[
+                "A := (0, 0)",
+                "B := (3, 0)",
+                "C := (0, 4)",
+                "m := Mangekant(A, B, C)",
+                "2a",
+                "Areal(m)",
+            ],
+            "a",
+            "Linjestykke((0, 0), (1, 1))",
+            "a := Linjestykke((0, 0), (1, 1))",
+            4,
+        ),
+    ] {
+        let mut host = Host::new(None);
+        for (i, text) in written.iter().enumerate() {
+            crate::common::cas_row_value(&mut host, i + 1, text);
+        }
+        let before = rows(&mut host);
+        let objects = rpc(&mut host, "ui_snapshot", json!({}))["objects"]["items"].clone();
+        let object = objects.as_array().unwrap().iter().find(|o| o["name"] == name);
+        let id = object.unwrap_or_else(|| panic!("{name}: {objects}"))["id"].as_u64().unwrap();
+        let reply = update(&mut host, &[id], json!({ "definition": definition }));
+        assert_eq!(reply["status"], "ok", "{reply}");
+        let mut expected = before.clone();
+        expected.insert(at, (row.to_owned(), String::new()));
+        assert_eq!(rows(&mut host), expected);
+        // Den nye raden er en vanlig rad: definisjonen kan endres der, og én angring tar den bort.
+        update(&mut host, &[id], json!({ "definition": definition.replace("1)", "2)") }));
+        assert_eq!(rows(&mut host).len(), expected.len());
+        rpc(&mut host, "undo", json!({}));
+        assert_eq!(rows(&mut host), expected);
+        rpc(&mut host, "undo", json!({}));
+        assert_eq!(rows(&mut host), before);
+    }
+}

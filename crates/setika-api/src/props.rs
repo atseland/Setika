@@ -170,12 +170,20 @@ impl Session {
         // (`with_rows`). En verdi som flyttes, for eksempel av en ny min, står også i raden (M9).
         self.with_rows(|s| {
             let mut written = None;
+            let owner = patch.definition.as_ref().and_then(|_| s.owner_row(*ids.first()?));
             let result = s.update_objects_inner(ids, patch, &mut written);
-            // Raden som viser objektet, får definisjonen slik eleven skrev den (E118).
+            // Raden som viser objektet, får definisjonen slik eleven skrev den (E118). En løsning
+            // nummer to eller en side i en mangekant hører ikke lenger til raden som laget den, og
+            // får sin egen rett under, så radene under fortsatt ser den (#257).
             if let Some((id, expr)) = written {
-                let mut rows = crate::storage::document::rows(&s.surface.construction);
-                if crate::cas::rows::write_definition(&s.surface.construction, &mut rows, id, &expr)
-                {
+                let c = &s.surface.construction;
+                let mut rows = crate::storage::document::rows(c);
+                let write =
+                    |rows: &mut Vec<_>| crate::cas::rows::write_definition(c, rows, id, &expr);
+                let given = |rows: &mut Vec<_>| {
+                    owner.is_some_and(|row| crate::cas::rows::give_own_row(c, rows, row, id))
+                };
+                if write(&mut rows) || (given(&mut rows) && write(&mut rows)) {
                     let rows = rows.iter().map(crate::storage::document::text_row).collect();
                     s.surface.construction.set_rows(rows);
                 }
@@ -183,6 +191,13 @@ impl Session {
             s.follow_points();
             result
         })
+    }
+
+    /// Raden (fra 1) som lager objektet, også når den viser et annet av objektene den lager.
+    fn owner_row(&self, id: u64) -> Option<usize> {
+        let c = &self.surface.construction;
+        let rows = crate::storage::document::rows(c);
+        crate::cas::rows::locals_after(&rows, c).defined_at(&c.get(ObjectId(id))?.name)
     }
 
     /// `written` får definisjonen eleven skrev, når den er tatt i bruk.

@@ -2,7 +2,7 @@
 //! står aldri uregnet som et svar med `=`. Raden gir en feil med skrivemåten (D52), «Ukjent navn»
 //! (D360) eller et glidertilbud (D364).
 
-use crate::common::{run_rows, ten_digits_on};
+use crate::common::{code, put, run_rows, ten_digits_on};
 use setika_api::{CasMode, CasResult, SurfaceKind};
 use setika_expr::commands::{COMMANDS, Owner};
 
@@ -86,6 +86,43 @@ fn an_argument_of_the_wrong_kind_gives_the_usage() {
         (&["A = (1, 2)", "x(A)"], "1"),
     ] {
         assert_eq!(run_rows(rows), expected, "{rows:?}");
+    }
+}
+
+/// #257: raden som skulle laget figuren, feilet. Navnet er da ukjent i radene under, også når målet
+/// har et eget navn, og ikke et ekko av kallet.
+#[test]
+fn a_figure_from_a_row_that_failed_is_an_unknown_name() {
+    for failed in ["m := Mangekant((0, 0), (4, 0))", "m := Sirkel(5, 5)"] {
+        for uses in ["Areal(m)", "A := Areal(m)", "A = Areal(m)", "2 Areal(m)", "Midtpunkt(m)"] {
+            assert_eq!(run_rows(&[failed, uses]), "ERR unknownName", "{failed}, så {uses}");
+        }
+    }
+    // Rettes raden, regner målet.
+    let mut s = ten_digits_on(SurfaceKind::Plane);
+    for (row, text) in [(1, "m := Sirkel(5, 5)"), (2, "Areal(m)"), (1, "m := Sirkel((0, 0), 2)")] {
+        assert!(matches!(s.cas_eval(row, text, CasMode::Exact), CasResult::Ok { .. }), "{text}");
+    }
+    assert_eq!(s.cas_rows()[1].output.as_ref().map(|o| o.text.as_str()), Some("4*π"));
+}
+
+/// #257: `x`, `y` og `z` er verken et punkt eller et tall, og kan ikke bli glidere.
+#[test]
+fn a_coordinate_is_not_a_place_in_a_figure() {
+    use SurfaceKind::{Plane, Space};
+    for (kind, inputs) in [
+        (
+            Plane,
+            ["Sirkel(x, 2)", "c := Sirkel((0, 0), y)", "Linje(x, (0, 1))", "Sirkel((0, 0), z)"],
+        ),
+        (Space, ["Kule(x, 2)", "K := Kule(x, 2)", "K = Kule((0, 0, 0), z)", "Linje(y, (0, 0, 1))"]),
+    ] {
+        for input in inputs {
+            let mut s = ten_digits_on(kind);
+            let row = put(&mut s, input);
+            assert!(code(&row).is_some_and(|c| c.starts_with("cas.usage")), "{input}");
+            assert_eq!(row.object, None, "{input}");
+        }
     }
 }
 

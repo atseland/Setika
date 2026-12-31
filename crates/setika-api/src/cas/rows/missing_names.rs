@@ -109,13 +109,20 @@ impl Names<'_> {
 
     /// Bokstaven uten verdi i definisjonen til `name`, eller i navnene den bygger på. Et objekt i
     /// figuren har alt en verdi. `t` er en bokstav som de andre når den ikke er parameteren:
-    /// `f = t^2 - 1` er ingen graf.
+    /// `f = t^2 - 1` er ingen graf. Feilet raden som definerer `name`, er det navnet selv som mangler
+    /// (`Areal(m)` når `m := Mangekant(…, q)` ikke ga noe, #257).
     fn inherited(&self, name: &str, seen: &mut Vec<String>) -> Option<String> {
         if self.c.find(name).is_some() || seen.iter().any(|s| s == name) {
             return None;
         }
         seen.push(name.to_owned());
-        let definition = self.definitions.get(name).filter(|d| d.sequence.is_none())?;
+        let Some(definition) = self.definitions.get(name) else {
+            let row = !is_variable(name) && !name.starts_with(super::references::PLACEHOLDER);
+            return (row && (self.known)(name)).then(|| name.to_owned());
+        };
+        if definition.sequence.is_some() {
+            return None;
+        }
         let params = definition.params.as_deref().unwrap_or_default();
         let letters = definition.pieces.iter().flat_map(|p| p.value.free_symbols());
         letters.filter(|n| !is_variable(n) && !params.contains(n)).find_map(|n| {
