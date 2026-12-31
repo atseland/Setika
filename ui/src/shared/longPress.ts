@@ -6,7 +6,8 @@ const LONG_PRESS_MS = 500;
 const SLACK = 10;
 
 /** Kaller `open` med stedet der fingeren ble satt ned, når den har ligget stille på `el`.
- * `ignore`: barna som bruker trykket selv. */
+ * `ignore`: barna som bruker trykket selv. Gir en funksjon som avbryter trykket: et drag som starter
+ * før fingeren er utenfor `SLACK`, skal ikke også åpne menyen. */
 export function longPress(
   el: HTMLElement,
   open: (at: { clientX: number; clientY: number }) => void,
@@ -54,4 +55,5 @@ export function longPress(
     },
     true,
   );
+  return end;
 }
