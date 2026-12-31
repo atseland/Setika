@@ -1,7 +1,8 @@
 //! Nullpunkter og topp- og bunnpunkter med eksakt løsning først, og kontroll av knekkpunkter.
 
 use super::answer::{Answer, shared};
-use super::features::{intersection_answer, intersections, straight};
+use super::features::{intersection_answer, intersections};
+use super::line::line_in_x;
 use super::source::{Graph, body, graph, is_graph, is_implicit, piecewise};
 use crate::construction::{GeoObject, State};
 use crate::expression::GeoEnv;
@@ -143,7 +144,7 @@ pub(crate) fn definition(
 fn reference(state: &State, id: ObjectId) -> Option<Expr> {
     let object = state.objects.get(&id)?;
     match graph(state, id)? {
-        Graph::Straight { slope, intercept } => straight(slope, intercept),
+        Graph::Straight { slope, intercept } => line_in_x(state, object, slope, intercept).0,
         Graph::Body { .. } if object.kind == ObjectKind::Function => {
             Some(Expr::symbol(object.name.clone()))
         }

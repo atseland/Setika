@@ -1,8 +1,10 @@
 //! Skjæringer mellom grafer, sirkler og kjeglesnitt: eksakte krysninger og det numeriske søket.
 
 use super::answer::Answer;
-use super::features::straight;
 use super::implicit;
+use super::line::{
+    exact_line, line_coefficients, line_in_x, solved, touches_settled, written_line,
+};
 use super::roots::{Branch, branches, difference, interval};
 use super::source::{bounds_of, graph, is_implicit, piecewise};
 use crate::construction::{GeoObject, State};
@@ -40,16 +42,15 @@ pub(super) fn find_intersections(
         xs.into_iter().map(|x| Point2::new(x, f(x))).filter(|p| p.is_finite()).collect::<Vec<_>>()
     };
     if let Some(l) = other.value.as_linear() {
-        let line = match l.dir.unit() {
+        let (line, exact) = match l.dir.unit() {
             Some(unit) if unit.x.abs() > geom::EPS => {
                 let slope = unit.y / unit.x;
-                written_line(state, other, false)
-                    .or_else(|| straight(slope, l.origin.y - slope * l.origin.x))
+                line_in_x(state, other, slope, l.origin.y - slope * l.origin.x)
             }
             // En bratt linje er ikke loddrett når den er skrevet `y = 10^11*x` (#178). En loddrett
             // linje møter grafen i høyst ett punkt, uansett intervall.
-            _ => match written_line(state, other, true) {
-                Some(line) => Some(line),
+            _ => match written_line(state, other) {
+                Some(line) => (Some(line), true),
                 // Ett punkt, ikke en kurve: `1/(1/x)` har ingen verdi i 0.
                 None => {
                     let env = GeoEnv::strict(state);
@@ -65,8 +66,12 @@ pub(super) fn find_intersections(
             return Answer::of_none();
         }
         let on_line = |p: &Point2| l.contains_param(l.project_unbounded(*p));
-        let targets = own.iter().map(|branch| difference(branch, &line)).collect();
-        return crossings(state, targets, from, to, &f).filtered(|p| p.is_finite() && on_line(p));
+        let targets: Vec<_> = own.iter().map(|branch| difference(branch, &line)).collect();
+        let mut found = crossings(state, targets.clone(), from, to, &f);
+        if !exact {
+            found = touches_settled(state, found, targets, interval(from, to), &f);
+        }
+        return found.filtered(|p| p.is_finite() && on_line(p));
     }
     // Sirkler og kjeglesnitt er geometri, og avgrenser søket selv; motoren eier dem ikke.
     // Under en bevegelse gjøres bare det numeriske søket: det symbolske kan ta hundrevis av
@@ -243,18 +248,14 @@ fn implicit_crossings(
     };
     let Some(unit) = l.dir.unit() else { return Answer::of(Vec::new()) };
     let on_line = |p: &Point2| p.is_finite() && l.contains_param(l.project_unbounded(*p));
-    let exact = exact_equation(state, a);
     if unit.x.abs() > geom::EPS {
         let slope = unit.y / unit.x;
-        let value = exact
-            .and_then(|line| solved(&line, "y", "x"))
-            .or_else(|| written_line(state, object, false))
-            .or_else(|| straight(slope, l.origin.y - slope * l.origin.x));
+        let (value, _) = line_in_x(state, object, slope, l.origin.y - slope * l.origin.x);
         let Some(value) = value else { return Answer::of_none() };
         let f = |x: f64| l.origin.y + slope * (x - l.origin.x);
         return crossings(state, vec![replace_y(&e, &value)], from, to, &f).filtered(on_line);
     }
-    let value = exact
+    let value = exact_equation(state, a)
         .and_then(|line| solved(&line, "x", "y"))
         .or_else(|| crate::construction::literal(l.origin.x).ok());
     let Some(value) = value else { return Answer::of_none() };
@@ -269,43 +270,6 @@ fn implicit_crossings(
         *p = Point2::new(l.origin.x + (p.y - l.origin.y) * unit.x / unit.y, p.y);
     }
     found.filtered(|p| on_line(p) && p.x >= from && p.x <= to)
-}
-
-/// `name` som et uttrykk i `other`, fra den lineære likningen `line = 0`.
-fn solved(line: &Expr, name: &str, other: &str) -> Option<Expr> {
-    let at = |v: i64| crate::symbolic::substitute(line, &[(name.into(), Expr::int(v))]);
-    let sub = |a, b| Expr::binary(BinaryOp::Sub, a, b);
-    let slope = crate::symbolic::substitute(&sub(at(1), at(0)), &[(other.into(), Expr::int(0))]);
-    let steep = eval_f64(&slope, &setika_expr::EmptyEnv).ok()?;
-    (steep.is_finite() && steep != 0.0)
-        .then(|| Expr::negate(Expr::binary(BinaryOp::Div, at(0), slope)))
-}
-
-/// Høyresiden i linjen `y = a·x + b` slik den er skrevet, når den bare har tall og de fire
-/// regneartene. Flyttallene i figuren gjør `1.0000000000000001` til 1, og da blir en linje like
-/// utenfor en parabel en tangent (#219). Med `any` også når den har potenser, røtter og funksjoner
-/// av tall.
-fn written_line(state: &State, line: &GeoObject, any: bool) -> Option<Expr> {
-    fn plain(e: &Expr) -> bool {
-        match e {
-            Expr::Number(_) => true,
-            Expr::Symbol(s) => s == "x",
-            Expr::Unary { op: UnaryOp::Neg, expr } => plain(expr),
-            Expr::Binary {
-                op: BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul | BinaryOp::Div,
-                lhs,
-                rhs,
-            } => plain(lhs) && plain(rhs),
-            _ => false,
-        }
-    }
-    let lookup = crate::symbolic::StateLookup(state);
-    let written = crate::symbolic::expand(line.effective_expr()?, &lookup).ok()?;
-    let known = |e: &&Expr| match any {
-        true => e.free_symbols().iter().all(|s| s == "x"),
-        false => plain(e),
-    };
-    crate::expression::explicit_graph(&written).filter(known).cloned()
 }
 
 /// Møtepunktene mellom grafen og kjeglesnittet hos motoren, og om likningen var eksakt. Den eksakte
@@ -445,7 +409,7 @@ fn exact_crossings(
     Some(setika_cas::with_time_limit(limit, || crossings(state, targets, from, to, f)))
 }
 
-fn square(e: Expr) -> Expr {
+pub(super) fn square(e: Expr) -> Expr {
     Expr::binary(BinaryOp::Pow, e, Expr::int(2))
 }
 
@@ -584,6 +548,14 @@ pub(crate) fn exact_conic_equation(state: &State, conic: &GeoObject) -> Option<E
 /// punktene slik de er skrevet, også når kurven er laget av punkter (`Linje(A, B)`). `None` når den
 /// ikke finnes, eller ikke går gjennom kurven i figuren.
 pub(crate) fn exact_equation(state: &State, id: ObjectId) -> Option<Expr> {
+    exact_equation_within(state, id, LINE_DEPTH)
+}
+
+/// Hvor mange linjer på rad som følges (en parallell til en parallell). Grensen verner stakken.
+const LINE_DEPTH: u32 = 8;
+
+/// [`exact_equation`], der en linje kan bygge på `depth` andre linjer.
+pub(super) fn exact_equation_within(state: &State, id: ObjectId, depth: u32) -> Option<Expr> {
     let object = state.objects.get(&id)?;
     let lookup = crate::symbolic::StateLookup(state);
     let written =
@@ -613,7 +585,7 @@ pub(crate) fn exact_equation(state: &State, id: ObjectId) -> Option<Expr> {
         value => {
             let line = value.as_linear()?;
             let samples = [line.origin, line.at(1.0)];
-            written.or_else(|| exact_line(state, object)).filter(|e| passes(e, samples))
+            written.or_else(|| exact_line(state, object, depth)).filter(|e| passes(e, samples))
         }
     }
 }
@@ -629,36 +601,13 @@ fn written_when_rounded(state: &State, id: ObjectId, figure: Option<Expr>) -> Op
 
 /// Punktet `id` med koordinatene slik de er skrevet. Tallene til et fritt punkt er definisjonen
 /// selv, så de er eksakte uansett antall sifre, i motsetning til i [`literal_point`].
-fn given_point(state: &State, id: ObjectId) -> Option<[Expr; 2]> {
+pub(super) fn given_point(state: &State, id: ObjectId) -> Option<[Expr; 2]> {
     match &state.objects.get(&id)?.definition {
         Definition::FreePoint { x, y } => {
             let num = |n| crate::construction::literal(n).ok();
             Some([num(*x)?, num(*y)?])
         }
         _ => exact_object(state, id, true),
-    }
-}
-
-/// Linjen, linjestykket eller strålen gjennom to punkter som er gitt eksakt.
-fn exact_line(state: &State, line: &GeoObject) -> Option<Expr> {
-    let sub = |a, b| Expr::binary(BinaryOp::Sub, a, b);
-    let mul = |a, b| Expr::binary(BinaryOp::Mul, a, b);
-    let through = |[x1, y1]: [Expr; 2], [x2, y2]: [Expr; 2]| {
-        let (x, y) = (Expr::symbol("x"), Expr::symbol("y"));
-        sub(mul(sub(y, y1.clone()), sub(x2, x1.clone())), mul(sub(x, x1), sub(y2, y1)))
-    };
-    let ends = |state: &State, a, b| Some(through(given_point(state, a)?, given_point(state, b)?));
-    match &line.definition {
-        Definition::LineThrough { a, b }
-        | Definition::Segment { a, b }
-        | Definition::Ray { start: a, through: b } => ends(state, *a, *b),
-        Definition::Inline(d) if matches!(d.tool(), "LineThrough" | "Segment" | "Ray") => {
-            let [a, b] = d.arguments() else { return None };
-            let mut scratch = state.draft();
-            let (a, b) = (argument_id(&mut scratch, a)?, argument_id(&mut scratch, b)?);
-            ends(&scratch, a, b)
-        }
-        _ => None,
     }
 }
 
@@ -1085,7 +1034,7 @@ fn same_point(found: [Expr; 2], value: Point2) -> Option<[Expr; 2]> {
 }
 
 /// Objektet `e` står for: navnet, eller et argument skrevet inne i en kommando, laget i `scratch`.
-fn argument_id(scratch: &mut State, e: &Expr) -> Option<ObjectId> {
+pub(super) fn argument_id(scratch: &mut State, e: &Expr) -> Option<ObjectId> {
     if let Expr::Symbol(name) = e
         && let Ok(object) = scratch.by_name(name)
     {
@@ -1149,36 +1098,12 @@ fn directrix_equation(state: &State, conic: &GeoObject, roots: bool) -> Option<E
         |a, b| Expr::binary(BinaryOp::Mul, a, b),
     );
     let (x, y) = (Expr::symbol("x"), Expr::symbol("y"));
-    let [a, b, c] = line_coefficients(&scratch, directrix)?;
+    let [a, b, c] = line_coefficients(&scratch, directrix, LINE_DEPTH)?;
     let [fx, fy] = focus;
     let length = add(square(a.clone()), square(b.clone()));
     let apart = add(square(sub(x.clone(), fx)), square(sub(y.clone(), fy)));
     let across = add(add(mul(a, x), mul(b, y)), c);
     Some(sub(mul(length, apart), square(across)))
-}
-
-/// `[a, b, c]` i `a·x + b·y + c = 0` for linjen `id`: fra likningen slik den er skrevet, og ellers
-/// fra tallene i figuren når de kan være skrevet av eleven ([`short`]).
-fn line_coefficients(state: &State, id: ObjectId) -> Option<[Expr; 3]> {
-    let line = state.objects.get(&id)?.value.as_linear()?;
-    let sub = |a, b| Expr::binary(BinaryOp::Sub, a, b);
-    let mul = |a, b| Expr::binary(BinaryOp::Mul, a, b);
-    if let Some(e) = exact_equation(state, id) {
-        let at = |x, y| {
-            setika_cas::simplify(&replace_y(&replace_symbol(&e, "x", &Expr::int(x)), &Expr::int(y)))
-        };
-        if let (Ok(c), Ok(a), Ok(b)) = (at(0, 0), at(1, 0), at(0, 1)) {
-            return Some([sub(a, c.clone()), sub(b, c.clone()), c]);
-        }
-    }
-    let (o, u) = (line.origin, line.dir);
-    if ![o.x, o.y, u.x, u.y].into_iter().all(short) {
-        return None;
-    }
-    let num = |n| crate::construction::literal(n).ok();
-    let (a, b) = (num(u.y)?, Expr::negate(num(u.x)?));
-    let c = sub(mul(num(u.x)?, num(o.y)?), mul(num(u.y)?, num(o.x)?));
-    Some([a, b, c])
 }
 
 /// Om likningen bygd fra definisjonen går gjennom kjeglesnittet slik det er regnet.
@@ -1233,7 +1158,7 @@ fn beyond_noise(q: &[f64; 6], f: &dyn Fn(f64) -> f64, p: Point2) -> bool {
 }
 
 /// `expr` med `name` byttet ut med `value`.
-fn replace_symbol(expr: &Expr, name: &str, value: &Expr) -> Expr {
+pub(super) fn replace_symbol(expr: &Expr, name: &str, value: &Expr) -> Expr {
     match expr {
         Expr::Symbol(s) if s == name => value.clone(),
         other => other.map_children(|e| replace_symbol(e, name, value)),
@@ -1242,14 +1167,14 @@ fn replace_symbol(expr: &Expr, name: &str, value: &Expr) -> Expr {
 
 /// Om tallet kan være skrevet av eleven: høyst 12 gjeldende sifre. En rot eller `1/3` er lagret
 /// med 16 til 17 sifre, og som desimaltall er den ikke eksakt.
-fn short(v: f64) -> bool {
+pub(super) fn short(v: f64) -> bool {
     let text = format!("{v:e}");
     let mantissa = text.split('e').next().unwrap_or_default();
     mantissa.chars().filter(char::is_ascii_digit).count() <= 12
 }
 
 /// `expr` med `y` byttet ut med `value`.
-fn replace_y(expr: &Expr, value: &Expr) -> Expr {
+pub(super) fn replace_y(expr: &Expr, value: &Expr) -> Expr {
     match expr {
         Expr::Symbol(s) if s == "y" => value.clone(),
         other => other.map_children(|e| replace_y(e, value)),
