@@ -31,10 +31,13 @@ fn drag(s: &mut Session, value: f64) -> String {
     last(s)
 }
 
+/// Radene, og svaret i den siste for hver verdi av glideren.
+type Case<'a> = (&'a [&'a str], &'a [(f64, &'a str)]);
+
 /// Hver rad står med alle løsningene for hver verdi, uten nye rader, i begge retninger.
 #[test]
 fn every_solution_appears_as_the_slider_moves() {
-    let cases: &[(&[&str], &[(f64, &str)])] = &[
+    let cases: &[Case<'_>] = &[
         (
             &["a := 0", "f(x) := x^2", "Skjæring(f, y = a)"],
             &[
