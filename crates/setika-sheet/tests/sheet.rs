@@ -296,7 +296,58 @@ fn text_results() {
     ] {
         assert_eq!(eval(f, &data), Value::Text(t.into()), "{f}");
     }
-    assert_eq!(eval("=Hvis(A1<2, 1)", &data), Value::Empty);
+}
+
+/// Uten ellers-verdi er `Hvis` usann, altså 0, også inne i en regning.
+#[test]
+fn an_if_without_an_otherwise_value_is_zero() {
+    let data = [("A1", "5")];
+    assert_number("=Hvis(A1<2; 1)", &data, 0.0);
+    assert_number("=Hvis(A1<2; \"ja\"; A1<3; 7)", &data, 0.0);
+    assert_number("=Hvis(A1<2; 1)+1", &data, 1.0);
+    assert_number("=Hvis(A1>2; Hvis(A1>7; 1))", &data, 0.0);
+    assert_number("=Hvis(A1>2; 1)", &data, 1.0);
+}
+
+/// To anførselstegn etter hverandre er ett i teksten, som i Excel.
+#[test]
+fn quotes_in_a_text_are_doubled() {
+    let data = [("A1", "x")];
+    for (f, t) in [
+        (r#"="a""b""#, r#"a"b"#),
+        (r#"="""a""""#, r#""a""#),
+        (r#"="""""#, r#"""#),
+        (r#"="""#, ""),
+        (r#"="A1;B2""<>""#, r#"A1;B2"<>"#),
+        (r#"="a\"b""#, r#"a"b"#),
+        (r#"=Hvis(A1="x"; "ja"""; "nei")"#, r#"ja""#),
+    ] {
+        assert_eq!(eval(f, &data), Value::Text(t.into()), "{f}");
+    }
+    // Referanser utenfor teksten følger med når formelen kopieres, og teksten står.
+    let mut sheet = Sheet::new();
+    sheet.set(at("B1"), r#"=Hvis(A1="a""A1";1;2)"#, &EmptyEnv);
+    assert_eq!(sheet.copied_input(at("B1"), at("B2")), r#"=Hvis(A2="a""A1";1;2)"#);
+}
+
+/// «Ulik» er alle cellene som ikke er like: også tomme celler, tekst og feilceller, som i Excel.
+#[test]
+fn count_if_counts_empty_cells() {
+    let data = [("A1", "3"), ("A2", "4"), ("A4", "ja"), ("A5", "=1/0"), ("A6", "=\"\"")];
+    for (criterion, expected) in [
+        ("\"<>3\"", 6.0),
+        ("\"<>ja\"", 6.0),
+        ("\"<>5\"", 7.0),
+        ("\"\"", 3.0),
+        ("\"=\"", 2.0),
+        ("\"<>\"", 5.0),
+        ("\"=3\"", 1.0),
+        ("x≠3", 1.0),
+    ] {
+        assert_number(&format!("=AntallHvis(A1:A7; {criterion})"), &data, expected);
+    }
+    assert_number("=AntallHvis(C1:C3; \"<>3\")", &data, 3.0);
+    assert_number("=AntallHvis(C1; \"\")", &data, 1.0);
 }
 
 #[test]
@@ -367,7 +418,12 @@ fn an_intermediate_step_without_an_answer_is_an_error() {
     // Det som ikke regnes ut eller ikke avgjør, gir ingen feil.
     assert_number("=Hvis(A1=0; 0; 1/A1)", &data, 0.0);
     assert_number("=Hvis(A1=0 eller 1/A1>5; 1; 0)", &data, 1.0);
-    assert_number("=Eller(A1=0; 1/A1>5)", &data, 1.0);
+    // `OG` og `ELLER` regner ut alle vilkårene, som i Excel.
+    for f in ["=Eller(A1=0; 1/A1>5)", "=Eller(1/A1>5; A1=0)", "=Og(0; 1/0>50%)", "=Og(1/A1; 0)"] {
+        assert_eq!(error_of(f, &data).code(), "#DIV/0", "{f}");
+    }
+    assert_number("=Og(A2; A2>9; 1)", &data, 0.0);
+    assert_number("=Eller(A1; A2>9; A2)", &data, 1.0);
     assert_number("=Antall(A1:A2; 1/A1)", &data, 2.0);
 }
 

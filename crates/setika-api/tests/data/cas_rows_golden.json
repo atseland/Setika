@@ -2093,6 +2093,13 @@
         "inputViewLatex": "A_{1} + 1",
         "mode": "exact",
         "noGraph": true,
+        "note": {
+          "code": "cas.cellName",
+          "message": "CAS leser ikke cellene i regnearket, så A1 er en bokstav her.",
+          "params": {
+            "name": "A1"
+          }
+        },
         "output": {
           "latex": "A_{1} + 1",
           "text": "A1 + 1"
@@ -2308,6 +2315,13 @@
           "inputViewLatex": "A_{1} + 1",
           "mode": "exact",
           "noGraph": true,
+          "note": {
+            "code": "cas.cellName",
+            "message": "CAS leser ikke cellene i regnearket, så A1 er en bokstav her.",
+            "params": {
+              "name": "A1"
+            }
+          },
           "output": {
             "latex": "A_{1} + 1",
             "text": "A1 + 1"
@@ -2546,6 +2560,13 @@
             "inputViewLatex": "A_{1} + 1",
             "mode": "exact",
             "noGraph": true,
+            "note": {
+              "code": "cas.cellName",
+              "message": "CAS leser ikke cellene i regnearket, så A1 er en bokstav her.",
+              "params": {
+                "name": "A1"
+              }
+            },
             "output": {
               "latex": "A_{1} + 1",
               "text": "A1 + 1"
@@ -2821,6 +2842,13 @@
             "inputViewLatex": "A_{1} + 1",
             "mode": "exact",
             "noGraph": true,
+            "note": {
+              "code": "cas.cellName",
+              "message": "CAS leser ikke cellene i regnearket, så A1 er en bokstav her.",
+              "params": {
+                "name": "A1"
+              }
+            },
             "output": {
               "latex": "A_{1} + 1",
               "text": "A1 + 1"
@@ -3050,6 +3078,13 @@
             "inputViewLatex": "A_{1} + 1",
             "mode": "exact",
             "noGraph": true,
+            "note": {
+              "code": "cas.cellName",
+              "message": "CAS leser ikke cellene i regnearket, så A1 er en bokstav her.",
+              "params": {
+                "name": "A1"
+              }
+            },
             "output": {
               "latex": "A_{1} + 1",
               "text": "A1 + 1"

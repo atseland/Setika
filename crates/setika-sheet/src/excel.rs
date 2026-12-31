@@ -293,15 +293,18 @@ impl Writer<'_> {
     }
 
     /// `AntallHvis` med et vilkår som tekst, tall eller celle blir `COUNTIF`, og sammenlikninger
-    /// av `x` blir `COUNTIFS` når det er flere. Excel teller også tomme celler som ulike, så `<>`
-    /// kan ikke skrives.
+    /// av `x` blir `COUNTIFS` når det er flere. `x≠3` gjelder bare tall, mens Excels `<>` også
+    /// teller tekst og tomme celler, så den kan ikke skrives.
     fn count_if(&mut self, args: &[Expr]) -> Option<Written> {
         let [target, criterion] = args else { return None };
         functions::range_argument(target)?;
         let range = self.expr(target)?.0;
         if criterion.mentions("x") {
             let mut conditions = Vec::new();
-            self.conditions_on_x(criterion, &mut conditions)?;
+            // Et annet vilkår som krever et tall, tar bort teksten og de tomme cellene.
+            if self.conditions_on_x(criterion, &mut conditions)? {
+                return None;
+            }
             let name = if conditions.len() == 1 { "COUNTIF" } else { "COUNTIFS" };
             let args: Vec<String> =
                 conditions.into_iter().flat_map(|condition| [range.clone(), condition]).collect();
@@ -311,7 +314,8 @@ impl Writer<'_> {
             Expr::Text(text) => {
                 let (comparison, rest) = functions::split_criterion(text);
                 match crate::number::parse_percent(rest) {
-                    Some(v) => criterion_text(comparison, Err(v))?,
+                    Some(v) => criterion_text(comparison, Err(v)),
+                    None if rest.is_empty() => quoted(text.trim())?,
                     // `*`, `?` og `~` er jokertegn i Excel.
                     None => {
                         let literal: String = rest
@@ -322,6 +326,7 @@ impl Writer<'_> {
                             .collect();
                         match comparison {
                             Comparison::Equal => quoted(&format!("={literal}"))?,
+                            Comparison::Unequal => quoted(&format!("<>{literal}"))?,
                             _ => return None,
                         }
                     }
@@ -332,37 +337,38 @@ impl Writer<'_> {
         Some(call("COUNTIF", &[range, criterion]))
     }
 
-    fn conditions_on_x(&mut self, criterion: &Expr, out: &mut Vec<String>) -> Option<()> {
+    /// Vilkårene i `criterion`, og om alle er `≠`.
+    fn conditions_on_x(&mut self, criterion: &Expr, out: &mut Vec<String>) -> Option<bool> {
         if let Expr::Binary { op: BinaryOp::And, lhs, rhs } = criterion {
-            self.conditions_on_x(lhs, out)?;
-            return self.conditions_on_x(rhs, out);
+            let (a, b) = (self.conditions_on_x(lhs, out)?, self.conditions_on_x(rhs, out)?);
+            return Some(a && b);
         }
         let (comparison, other) = functions::comparison_with_x(criterion)?;
         let number = match other {
             Expr::Number(n) => Err(n.to_f64()),
             _ => Ok(self.side(other)?),
         };
-        out.push(criterion_text(comparison, number)?);
-        Some(())
+        out.push(criterion_text(comparison, number));
+        Some(comparison == Comparison::Unequal)
     }
 }
 
 /// Vilkåret Excel får: `">2"`, `">"&2.5` eller `">"&B1`. Et desimaltall settes sammen med
 /// tegnet av Excel selv, for i teksten måtte det stått med desimaltegnet til leseren.
-fn criterion_text(comparison: Comparison, wanted: Result<String, f64>) -> Option<String> {
+fn criterion_text(comparison: Comparison, wanted: Result<String, f64>) -> String {
     let sign = match comparison {
         Comparison::Equal => "=",
         Comparison::Less => "<",
         Comparison::LessOrEqual => "<=",
         Comparison::Greater => ">",
         Comparison::GreaterOrEqual => ">=",
-        Comparison::Unequal => return None,
+        Comparison::Unequal => "<>",
     };
-    Some(match wanted {
+    match wanted {
         Err(v) if v.fract() == 0.0 => format!("\"{sign}{v}\""),
         Err(v) => format!("\"{sign}\"&{v}"),
         Ok(written) => format!("\"{sign}\"&{written}"),
-    })
+    }
 }
 
 #[cfg(test)]
@@ -421,6 +427,8 @@ mod tests {
             ("=Hvis(A1=5 og A2>1;1;0)", "IF(AND(A1=5,A2>1),1,0)"),
             ("=Hvis(A1>9;1;A1>7;2;A1>4;3;4)", "IF(A1>9,1,IF(A1>7,2,IF(A1>4,3,4)))"),
             (r#"=Hvis(A1="a;b";1;0)"#, r#"IF(A1="a;b",1,0)"#),
+            ("=Hvis(A1>9;1)", "IF(A1>9,1,0)"),
+            ("=A1>2 eller A2>9", "IF(OR(A1>2,A2>9),1,0)"),
             ("=A1>2", "IF(A1>2,1,0)"),
             ("=(A1>2)+(A2>2)", "(A1>2)+(A2>2)"),
             ("=(A1>2)=1", "IF(IF(A1>2,1,0)=1,1,0)"),
@@ -453,6 +461,10 @@ mod tests {
             (r#"=AntallHvis(A1:A3;"≥ 2.5")"#, r#"COUNTIF(A1:A3,">="&2.5)"#),
             (r#"=AntallHvis(A1:A3;"j*")"#, r#"COUNTIF(A1:A3,"=j~*")"#),
             ("=AntallHvis(A1:A3;3)", "COUNTIF(A1:A3,3)"),
+            (r#"=AntallHvis(A1:A3;"<>3")"#, r#"COUNTIF(A1:A3,"<>3")"#),
+            (r#"=AntallHvis(A1:A3;"≠ ja")"#, r#"COUNTIF(A1:A3,"<>ja")"#),
+            (r#"=AntallHvis(A1:A3;"")"#, r#"COUNTIF(A1:A3,"")"#),
+            ("=AntallHvis(A1:A3;x>1 og x≠3)", r#"COUNTIFS(A1:A3,">1",A1:A3,"<>3")"#),
         ] {
             assert_eq!(excel(input).as_deref(), Some(expected), "{input}");
         }
@@ -487,7 +499,7 @@ mod tests {
             "=A3^(1/3)",
             "=(A1-5)^(A2-3)",
             "=AntallHvis(A1:A3;x≠3)",
-            r#"=AntallHvis(A1:A3;"<>3")"#,
+            "=AntallHvis(A1:A3;x≠3 og x≠5)",
             "=AntallHvis(A1:A3;x<3 eller x>4)",
             "=AntallHvis({1;2;3};x>1)",
         ] {

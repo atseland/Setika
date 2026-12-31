@@ -132,6 +132,11 @@ pub(super) fn compare(s: &Session, log: &[String]) {
     // Det `Session::cas_rows` legger på, uten noe husket.
     rows::shown_rows(&mut fresh, &rows, c, &cas, form, &mut names, None);
     let fresh: Vec<_> = fresh.into_iter().map(std::sync::Arc::unwrap_or_clone).collect();
+    // Merknaden om cellene (`Memo::tell_cells`) settes utenfor hukommelsen, hver gang.
+    let mut remembered = remembered;
+    for row in &mut remembered {
+        row.note.take_if(|note| note.code == "cas.cellName");
+    }
     if remembered != fresh {
         for (a, b) in remembered.iter().zip(&fresh) {
             if a != b {

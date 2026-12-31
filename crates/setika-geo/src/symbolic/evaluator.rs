@@ -505,6 +505,23 @@ impl Evaluator<'_> {
                 inner.extend(params.iter().cloned());
                 expr.try_map_children(|e| self.walk(e, &inner, keep, depth))?
             }
+            // Avgjør den første siden alene, regnes den andre ikke ut, så bruddene i den gjelder
+            // ikke: `x > 0 og 1/x > 2` er usant i 0 ([`cas::computed_parts`]).
+            Expr::Binary { op: op @ (BinaryOp::And | BinaryOp::Or), lhs, rhs }
+                if watched::active() =>
+            {
+                let lhs = self.walk(lhs, bound, keep, depth)?;
+                let (walked, broken) = watched::aside(|| self.walk(rhs, bound, keep, depth));
+                let decided = cas::decide(&lhs) == Some(*op == BinaryOp::Or);
+                let rhs = match walked {
+                    Err(e) if decided && watched::is_outside(&e) => (**rhs).clone(),
+                    other => other?,
+                };
+                if !decided {
+                    watched::found(broken);
+                }
+                Expr::binary(*op, lhs, rhs)
+            }
             other => other.try_map_children(|e| self.walk(e, bound, keep, depth))?,
         };
         if size(&out) > MAX_NODES {
@@ -1957,6 +1974,18 @@ impl Evaluator<'_> {
                 (true, _) => Err(msg!("list.summaryInterval", name = name)),
                 (false, _) => Err(msg!("list.summaryFunction", name = name)),
             };
+        }
+        // Et navn uten verdi er ikke en liste. Lista kan ha stått i en rad som nå feiler, og da er
+        // `Sum(liste1)` ikke `liste1` og `Antall(liste1)` ikke 1. `x` er variabelen i et uttrykk.
+        if op.summarizes()
+            && let [Expr::Symbol(s)] = args
+            && s != "x"
+            && !bound.contains(s)
+            && !keep.contains(s)
+            && !self.lookup.defines(s)
+            && self.binding(s, depth)?.is_none()
+        {
+            return Err(msg!("list.notAList", name = s));
         }
         let walked = if op == lists::Op::Zip {
             let names = lists::zip_names(args)?;

@@ -14,15 +14,19 @@ use crate::{ErrorDto, Session, SheetReply, SurfaceKind};
 /// Det som sist ble kopiert eller klippet ut i regnearket. Hører ikke til dokumentet, så det
 /// overlever «Nytt».
 #[derive(Debug, Default)]
-pub(crate) struct Clipboard(Option<Copied>);
+pub(crate) struct Clipboard {
+    copied: Option<Copied>,
+    /// Utklippene som er tatt, så hvert får sitt nummer.
+    cuts: u64,
+}
 
 #[derive(Debug, Clone)]
 struct Copied {
     /// Teksten som ble lagt på utklippstavlen.
     text: String,
     clip: Clip,
-    /// Klippet ut, og fra hvilket ark ([`Session::sheet_id`]): cellene flyttes.
-    cut: Option<SheetId>,
+    /// Klippet ut, fra hvilket ark ([`Session::sheet_id`]) og med hvilket nummer: cellene flyttes.
+    cut: Option<(SheetId, u64)>,
 }
 
 /// Dokumentet og flaten arket hører til.
@@ -31,12 +35,12 @@ type SheetId = (u64, SurfaceKind);
 impl Clipboard {
     /// Glem det som er kopiert.
     pub(crate) fn clear(&mut self) {
-        self.0 = None;
+        self.copied = None;
     }
 
     /// Utklippet, når `text` er teksten det la på utklippstavlen.
     fn matching(&self, text: &str) -> Option<Copied> {
-        self.0.clone().filter(|c| normalized(&c.text) == normalized(text))
+        self.copied.clone().filter(|c| normalized(&c.text) == normalized(text))
     }
 }
 
@@ -57,8 +61,9 @@ impl Session {
         let text = self.sheet_copy(range, cut)?;
         let source = block(parse_range(range)?)?;
         let clip = self.construction().sheet().clip(source);
-        let cut = cut.then(|| self.sheet_id());
-        self.clipboard = Clipboard(Some(Copied { text: text.clone(), clip, cut }));
+        self.clipboard.cuts += u64::from(cut);
+        let cut = cut.then(|| (self.sheet_id(), self.clipboard.cuts));
+        self.clipboard.copied = Some(Copied { text: text.clone(), clip, cut });
         Ok(text)
     }
 
@@ -71,8 +76,8 @@ impl Session {
         let Some(own) = self.clipboard.matching(text) else {
             return self.sheet_paste(&destination.start().to_string(), text);
         };
-        if let Some(sheet) = own.cut {
-            let here = sheet == self.sheet_id();
+        if let Some((sheet, number)) = own.cut {
+            let here = (sheet == self.sheet_id()).then_some(number);
             return self
                 .with_moved_cells(|c| c.move_cells(&own.clip, destination.start(), here))
                 .map_err(|e| failed(&e));

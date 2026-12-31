@@ -795,7 +795,12 @@ pub(crate) fn rename(text: &str, renames: &[(String, String)]) -> String {
     let mut rest = text;
     let mut quoted = false;
     while let Some(c) = rest.chars().next() {
-        if !quoted && is_word(c) {
+        if !quoted && c.is_ascii_digit() {
+            // Tallet foran et navn (`2A1`) er ikke med i navnet.
+            let end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+            out.push_str(&rest[..end]);
+            rest = &rest[end..];
+        } else if !quoted && is_word(c) {
             let end = rest.find(|c| !(is_word(c) || c == '\'')).unwrap_or(rest.len());
             let word = &rest[..end];
             let called = rest[end..].starts_with('(');

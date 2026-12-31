@@ -4,6 +4,7 @@ use setika_expr::msg;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use setika_expr::commands::SheetOp;
 use setika_expr::{
     Expr, Message, ParseContext, RelOp, UnaryOp, is_builtin_function, parse_formula_with,
 };
@@ -154,7 +155,7 @@ fn expression(pieces: &[Piece], ctx: &Arc<ParseContext>) -> Result<Expr, CellErr
         return Err(CellError::Syntax(msg!("cell.walrus")));
     }
     let expr = parse_formula_with(&text, &ctx).map_err(|e| CellError::Syntax(e.message))?;
-    Ok(comparisons(expr))
+    Ok(as_excel(expr))
 }
 
 /// Navnet på et kall til en funksjon regnearket ikke har, slik brukeren skrev det: `SUMIF(…)` eller
@@ -280,12 +281,13 @@ fn as_written(m: &Message, pieces: &[Piece]) -> Message {
     m
 }
 
-/// Skriv likheter om til kall, siden evaluatoren ikke regner ut likninger. På øverste nivå
-/// tolker parseren `A1 = B1` som en tilordning.
-fn comparisons(expr: Expr) -> Expr {
-    let equals = |a: Expr, b: Expr| Expr::call(EQUALS, vec![comparisons(a), comparisons(b)]);
-    let boxed = |e: Box<Expr>| Box::new(comparisons(*e));
-    let each = |v: Vec<Expr>| v.into_iter().map(comparisons).collect();
+/// Uttrykket med Excels regler der arket skiller seg fra CAS. En likhet er et kall, siden
+/// evaluatoren ikke regner ut likninger (på øverste nivå tolker parseren `A1 = B1` som en
+/// tilordning), og `Hvis` uten ellers-verdi er usann, altså 0.
+fn as_excel(expr: Expr) -> Expr {
+    let equals = |a: Expr, b: Expr| Expr::call(EQUALS, vec![as_excel(a), as_excel(b)]);
+    let boxed = |e: Box<Expr>| Box::new(as_excel(*e));
+    let each = |v: Vec<Expr>| v.into_iter().map(as_excel).collect();
     match expr {
         Expr::Equation { lhs, rhs } => equals(*lhs, *rhs),
         Expr::Assign { name, params, mut pieces } if pieces.len() == 1 => {
@@ -300,7 +302,13 @@ fn comparisons(expr: Expr) -> Expr {
         Expr::Relation { op, lhs, rhs } => Expr::Relation { op, lhs: boxed(lhs), rhs: boxed(rhs) },
         Expr::Unary { op, expr } => Expr::Unary { op, expr: boxed(expr) },
         Expr::Binary { op, lhs, rhs } => Expr::Binary { op, lhs: boxed(lhs), rhs: boxed(rhs) },
-        Expr::Call { name, args } => Expr::Call { name, args: each(args) },
+        Expr::Call { name, args } => {
+            let mut args: Vec<Expr> = each(args);
+            if name == SheetOp::If.expression_name() && !args.is_empty() && args.len().is_multiple_of(2) {
+                args.push(Expr::int(0));
+            }
+            Expr::Call { name, args }
+        }
         Expr::List(v) => Expr::List(each(v)),
         Expr::Tuple(v) => Expr::Tuple(each(v)),
         other => other,

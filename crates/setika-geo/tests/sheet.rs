@@ -184,7 +184,7 @@ fn moved_cells_take_objects_and_charts_along() {
     };
 
     let clip = cut(&mut c);
-    assert!(c.move_cells(&clip, at("C5"), true).unwrap().is_some());
+    assert!(c.move_cells(&clip, at("C5"), Some(1)).unwrap().is_some());
     assert_eq!(point(&c, "P"), Some(Point2::new(3.0, 4.0)));
     assert_eq!(charted(&c), (at("C5"), at("D5"), at("D1")));
     set(&mut c, "C5", "1").unwrap();
@@ -203,7 +203,7 @@ fn moved_cells_take_objects_and_charts_along() {
         if rewritten {
             set(&mut c, "A1", "8").unwrap();
         }
-        assert!(c.move_cells(&clip, at("C5"), cut_here).unwrap().is_none());
+        assert!(c.move_cells(&clip, at("C5"), cut_here.then_some(1)).unwrap().is_none());
         assert_eq!(c.sheet().input(at("C5")), "3");
         assert_eq!(charted(&c), (at("A1"), at("B1"), at("D1")));
     }

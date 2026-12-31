@@ -808,22 +808,9 @@ fn split_if(param: &str, value: &Expr) -> Option<Vec<Piece>> {
     let mut out = Vec::new();
     for [condition, value] in pairs {
         // Der vilkåret ikke er definert (`1/x > 0` i 0), har `Hvis` ingen verdi, heller ikke `ellers`.
-        let required = setika_cas::written_domain(condition, param)?;
-        if !required.is_empty() {
-            let defined: Vec<Bounds> = piecewise::where_holds(&required, param)?
-                .iter()
-                .map(|place| match place {
-                    Some(place) => direct(place),
-                    None => Some(Bounds::default()),
-                })
-                .collect::<Option<_>>()?;
-            let mut kept = Vec::new();
-            for free in &left {
-                for place in &defined {
-                    kept.extend(Some(meet(free, place)?).filter(nonempty));
-                }
-            }
-            left = kept;
+        let defined = defined_in(condition, param, &direct, &read)?;
+        if defined != [Bounds::default()] {
+            left = common(&left, &defined)?;
         }
         for b in read(condition)? {
             let mut rest = Vec::new();
@@ -844,6 +831,87 @@ fn split_if(param: &str, value: &Expr) -> Option<Vec<Piece>> {
     if let Some(value) = otherwise {
         for free in left {
             out.push(Piece::new(value.clone(), free.to_expr(param)));
+        }
+    }
+    Some(out)
+}
+
+type Intervals = Vec<setika_expr::domain::Bounds>;
+
+/// Der vilkåret `c` har en verdi. I `og` og `eller` regnes den andre siden bare ut der den første
+/// ikke avgjør alene (`x > 0 og 1/x > 2` er usant i 0), som i [`setika_cas::computed_parts`].
+/// `direct` og `read` leser et vilkår som ett og flere intervaller.
+fn defined_in(
+    c: &Expr,
+    param: &str,
+    direct: &dyn Fn(&Expr) -> Option<setika_expr::domain::Bounds>,
+    read: &dyn Fn(&Expr) -> Option<Intervals>,
+) -> Option<Intervals> {
+    use setika_expr::domain::Bounds;
+    let required = setika_cas::written_domain(c, param)?;
+    if required.is_empty() {
+        return Some(vec![Bounds::default()]);
+    }
+    if let Expr::Binary { op: op @ (BinaryOp::And | BinaryOp::Or), lhs, rhs } = c
+        && let Some(holds) = read(lhs)
+    {
+        let mut fails = vec![Bounds::default()];
+        for b in &holds {
+            fails = common(&fails, &outside(b).collect::<Vec<_>>())?;
+        }
+        let (decided, open) = if *op == BinaryOp::Or { (holds, fails) } else { (fails, holds) };
+        let first = defined_in(lhs, param, direct, read)?;
+        let mut out = common(&first, &decided)?;
+        out.extend(common(&common(&first, &open)?, &defined_in(rhs, param, direct, read)?)?);
+        return joined(out);
+    }
+    piecewise::where_holds(&required, param)?
+        .iter()
+        .map(|place| match place {
+            Some(place) => direct(place),
+            None => Some(Bounds::default()),
+        })
+        .collect()
+}
+
+/// Det som ligger i begge.
+fn common(a: &Intervals, b: &Intervals) -> Option<Intervals> {
+    let mut out = Vec::new();
+    for a in a {
+        for b in b {
+            out.extend(Some(meet(a, b)?).filter(nonempty));
+        }
+    }
+    Some(out)
+}
+
+/// Intervallene fra venstre, der to som møtes, er ett. De overlapper ikke fra før. `None` når en
+/// grense ikke er et tall.
+fn joined(mut parts: Intervals) -> Option<Intervals> {
+    use setika_expr::domain::Bound;
+    let at = |b: &Option<Bound>, open: f64| match b {
+        Some(b) => eval_f64(&b.value, &EmptyEnv).ok().filter(|v| !v.is_nan()),
+        None => Some(open),
+    };
+    for part in &parts {
+        at(&part.lower, f64::NEG_INFINITY)?;
+    }
+    parts.sort_by(|a, b| {
+        let key = |p: &setika_expr::domain::Bounds| at(&p.lower, f64::NEG_INFINITY);
+        // `[2, 2]` står foran `(2, 3)`.
+        let open = |p: &setika_expr::domain::Bounds| p.lower.as_ref().is_some_and(|l| !l.closed);
+        key(a).partial_cmp(&key(b)).unwrap_or(std::cmp::Ordering::Equal).then(open(a).cmp(&open(b)))
+    });
+    let mut out: Intervals = Vec::new();
+    for part in parts {
+        if let Some(last) = out.last_mut()
+            && let (Some(end), Some(start)) = (&last.upper, &part.lower)
+            && at(&last.upper, f64::INFINITY)? == at(&part.lower, f64::NEG_INFINITY)?
+            && (end.closed || start.closed)
+        {
+            last.upper = part.upper;
+        } else {
+            out.push(part);
         }
     }
     Some(out)
