@@ -439,7 +439,7 @@ fn equations_with_counting_are_solved_exactly() {
 #[test]
 fn rounded_regressions_are_not_called_equal() {
     let mut s = Session::new();
-    let mut settings = s.settings().clone();
+    let mut settings = s.settings();
     settings.rounding =
         setika_doc::Rounding { mode: setika_doc::RoundingMode::Decimals, digits: 12 };
     s.set_settings(settings);

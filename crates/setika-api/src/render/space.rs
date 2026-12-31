@@ -199,7 +199,7 @@ impl Session {
         };
         let round = rounding(units_per_px);
         let to = [x, y, z];
-        let to = std::array::from_fn(|i| match now.is_some_and(|now| now[i] == to[i]) {
+        let to = std::array::from_fn(|i| match now.map(|now| now[i]) == Some(to[i]) {
             true => to[i],
             false => round(to[i]),
         });

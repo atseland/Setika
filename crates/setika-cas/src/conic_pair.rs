@@ -150,9 +150,8 @@ impl Poly {
         Some(a)
     }
 
-    /// Et intervall `(n/2^s, (n + 1)/2^s]` for hver av de reelle røttene, stigende, og polynomet og
-    /// eksponenten `m` de er skrevet i ([`Root`]). Polynomet har ingen gjentatte faktorer.
-    fn roots(&self, digits: Digits) -> Option<(Poly, u64, Vec<(BigInt, u64)>)> {
+    /// De reelle røttene. Polynomet har ingen gjentatte faktorer.
+    fn roots(&self, digits: Digits) -> Option<Separated> {
         // Alle røttene ligger mellom `-2^m` og `2^m` (Cauchy), så med `u = 2^m·t` ligger `t` mellom
         // -1 og 1.
         let top = self.0.last()?.bits();
@@ -178,7 +177,7 @@ impl Poly {
                 }
             }
         }
-        Some((inner, m, roots))
+        Some(Separated { p: inner, m, intervals: roots })
     }
 }
 
@@ -187,6 +186,14 @@ fn changes(chain: &[Poly], x: &Dyadic) -> usize {
     let values = chain.iter().map(|p| p.at(x)).filter(|v| !v.is_zero());
     let signs: Vec<bool> = values.map(|v| v.is_positive()).collect();
     signs.windows(2).filter(|w| w[0] != w[1]).count()
+}
+
+/// Røttene til et polynom skilt fra hverandre: et intervall `(n/2^s, (n + 1)/2^s]` for hver, stigende,
+/// og polynomet og eksponenten `m` de er skrevet i ([`Root`]).
+struct Separated {
+    p: Poly,
+    m: u64,
+    intervals: Vec<(BigInt, u64)>,
 }
 
 /// Den ene roten `p` har i `(n/2^s, (n + 1)/2^s]`, i enheten `2^m`.
@@ -413,7 +420,7 @@ fn sheared(
         Digits::Exact => ROOT_BITS.as_slice(),
         Digits::Rounded => &ROOT_BITS[1..2],
     };
-    let (inner, m, roots) = simple.roots(digits)?;
+    let Separated { p: inner, m, intervals: roots } = simple.roots(digits)?;
     roots
         .into_iter()
         .map(|(n, s)| {
