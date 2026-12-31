@@ -1753,7 +1753,7 @@ impl Split<'_> {
 
     fn solve(&self) -> Result<Expr, Message> {
         let mut found = Vec::new();
-        let mut not_whole = None;
+        let mut nothing = None;
         for i in 0..self.pieces.len() {
             // Løsningen må ligge i bitens mengde, også der motoren ikke selv tar den med.
             let items = match self.run(&self.with_condition(i)) {
@@ -1761,15 +1761,19 @@ impl Split<'_> {
                 // Betingelsen i kallet strider mot bitens mengde: ingen løsninger i den biten.
                 Err(m) if m.code == "cas.assumptionContradiction" => continue,
                 // Løsningen ligger mellom to ledd i en følge; en annen bit kan ha en.
-                Err(m) if matches!(m.code.as_ref(), "cas.indexNotWhole" | "cas.countNotWhole") => {
-                    not_whole = Some(m);
+                // Et søk uten treff i én bit tar heller ikke løsningene fra de andre; forbeholdet står.
+                Err(m)
+                    if matches!(m.code.as_ref(), "cas.indexNotWhole" | "cas.countNotWhole")
+                        || cas::nothing_found(&m) =>
+                {
+                    nothing = Some(m);
                     continue;
                 }
                 Err(m) => return Err(m),
             };
             found.extend(items);
         }
-        if let Some(m) = not_whole.filter(|_| found.is_empty()) {
+        if let Some(m) = nothing.filter(|_| found.is_empty()) {
             return Err(m);
         }
         Ok(joined(&found, self.var).map_or_else(|| Self::merged(found), Expr::List))

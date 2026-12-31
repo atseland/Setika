@@ -292,9 +292,13 @@ fn numeric_fallback_applies(e: &CasError) -> bool {
 
 /// Fant det numeriske søket ingenting (uten at det er et bevis for at løsningsmengden er tom)?
 fn is_nothing_found(e: &CasError) -> bool {
-    matches!(e, CasError::Unsupported(m)
-        if ["cas.noSolutionInInterval", "cas.noSolutionTryInterval", "cas.numericNoSolution"]
-            .contains(&&*m.code))
+    matches!(e, CasError::Unsupported(m) if nothing_found(m))
+}
+
+/// Sier meldingen at et numerisk søk ikke fant noe?
+pub fn nothing_found(m: &setika_expr::Message) -> bool {
+    ["cas.noSolutionInInterval", "cas.noSolutionTryInterval", "cas.numericNoSolution"]
+        .contains(&&*m.code)
 }
 
 /// Feilen når heller det numeriske søket ikke ga svar. Et søk uten treff meldes som det
@@ -412,21 +416,12 @@ fn lift_conditions(e: &Expr) -> (Expr, Vec<Expr>) {
     (out, found)
 }
 
-/// En ulikhet, eller flere på rad (`-1/2 ≤ x ≤ 3`).
-fn is_inequality(e: &Expr) -> bool {
-    match e {
-        Expr::Relation { .. } => true,
-        Expr::Binary { op: BinaryOp::And, lhs, rhs } => is_inequality(lhs) && is_inequality(rhs),
-        _ => false,
-    }
-}
-
 fn lift(e: &Expr, found: &mut Vec<Expr>) -> Expr {
     if let Expr::Call { name, args } = e
         && name == crate::condition::WHEN
         && let Some((value, conds)) = args.split_first()
         && !conds.is_empty()
-        && conds.iter().all(is_inequality)
+        && conds.iter().all(|c| matches!(c, Expr::Relation { .. }))
     {
         found.extend(conds.iter().cloned());
         return lift(value, found);
@@ -674,8 +669,7 @@ pub(super) fn fundamental_theorem(args: &[Expr]) -> Option<Result<Expr>> {
         _ => return None,
     };
     let moves = |e: &Expr| e.free_symbols().contains(&var);
-    // Er integrasjonsvariabelen den samme (`Integral(ln(x); x, 1, x)`), er den i `body` bundet.
-    if (!moves(a) && !moves(b)) || (*t != var && moves(body)) {
+    if *t == var || (!moves(a) && !moves(b)) || body.free_symbols().contains(&var) {
         return None;
     }
     let term = |bound: &Expr| -> Result<Option<Expr>> {
@@ -717,30 +711,30 @@ fn integral(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     }
 }
 
-/// Navnene og verdiene i `Bytt(uttrykk; x = 3, y = 2)` og `Bytt(uttrykk; x, 3)`.
-pub(crate) fn substitution_pairs(rest: &[Expr]) -> Option<Vec<(String, Expr)>> {
-    let items = match rest {
-        [] => return None,
-        [v, value] if symbol(v).is_some() => {
-            return Some(vec![(symbol(v)?.to_owned(), value.clone())]);
-        }
-        [Expr::List(items)] => items.as_slice(),
-        other => other,
-    };
-    items
-        .iter()
-        .map(|e| match e {
-            Expr::Equation { lhs, rhs } => Some((symbol(lhs)?.to_owned(), (**rhs).clone())),
-            Expr::Assign { name, params: None, pieces } => {
-                Some((name.clone(), pieces[0].value.clone()))
-            }
-            _ => None,
-        })
-        .collect()
-}
-
 fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
-    let pairs = substitution_pairs(rest).ok_or_else(wrong)?;
+    let pairs: Vec<(String, Expr)> = match rest {
+        [v, value] if symbol(v).is_some() => {
+            vec![(symbol(v).ok_or_else(wrong)?.to_owned(), value.clone())]
+        }
+        [_, ..] => {
+            let items = match rest {
+                [Expr::List(v)] => v.as_slice(),
+                other => other,
+            };
+            items
+                .iter()
+                .map(|e| match e {
+                    Expr::Equation { lhs, rhs } => Some((symbol(lhs)?.to_owned(), (**rhs).clone())),
+                    Expr::Assign { name, params: None, pieces } => {
+                        Some((name.clone(), pieces[0].value.clone()))
+                    }
+                    _ => None,
+                })
+                .collect::<Option<_>>()
+                .ok_or_else(wrong)?
+        }
+        _ => return Err(wrong()),
+    };
     // Røttene av en løsningsmengde kan falle sammen når en parameter får en verdi
     // (`x = -2 ∨ x = -2` for `x^2 + b x + 4 = 0` med b = 4): hver rot står én gang (E33).
     // Bare alternative løsninger av samme ukjente slås sammen (`condition::solution_groups`, med

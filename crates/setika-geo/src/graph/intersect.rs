@@ -112,7 +112,9 @@ pub(super) fn find_intersections(
                 let on_line = |p: &Point2| beside_graph(state, (other, l), height.as_ref(), *p);
                 let search = |from, to| {
                     let found = crossings(within, vec![target.clone()], from, to, &f);
-                    Answer { searched: found.searched.filter(|_| across.is_none()), ..found }
+                    // Finner søket ingenting, er det ikke vist at de ikke møtes.
+                    let whole = across.is_some() && !found.points.is_empty();
+                    Answer { searched: found.searched.filter(|_| !whole), ..found }
                         .filtered(on_line)
                 };
                 let found = search(from, to);
