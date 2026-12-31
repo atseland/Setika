@@ -3,7 +3,7 @@
 
 use super::figure_answer::written;
 use super::give_rows::typed_intersection;
-use super::groups::side_of;
+use super::groups::{is_side, side_of};
 use super::references::{PLACEHOLDER, placeholders, rewrite};
 use super::row::Row;
 use crate::CasMode;
@@ -300,14 +300,17 @@ pub(crate) fn give_way(
     let Some(name) = row_defines(c, rows, row, above) else {
         return Ok(false);
     };
-    let Some((id, kind)) = c
+    let Some(id) = c
         .find(&name)
         .and_then(|id| c.get(id))
         .filter(|o| o.auto_named() && rows[row - 1].graphics != Some(o.id))
-        .map(|o| (o.id, o.kind))
+        .map(|o| o.id)
     else {
         return Ok(false);
     };
+    if side_in_use(c, rows, row, id, &name) {
+        return Ok(false);
+    }
     // Radene som nevner navnet eller har `$n`, leses slik de selv leses (`row_defines`), før byttet:
     // en sjekk `A == (1, 2)` definerer ikke `A` og følger objektet, og `B := $1` holder av `B`. De
     // andre leses bare som tekst, så en stor fil ikke tolkes rad for rad.
@@ -324,7 +327,7 @@ pub(crate) fn give_way(
         .collect();
     let mut taken = names_in_rows(rows);
     taken.extend(defines.iter().flatten().cloned());
-    let new = c.free_name(kind, &taken);
+    let new = c.next_name(id, &taken)?;
     // Teksten står i raden som eier objektet uten navn, og i de andre radene som definerer navnet
     // selv. Raden et verktøy skrev (`A := (1, 1)`), følger objektet som ved «Gi nytt navn».
     let kept: Vec<(usize, String)> = rows
@@ -343,6 +346,14 @@ pub(crate) fn give_way(
         rows[i].input = input;
     }
     Ok(true)
+}
+
+/// Er `id` siden i en mangekant, og bruker en annen rad enn `row` navnet på den? Siden står ikke i
+/// noen rad, så en rad som skifter fra `a + 1` til `a_1 + 1`, ville endret seg uten at eleven ser
+/// hvorfor. Navnet viker da ikke, og raden får en feil som sier hvor det kommer fra (#275).
+fn side_in_use(c: &Construction, rows: &[Row], row: usize, id: ObjectId, name: &str) -> bool {
+    is_side(c, rows, id)
+        && rows.iter().enumerate().any(|(i, r)| i + 1 != row && mentioned(&r.input).contains(name))
 }
 
 /// Rad `row` (fra 1) er skrevet av eleven: definerer den navnet objektet den viser har, er navnet
@@ -379,8 +390,7 @@ pub(crate) fn give_up_name(
     if before.get(row - 1).is_none_or(|b| b.is_marker() || b.input == rows[row - 1].input) {
         return Ok(false);
     }
-    let Some((id, name, kind)) = rows[row - 1].object(c).map(|o| (o.id, o.name.clone(), o.kind))
-    else {
+    let Some((id, name)) = rows[row - 1].object(c).map(|o| (o.id, o.name.clone())) else {
         return Ok(false);
     };
     if row_defines(c, rows, row, None).as_ref() == Some(&name) {
@@ -429,7 +439,7 @@ pub(crate) fn give_up_name(
     });
     if claimed {
         let taken = names_in_rows(rows);
-        c.rename_automatic(id, &c.free_name(kind, &taken))?;
+        c.rename_automatic(id, &c.next_name(id, &taken)?)?;
     }
     Ok(true)
 }

@@ -209,6 +209,7 @@ impl Session {
             let moved = s.surface.construction.drag_point3(ObjectId(id), to).is_ok();
             if moved {
                 s.follow_points();
+                s.settle_refusals();
             }
             moved
         })

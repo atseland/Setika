@@ -718,3 +718,35 @@ fn a_line_that_loses_digits_is_approximate() {
         ("Linje((0, 0), (sqrt(2), 1))", "l: y = sqrt(2)*x/2"),
     ]);
 }
+
+/// Et navn for et navn er det samme utsagnet: det arver sannheten utsagnet alt har, gjennom flere
+/// ledd, `$n` og `Numerisk`, og når rad 2 skrives om (#275).
+#[test]
+fn a_name_for_a_name_keeps_the_truth() {
+    const P: &str = "p := Normalfordeling(0, 1, 1)";
+    const EXACT: &str = "t := p > 0 og 1/3 == 0.3333333333";
+    const DIGITS: &str = "t := p == 0.8413447461";
+    for (statement, truth) in [(EXACT, "≈ false"), (DIGITS, "≈ true")] {
+        for alias in ["t", "$2", "u := t ;; u", "u := t ;; v := u ;; v", "u := t ;; $3"] {
+            check(&[(format!("{P} ;; {statement} ;; {alias}").as_str(), truth)]);
+        }
+        check(&[(format!("{P} ;; {statement} ;; u := $2 ;; v := u ;; v").as_str(), truth)]);
+        check(&[(format!("{P} ;; {statement} ;; u := t ;; Numerisk(u)").as_str(), truth)]);
+    }
+    let mut s = ten_digits();
+    assert_eq!(run(&mut s, &format!("{P} ;; {EXACT} ;; u := t ;; v := u ;; v")), "≈ false");
+    let last = |s: &Session| said(&to_value(&s.cas_rows()[4]).unwrap());
+    put_at(&mut s, 2, DIGITS);
+    assert_eq!(last(&s), "≈ true");
+    put_at(&mut s, 2, "t := 1/3 == 0.3333333333");
+    assert_eq!(last(&s), "false");
+    s.undo();
+    s.undo();
+    assert_eq!(last(&s), "≈ false");
+    // Et navn for noe annet enn et utsagn er som før.
+    check(&[
+        ("a := 3 ;; b := a ;; b", "= 3"),
+        ("a := 3 ;; b := a ;; b == 3", "true"),
+        ("b := q ;; b", "= q"),
+    ]);
+}

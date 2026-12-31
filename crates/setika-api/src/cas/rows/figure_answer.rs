@@ -654,11 +654,6 @@ pub(super) fn figure_outcome(
     {
         outcome.note = setika_geo::corner_fault(points);
     }
-    // Figuren har navnene i raden satt inn (`R := Avstand(A, B)`).
-    let built = object.and_then(|o| o.definition.expr()).unwrap_or(full);
-    if c.crossing_too_close(built) {
-        return Outcome::failed(setika_expr::msg!("space.crossingTooClose"));
-    }
     if object.is_none()
         && outcome.lines.is_empty()
         && let Some(message) =
@@ -1065,7 +1060,8 @@ pub(super) fn unusable_name(
 ) -> Option<Message> {
     let Expr::Symbol(name) = expr else { return None };
     let object = c.get(c.find(name)?)?;
-    (matches!(object.kind, ObjectKind::Ray | ObjectKind::Polygon | ObjectKind::Sector)
+    use ObjectKind::{Polygon, Polygon3, Ray, Sector, Solid};
+    (matches!(object.kind, Ray | Polygon | Sector | Polygon3 | Solid)
         && !definitions.contains_key(name))
     .then(|| setika_expr::msg!("fn.unusable", name = name))
 }

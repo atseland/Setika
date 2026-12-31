@@ -660,6 +660,7 @@
   "error.cas.fromFigure": "Fra figuren: {names}",
   "error.cas.newPoints": "Punkter: {names}",
   "error.cas.alreadyDefined": "{name} er alt definert i rad {row}.",
+  "error.cas.sideName": "{name} er navnet på en side i mangekanten i rad {row}. Bruk et annet navn.",
   "error.cas.subtaskAgain": "{letter}) står allerede i rad {row}. Radene under hører også til {letter}).",
   "error.cas.definedAbove": "{name} er definert i rad {row}.",
   "error.cas.definedBelow": "«{name}» er definert i rad {row}, som står lenger ned. En rad kan bare bruke det som står over den.",

@@ -255,3 +255,168 @@ fn many_refused_rows_all_leave_their_names() {
         assert_eq!(shown(&opened), shown(&s));
     }
 }
+
+const CLOSE: &str = "ERR space.crossingTooClose";
+const TOUCHES: &str = "P := Skjæring(K, z = 1)";
+const NEARLY: &str = "P := Skjæring(K, z = 1 + 1/10^17)";
+
+/// #275: flyttallene i figuren kan ikke avgjøre skjæringen. Raden sier det, og punktet figuren
+/// tok den for, finnes ikke under raden heller, med eller uten navn og skrevet rett inn.
+#[test]
+fn a_crossing_too_close_to_tell_leaves_no_point() {
+    let mut s = crate::common::ten_digits_on(setika_api::SurfaceKind::Space);
+    write(&mut s, 1, "K := Kule((0, 0, 0), 1)");
+    write(&mut s, 2, NEARLY);
+    write(&mut s, 3, "Linje(P, (0, 0, 0))");
+    assert_eq!(shown(&s)[1..], [CLOSE, "ERR unknownName"]);
+    assert_eq!(with_object(&s), [1]);
+
+    // Rettet gir den punktet, og linjen under kommer. Avvist igjen går begge.
+    for _ in 0..2 {
+        write(&mut s, 2, TOUCHES);
+        assert_eq!(with_object(&s), [1, 2, 3], "{:?}", shown(&s));
+        write(&mut s, 2, NEARLY);
+        assert_eq!(with_object(&s), [1], "{:?}", shown(&s));
+    }
+    assert!(s.undo());
+    assert_eq!(with_object(&s), [1, 2, 3]);
+    assert!(s.redo());
+    assert_eq!(with_object(&s), [1]);
+    let opened = crate::edited_as_fresh::reopened(&s, setika_api::SurfaceKind::Space);
+    assert_eq!(shown(&opened), shown(&s));
+    assert_eq!(with_object(&opened), [1]);
+
+    // Navnet er ledig for en rad under, og slettes den, er alt borte.
+    write(&mut s, 4, "P := (1, 1, 1)");
+    assert_eq!(with_object(&s), [1, 4], "{:?}", shown(&s));
+    assert!(s.cas_delete(4));
+    assert_eq!(with_object(&s), [1]);
+
+    for row in [
+        "Skjæring(K, z = 1 + 1/10^17)",
+        "Linje(Skjæring(K, z = 1 + 1/10^17), (0, 0, 0))",
+        "Avstand(Skjæring(K, z = 1 + 1/10^17), (0, 0, 0))",
+        "Q := Midtpunkt(Skjæring(K, z = 1 + 1/10^17), (0, 0, 0))",
+        "Skjæring(z = 0, z + x/10^12 = 0)",
+    ] {
+        let mut s = crate::common::ten_digits_on(setika_api::SurfaceKind::Space);
+        write(&mut s, 1, "K := Kule((0, 0, 0), 1)");
+        write(&mut s, 2, row);
+        assert_eq!(shown(&s)[1], CLOSE, "{row}");
+        assert_eq!(with_object(&s), [1], "{row}");
+    }
+}
+
+/// #275: drar eleven glideren til planet nesten berører kula, går punktet og det som bygger på det,
+/// og kommer tilbake når planet flyttes. Angre tar hele draget.
+#[test]
+fn dragging_into_a_crossing_too_close_takes_the_point_away() {
+    let mut s = crate::common::ten_digits_on(setika_api::SurfaceKind::Space);
+    write(&mut s, 1, "K := Kule((0, 0, 0), 1)");
+    write(&mut s, 2, "k := 0");
+    let _ = s.cas_show(2, true);
+    write(&mut s, 3, "P := Skjæring(K, z = 1 + k/10^17)");
+    write(&mut s, 4, "l := Linje(P, (0, 0, 0))");
+    let whole = with_object(&s);
+    assert!(whole.contains(&3) && whole.contains(&4), "{:?}", shown(&s));
+    let k = s.objects().into_iter().find(|o| o.name.as_deref() == Some("k")).unwrap().id;
+    assert!(s.set_slider(k, 1.0, Some(1)));
+    assert_eq!(shown(&s)[2..], [CLOSE, "ERR unknownName"]);
+    assert!(!with_object(&s).contains(&3) && !with_object(&s).contains(&4));
+    assert!(s.set_slider(k, 0.0, Some(1)));
+    assert_eq!(with_object(&s), whole, "{:?}", shown(&s));
+    assert!(s.set_slider(k, 2.0, Some(1)));
+    assert!(s.undo());
+    assert_eq!(with_object(&s), whole, "{:?}", shown(&s));
+    assert_eq!(s.cas_rows()[1].input, "k := 0");
+}
+
+/// #275: feilen sier at en `Hvis` må ha et navn for å tegnes, så raden uten navn har ingen graf og
+/// tar ikke `f`. En funksjon med en rot som blir udefinert mens glideren dras, beholder grafen.
+#[test]
+fn an_undecided_if_without_a_name_leaves_no_graph() {
+    let mut s = ten_digits();
+    write(&mut s, 1, "If(sin(x) > 0, x, -x)");
+    write(&mut s, 2, "f(x) := 2x");
+    assert_eq!(shown(&s), ["ERR cas.ifUndecided", "f(x) = 2*x"]);
+    assert_eq!(with_object(&s), [2]);
+    write(&mut s, 1, "h(x) := If(sin(x) > 0, x, -x)");
+    assert_eq!(with_object(&s), [1, 2]);
+
+    let mut s = ten_digits();
+    write(&mut s, 1, "k := 1");
+    let _ = s.cas_show(1, true);
+    write(&mut s, 2, "f(x) := sqrt(k)*x");
+    write(&mut s, 3, "Skjæring(f, y = 1)");
+    let k = s.objects().into_iter().find(|o| o.name.as_deref() == Some("k")).unwrap().id;
+    let whole = with_object(&s);
+    for value in [-1.0, 1.0] {
+        assert!(s.set_slider(k, value, Some(1)));
+        assert_eq!(with_object(&s), whole, "{:?}", shown(&s));
+    }
+}
+
+/// #275: `Areal(m)` er skrevet riktig når feilen er i `m := Mangekant(A, B, x)`: raden sier at `m`
+/// mangler, ikke at kommandoen er brukt feil. Det gjelder alle kommandoer som tar en figur.
+#[test]
+fn a_command_on_a_name_from_a_failed_row_says_the_name_is_missing() {
+    let above = [
+        "A := (0, 0)",
+        "B := (2, 0)",
+        "m := Mangekant(A, B, x)",
+        "l := Linje(A, 3)",
+        "s := Linjestykke(A, x)",
+    ];
+    for (text, name) in [
+        ("Areal(m)", "m"),
+        ("Omkrets(m)", "m"),
+        ("Hjørne(m, 1)", "m"),
+        ("Areal(m) + 1", "m"),
+        ("q := Areal(m)", "m"),
+        ("n := Speil(m, y = 1)", "m"),
+        ("Tangent(A, m)", "m"),
+        ("Midtpunkt(s)", "s"),
+        ("Lengde(s)", "s"),
+        ("Avstand(A, l)", "l"),
+        ("Normal(A, l)", "l"),
+        ("Skjæring(l, y = 1)", "l"),
+    ] {
+        let mut s = ten_digits();
+        for (i, row) in above.iter().enumerate() {
+            write(&mut s, i + 1, row);
+        }
+        let _ = s.cas_eval(6, text, CasMode::Exact);
+        let row = serde_json::to_value(&s.cas_rows()[5]).unwrap();
+        assert_eq!(row["error"]["code"], "unknownName", "{text}");
+        assert_eq!(row["error"]["params"]["name"], name, "{text}");
+    }
+    // Feilen i raden selv står.
+    let mut s = ten_digits();
+    write(&mut s, 1, "A := (0, 0)");
+    write(&mut s, 2, "Mangekant(A, (2, 0), x)");
+    write(&mut s, 3, "Areal(A)");
+    assert_eq!(shown(&s)[1..], ["ERR cas.usageHelp", "ERR geo.arguments"]);
+}
+
+#[test]
+fn a_measure_follows_the_failed_row_when_it_is_mended() {
+    let mut s = ten_digits();
+    for (i, text) in ["A := (0, 0)", "B := (2, 0)", "m := Mangekant(A, B, x)"].iter().enumerate() {
+        write(&mut s, i + 1, text);
+    }
+    write(&mut s, 4, "Areal(m)");
+    let area = |s: &Session| shown(s)[3].clone();
+    assert_eq!(area(&s), "ERR unknownName");
+    write(&mut s, 3, "m := Mangekant(A, B, (0, 3))");
+    assert_eq!(area(&s), "3");
+    write(&mut s, 3, "m := Mangekant(A, B, x)");
+    assert_eq!(area(&s), "ERR unknownName");
+    s.undo();
+    assert_eq!(area(&s), "3");
+    s.redo();
+    assert_eq!(area(&s), "ERR unknownName");
+    write(&mut s, 3, "m := 5");
+    assert_eq!(area(&s), "ERR geo.arguments");
+    assert!(s.cas_delete(3));
+    assert_eq!(shown(&s)[2], "ERR unknownName");
+}

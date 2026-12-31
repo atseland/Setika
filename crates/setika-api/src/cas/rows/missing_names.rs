@@ -23,6 +23,22 @@ impl Names<'_> {
         self.in_figure(e, &[]).map(|name| msg!("unknownName", name = name))
     }
 
+    /// Navnet i en figurkommando i `e` når raden som definerer det, feilet (`Areal(m)` når
+    /// `m := Mangekant(A, B, x)`): feilen står der, og `Areal(m)` er skrevet riktig (#275).
+    pub(super) fn failed(&self, e: &Expr) -> Option<Message> {
+        let name = self.in_figure(e, &[])?;
+        self.row_failed(&name).then(|| msg!("unknownName", name = name))
+    }
+
+    /// Er `name` definert av en rad som ikke ga noe? `f'` finnes når `f` gjør det.
+    fn row_failed(&self, name: &str) -> bool {
+        let given = |n: &str| self.c.find(n).is_some() || self.definitions.contains_key(n);
+        !is_variable(name)
+            && (self.known)(name)
+            && !given(name)
+            && !given(name.trim_end_matches('\''))
+    }
+
     /// Kurven i `Tangent(P, f)` når `f` er et nakent navn ingen har definert (#270): motoren leser
     /// det ellers som funksjonen med verdien `f` og svarer `y = f`. Første argument må være et punkt,
     /// et tall eller et ukjent navn: i `Tangent(x^2, a)` er det kurven, og `a` er x-verdien.
@@ -43,7 +59,7 @@ impl Names<'_> {
         if let Expr::Call { name, args } = e
             && is_tangent(name)
             && let [at, Expr::Symbol(curve), ..] = args.as_slice()
-            && self.unknown(curve, bound)
+            && (self.unknown(curve, bound) || !bound.contains(curve) && self.row_failed(curve))
             && !self.is_curve(at)
         {
             return Some(curve.clone());

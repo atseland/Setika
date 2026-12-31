@@ -24,6 +24,41 @@ impl Construction {
         })
     }
 
+    /// Som [`Self::rest`], men objektene står: en annen rad tar dem over med det som bygger på dem.
+    /// Raden som eide dem, venter med en kopi, som har stilen og en egen id. Gir id-en raden venter
+    /// med.
+    pub fn rest_copy(&mut self, group: &[ObjectId]) -> Result<Option<ObjectId>, GeoError> {
+        let mut kept: Vec<GeoObject> =
+            group.iter().map(|id| self.state.get(*id).cloned()).collect::<Result<_, _>>()?;
+        for object in &mut kept {
+            self.next_id += 1;
+            object.id = ObjectId(self.next_id);
+        }
+        let Some(first) = kept.first().map(|o| o.id) else { return Ok(None) };
+        self.edit(|state| {
+            state.resting.insert(first, kept.into());
+            Ok(())
+        })?;
+        Ok(Some(first))
+    }
+
+    /// Raden som nå gir objektet `id`, er en annen enn før: det får stilen raden venter med
+    /// (`waiting`), ellers den et nytt objekt får. Om det er vist, endres ikke.
+    pub fn restyle(&mut self, id: ObjectId, waiting: Option<ObjectId>) -> Result<(), GeoError> {
+        let kept = waiting.and_then(|w| self.resting(w)?.first()).map(|o| o.style.clone());
+        self.transaction(|c| {
+            let visible = c.state.get(id)?.style.visible;
+            match kept {
+                Some(style) => c.edit(|state| {
+                    state.get_mut(id)?.style = style;
+                    Ok(())
+                })?,
+                None => c.dress_as_new(id)?,
+            }
+            c.set_visible(id, visible)
+        })
+    }
+
     /// Objektene en rad venter med under id-en `id`: hovedobjektet og de andre løsningene.
     pub fn resting(&self, id: ObjectId) -> Option<&[GeoObject]> {
         self.state.resting.get(&id).map(|group| &**group)

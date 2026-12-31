@@ -3,7 +3,7 @@
 
 use super::object_rows::value_of;
 use super::row::Row;
-use setika_expr::Expr;
+use setika_expr::{Expr, Message, msg};
 use setika_geo::{Construction, Definition as Built, ObjectId};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -243,6 +243,21 @@ pub(super) fn side_of(c: &Construction, id: ObjectId) -> Option<ObjectId> {
         .filter(|o| matches!(&o.definition, Built::Polygon { points } if neighbours(points)))
         .map(|o| o.id)
         .max()
+}
+
+/// Er `id` siden i en mangekant, og viser ingen rad den selv? Navnet har den da fått av motoren da
+/// mangekanten ble tegnet.
+pub(super) fn is_side(c: &Construction, rows: &[Row], id: ObjectId) -> bool {
+    side_of(c, id).is_some() && !rows.iter().any(|r| r.graphics == Some(id))
+}
+
+/// Feilen når en rad eller Egenskaper gir navnet `name`, og rad `row` alt har det. Har en side i en
+/// mangekant navnet, står det ikke i raden, så feilen sier hvor det kommer fra (#275).
+pub(crate) fn already_defined(c: &Construction, rows: &[Row], name: &str, row: usize) -> Message {
+    match c.find(name).is_some_and(|id| is_side(c, rows, id)) {
+        true => msg!("cas.sideName", name = name, row = row),
+        false => msg!("cas.alreadyDefined", name = name, row = row),
+    }
 }
 
 /// Antall argumenter i kallet raden `input` er skrevet med (`Skjæring(c, f)` gir 2), når den er et

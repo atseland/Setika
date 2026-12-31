@@ -3,8 +3,8 @@
 
 use super::row::Row;
 use crate::cas::engine;
-use setika_expr::commands::{self, CasOp, Op};
-use setika_expr::{Expr, msg};
+use setika_expr::commands::{self, CasOp, Op, SpaceOp};
+use setika_expr::{Expr, Message, msg};
 use setika_geo::{Construction, ObjectKind};
 
 /// Kan rad `row` (fra 1) lage et objekt? Prøves på en kopi av figuren, så en skjult rad
@@ -12,6 +12,35 @@ use setika_geo::{Construction, ObjectKind};
 pub(super) fn makes_object(rows: &[Row], row: usize, c: &Construction) -> bool {
     super::source::graphics_source(rows, row, c)
         .is_ok_and(|expr| c.clone().input_with(expr, setika_geo::Sliders::Reject).is_ok())
+}
+
+/// Koden når flyttallene i figuren sier noe annet enn de eksakte tallene om en skjæring i rommet.
+pub(super) const TOO_CLOSE: &str = "space.crossingTooClose";
+
+/// #275: er objektene i en skjæring i rad `row` (fra 1) så tette at figuren ikke kan avgjøre hva de har
+/// felles? Geometrien svarer ([`Construction::crossing_too_close`]), også for en skjæring inne i et
+/// annet kall. Raden leses som om den ikke var avvist, så svaret er det samme for en skjult rad og
+/// for en rad utregningen har avvist.
+pub(super) fn too_close(
+    expr: &Expr,
+    rows: &[Row],
+    row: usize,
+    c: &Construction,
+) -> Option<Message> {
+    if !crosses(expr) {
+        return None;
+    }
+    let mut asked = rows.to_vec();
+    asked.get_mut(row.checked_sub(1)?)?.refused = false;
+    let source = super::source::graphics_source(&asked, row, c).ok()?;
+    c.crossing_too_close(&source).then(|| msg!("space.crossingTooClose"))
+}
+
+fn crosses(expr: &Expr) -> bool {
+    matches!(expr, Expr::Call { name, .. }
+        if commands::find(commands::Owner::Space, name)
+            .is_some_and(|r| r.op == Op::Space(SpaceOp::Intersect)))
+        || expr.children().into_iter().any(crosses)
 }
 
 /// Feilen for en figurrad når figuren avviser argumentene: et tall der den trenger et punkt, eller
@@ -22,7 +51,7 @@ pub(super) fn refused_arguments(
     rows: &[Row],
     row: usize,
     c: &Construction,
-) -> Option<setika_expr::Message> {
+) -> Option<Message> {
     use setika_geo::GeoError as G;
     let call = match expr {
         Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(expr),
@@ -56,7 +85,7 @@ pub(super) fn fixed_argument(
     rows: &[Row],
     row: usize,
     c: &Construction,
-) -> Option<setika_expr::Message> {
+) -> Option<Message> {
     let call = match expr {
         Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(expr),
         other => other,

@@ -279,7 +279,11 @@ Orkestratorens valg:
   `fn.unusable`, også en sektor, selv om raden som lager den, viser arealet; appen velger aldri areal eller omkrets for eleven (D368), og `Areal(m)` står
   som før. `x(N)` der `N` står for alle løsningene (en periodisk funksjon), gir
   `cas.coordinateOfSolutions`, aldri punktet utsnittet valgte. Verdien kommer fra
-  `figure_answer.rs::name_value`, feilene fra `name_error`.
+  `figure_answer.rs::name_value`, feilene fra `name_error`. `$n` til en rad med en figur er det
+  samme som navnet på figuren (`calculate.rs::figures_by_name`), også i grafen til `f(x) := $4*x`;
+  har figuren ingen verdi, eller flere punkter, står «$4» i `fn.unusable` (#275, agentens forslag).
+  Feilet raden som definerer navnet, får kommandoen som bruker det (`Areal(m)`), `unknownName` med
+  navnet, ikke `cas.usageHelp`: feilen står i raden over.
 - **Sletting:** slettes raden til et punkt eller en funksjon (C5, orkestratorens valg 2026-12-09), går
   objektet og alt som bygger på det, og radene som viser noe av det. Slettes et tall (`a := 2`, også når det
   er vist som glider, D384), står radene som bruker det, og gir det de ville gitt i et dokument uten
@@ -312,7 +316,13 @@ Orkestratorens valg:
     teksten, grafikken og radene under leser det (`locals.rs::fails_as_written`). Feilene som
     avviser, står i `memo.rs::REFUSING` (feilene om punkter og definisjonsmengden), og et mål med
     et navn for alle løsningene avvises også uten navn (`Vinkel(T, A, B)`, `memo.rs::SOLUTIONS`), så
-    figuren ikke får en vinkel fra punktet utsnittet valgte; en rad som
+    figuren ikke får en vinkel fra punktet utsnittet valgte. En rad med feil
+    lar heller ikke et objekt stå som figuren kan ha tatt feil av (#275): en skjæring i rommet
+    flyttallene ikke kan avgjøre (`figure_trial.rs::too_close`, også inne i et annet kall), og en
+    `Hvis` uten navn, som må ha et navn for å tegnes. Et objekt figuren har riktig, står selv om CAS
+    ikke kan skrive svaret (`y = f(x)` med en avgrenset `f`, `g(x) := Hvis(x > 0, 1, sqrt(-1))`).
+    Merket følger også et drag, og det som bygde på objektet,
+    kommer tilbake med det; en rad som
     venter på et navn eller en glider, og feilene om navnet selv, eier navnet som før. Merket
     endres bare når utregningen avviser en rad eller en avvist rad lykkes igjen, og da synkes
     figuren én gang til i samme angresteg (`Session::settle_refusals`); en vanlig rad koster ikke
@@ -323,7 +333,9 @@ Orkestratorens valg:
     navnet over dem, tar den raden over objektet, så det som bygger på det, følger den raden. (#11;
     implementerens forslag 2026-12-22, ikke eierens valg.) Det gjelder også når raden over en
     stund definerte navnet som noe annet (`A := 3`): raden under tar det skjulte objektet tilbake
-    (#44).
+    (#44). Fargen og resten av stilen hører til raden, ikke til navnet: raden over får stilen til et
+    nytt objekt, og raden som mistet navnet, venter med sin egen og har den når navnet er ledig
+    (`Construction::rest_copy`, `restyle`; agentens forslag, #275).
   - **D366: når en rad ikke lenger gir objektet sitt**, og ingen rad tar det over, går objektet og
     alt som bygger på det, slik det ville vært i et nytt dokument (`A := (1, 2)`,
     `Linje(A, (0, 0))`, og rad 1 skrevet om til `A := 3`: linjen står ikke igjen med `y = 2x`).

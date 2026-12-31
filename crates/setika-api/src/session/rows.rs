@@ -154,7 +154,7 @@ impl Session {
     /// med svaret i alle radene, er det alt, og svarene er husket til grensesnittet spør. Ellers
     /// settes merket på alle radene som avviker, figuren synkes fra hver av dem, og radene regnes
     /// ut på nytt. Kalles i angresteget til handlingen, så angre tar alt.
-    pub(super) fn settle_refusals(&mut self) {
+    pub(crate) fn settle_refusals(&mut self) {
         // Hver gjennomgang setter merket på alle radene som avviker. En ny gjennomgang trengs bare
         // når et merke endrer svaret på en rad under, så taket stopper bare en ring.
         for _ in 0..=document::rows(&self.surface.construction).len() {
@@ -195,6 +195,10 @@ impl Session {
                         if rows[r].graphics.is_some() {
                             crate::cas::rows::sync(c, rows, r + 2);
                         }
+                    } else if before.refused {
+                        // Raden fikk tilbake objektet den ventet med: det som bygde på det, tegnes
+                        // også igjen (#275).
+                        crate::cas::rows::sync_waiting(c, rows, at + 2);
                     }
                 }
                 Ok(())
