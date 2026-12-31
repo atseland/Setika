@@ -12,6 +12,7 @@ use super::figure_notes::{
     crossing_note, graphs_written, measure_usage, slider_of_curve_point, used_sliders,
 };
 use super::figure_numbers::with_numbers_inside;
+use super::figure_refs::at_places;
 use super::figure_trial::{fixed_argument, makes_object, refused_arguments, too_close};
 use super::locals::{defines, fails_as_written, holding, unknown_command};
 use super::measure::{bare_r_squared, regression_row_named};
@@ -24,7 +25,7 @@ use super::reading::{
     unknown_number,
 };
 use super::references::{
-    MAX_NODES, filled, placeholder, placeholders, reference_values, rewrite, size,
+    MAX_NODES, PLACEHOLDER, filled, placeholder, placeholders, reference_values, rewrite, size,
 };
 use super::reuse::{Trace, reads_cells};
 use super::row::Row;
@@ -47,6 +48,7 @@ use setika_expr::{BinaryOp, Expr};
 use setika_geo::angles;
 use setika_geo::{Construction, Dimension, ObjectKind};
 use std::borrow::Cow;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -56,6 +58,8 @@ pub(super) struct Asked<'a> {
     pub(super) saved: &'a Row,
     /// Med `$n` stående.
     pub(super) written: &'a Expr,
+    /// Med navnene på figurene for `$n` ([`Question`]).
+    pub(super) named: &'a Expr,
     /// Svarene `$n` står for.
     pub(super) values: &'a BTreeMap<String, Expr>,
     /// Med svarene satt inn.
@@ -76,6 +80,18 @@ pub(super) struct Asked<'a> {
     pub(super) typed: bool,
 }
 
+/// Det motoren blir spurt om ([`Walk::asked`]).
+struct Question {
+    /// Uttrykket med `$n` stående.
+    asked: Expr,
+    /// Det samme med navnene på figurene, for det navnene bærer med seg.
+    named: Expr,
+    /// Verdien av figuren for hver `$n` som er en figur og står der raden regner med den.
+    figures: BTreeMap<String, Expr>,
+    /// Definisjonene når raden ikke skal se alle.
+    without: Option<Definitions>,
+}
+
 impl Walk<'_> {
     /// Svaret på raden `read`, og det radene under får av den.
     pub(super) fn calculate(
@@ -93,7 +109,7 @@ impl Walk<'_> {
             written.clone().filter(|w| matches!(w, Expr::Assign { params: Some(_), .. }));
         work.interpretation = choice;
         self.describe(saved, &expr, written.as_ref().unwrap_or(&expr), &refs, work);
-        let (asked, without) = self.asked(row, &expr, work);
+        let Question { asked, named, figures, without } = self.asked(row, &expr, work);
         let asked = self.with_stated_solutions(asked, false);
         let definitions = without.as_ref().unwrap_or(&self.sequential);
         // `$n` får summen slik den står (`Trace::counted`), ellers svaret.
@@ -101,6 +117,10 @@ impl Walk<'_> {
             #[cfg(test)]
             super::compute::ANSWERS_READ.with(|n| n.set(n.get() + 1));
             self.traces.get(i).and_then(|t| t.counted.as_ref().or(t.result.as_ref()))
+        })
+        .map(|mut values| {
+            values.extend(figures.iter().map(|(row, value)| (row.clone(), value.clone())));
+            values
         });
         let full = values
             .as_ref()
@@ -110,7 +130,7 @@ impl Walk<'_> {
             .iter()
             .filter_map(|s| Some((s.name.clone(), c.get(s.id)?.name.clone())))
             .collect();
-        let (now_carried, apart) = self.carried_by(&asked, saved, &own_hidden, definitions);
+        let (now_carried, apart) = self.carried_by(&named, saved, &own_hidden, definitions);
         work.row_carried = now_carried;
         work.counted_form = full.clone().filter(|e| !setika_cas::counted_names(e).is_empty());
         // En likning som løses, lagres med funksjonene satt inn (uforkortet), så `Bytt` i
@@ -193,6 +213,7 @@ impl Walk<'_> {
                     row,
                     saved,
                     written: &asked,
+                    named: &named,
                     values,
                     full,
                     definitions,
@@ -201,7 +222,7 @@ impl Walk<'_> {
                     angle: work.angle,
                     solved: work.solved.clone(),
                     unasked: unasked_name(&work.interpretation, full),
-                    typed: self.typed(saved, &asked, full, &refs, definitions),
+                    typed: self.typed(saved, &asked, full, &figures, definitions),
                 };
                 let outcome = self.answer_with_sliders(&q, work);
                 self.or_by_figure(&q, parameter.as_deref(), outcome, work)
@@ -255,6 +276,10 @@ impl Walk<'_> {
         work.can_check = refused.is_some()
             && outcome.error.is_none()
             && setika_expr::as_check(&saved.input).is_some();
+        let mut outcome = outcome;
+        // Verdien av en figur er lest med `$n`, som om navnet sto der.
+        let valued: Vec<usize> = figures.keys().filter_map(|row| placeholder(row)).collect();
+        outcome.used.extend(self.figure_names(&valued));
         work.reads.extend(outcome.used.iter().cloned());
         let outcome = match refused {
             Some(message) => Outcome::failed(message),
@@ -410,7 +435,7 @@ impl Walk<'_> {
     /// Uttrykket slik motoren skal regne det, med `$n` stående, og definisjonene når raden ikke
     /// skal se alle: `Tangentvektor(r, A)` i et punkt på kurven regnes med punktets parameter, som
     /// står fri i svaret (B27).
-    fn asked(&self, row: usize, expr: &Expr, work: &mut Work) -> (Expr, Option<Definitions>) {
+    fn asked(&self, row: usize, expr: &Expr, work: &mut Work) -> Question {
         let (rows, c) = (self.rows, self.c);
         let seen = Seen { locals: &self.locals, curve: &|name| curve_above(rows, row, c, name) };
         let at_point = tangent_at_point(expr, rows, row, c, false, &seen);
@@ -452,11 +477,15 @@ impl Walk<'_> {
             };
             trace.equation.clone()
         });
-        let asked = self.figures_by_name(asked, definitions);
+        let mut question = self.with_figures(asked, without);
+        let definitions = question.without.as_ref().unwrap_or(&self.sequential);
         // Med en ukjent bokstav i punktet eller kurven tegnes ingen tangent: raden viser alle.
-        let drawn =
-            c.dimension() == Dimension::Plane && self.names(definitions, |n| n.all_known(&asked));
-        (if drawn { one_tangent(asked) } else { asked }, without)
+        let drawn = c.dimension() == Dimension::Plane
+            && self.names(definitions, |n| n.all_known(&question.named));
+        if drawn {
+            question.asked = one_tangent(question.asked);
+        }
+        question
     }
 
     /// Raden `$n` når svaret er en figur laget med en kommando (`Linjestykke(A, B)`).
@@ -466,41 +495,72 @@ impl Walk<'_> {
         draws(made.assigned_value().unwrap_or(made)).then_some(trace)
     }
 
-    /// `asked` med navnet på figuren for `$n` der motoren skal regne med den, så `$n` er det samme
-    /// som navnet (#275): lengden av linjestykket, likningen til planet. En kommando for figurer og
-    /// en rad som gir figuren et navn (`m := $4`), får figuren selv, og det gjør også en figur
-    /// navnet ikke gir noen verdi for (en mangekant): se [`Self::unusable_row`].
-    fn figures_by_name(&self, asked: Expr, definitions: &Definitions) -> Expr {
-        if asked.assigned_value().is_some_and(|v| matches!(v, Expr::Symbol(_))) {
-            return asked;
+    /// Navnet på figuren rad `$n` viser, og verdien navnet har for motoren: lengden av linjestykket,
+    /// likningen til planet. `None` når navnet ikke gir noen verdi (en mangekant).
+    pub(super) fn figure_value(
+        &self,
+        row: &str,
+        definitions: &Definitions,
+    ) -> Option<(String, Expr)> {
+        let object = self.figure_above(row)?.saved.object(self.c)?;
+        // `Skjæring(l, c)` med to punkter: navnet er bare det ene.
+        if !self.start.companions.get(placeholder(row)?.checked_sub(1)?)?.is_empty() {
+            return None;
         }
-        rewrite(&asked, &|e| match e {
-            Expr::Call { name, .. } if takes_figures(name) => Some(e.clone()),
-            Expr::Symbol(row) => {
-                let object = self.figure_above(row)?.saved.object(self.c)?;
-                // `Skjæring(l, c)` med to punkter: navnet er bare det ene.
-                if !self.start.companions.get(placeholder(row)?.checked_sub(1)?)?.is_empty() {
-                    return None;
-                }
-                let [piece] = definitions.get(&object.name)?.pieces.as_slice() else { return None };
-                (!draws(&piece.value)).then(|| Expr::symbol(object.name.clone()))
-            }
-            _ => None,
-        })
+        let [piece] = definitions.get(&object.name)?.pieces.as_slice() else { return None };
+        (!draws(&piece.value)).then(|| (object.name.clone(), piece.value.clone()))
+    }
+
+    /// Navnene på figurene `$n` i `refs` står for når raden regner med verdien av dem.
+    pub(super) fn figure_names(&self, refs: &[usize]) -> Vec<String> {
+        let row = |n: &usize| format!("{PLACEHOLDER}_{n}");
+        refs.iter().filter_map(|n| Some(self.figure_value(&row(n), &self.sequential)?.0)).collect()
+    }
+
+    /// Spørsmålet i `asked`, med verdien av figuren for hver `$n` motoren skal regne med, så `$n` er
+    /// det samme som navnet (#275). Den blir stående som `$n` med verdien ved siden av, aldri som
+    /// navnet: da kan en parameter eller en ukjent med samme navn ikke ta den (#276).
+    fn with_figures(&self, asked: Expr, without: Option<Definitions>) -> Question {
+        let definitions = without.as_ref().unwrap_or(&self.sequential);
+        let figures = RefCell::new(BTreeMap::new());
+        let named = at_places(
+            &asked,
+            &|row| {
+                let (name, value) = self.figure_value(row, definitions)?;
+                figures.borrow_mut().insert(row.to_owned(), value);
+                Some(Expr::symbol(name))
+            },
+            &|_| None,
+        );
+        let figures = figures.into_inner();
+        let itself = |row: &str| {
+            let made = self.figure_above(row).filter(|_| figures.contains_key(row))?;
+            let made = made.result.as_ref()?;
+            Some(made.assigned_value().unwrap_or(made).clone())
+        };
+        let asked = match figures.is_empty() {
+            true => asked,
+            false => at_places(&asked, &|_| None, &itself),
+        };
+        Question { asked, named, figures, without }
     }
 
     /// Raden `$n` i `asked` når den er en figur motoren ikke kan regne med (`$4 + 1` for en
     /// mangekant). Uten feilen ville `$4` alene stått uten svar (#275, D376).
     fn unusable_row(&self, asked: &Expr) -> Option<setika_expr::Message> {
-        fn first(e: &Expr, figure: &dyn Fn(&str) -> bool) -> Option<usize> {
-            match e {
-                Expr::Symbol(name) => placeholder(name).filter(|_| figure(name)),
-                Expr::Call { name, .. } if takes_figures(name) => None,
-                _ => e.children().into_iter().find_map(|e| first(e, figure)),
+        let found = Cell::new(None);
+        let look = |row: &str| {
+            let unusable = || {
+                self.figure_above(row).is_some()
+                    && self.figure_value(row, &self.sequential).is_none()
+            };
+            if found.get().is_none() && unusable() {
+                found.set(placeholder(row));
             }
-        }
-        let row = first(asked, &|name| self.figure_above(name).is_some())?;
-        Some(msg!("fn.unusable", name = format!("${row}")))
+            None
+        };
+        at_places(asked, &look, &|_| None);
+        Some(msg!("fn.unusable", name = format!("${}", found.get()?)))
     }
 
     /// Glidernavnene uttrykket bærer, og navnene som ikke kan holdes atskilt ([`carried::of_row`]).
@@ -532,14 +592,16 @@ impl Walk<'_> {
         saved: &Row,
         asked: &Expr,
         full: &Expr,
-        refs: &[usize],
+        figures: &BTreeMap<String, Expr>,
         definitions: &Definitions,
     ) -> bool {
+        let refs = placeholders(&saved.input).1;
         let plain_refs = || {
             let params = parameters(full);
             refs.iter().all(|n| {
                 n.checked_sub(1).and_then(|i| self.traces.get(i)).is_some_and(|t| {
-                    let value = t.counted.as_ref().or(t.result.as_ref());
+                    let figure = figures.get(&format!("{PLACEHOLDER}_{n}"));
+                    let value = figure.or(t.counted.as_ref()).or(t.result.as_ref());
                     let value = value.map(|r| match r {
                         Expr::Assign { pieces, .. } => match pieces.as_slice() {
                             [only] if only.condition.is_none() => Some(&only.value),
@@ -798,13 +860,6 @@ impl Walk<'_> {
 /// Motorens feil når en figur står der den trenger en verdi.
 const FIGURE_AS_VALUE: &[&str] =
     &["cas.notPoint", "cas.notList", "cas.notVector", "cas.notRelation"];
-
-/// Tar kommandoen `name` figurer (`Areal`, `Skjæring`, `Speil`)?
-fn takes_figures(name: &str) -> bool {
-    use commands::Owner;
-    commands::named(name)
-        .any(|r| !matches!(r.owner(), Owner::Cas) || matches!(r.op, Op::Cas(CasOp::Tangent)))
-}
 
 /// Et kall som tegner noe, og som motoren lar stå (`Mangekant(A, B, C)`, `Polylinje(A, B)`).
 fn draws(e: &Expr) -> bool {

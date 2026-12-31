@@ -435,7 +435,9 @@ impl<'a> Walk<'a> {
     /// Det et delutsagn i en sammenligning bygger på, og sannheten når det er et navn eller `$n` som
     /// alt er avgjort i raden sin. `refs` er alle radene raden viser til.
     fn basis(&self, refs: &[usize], leaf: &Leaf) -> (Basis, Option<bool>) {
-        let basis = self.built_on(leaf.refs(refs), leaf.used());
+        let refs = leaf.refs(refs);
+        let used = [leaf.used(), &self.figure_names(refs)].concat();
+        let basis = self.built_on(refs, &used);
         let row = leaf.name().and_then(|name| match placeholder(name) {
             Some(n) => self.traces.get(n.checked_sub(1)?).map(AsRef::as_ref),
             None => given_by_row(&self.traces, name),

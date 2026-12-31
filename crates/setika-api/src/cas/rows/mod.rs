@@ -22,6 +22,7 @@ mod figure_exact;
 mod figure_fallback;
 mod figure_notes;
 mod figure_numbers;
+mod figure_refs;
 mod figure_trial;
 pub(crate) mod form;
 mod give_rows;

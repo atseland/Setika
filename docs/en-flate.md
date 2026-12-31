@@ -280,8 +280,11 @@ Orkestratorens valg:
   som før. `x(N)` der `N` står for alle løsningene (en periodisk funksjon), gir
   `cas.coordinateOfSolutions`, aldri punktet utsnittet valgte. Verdien kommer fra
   `figure_answer.rs::name_value`, feilene fra `name_error`. `$n` til en rad med en figur er det
-  samme som navnet på figuren (`calculate.rs::figures_by_name`), også i grafen til `f(x) := $4*x`;
-  har figuren ingen verdi, eller flere punkter, står «$4» i `fn.unusable` (#275, agentens forslag).
+  verdien navnet på figuren har, uansett hva radens egne parametre, ukjente og løpevariabler heter
+  (`f(a) := $1*a`, `Løs($1*a = 10; a)`, `Sum($1*n; n, 1, 3)`, #276): `figure_refs.rs` avgjør for
+  svaret og grafen om `$n` er verdien eller selve figuren (`Midtpunkt($1)`). Grafen skriver navnet på
+  figuren, så den følger når figuren dras, og gir radens eget navn et nytt når de er like (objektet
+  står som `f(x) = a*x`, agentens forslag). Har figuren ingen verdi, eller flere punkter, står «$4» i `fn.unusable` (#275, agentens forslag).
   Feilet raden som definerer navnet, får kommandoen som bruker det (`Areal(m)`), `unknownName` med
   navnet, ikke `cas.usageHelp`: feilen står i raden over.
 - **Sletting:** slettes raden til et punkt eller en funksjon (C5, orkestratorens valg 2026-12-09), går
