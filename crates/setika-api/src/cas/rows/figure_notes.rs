@@ -276,7 +276,16 @@ pub(super) fn crossing_note(
             ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Line3 | ObjectKind::Circle3
         ) && !o.value.is_defined()
     });
+    // En kurve i rommet uten definisjonsmengde, der bare en del av den er undersøkt (#272). De andre
+    // treffene står på egne rader med nummer, og merknaden står på den første.
+    let searched = match objects.as_slice() {
+        [first] if args.len() == 2 => c.curve_search(first.id),
+        _ => None,
+    };
     if !empty {
+        if let Some((name, from, to)) = searched {
+            return Some(msg!("row.curveSearched", name = name, from = from, to = to));
+        }
         return objects.iter().any(|o| c.rests_on_overlapping(o.id)).then(|| msg!("row.overlap"));
     }
     if !is_figure {
@@ -288,6 +297,14 @@ pub(super) fn crossing_note(
     let in_range = args.len() > 2
         && commands::named(name)
             .any(|r| matches!(r.op, Op::Construction { tag: "GraphIntersection", .. }));
+    if let Some((name, from, to)) = searched.filter(|_| !coinciding) {
+        return Some(msg!("row.curveNotFound", name = name, from = from, to = to));
+    }
+    // `Skjæring(Tangent(Q, f), y = 0)` med to tangenter: ingen av dem er valgt, så raden vet ikke om
+    // de møtes.
+    if let Some(several) = super::figure_answer::ambiguous_argument(args, c) {
+        return Some(several);
+    }
     match coinciding {
         true => Some(msg!("row.coincide")),
         false if in_range => Some(msg!("row.noPoints", reason = msg!("geo.noPointsInSearch"))),

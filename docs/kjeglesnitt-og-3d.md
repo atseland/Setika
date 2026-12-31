@@ -26,7 +26,12 @@ funnet numerisk (`cas.searchedPoints`). Figurer uten kjent likning har bare flyt
 
 Likningen kan få et navn med kolon, `k: x^2/16 + y^2/4 = 1`, og navnet brukes i kommandoer:
 `Skjæring(k, y = x/2 + 1)`. Argumenter kan skrives rett inn i alle kommandoer i planet:
-`Parabel((1, 4), y = 2)`, `Skjæring(Linje(A, B), Sirkel(C, 2))`.
+`Parabel((1, 4), y = 2)`, `Skjæring(Linje(A, B), Sirkel(C, 2))`. Har kommandoen skrevet inni flere
+løsninger, sier raden at eleven må velge (`geo.nestedAmbiguous`), også i mål som
+`Stigning(Tangent(P, c))`; appen velger aldri for eleven, og sier ikke at noe ikke møtes.
+
+En bue skjærer som sirkelen sin, begrenset til buen. Følger to buer, eller en bue og en graf, samme
+sirkel, avgjør delen på buen: ingenting felles, bare en ende, eller en strekning uten et bestemt punkt.
 
 Eksplisitte grafer som `y = x^2 - 4` er fortsatt **grafer**, med nullpunkter, ekstremalpunkter og
 forslag. Kommandoene for brennpunkt, aksepunkt, akser og de andre virker likevel på dem.

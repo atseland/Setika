@@ -18,6 +18,7 @@ mod sample;
 pub mod search;
 mod special;
 mod stats;
+mod tails;
 mod viewport;
 
 pub use dist::{
@@ -49,7 +50,7 @@ mod inference;
 
 pub use commands::{
     CUMULATIVE_FLAGS, DistributionCommand, cumulative_flag, distribution_command,
-    distribution_command_names,
+    distribution_command_names, leading_digits,
 };
 pub use inference::{
     Alternative, ChiTest, Test, binomial_test, chi_squared_fit, chi_squared_independence,

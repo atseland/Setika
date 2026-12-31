@@ -308,7 +308,9 @@ impl Motion {
             Shape::Centered(p) => Shape::Centered(self.point(p)?),
             Shape::Arc(arc) => {
                 let GeoValue::Arc(value) = figure else { return None };
-                let ends = [self.point(arc.from)?, self.point(arc.to)?];
+                // Enden på buen flyttes, ikke punktet som bare gir retningen til den.
+                let end = arc.end()?;
+                let ends = [self.point(arc.from)?, self.point(end)?];
                 Shape::Arc(Arc::within(self.point(arc.center)?, ends, *value)?)
             }
         })
@@ -376,10 +378,7 @@ impl Arc {
     /// Buen med endene i den rekkefølgen figuren har dem.
     fn within(center: Pair, [a, b]: [Pair; 2], value: ArcValue) -> Option<Arc> {
         let start = value.at(0.0);
-        let near = |p: &Pair| {
-            let number = |e: &Expr| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok();
-            Some((number(&p.0)? - start.x).hypot(number(&p.1)? - start.y))
-        };
+        let near = |p: &Pair| Some((number(&p.0)? - start.x).hypot(number(&p.1)? - start.y));
         let (from, to) = if near(&a)? <= near(&b)? { (a, b) } else { (b, a) };
         Some(Arc { center, from, to, value })
     }
@@ -403,16 +402,33 @@ impl Arc {
     /// Vinkelen buen spenner over, i radianer: 0 til 2π. Bare en brøkdel av π: `atan(3)` ville gitt et
     /// annet tall i en rad med grader.
     fn sweep(&self) -> Option<Expr> {
-        let ((ux, uy), (vx, vy)) = (self.arm(&self.from), self.arm(&self.to));
-        let times = |a: &Expr, b: &Expr| bin(Mul, a.clone(), b.clone());
-        let cross = bin(Sub, times(&ux, &vy), times(&uy, &vx));
-        let dot = bin(Add, times(&ux, &vx), times(&uy, &vy));
-        let turn = Expr::call("atan2", vec![cross, dot]);
-        let sweep = match self.value.sweep > std::f64::consts::PI + 1e-9 {
+        let turn = Expr::call("atan2", vec![self.cross(), self.dot()]);
+        let turn = setika_cas::simplify(&turn).ok().filter(|t| !calls(t))?;
+        // `atan2` går fra -π til π; en bue over en halv sirkel er en hel omdreining lenger.
+        let short = number(&turn)?;
+        let sweep = match (self.value.sweep - short).abs() > std::f64::consts::PI {
             true => bin(Add, turn, bin(Mul, Expr::int(2), Expr::Constant(Constant::Pi))),
             false => turn,
         };
-        setika_cas::simplify(&sweep).ok().filter(|s| !calls(s))
+        setika_cas::simplify(&sweep).ok()
+    }
+
+    /// Kryssproduktet av armene: null når endene ligger på linje med sentrum.
+    fn cross(&self) -> Expr {
+        let ((ux, uy), (vx, vy)) = (self.arm(&self.from), self.arm(&self.to));
+        bin(Sub, bin(Mul, ux, vy), bin(Mul, uy, vx))
+    }
+
+    fn dot(&self) -> Expr {
+        let ((ux, uy), (vx, vy)) = (self.arm(&self.from), self.arm(&self.to));
+        bin(Add, bin(Mul, ux, vx), bin(Mul, uy, vy))
+    }
+
+    /// Er buen nøyaktig en halv sirkel? De eksakte tallene avgjør, ikke figuren, der en bue som er
+    /// nesten halv, ser lik ut. `None` når motoren ikke kan avgjøre det.
+    fn is_half(&self) -> Option<bool> {
+        let aligned = setika_cas::decide(&Expr::equation(self.cross(), Expr::int(0)))?;
+        Some(aligned && number(&self.dot())? < 0.0)
     }
 
     pub(super) fn radius(&self) -> Option<Expr> {
@@ -442,15 +458,13 @@ impl Arc {
     fn middle(&self) -> Option<Expr> {
         let radius = self.radius()?;
         let (u, v) = (self.arm(&self.from), self.arm(&self.to));
-        let number = |e: &Expr| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok();
         let norm = |d: &Pair| {
             let square = |e: &Expr| bin(Pow, e.clone(), Expr::int(2));
             Expr::call("sqrt", vec![bin(Add, square(&d.0), square(&d.1))])
         };
         // Endene hver sin vei fra sentrum: midten er en kvart omdreining fra den første.
         let sweep = self.value.sweep;
-        let half = (sweep - std::f64::consts::PI).abs() < 1e-9;
-        let direction = if half {
+        let direction = if self.is_half()? {
             (Expr::negate(u.1), u.0)
         } else {
             let (lu, lv) = (norm(&u), norm(&v));
@@ -480,6 +494,10 @@ impl Arc {
             |e: &Expr, v: f64| number(e).is_some_and(|n| (n - v).abs() <= 1e-9 * (1.0 + v.abs()));
         (fits(&middle.0, figure.x) && fits(&middle.1, figure.y)).then(|| tuple(middle))
     }
+}
+
+fn number(e: &Expr) -> Option<f64> {
+    setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok()
 }
 
 /// Står det en rot under rottegnet i `e`, også etter at uttrykket er forenklet?

@@ -52,6 +52,7 @@ pub(crate) use candidates::{
 };
 pub(crate) use cases::condition_cases;
 use cases::{Level, cases};
+pub(crate) use counting::counted;
 pub(crate) use families::{KLimits, family_limits, stays_beside};
 use families::{SAMPLED, unchanged_beyond};
 use forms::*;

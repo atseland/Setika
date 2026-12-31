@@ -78,6 +78,7 @@ fn candidates(
             vec![circumcenter(&forms(c, points)?)?]
         }
         Built::Shape(ShapeDef::Incenter { points }) => vec![incenter(&forms(c, points)?)?],
+        Built::PointAtDistance { .. } => vec![written_at_distance(c, object, cas)?],
         Built::Center { object } => {
             vec![exact_plane::center(exact_plane::shape_of(c, c.get(*object)?)?)?]
         }
@@ -188,6 +189,22 @@ pub(super) fn exact_at_distance(
         return None;
     }
     fitted(c, object, at_distance(c, args, cas)?, cas)
+}
+
+/// Det eksakte punktet for et punkt med navn (`B := PunktIAvstand(A, 2, 30°)`): vinkelen leses fra
+/// raden som står for punktet. Er punktet dratt til en annen vinkel enn den skrevne, står det med
+/// tallene.
+fn written_at_distance(
+    c: &Construction,
+    object: &GeoObject,
+    cas: &engine::SymbolicCas,
+) -> Option<Expr> {
+    let shown = c.shown_definition_expr(object.id).ok()?;
+    let Expr::Call { args, .. } = shown.assigned_value().unwrap_or(&shown) else { return None };
+    if args.get(2).is_none_or(setika_cas::has_decimal) {
+        return None;
+    }
+    at_distance(c, args, cas)
 }
 
 /// `(x + r·cos v, y + r·sin v)` for `PunktIAvstand((x, y), r, v)`.

@@ -482,10 +482,19 @@ fn curve(cx: &Ctx, arg: &Expr) -> Option<Vec<Part>> {
         (Some(o), _) => object_curve(cx, o),
         // `Sirkel((0, 0), 2)` skrevet i raden er en kurve, ikke `y = Sirkel(…)`.
         (None, Expr::Call { name, args }) if is_construction(name) => {
-            constructed_curve(cx, name, args).map(Part::whole)
+            constructed_curve(cx, name, args).or_else(|| written_line(cx.c, arg)).map(Part::whole)
         }
         (None, _) => written_curve(cx, arg),
     }
+}
+
+/// Likningen til en linje skrevet rett inn (`Skjæring(Tangent(P, c, 1), c)`,
+/// `Skjæring(Parallell(l, A), m)`), lest som linjen med navn: den lages på en kopi av figuren.
+fn written_line(c: &Construction, call: &Expr) -> Option<Expr> {
+    let mut scratch = c.clone();
+    let made = scratch.input_with(call.clone(), setika_geo::Sliders::Reject).ok()?;
+    let [line] = made.as_slice() else { return None };
+    rows::exact_line(&scratch, scratch.get(*line)?, &engine::SymbolicCas::default())
 }
 
 /// Definisjonsmengden til funksjonen `name`, som ulikheter i `x`.

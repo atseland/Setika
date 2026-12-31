@@ -262,6 +262,47 @@ fn the_size_of_a_circle_is_a_function_of_its_letters() {
     assert_eq!(missing(&after(&[], "Areal(Sirkel((0, 0), r))")), unknown("r"));
 }
 
+/// Codex-funnet på S73 (F1): kravene radien stiller selv, følger med når formelen ikke viser dem.
+#[test]
+fn the_size_of_a_circle_keeps_the_requirements_of_the_radius() {
+    for (row, answer) in [
+        ("S(r) := Areal(Sirkel((1/r, 0), 1))", "S(r) = π når r ≠ 0"),
+        ("S(r) := Areal(Sirkel((sqrt(r), 0), 1))", "S(r) = π, r >= 0"),
+        ("S(r) := Omkrets(Sirkel((ln(r), 0), 1))", "S(r) = 2*π, r > 0"),
+        // Formelen viser kravet selv, eller et annet krav tar det med seg.
+        ("S(r) := Areal(Sirkel((0, 0), 1/r))", "S(r) = π/r^2 når 1/r > 0"),
+        ("S(r) := Areal(Sirkel((1/r, 0), r))", "S(r) = π*r^2, r > 0"),
+        ("S(r) := Areal(Sirkel((r, 0), 1))", "S(r) = π"),
+    ] {
+        assert_eq!(shown(&after(&[], row)), answer, "{row}");
+    }
+    let row = space(&[], "V(r) := Volum(Kule((1/r, 0, 0), 1))");
+    assert_eq!(shown(&row), "V(r) = 4*π/3 når r ≠ 0");
+
+    let mut s = rows(&["S(r) := Areal(Sirkel((1/r, 0), 1))", "S(0)", "S(3)"]);
+    let answers = |s: &Session| s.cas_rows()[1..].iter().map(shown).collect::<Vec<_>>();
+    assert_eq!(answers(&s), ["", "π"]);
+    assert!(code(&s.cas_rows()[1]).is_some());
+    put_at(&mut s, 1, "S(r) := Areal(Sirkel((r, 0), 1))");
+    assert_eq!(answers(&s), ["π", "π"]);
+    assert!(s.undo());
+    assert_eq!(answers(&s), ["", "π"]);
+}
+
+/// Codex-funnet på S73 (F3): `x` alene er grafen `y = x`, ikke et navn som mangler.
+#[test]
+fn x_alone_is_a_graph_in_tangent() {
+    for (row, answer) in [("Tangent(x, a)", "y = x"), ("Tangent(a, x)", "y = x")] {
+        assert_eq!(shown(&after(&[], row)), answer, "{row}");
+    }
+    assert_eq!(missing(&after(&[], "Tangent(2, q)")), unknown("q"));
+    let mut s = rows(&["Tangent(x, a)"]);
+    put_at(&mut s, 1, "Tangent(2, q)");
+    assert!(s.cas_rows()[0].error.is_some());
+    assert!(s.undo());
+    assert_eq!(shown(&s.cas_rows()[0]), "y = x");
+}
+
 /// `Filtrer` måler avstanden fra hvert punkt i lista.
 #[test]
 fn a_list_of_points_is_filtered_by_distance() {

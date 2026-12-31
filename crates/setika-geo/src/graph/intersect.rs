@@ -83,8 +83,10 @@ pub(super) fn find_intersections(
     };
     let round = other.value.as_circle().or_else(|| arc.map(|arc| (arc.center, arc.radius)));
     if let Some((c, r)) = round {
-        let on_arc =
-            |found: Answer| found.filtered(|p| arc.is_none_or(|arc: ArcValue| arc.spans(*p)));
+        let on_arc = |found: Answer| match arc {
+            Some(arc) => on_arc(found, &arc, &f, bounded(c.x - r, c.x + r)),
+            None => found,
+        };
         let difference = |x: f64| (x - c.x).powi(2) + (f(x) - c.y).powi(2) - r * r;
         let Some((lo, hi)) = bounded(c.x - r, c.x + r) else { return Answer::of(Vec::new()) };
         let (xs, incomplete) = numeric_zeros(&difference, lo, hi);
@@ -161,6 +163,63 @@ pub(super) fn find_intersections(
         let found = crossings(state, vec![target], from, to, &f);
         if found.everywhere { where_both_are_defined(found, span, from, to, &f) } else { found }
     }))
+}
+
+/// Hvor mange steder grafen prøves for å finne ut hvor den følger buen, mellom stedene der den kan
+/// begynne eller slutte.
+const ARC_PROBES: u32 = 64;
+
+/// Svaret for hele sirkelen begrenset til buen (#251). Følger grafen sirkelen på en strekning, er det
+/// bare delen av den på buen som er felles, og en ende på buen kan være det eneste punktet.
+/// `reach` er de `x` der sirkelen og søket finnes.
+fn on_arc(
+    found: Answer,
+    arc: &ArcValue,
+    f: &dyn Fn(f64) -> f64,
+    reach: Option<(f64, f64)>,
+) -> Answer {
+    let along = match (found.everywhere, found.stretch, reach) {
+        (true, _, Some(whole)) => Some(whole),
+        (_, Some((a, b)), Some((lo, hi))) => Some((a.max(lo), b.min(hi))),
+        _ => None,
+    };
+    let mut found = found.filtered(|p| arc.spans(*p));
+    let Some((lo, hi)) = along else { return found };
+    (found.everywhere, found.stretch) = (false, None);
+    let mut stops: Vec<f64> = (0..=ARC_PROBES)
+        .map(|i| lo + (hi - lo) * f64::from(i) / f64::from(ARC_PROBES))
+        .chain([arc.at(0.0).x, arc.at(1.0).x].map(|x| x.clamp(lo, hi)))
+        .collect();
+    stops.sort_by(f64::total_cmp);
+    stops.dedup();
+    let near = 1e-7 * (1.0 + arc.radius);
+    let shared = |x: f64| {
+        let p = Point2::new(x, f(x));
+        let on_circle = (p.distance(arc.center) - arc.radius).abs() <= near;
+        (p.is_finite() && on_circle && arc.spans(p)).then_some(p)
+    };
+    let mut covered: Vec<(f64, f64)> = Vec::new();
+    for pair in stops.windows(2) {
+        if shared(pair[0].midpoint(pair[1])).is_none() {
+            continue;
+        }
+        match covered.last_mut() {
+            Some((_, end)) if end.total_cmp(&pair[0]).is_eq() => *end = pair[1],
+            _ => covered.push((pair[0], pair[1])),
+        }
+    }
+    let inside = |x: f64| covered.iter().any(|(a, b)| (*a..=*b).contains(&x));
+    let mut points: Vec<Point2> = found.points.iter().copied().filter(|p| !inside(p.x)).collect();
+    for p in stops.iter().filter(|x| !inside(**x)).filter_map(|x| shared(*x)) {
+        if points.iter().all(|q| q.distance(p) > near) {
+            points.push(p);
+        }
+    }
+    points.sort_by(|p, q| p.x.total_cmp(&q.x));
+    found.kinds = vec![None; points.len()];
+    found.points = points;
+    found.stretch = covered.first().copied();
+    found
 }
 
 /// Skjæringene mellom den implisitte kurven og en graf, en linje, et linjestykke eller en stråle

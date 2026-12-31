@@ -270,6 +270,9 @@ impl Construction {
     /// fordi de har felles punkter overalt, ikke fordi de ikke møtes (E160).
     pub fn rests_on_coinciding(&self, id: ObjectId) -> bool {
         let Some(object) = self.get(id) else { return false };
+        if let Some(found) = self.curve_crossing(id) {
+            return found.overlap;
+        }
         let pair = |state: &State, parents: &[ObjectId]| match parents {
             &[a, b] => match (state.get(a), state.get(b)) {
                 (Ok(a), Ok(b)) => coinciding(&a.value, &b.value),
@@ -527,13 +530,16 @@ fn coinciding(a: &GeoValue, b: &GeoValue) -> bool {
             crate::ConicShape::Ellipse { center, a, .. } => Some((center, a)),
             _ => None,
         },
+        // En bue ligger på sirkelen sin.
+        GeoValue::Arc(arc) => Some((arc.center, arc.radius)),
         _ => None,
     };
-    if let (Some((p, r)), Some((q, s))) = (circle(a), circle(b)) {
-        // Radiene sammenlignes i forhold til radiusen, aldri til avstanden fra origo.
-        let size = 1e-9 * (1.0 + r.abs().max(s.abs()));
-        return (r - s).abs() <= size
-            && (p.x - q.x).abs().max((p.y - q.y).abs()) <= size + rounding(p, q);
+    if let (GeoValue::Arc(p), GeoValue::Arc(q)) = (a, b) {
+        return crate::compute::curves::shared_on_circle(p, q)
+            .is_some_and(|shared| shared.is_none());
+    }
+    if let (Some(p), Some(q)) = (circle(a), circle(b)) {
+        return crate::compute::curves::same_circle(p, q);
     }
     match (a, b) {
         (GeoValue::Line(a), GeoValue::Line(b)) => {

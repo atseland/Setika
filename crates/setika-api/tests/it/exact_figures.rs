@@ -490,3 +490,28 @@ fn a_curve_in_the_plane_is_not_intersected() {
     );
     assert_eq!(eval(&mut s, 2, "x(Q)"), "1");
 }
+
+/// Codex-funnene på S71 (F3, F5): en nesten halv bue er ikke en halvsirkel, og en speilet bue har
+/// radien sin, også når det tredje punktet bare gir retningen til enden.
+#[test]
+fn arcs_follow_their_exact_ends() {
+    let last = |rows: &[&str]| {
+        let (text, above) = rows.split_last().expect("en rad");
+        crate::common::after(above, text).result[0].value.text.clone()
+    };
+    for (rows, wanted) in [
+        (vec!["b := Sirkelbue((0,0),(1,0),(-1,1/10^10))", "Midtpunkt(b)"], "A ≈ "),
+        (vec!["b := Sirkelbue((0,0),(1,0),(-1,0))", "Midtpunkt(b)"], "A = (0, 1)"),
+        (vec!["b := Sirkelbue((0,0),(1,0),(-3,0))", "Lengde(b)"], "π"),
+        (vec!["b := Sirkelbue((0,0),(3,0),(0,1))", "d := Speil(b, x = 0)"], "d = 3*π/2"),
+        (
+            vec!["b := Sirkelbue((0,0),(3,0),(0,1))", "d := Speil(b, x = 0)", "Midtpunkt(d)"],
+            "A = (-3*sqrt(2)/2, 3*sqrt(2)/2)",
+        ),
+        (vec!["b := Sirkelbue((0,0),(3,0),(0,1))", "d := Roter(b, (0,0), 90°)"], "d = 3*π/2"),
+        (vec!["b := Sirkelbue((0,0),(3,0),(0,1))", "d := Speil(b, x = 0)", "Lengde(d)"], "3*π/2"),
+    ] {
+        let found = last(&rows);
+        assert!(found.contains(wanted), "{rows:?}: {found}");
+    }
+}

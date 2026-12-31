@@ -74,6 +74,24 @@ pub(crate) fn lines_arc(state: &State, expr: &Expr) -> Option<AngleArc> {
     Some(AngleArc { vertex, start })
 }
 
+/// Er kallet `Vinkel` mellom linjestykker eller stråler uten en hel linje eller et plan? Vinkelen er
+/// da ikke entydig: den spisse kan være feil hjørne (T4-C-2).
+pub(crate) fn is_angle_of_pieces(state: &State, name: &str, args: &[Expr]) -> bool {
+    use ObjectKind as K;
+    if hook(name) != Some(Hook::Angle) || args.len() != 2 {
+        return false;
+    }
+    let kind = |arg: &Expr| match arg {
+        Expr::Symbol(s) => state.by_name(s).ok().map(|o| o.kind),
+        _ => crate::inline::argument_value(state, arg).map(|(kind, _)| kind),
+    };
+    let kinds: Vec<K> = args.iter().filter_map(kind).collect();
+    let piece = |k: &K| matches!(k, K::Segment | K::Ray | K::Segment3);
+    kinds.len() == 2
+        && kinds.iter().any(piece)
+        && kinds.iter().all(|k| piece(k) || matches!(k, K::Vector | K::Vector3))
+}
+
 pub(super) fn hook(name: &str) -> Option<Hook> {
     match commands::find(Owner::Measure, name)?.op {
         Op::Measure(hook) => Some(hook),

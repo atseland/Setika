@@ -245,6 +245,12 @@ pub(crate) fn walk(
                     parents.insert(object.id);
                     kinds.push(crate::space::kind_of(object.kind, &object.value));
                 }
+                if !h.accepts(&kinds) && super::is_angle_of_pieces(state, name, args) {
+                    return Err(GeoError::InvalidExpression(msg!(
+                        "geo.angleOfPieces",
+                        name = name
+                    )));
+                }
                 if !h.accepts(&kinds) {
                     return Err(GeoError::InvalidExpression(msg!(
                         "geo.notTheseObjects",

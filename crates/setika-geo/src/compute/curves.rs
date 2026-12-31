@@ -146,6 +146,11 @@ pub(crate) fn intersect(a: &GeoValue, b: &GeoValue, index: usize) -> Option<Poin
     if matches!(a, GeoValue::Locus(_)) || matches!(b, GeoValue::Locus(_)) {
         return locus_intersections(a, b).get(index).copied();
     }
+    if let (GeoValue::Arc(p), GeoValue::Arc(q)) = (a, b)
+        && let Some(shared) = shared_on_circle(p, q)
+    {
+        return shared.unwrap_or_default().get(index).copied();
+    }
     // En bue skjærer som sirkelen sin, der punktet ligger på buen.
     if let GeoValue::Arc(arc) = a {
         return intersect(&whole_circle(a), b, index).filter(|p| arc.spans(*p));
@@ -164,6 +169,39 @@ pub(crate) fn intersect(a: &GeoValue, b: &GeoValue, index: usize) -> Option<Poin
         (None, None) if index == 0 => geom::linear_linear(a.as_linear()?, b.as_linear()?),
         _ => None,
     }
+}
+
+/// Er sirklene med disse sentrene og radiene den samme? Radiene sammenlignes i forhold til radiusen,
+/// og bare avrundingen i koordinatene vokser med avstanden fra origo.
+pub(crate) fn same_circle((p, r): (Point2, f64), (q, s): (Point2, f64)) -> bool {
+    let far = |o: Point2| o.x.abs().max(o.y.abs());
+    let size = 1e-9 * (1.0 + r.abs().max(s.abs()));
+    (r - s).abs() <= size && far(p - q) <= size + 16.0 * f64::EPSILON * far(p).max(far(q))
+}
+
+/// Det to buer på samme sirkel har felles: endene de deler, etter `x` og så `y`, eller `Some(None)`
+/// når de har en hel strekning. `None` når buene ligger på hver sin sirkel.
+pub(crate) fn shared_on_circle(
+    a: &crate::ArcValue,
+    b: &crate::ArcValue,
+) -> Option<Option<Vec<Point2>>> {
+    const NEAR: f64 = 1e-9;
+    if !same_circle((a.center, a.radius), (b.center, b.radius)) {
+        return None;
+    }
+    // Hvor langt inn på den første buen den andre starter.
+    let into = |a: &crate::ArcValue, b: &crate::ArcValue| {
+        let turn = (b.start - a.start).rem_euclid(std::f64::consts::TAU);
+        if turn >= std::f64::consts::TAU - NEAR { 0.0 } else { turn }
+    };
+    let (ahead, behind) = (into(a, b), into(b, a));
+    if ahead < a.sweep - NEAR || behind < b.sweep - NEAR {
+        return Some(None);
+    }
+    let ends = [(ahead <= a.sweep + NEAR, a.at(1.0)), (behind <= b.sweep + NEAR, b.at(1.0))];
+    let mut found: Vec<Point2> = ends.into_iter().filter(|(on, _)| *on).map(|(_, p)| p).collect();
+    found.sort_by(conic::order);
+    Some(Some(found))
 }
 
 /// Hvor nær en berøring eller en parallell to kurver må være før skjæringen avgjøres eksakt,
@@ -220,6 +258,11 @@ fn round(v: &GeoValue) -> Option<(Point2, f64)> {
 /// flyttallene holder, eller en av kurvene ikke har en eksakt likning.
 pub(crate) fn exact_crossings(state: &State, [a, b]: [ObjectId; 2]) -> Option<Vec<Option<Point2>>> {
     let (first, second) = (&state.objects.get(&a)?.value, &state.objects.get(&b)?.value);
+    if let (GeoValue::Arc(p), GeoValue::Arc(q)) = (first, second)
+        && shared_on_circle(p, q).is_some()
+    {
+        return None;
+    }
     let (va, vb) = (whole_circle(first), whole_circle(second));
     let (va, vb) = (va.as_ref(), vb.as_ref());
     if !delicate(va, vb) {

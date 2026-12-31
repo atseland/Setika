@@ -654,6 +654,9 @@ pub(super) fn figure_outcome(
     {
         outcome.note = setika_geo::corner_fault(points);
     }
+    if object.is_some_and(|o| super::exact_space::contradicts(c, o)) {
+        return Outcome::failed(setika_expr::msg!("space.crossingTooClose"));
+    }
     if object.is_none()
         && outcome.lines.is_empty()
         && let Some(message) =
@@ -670,6 +673,9 @@ fn missing_measure(c: &Construction, call: &Expr, definitions: &Definitions) -> 
     let Expr::Call { name, args } = call else { return None };
     if !measures_a_number(call) {
         return None;
+    }
+    if let Some(message) = several_figures(call, c) {
+        return Some(message);
     }
     let (named, args) = match args.iter().all(|a| matches!(a, Expr::Symbol(_))) {
         true => (c.clone(), args.clone()),
@@ -994,6 +1000,12 @@ pub(super) fn name_error(
     definitions: &Definitions,
     c: &Construction,
 ) -> Option<Message> {
+    if ["cas.notList", "cas.notPoint", "cas.usageHelp", "cas.coordinateOfValue", "fn.unusable"]
+        .contains(&error.code.as_str())
+        && let Some(message) = several_figures(expr, c)
+    {
+        return Some(message);
+    }
     match error.code.as_str() {
         "cas.notPoint" | "cas.notVector" | "cas.notRelation" => {
             let figure = |name: &String| {
@@ -1018,8 +1030,32 @@ pub(super) fn name_error(
     }
 }
 
-/// Feilen for en rad som bare er navnet på en mangekant eller stråle figuren selv har gitt navn
-/// (`Stråle(A, B)` og så `l`): motoren kjenner ikke navnet og ville svart med det (#197).
+/// Meldingen når et mål i `expr` gjelder en figurkommando med flere løsninger
+/// (`Stigning(Tangent(P, c))` med to tangenter): eleven skriver hvilken, som i en figurkommando.
+fn several_figures(expr: &Expr, c: &Construction) -> Option<Message> {
+    if let Expr::Call { name, args } = expr
+        && commands::named(name).any(|r| matches!(r.op, Op::Measure(_)))
+        && let Some(message) = ambiguous_argument(args, c)
+    {
+        return Some(message);
+    }
+    expr.children().into_iter().find_map(|e| several_figures(e, c))
+}
+
+/// Meldingen når en av `args` er en figurkommando med flere løsninger.
+pub(super) fn ambiguous_argument(args: &[Expr], c: &Construction) -> Option<Message> {
+    args.iter().find_map(|a| match a {
+        Expr::Call { name, args }
+            if commands::named(name).any(|r| matches!(r.op, Op::Construction { .. })) =>
+        {
+            c.nested_ambiguity(name, args)
+        }
+        _ => None,
+    })
+}
+
+/// Feilen for en rad som bare er navnet på en mangekant, sektor eller stråle figuren selv har gitt
+/// navn (`Stråle(A, B)` og så `l`): motoren kjenner ikke navnet og ville svart med det (#197).
 pub(super) fn unusable_name(
     expr: &Expr,
     definitions: &Definitions,
@@ -1027,7 +1063,7 @@ pub(super) fn unusable_name(
 ) -> Option<Message> {
     let Expr::Symbol(name) = expr else { return None };
     let object = c.get(c.find(name)?)?;
-    (matches!(object.kind, ObjectKind::Ray | ObjectKind::Polygon)
+    (matches!(object.kind, ObjectKind::Ray | ObjectKind::Polygon | ObjectKind::Sector)
         && !definitions.contains_key(name))
     .then(|| setika_expr::msg!("fn.unusable", name = name))
 }

@@ -13,6 +13,7 @@ use setika_expr::commands::{COMMANDS, Language};
 const ALLOWED: &[(&str, &[&str])] = &[
     // Variantnavnet i lagrede filer.
     ("setika-geo/src/command.rs", &["Tangent"]),
+    ("setika-api/src/cas/rows/measure.rs", &["Tangent"]),
     // Substantiv i skjermlesertekstene: «Linje», «Sirkel».
     (
         "setika-api/src/a11y.rs",

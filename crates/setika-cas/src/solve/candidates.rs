@@ -539,11 +539,15 @@ impl Prepared {
 /// gjelder uansett verdiene (bortsett fra enkeltverdier); se [`conditional`] for resten.
 pub(crate) fn equation(expr: &Expr, var: &str, domain: Domain) -> Result<Roots> {
     let p = Prepared::new(expr, var, domain)?;
+    let counted = counting::Counted::of(expr, var)?;
     if p.is_identity(var) {
-        return Ok(Roots { list: Vec::new(), all: true });
+        return match counted.is_empty() {
+            true => Ok(Roots { list: Vec::new(), all: true }),
+            false => Err(counting::Counted::holds_everywhere(var)),
+        };
     }
     if domain == Domain::Real
-        && let Some(found) = counting::counted(&p, var)
+        && let Some(found) = counting::solved(&p, &counted, var)
     {
         return found;
     }
@@ -565,6 +569,9 @@ pub(crate) fn equation(expr: &Expr, var: &str, domain: Domain) -> Result<Roots> 
     };
     if domain == Domain::Real && !parameters && (searched || roots.list.is_empty()) {
         edge::supplement(&mut roots.list, &p.f, var, &p.conditions, SEARCHED);
+    }
+    if !counted.is_empty() {
+        roots.list = counted.admits(roots.list, var).ok_or_else(failed)?;
     }
     finish(roots, domain)
 }
@@ -609,7 +616,9 @@ pub(crate) fn equation_between(expr: &Expr, var: &str, low: f64, high: f64) -> R
         }
         list.extend((first as i64..=last as i64).map(|k| root.member(k)));
     }
-    let list = admissible(list, &p.test(var)).ok_or(CasError::CannotSolve)?;
+    let list = admissible(list, &p.test(var))
+        .and_then(|list| counting::Counted::of(expr, var).ok()?.admits(list, var))
+        .ok_or(CasError::CannotSolve)?;
     finish(Roots::of(list), Domain::Real)
 }
 

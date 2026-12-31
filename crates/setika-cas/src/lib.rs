@@ -502,6 +502,12 @@ pub fn standard_form(value: f64, digits: u8) -> Option<Expr> {
         .flatten()
 }
 
+/// [`standard_form`] av et tall flyttallene ikke rommer (`3.66*10^-350`). `None` for 0.
+pub fn standard_form_of(number: &setika_expr::Number, negative: bool, digits: u8) -> Option<Expr> {
+    let value = number.to_rational().filter(|r| !num_traits::Zero::is_zero(r))?;
+    Some(scientific::rounded(&if negative { -value } else { value }, digits.clamp(1, 15)))
+}
+
 /// Er forskriften i `var` bevist definert for alle reelle tall, slik den er skrevet: ingen
 /// nevner, rot, logaritme eller oppgitt definisjonsmengde som kan utelukke en verdi? Det som
 /// ikke kan avgjøres, gir `false`. Til å avgjøre om to grafer er like med samme

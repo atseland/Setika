@@ -30,6 +30,10 @@ impl Range {
 
 /// Hvor mange ganger området dobles før letingen gir seg: `|t|` opp til rundt en million.
 const DOUBLINGS: i32 = 17;
+/// Grensen når kurven fortsatt fjerner seg jevnt (`[0.000001t, 0]`): `t` opp til rundt 10^60.
+const FAR_DOUBLINGS: i32 = 200;
+/// Så mye lenger unna skal kurven være for hver dobling for at den ikke regnes som begrenset.
+const GROWTH: f64 = 1.5;
 /// Prøver i standardområdet og i hver dobling.
 const BASE_PROBES: u32 = 32;
 const PROBES: u32 = 8;
@@ -72,8 +76,9 @@ fn along((from, to): (f64, f64), steps: u32) -> impl Iterator<Item = f64> {
 
 /// Parameterområdet som skal tegnes for at kurven skal gå helt ut av `view`. Hver frie ende flyttes
 /// utover til kurven har forlatt både utsnittet og delen i standardområdet; en ende som aldri gjør
-/// det, blir stående. Deretter snevres området inn til det som kan synes, så prøvene ligger tett
-/// der også når utsnittet er langt unna eller lite.
+/// det, blir stående. En kurve som fortsatt fjerner seg når letingen ellers gir seg, følges videre.
+/// Deretter snevres området inn til det som kan synes, så prøvene ligger tett der også når utsnittet
+/// er langt unna eller lite.
 pub(crate) fn visible(at: &dyn Fn(f64) -> Point, view: Bounds, given: Range) -> (f64, f64) {
     let base = given.ends;
     if given.free == [false; 2] {
@@ -87,8 +92,11 @@ pub(crate) fn visible(at: &dyn Fn(f64) -> Point, view: Bounds, given: Range) -> 
         if !free {
             return start;
         }
-        for _ in 0..DOUBLINGS {
+        for i in 0..FAR_DOUBLINGS {
             let to = middle + 2.0 * (from - middle);
+            if i >= DOUBLINGS && !grows(at, middle, from, to) {
+                return start;
+            }
             let points: Vec<Point> =
                 along((from, to), PROBES).map(at).filter(|p| is_finite(*p)).collect();
             if !points.is_empty() && points.iter().all(|p| around.outside(*p) != 0) {
@@ -100,6 +108,17 @@ pub(crate) fn visible(at: &dyn Fn(f64) -> Point, view: Bounds, given: Range) -> 
     };
     let range = (end(base.0, given.free[0]), end(base.1, given.free[1]));
     if range == base { base } else { narrowed(at, view, range) }
+}
+
+/// Er kurven klart lenger unna `at(middle)` i `to` enn i `from`?
+fn grows(at: &dyn Fn(f64) -> Point, middle: f64, from: f64, to: f64) -> bool {
+    let origin = at(middle);
+    let away = |t: f64| {
+        let p = at(t);
+        (0..3).map(|i| (p[i] - origin[i]).powi(2)).sum::<f64>().sqrt()
+    };
+    let (near, far) = (away(from), away(to));
+    near > 0.0 && far.is_finite() && far >= GROWTH * near
 }
 
 fn narrowed(at: &dyn Fn(f64) -> Point, view: Bounds, mut range: (f64, f64)) -> (f64, f64) {
@@ -170,6 +189,27 @@ mod tests {
 
     fn line(t: f64) -> Point {
         [1.0 + 0.5 * t, 2.0 - 0.25 * t, 0.0]
+    }
+
+    /// Codex-funnet på S73 (F4): en linje med svært liten retning går ut av utsnittet, en begrenset
+    /// kurve blir stående, og det gjør også en ende eleven har skrevet.
+    #[test]
+    fn a_slow_line_still_leaves_the_view() {
+        let slow = |t: f64| [0.000_001 * t, 0.0, 0.0];
+        let window = view((-10.0, 10.0), (-10.0, 10.0));
+        let (from, to) = visible(&slow, window, FREE);
+        assert!(slow(from)[0] <= -10.0 && slow(to)[0] >= 10.0, "{from} {to}");
+        let half = Range { ends: (0.0, 10.0), free: [false, true] };
+        let (from, to) = visible(&slow, window, half);
+        assert!(slow(from)[0].abs() < 1.0 && slow(to)[0] >= 10.0, "{from} {to}");
+        for at in [
+            &(|t: f64| [t.cos(), t.sin(), 0.0]) as &dyn Fn(f64) -> Point,
+            &|t| [t.atan(), 0.0, 0.0],
+            &|_| [1.0, 2.0, 0.0],
+            &|t| [0.000_001 * t.sin(), 0.0, 0.0],
+        ] {
+            assert_eq!(visible(at, window, FREE), FREE.ends);
+        }
     }
 
     #[test]

@@ -4,7 +4,7 @@ kommando: PunktIAvstand
 
 ## Svaret
 
-Lager et punkt og viser koordinatene, for eksempel $C = (0, 3)$. Drar du punktet, skriver raden den nye retningen med gradtegn.
+Lager et punkt og viser koordinatene, for eksempel $C = (0, 3)$. De er eksakte når tallene du skriver er det: retningen `30°` gir røtter, og `22.5°` gir desimaltall med ≈. Drar du punktet, skriver raden den nye retningen med gradtegn.
 
 Retningen kan være en glider, som `PunktIAvstand(A, 2, v)`. Da følger punktet glideren, og du drar glideren i stedet for punktet.
 
