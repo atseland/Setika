@@ -209,17 +209,38 @@ pub(crate) fn add_factor_roots(
 }
 
 /// Røttene til `f` på hele tallinja, med tette prøver ved poler og kanter. Det andre resultatet
-/// er sant når det finnes flere enn søket kan liste opp.
+/// er sant når det finnes flere enn søket kan liste opp, og det tredje er polene og kantene.
 pub(super) fn global_roots(
     f: &dyn Fn(f64) -> f64,
     conditions: &[Constraint],
     var: &str,
-) -> (Vec<f64>, bool) {
+) -> (Vec<f64>, bool, Vec<f64>) {
     let sets = boundary_sets(conditions, var);
     let special: Vec<f64> = sets.iter().flat_map(|set| set.points.iter().copied()).collect();
     let (found, truncated) = numeric::roots_global_around(f, &special);
     let endless = truncated || follows_poles(&found, &sets);
-    (found, endless)
+    (found, endless, special)
+}
+
+/// Tegn til røtter utenfor det søket så? `special` er polene og kantene: ved dem kan fortegnet
+/// skifte uten en rot, så det er fortegnet utenfor den ytterste av dem som sammenlignes.
+pub(crate) fn roots_beyond(
+    f: &Node,
+    var: &str,
+    at: &dyn Fn(f64) -> f64,
+    found: &[f64],
+    special: &[f64],
+) -> bool {
+    let trig = numeric::has_trig(f, var);
+    // Med trigonometriske ledd og røtter langt ute fortsetter det som regel i det uendelige,
+    // og der er prøvepunktene for spredte.
+    if trig && found.iter().any(|x| x.abs() > 40.0) {
+        return true;
+    }
+    let special = if trig { &[] } else { special };
+    let known = || found.iter().chain(special).copied();
+    let (first, last) = (known().fold(f64::NAN, f64::min), known().fold(f64::NAN, f64::max));
+    numeric::changes_far_out(at, first, -1.0) || numeric::changes_far_out(at, last, 1.0)
 }
 
 /// Søk etter løsninger numerisk når de symbolske metodene ikke strekker til.
@@ -233,19 +254,11 @@ pub(super) fn search(f: &Node, var: &str, conditions: &[Constraint]) -> Result<R
     }
     let fun = Fun::new(f, var).map_err(|_| CasError::CannotSolve)?;
     let at = |x: f64| fun.at(x);
-    let (found, endless) = global_roots(&at, conditions, var);
+    let (found, endless, special) = global_roots(&at, conditions, var);
     if endless {
         return unsupported(msg!("cas.veryManySolutions"));
     }
-    let (Some(first), Some(last)) = (found.first(), found.last()) else {
-        return Err(CasError::CannotSolve);
-    };
-    // Med trigonometriske ledd og røtter langt ute fortsetter det som regel i det uendelige,
-    // og der er prøvepunktene for spredte.
-    if numeric::has_trig(f, var) && first.abs().max(last.abs()) > 40.0 {
-        return Err(CasError::CannotSolve);
-    }
-    if numeric::changes_far_out(&at, *first, -1.0) || numeric::changes_far_out(&at, *last, 1.0) {
+    if found.is_empty() || roots_beyond(f, var, &at, &found, &special) {
         return Err(CasError::CannotSolve);
     }
     let roots = found.into_iter().filter_map(|v| match nsolve::simple_fraction(f, var, v) {
