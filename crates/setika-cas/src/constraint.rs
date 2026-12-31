@@ -728,9 +728,14 @@ fn outside_numbers(name: &str, args: &[Node]) -> bool {
         Some(r) => r.is_integer(),
         None => numeric::value(u).is_none_or(|v| (v - v.round()).abs() < 1e-9),
     };
+    // Et negativt tall kan også stå som et uttrykk (`-cos(1)^2 - sin(1)^2`).
+    let negative = |u: &Node| match u.as_num() {
+        Some(r) => r.is_negative(),
+        None => numeric::value(u).is_some_and(|v| v < -1e-9),
+    };
     match (name, args) {
         ("atan2", [y, x]) => simplify::is_zero(y) && simplify::is_zero(x),
-        ("nCr" | "binom" | "nPr", [n, _]) if n.as_num().is_some_and(Signed::is_negative) => true,
+        ("nCr" | "binom" | "nPr", [n, _]) if negative(n) => true,
         _ => setika_expr::combinatorics::is_whole(name) && !args.iter().all(whole),
     }
 }

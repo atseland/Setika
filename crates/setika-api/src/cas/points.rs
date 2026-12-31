@@ -615,9 +615,14 @@ fn circle_equation(cx: &Ctx, circle: &rows::circle::Circle) -> Option<Expr> {
     let squared =
         read(cx, &squared).or_else(|| rows::exact_input(cx.c, &in_radians(cx, &squared)))?;
     // `(0 - 1)^2 + (0 - 1)^2` er 2: med tallet regnet ut løser motoren systemet eksakt.
-    let squared = setika_cas::simplify(&squared).ok()?;
+    // Desimaltall eleven skrev, merkes i svaret (D45), også når de blir borte her (`0.5^2`).
+    let simplified = |e: &Expr| {
+        let simple = setika_cas::simplify(e).ok()?;
+        Some(if setika_cas::has_decimal(e) { rows::from_decimals(&simple) } else { simple })
+    };
+    let squared = simplified(&squared)?;
     let (mx, my) = point(cx, &circle.center)?;
-    let (mx, my) = (setika_cas::simplify(&mx).ok()?, setika_cas::simplify(&my).ok()?);
+    let (mx, my) = (simplified(&mx)?, simplified(&my)?);
     let square = |name: &str, at: Expr| {
         let away = Expr::binary(BinaryOp::Sub, Expr::symbol(name), at);
         Expr::binary(BinaryOp::Pow, away, Expr::int(2))

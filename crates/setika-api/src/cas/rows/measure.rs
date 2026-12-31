@@ -544,6 +544,22 @@ pub(crate) fn from_decimals(point: &Expr) -> Expr {
     }
 }
 
+/// Det eksakte svaret bak et avrundet, til radene og regningene under ([`from_decimals`]). `1.0*π`
+/// er π uten noe tall å merke: da står π som `1.0*π`, så radene under også skriver desimaltall.
+pub(crate) fn carried_decimals(answer: &Expr) -> Expr {
+    use setika_expr::Constant;
+    fn constants(e: &Expr) -> Expr {
+        match e {
+            Expr::Constant(Constant::Pi | Constant::E) => {
+                Expr::binary(setika_expr::BinaryOp::Mul, from_decimals(&Expr::int(1)), e.clone())
+            }
+            other => other.map_children(constants),
+        }
+    }
+    let marked = from_decimals(answer);
+    if setika_cas::has_decimal(&marked) { marked } else { constants(&marked) }
+}
+
 /// Et punkt i planet som tallpar: et skrevet tallpar, eller et objekt som kan skrives slik.
 pub(crate) fn plane_point(c: &Construction, e: &Expr) -> Option<Expr> {
     match e {

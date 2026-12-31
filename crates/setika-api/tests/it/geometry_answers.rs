@@ -116,6 +116,9 @@ fn a_tangent_touches_once() {
     plane(&[
         ("Skjæring(x^2 + y^2 = 9, y = 3)", "→ A = (0, 3)"),
         ("Skjæring(Sirkel((1, 0), 3), y = 3)", "→ A = (1, 3)"),
+        // Radien er et desimaltall, og svaret skrives med desimaler (D45).
+        ("Skjæring(Sirkel((0, 0), 0.5), y = 0)", "→ A = (-0.5, 0) | → B = (0.5, 0)"),
+        ("Skjæring(Sirkel((0.5, 0), 1), y = 0)", "→ A = (-0.5, 0) | → B = (1.5, 0)"),
         ("Skjæring(Sirkel((0, 0), 2), Sirkel((5, 0), 3), 1)", "→ A = (2, 0)"),
         ("c = Sirkel((1, 0), 3) ;; l: x = 4 ;; Skjæring(c, l)", "→ A = (4, 0)"),
         (

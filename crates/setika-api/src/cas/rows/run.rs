@@ -957,7 +957,7 @@ fn run_rounded(
             let passed = carried
                 .or_else(|| {
                     let exact = exact.as_ref().filter(|_| mode == CasMode::Exact && rounded)?;
-                    Some(super::measure::from_decimals(exact))
+                    Some(super::measure::carried_decimals(exact))
                 })
                 .or_else(|| {
                     exact_answer.as_ref().filter(|_| mode == CasMode::Exact && rounded).and_then(

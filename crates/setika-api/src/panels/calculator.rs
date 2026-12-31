@@ -18,7 +18,7 @@ use setika_geo::{Construction, angles};
 
 use crate::cas::degree_answer;
 use crate::cas::engine::{Definition, Definitions, shown};
-use crate::cas::rows::{Alone, Question, alone, from_decimals};
+use crate::cas::rows::{Alone, Question, alone, carried_decimals};
 use crate::result;
 use crate::{CalcDto, CalcResult, CalcReuse, CalcTranslation, Session};
 
@@ -178,7 +178,7 @@ impl Session {
                 return failure(message, text);
             };
             let value = match c.parse_stored(&answer.text) {
-                Ok(value) if answer.from_decimals => from_decimals(&value),
+                Ok(value) if answer.from_decimals => carried_decimals(&value),
                 Ok(value) => value,
                 Err(e) => {
                     return failure(

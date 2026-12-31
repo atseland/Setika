@@ -175,6 +175,8 @@ mod tests {
             ("0*gcd(1/2, 6)", "gcd(1/2, 6)"),
             ("0*nCr(5, 0.3)", "nCr(5, 0.3)"),
             ("0*nCr(-2, 1)", "nCr(-2, 1)"),
+            ("0*nCr(-cos(1)^2 - sin(1)^2, 1)", "nCr(-cos(1)^2 - sin(1)^2, 1)"),
+            ("0*nPr(-cos(1)^2 - sin(1)^2, 1)", "nPr(-cos(1)^2 - sin(1)^2, 1)"),
             ("0*atan2(0, 0)", "atan2(0, 0)"),
         ] {
             assert_eq!(part(text).as_deref(), Some(want), "{text}");

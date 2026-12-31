@@ -63,8 +63,8 @@ pub(crate) use give_rows::{
 pub(crate) use groups::{Groups, companions};
 pub(crate) use locals::{Locals, locals_after};
 pub(crate) use measure::{
-    built_on_decimals, decimal_equation, decimal_form, exact_line, found_numerically,
-    from_decimals, is_point_or_vector, measured, plane_exact_value, plane_point,
+    built_on_decimals, carried_decimals, decimal_equation, decimal_form, exact_line,
+    found_numerically, from_decimals, is_point_or_vector, measured, plane_exact_value, plane_point,
     space_circle_exact,
 };
 #[cfg(test)]
