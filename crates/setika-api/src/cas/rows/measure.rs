@@ -1745,9 +1745,21 @@ pub(crate) fn distribution_lines(
     read: &Expr,
     degrees: bool,
 ) -> (ValueDto, Vec<ResultLine>) {
-    let output = shown(&format::short_expr(&format::small_in_powers(read)));
+    // Så langt ute i halen at bare tallet 0 kan vises (`Normalfordeling(0, 1, -10^99)`).
+    let vanishes = crate::probability::vanishes(read);
+    let shortened = match vanishes {
+        true => match read {
+            Expr::Assign { name, params, .. } => {
+                Expr::assign(name.clone(), params.clone(), Expr::int(0))
+            }
+            _ => Expr::int(0),
+        },
+        false => format::short_expr(&format::small_in_powers(read)),
+    };
+    let output = shown(&shortened);
     // Et helt tall som `7.0` er det samme som `7`: avrundet er bare et svar der siffer er falt bort (E149).
     let rounded = output.text != shown(read).text && !result::same_value(read, &output.text);
+    let read = if vanishes { &shortened } else { read };
     let mut lines = result::row(mode, read, output.clone(), degrees);
     if rounded && let Some(line) = lines.first_mut() {
         line.sign = ResultSign::Approx;

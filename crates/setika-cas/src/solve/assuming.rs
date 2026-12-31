@@ -68,56 +68,71 @@ pub fn solve_assuming(
 ) -> Result<Vec<Solution>> {
     budget::run(&[expr], || {
         let expr = as_equations(expr);
-        if let Some(found) = within(&expr, vars, domain, assumptions)? {
-            return Ok(found);
-        }
-        let one_equation = match &expr {
-            Expr::List(items) => items.len() == 1,
-            Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. } => false,
-            e => !is_inequality(e),
-        };
-        if !assumptions.is_empty() && !one_equation {
-            return unsupported(msg!("cas.assumptionOneEquation"));
-        }
+        let found = solve_written(&expr, vars, domain, assumptions)?;
+        // Hver side av `a eller b` er prøvd for seg.
         match &expr {
-            Expr::List(items) if items.len() == 1 => {
-                solve_assuming(&items[0], vars, domain, assumptions)
-            }
-            Expr::List(items) if items.iter().any(is_inequality) => {
-                inequality::solve_inequality(&expr, &unknown(&expr, vars)?)
-            }
-            Expr::List(items) => system(items, vars, domain),
-            e if is_inequality(e) => inequality::solve_inequality(e, &unknown(e, vars)?),
-            Expr::Binary { op: BinaryOp::And, .. } => {
-                let mut parts = Vec::new();
-                command::leaves(&expr, BinaryOp::And, &mut parts);
-                let parts: Vec<Expr> = parts.into_iter().cloned().collect();
-                system(&parts, vars, domain)
-            }
-            Expr::Binary { op: BinaryOp::Or, .. } => {
-                let mut parts = Vec::new();
-                command::leaves(&expr, BinaryOp::Or, &mut parts);
-                let var = unknown(&expr, vars)?;
-                let mut out: Vec<Solution> = Vec::new();
-                for p in parts {
-                    for s in solve::single(p, &var, domain, assumptions)? {
-                        if !out.contains(&s) {
-                            out.push(s);
-                        }
-                    }
-                }
-                Ok(out)
-            }
-            _ if vars.len() > 1 => system(std::slice::from_ref(&expr), vars, domain),
-            _ => {
-                let var = unknown(&expr, vars)?;
-                match solve::linear_cases(&expr, &var, domain, assumptions)? {
-                    Some(cases) => Ok(cases),
-                    None => solve::single(&expr, &var, domain, assumptions),
-                }
-            }
+            Expr::Binary { op: BinaryOp::Or, .. } if !is_inequality(&expr) => Ok(found),
+            _ => solve::counted(&expr, found),
         }
     })
+}
+
+/// [`solve_assuming`] uten kravet om hele tall i `nCr` og `nPr`; se [`solve::counted`].
+fn solve_written(
+    expr: &Expr,
+    vars: &[String],
+    domain: Domain,
+    assumptions: &Assumptions,
+) -> Result<Vec<Solution>> {
+    if let Some(found) = within(expr, vars, domain, assumptions)? {
+        return Ok(found);
+    }
+    let one_equation = match expr {
+        Expr::List(items) => items.len() == 1,
+        Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. } => false,
+        e => !is_inequality(e),
+    };
+    if !assumptions.is_empty() && !one_equation {
+        return unsupported(msg!("cas.assumptionOneEquation"));
+    }
+    match expr {
+        Expr::List(items) if items.len() == 1 => {
+            solve_assuming(&items[0], vars, domain, assumptions)
+        }
+        Expr::List(items) if items.iter().any(is_inequality) => {
+            inequality::solve_inequality(expr, &unknown(expr, vars)?)
+        }
+        Expr::List(items) => system(items, vars, domain),
+        e if is_inequality(e) => inequality::solve_inequality(e, &unknown(e, vars)?),
+        Expr::Binary { op: BinaryOp::And, .. } => {
+            let mut parts = Vec::new();
+            command::leaves(expr, BinaryOp::And, &mut parts);
+            let parts: Vec<Expr> = parts.into_iter().cloned().collect();
+            system(&parts, vars, domain)
+        }
+        Expr::Binary { op: BinaryOp::Or, .. } => {
+            let mut parts = Vec::new();
+            command::leaves(expr, BinaryOp::Or, &mut parts);
+            let var = unknown(expr, vars)?;
+            let mut out: Vec<Solution> = Vec::new();
+            for p in parts {
+                for s in solve::counted(p, solve::single(p, &var, domain, assumptions)?)? {
+                    if !out.contains(&s) {
+                        out.push(s);
+                    }
+                }
+            }
+            Ok(out)
+        }
+        _ if vars.len() > 1 => system(std::slice::from_ref(expr), vars, domain),
+        _ => {
+            let var = unknown(expr, vars)?;
+            match solve::linear_cases(expr, &var, domain, assumptions)? {
+                Some(cases) => Ok(cases),
+                None => solve::single(expr, &var, domain, assumptions),
+            }
+        }
+    }
 }
 
 /// Likninger med ulikheter ved siden av (`{x^2 = a, x > 0, a > 4}`, og `f(x) = y` med `f` på en

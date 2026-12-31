@@ -13,7 +13,7 @@ mod text;
 
 use crate::errors::Reason;
 use crate::wire::{arguments, reply};
-pub(crate) use cas::{cas_value, computed_in_answer, exact_in_comparison, fraction_note};
+pub(crate) use cas::{cas_value, computed_in_answer, exact_in_comparison, fraction_note, vanishes};
 pub use chart::Chart;
 pub(crate) use chart::{Region, chart};
 pub use dto::{

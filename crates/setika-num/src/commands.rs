@@ -9,6 +9,8 @@ use crate::{
     StudentT, Uniform,
 };
 
+use crate::tails::{Part, ln_probability};
+
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::pow::Pow;
@@ -199,8 +201,35 @@ impl DistributionCommand {
         (!p.is_nan()).then_some(p)
     }
 
-    #[expect(clippy::float_cmp, reason = "kumulativ er nøyaktig 0 eller 1")]
+    /// Avstanden fra 0 eller 1 som titallslogaritme, når den er for liten til at flyttallet har
+    /// alle sifrene og er rundet mot 0 eller 1 (`P(X ≤ −40)`, `P(X ≤ 40)`). Det første svaret er sant når verdien
+    /// ligger rett under 1. `None` når flyttallet holder, og når sannsynligheten er nøyaktig 0 eller 1.
+    pub fn beyond_float(self, args: &[f64]) -> Option<(bool, f64)> {
+        /// Under dette mister flyttallet sifre.
+        const LEAST: f64 = 1e-300;
+        let ask = self.ask(args).filter(|ask| *ask != Ask::Inverse)?;
+        let value = self.evaluate(args);
+        let near_one = ask == Ask::Cumulative && self.upper(args).is_some_and(|u| u < LEAST);
+        if value.is_nan() || value >= LEAST && !near_one {
+            return None;
+        }
+        let part = match ask {
+            _ if near_one => Part::Upper,
+            Ask::Cumulative => Part::Lower,
+            _ => Part::Point,
+        };
+        let (parameters, rest) = args.split_at(usize::from(self.family.parameters()));
+        let ln = ln_probability(self.family, parameters, rest[0], part)?;
+        (!ln.is_nan()).then_some((near_one, ln / std::f64::consts::LN_10))
+    }
+
     fn try_evaluate(self, args: &[f64]) -> Option<f64> {
+        self.compute(args, self.ask(args)?)
+    }
+
+    /// Det kallet med argumentene `args` spør om.
+    #[expect(clippy::float_cmp, reason = "kumulativ er nøyaktig 0 eller 1")]
+    fn ask(self, args: &[f64]) -> Option<Ask> {
         if !self.accepts(args.len()) {
             return None;
         }
@@ -213,14 +242,13 @@ impl DistributionCommand {
             Some(_) => return None,
             None => !self.family.discrete(),
         };
-        let ask = if self.inverse {
+        Some(if self.inverse {
             Ask::Inverse
         } else if cumulative {
             Ask::Cumulative
         } else {
             Ask::Point
-        };
-        self.compute(args, ask)
+        })
     }
 
     /// Fordelingen med parametrene i `args`, spurt om verdien på plassen etter dem.
@@ -422,6 +450,23 @@ fn exact_number(e: &Expr, decimals: bool) -> Option<BigRational> {
     }
 }
 
+/// De 15 første sifrene i et eksakt tall mellom −1 og 1, også når det er mindre enn det minste
+/// flyttallet: fortegnet (sant når det er negativt), sifrene som helt tall og antall desimaler de
+/// står med. `None` for 0, tall utenfor og uttrykk som ikke er en brøk.
+pub fn leading_digits(number: &Expr) -> Option<(bool, u64, usize)> {
+    let value = exact_number(number, true)?;
+    let size = value.abs();
+    if size.is_zero() || size >= BigRational::one() {
+        return None;
+    }
+    // Biter i nevneren utover telleren gir antall nuller, på en desimal nær.
+    let bits = size.denom().bits() - size.numer().bits();
+    let places = usize::try_from(bits * 30_103 / 100_000).ok()? + 15;
+    let scale = Pow::pow(BigInt::from(10), places);
+    let digits = (size * BigRational::from_integer(scale)).round().to_integer().to_u64()?;
+    Some((value.is_negative(), digits, places))
+}
+
 /// Binomialkoeffisienten `C(n, k)`.
 fn choose(n: u64, k: u64) -> BigInt {
     let k = k.min(n - k.min(n));
@@ -595,6 +640,63 @@ mod tests {
 
     fn run(name: &str, args: &[f64]) -> f64 {
         distribution_command(name).expect(name).evaluate(args)
+    }
+
+    /// En sannsynlighet flyttallet runder til 0 eller 1, har likevel en størrelse; der den er nøyaktig
+    /// 0 eller 1, har den ikke (#271). Tallene er regnet med 30 siffer utenfra.
+    #[test]
+    fn probabilities_beyond_the_smallest_float() {
+        let beyond =
+            |name: &str, args: &[f64]| distribution_command(name).expect(name).beyond_float(args);
+        for (name, args, near_one, log) in [
+            ("Normal", vec![0.0, 1.0, -40.0], false, -349.437_006_459_345_8),
+            ("Normal", vec![0.0, 1.0, 40.0], true, -349.437_006_459_345_8),
+            ("Normal", vec![10.0, 2.0, 90.0, 0.0], false, -347.834_675_456_780_5 - 2f64.log10()),
+            ("Eksponential", vec![2.0, 500.0], true, -434.294_481_903_251_8),
+            ("Kjikvadrat", vec![3.0, 2000.0], true, -432.741_809_859_319_7),
+            ("Kjikvadrat", vec![300.0, 0.5], false, -353.173_746_111_972_8),
+            ("StudentT", vec![1000.0, -60.0], false, -333.225_006_996_545),
+            ("Poisson", vec![3.0, 1000.0, 1.0], true, -2_094.308_283_541_539),
+            ("Poisson", vec![1000.0, 5.0, 1.0], false, -421.371_488_418_973_3),
+            ("Binomisk", vec![5000.0, 1.0 / 6.0, 3.0, 1.0], false, -387.683_338_053_693),
+        ] {
+            let (one, found) = beyond(name, &args).unwrap_or_else(|| panic!("{name} {args:?}"));
+            assert_eq!(one, near_one, "{name} {args:?}");
+            assert!((found - log).abs() < 1e-8, "{name} {args:?}: {found}");
+        }
+        // Så langt ute at også logaritmen flyter over.
+        assert_eq!(beyond("Normal", &[0.0, 1.0, 1e200]), Some((true, f64::NEG_INFINITY)));
+        for (name, args) in [
+            ("Binomisk", vec![10.0, 0.5, 10.0, 1.0]),
+            ("Binomisk", vec![10.0, 0.5, 11.0]),
+            ("Binomisk", vec![10.0, 0.0, 0.0, 1.0]),
+            ("Poisson", vec![3.0, -1.0, 1.0]),
+            ("Poisson", vec![3.0, 2.5]),
+            ("Eksponential", vec![2.0, -1.0]),
+            ("Eksponential", vec![2.0, 0.0]),
+            ("Uniform", vec![0.0, 1.0, 2.0]),
+            ("Hypergeometrisk", vec![6.0, 3.0, 2.0, 2.0, 1.0]),
+            ("Normal", vec![0.0, 1.0, 5.0]),
+            ("InversNormal", vec![0.0, 1.0, 0.0]),
+            ("Normal", vec![0.0, -1.0, 40.0]),
+        ] {
+            assert_eq!(beyond(name, &args), None, "{name} {args:?}");
+        }
+    }
+
+    /// Logaritmen er den samme som flyttallets der begge finnes.
+    #[test]
+    fn the_logarithm_agrees_with_the_float() {
+        use setika_expr::commands::Distribution as Family;
+        for (family, parameters, x, value) in [
+            (Family::Normal, vec![1.0, 2.0], -30.0, run("Normal", &[1.0, 2.0, -30.0])),
+            (Family::StudentT, vec![5.0], -400.0, run("StudentT", &[5.0, -400.0])),
+            (Family::ChiSquared, vec![40.0], 1.0, run("Kjikvadrat", &[40.0, 1.0])),
+            (Family::Poisson, vec![200.0], 60.0, run("Poisson", &[200.0, 60.0, 1.0])),
+        ] {
+            let ln = ln_probability(family, &parameters, x, Part::Lower).unwrap();
+            assert!((ln - value.ln()).abs() < 1e-9, "{family:?}: {ln} {}", value.ln());
+        }
     }
 
     /// R1: P(X > x) regnes fra halen, ikke som 1 − P(X ≤ x).

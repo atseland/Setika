@@ -834,8 +834,13 @@ fn top(e: &Expr, latex: bool) -> String {
 /// Løsningene av en ulikhet (`{x <= -2, x >= 2}`, `{-2 < x ∧ x < 2}`) som ett utsagn med ∨ mellom
 /// intervallene for den samme ukjente; `None` for alt annet. Alternativene skrives som løsningene
 /// av en likning, ikke med komma som kan leses som «og» (E140). Den som kaller, vet at lista er et
-/// svar fra `Løs`: en liste eleven har skrevet, ser lik ut og skal stå som liste (#247).
+/// svar fra `Løs`: en liste eleven har skrevet, ser lik ut og skal stå som liste (#247). Med navn
+/// (`u := Løs(x^2 > 4)`) skrives svaret likt som når navnet hentes (#271).
 pub fn interval_union(read: &Expr) -> Option<Expr> {
+    if let Expr::Assign { name, params: None, .. } = read {
+        let union = interval_union(read.assigned_value()?)?;
+        return Some(Expr::assign(name.clone(), None, union));
+    }
     let Expr::List(items) = read else { return None };
     fn sides(e: &Expr) -> Option<Vec<&Expr>> {
         match e {

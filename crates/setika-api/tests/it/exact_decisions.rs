@@ -434,6 +434,73 @@ fn equations_with_counting_are_solved_exactly() {
     ]);
 }
 
+/// Kravet om hele tall gjelder likningen slik den er skrevet, også når leddet med `nCr` forkortes
+/// bort på veien, og for ulikheter, systemer og `gcd` (#271).
+#[test]
+fn cancelled_counting_still_needs_whole_numbers() {
+    check(&[
+        ("Løs(nCr(n, 2)/n = nCr(n, 2)/n; n)", "cas.holdsWhereCounted"),
+        ("Løs(nCr(n, 2) = nCr(n, 2); n)", "cas.holdsWhereCounted"),
+        ("Løs(nCr(n, 2)/n = (n - 1)/2; n)", "cas.holdsWhereCounted"),
+        ("Løs(gcd(n, 2) = gcd(n, 2); n)", "cas.holdsWhereCounted"),
+        ("Løs(nCr(n, 2) - nCr(n, 2) + n = 2.5; n)", "= {}"),
+        ("Løs(nCr(n, 2) - nCr(n, 2) + n = 3; n)", "n = 3"),
+        ("Løs(nCr(n, 2) - nCr(n, 2) + n = -3; n)", "= {}"),
+        ("Løs(nCr(5, k) - nCr(5, k) + k = 1/2; k)", "= {}"),
+        ("Løs(gcd(n, 2) - gcd(n, 2) + n = 2.5; n)", "= {}"),
+        ("Løs(nCr(n/2, 2) + nCr(n, 2) = nCr(n/2, 2) + 10; n)", "= {}"),
+        ("Løs(nCr(n, 2) - nCr(n, 2) + n = 2.5, m = n + 1; n, m)", "= {}"),
+        ("Løs(nCr(n, 2) = 10 eller n = 2.5; n)", "n = 5 ∨ n = 2.5"),
+        ("Løs(nCr(n, 2) = 10 og n > 0; n)", "n = 5"),
+        ("Løs(nCr(n, 2) - nCr(n, 2) + n > 2.5; n)", "cas.countedSpan"),
+        ("Løs(nCr(n, 2) >= nCr(n, 2); n)", "cas.countedSpan"),
+        ("Løs(nCr(n, 2) - nCr(n, 2) + a*n = 2; n)", "cas.cannotSolve"),
+        ("Løs(nCr(6, 2)*x = 30; x)", "x = 2"),
+    ]);
+}
+
+/// En sannsynlighet flyttallet runder til 0 eller 1, er det ikke, og svaret står aldri som
+/// eksakt (#271).
+#[test]
+fn a_probability_beyond_the_floats_is_not_zero_or_one() {
+    check(&[
+        ("Normalfordeling(0, 1, 40)", "≈ 1"),
+        ("Normalfordeling(0, 1, 40) < 1", "≈ true"),
+        ("Normalfordeling(0, 1, 40) >= 1", "≈ false"),
+        ("1 - Normalfordeling(0, 1, 40) > 0", "≈ true"),
+        ("2*Normalfordeling(0, 1, 40) < 2", "≈ true"),
+        ("Normalfordeling(0, 1, -40)", "≈ 3.655893541*10^-350"),
+        ("Normalfordeling(0, 1, -40) > 0", "≈ true"),
+        ("Normalfordeling(0, 1, -40) == 0", "≈ false"),
+        // Det minste flyttallet har bare to riktige sifre igjen her.
+        ("Normalfordeling(0, 1, -38.3)", "≈ 3.064075416*10^-321"),
+        ("Normalfordeling(0, 1, -38.4)", "≈ 6.601599854*10^-323"),
+        ("p := Normalfordeling(0, 1, -40) ;; p > 0", "≈ true"),
+        ("p := Normalfordeling(0, 1, 40) ;; 1 - p", "≈ 3.655893541*10^-350"),
+        ("Normalfordeling(0, 1, 10^99)", "≈ 1"),
+        ("Normalfordeling(0, 1, 10^99) < 1", "≈ true"),
+        ("Normalfordeling(0, 1, -10^99)", "≈ 0"),
+        ("Uniform(0, 1, 2)", "= 1"),
+        ("Binomisk(5, 0.2, 5, sann)", "= 1"),
+        ("Normalfordeling(0, 1, 0)", "= 0.5"),
+    ]);
+}
+
+/// Løsningen av en ulikhet står likt på raden med navn og der navnet hentes (#271).
+#[test]
+fn a_named_solution_reads_like_the_fetched_one() {
+    check(&[
+        ("u := Løs(x^2 > 4)", "u: x < -2 ∨ x > 2"),
+        ("u := Løs(x^2 > 4) ;; u", "x < -2 ∨ x > 2"),
+        ("u := Løs(x^2 > 4) ;; v := u", "v: x < -2 ∨ x > 2"),
+        ("u := Løs(x^2 < 4)", "u: -2 < x < 2"),
+        ("u := Løs(x^2 < 4) ;; u", "-2 < x < 2"),
+        ("u := {x > 2, x < -2}", "u = {x > 2, x < -2}"),
+        ("u := Løs(x^2 = 4)", "u = {x = -2, x = 2}"),
+        ("u := Løs(x^2 < -1)", "u = {}"),
+    ]);
+}
+
 /// Koeffisienter som bare finnes avrundet, er tilnærmet også når alle sifrene vises, og tallene
 /// sammenlignes slik de vises (#267).
 #[test]

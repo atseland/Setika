@@ -102,7 +102,7 @@ pub(crate) fn cas_value(
             }
         };
     // Halen er regnet direkte og er ikke nær 1, selv om leddene i differansen er det.
-    let number = match tail.is_none() && has_near_one(target, c) {
+    let number = match tail.is_none() && has_near_whole(target, c) {
         true => match computed_in_answer(target, c)? {
             Ok(number) => number,
             Err(message) => return Some(Err(message)),
@@ -141,7 +141,7 @@ pub(crate) fn exact_in_comparison(answer: Expr) -> Expr {
 /// eller fra en kumulativ i samme fordeling (`Binomisk(…, 6, sann) - Binomisk(…, 2, sann)`), med
 /// halen regnet direkte, så en liten sannsynlighet ikke blir 0 når to nesten like tall trekkes fra
 /// hverandre. Det er slik panelet regner, og kommandoen panelet viser, gir da samme tall (R1).
-/// `None` når summen ikke har noe slikt par, eller har et ledd nær 1 i tillegg ([`near_one`]); da
+/// `None` når summen ikke har noe slikt par, eller har et ledd nær 1 i tillegg ([`near_whole`]); da
 /// gjelder vanlig utregning.
 fn tail_value(e: &Expr, c: &Construction) -> Option<f64> {
     let mut seen = Seen::default();
@@ -159,6 +159,11 @@ struct Seen {
 
 /// Et kumulativt fordelingskall med argumentene regnet ut.
 fn cumulative(e: &Expr, c: &Construction) -> Option<(DistributionCommand, Vec<f64>)> {
+    called(e, c).filter(|(command, args)| command.upper(args).is_some())
+}
+
+/// Et fordelingskall med argumentene regnet ut.
+fn called(e: &Expr, c: &Construction) -> Option<(DistributionCommand, Vec<f64>)> {
     let Expr::Call { name, args } = e else { return None };
     let found = distribution_command(name).filter(|d| d.accepts(args.len()))?;
     let value = |a: &Expr| match a {
@@ -166,13 +171,16 @@ fn cumulative(e: &Expr, c: &Construction) -> Option<(DistributionCommand, Vec<f6
         Expr::Symbol(s) if matches!(s.as_str(), "usann" | "false") => Some(0.0),
         a => eval(a, c).ok(),
     };
-    let values = args.iter().map(value).collect::<Option<Vec<f64>>>()?;
-    found.upper(&values)?;
-    Some((found, values))
+    Some((found, args.iter().map(value).collect::<Option<Vec<f64>>>()?))
 }
 
 #[expect(clippy::float_cmp, reason = "leddet 1 står skrevet som tallet 1")]
 fn stable(e: &Expr, c: &Construction, seen: &mut Seen) -> Option<f64> {
+    // En hale flyttallet runder til 0, regnes med alle sifrene ([`near_whole`]).
+    let upper = |command: DistributionCommand, args: &[f64], seen: &mut Seen| {
+        seen.near_one |= command.beyond_float(args).is_some();
+        command.upper(args)
+    };
     match e {
         Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, .. } => {
             let mut terms = Vec::new();
@@ -201,7 +209,7 @@ fn stable(e: &Expr, c: &Construction, seen: &mut Seen) -> Option<f64> {
                     && command.evaluate(args) > 0.5
                     && let Some((_, high)) = calls[j].as_ref()
                 {
-                    sum += command.upper(args)? - command.upper(high)?;
+                    sum += upper(*command, args, seen)? - upper(*command, high, seen)?;
                     (used[i], used[j]) = (true, true);
                     seen.paired = true;
                     continue;
@@ -213,7 +221,7 @@ fn stable(e: &Expr, c: &Construction, seen: &mut Seen) -> Option<f64> {
                         && matches!(&terms[j].1, Expr::Number(n) if n.to_f64() == 1.0)
                 });
                 if let Some(j) = one {
-                    sum += command.upper(args)?;
+                    sum += upper(*command, args, seen)?;
                     (used[i], used[j]) = (true, true);
                     seen.paired = true;
                 }
@@ -230,7 +238,7 @@ fn stable(e: &Expr, c: &Construction, seen: &mut Seen) -> Option<f64> {
         }
         Expr::Unary { op: UnaryOp::Neg, expr } => Some(-stable(expr, c, seen)?),
         _ => {
-            seen.near_one |= near_one(e, c).is_some();
+            seen.near_one |= near_whole(e, c).is_some();
             eval(e, c).ok()
         }
     }
@@ -255,41 +263,81 @@ fn flatten<'a>(e: &'a Expr, sign: f64, terms: &mut Vec<(f64, &'a Expr)>) {
 /// Er halen mindre enn dette, skrives en kumulativ sannsynlighet som `1 - hale`.
 const SHORT_TAIL: f64 = 1e-6;
 
-/// En kumulativ sannsynlighet nær 1 med alle sifrene (`0.99999999999999999988…`), skrevet ut fra
-/// halen. Flyttallet er 1, og da ville svaret stått som eksakt, og `1 - p` i en rad under vært 0.
-fn near_one(e: &Expr, c: &Construction) -> Option<Expr> {
-    let (command, args) = cumulative(e, c)?;
+/// Så mange desimaler skrives høyst for en sannsynlighet flyttallet runder til 0 eller 1. Lenger ute
+/// (`Normalfordeling(0, 1, 10^99)`) står en avstand på `10^-1000`: sammenligningene med 0 og 1 er
+/// riktige, og svaret vises som 0 eller 1 med `≈` ([`vanishes`]).
+const MOST_PLACES: i32 = 1000;
+
+/// En sannsynlighet nær 0 eller 1 med alle sifrene (`0.99999999999999999988…`), skrevet ut fra
+/// halen. Flyttallet er 0 eller 1, og da ville svaret stått som eksakt, og `1 - p` i en rad under
+/// vært 0 (#271).
+fn near_whole(e: &Expr, c: &Construction) -> Option<Expr> {
+    let (command, args) = called(e, c)?;
+    if let Some((near_one, log)) = command.beyond_float(&args) {
+        let (digits, exponent) = match log > f64::from(-MOST_PLACES) {
+            // Tolv siffer: logaritmen har ikke flere.
+            true => ((10f64.powf(log - log.floor()) * 1e11).round() as u64, log.floor() as i32),
+            false => (100_000_000_001, -MOST_PLACES),
+        };
+        let places = usize::try_from(11 - exponent).ok()?;
+        return beside_whole(i64::from(near_one), near_one, digits, places);
+    }
     let tail = command.upper(&args).filter(|u| *u > 0.0 && *u < SHORT_TAIL)?;
-    beside_whole(1, -tail)
+    beside(1, -tail)
+}
+
+/// Er svaret så nær 0 at bare det er kjent ([`MOST_PLACES`])?
+pub(crate) fn vanishes(answer: &Expr) -> bool {
+    let value = answer.assigned_value().unwrap_or(answer);
+    let value = match value {
+        Expr::Unary { op: UnaryOp::Neg, expr } => expr,
+        value => value,
+    };
+    matches!(value, Expr::Number(Number::Decimal { text, .. })
+    if text.strip_prefix("0.").is_some_and(|d| {
+        d.bytes().take_while(|b| *b == b'0').count() + 1 >= MOST_PLACES as usize
+    }))
 }
 
 /// Tallet `whole + off` for en liten `off`, med alle sifrene flyttallet mister.
-fn beside_whole(whole: i64, off: f64) -> Option<Expr> {
-    if whole < 0 {
-        return beside_whole(-whole, -off).map(Expr::negate);
-    }
-    // Avstanden er `digits·10^(-places)`. Under det hele tallet er desimalene nierkomplementet
-    // til `digits - 1`.
-    let written = format!("{:e}", off.abs());
-    let (mantissa, exponent) = written.split_once('e')?;
+fn beside(whole: i64, off: f64) -> Option<Expr> {
+    beside_written(whole, &format!("{off:e}"))
+}
+
+/// [`beside`] med avstanden skrevet som `-1.25e-400`.
+fn beside_written(whole: i64, off: &str) -> Option<Expr> {
+    let (below, off) = off.strip_prefix('-').map_or((false, off), |off| (true, off));
+    let (mantissa, exponent) = off.split_once('e')?;
     let digits: u64 = mantissa.replace('.', "").parse().ok()?;
     let decimals = mantissa.split_once('.').map_or(0, |(_, d)| d.len());
     let places = usize::try_from(-exponent.parse::<i32>().ok()?).ok()? + decimals;
-    let text = match off < 0.0 {
+    beside_whole(whole, below, digits, places)
+}
+
+/// Tallet `digits·10^(-places)` over `whole`, eller under når `below` er sant.
+fn beside_whole(whole: i64, below: bool, digits: u64, places: usize) -> Option<Expr> {
+    if whole < 0 {
+        return beside_whole(-whole, !below, digits, places).map(Expr::negate);
+    }
+    if whole == 0 && below {
+        return beside_whole(0, false, digits, places).map(Expr::negate);
+    }
+    // Under det hele tallet er desimalene nierkomplementet til `digits - 1`.
+    let text = match below {
         true => {
             let nines: String = format!("{:0>places$}", digits.checked_sub(1)?)
                 .bytes()
                 .map(|d| char::from(b'9' - (d - b'0')))
                 .collect();
-            format!("{}.{nines}", whole.checked_sub(1).filter(|w| *w >= 0)?)
+            format!("{}.{nines}", whole - 1)
         }
         false => format!("{whole}.{digits:0>places$}"),
     };
-    Some(Expr::Number(Number::Decimal { value: whole as f64 + off, text }))
+    Some(Expr::Number(Number::Decimal { value: text.parse().ok()?, text }))
 }
 
-fn has_near_one(e: &Expr, c: &Construction) -> bool {
-    near_one(e, c).is_some() || e.children().into_iter().any(|child| has_near_one(child, c))
+fn has_near_whole(e: &Expr, c: &Construction) -> bool {
+    near_whole(e, c).is_some() || e.children().into_iter().any(|child| has_near_whole(child, c))
 }
 
 /// Et kall av en fordelingskommando med tall som argumenter, regnet eksakt og avrundet én gang, så
@@ -326,20 +374,24 @@ fn long_decimal(e: &Expr) -> bool {
 /// Tallet `n` som desimaltall. Et tall flyttallet runder til et helt tall, beholder alle sifrene.
 fn plain_number(n: &Expr) -> Option<Expr> {
     let value = setika_expr::eval_f64(n, &setika_expr::EmptyEnv).ok()?;
-    if value.fract() != 0.0 || value.abs() > 1e6 {
+    if value.fract() != 0.0 && value.abs() >= f64::MIN_POSITIVE || value.abs() > 1e6 {
         return full_number(value);
     }
     let whole = value as i64;
     let off =
         setika_cas::simplify(&Expr::binary(BinaryOp::Sub, n.clone(), Expr::int(whole))).ok()?;
     match setika_expr::eval_f64(&off, &setika_expr::EmptyEnv).ok()? {
-        // Et rottegn skjuler avstanden for flyttallet.
-        0.0 if !matches!(off, Expr::Number(_)) => {
-            let off = setika_cas::Enclosed::single(&off, &|_| None)?.number().ok()?;
-            beside_whole(whole, setika_expr::eval_f64(&off, &setika_expr::EmptyEnv).ok()?)
-        }
-        0.0 => Some(Expr::int(whole)),
-        off => beside_whole(whole, off),
+        0.0 if off == Expr::int(0) => Some(Expr::int(whole)),
+        small if small.abs() < f64::MIN_POSITIVE => match setika_num::leading_digits(&off) {
+            // Mindre enn det minste flyttallet som har alle sifrene.
+            Some((below, digits, places)) => beside_whole(whole, below, digits, places),
+            // Et rottegn skjuler avstanden for flyttallet.
+            None => {
+                let off = setika_cas::Enclosed::single(&off, &|_| None)?.number().ok()?;
+                beside(whole, setika_expr::eval_f64(&off, &setika_expr::EmptyEnv).ok()?)
+            }
+        },
+        off => beside(whole, off),
     }
 }
 
@@ -376,7 +428,7 @@ pub(crate) fn computed_in_answer(answer: &Expr, c: &Construction) -> Option<Resu
             && is_constant(e)
         {
             *found = true;
-            if let Some(number) = near_one(e, c) {
+            if let Some(number) = near_whole(e, c) {
                 return Ok(number);
             }
             return match exact_decimal(e).map_or_else(|| eval(e, c), Ok) {

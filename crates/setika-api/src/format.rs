@@ -199,19 +199,31 @@ fn swap_whole(value: &ValueDto, digits: u8, accept: impl Fn(&str, usize) -> bool
     ValueDto { text: swap(&value.text, false), latex: swap(&value.latex, true) }
 }
 
+/// Tallet på standardform, med minus foran når `negative` er sant. Under det minste normale flyttallet
+/// leses sifrene av teksten (#271).
+fn small_standard_form(number: &Number, negative: bool) -> Option<Expr> {
+    let value = number.to_f64();
+    match value.abs() < f64::MIN_POSITIVE {
+        true => setika_cas::standard_form_of(number, negative, 15),
+        false => setika_cas::standard_form(if negative { -value } else { value }, 15),
+    }
+}
+
 fn powers(expr: &mut Expr) {
     match expr {
-        Expr::Number(Number::Decimal { value, .. }) if value.abs() < 1e-7 => {
+        Expr::Number(number)
+            if matches!(number, Number::Decimal { .. }) && number.to_f64().abs() < 1e-7 =>
+        {
             // Sifrene står allerede avrundet i tallet; 15 siffer tar bare bort flyttallsstøy.
-            if let Some(standard) = setika_cas::standard_form(*value, 15) {
+            if let Some(standard) = small_standard_form(number, false) {
                 *expr = standard;
             }
         }
         // `-5*10^-9`, ikke `-(5*10^-9)`.
         Expr::Unary { op: UnaryOp::Neg, expr: inner }
-            if let Expr::Number(Number::Decimal { value, .. }) = **inner
+            if let Expr::Number(number @ Number::Decimal { value, .. }) = &**inner
                 && value.abs() < 1e-7
-                && let Some(standard) = setika_cas::standard_form(-value, 15) =>
+                && let Some(standard) = small_standard_form(number, true) =>
         {
             *expr = standard;
         }
