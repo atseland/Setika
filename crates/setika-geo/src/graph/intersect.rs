@@ -198,13 +198,13 @@ fn on_arc(
         let on_circle = (p.distance(arc.center) - arc.radius).abs() <= near;
         (p.is_finite() && on_circle && arc.spans(p)).then_some(p)
     };
-    let mut covered = Vec::new();
+    let mut covered: Vec<(f64, f64)> = Vec::new();
     for pair in stops.windows(2) {
         if shared(pair[0].midpoint(pair[1])).is_none() {
             continue;
         }
         match covered.last_mut() {
-            Some((_, end)) if *end == pair[0] => *end = pair[1],
+            Some((_, end)) if end.total_cmp(&pair[0]).is_eq() => *end = pair[1],
             _ => covered.push((pair[0], pair[1])),
         }
     }
