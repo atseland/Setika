@@ -57,6 +57,15 @@ Skriver du et desimaltall, er svaret et desimaltall. Er det avrundet, er det til
 = 3.5
 ```
 
+Det samme gjelder når desimaltallet står i en rad over, også et helt tall som `2.0`:
+
+```cas
+r := 2.0
+→ r = 2
+r/3
+≈ 0.667
+```
+
 Bruker du et avrundet svar videre i en ny rad, regner Setika med det eksakte svaret, ikke med desimalene som vises:
 
 ```cas

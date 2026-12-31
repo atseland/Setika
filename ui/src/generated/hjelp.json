@@ -15083,6 +15083,38 @@
         [
           {
             "flipped": null,
+            "input": "r := 2.0",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "r = 2",
+                  "sign": "→",
+                  "text": "r = 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "r/3",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0.667",
+                  "sign": "≈",
+                  "text": "0.667"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
             "input": "k := 1.5/7",
             "shown": {
               "answer": [
