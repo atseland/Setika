@@ -62,6 +62,20 @@ pub(super) fn with_free_names<T>(names: &BTreeSet<String>, f: impl FnOnce() -> T
 }
 
 thread_local! {
+    /// `Løs`-kallet svaret på raden som regnes nå, kommer fra ([`solutions_of`]).
+    static SOLVED: RefCell<Option<Expr>> = const { RefCell::new(None) };
+}
+
+/// Kjør `f` for en rad med løsningene av `call` (`super::reuse::Trace::solved`), så de leses som i
+/// raden som løste likningen: med gradtegn på vinkler og ∨ mellom intervaller.
+pub(super) fn solutions_of<T>(call: Option<&Expr>, f: impl FnOnce() -> T) -> T {
+    let before = SOLVED.replace(call.cloned());
+    let out = f();
+    SOLVED.set(before);
+    out
+}
+
+thread_local! {
     /// Raden som regnes nå, med `$n` som plassholdere, og svaret hver av dem står for
     /// ([`with_references`]).
     static REFERENCES: RefCell<Option<(Expr, BTreeMap<String, Expr>)>> = const { RefCell::new(None) };
@@ -546,11 +560,13 @@ fn run_rounded(
         _ => None,
     };
     let more_digits = if rounded_by_command { numeric_of.as_ref() } else { precise };
-    let read = read_back(&angles::degree_form(&inserted), &result, precise, more_digits, c);
+    let solved =
+        crate::solve_note::solved(&inserted).cloned().or_else(|| SOLVED.with_borrow(Clone::clone));
+    let asked_for = angles::degree_form(solved.as_ref().unwrap_or(&inserted));
+    let read = read_back(&asked_for, &result, precise, more_digits, c);
     // `Løs` på en ulikhet: intervallene er alternativer og skrives med ∨, som løsningene av en
     // likning, ikke med komma som kan leses som «og» (E140).
-    let union =
-        matches!(solve, Some(CasOp::Solve)).then(|| setika_cas::interval_union(&read)).flatten();
+    let union = solved.is_some().then(|| setika_cas::interval_union(&read)).flatten();
     let read = union.unwrap_or(read);
     let note = crate::solve_note::empty_solution(&asked, &result, |complex| {
         cas.evaluate(CasMode::Exact, &complex, definitions).ok()

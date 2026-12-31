@@ -29,6 +29,26 @@ fn command(question: &Expr) -> Option<&Expr> {
     }
 }
 
+/// `Løs`-kallet raden stiller, når svaret er løsningene slik de er (`L := Løs(…)`, `Numerisk(Løs(…))`).
+pub(crate) fn solved(question: &Expr) -> Option<&Expr> {
+    let call = command(question)?;
+    matches!(operation(call), Some(CasOp::Solve | CasOp::ComplexSolve)).then_some(call)
+}
+
+/// Navnet eller `$n` raden gjentar svaret til (`$1`, `m := $1`, `Numerisk($1)`), og ikke noe mer.
+pub(crate) fn repeated(question: &Expr) -> Option<&str> {
+    match question {
+        Expr::Assign { params: None, pieces, .. } if pieces.len() == 1 => {
+            repeated(&pieces[0].value)
+        }
+        Expr::Symbol(name) => Some(name),
+        Expr::Call { name, args } if setika_cas::command_op(name) == Some(CasOp::Numeric) => {
+            repeated(args.first()?)
+        }
+        _ => None,
+    }
+}
+
 /// Merknaden om hvor sikkert svaret er: røtter funnet ved søk kan mangle (E20a), en faktorisering
 /// som ga opp kan ha flere faktorer (E20b), og et numerisk svar på `Løs` er tilnærmet. Den går
 /// foran de andre merknadene: den sier noe om hele svaret.

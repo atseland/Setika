@@ -242,6 +242,80 @@ fn a_named_truth_follows_its_row() {
     assert_eq!((shown(&s, 2), shown(&s, 4)), ("false".into(), "x < -2 ∨ x > 2".into()));
 }
 
+/// Det er opphavet som avgjør hvordan ei liste med ulikheter vises: svaret fra `Løs` har ∨ mellom
+/// intervallene, også gjennom `$1` og navn, og ei liste eleven har skrevet, står som liste (#247).
+#[test]
+fn a_written_list_is_no_solution() {
+    let written = "{x > 0, x < 1}";
+    check(&[
+        ("{x > 0, x < 1}", written),
+        ("{x > 0, x < 1} ;; $1", written),
+        ("l := {x > 0, x < 1}", "l = {x > 0, x < 1}"),
+        ("l := {x > 0, x < 1} ;; l", written),
+        ("l := {x > 0, x < 1} ;; $1", written),
+        ("l := {x > 0, x < 1} ;; Element(l; 1)", "x > 0"),
+        ("l := {x > 0, x < 1} ;; Antall(l)", "= 2"),
+        ("{x > 0}", "{x > 0}"),
+        ("Løs(x^2 > 4) ;; m := $1 ;; m", "x < -2 ∨ x > 2"),
+        ("Løs(x^2 > 4) ;; $1 ;; $2", "x < -2 ∨ x > 2"),
+        ("u := Løs(x^2 > 4) ;; u", "x < -2 ∨ x > 2"),
+        ("u := Løs(x^2 > 4) ;; Element(u; 2)", "x > 2"),
+        ("u := Løs(x^2 > 4) ;; Antall(u)", "= 2"),
+        ("Løs(x^2 > 2) ;; Numerisk($1)", "≈ x < -1.414213562 ∨ x > 1.414213562"),
+    ]);
+}
+
+/// Løsningene som er vinkler, har gradtegn også når en rad gjentar dem (#267 N4).
+#[test]
+fn repeated_angles_keep_the_degree_sign() {
+    let both = "x = 30° ∨ x = 150°";
+    let asked = "Løs(sin(x) = 1/2, 0 <= x <= 360)";
+    let shown = |rows: &str, degrees: bool| {
+        let mut s = ten_digits();
+        let settings = setika_api::DocSettings {
+            angle_unit: match degrees {
+                true => setika_doc::AngleUnit::Degrees,
+                false => setika_doc::AngleUnit::Radians,
+            },
+            ..Default::default()
+        };
+        s.set_settings(settings);
+        run(&mut s, rows)
+    };
+    for rows in ["$1", "m := $1 ;; m", "$1 ;; $2", "Numerisk($1)"] {
+        assert_eq!(shown(&format!("{asked} ;; {rows}"), true), both, "{rows}");
+    }
+    assert_eq!(shown(&format!("u := {asked} ;; u"), true), both);
+    assert_eq!(shown("Løs(x^2 = 900) ;; $1", true), "x = -30 ∨ x = 30");
+    assert_eq!(shown("{x = 30, sin(x) = 1/2} ;; $1", true), "{x = 30, sin(x) = 1/2}");
+    assert_eq!(shown("Løs(sin(x) = 1/2, 0 <= x <= 2π) ;; $1", false), "x = π/6 ∨ x = 5*π/6");
+}
+
+/// Opphavet følger raden når den endres, angres, lagres og slettes, også når de to listene er like.
+#[test]
+fn a_list_and_a_solution_with_the_same_value_are_told_apart() {
+    let mut s = ten_digits();
+    run(&mut s, "l := Løs(x^2 > 4) ;; l ;; $1 ;; $2");
+    let shown = |s: &Session| -> Vec<String> {
+        s.cas_rows()[1..].iter().map(|r| said(&to_value(r).unwrap())).collect()
+    };
+    let solved = vec!["x < -2 ∨ x > 2"; 3];
+    let written = vec!["{x < -2, x > 2}"; 3];
+    assert_eq!(shown(&s), solved);
+    put_at(&mut s, 1, "l := {x < -2, x > 2}");
+    assert_eq!(shown(&s), written);
+    let mut opened = Session::new();
+    opened.load_document(&s.to_document().unwrap()).unwrap();
+    assert_eq!(shown(&opened), written);
+    assert!(s.undo());
+    assert_eq!(shown(&s), solved);
+    let mut opened = Session::new();
+    opened.load_document(&s.to_document().unwrap()).unwrap();
+    assert_eq!(shown(&opened), solved);
+    assert!(opened.cas_delete(1));
+    assert!(shown(&opened).iter().all(|r| !r.contains('∨')), "{:?}", shown(&opened));
+}
+
 /// Et tall i et felt regnes eksakt, både skrevet i feltet og hentet fra en rad (#255).
 #[test]
 fn a_field_reads_the_whole_number() {
