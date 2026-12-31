@@ -578,7 +578,7 @@ pub(crate) fn exact_equation(state: &State, id: ObjectId) -> Option<Expr> {
 }
 
 /// Hvor mange linjer på rad som følges (en parallell til en parallell). Grensen verner stakken.
-const LINE_DEPTH: u32 = 8;
+pub(super) const LINE_DEPTH: u32 = 8;
 
 /// [`exact_equation`], der en linje kan bygge på `depth` andre linjer.
 pub(super) fn exact_equation_within(state: &State, id: ObjectId, depth: u32) -> Option<Expr> {

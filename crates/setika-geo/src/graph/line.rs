@@ -7,8 +7,8 @@
 use super::answer::Answer;
 use super::features::straight;
 use super::intersect::{
-    argument_id, exact_equation, exact_equation_within, given_point, replace_symbol, replace_y,
-    short, square, zero_side,
+    LINE_DEPTH, argument_id, exact_equation, exact_equation_within, given_point, replace_symbol,
+    replace_y, short, square, zero_side,
 };
 use super::moved;
 use crate::construction::{GeoObject, State};
@@ -173,11 +173,26 @@ fn built(state: &State, tool: &str, ids: &[ObjectId], depth: u32) -> Option<Expr
     })
 }
 
-/// Vektoren mellom to punkter som er gitt eksakt, eller slik den er skrevet.
-pub(super) fn exact_vector(state: &State, id: ObjectId) -> Option<[Expr; 2]> {
+/// Vektoren mellom to punkter som er gitt eksakt, slik den er skrevet, eller som bilde av en annen.
+/// Bildet kan bygge på `depth` andre bilder.
+pub(super) fn exact_vector(state: &State, id: ObjectId, depth: u32) -> Option<[Expr; 2]> {
     let object = state.objects.get(&id)?;
+    if let Some((scratch, of, moved)) = moved::origin(state, object, depth) {
+        // En vektor er en retning og en lengde, så bare forskjellen mellom endepunktene flyttes.
+        let vector = exact_vector(&scratch, of, depth.checked_sub(1)?)?;
+        let ([x, y], [ox, oy]) = (moved.image(&vector), moved.image(&[0, 0].map(Expr::int)));
+        return Some([worked_out(&sub(x, ox))?, worked_out(&sub(y, oy))?]);
+    }
     let (from, to) = match &object.definition {
         Definition::Vector { from, to } => (given_point(state, *from)?, given_point(state, *to)?),
+        // `Vektor((0, 0), (2, 1))`
+        Definition::Inline(d) if d.tool() == "Vector" => {
+            let [from, to] = d.arguments() else { return None };
+            let mut scratch = state.draft();
+            let mut id = |e: &Expr| argument_id(&mut scratch, e);
+            let (from, to) = (id(from)?, id(to)?);
+            (given_point(&scratch, from)?, given_point(&scratch, to)?)
+        }
         Definition::Expression(e) => {
             let written = written(state, e)?;
             // `2u + v` er et regnestykke med vektorer.
@@ -206,7 +221,7 @@ pub(crate) fn exact_direction(state: &State, id: ObjectId) -> Option<[Expr; 2]> 
     let object = state.objects.get(&id)?;
     let [x, y] = match &object.value {
         GeoValue::Point(_) => given_point(state, id),
-        GeoValue::Vector { .. } => exact_vector(state, id),
+        GeoValue::Vector { .. } => exact_vector(state, id, LINE_DEPTH),
         _ if angle_corners(object).is_some() => {
             let (a, vertex, c) = angle_corners(object)?;
             // Summen av enhetsvektorene langs vinkelbeina.

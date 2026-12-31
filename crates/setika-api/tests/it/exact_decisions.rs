@@ -933,6 +933,19 @@ fn the_equation_of_a_conic_is_exact_only_when_confirmed() {
         (format!("{conic}k := Speil(q, y = x) ;; Løs(Bytt(k; y, 5); x)"), "x = 0"),
         (format!("{conic}k := Forskyv(q, [1/3, 2]) ;; k"), "(x - 1/3)^2/25 + (y - 2)^2/16 = 1"),
         (format!("{conic}k := Roter(q, (0, 0), 90°) ;; k"), "x^2/16 + y^2/25 = 1"),
+        // Vektoren mellom to punkter skrevet i kallet, og en vektor som selv er et bilde.
+        (
+            format!("{conic}u := Vektor((0, 0), (2, 1)) ;; k := Forskyv(q, u) ;; k"),
+            "(x - 2)^2/25 + (y - 1)^2/16 = 1",
+        ),
+        (
+            format!("{conic}u := [2, 1] ;; v := Speil(u, (1, 1)) ;; k := Forskyv(q, v) ;; k"),
+            "(x + 2)^2/25 + (y + 1)^2/16 = 1",
+        ),
+        (
+            format!("{conic}u := Vektor((0, 0), (2.000000000001, 1)) ;; k := Forskyv(q, u) ;; k"),
+            "≈ (x - 2)^2/25 + (y - 1)^2/16 = 1",
+        ),
     ];
     for (rows, expected) in &cases {
         let (shown, expected) = (run(&mut ten_digits(), rows), *expected);

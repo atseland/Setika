@@ -111,7 +111,7 @@ pub(super) fn origin(
             GeoValue::Point(_) => Move::Point(given_point(&scratch, by)?),
             _ => Move::Line(line_coefficients(&scratch, by, depth.checked_sub(1)?)?),
         },
-        ("Translate", None) => Move::Shift(exact_vector(&scratch, by)?),
+        ("Translate", None) => Move::Shift(exact_vector(&scratch, by, depth.checked_sub(1)?)?),
         ("Rotate", Some(angle)) => {
             let angle = number(angle)?;
             let angle = match state.degrees {
