@@ -18,23 +18,35 @@ const said = (title: Key, hint: Key | null, params: Record<string, string> = {})
   params,
 });
 
-const LOGIC: Record<string, string> = { og: "and", eller: "or", ikke: "not", ikkje: "not" };
+const LOGIC: Record<string, string> = {
+  og: "and",
+  eller: "or",
+  ikke: "not",
+  ikkje: "not",
+  "&&": "and",
+  "||": "or",
+};
 /** Pythons egne ord: etter et av dem er `og` et vanlig navn, ikke et ord mellom to verdier. */
 const KEYWORD =
   /^(?:and|as|assert|async|await|case|class|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|match|nonlocal|not|or|raise|return|type|while|with|yield)$/;
 const STRING = /"""[^]*?"""|'''[^]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g;
 
-/** Norske ord der Python har et eget: `x > 0 og x < 3`, `ikke x`, `x er 2`, og `else if` for `elif`.
+/** Ord og tegn der Python har et eget: `x > 0 og x < 3`, `x > 0 && x < 3`, `ikke x`, `x er 2`, `x mod 2`,
+ *  `ellers:`, og `else if` for `elif`.
  *  Et slikt ord ved siden av en verdi er alltid en syntaksfeil, så `og` som navn på en variabel
  *  gir ingen forklaring. Python selv foreslår `or` for både `og` og `er`. */
 export function wordMistake(line: string) {
   const code = line.replace(STRING, '""').replace(/#.*/, "");
-  const elseIf = /^\s*(else\s*if)\b/.exec(code);
+  const elseIf = /^\s*((?:else|ellers|elles)\s*(?:if|hvis|viss))\b/.exec(code);
   if (elseIf)
     return said("python.err.word", "python.err.elif.hint", { word: elseIf[1], python: "elif" });
+  const other = /^\s*(ellers|elles)\s*:/.exec(code);
+  if (other)
+    return said("python.err.word", "python.err.elif.hint", { word: other[1], python: "else" });
+  const mod = /[\p{L}\p{N}_)\]]\s+mod\s+[\p{L}\p{N}_(]/u.test(code);
   // Bare i et vilkår: i `print(Hei og hopp)` er det hermetegnene som mangler, ikke `and`.
-  if (!/^\s*(if|elif|while)\b|[<>]|[=!]=|\b(True|False)\b/.test(code)) return null;
-  const tokens = code.match(/[\p{L}_][\p{L}\p{N}_]*|\d[\w.]*|""|\S/gu) ?? [];
+  if (!/^\s*(if|elif|while)\b|[<>]|[=!]=|\b(True|False)\b/.test(code)) return mod ? modulo : null;
+  const tokens = code.match(/[\p{L}_][\p{L}\p{N}_]*|\d[\w.]*|""|&&|\|\||\S/gu) ?? [];
   const value = (token: string | undefined) =>
     token !== undefined && /^[\p{L}\p{N}_"]/u.test(token) && !KEYWORD.test(token);
   for (const [i, word] of tokens.entries()) {
@@ -43,7 +55,17 @@ export function wordMistake(line: string) {
     if (Object.hasOwn(LOGIC, word) && (before || (LOGIC[word] === "not" && value(tokens[i + 1]))))
       return logic(word);
   }
-  return null;
+  return mod ? modulo : null;
+}
+
+const modulo = said("python.err.word", "python.err.mod.hint", { word: "mod", python: "%" });
+
+/** Er innrykket på linje `row` (fra 1) bare en følge av feilen på linjen over? Etter `if x mod 2:` eller
+ *  `ellers:` kjenner ikke Python igjen blokken, men eleven har rykket inn riktig. */
+export function indentFollowsError(row: number, lines: string[], errors: Set<number>) {
+  let above = row - 1;
+  while (above > 0 && /^\s*(#|$)/.test(lines[above - 1])) above -= 1;
+  return above > 0 && (errors.has(above) || wordMistake(lines[above - 1]) !== null);
 }
 
 const logic = (word: string) =>

@@ -71,6 +71,9 @@ export interface FigureDescription {
     curves: number;
     /** Vannrette og loddrette hjelpelinjer (axhline, axvline). */
     guides: number;
+    boxes: number;
+    /** Markerte områder (`axvspan` og `axhspan`). */
+    spans: number;
     /** Punkter fra scatter(). */
     points: number;
     /** Søyler fra bar() og hist(). */

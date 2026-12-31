@@ -14277,7 +14277,9 @@
       ],
       "errors": [
         "cellRange",
-        "cas.cellNotNumber"
+        "cas.cellNotNumber",
+        "cas.cellName",
+        "cell.casName"
       ],
       "file": "celleomrade-i-cas.md",
       "id": "celleomrade-i-cas",

@@ -40,6 +40,37 @@ pub enum GeoError {
 }
 
 impl GeoError {
+    /// Feilen når en skjæring ikke ga noen punkter, sagt som svaret på det (E34 (4)): objektene
+    /// skjærer ikke hverandre, eller hva det numeriske søket ikke fant. Raden, verktøyet og
+    /// Definisjon i Egenskaper sier det samme (#257). Andre feil står.
+    #[must_use]
+    pub fn of_crossing(self) -> Self {
+        match self {
+            GeoError::InvalidDefinition(m) if m.is("geo.noPoints") => {
+                GeoError::InvalidDefinition(msg!("row.noCrossing"))
+            }
+            other => other.of_search(),
+        }
+    }
+
+    /// Feilen når det numeriske søket ikke fant noe i utsnittet: definisjonen er ikke ugyldig, den
+    /// har ingen svar.
+    #[must_use]
+    pub fn of_search(self) -> Self {
+        const SEARCH: [&str; 4] = [
+            "geo.noGraphIntersections",
+            "geo.incompleteSearch",
+            "geo.noPointsInSearch",
+            "geo.noSolutionsNow",
+        ];
+        match self {
+            GeoError::InvalidDefinition(m) if SEARCH.contains(&&*m.code) => {
+                GeoError::InvalidDefinition(msg!("row.noPoints", reason = m))
+            }
+            other => other,
+        }
+    }
+
     pub fn message(&self) -> Message {
         match self {
             GeoError::UnknownObject(_) => msg!("notFound"),

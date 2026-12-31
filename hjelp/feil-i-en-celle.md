@@ -13,7 +13,7 @@ Når **Regneark** ikke kan regne ut en formel, står en kode i cellen i stedet f
 | `#SIRKEL` | Formelen viser til seg selv, direkte eller gjennom andre celler, som `=A1+1` i A1. |
 | `#REF` | Cellen formelen pekte på, finnes ikke lenger: den er slettet, eller en utklipt celle er limt inn oppå den. |
 | `#DIV/0` | Formelen deler på null eller på en tom celle, også midt i utregningen. |
-| `#NAVN?` | Funksjonsnavnet er ukjent i regnearket, eller skrevet feil. |
+| `#NAVN?` | Navnet er ukjent i regnearket, eller skrevet feil. Et tall som bare er definert i CAS, kjenner regnearket ikke. |
 | `#VERDI` | En verdi passer ikke, som tekst der det skal stå et tall, et vilkår som ikke kan leses i AntallHvis, eller områder med ulik størrelse i SummerProdukt. |
 | `#TALL` | Svaret eller en mellomregning er ikke et reelt tall, som kvadratroten av et negativt tall, eller er for stort. |
 | `#SYNTAKS` | Formelen kan ikke leses, som `=A1B1` uten gangetegn. |

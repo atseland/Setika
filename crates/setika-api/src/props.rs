@@ -10,6 +10,7 @@ use setika_geo::{
     Point2, PointStyle, SliderSpec, Sliders, long_hex,
 };
 
+use crate::cas::rows::RowNumber;
 use crate::errors::geo_error;
 use crate::session::input_error;
 use crate::{InputResult, ObjectKind, Session};
@@ -213,10 +214,15 @@ impl Session {
                 if let Some(result) = self.reject_custom(text) {
                     return result;
                 }
-                match self.parse(text) {
-                    Ok(expr) => definition = Some(expr),
-                    Err(result) => return *result,
-                }
+                let from_rows =
+                    crate::cas::rows::row_definition(&self.surface.construction, first, text);
+                definition = Some(match from_rows {
+                    Some(RowNumber { written, source }) => (written, source),
+                    None => match self.parse(text) {
+                        Ok(expr) => (expr.clone(), expr),
+                        Err(result) => return *result,
+                    },
+                });
             }
         }
         // Et navn en rad alt definerer, er tatt også når raden ikke tegner noe (`w := 5`): navnet får
@@ -233,13 +239,14 @@ impl Session {
         let result = self.surface.construction.transaction(|c| {
             for &raw in ids {
                 let id = ObjectId(raw);
-                if let Some(expr) = definition.take() {
+                if let Some((expr, source)) = definition.take() {
                     if let Expr::Assign { name, params, .. } = &expr
                         && let Some(error) = taken(c, id, name, params.is_some())
                     {
                         return Err(error);
                     }
-                    c.edit_input_with(id, expr.clone(), Sliders::Reject)?;
+                    c.edit_input_with(id, source.clone(), Sliders::Reject)
+                        .map_err(|e| crate::cas::rows::definition_error(e, id, &source, c))?;
                     let rows = crate::storage::document::rows(c);
                     if let Some(message) = crate::cas::rows::defined_below(c, &rows, id, &expr) {
                         return Err(GeoError::Symbolic(message));

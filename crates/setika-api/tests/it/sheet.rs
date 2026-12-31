@@ -1,7 +1,7 @@
 //! Regneark, statistikk og verditabell gjennom `Session`.
 
-use crate::common::eval;
-use setika_api::{CellKind, InputResult, Session};
+use crate::common::{eval, put, put_at, rpc};
+use setika_api::{CellKind, Host, InputResult, Session};
 
 fn rows(s: &Session, range: &str) -> String {
     s.sheet_copy(range, false).expect("gyldig område")
@@ -318,4 +318,150 @@ fn a_known_name_before_a_parenthesis_is_not_an_unknown_function() {
     s.sheet_set("B1", "=pris(A1+1)").unwrap();
     let cell = s.sheet_cell("B1").unwrap();
     assert!(cell.error.as_ref().is_none_or(|e| e.code != "cell.unknownFunction"), "{cell:?}");
+}
+
+fn input_of(s: &Session, cell: &str) -> String {
+    s.sheet_cell(cell).unwrap().input
+}
+
+fn note_of(s: &Session, row: usize) -> Option<(String, String)> {
+    let note = s.cas_rows()[row - 1].note.clone()?;
+    Some((note.code, note.params.get("name").map(ToString::to_string).unwrap_or_default()))
+}
+
+/// #256: `A1` skrevet etter at utklippet er limt inn, viser til den tomme cellen, og en ny
+/// innliming av det samme utklippet skriver den ikke om. Etter «angre» følger formlene med igjen.
+#[test]
+fn a_second_paste_of_a_cut_does_not_rewrite_new_formulas() {
+    let mut s = Session::new();
+    s.sheet_set("A1", "3").unwrap();
+    s.sheet_set("E1", "=A1").unwrap();
+    let text = s.sheet_clip("A1", true).unwrap();
+    s.sheet_clear("A1").unwrap();
+    s.sheet_paste_clip("B1", &text).unwrap();
+    assert_eq!(input_of(&s, "E1"), "=B1");
+    s.sheet_set("D1", "=A1").unwrap();
+    s.sheet_paste_clip("C1", &text).unwrap();
+    assert_eq!(input_of(&s, "D1"), "=A1");
+    assert_eq!(input_of(&s, "E1"), "=B1");
+    assert_eq!(input_of(&s, "C1"), "3");
+    // Tilbake til før den første innlimingen, og lim inn et annet sted.
+    for _ in 0..3 {
+        assert!(s.undo());
+    }
+    assert_eq!(input_of(&s, "E1"), "=A1");
+    s.sheet_paste_clip("C5", &text).unwrap();
+    assert_eq!(input_of(&s, "E1"), "=C5");
+    assert!(s.undo());
+    assert!(s.redo());
+    s.sheet_set("D1", "=A1").unwrap();
+    s.sheet_paste_clip("C6", &text).unwrap();
+    assert_eq!(input_of(&s, "D1"), "=A1");
+    // Et nytt utklipp av den samme cellen er en ny flytting.
+    s.sheet_set("A1", "4").unwrap();
+    let text = s.sheet_clip("A1", true).unwrap();
+    s.sheet_clear("A1").unwrap();
+    s.sheet_paste_clip("A9", &text).unwrap();
+    assert_eq!(input_of(&s, "D1"), "=A9");
+}
+
+/// #256 (D116): CAS leser ikke cellene, og raden sier det når navnet er en celle med innhold.
+#[test]
+fn a_row_with_the_name_of_a_filled_cell_says_that_it_is_a_letter() {
+    let mut s = Session::new();
+    for (cell, text) in [("B2", "3"), ("B3", "4")] {
+        s.sheet_set(cell, text).unwrap();
+    }
+    put(&mut s, "liste1 := {B2, B3}");
+    put(&mut s, "p := B3");
+    put(&mut s, "2C7 + 1");
+    put(&mut s, "Løs(B3 + 1 = 3, B3)");
+    put(&mut s, "Snitt(liste1)");
+    let told = |cell: &str| Some(("cas.cellName".to_owned(), cell.to_owned()));
+    assert_eq!(note_of(&s, 1), told("B2"));
+    assert_eq!(note_of(&s, 2), told("B3"));
+    assert_eq!(note_of(&s, 3), None, "tom celle");
+    assert_eq!(note_of(&s, 4), None, "den ukjente i likningen");
+    assert_eq!(note_of(&s, 5), told("B2"));
+    // Cellene endres uten at radene regnes ut på nytt.
+    s.sheet_set("C7", "1").unwrap();
+    assert_eq!(note_of(&s, 3), told("C7"));
+    s.sheet_clear("B2:B3").unwrap();
+    assert_eq!(note_of(&s, 1), None);
+    assert!(s.undo());
+    assert_eq!(note_of(&s, 1), told("B2"));
+    // Navnet er definert i CAS.
+    let mut s = Session::new();
+    s.sheet_set("B3", "4").unwrap();
+    put(&mut s, "B3 := 7");
+    put(&mut s, "B3 + 1");
+    assert_eq!((note_of(&s, 1), note_of(&s, 2)), (None, None));
+    // Objektet leser cellen, og radene under regner med verdien.
+    put(&mut s, "f(x) := A1*x");
+    s.sheet_set("A1", "4").unwrap();
+    assert_eq!(note_of(&s, 3), None);
+    assert_eq!(crate::common::answer(&put(&mut s, "f(2)")), "8");
+    let mut host = Host::new(None);
+    host.session.sheet_set("A1", "4").unwrap();
+    rpc(&mut host, "sheet_make_list", serde_json::json!({ "range": "A1:A1", "points": false }));
+    assert_eq!(host.session.cas_rows()[0].input, "liste1 := {A1}");
+    assert_eq!(note_of(&host.session, 1), None);
+}
+
+/// #256 (D400): et tall som bare finnes i CAS, og cellen sier at regnearket ikke leser det.
+#[test]
+fn a_cell_with_a_name_from_cas_says_that_the_sheet_does_not_read_it() {
+    let mut s = Session::new();
+    put(&mut s, "k := 100");
+    put(&mut s, "rente := 5");
+    for (cell, text) in [("A1", "=k*2"), ("A2", "=rente*2"), ("A3", "=q*2"), ("A4", "=Sum(k)")] {
+        s.sheet_set(cell, text).unwrap();
+    }
+    let code = |s: &Session, cell: &str| s.sheet_cell(cell).unwrap().error.map(|e| e.code);
+    assert_eq!(code(&s, "A1").as_deref(), Some("cell.casName"));
+    assert_eq!(code(&s, "A2").as_deref(), Some("cell.casName"));
+    assert_eq!(code(&s, "A3").as_deref(), Some("unknownName"));
+    assert_eq!(s.sheet_view(0, 1, 0, 1).cells[0].error.as_ref().unwrap().code, "cell.casName");
+    assert!(s.cas_delete(1));
+    assert_eq!(code(&s, "A1").as_deref(), Some("unknownName"));
+}
+
+/// #256: `2A1` er 2 ganger cellen, også når cellen flyttes eller et navn byttes.
+#[test]
+fn a_number_before_a_name_is_kept_when_the_name_changes() {
+    let mut s = Session::new();
+    s.sheet_set("A1", "3").unwrap();
+    s.sheet_make_list("A1:A1", false);
+    put_at(&mut s, 1, "liste1 := {2A1, A1}");
+    let text = s.sheet_clip("A1", true).unwrap();
+    s.sheet_clear("A1").unwrap();
+    s.sheet_paste_clip("B7", &text).unwrap();
+    assert_eq!(s.cas_rows()[0].input, "liste1 := {2B7, B7}");
+    let mut s = Session::new();
+    put(&mut s, "P := (1, 2)");
+    put(&mut s, "g(x) := x^2");
+    put(&mut s, "h(x) := 2g(x) + 3x");
+    let id = crate::common::id(&s, "g");
+    let patch = serde_json::from_value(serde_json::json!({ "name": "q" })).unwrap();
+    s.update_objects(&[id], &patch);
+    assert_eq!(s.cas_rows()[2].input, "h(x) := 2q(x) + 3x");
+}
+
+/// #256: lista står i en rad som feiler, så navnet har ingen verdi. Ingen kommando regner da som
+/// om navnet var et tall eller en funksjon.
+#[test]
+fn a_list_from_a_failed_row_is_not_a_number_or_a_function() {
+    let mut s = Session::new();
+    put(&mut s, "liste1 := {1, 2, 3}");
+    let commands = ["Snitt", "Sum", "Produkt", "Antall", "Maks", "Min", "Median"];
+    for name in commands {
+        put(&mut s, &format!("{name}(liste1)"));
+    }
+    assert!(s.cas_rows().iter().all(|r| r.error.is_none()));
+    put_at(&mut s, 1, "liste1 := {1, 2, 1/0}");
+    for (row, name) in s.cas_rows()[1..].iter().zip(commands) {
+        assert_eq!(row.error.as_ref().map(|e| &*e.code), Some("list.notAList"), "{name}");
+    }
+    put_at(&mut s, 1, "liste1 := {1, 2, 6}");
+    assert_eq!(s.cas_rows()[1].result[0].value.text, "3");
 }

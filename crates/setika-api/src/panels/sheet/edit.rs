@@ -1,6 +1,6 @@
 //! Celleoperasjonene: vise, skrive, tømme, flytte og lime inn.
 
-use setika_expr::msg;
+use setika_expr::{Param, msg};
 use setika_geo::GeoError;
 use setika_geo::spreadsheet::{
     CellError, CellFormat, CellRange, CellRef, CsvOptions, MAX_COLS, MAX_ROWS, Sheet,
@@ -24,8 +24,8 @@ impl Session {
             col.saturating_add(cols.clamp(1, 100) - 1),
             row.saturating_add(rows.clamp(1, 500) - 1),
         ));
-        let cells = window
-            .map(|(a, b)| {
+        let mut cells = window
+            .map(|(a, b)| -> Vec<CellDto> {
                 CellRange::new(a, b)
                     .cells()
                     .filter(|c| !sheet.input(*c).is_empty() || !sheet.format(*c).is_default())
@@ -33,6 +33,7 @@ impl Session {
                     .collect()
             })
             .unwrap_or_default();
+        self.explain_cas_names(&mut cells);
         let used = sheet.used_range();
         SheetView {
             markers: c.sheet_extras().markers.iter().map(|(r, l)| (*r, l.clone())).collect(),
@@ -48,7 +49,29 @@ impl Session {
     pub fn sheet_cell(&self, cell: &str) -> Result<CellDto, ErrorDto> {
         let _format = self.format_scope();
         let range = parse_range(cell)?;
-        Ok(cell_dto(self.construction().sheet(), range.start()))
+        let mut cell = cell_dto(self.construction().sheet(), range.start());
+        self.explain_cas_names(std::slice::from_mut(&mut cell));
+        Ok(cell)
+    }
+
+    /// Et tall som bare finnes i CAS (`k := 100`), er ukjent i regnearket (D116, D400). Cellen sier
+    /// det, ikke bare at navnet er ukjent.
+    fn explain_cas_names(&self, cells: &mut [CellDto]) {
+        let mut defined: Option<Vec<String>> = None;
+        for error in cells.iter_mut().filter_map(|c| c.error.as_mut()) {
+            let Some(Param::Text(name)) = matches!(&*error.code, "unknownName" | "parse.product")
+                .then(|| error.params.get("name"))
+                .flatten()
+            else {
+                continue;
+            };
+            let defined = defined.get_or_insert_with(|| {
+                self.shared_cas_rows().iter().filter_map(|r| r.defines.clone()).collect()
+            });
+            if defined.contains(name) {
+                *error = msg!("cell.casName", name = name.clone()).into();
+            }
+        }
     }
 
     pub(crate) fn change_sheet(

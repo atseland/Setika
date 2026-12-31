@@ -133,13 +133,7 @@ pub(crate) fn scan(src: &str, ctx: &ParseContext) -> Vec<Piece> {
         let piece;
         let len;
         if c == '"' {
-            let mut escaped = false;
-            let end = rest[1..].char_indices().find(|&(_, c)| {
-                let close = c == '"' && !escaped;
-                escaped = c == '\\' && !escaped;
-                close
-            });
-            len = end.map_or(rest.len(), |(i, _)| i + 2);
+            len = quoted_length(rest);
             piece = Some(Piece::Quoted(rest[..len].to_owned()));
         } else if rest.starts_with(BAD_REF) {
             len = BAD_REF.len() + usize::from(rest[BAD_REF.len()..].starts_with('!'));
@@ -217,6 +211,44 @@ pub(crate) fn scan(src: &str, ctx: &ParseContext) -> Vec<Piece> {
         rest = &rest[len..];
     }
     out_push(&mut out, &mut text, None);
+    out
+}
+
+/// Lengden på tekstkonstanten først i `s`. Et anførselstegn i teksten skrives som to (`"a""b"`), som
+/// i Excel, eller med skråstrek foran (`\"`), som i CAS.
+fn quoted_length(s: &str) -> usize {
+    let mut chars = s.char_indices().skip(1).peekable();
+    while let Some((at, c)) = chars.next() {
+        match c {
+            '\\' => _ = chars.next(),
+            '"' if chars.next_if(|(_, next)| *next == '"').is_none() => return at + 1,
+            _ => {}
+        }
+    }
+    s.len()
+}
+
+/// Tekstkonstanten slik parseren leser den: to anførselstegn etter hverandre blir `\"`.
+fn parser_quoted(written: &str) -> String {
+    let Some(inner) = written.strip_prefix('"').and_then(|t| t.strip_suffix('"')) else {
+        return written.to_owned();
+    };
+    let mut out = String::from("\"");
+    let mut chars = inner.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => {
+                out.push_str("\\\"");
+                chars.next();
+            }
+            '\\' => {
+                out.push(c);
+                out.extend(chars.next());
+            }
+            _ => out.push(c),
+        }
+    }
+    out.push('"');
     out
 }
 
@@ -325,7 +357,8 @@ pub(crate) fn parse_text(pieces: &[Piece]) -> String {
             Piece::Text(t) => {
                 s.push_str(&t.replace(';', ",").replace("<>", "!=").replace("!=", " !="));
             }
-            Piece::Quoted(t) | Piece::Exponent(t) => s.push_str(t),
+            Piece::Quoted(t) => s.push_str(&parser_quoted(t)),
+            Piece::Exponent(t) => s.push_str(t),
             Piece::Function { canonical, .. } => _ = write!(s, " {canonical}"),
             Piece::Ref(r) => _ = write!(s, " {}", r.cell),
             Piece::Range(a, b) => _ = write!(s, " {RANGE}({},{})", a.cell, b.cell),
@@ -663,8 +696,13 @@ mod tests {
 
     #[test]
     fn source_is_preserved() {
-        for s in ["SUM( $A$1 : B$2 ) + snitt(c;A1:A3)", "\"x\\\"A1\" + A1", "πA1 + α2", "#REF+1"]
-        {
+        for s in [
+            "SUM( $A$1 : B$2 ) + snitt(c;A1:A3)",
+            "\"x\\\"A1\" + A1",
+            "\"x\"\"A1\" + A1",
+            "πA1 + α2",
+            "#REF+1",
+        ] {
             let pieces = scan(s, &ParseContext::default());
             assert_eq!(source(&pieces).replace(' ', ""), s.replace(' ', ""));
         }
