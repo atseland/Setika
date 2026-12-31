@@ -111,6 +111,7 @@ mod shared_names;
 mod sheet;
 mod sheet_charts;
 mod shell;
+mod slider_solutions;
 mod solution_sign_order;
 mod solutions_reused;
 mod solve_counts;

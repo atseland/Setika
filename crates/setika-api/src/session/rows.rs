@@ -706,6 +706,14 @@ impl Session {
     pub(crate) fn follow_points(&mut self, dragged: &Dragged) {
         let mut rows = document::rows(&self.surface.construction);
         crate::cas::rows::add_missing_solutions(&mut self.surface.construction, &rows);
+        // `Skjæring(f, y = a)` uten punkter der raden ble skrevet: den tegnes når de finnes.
+        if rows.iter().any(crate::cas::rows::waits_to_draw) {
+            let _ = self.change_rows(rows, |c, rows| {
+                crate::cas::rows::sync_waiting(c, rows, 1);
+                Ok(())
+            });
+            rows = document::rows(&self.surface.construction);
+        }
         let c = &self.surface.construction;
         let Some(first) = crate::cas::rows::follow_points(c, &mut rows, dragged) else {
             return;

@@ -4,7 +4,7 @@
 use super::object_rows::value_of;
 use super::row::Row;
 use setika_expr::{Expr, Message, msg};
-use setika_geo::{Construction, Definition as Built, Dimension, ObjectId, Sides};
+use setika_geo::{Construction, Definition as Built, ObjectId, Sides};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Objektene teksten i raden lager i tillegg til `main`, og som ingen rad viser: sidene i en
@@ -59,12 +59,9 @@ fn call_value(c: &Construction, id: ObjectId) -> Option<Expr> {
     Some(value_of(&expr, name).unwrap_or(&expr).clone())
 }
 
-/// Punktene en kurve i rommet har fått flere av etter at et tall eller et punkt er dratt, lages for
+/// Løsningene et kall har fått flere av etter at et tall eller et punkt er dratt, lages for
 /// radene som viser alle ([`Construction::add_missing_solutions`]).
 pub(crate) fn add_missing_solutions(c: &mut Construction, rows: &[Row]) {
-    if c.dimension() != Dimension::Space {
-        return;
-    }
     let mut found = Groups::new(c, rows).solutions();
     found.sort_unstable();
     for ids in found {

@@ -466,11 +466,15 @@ pub(super) fn builds(c: &Construction, rows: &[Row], row: usize, id: ObjectId) -
     })
 }
 
+/// Venter raden på å tegnes? Motoren kunne ikke lage objektet (`Skjæring(f, l)` der de ikke møtes).
+pub(crate) fn waits_to_draw(row: &Row) -> bool {
+    row.graphics.is_none() && row.hidden_by_engine
+}
+
 /// Som [`sync`] for radene som venter på å tegnes, når den omskrevne raden over dem har fått
 /// objektet sitt.
 pub(crate) fn sync_waiting(c: &mut Construction, rows: &mut [Row], from: usize) {
-    let waits = |r: &Row| r.graphics.is_none() && r.hidden_by_engine;
-    sync_where(c, rows, from..=rows.len(), Change::None, waits);
+    sync_where(c, rows, from..=rows.len(), Change::None, waits_to_draw);
 }
 
 /// Som [`sync`], men bare for radene som viser til svaret på en annen rad (`$n`): de andre binder
