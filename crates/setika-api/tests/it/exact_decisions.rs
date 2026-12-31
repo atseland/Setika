@@ -1315,6 +1315,53 @@ fn a_shared_end_lies_on_both_figures() {
     check(&cases);
 }
 
+/// Definisjonsmengden følger med når grensen er et navn (#281).
+#[test]
+fn a_named_bound_limits_the_crossings() {
+    let f = "a := 1 ;; f(x) := x^2, x <= a ;; ";
+    let cases = [
+        ("Skjæring(f, y = 4)", "A = (-2, 4)"),
+        ("Skjæring(f(x), y = 4)", "A = (-2, 4)"),
+        ("Skjæring(f, x = 2)", "row.noCrossing"),
+        ("Skjæring(f, x = 1)", "A = (1, 1)"),
+        ("Skjæring(f, x + 1)", "A = (1/2 - sqrt(5)/2, 3/2 - sqrt(5)/2)"),
+        ("g(x) := f(x) + 1 ;; Skjæring(g, y = 5)", "A = (-2, 5)"),
+        ("g(x) := f(x) - 4 ;; Nullpunkt(g)", "A = (-2, 0)"),
+        ("Sirkel((0, 0), f(1))", "c: x^2 + y^2 = 1"),
+        ("Sirkel((0, 0), f(2))", "cas.undefined"),
+    ];
+    let cases: Vec<(String, &str)> =
+        cases.into_iter().map(|(rows, shown)| (format!("{f}{rows}"), shown)).collect();
+    let mut cases: Vec<(&str, &str)> =
+        cases.iter().map(|(rows, shown)| (rows.as_str(), *shown)).collect();
+    cases.extend([
+        ("a := 3 ;; f(x) := x^2, x <= a ;; Skjæring(f, y = 4)", "A = (-2, 4) | B = (2, 4)"),
+        ("a := 2 ;; f(x) := x^2, x < a ;; Skjæring(f, y = 4)", "A = (-2, 4)"),
+        ("a := 0 ;; f(x) := x^2, x >= a ;; Skjæring(f, y = 0)", "A = (0, 0)"),
+        (
+            "a := 1 ;; f(x) := x, x <= a ;; Skjæring(f, Linjestykke((3, 3), (4, 4)))",
+            "row.noCrossing",
+        ),
+        ("a := 1 ;; f(x) := x, x <= a ;; Skjæring(f, Linjestykke((1, 1), (4, 4)))", "A = (1, 1)"),
+    ]);
+    check(&cases);
+}
+
+/// En endret grense gir et nytt svar i radene under, og en slettet rad gir ikke punktet fra før.
+#[test]
+fn an_edited_bound_moves_the_crossings() {
+    let mut s = ten_digits();
+    let rows = "a := 1 ;; f(x) := x, x <= a ;; Skjæring(f, Linjestykke((1, 1), (4, 4)))";
+    assert_eq!(run(&mut s, rows), "A = (1, 1)");
+    let third = |s: &Session| said(&to_value(&s.cas_rows()[2]).unwrap());
+    for (bound, shown) in
+        [("a := 0", "row.noCrossing"), ("a := 2", "geo.graphsOverlap"), ("a := 1", "A = (1, 1)")]
+    {
+        put_at(&mut s, 1, bound);
+        assert_eq!(third(&s), shown, "{bound}");
+    }
+}
+
 /// En linje som er en del av kurven, har uendelig mange punkter felles med den (#281).
 #[test]
 fn a_line_that_is_part_of_a_conic() {
