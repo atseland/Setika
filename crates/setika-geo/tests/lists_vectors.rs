@@ -430,7 +430,7 @@ fn segments_and_rays_alone_do_not_give_the_smaller_angle() {
         ["Vinkel(s, t)", "Vinkel(u, t)", "Vinkel(r, q)", "Vinkel(s, q)", "Vinkel(s, Vektor(A, C))"]
     {
         let message = refused(&mut c, text);
-        assert!(message.contains("to rette linjer"), "{text}: {message}");
+        assert!(message.contains("tre punkter med hjørnet i midten"), "{text}: {message}");
     }
     // Med en linje er vinkelen den minste, også mot et linjestykke eller en stråle.
     let acute = 1.5_f64.atan();

@@ -305,7 +305,7 @@ fn name_lines(dto: &mut CasRowDto, row: &NamedRow) {
     let &NamedRow { c, cas, saved, main, shown, answer, decimal_first } = row;
     // Raden som gir navnet selv, viser ikke navnet på nytt. Unntaket er linjestykket og buen
     // (#104, #8): `s = Linjestykke(A, B)` svarer med lengden, som raden uten navn, og navnet er
-    // lengden i regning (#176). Likeså vinkelen når raden ellers ikke viser noe
+    // lengden i regning (#176). En sektor svarer med arealet, også med navn (#272). Likeså vinkelen når raden ellers ikke viser noe
     // (`v = Vinkel(B, A, (1, 0))`); motoren svarer selv på `α := Vinkel(A, B, C)`. En linje, sirkel,
     // mangekant eller et legeme i rommet med navn svarer også som uten navn (D399).
     let unanswered = dto.result.is_empty();
@@ -314,7 +314,13 @@ fn name_lines(dto: &mut CasRowDto, row: &NamedRow) {
         .copied()
         .filter(|o| {
             Some(o.name.as_str()) != dto.defines.as_deref()
-                || matches!(o.kind, ObjectKind::Segment | ObjectKind::Segment3 | ObjectKind::Arc)
+                || matches!(
+                    o.kind,
+                    ObjectKind::Segment
+                        | ObjectKind::Segment3
+                        | ObjectKind::Arc
+                        | ObjectKind::Sector
+                )
                 || ((o.kind == ObjectKind::Angle || o.kind.is_space()) && unanswered)
         })
         .collect();

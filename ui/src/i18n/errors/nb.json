@@ -682,6 +682,7 @@
   "error.geo.nestedAmbiguous": "«{name}» inne i en annen kommando kan ha flere løsninger; skriv hvilken du mener som siste argument, for eksempel {name}(…, 1)",
   "error.geo.noRoots": "fant ingen nullpunkter i det synlige utsnittet (numerisk søk). Zoom ut, eller legg definisjonsmengden på funksjonen: f(x) := …, 0 <= x <= 5",
   "error.geo.noExtrema": "fant ingen topp- eller bunnpunkter i det synlige utsnittet (numerisk søk). Zoom ut, eller legg definisjonsmengden på funksjonen: f(x) := …, 0 <= x <= 5",
+  "error.geo.angleOfPieces": "Vinkelen er ikke entydig når den er mellom linjestykker eller stråler. Skriv tre punkter med hjørnet i midten, {name}(B, A, C), eller bruk en hel linje.",
   "error.geo.sameGraphs": "Grafene faller sammen, så de har skjæringspunkter overalt.",
   "error.geo.graphsOverlap": "Grafene faller sammen i et område (der begge er definert), så skjæringspunktene kan ikke listes opp ett for ett.",
   "error.geo.noGraphIntersections": "fant ingen skjæringspunkter i det synlige utsnittet (numerisk søk). Zoom ut",

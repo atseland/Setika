@@ -190,9 +190,10 @@ pub(crate) fn materialize(scratch: &mut State, arg: &Expr) -> Result<(String, Ex
             Ok((definition, canonical)) => {
                 return Ok((add_temporary(scratch, definition)?, canonical));
             }
-            // `Avstand(A, B)` og lignende er også funksjoner i uttrykk.
+            // `Avstand(A, B)` og lignende er også funksjoner i uttrykk. Har kommandoen flere
+            // løsninger, er ikke uttrykket (en liste) et av dem (`Tangent((7, 1), c)`).
             Err(e) => {
-                if !command::also_expression(scratch, name, args) {
+                if command::has_several(&e) || !command::also_expression(scratch, name, args) {
                     return Err(e);
                 }
                 let definition = expression_definition(scratch, arg);

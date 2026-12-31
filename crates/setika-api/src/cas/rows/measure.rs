@@ -631,11 +631,35 @@ fn bisector_form(a: &Expr, b: &Expr) -> Option<Expr> {
 /// `PunktPå(f, a)` på grafen til funksjonen `graph`: `(a, f(a))`. En annen kurve har ingen
 /// koordinat med tallet, og punktet står med tallene i figuren. Tallet er lagret som flyttall; er
 /// det ikke helt, er det et desimaltall (D45).
-fn point_on_graph(c: &Construction, graph: ObjectId, x: f64) -> Option<Expr> {
+fn point_on_graph(
+    c: &Construction,
+    point: &setika_geo::GeoObject,
+    graph: ObjectId,
+    x: f64,
+) -> Option<Expr> {
     let graph = c.get(graph).filter(|o| o.kind == ObjectKind::Function)?;
-    let x = super::figure_answer::written(x)?;
+    // `1/3` og `sqrt(2)` står i raden; punktet har dem bare som flyttall.
+    let x = c
+        .written_graph_parameter(point.id)
+        .filter(written_numbers_or_roots)
+        .or_else(|| super::figure_answer::written(x))?;
     let y = Expr::call(graph.name.clone(), vec![x.clone()]);
     Some(Expr::Tuple(vec![x, super::exact_input::exact_input(c, &y)?]))
+}
+
+/// `(x, uttrykket i x)` for `PunktPå(x^2/3, 1)`, med grafen og `x`-verdien slik de er skrevet.
+fn point_on_written_graph(c: &Construction, graph: &Expr, x: &Expr) -> Option<Expr> {
+    let figure = match graph {
+        Expr::Equation { .. } => true,
+        Expr::Call { name, .. } => !is_builtin_function(name),
+        Expr::Symbol(name) => name != "x",
+        _ => false,
+    };
+    if figure || !graph.free_symbols().contains("x") || !written_numbers_or_roots(x) {
+        return None;
+    }
+    let y = rewrite(graph, &|e| matches!(e, Expr::Symbol(n) if n == "x").then(|| x.clone()));
+    Some(Expr::Tuple(vec![x.clone(), super::exact_input::exact_input(c, &y)?]))
 }
 
 /// Sentrum i sirkelen eller midtpunktet på linjestykket `id`, som uttrykk.
@@ -673,7 +697,7 @@ fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> 
             exact_plane::value_form(exact_plane::shape_of(c, object)?)
         }
         // `PunktPå(f, 1)`: punktet på grafen med den `x`-verdien.
-        Built::PointOnObject { object: graph, param } => point_on_graph(c, *graph, *param),
+        Built::PointOnObject { object: graph, param } => point_on_graph(c, object, *graph, *param),
         Built::Midpoint { a, b } => midpoint_form(&exact_form(c, *a)?, &exact_form(c, *b)?),
         Built::Center { object } => center_form(c, *object),
         Built::LineThrough { a, b } => line(&exact_form(c, *a)?, &exact_form(c, *b)?),
@@ -691,6 +715,7 @@ fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> 
                 },
                 "LineThrough" => line(&point(0)?, &point(1)?),
                 "PerpendicularBisector" => bisector_form(&point(0)?, &point(1)?),
+                "PointOnObject" => point_on_written_graph(c, args.first()?, args.get(1)?),
                 _ => None,
             }
         }
@@ -797,8 +822,8 @@ fn exact_line_within(
     if let Some(exact) = plane_exact_value(c, object, cas) {
         return Some(exact).filter(|e| matches!(e, Expr::Equation { .. }));
     }
-    if matches!(object.definition, Built::Tangent { .. }) {
-        return exact_tangent(c, object, cas);
+    if let Some(exact) = exact_tangent(c, object, cas) {
+        return Some(exact);
     }
     let of = |o: &setika_geo::GeoObject| {
         plane_form(c, o).or_else(|| exact_line_within(c, o, cas, depth - 1))
@@ -830,6 +855,9 @@ pub(crate) fn exact_tangent(
     object: &setika_geo::GeoObject,
     cas: &engine::SymbolicCas,
 ) -> Option<Expr> {
+    if matches!(&object.definition, Built::Inline(def) if def.tool() == "Tangent") {
+        return written_tangent(c, object, cas);
+    }
     let &Built::Tangent { point, circle, index } = &object.definition else { return None };
     let curve = c.get(circle)?;
     let equation = match super::circle::of_object(c, curve) {
@@ -846,6 +874,35 @@ pub(crate) fn exact_tangent(
     let line = answer.ok().filter(|_| exact)?;
     crate::cas::names::exact_line(std::slice::from_ref(&line), object)?;
     Some(if written { from_decimals(&line) } else { line })
+}
+
+/// Tangenten med punktet eller kurven skrevet rett inn (`Tangent((3, 4), c)`): de lages på en kopi av
+/// figuren, og tangenten leses som en mellom to objekter med navn.
+fn written_tangent(
+    c: &Construction,
+    object: &setika_geo::GeoObject,
+    cas: &engine::SymbolicCas,
+) -> Option<Expr> {
+    let Some(Expr::List(args)) = object.definition.expr() else { return None };
+    let [point, curve, number @ ..] = args.as_slice() else { return None };
+    let mut scratch = c.clone();
+    let mut named = |e: &Expr| match e {
+        Expr::Symbol(_) => Some(e.clone()),
+        _ => {
+            let made = scratch.input_with(e.clone(), setika_geo::Sliders::Reject).ok()?;
+            Some(Expr::symbol(scratch.get(*made.first()?)?.name.clone()))
+        }
+    };
+    let mut parts = vec![named(point)?, named(curve)?];
+    parts.extend_from_slice(number);
+    let call = Expr::call(commands::norwegian(Op::Cas(CasOp::Tangent)), parts);
+    let made = scratch.input_with(call, setika_geo::Sliders::Reject).ok()?;
+    let [line] = made.as_slice() else { return None };
+    let line = scratch.get(*line)?;
+    if !matches!(line.definition, Built::Tangent { .. }) || line.value != object.value {
+        return None;
+    }
+    exact_tangent(&scratch, line, cas)
 }
 
 /// En linje skrevet rett inn i et kall: `Linje(A, B)` gjennom to punkter i planet, eller en
@@ -1268,11 +1325,15 @@ fn sphere_gap(name: &str, args: &[Expr], forms: &[Expr], c: &Construction) -> Op
         };
         let positive = |e: &Expr| {
             let above = Expr::relation(setika_expr::RelOp::Gt, exact(e), Expr::int(0));
-            setika_cas::decide(&above) == Some(true)
+            setika_cas::decide(&above)
         };
-        return Some(
-            candidates.into_iter().find(|e| matching(e) && positive(e)).unwrap_or(Expr::int(0)),
-        );
+        for candidate in candidates.into_iter().filter(matching) {
+            // Kan det ikke avgjøres om avstanden er positiv, er den ikke vist å være 0.
+            if positive(&candidate)? {
+                return Some(candidate);
+            }
+        }
+        return Some(Expr::int(0));
     }
     super::figure_exact::only_one(candidates.into_iter().filter(matching))
 }
@@ -1557,6 +1618,22 @@ fn round_in_params(name: &str, args: &[Expr], params: &[String], c: &Constructio
         return None;
     }
     let r = setika_cas::lower_vectors(&r).unwrap_or(r);
+    // Figuren finnes bare der alt som står i den, finnes: sentrum `(1/r, 0)` krever `r ≠ 0`, også
+    // når målet ikke har noe med sentrum å gjøre.
+    let mut conditions = Vec::new();
+    for param in params {
+        for part in parts {
+            conditions.extend(setika_cas::written_domain(part, param)?);
+        }
+    }
+    // Et krav formelen selv viser (`π/r^4`), skrives ikke en gang til.
+    let hidden = |formula: &Expr, mut conditions: Vec<Expr>| {
+        for shown in params.iter().filter_map(|p| setika_cas::written_domain(formula, p)).flatten()
+        {
+            conditions.retain(|c| *c != shown);
+        }
+        conditions
+    };
     // `sqrt(u)` er positiv akkurat når `u` er det, og kvadratet er `u`.
     let under_root = match &r {
         Expr::Call { name, args } if name == "sqrt" && args.len() == 1 => Some(args[0].clone()),
@@ -1588,13 +1665,21 @@ fn round_in_params(name: &str, args: &[Expr], params: &[String], c: &Constructio
     let letters: Vec<String> = sign.free_symbols().into_iter().collect();
     if letters.is_empty() {
         let radius = setika_expr::eval_f64(&sign, &setika_expr::EmptyEnv).ok()?;
-        return (radius > 0.0).then_some(formula);
+        return (radius > 0.0).then(|| {
+            let conditions = hidden(&formula, conditions);
+            setika_cas::with_conditions(formula, conditions)
+        });
     }
     setika_cas::clear_approximation();
     let always = setika_cas::solve(&against_zero(setika_expr::RelOp::Le), &letters)
         .is_ok_and(|found| found.is_empty())
         && !setika_cas::was_approximated();
-    let conditions = if always { Vec::new() } else { vec![against_zero(setika_expr::RelOp::Gt)] };
+    let mut conditions = hidden(&formula, conditions);
+    if !always {
+        // `r > 0` sier alt `r ≠ 0`.
+        conditions.retain(|c| *c != against_zero(setika_expr::RelOp::Ne));
+        conditions.push(against_zero(setika_expr::RelOp::Gt));
+    }
     Some(setika_cas::with_conditions(formula, conditions))
 }
 

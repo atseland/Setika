@@ -584,7 +584,7 @@ fn segments_in_space_alone_do_not_give_the_smaller_angle() {
     put(&mut s, "s := Linjestykke(A, B)");
     put(&mut s, "t := Linjestykke(A, C)");
     let r = put(&mut s, "Vinkel(s, t)");
-    assert_eq!(r.error.map(|e| e.code), Some("geo.arguments".to_owned()));
+    assert_eq!(r.error.map(|e| e.code), Some("geo.angleOfPieces".to_owned()));
     assert_eq!(run(&mut s, "Vinkel(B, A, C)"), "α = 135°");
     // Med en hel linje er vinkelen den minste mellom retningene.
     put(&mut s, "l := Linje(A, C)");

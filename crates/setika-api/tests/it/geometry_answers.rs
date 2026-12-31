@@ -190,7 +190,7 @@ fn a_figure_written_in_a_measure_is_measured_like_a_named_one() {
         ("Vinkel(Stråle((0, 0), (1, 1)), y = 0)", "= 45°"),
         ("cos(Vinkel(Linje((0, 0), (1, 1)), y = 0))", "= sqrt(2)/2"),
         // To stykker uten en hel linje kan ha en stump vinkel mellom seg.
-        ("Vinkel(Linjestykke((0, 0), (1, 0)), Linjestykke((0, 0), (1, 1)))", "!geo.arguments"),
+        ("Vinkel(Linjestykke((0, 0), (1, 0)), Linjestykke((0, 0), (1, 1)))", "!geo.angleOfPieces"),
         ("Lengde(Linjestykke((0, 0), (2, 2)))", "= 2*sqrt(2)"),
         ("s = Linjestykke((0, 0), (2, 2)) ;; 3*Lengde(s)", "= 6*sqrt(2)"),
         ("A = (0, 0) ;; B = (6, 0) ;; C = (0, 8) ;; Omkrets(Mangekant(A, B, C))", "= 24"),

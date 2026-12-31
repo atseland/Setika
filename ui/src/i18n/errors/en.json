@@ -682,6 +682,7 @@
   "error.geo.nestedAmbiguous": "“{name}” inside another command can have several solutions; write which one you mean as the last argument, for example {name}(…, 1)",
   "error.geo.noRoots": "no zeros found in the visible window (numerical search). Zoom out, or put the domain on the function: f(x) := …, 0 <= x <= 5",
   "error.geo.noExtrema": "no maximum or minimum points found in the visible window (numerical search). Zoom out, or put the domain on the function: f(x) := …, 0 <= x <= 5",
+  "error.geo.angleOfPieces": "The angle is ambiguous between segments or rays. Write three points with the vertex in the middle, {name}(B, A, C), or use a whole line.",
   "error.geo.sameGraphs": "The graphs coincide, so they intersect everywhere.",
   "error.geo.graphsOverlap": "The graphs coincide on an interval (where both are defined), so the intersection points cannot be listed one by one.",
   "error.geo.noGraphIntersections": "no intersection points found in the visible window (numerical search). Zoom out",

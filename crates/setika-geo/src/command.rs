@@ -575,6 +575,20 @@ impl crate::Construction {
         }
     }
 
+    /// `x`-verdien til punktet `id` på en graf slik raden skrev den (`PunktPå(f, 1/3)`): punktet har
+    /// den bare som flyttall. `None` når raden ikke har den, eller når punktet er dratt.
+    pub fn written_graph_parameter(&self, id: ObjectId) -> Option<Expr> {
+        let object = self.state.get(id).ok()?;
+        let Definition::PointOnObject { object: graph, param } = &object.definition else {
+            return None;
+        };
+        if self.state.get(*graph).ok()?.kind != ObjectKind::Function {
+            return None;
+        }
+        let at = ("PointOnObject", 1, *param);
+        written_parameter_of(&self.state, object, at, &|e| number(e).ok())
+    }
+
     /// Den skrevne parameteren `written` til punktet `id` på et objekt, lest slik tolkningen
     /// leser den ([`Self::point_parameter`] har samme enhet): `30` er 30° i gradmodus på en
     /// bærer med vinkelparameter (E114).
@@ -586,6 +600,23 @@ impl crate::Construction {
             _ => false,
         };
         if angle { read_angle(self.state.degrees, written) } else { number(written) }.ok()
+    }
+
+    /// Meldingen når kommandoen `name(args)` skrevet inne i en annen har flere løsninger
+    /// (`Stigning(Tangent(P, c))` med to tangenter), ellers `None`.
+    pub fn nested_ambiguity(&self, name: &str, args: &[Expr]) -> Option<Message> {
+        let error = nested(&mut self.state.draft(), name, args).err()?;
+        if has_several(&error) {
+            return Some(error.message());
+        }
+        // `Tangent(Q, f)` til en graf er flere linjer uten å være én definisjon med et nummer.
+        let mut trial = self.clone();
+        let call = Expr::call(name, args.to_vec());
+        let made = trial.input_with(call, crate::Sliders::Reject).ok()?;
+        let kinds: Vec<_> = made.iter().filter_map(|id| Some(trial.get(*id)?.kind)).collect();
+        (kinds.len() > 1 && kinds.iter().all(|k| *k == kinds[0])).then(|| {
+            GeoError::InvalidExpression(msg!("geo.nestedAmbiguous", name = name)).message()
+        })
     }
 
     /// Definisjonen slik eleven ser den i Egenskaper, protokollen og opplesningen: som
@@ -632,13 +663,25 @@ fn written_angle_of(state: &State, id: ObjectId) -> Option<(usize, Expr)> {
         return None;
     }
     let (tag, slot, current) = angle_of(state, &object.definition)?;
+    let read = |e: &Expr| read_angle(state.degrees, e).ok();
+    Some((slot, written_parameter_of(state, object, (tag, slot, current), &read)?))
+}
+
+/// Parameteren til punktet `object` slik raden som står for det, skrev den, når den lest med `read`
+/// er nøyaktig parameteren punktet har. `tag` og `slot` er konstruksjonen og plassen til den.
+fn written_parameter_of(
+    state: &State,
+    object: &crate::GeoObject,
+    (tag, slot, current): (&str, usize, f64),
+    read: &dyn Fn(&Expr) -> Option<f64>,
+) -> Option<Expr> {
     let written = |call: &Expr| -> Option<Expr> {
         let Expr::Call { name, args } = call else { return None };
         if tag_of(name)? != tag || args.len() != slot + 1 {
             return None;
         }
-        let read = read_angle(state.degrees, &args[slot]).ok()?;
-        ((read - current).abs() <= 1e-12 * current.abs().max(1.0)).then(|| args[slot].clone())
+        ((read(&args[slot])? - current).abs() <= 1e-12 * current.abs().max(1.0))
+            .then(|| args[slot].clone())
     };
     // Bare rader som kan være den som står for punktet, tolkes: navnet står først i en rad med
     // navn, og en rad uten navn har ikke `=`. Visningen bygges på nytt hver gang radene endres.
@@ -656,7 +699,7 @@ fn written_angle_of(state: &State, id: ObjectId) -> Option<(usize, Expr)> {
         {
             named = true;
             if let Some(found) = written(call) {
-                return Some((slot, found));
+                return Some(found);
             }
         } else if matches!(&expr, Expr::Assign { name, .. } if *name == object.name) {
             named = true;
@@ -668,7 +711,7 @@ fn written_angle_of(state: &State, id: ObjectId) -> Option<(usize, Expr)> {
     rows(|input, _| !input.contains('=')).find_map(|call| {
         let Expr::Call { name, args } = &call else { return None };
         let found = written(&call)?;
-        interpret(state, name, args).ok()?.contains(&object.definition).then_some((slot, found))
+        interpret(state, name, args).ok()?.contains(&object.definition).then_some(found)
     })
 }
 
@@ -1004,6 +1047,9 @@ fn resolve(
                 .collect();
             explain(scratch, name, &bound, e, written)
         }
+        (None, None) if expression::is_angle_of_pieces(scratch, name, args) => {
+            GeoError::InvalidExpression(msg!("geo.angleOfPieces", name = name))
+        }
         (None, None) => GeoError::Arguments {
             command: name.to_owned(),
             expected: expected(name),
@@ -1238,6 +1284,11 @@ fn written_angle(tag: &str, mut encoded: Vec<Expr>, name: &str, original: &[Expr
 
 pub(crate) fn also_expression(state: &State, name: &str, args: &[Expr]) -> bool {
     expression::is_hook(name) || symbolic::takes_over(state, name, args)
+}
+
+/// Er `error` at kommandoen skrevet inne i en annen har flere løsninger?
+pub(crate) fn has_several(error: &GeoError) -> bool {
+    matches!(error, GeoError::InvalidExpression(m) if m.code == "geo.nestedAmbiguous")
 }
 
 /// En kommando skrevet inne i en annen, tolket i kladden: den ene definisjonen den står for, og

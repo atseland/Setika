@@ -62,6 +62,7 @@ mod failed_row_names;
 mod figure_exact;
 mod figure_messages;
 mod figure_name_values;
+mod figures_written_inline;
 mod file_compat;
 mod files;
 mod form_cycle;

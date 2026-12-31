@@ -321,6 +321,11 @@ pub(super) fn crossing_note(
     if let Some((name, from, to)) = searched.filter(|_| !coinciding) {
         return Some(msg!("row.curveNotFound", name = name, from = from, to = to));
     }
+    // `Skjæring(Tangent(Q, f), y = 0)` med to tangenter: ingen av dem er valgt, så raden vet ikke om
+    // de møtes.
+    if let Some(several) = super::figure_answer::ambiguous_argument(args, c) {
+        return Some(several);
+    }
     match coinciding {
         true => Some(msg!("row.coincide")),
         false if in_range => Some(msg!("row.noPoints", reason = msg!("geo.noPointsInSearch"))),
