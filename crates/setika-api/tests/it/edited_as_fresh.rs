@@ -560,7 +560,7 @@ pub(crate) fn fresh(surface: SurfaceKind, rows: &[&str]) -> Session {
     s
 }
 
-fn reopened(s: &Session, surface: SurfaceKind) -> Session {
+pub(crate) fn reopened(s: &Session, surface: SurfaceKind) -> Session {
     let mut opened = ten_digits_on(surface);
     opened.load_document(&s.to_document().expect("lagres")).expect("åpnes");
     opened.set_surface(surface);

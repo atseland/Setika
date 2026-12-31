@@ -564,10 +564,8 @@ impl Walk {
         if let Some((name, at)) = advance(&mut self.locals, saved, index + 1, Some(&expr), c) {
             rejected(index + 1);
             if emit {
-                self.answers.push(Err(GeoError::Symbolic(msg!(
-                    "cas.alreadyDefined",
-                    name = name,
-                    row = at
+                self.answers.push(Err(GeoError::Symbolic(super::groups::already_defined(
+                    c, rows, &name, at,
                 ))));
             }
             self.built.push(None);

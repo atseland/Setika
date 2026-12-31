@@ -17,7 +17,7 @@ use setika_expr::msg;
 use setika_geo::Sliders;
 use setika_geo::{
     Construction, Definition as Built, Dimension, GeoError, GeoObject, GeoValue, ObjectId,
-    ObjectKind, first_name,
+    ObjectKind, share_names,
 };
 
 /// Fjern objektet en rad viste, med det teksten laget i tillegg ([`companions`]). Bygger andre
@@ -37,7 +37,8 @@ pub(crate) fn withdraw(c: &mut Construction, rows: &[Row], id: ObjectId) -> Resu
 /// Definerer en rad uten objekt navnet slik raden tolkes, og står den over radene som bygger på
 /// objektet (R-b), tar den over objektet: det som bygger på det, følger raden som nå definerer
 /// navnet. Raden vises når den er `shown` (raden eleven skrev) eller ventet på navnet. Ellers står
-/// objektet skjult som før.
+/// objektet skjult som før. Fargen og resten av stilen hører til raden som mistet navnet: den nye
+/// raden får stilen den venter med, ellers stilen til et nytt objekt (#275).
 pub(super) fn rehome(c: &mut Construction, rows: &mut [Row], id: ObjectId, shown: Option<usize>) {
     let Some(name) = c.get(id).map(|o| o.name.clone()) else { return };
     if rows.iter().any(|r| r.graphics == Some(id)) {
@@ -50,7 +51,7 @@ pub(super) fn rehome(c: &mut Construction, rows: &mut [Row], id: ObjectId, shown
         .map_or(rows.len() + 1, |i| i + 1);
     let Some(heir) = (1..first_user).find(|&k| {
         let r = &rows[k - 1];
-        r.graphics.is_none()
+        r.graphics.is_none_or(|own| c.is_resting(own))
             && !r.is_marker()
             && super::object_rows::defined_name(&r.input).as_ref() == Some(&name)
             && super::object_rows::row_defines(c, rows, k, None).as_ref() == Some(&name)
@@ -59,7 +60,8 @@ pub(super) fn rehome(c: &mut Construction, rows: &mut [Row], id: ObjectId, shown
     };
     let taken = c.transaction(|c| {
         let expr = graphics_source_over(None, rows, heir, c)?;
-        c.edit_input(id, expr)
+        c.edit_input(id, expr)?;
+        c.restyle(id, rows[heir - 1].graphics)
     });
     if taken.is_ok() {
         let show = shown == Some(heir) || rows[heir - 1].hidden_by_engine;
@@ -574,13 +576,28 @@ fn sync_where(
             if c.deletion_set(&[id]).iter().all(|o| *o == id || sides.contains(o)) {
                 let_go(c, rows, row, id, &sides, true);
             } else {
+                let solutions: Vec<ObjectId> =
+                    std::iter::once(id).chain(other_solutions(c, id, &sides)).collect();
+                let waiting = c.rest_copy(&solutions).ok().flatten();
                 let _ = withdraw(c, rows, id);
-                rows[row - 1].graphics = None;
+                rows[row - 1].graphics = waiting;
                 rehome(c, rows, id, rewritten);
                 drop_built_on(c, rows, id);
             }
             walked = None;
             continue;
+        }
+        // Holder objektet en annen rad hadde, navnet, med det som bygger på det, tar raden det i
+        // stedet for det den venter med (#275).
+        if resting
+            && matches!(source, Some(Ok(_)))
+            && let Some(held) = held_name(c, rows, row)
+        {
+            rehome(c, rows, held, None);
+            walked = None;
+            if rows[row - 1].graphics == Some(held) {
+                continue;
+            }
         }
         let expr = match source {
             Some(Ok(expr)) => expr,
@@ -742,11 +759,13 @@ fn rename_for_kind(
         return false;
     };
     let unnamed = [ObjectKind::Number, ObjectKind::Angle, ObjectKind::Text, ObjectKind::List];
-    if first_name(object.kind) == first_name(before) || unnamed.contains(&object.kind) {
+    if share_names(object.kind, before) || unnamed.contains(&object.kind) {
         return false;
     }
     let old = object.name.clone();
-    let name = c.free_name(object.kind, &super::object_rows::names_beside(rows, &old));
+    let Ok(name) = c.next_name(id, &super::object_rows::names_beside(rows, &old)) else {
+        return false;
+    };
     if c.mark_automatic(id).is_err() || c.rename_automatic(id, &name).is_err() {
         return false;
     }

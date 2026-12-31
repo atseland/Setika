@@ -4,7 +4,7 @@ use super::state::default_style;
 use super::{Construction, GeoObject, State, literal, normalize};
 use crate::compute::analyze;
 use crate::expression;
-use crate::naming::{auto_name, is_valid_name, locus_name, name_error, polygon_name};
+use crate::naming::{NameSeries, Series, is_valid_name, name_error};
 use crate::{Definition, GeoError, GeoValue, Labeling, ObjectId, ObjectKind, SliderSpec, Style};
 use setika_expr::msg;
 use setika_expr::{Expr, UnaryOp};
@@ -90,12 +90,7 @@ impl Construction {
             })
         });
         set_function_name(definition.expr_mut(), &name);
-        let mut style = labeling.apply(analysis.kind, default_style(analysis.kind, &definition));
-        if matches!(analysis.kind, ObjectKind::Point | ObjectKind::Point3) {
-            let index = state.objects.values().filter(|o| o.kind == analysis.kind).count();
-            let palette = crate::style::PALETTE;
-            style.color = palette[index % palette.len()].to_owned();
-        }
+        let style = new_style(state, id, &definition, analysis.kind, labeling);
         let object = GeoObject {
             id,
             name: name.clone(),
@@ -118,6 +113,17 @@ impl Construction {
         state.objects.insert(id, Arc::new(object));
         state.refresh(id);
         Ok(())
+    }
+
+    /// Gi objektet stilen det ville fått om det ble laget nå.
+    pub(super) fn dress_as_new(&mut self, id: ObjectId) -> Result<(), GeoError> {
+        let object = self.state.get(id)?;
+        let style = new_style(&self.state, id, &object.definition, object.kind, self.labeling);
+        self.edit(|state| {
+            state.get_mut(id)?.style = style;
+            Ok(())
+        })?;
+        self.dress(id, true)
     }
 
     pub fn add_point(&mut self, x: f64, y: f64) -> Result<ObjectId, GeoError> {
@@ -277,17 +283,87 @@ impl Construction {
 
     /// Navnet objektet ville fått om det ble laget nå, uten navn: det første etter slaget som
     /// `taken` ikke har, og `A'` for bildet av `A`. Navnet objektet har, er ledig om `taken` sier
-    /// det.
+    /// det. `taken` må være sann for bare endelig mange navn; skal navnet velges blant noen
+    /// bestemte, brukes [`Self::earliest_name`].
     pub fn automatic_name(
         &self,
         id: ObjectId,
         taken: impl Fn(&str) -> bool,
     ) -> Result<String, GeoError> {
         let object = self.state.get(id)?;
-        let function = object.kind == ObjectKind::Function;
-        Ok(automatic_name(&self.state, &object.definition, object.kind, |n| {
-            taken(n) || (function && primed_in_use(&self.state, &self.reserved, n).is_some())
-        }))
+        let taken = |n: &str| taken(n) || self.derivative_blocks(object, n);
+        Ok(image_name(&self.state, &object.definition, taken)
+            .unwrap_or_else(|| self.series(object).first_free(taken)))
+    }
+
+    /// Rekken objektet får automatisk navn fra.
+    pub fn name_series(&self, id: ObjectId) -> Result<NameSeries, GeoError> {
+        let object = self.state.get(id)?;
+        let image = image_name(&self.state, &object.definition, |_| false);
+        Ok(NameSeries { image, series: self.series(object) })
+    }
+
+    /// Et nytt ledig navn for objektet, også utenom navnene i `extra`. Som [`Self::free_name`], men
+    /// i objektets egen rekke: `trekant2` for en trekant og `a_1` for siden `a` i den.
+    pub fn next_name(&self, id: ObjectId, extra: &BTreeSet<String>) -> Result<String, GeoError> {
+        self.automatic_name(id, |n| self.name_taken(n) || extra.contains(n))
+    }
+
+    /// Det av `names` objektet ville valgt om det ble laget nå, uten navn: det som kommer først i
+    /// rekken for slaget, og `A'` foran alle for bildet av `A`. `None` når ingen av dem er i rekken.
+    pub fn earliest_name<'n>(
+        &self,
+        id: ObjectId,
+        names: impl IntoIterator<Item = &'n str>,
+    ) -> Result<Option<&'n str>, GeoError> {
+        let object = self.state.get(id)?;
+        let NameSeries { image, series } = self.name_series(id)?;
+        Ok(names
+            .into_iter()
+            .filter_map(|n| match image.as_deref() == Some(n) {
+                true => Some((None, n)),
+                false => Some((Some(series.place(n)?), n)),
+            })
+            .filter(|(_, n)| !self.derivative_blocks(object, n))
+            .min()
+            .map(|(_, n)| n))
+    }
+
+    /// Heter noe `n'`, kan ikke en funksjon hete `n`: `n'` er alltid den deriverte (D335).
+    fn derivative_blocks(&self, object: &GeoObject, n: &str) -> bool {
+        object.kind == ObjectKind::Function
+            && primed_in_use(&self.state, &self.reserved, n).is_some()
+    }
+
+    /// Rekken objektet får automatisk navn fra. Siden i en trekant har sin egen, etter hjørnet
+    /// overfor.
+    fn series(&self, object: &GeoObject) -> Series {
+        self.side_series(object).unwrap_or_else(|| series(&object.definition, object.kind))
+    }
+
+    /// Rekken for `object` når det er siden trekanten laget: det første linjestykket mellom to
+    /// hjørner etter den siste mangekanten før det som har dem som nabohjørner. `None` for andre
+    /// objekter, og når hjørnet overfor ikke gir en bokstav.
+    fn side_series(&self, object: &GeoObject) -> Option<Series> {
+        let Definition::Segment { a, b } = &object.definition else { return None };
+        let ends = |p: &ObjectId, q: &ObjectId| (p, q) == (a, b) || (p, q) == (b, a);
+        let mut corners: Option<&[ObjectId]> = None;
+        for (_, o) in self.state.objects.iter().take_while(|(id, _)| **id < object.id) {
+            match &o.definition {
+                Definition::Polygon { points } => {
+                    let next = |i: usize| &points[(i + 1) % points.len()];
+                    if (0..points.len()).any(|i| ends(&points[i], next(i))) {
+                        corners = Some(points);
+                    }
+                }
+                // Et linjestykke til mellom de samme hjørnene har eleven laget selv.
+                Definition::Segment { a, b } if ends(a, b) => corners = None,
+                _ => {}
+            }
+        }
+        let [p, q, r] = corners? else { return None };
+        let opposite = [p, q, r].into_iter().find(|c| *c != a && *c != b)?;
+        Series::of_side(&self.get(*opposite)?.name)
     }
 
     /// Eleven har skrevet navnet objektet har (`A := (3, 3)` i raden som viste `(1, 2)` som `A`):
@@ -541,19 +617,42 @@ fn image_name(state: &State, def: &Definition, taken: impl Fn(&str) -> bool) -> 
     (is_valid_name(&name) && !taken(&name)).then_some(name)
 }
 
-/// Navnet motoren gir et objekt uten navn: det første etter slaget som `taken` ikke har. Bildet av
-/// `A` under en avbildning heter `A'` når det er ledig.
+/// Stilen objektet `id` får når det lages. Punktene får farge etter tur, etter dem som er laget før.
+fn new_style(
+    state: &State,
+    id: ObjectId,
+    definition: &Definition,
+    kind: ObjectKind,
+    labeling: Labeling,
+) -> Style {
+    let mut style = labeling.apply(kind, default_style(kind, definition));
+    if matches!(kind, ObjectKind::Point | ObjectKind::Point3) {
+        let index = state.objects.values().filter(|o| o.kind == kind && o.id < id).count();
+        let palette = crate::style::PALETTE;
+        style.color = palette[index % palette.len()].to_owned();
+    }
+    style
+}
+
+/// Rekken et objekt med denne definisjonen får automatisk navn fra.
+fn series(definition: &Definition, kind: ObjectKind) -> Series {
+    match definition {
+        Definition::Polygon { points } => Series::of_polygon(points.len()),
+        Definition::Expression(expr) if kind == ObjectKind::Locus => Series::of_locus(expr),
+        _ => Series::of_kind(kind),
+    }
+}
+
+/// Navnet motoren gir et nytt objekt uten navn: det første etter slaget som `taken` ikke har. Bildet
+/// av `A` under en avbildning heter `A'` når det er ledig.
 fn automatic_name(
     state: &State,
     definition: &Definition,
     kind: ObjectKind,
     taken: impl Fn(&str) -> bool,
 ) -> String {
-    image_name(state, definition, &taken).unwrap_or_else(|| match definition {
-        Definition::Polygon { points } => polygon_name(points.len(), taken),
-        Definition::Expression(expr) if kind == ObjectKind::Locus => locus_name(expr, taken),
-        _ => auto_name(kind, taken),
-    })
+    image_name(state, definition, &taken)
+        .unwrap_or_else(|| series(definition, kind).first_free(taken))
 }
 
 /// Som [`transformed_source`], også når avbildningen har skrevne argumenter, `Speil(A, y = x)`.

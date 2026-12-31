@@ -323,7 +323,9 @@ Orkestratorens valg:
     navnet over dem, tar den raden over objektet, så det som bygger på det, følger den raden. (#11;
     implementerens forslag 2026-12-22, ikke eierens valg.) Det gjelder også når raden over en
     stund definerte navnet som noe annet (`A := 3`): raden under tar det skjulte objektet tilbake
-    (#44).
+    (#44). Fargen og resten av stilen hører til raden, ikke til navnet: raden over får stilen til et
+    nytt objekt, og raden som mistet navnet, venter med sin egen og har den når navnet er ledig
+    (`Construction::rest_copy`, `restyle`; agentens forslag, #275).
   - **D366: når en rad ikke lenger gir objektet sitt**, og ingen rad tar det over, går objektet og
     alt som bygger på det, slik det ville vært i et nytt dokument (`A := (1, 2)`,
     `Linje(A, (0, 0))`, og rad 1 skrevet om til `A := 3`: linjen står ikke igjen med `y = 2x`).

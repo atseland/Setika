@@ -244,11 +244,14 @@ impl Session {
         // samme feil som en ny rad med det (R-a).
         let rows_give = (single && (definition.is_some() || patch.name.is_some())).then(|| {
             let c = &self.surface.construction;
-            crate::cas::rows::locals_after(&crate::storage::document::rows(c), c)
+            let rows = crate::storage::document::rows(c);
+            let locals = crate::cas::rows::locals_after(&rows, c);
+            (rows, locals)
         });
         let taken = |c: &Construction, id: ObjectId, new: &str, function: bool| {
             let renamed = c.get(id).is_some_and(|o| o.name != new);
-            let message = rows_give.as_ref().filter(|_| renamed)?.already_defined(new, function)?;
+            let (rows, locals) = rows_give.as_ref().filter(|_| renamed)?;
+            let message = locals.already_defined(c, rows, new, function)?;
             Some(GeoError::Symbolic(message))
         };
         let result = self.surface.construction.transaction(|c| {

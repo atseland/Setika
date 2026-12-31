@@ -4,7 +4,7 @@ use super::{Parsed, written_number};
 use crate::construction::image_source;
 use crate::expression;
 use crate::lists;
-use crate::naming::{auto_name, is_valid_name};
+use crate::naming::{Series, auto_name, is_valid_name};
 use crate::style::PALETTE;
 use crate::symbolic::{self, StateLookup};
 use crate::{Construction, Dash, Definition, GeoError, Labeling, ObjectId, ObjectKind, SliderSpec};
@@ -202,7 +202,7 @@ impl Construction {
 
     /// Utseendet et inntastet objekt får: glider på frie tall og, for nye objekter, farge etter
     /// tur.
-    pub(super) fn dress(&mut self, id: ObjectId, new: bool) -> Result<(), GeoError> {
+    pub(crate) fn dress(&mut self, id: ObjectId, new: bool) -> Result<(), GeoError> {
         let own = self.get(id).is_some_and(is_curve);
         let (colored, dash) = if own {
             self.next_curve_style(id)
@@ -260,7 +260,7 @@ impl Construction {
         self.transaction(|c| {
             let corners = c.own_corners(&definition);
             let sides = match &definition {
-                Definition::Polygon { points } => polygon_sides(c, points),
+                Definition::Polygon { points } => polygon_sides(c, points, None),
                 _ => Vec::new(),
             };
             let id = c.insert(name, definition)?;
@@ -348,8 +348,13 @@ pub(super) struct Side {
     opposite: Option<ObjectId>,
 }
 
-/// Sidene i mangekanten gjennom `points` som ikke er tegnet fra før.
-pub(super) fn polygon_sides(c: &Construction, points: &[ObjectId]) -> Vec<Side> {
+/// Sidene i mangekanten gjennom `points` som ikke er tegnet fra før. `own` er objektet som blir
+/// mangekanten: var det selv et linjestykke mellom to av hjørnene, er siden ikke tegnet lenger.
+pub(super) fn polygon_sides(
+    c: &Construction,
+    points: &[ObjectId],
+    own: Option<ObjectId>,
+) -> Vec<Side> {
     let triangle = points.len() == 3
         && points[0] != points[1]
         && points[1] != points[2]
@@ -357,7 +362,7 @@ pub(super) fn polygon_sides(c: &Construction, points: &[ObjectId]) -> Vec<Side> 
     let mut sides = Vec::new();
     for (i, &a) in points.iter().enumerate() {
         let b = points[(i + 1) % points.len()];
-        let drawn = c.objects().any(|o| {
+        let drawn = c.objects().filter(|o| Some(o.id) != own).any(|o| {
             matches!(o.definition, Definition::Segment { a: p, b: q }
                 if (p, q) == (a, b) || (p, q) == (b, a))
         });
@@ -370,20 +375,13 @@ pub(super) fn polygon_sides(c: &Construction, points: &[ObjectId]) -> Vec<Side> 
 }
 
 impl Construction {
-    /// Navnet siden overfor hjørnet `opposite` får: den lille bokstaven til hjørnet når det heter
-    /// én stor bokstav (`A` gir `a`). Er navnet tatt, får siden neste ledige med indeks (`a_1`),
-    /// uten at noe som finnes endres. Hjørner med andre navn gir `None`, og siden får da det
-    /// neste ledige automatiske navnet.
+    /// Navnet siden overfor hjørnet `opposite` får ([`Series::of_side`]): `a` overfor `A`. Er
+    /// navnet tatt, får siden neste ledige med indeks (`a_1`), uten at noe som finnes endres.
+    /// Hjørner som ikke heter én stor bokstav, gir `None`, og siden får da det neste ledige
+    /// automatiske navnet.
     fn side_name(&self, opposite: ObjectId) -> Option<String> {
-        let corner = &self.get(opposite)?.name;
-        let mut letters = corner.chars();
-        let letter = letters.next().filter(|c| c.is_uppercase() && letters.next().is_none())?;
-        let small: String = letter.to_lowercase().collect();
-        // `e`, `i`, `x`, `y` og `z` har fast betydning og kan ikke være navn.
-        is_valid_name(&small).then_some(())?;
-        std::iter::once(small.clone())
-            .chain((1..).map(|n| format!("{small}_{n}")))
-            .find(|name| !self.name_taken(name))
+        let series = Series::of_side(&self.get(opposite)?.name)?;
+        Some(series.first_free(|name| self.name_taken(name)))
     }
 
     /// Lag sidene. Sidene med navn etter hjørnet overfor lages først, så en side uten (hjørnet
@@ -403,6 +401,8 @@ impl Construction {
             // Alle sidene i en trekant viser navnet, også de som fikk et reservenavn.
             let labelled = sides[i].opposite.is_some();
             let id = self.insert(names[i].clone(), sides[i].definition.clone())?;
+            // Bokstaven er motorens, ikke elevens (#275): et navn eleven skriver, går foran (D363).
+            self.mark_automatic(id)?;
             if labelled && self.labeling == Labeling::Automatic {
                 self.edit(|state| {
                     state.get_mut(id)?.style.label_visible = true;

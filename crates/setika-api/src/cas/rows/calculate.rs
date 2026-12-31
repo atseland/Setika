@@ -139,7 +139,7 @@ impl Walk<'_> {
         let already = work
             .redefined
             .as_ref()
-            .map(|(name, at)| msg!("cas.alreadyDefined", name = name, row = *at))
+            .map(|(name, at)| super::groups::already_defined(c, rows, name, *at))
             .or_else(|| {
                 let own = work.passed.as_ref().map(|(name, ..)| name.as_str());
                 unknown_command(&expr, &self.locals, own)

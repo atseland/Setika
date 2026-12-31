@@ -57,7 +57,7 @@ impl Construction {
                     [definition @ Definition::Polygon { points }]
                         if woken || c.state.get(id)?.definition != *definition =>
                     {
-                        let sides = polygon_sides(c, points);
+                        let sides = polygon_sides(c, points, Some(id));
                         c.redefine_with_corners(id, definition.clone(), woken)?;
                         c.insert_sides(sides).map(drop)
                     }

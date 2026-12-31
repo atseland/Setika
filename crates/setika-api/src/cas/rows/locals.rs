@@ -9,7 +9,6 @@ use crate::cas::engine::{self};
 use crate::cas::sequences;
 use setika_expr::Message;
 use setika_expr::commands::{self};
-use setika_expr::msg;
 use setika_expr::{Expr, ParseContext, is_builtin_function};
 use setika_geo::Construction;
 use std::collections::{HashMap, HashSet};
@@ -168,12 +167,18 @@ impl Locals {
 
     /// Feilen en rad får når den definerer `name` og en av radene alt gjør det (R-a), til et
     /// objekt som skal få navnet i Egenskaper. `self` er det alle radene gir ([`locals_after`]).
-    pub(crate) fn already_defined(&self, name: &str, function: bool) -> Option<Message> {
+    pub(crate) fn already_defined(
+        &self,
+        c: &Construction,
+        rows: &[Row],
+        name: &str,
+        function: bool,
+    ) -> Option<Message> {
         let (name, row) = function
             .then(|| self.derivative_defined(name))
             .flatten()
             .or_else(|| Some((name.to_owned(), self.defined_at(name)?)))?;
-        Some(msg!("cas.alreadyDefined", name = name, row = row))
+        Some(super::groups::already_defined(c, rows, &name, row))
     }
 
     /// Rad `row` (fra 1) er gjennomgått: navnet den definerer og objektene den eier, er definert

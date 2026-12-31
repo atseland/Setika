@@ -80,6 +80,7 @@ mod list_semicolon;
 mod lists_and_series;
 mod literal_angle;
 mod missing_commands;
+mod name_series;
 mod numbers;
 mod object_edits;
 mod ode;
