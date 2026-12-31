@@ -392,3 +392,41 @@ fn a_named_tangent_to_a_graph() {
     assert_eq!(shown(&put(&mut s, "Skjæring(t, f)")), "A = (-1, 1)");
     assert_eq!(shown(&put(&mut s, "u := Tangent(1, f)")), "u: y = 2*x - 1");
 }
+
+/// Codex-funnet på S73 (F2): en bue og en kurve på samme sirkel har felles bare det som er på buen:
+/// ingenting, en ende, eller en strekning uten et bestemt punkt.
+#[test]
+fn an_arc_shares_only_its_own_part_of_the_circle() {
+    let top = "f(x) := sqrt(4 - x^2)";
+    let first = "b := Sirkelbue((0, 0), (2, 0), (0, 2))";
+    let below = "b := Sirkelbue((0, 0), (0, -2), (2, 0))";
+    assert_eq!(code(&after(&[first, top], "Skjæring(b, f)")), Some("geo.graphsOverlap"));
+    assert_eq!(shown(&after(&[below, top], "Skjæring(b, f)")), "A = (2, 0)");
+    let third = "b := Sirkelbue((0, 0), (-1, -sqrt(3)), (1, -sqrt(3)))";
+    assert_eq!(code(&after(&[third, top], "Skjæring(b, f)")), Some("row.noCrossing"));
+
+    // To buer på samme sirkel.
+    for (other, want) in [
+        ("Sirkelbue((0, 0), (0, 2), (-2, 0))", Ok("A = (0, 2)")),
+        ("Sirkelbue((0, 0), (0, 2), (2, 0))", Ok("A = (0, 2) | B ≈ (2, 0)")),
+        ("Sirkelbue((0, 0), (-2, 0), (0, -2))", Err("row.noCrossing")),
+        ("Sirkelbue((0, 0), (sqrt(2), sqrt(2)), (-2, 0))", Err("row.coincide")),
+        ("Sirkel((0, 0), 2)", Err("row.coincide")),
+    ] {
+        let row = after(&[first, &format!("d := {other}")], "Skjæring(b, d)");
+        match want {
+            Ok(points) => assert_eq!(shown(&row), points, "{other}"),
+            Err(note) => assert_eq!(row.note.map(|n| n.code), Some(note.to_owned()), "{other}"),
+        }
+    }
+
+    // Redigering, angring og sletting.
+    let mut s = rows(&[first, "d := Sirkelbue((0, 0), (0, 2), (-2, 0))", "Skjæring(b, d)"]);
+    assert_eq!(visible(&s), [at("A", 0.0, 2.0)]);
+    put_at(&mut s, 2, "d := Sirkelbue((0, 0), (-2, 0), (2, 0))");
+    assert_eq!(visible(&s), [at("A", 2.0, 0.0)]);
+    assert!(s.undo());
+    assert_eq!(visible(&s), [at("A", 0.0, 2.0)]);
+    assert!(s.cas_delete(3));
+    assert_eq!(visible(&s), []);
+}

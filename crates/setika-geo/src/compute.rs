@@ -14,7 +14,7 @@ use crate::geom::{Linear, Point2};
 use crate::vectors;
 use crate::{Definition, GeoError, GeoValue, ObjectId, ObjectKind};
 
-mod curves;
+pub(crate) mod curves;
 mod expression;
 mod figures;
 mod graphs;

@@ -56,7 +56,12 @@ impl Names<'_> {
     /// variabelen i bak seg.
     fn is_curve(&self, e: &Expr) -> bool {
         let varies = |e: &Expr| e.free_symbols().iter().any(|n| n == "x" || n == "y" || n == "t");
-        let Expr::Symbol(name) = e else {
+        // `x` alene er grafen til `y = x`.
+        let named = match e {
+            Expr::Symbol(name) if !is_variable(name) => Some(name),
+            _ => None,
+        };
+        let Some(name) = named else {
             return !matches!(e, Expr::Tuple(_)) && varies(e);
         };
         match self.definitions.get(name) {
