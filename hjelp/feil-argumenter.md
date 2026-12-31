@@ -4,7 +4,7 @@ type: feilsøking
 title: Kommandoen forventer andre argumenter
 summary: Feilmeldingen når en kommando får feil antall eller feil slags argumenter.
 commands: Sirkel, Midtpunkt, Mangekant, Lengde
-errors: geo.arguments, arity, cas.usage
+errors: geo.arguments, arity, cas.usage, parse.missingArgument
 ---
 
 Meldingen sier hva kommandoen forventer, og hva den fikk:
@@ -25,6 +25,13 @@ Andre kommandoer sier bare at antallet er feil:
 ```cas
 Lengde(1, 2)
 Feil: Feil antall argumenter til «Lengde».
+```
+
+Står navnet på en funksjon uten noe etter, mangler argumentet:
+
+```cas
+2*sin
+Feil: «sin» mangler et argument.
 ```
 
 Er antallet riktig, men et argument av feil slag, viser meldingen skrivemåten:

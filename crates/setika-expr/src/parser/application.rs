@@ -101,34 +101,40 @@ impl Parser {
         } else {
             None
         };
-        let minus_one = Expr::negate(Expr::Number(Number::from(1)));
+        let inverted = exponent == Some(Expr::negate(Expr::Number(Number::from(1))));
+        let span = Span::new(name_span.start, self.last_span().end);
         let Some(args) = args else {
-            if base.is_some() {
-                return Err(self.error(msg!("parse.logArgument")));
+            // `sin = 3` prøver å gi navnet en verdi, og får svar på det.
+            if exponent.is_none() && self.pos == 1 && matches!(self.peek(), Tok::Eq | Tok::Walrus) {
+                return Ok(Expr::Symbol(name));
             }
-            let symbol = Expr::Symbol(name.clone());
+            let written = written_name(&name, base);
             // `sin^(-1)` uten argument er arcsinus i lærebøkene og `1/sin(x)` som potens.
-            if exponent == Some(minus_one) {
+            let message = if inverted {
                 let inverse = match builtins::inverse_trig(&name) {
                     Some(inverse) => format!("{inverse}(x)"),
-                    None => super::inverse_of(&name, false),
+                    None => super::inverse_of(&written, false),
                 };
-                let end = self.last_span().end;
-                let span = Span::new(name_span.start, end);
-                return Err(ParseError::new(super::lone_inverse(&name, inverse), span));
-            }
-            return Ok(match exponent {
-                Some(e) => Expr::binary(BinaryOp::Pow, symbol, e),
-                None => symbol,
-            });
+                super::lone_inverse(&written, inverse)
+            } else {
+                msg!("parse.missingArgument", name = written)
+            };
+            return Err(ParseError::new(message, span));
         };
+        // `ln^(-1)(x)` er den inverse for noen og `1/ln(x)` for andre, som `f^(-1)(x)`.
+        if inverted && builtins::inverse_trig(&name).is_none() {
+            let arguments: Vec<String> = args.iter().map(crate::to_text).collect();
+            let arguments = format!("({})", arguments.join(", "));
+            let message = super::called_inverse(&written_name(&name, base), false, &arguments);
+            return Err(ParseError::new(message, span));
+        }
         match exponent {
             None => self.finish_builtin(name, base, args),
             Some(e) => {
                 // `sin^2(x)` legger en potens over kallet.
                 self.tallest += 1;
                 match builtins::inverse_trig(&name) {
-                    Some(inverse) if e == minus_one => {
+                    Some(inverse) if inverted => {
                         self.finish_builtin(inverse.to_owned(), base, args)
                     }
                     _ => {
@@ -170,5 +176,13 @@ impl Parser {
             args.insert(0, base);
         }
         Ok(Expr::Call { name, args })
+    }
+}
+
+/// Navnet slik det skrives, med grunntallet (`log_2`).
+fn written_name(name: &str, base: Option<Expr>) -> String {
+    match base {
+        Some(base) => format!("{name}_{}", crate::to_text(&base)),
+        None => name.to_owned(),
     }
 }

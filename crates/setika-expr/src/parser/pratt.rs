@@ -73,7 +73,7 @@ pub(super) fn describe(tok: &Tok) -> Message {
 
 pub(super) struct Parser {
     tokens: Vec<Token>,
-    pos: usize,
+    pub(super) pos: usize,
     pub(super) depth: usize,
     /// Antall åpne `|` innenfor nåværende parentes.
     pub(super) abs_depth: usize,

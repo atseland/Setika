@@ -836,7 +836,7 @@ mod tests {
         }
         // Egne navn, koordinater og likninger med funksjonskall på venstre side er som før.
         assert!(parse("a = 3").is_ok() && parse("x = 3").is_ok() && parse("sqrt(x) = 3").is_ok());
-        assert!(parse("sqrt == 4").is_ok());
+        assert_eq!(parse("sqrt == 4").unwrap_err().message.code, "parse.missingArgument");
         // En konstant mot et uttrykk i x er en likning.
         assert!(parse("e = 2x").is_ok() && parse("pi = x/2").is_ok());
         // Et kall til en kommando er en verdi, også med navn i (E138 (a)).

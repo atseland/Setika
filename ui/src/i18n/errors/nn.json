@@ -57,7 +57,7 @@
   "error.parse.incomplete": "Uttrykket er ikkje fullført.",
   "error.parse.unterminatedAbs": "Absoluttverdien manglar ein avsluttande «|».",
   "error.parse.matrixRows": "Radene i ei matrise må ha like mange element: Matrise(1, 2; 3, 4).",
-  "error.parse.logArgument": "Logaritmen manglar eit argument.",
+  "error.parse.missingArgument": "«{name}» manglar eit argument.",
   "error.parse.index": "Indeksen etter «_» manglar eller er ugyldig.",
   "error.parse.digitsAfterPoint": "Det må stå siffer etter desimalpunktet.",
   "error.parse.twoPoints": "Talet har meir enn eitt desimalpunkt.",

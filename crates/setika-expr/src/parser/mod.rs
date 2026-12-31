@@ -390,16 +390,7 @@ fn check_function_powers(
         let (written, arguments) = (text(i, i + 1), text(open, after));
         let span = Span::new(token.span.start, tokens[after - 1].span.end);
         let message = if is_minus_one(&tokens[i + 1..open]) {
-            let inverse = inverse_of(written, written == base);
-            // `Invers(f)` er uttrykket i `x`. En annen verdi må settes inn i et navn.
-            if arguments == "(x)" {
-                msg!("parse.inverseNotation", name = written, suggestion = inverse)
-            } else {
-                let helper = if written == "g" { "h" } else { "g" };
-                let call = format!("{helper}{arguments}");
-                let definition = format!("{helper}(x) := {inverse}");
-                msg!("parse.inverseCall", name = written, definition = definition, call = call)
-            }
+            called_inverse(written, written == base, arguments)
         } else {
             // `{2}` er mattefeltets gruppe, ikke en liste.
             let power = text(i + 1, open).replace('{', "(").replace('}', ")");
@@ -420,6 +411,19 @@ fn inverse_of(written: &str, named: bool) -> String {
     let command =
         crate::commands::norwegian(crate::commands::Op::Cas(crate::commands::CasOp::Inverse));
     format!("{command}({written}{})", if named { "" } else { "(x)" })
+}
+
+/// Meldingen om `f^(-1)(x)` og `ln^(-1)(5)`: den inverse, slik den skrives.
+fn called_inverse(written: &str, named: bool, arguments: &str) -> Message {
+    let inverse = inverse_of(written, named);
+    // `Invers(f)` er uttrykket i `x`. En annen verdi må settes inn i et navn.
+    if arguments == "(x)" {
+        return msg!("parse.inverseNotation", name = written, suggestion = inverse);
+    }
+    let helper = if written == "g" { "h" } else { "g" };
+    let call = format!("{helper}{arguments}");
+    let definition = format!("{helper}(x) := {inverse}");
+    msg!("parse.inverseCall", name = written, definition = definition, call = call)
 }
 
 /// Meldingen om `f^(-1)` og `sin^(-1)` uten argument: begge betydningene, slik de skrives.

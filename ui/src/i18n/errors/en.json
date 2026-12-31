@@ -57,7 +57,7 @@
   "error.parse.incomplete": "The expression is not complete.",
   "error.parse.unterminatedAbs": "The absolute value is missing a closing “|”.",
   "error.parse.matrixRows": "The rows of a matrix must have the same number of elements: Matrix(1, 2; 3, 4).",
-  "error.parse.logArgument": "The logarithm is missing an argument.",
+  "error.parse.missingArgument": "“{name}” is missing an argument.",
   "error.parse.index": "The subscript after “_” is missing or invalid.",
   "error.parse.digitsAfterPoint": "There must be digits after the decimal point.",
   "error.parse.twoPoints": "The number has more than one decimal point.",
