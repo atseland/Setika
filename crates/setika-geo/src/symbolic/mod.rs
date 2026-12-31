@@ -135,6 +135,12 @@ pub trait Lookup {
         matches!(self.binding(name), Some(Binding::Value(e)) if lists::looks_like_list(&e))
     }
 
+    /// Står navnet for løsningene fra en `Løs`? De er alternativer; en liste eleven har skrevet, er
+    /// et likningssett.
+    fn is_solutions(&self, _name: &str) -> bool {
+        false
+    }
+
     /// Står navnet for en matrise?
     fn is_matrix(&self, name: &str) -> bool {
         matches!(self.binding(name), Some(Binding::Value(Expr::Matrix(_))))

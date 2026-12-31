@@ -274,7 +274,7 @@ impl<'a> WrittenForm<'a> {
         };
         let known = |e: &Expr| match e {
             Expr::Symbol(n) if !bound.contains(n) => match definitions.get(n)? {
-                Definition { params: None, sequence: None, pieces } if pieces.len() == 1 => {
+                Definition { params: None, sequence: None, pieces, .. } if pieces.len() == 1 => {
                     Some(pieces[0].value.clone())
                 }
                 _ => None,

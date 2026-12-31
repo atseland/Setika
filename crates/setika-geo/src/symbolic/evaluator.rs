@@ -464,6 +464,14 @@ impl Evaluator<'_> {
         keep: &Names,
         depth: u32,
     ) -> Result<Expr, Message> {
+        let stated;
+        let expr = match expr {
+            Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. } => {
+                stated = self.solutions_stated(expr, bound, keep, depth)?;
+                &stated
+            }
+            other => other,
+        };
         let out = match expr {
             Expr::Symbol(name) if !bound.contains(name) && !keep.contains(name) => {
                 if let Some((param, body)) = self.derivative(name, keep, depth)? {
@@ -1290,6 +1298,43 @@ impl Evaluator<'_> {
         Ok(Some(self.applied_to(expr, &var, &skip)))
     }
 
+    /// Oppgaven til `Løs` med løsningene fra en annen `Løs` (`u og x > 0`, `Løs(Løs(…) og …)`) skrevet
+    /// som utsagnet de er, med «eller» mellom. Ellers leses lista som et likningssett, der alle
+    /// løsningene skal gjelde samtidig, og svaret blir tomt (#274).
+    fn solutions_stated(
+        &mut self,
+        asked: &Expr,
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Expr, Message> {
+        let solutions = match asked {
+            Expr::Symbol(s) => {
+                !bound.contains(s) && !keep.contains(s) && self.lookup.is_solutions(s)
+            }
+            Expr::Call { name, .. } => matches!(
+                cas::command_op(name),
+                Some(CasOp::Solve | CasOp::ComplexSolve | CasOp::Roots)
+            ),
+            Expr::List(_) | Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. } => {
+                let mut failed = None;
+                let stated = asked.map_children(|e| {
+                    self.solutions_stated(e, bound, keep, depth).unwrap_or_else(|message| {
+                        failed.get_or_insert(message);
+                        e.clone()
+                    })
+                });
+                return failed.map_or(Ok(stated), Err);
+            }
+            _ => false,
+        };
+        if !solutions {
+            return Ok(asked.clone());
+        }
+        let found = self.walk(asked, bound, keep, depth)?;
+        cas::solutions_as_statement(&found).ok_or_else(|| msg!("cas.cannotSolve"))
+    }
+
     fn run_command(
         &mut self,
         kind: Family,
@@ -1306,6 +1351,18 @@ impl Evaluator<'_> {
         let view = command_view(kind, args);
         let view: &[Expr] = &view;
         inner.extend(command_variables(kind, view, self.lookup));
+        let solves = matches!(cas::command_op(name), Some(CasOp::Solve | CasOp::ComplexSolve));
+        let stated;
+        let args = match solves {
+            true => {
+                stated = args
+                    .iter()
+                    .map(|a| self.solutions_stated(a, bound, &inner, depth))
+                    .collect::<Result<Vec<_>, _>>()?;
+                &stated
+            }
+            false => args,
+        };
         let mut ready = Vec::with_capacity(args.len());
         let mut integrand_domain = Vec::new();
         // Vilkårene et svar med vilkår (`Rekke(x^k; k, 0, ∞)`) har med inn, og som følger svaret ut.
@@ -1317,7 +1374,6 @@ impl Evaluator<'_> {
         // Mengdene til funksjonene i hvert argument til `Tangent`, der funksjonen kan stå først
         // eller sist.
         let mut tangent_domains = Vec::new();
-        let solves = matches!(cas::command_op(name), Some(CasOp::Solve | CasOp::ComplexSolve));
         let system = solves && commands::solve_equation_count(args) > 1;
         // Kravet en følge har på leddnummeret, tas ut av oppgaven og siler løsningene. Har eleven selv
         // skrevet `floor(x) >= x`, ville svaret (`x > 2`) mistet en ulikhet i oppgaven.

@@ -35,6 +35,14 @@ pub(crate) fn solved(question: &Expr) -> Option<&Expr> {
     matches!(operation(call), Some(CasOp::Solve | CasOp::ComplexSolve)).then_some(call)
 }
 
+/// Er svaret på raden løsninger skrevet som likninger: alternativer, ikke et likningssett?
+pub(crate) fn gives_solutions(question: &Expr) -> bool {
+    matches!(
+        command(question).and_then(operation),
+        Some(CasOp::Solve | CasOp::ComplexSolve | CasOp::Roots)
+    )
+}
+
 /// Navnet eller `$n` raden gjentar svaret til (`$1`, `m := $1`, `Numerisk($1)`), og ikke noe mer.
 pub(crate) fn repeated(question: &Expr) -> Option<&str> {
     match question {

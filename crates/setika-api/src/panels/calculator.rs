@@ -201,7 +201,10 @@ impl Session {
             } else if !answer.from_decimals && setika_cas::has_decimal(&value) {
                 digits_only.push(name.clone());
             }
-            definitions.insert(name.clone(), Definition::plain(None, radians(value)));
+            // Et svar `x = -2 ∨ x = 2` er alternativer også når `Løs` leser det (#274).
+            let solutions = setika_cas::solution_groups(&value).is_some();
+            let definition = Definition::plain(None, radians(value)).of_solutions(solutions);
+            definitions.insert(name.clone(), definition);
         }
         // Alene gjentas svaret; regnet videre med kan et vilkår stoppe utregningen.
         let refusal = |reason: Message| match &limited {

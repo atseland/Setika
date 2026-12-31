@@ -109,6 +109,7 @@ mod sheet;
 mod sheet_charts;
 mod shell;
 mod solution_sign_order;
+mod solutions_reused;
 mod solve_counts;
 mod solve_numeric;
 mod space_answers;

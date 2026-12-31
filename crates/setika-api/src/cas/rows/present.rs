@@ -83,6 +83,8 @@ pub(super) struct Work {
     pub(super) question: Option<Expr>,
     /// Se [`Trace::solved`].
     pub(super) solved: Option<Expr>,
+    /// Se [`Trace::solutions`].
+    pub(super) solutions: bool,
     /// Likningen raden er skrevet som, når den er en linje (D402).
     pub(super) row_equation: Option<Expr>,
     pub(super) angle: bool,
@@ -131,6 +133,7 @@ impl Work {
             counted_form: None,
             question: None,
             solved: None,
+            solutions: false,
             row_equation: None,
             angle: false,
             row_expr: None,

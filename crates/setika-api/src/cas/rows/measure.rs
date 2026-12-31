@@ -574,12 +574,14 @@ fn symbolic_figure(
     let coordinates = |e: &Expr| match e {
         e if point(e) => Some(e.clone()),
         Expr::Symbol(s) => match definitions.get(s) {
-            Some(Definition { params: None, pieces, sequence: None }) => match pieces.as_slice() {
-                [piece] if piece.condition.is_none() && point(&piece.value) => {
-                    Some(piece.value.clone())
+            Some(Definition { params: None, pieces, sequence: None, .. }) => {
+                match pieces.as_slice() {
+                    [piece] if piece.condition.is_none() && point(&piece.value) => {
+                        Some(piece.value.clone())
+                    }
+                    _ => None,
                 }
-                _ => None,
-            },
+            }
             Some(_) => None,
             None => plane_point(c, e),
         },

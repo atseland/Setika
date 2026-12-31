@@ -462,5 +462,5 @@ fn pass_with_values(full: &Expr, hidden: BTreeSet<String>, work: &mut Work) -> b
 fn rewritten(d: &Definition, with: &dyn Fn(&Expr) -> Expr) -> Definition {
     let pieces =
         d.pieces.iter().map(|p| Piece::new(with(&p.value), p.condition.as_ref().map(with)));
-    Definition::pieces(d.params.clone(), pieces.collect())
+    Definition::pieces(d.params.clone(), pieces.collect()).of_solutions(d.solutions)
 }

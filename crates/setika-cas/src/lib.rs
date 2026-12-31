@@ -89,7 +89,7 @@ pub use command::{
 pub use condition::{
     ALL, ALL_COMPLEX, Assumptions, Sign, SplitAnswer, WHEN, all_unknowns, condition_text,
     display_latex, display_text, has_conditions, interval_union, join_solutions, solution_groups,
-    split_condition,
+    solutions_as_statement, split_condition,
 };
 pub use constraint::{
     computed_scope, derivative_scope, derived_mark, derived_since, holes, lost_conditions,

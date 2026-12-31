@@ -25,16 +25,18 @@ pub(crate) struct Definition {
     /// Er navnet en rekursiv følge, er det dette som gjelder, og `params` og `pieces` er bare
     /// fyll (`None` og `0`).
     pub sequence: Option<Sequence>,
+    /// Verdien er løsningene fra en `Løs`: alternativer, ikke et likningssett eleven har skrevet.
+    pub solutions: bool,
 }
 
 impl Definition {
     pub(crate) fn plain(params: Option<Vec<String>>, value: Expr) -> Self {
-        Definition { params, pieces: vec![Piece::plain(value)], sequence: None }
+        Definition { params, pieces: vec![Piece::plain(value)], sequence: None, solutions: false }
     }
 
     /// En definisjon med bitene slik brukeren skrev dem.
     pub(crate) fn pieces(params: Option<Vec<String>>, pieces: Vec<Piece>) -> Self {
-        Definition { params, pieces, sequence: None }
+        Definition { params, pieces, sequence: None, solutions: false }
     }
 
     pub(crate) fn sequence(sequence: Sequence) -> Self {
@@ -42,7 +44,13 @@ impl Definition {
             params: None,
             pieces: vec![Piece::plain(Expr::int(0))],
             sequence: Some(sequence),
+            solutions: false,
         }
+    }
+
+    /// Definisjonen merket som løsningene fra en `Løs`.
+    pub(crate) fn of_solutions(self, solutions: bool) -> Self {
+        Definition { solutions, ..self }
     }
 }
 
@@ -167,6 +175,10 @@ impl Lookup for Scope<'_> {
             },
             (None, None) => Binding::Value(d.pieces[0].value.clone()),
         })
+    }
+
+    fn is_solutions(&self, name: &str) -> bool {
+        self.binding(name).is_some() && self.definitions.get(name).is_some_and(|d| d.solutions)
     }
 }
 
