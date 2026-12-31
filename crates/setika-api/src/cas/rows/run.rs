@@ -625,27 +625,37 @@ fn run_rounded(
     // praktiske tall som svaret skal skrives med desimaler. Det samme gjelder når motoren selv
     // har regnet en del numerisk, så en desimalbrøk aldri står som eksakt.
     // Fordelinger regnet ut i svaret er desimaltall i begge modusene (L4-C-3).
+    //
+    // Desimaltallene leses av raden og av verdiene den slår opp, før svaret er forenklet: `4.0/2`
+    // er 2, men bygger på et desimaltall. Merket følger tallene ([`carried_decimals`]) til radene
+    // under.
+    let written_decimals = setika_cas::has_decimal(&expr)
+        || by_value.iter().any(|n| {
+            definitions
+                .get(n)
+                .is_some_and(|d| d.pieces.iter().any(|p| setika_cas::has_decimal(&p.value)))
+        });
     let decimal_row = distributions.get()
         || mode != CasMode::Numeric
             && !engine::calls(&expr, CasOp::StandardForm)
             && (approximate
-                || setika_cas::has_decimal(&expr)
+                || written_decimals
                 // E148: motoren regnet selv ut et desimaltall av eksakte inndata (forklaringsgraden,
                 // en lang sum); en avrundet visning av det får `≈`. `Numerisk` har egne siffer.
                 || !engine::calls(&expr, CasOp::Numeric)
                     && answer.as_ref().is_ok_and(setika_cas::has_decimal)
                 // E162: et tall avrundet av `Numerisk` og regnet videre (`Numerisk(1/3; 15) + 1`)
                 // er blitt en brøk; den skrives med desimaler som tallet den kom fra.
-                || rounded_by_command && answer.as_ref().is_ok_and(|a| !setika_cas::has_decimal(a))
-                || by_value.iter().any(|n| {
-                    definitions
-                        .get(n)
-                        .is_some_and(|d| d.pieces.iter().any(|p| setika_cas::has_decimal(&p.value)))
-                }));
+                || rounded_by_command && answer.as_ref().is_ok_and(|a| !setika_cas::has_decimal(a)));
     // Svaret før det ble skrevet med desimaler; en avrundet verdi får `≈`.
     let mut exact_text = None;
     let mut exact_answer = None;
-    let answer = answer.map(|result| match decimal_row {
+    // `Faktoriser(0.5*24)` er `2^2*3`: der er faktorene svaret, ikke tallet 12.
+    let factors = |e: &Expr| {
+        engine::calls(&expr, CasOp::Factor)
+            && setika_expr::eval_f64(e, &setika_expr::EmptyEnv).is_ok_and(|v| v.fract() == 0.0)
+    };
+    let answer = answer.map(|result| match decimal_row && !factors(&result) {
         // Lar motoren svaret eksakt stå når det ikke lar seg skrive som desimaltall.
         true => match setika_cas::decimalize(&result, engine::DIGITS) {
             Ok(decimal) => {
@@ -784,10 +794,10 @@ fn run_rounded(
                 }
                 None => inserted.clone(),
             };
-            let displayed = match c.degrees() {
+            let displayed = super::measure::without_marks(&match c.degrees() {
                 true => with_values(&angles::written_degree_form(&shown_from), &signed),
                 false => with_values(&shown_from, &signed),
-            };
+            });
             // Et navn med en verdi uten definisjon her (en glider i figuren) er ingen ukjent.
             let lost_in = |written: &Expr, result: &Expr| -> Vec<Expr> {
                 let unknown = |l: &Expr| {
@@ -872,6 +882,7 @@ fn run_rounded(
                 })
                 .collect()
             };
+            let mut stands_as_written = as_typed;
             if let (Expr::Assign { pieces: written, .. }, Expr::Assign { name, params, pieces }) =
                 (&written, &read)
                 && let Expr::Assign { pieces: displayed, .. } = &displayed
@@ -885,6 +896,7 @@ fn run_rounded(
                     params: params.clone(),
                     pieces: as_written(displayed, pieces),
                 };
+                stands_as_written |= !result::digits_lost(&read);
             }
             // #71 (D345): en funksjonsdefinisjon eleven har skrevet som et rent uttrykk, vises slik
             // den er skrevet, med tallene eleven skrev og uten at leddene slås sammen.
@@ -932,8 +944,15 @@ fn run_rounded(
             // radene som bruker det, får `≈` (runde 2: L2-C-4).
             // Også når raden under arver det eksakte svaret (`Løs`): et vist desimalsvar som er
             // avrundet, har alltid `≈`.
-            let rounded =
+            let hides_exact =
                 exact_answer.as_ref().is_some_and(|exact| !setika_cas::same_value(exact, &result));
+            // En definisjon som vises slik den er skrevet (`f(x) := 2.5x + 1/3`), er ikke avrundet
+            // (D374).
+            let rounded = hides_exact
+                && !(stands_as_written
+                    && exact_answer
+                        .as_ref()
+                        .is_some_and(|exact| setika_cas::same_value(exact, &written)));
             let numeric_rounded = mode == CasMode::Numeric
                 && carried.as_ref().is_some_and(|exact| !setika_cas::same_value(exact, &result));
             // D374: `Numerisk` på et eksakt tall som vises nøyaktig (`1/2` gir `0.5`), står med
@@ -955,16 +974,16 @@ fn run_rounded(
                 .clone()
                 .filter(|e| !computed && !setika_cas::has_decimal(e) && short_enough(e));
             let passed = carried
+                .or_else(|| exact.clone().filter(|_| hides_exact))
                 .or_else(|| {
-                    let exact = exact.as_ref().filter(|_| mode == CasMode::Exact && rounded)?;
-                    Some(super::measure::carried_decimals(exact))
-                })
-                .or_else(|| {
-                    exact_answer.as_ref().filter(|_| mode == CasMode::Exact && rounded).and_then(
-                        |exact| setika_cas::decimalize(exact, passed_digits(&written)).ok(),
-                    )
+                    let exact = exact_answer.as_ref().filter(|_| hides_exact)?;
+                    setika_cas::decimalize(exact, passed_digits(&written)).ok()
                 })
                 .unwrap_or(result);
+            let passed = match decimal_row || written_decimals {
+                true => super::measure::carried_decimals(&passed),
+                false => passed,
+            };
             // E85 (1): når forenklingen tok bort et krav, regner en definisjon videre med uttrykket
             // slik det er skrevet (`g(x) := sqrt(x)^2`, så `g(-1)` er ikke -1). Merknaden om kravet
             // er fjernet (D345 B1).

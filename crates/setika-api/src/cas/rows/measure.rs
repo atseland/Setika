@@ -560,6 +560,21 @@ pub(crate) fn carried_decimals(answer: &Expr) -> Expr {
     if setika_cas::has_decimal(&marked) { marked } else { constants(&marked) }
 }
 
+/// `e` slik eleven ser det: `1*π` fra [`carried_decimals`] er π. Eleven skriver selv `1` som
+/// heltall og `1.0` med desimaler, så et desimaltall skrevet `1` er alltid merket.
+pub(super) fn without_marks(e: &Expr) -> Expr {
+    use setika_expr::{BinaryOp, Number};
+    rewrite(e, &|e| match e {
+        Expr::Binary { op: BinaryOp::Mul, lhs, rhs }
+            if matches!(&**lhs, Expr::Number(Number::Decimal { text, .. }) if text == "1")
+                && matches!(&**rhs, Expr::Constant(_)) =>
+        {
+            Some((**rhs).clone())
+        }
+        _ => None,
+    })
+}
+
 /// Et punkt i planet som tallpar: et skrevet tallpar, eller et objekt som kan skrives slik.
 pub(crate) fn plane_point(c: &Construction, e: &Expr) -> Option<Expr> {
     match e {
