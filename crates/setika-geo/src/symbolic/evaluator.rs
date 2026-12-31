@@ -1995,7 +1995,16 @@ impl Evaluator<'_> {
             self.restrictions.extend(found);
             walked
         } else {
-            self.walk_all(args, bound, keep, depth)?
+            let walked = self.walk_all(args, bound, keep, depth)?;
+            // `Sum(l)` med `l` ukjent er ikke «ett ledd»: i `f(l) := Sum(l)` skal `f({1, 2, 3})` være
+            // 6, og summen av leddet `l` er `l`.
+            if op.summarizes()
+                && let [e] = walked.as_slice()
+                && piecewise::function_like(e)
+            {
+                return Err(msg!("list.summaryFunction", name = name));
+            }
+            walked
         };
         // Regning med lister (`2L`, `L^2`) er selv en liste.
         let walked = walked
