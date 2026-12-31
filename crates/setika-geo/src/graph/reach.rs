@@ -225,10 +225,10 @@ mod tests {
         let v = view((-50.0, 50.0), (-50.0, 50.0));
         let after = Range { ends: (3.0, 23.0), free: [false, true] };
         let (from, to) = visible(&line, v, after);
-        assert!(from == 3.0 && line(to)[0] > 50.0, "{from} {to}");
+        assert!((from - 3.0).abs() < 1e-12 && line(to)[0] > 50.0, "{from} {to}");
         let before = Range { ends: (-17.0, 3.0), free: [true, false] };
         let (from, to) = visible(&line, v, before);
-        assert!(line(from)[0] < -50.0 && to == 3.0, "{from} {to}");
+        assert!(line(from)[0] < -50.0 && (to - 3.0).abs() < 1e-12, "{from} {to}");
         let both = Range { ends: (0.0, 3.0), free: [false; 2] };
         assert_eq!(visible(&line, v, both), (0.0, 3.0));
     }

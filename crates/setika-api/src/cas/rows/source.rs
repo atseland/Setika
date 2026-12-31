@@ -826,8 +826,13 @@ fn same_expr(a: &Expr, b: &Expr) -> bool {
         && closed(b)
         && let (Some(x), Some(y)) = (value(a), value(b))
     {
-        // `∞ - ∞` er ikke et tall.
-        return x == y || (x - y).abs() <= 1e-12 * (1.0 + x.abs().max(y.abs()));
+        // `∞ - ∞` er ikke et tall, og avstanden til `∞` er innenfor enhver slingring.
+        if x.is_infinite() || y.is_infinite() {
+            return x.is_infinite()
+                && y.is_infinite()
+                && x.is_sign_positive() == y.is_sign_positive();
+        }
+        return (x - y).abs() <= 1e-12 * (1.0 + x.abs().max(y.abs()));
     }
     if let (Expr::Call { name: n1, args: a1 }, Expr::Call { name: n2, args: a2 }) = (a, b) {
         let extra =

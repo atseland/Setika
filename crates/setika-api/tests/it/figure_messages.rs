@@ -251,7 +251,7 @@ fn the_size_of_a_circle_is_a_function_of_its_letters() {
     assert_eq!(shown(&space(&[], "V(r) := Volum(Kule((0, 0, 0), r))")), "V(r) = 4*π*r^3/3, r > 0");
     assert_eq!(shown(&space(&[], "V(r) := Areal(Kule((0, 0, 0), r))")), "V(r) = 4*π*r^2, r > 0");
     let mut s = rows(&["S(r) := Areal(Sirkel((0, 0), r))", "S(2)", "S(0)", "S(-2)"]);
-    let answers = |s: &Session| s.cas_rows()[1..].iter().map(|r| shown(r)).collect::<Vec<_>>();
+    let answers = |s: &Session| s.cas_rows()[1..].iter().map(shown).collect::<Vec<_>>();
     assert_eq!(answers(&s), ["4*π", "", ""]);
     assert_eq!(code(&s.cas_rows()[2]), Some("cas.undefinedAt"));
     assert_eq!(code(&s.cas_rows()[3]), Some("cas.undefinedAt"));
