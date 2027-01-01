@@ -245,6 +245,14 @@ pub(crate) fn inserted(question: &Expr, definitions: &Definitions) -> Expr {
     with
 }
 
+/// `expr` med definisjonene satt inn og kommandoene regnet ut, uten at resten forenkles.
+pub(crate) fn expanded(expr: &Expr, definitions: &Definitions) -> Option<Expr> {
+    let scope = Scope::new(definitions);
+    let expanded = symbolic::expand(expr, &scope).ok();
+    saw(scope.looked_up.borrow().keys());
+    expanded
+}
+
 /// Bitene i en delt definisjon uten forenkling, se [`symbolic::divided`].
 pub(crate) fn divided(definition: &Expr, definitions: &Definitions) -> Option<Vec<Piece>> {
     let scope = Scope::new(definitions);
@@ -540,17 +548,12 @@ pub(crate) fn definitions_of<'c>(
                         .map(|p| Piece::new(measured(&p.value), p.condition.clone()))
                         .collect(),
                 ),
-                // Et linjestykke og en bue er lengden sin, eksakt der den kan være det, en vinkel
-                // er vinkelen, og en sirkel eller linje laget med en kommando er likningen (#176).
+                // En figur med et mål er tallet, eksakt der det kan være det (D376), en vinkel er
+                // vinkelen, og en sirkel eller linje laget med en kommando er likningen (#176).
                 ref b
                     if (matches!(b, Binding::Unusable)
-                        || matches!(
-                            o.kind,
-                            ObjectKind::Segment
-                                | ObjectKind::Segment3
-                                | ObjectKind::Arc
-                                | ObjectKind::Angle
-                        ))
+                        || o.kind.has_size()
+                        || o.kind == ObjectKind::Angle)
                         && let Some((value, _)) = rows::name_value(c, o) =>
                 {
                     Definition::plain(None, value)

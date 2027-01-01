@@ -7,7 +7,8 @@ use super::compute::{Walk, carries, given_by_row};
 use super::conditions::Conditions;
 use super::curve_points::{Seen, tangent_at_point};
 use super::figure_answer::{
-    FIGURE_ERRORS, answered_by_cas, figure_outcome, figure_row, name_error, unusable_name,
+    FIGURE_ERRORS, answered_by_cas, figure_outcome, figure_row, name_error, unusable,
+    unusable_name, without_area,
 };
 use super::figure_notes::{
     crossing_note, graphs_written, measure_usage, slider_of_curve_point, used_sliders,
@@ -47,7 +48,7 @@ use setika_expr::commands::{self, Op};
 use setika_expr::msg;
 use setika_expr::{BinaryOp, Expr};
 use setika_geo::angles;
-use setika_geo::{Construction, Dimension, ObjectKind};
+use setika_geo::{Construction, Dimension, ObjectId, ObjectKind};
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
@@ -502,15 +503,18 @@ impl Walk<'_> {
     }
 
     /// Navnet på figuren rad `$n` viser, og verdien navnet har for motoren: lengden av linjestykket,
-    /// likningen til planet. `None` når navnet ikke gir noen verdi (en mangekant).
+    /// likningen til planet. `None` når navnet ikke gir noen verdi (en stråle).
     pub(super) fn figure_value(
         &self,
         row: &str,
         definitions: &Definitions,
     ) -> Option<(String, Expr)> {
         let object = self.figure_above(row)?.saved.object(self.c)?;
-        // `Skjæring(l, c)` med to punkter: navnet er bare det ene.
-        if !self.start.companions.get(placeholder(row)?.checked_sub(1)?)?.is_empty() {
+        // `Skjæring(l, c)` med to punkter: navnet er bare det ene. Sidene og hjørnene til en
+        // mangekant er deler av den.
+        let companions = self.start.companions.get(placeholder(row)?.checked_sub(1)?)?;
+        let another = |id: &ObjectId| self.c.get(*id).is_none_or(|o| o.kind == object.kind);
+        if companions.iter().any(another) {
             return None;
         }
         let [piece] = definitions.get(&object.name)?.pieces.as_slice() else { return None };
@@ -543,6 +547,9 @@ impl Walk<'_> {
             if let Some(conic) = self.decimal_conic(row) {
                 return Some(conic);
             }
+            if let Some(size) = self.named_size(row) {
+                return Some(size);
+            }
             let made = self.figure_above(row).filter(|_| figures.contains_key(row))?;
             let made = made.result.as_ref()?;
             Some(made.assigned_value().unwrap_or(made).clone())
@@ -560,8 +567,18 @@ impl Walk<'_> {
         Some(written.assigned_value().unwrap_or(&written).clone())
     }
 
+    /// Kallet som laget figuren på rad `$n`, når raden ga den et navn og viser tallet den måler
+    /// (`T = Mangekant(A, B, C)` viser `T = 6`): `Areal($1)` måler figuren, som `Areal(T)`.
+    fn named_size(&self, row: &str) -> Option<Expr> {
+        let trace = self.traces.get(placeholder(row)?.checked_sub(1)?)?;
+        let object = trace.saved.object(self.c).filter(|o| o.kind.has_size())?;
+        let made = self.c.definition_expr(object.id).ok()?;
+        let made = made.assigned_value().unwrap_or(&made);
+        draws(made).then(|| made.clone())
+    }
+
     /// Raden `$n` i `asked` når den er en figur motoren ikke kan regne med (`$4 + 1` for en
-    /// mangekant). Uten feilen ville `$4` alene stått uten svar (#275, D376).
+    /// stråle). Uten feilen ville `$4` alene stått uten svar (#275, D376).
     fn unusable_row(&self, asked: &Expr) -> Option<setika_expr::Message> {
         let found = Cell::new(None);
         let look = |row: &str| {
@@ -575,7 +592,9 @@ impl Walk<'_> {
             None
         };
         at_places(asked, &look, &|_| None);
-        Some(msg!("fn.unusable", name = format!("${}", found.get()?)))
+        let row = found.get()?;
+        let object = self.traces.get(row.checked_sub(1)?).and_then(|t| t.saved.object(self.c));
+        Some(unusable(object, &format!("${row}")))
     }
 
     /// Glidernavnene uttrykket bærer, og navnene som ikke kan holdes atskilt ([`carried::of_row`]).
@@ -867,9 +886,19 @@ impl Walk<'_> {
         let unusable = match &outcome.error {
             Some(e) => !work.is_figure && FIGURE_AS_VALUE.contains(&e.code.as_str()),
             // `$4` alene: motoren gjentar kallet, og raden ville stått uten svar.
-            None => matches!(asked, Expr::Symbol(_)) && outcome.result.as_ref().is_some_and(draws),
+            // I en funksjon (`f(x) := $4*x`) ville kallet stått i forskriften.
+            None => match asked {
+                Expr::Symbol(_) => outcome.result.as_ref().is_some_and(draws),
+                Expr::Assign { params, .. } => params.is_some(),
+                _ => false,
+            },
         };
         if unusable && let Some(message) = self.unusable_row(asked) {
+            return Outcome::failed(message);
+        }
+        if outcome.error.is_none()
+            && let Some(message) = outcome.result.as_ref().and_then(|r| without_area(r, c))
+        {
             return Outcome::failed(message);
         }
         match (&outcome.error, work.is_figure) {

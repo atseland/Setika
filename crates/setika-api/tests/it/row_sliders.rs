@@ -2505,7 +2505,8 @@ fn a_substitute_in_one_part_of_the_row_does_not_hide_the_rest() {
                 "a + 5".into(),
             ],
             false => vec![
-                "u(t) = t + 3".into(),
+                // Raden står med glideren som navn, så kravet a ≠ 0 står også (D345, #285).
+                "u(t) = a*1/(a*1) + t + 2".into(),
                 "6".into(),
                 "6".into(),
                 "12".into(),

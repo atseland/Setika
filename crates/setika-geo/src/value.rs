@@ -106,12 +106,28 @@ impl GeoValue {
         }
     }
 
-    /// Tallverdien: tall, vinkel (radianer) eller lengden til et linjestykke.
+    /// Tallverdien: tall, vinkel (radianer) eller målet til en figur ([`Self::size`]).
     pub fn as_number(&self) -> Option<f64> {
         match self {
             GeoValue::Number(v) => Some(*v),
             GeoValue::Angle(a) => Some(a.radians),
+            figure => figure.size(),
+        }
+    }
+
+    /// Tallet en figur står for i regning (D376): lengden av et linjestykke eller en bue, arealet
+    /// av en sektor eller en mangekant, og volumet av et legeme. `None` for figurene uten ett tall,
+    /// også en mangekant der sidene krysser hverandre.
+    pub fn size(&self) -> Option<f64> {
+        match self {
             GeoValue::Segment { start, end } => Some(start.distance(*end)),
+            GeoValue::Arc(a) => Some(if a.sector { a.area() } else { a.length() }),
+            GeoValue::Polygon(points) => geom::polygon_area(points),
+            GeoValue::Space(crate::SpaceValue::Segment { a, b }) => Some(a.distance(*b)),
+            GeoValue::Space(crate::SpaceValue::Polygon(points)) => {
+                crate::space_polygon_area(points)
+            }
+            GeoValue::Space(crate::SpaceValue::Solid(s)) => Some(s.volume()),
             _ => None,
         }
     }

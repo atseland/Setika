@@ -602,7 +602,7 @@ impl Walk {
         let seen = Seen { locals: &self.locals, curve: &|name| self.curve(name) };
         let at_point = tangent_at_point(&expr, rows, index + 1, c, true, &seen);
         let asked = at_point.as_ref().map_or(&expr, |(written, _)| written);
-        let asked = lengths_by_name(asked, rows, c);
+        let asked = sizes_by_name(asked, rows, c);
         let full = substitute(&asked, |i| self.built.get(i)?.as_ref()).map(|full| match full {
             Expr::Assign { name, params, pieces } => {
                 // Parametrene skygger for definisjoner med samme navn.
@@ -707,15 +707,14 @@ impl Walk {
     }
 }
 
-/// `asked` med navnet på linjestykket eller buen for `$n`, så grafen til `f(x) := $4*x` og
-/// `Sirkel(A, $4)` følger lengden som når navnet står der (#275), også når raden bruker det samme
+/// `asked` med navnet på figuren for `$n` når den er et tall (D376), så grafen til `f(x) := $4*x` og
+/// `Sirkel(A, $4)` følger tallet som når navnet står der (#275), også når raden bruker det samme
 /// navnet selv ([`with_names`]).
-fn lengths_by_name<'e>(asked: &'e Expr, rows: &[Row], c: &Construction) -> Cow<'e, Expr> {
-    let length = |name: &str| {
+fn sizes_by_name<'e>(asked: &'e Expr, rows: &[Row], c: &Construction) -> Cow<'e, Expr> {
+    let size = |name: &str| {
         let row = rows.get(placeholder(name)?.checked_sub(1)?)?;
         let object = c.get(row.shown_id()?)?;
-        matches!(object.kind, ObjectKind::Segment | ObjectKind::Segment3 | ObjectKind::Arc)
-            .then(|| object.name.clone())
+        object.kind.has_size().then(|| object.name.clone())
     };
     let refers = asked.free_symbols().iter().any(|n| placeholder(n).is_some());
     match refers {
@@ -723,7 +722,7 @@ fn lengths_by_name<'e>(asked: &'e Expr, rows: &[Row], c: &Construction) -> Cow<'
             // Et navn bare en rad kjenner (`n := 7`), er også i bruk (#279).
             let defined = super::object_rows::defined_names(rows);
             let taken = |name: &str| c.find(name).is_some() || defined.contains(name);
-            Cow::Owned(with_names(asked, &length, &taken))
+            Cow::Owned(with_names(asked, &size, &taken))
         }
         false => Cow::Borrowed(asked),
     }

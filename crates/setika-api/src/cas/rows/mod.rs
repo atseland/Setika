@@ -67,7 +67,7 @@ pub(crate) use field::{
     written_definition,
 };
 pub(crate) use figure_answer::{
-    exact_angle, exact_length, measured_angle, name_is_approximate, name_value,
+    exact_angle, exact_size, measured_angle, name_is_approximate, name_value,
 };
 pub(crate) use figure_exact::{exact_measure, exact_polygon_area};
 pub(crate) use give_rows::{

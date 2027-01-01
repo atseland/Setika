@@ -10,6 +10,7 @@ use setika_expr::commands;
 use setika_expr::{BinaryOp, Expr, Number, Piece, UnaryOp};
 use setika_geo::Construction;
 use setika_geo::angles;
+use std::cell::Cell;
 use std::collections::BTreeMap;
 
 /// Er `name` en kommando i noen skrivemåte, også med små bokstaver?
@@ -168,56 +169,41 @@ const REWRITES: [commands::CasOp; 4] = [
     commands::CasOp::PartialFractions,
 ];
 
+/// Er `e` et kall av en av kommandoene i [`REWRITES`]?
+fn rewrites(e: &Expr) -> bool {
+    REWRITES.iter().any(|op| engine::calls(e, *op))
+}
+
+/// Er `e` et kall av en kommando som regner noe nytt ut av argumentene (`Deriver`, `Integral`)?
+fn computes(e: &Expr) -> bool {
+    matches!(e, Expr::Call { name, .. } if setika_cas::command_op(name).is_some()) && !rewrites(e)
+}
+
+/// Står det en slik kommando i `e`?
+fn has_computation(e: &Expr) -> bool {
+    computes(e) || e.children().into_iter().any(has_computation)
+}
+
 /// Kravene `question` stiller slik raden er skrevet, som svaret `result` ikke viser (E85 (1)).
 /// Bare for vanlig utregning og kommandoene som skriver om (`REWRITES`); `Løs`, `Deriver` og de
-/// andre har egne regler for definisjonsmengden. En definisjon sammenlignes bit for bit, med
+/// andre har egne regler for definisjonsmengden. Står de ved siden av noe annet, er de regnet ut i
+/// `question` ([`Question::computed`]). En definisjon sammenlignes bit for bit, med
 /// definisjonsmengden som er oppgitt. En likning eller ulikhet, med eller uten navn
 /// (`u := x^2/x = 0`), løses i radene under og teller med.
 fn lost_domain(question: &Expr, result: &Expr) -> Vec<Expr> {
-    fn has_command(e: &Expr) -> bool {
-        matches!(e, Expr::Call { name, .. } if setika_cas::command_op(name).is_some())
-            || e.children().into_iter().any(has_command)
-    }
-    let rewritten = |e: &Expr| {
-        let call = REWRITES.iter().any(|op| engine::calls(e, *op));
-        let inside = match e {
-            Expr::Call { args, .. } if call => args.iter().any(has_command),
-            other => has_command(other),
-        };
-        !inside
-    };
     let answer = |e: &Expr, statement: bool| {
         (statement || !matches!(e, Expr::Equation { .. } | Expr::Relation { .. }))
             && !matches!(e, Expr::Text(_))
             && !setika_cas::has_conditions(e)
     };
-    // En kommando i likningen (`x^2/x = Deriver(x^2)`) skjuler ikke kravet resten av den mister.
-    fn lost_in(
-        w: &Expr,
-        a: &Expr,
-        domain: Option<&Expr>,
-        rewritten: &dyn Fn(&Expr) -> bool,
-    ) -> Vec<Expr> {
-        match rewritten(w) {
-            true => setika_cas::lost_conditions(w, a, domain),
-            false if matches!(w, Expr::Call { name, .. } if setika_cas::command_op(name).is_some()) => {
-                Vec::new()
-            }
-            false => {
-                let parts = w.children().into_iter();
-                parts.flat_map(|part| lost_in(part, a, domain, rewritten)).collect()
-            }
-        }
-    }
     match (question, result) {
         (Expr::Assign { params, pieces: written, .. }, Expr::Assign { pieces, .. })
             if written.len() == pieces.len() =>
         {
             let mut lost: Vec<Expr> = Vec::new();
             for (w, a) in written.iter().zip(pieces) {
-                let whole = rewritten(&w.value) || states(&w.value);
-                if whole && answer(&a.value, params.is_none()) {
-                    for c in lost_in(&w.value, &a.value, w.condition.as_ref(), &rewritten) {
+                if !has_computation(&w.value) && answer(&a.value, params.is_none()) {
+                    for c in setika_cas::lost_conditions(&w.value, &a.value, w.condition.as_ref()) {
                         if !lost.contains(&c) {
                             lost.push(c);
                         }
@@ -227,7 +213,7 @@ fn lost_domain(question: &Expr, result: &Expr) -> Vec<Expr> {
             lost
         }
         (Expr::Assign { .. }, _) | (_, Expr::Assign { .. }) => Vec::new(),
-        (q, r) if (rewritten(q) || states(q)) && answer(r, true) => lost_in(q, r, None, &rewritten),
+        (q, r) if !has_computation(q) && answer(r, true) => setika_cas::lost_conditions(q, r, None),
         _ => Vec::new(),
     }
 }
@@ -262,6 +248,9 @@ pub(super) struct WrittenForm<'a> {
     /// sjekkes på den, så `(x - a)/(x - a)` med `a := 2` ikke er definert i 2, slik den vises (K1).
     /// Motorens form (radianer), som regnes videre med.
     pub(super) written: Expr,
+    /// `written` med kommandoene ved siden av noe annet regnet ut, når et krav forsvant:
+    /// `x^2/x + Deriver(x^2)` er `x^2/x + 2x` (#285).
+    computed: Option<Expr>,
     /// Det samme slik det vises: i grader i gradmodus (K2), og med fortegnet trukket sammen (#125).
     displayed: Expr,
     /// Forenklingen tok bort et krav.
@@ -327,7 +316,11 @@ impl<'a> WrittenForm<'a> {
             false => each_piece(e, put),
         };
         let written = each(inserted, &|e| rewrite(e, &known));
+        let computed = question.computed(&written);
+        let lost = question.loses_domain(computed.as_ref().unwrap_or(&written), result);
+        let computed = computed.filter(|_| lost);
         let shown_from = match question.referenced {
+            _ if let Some(computed) = &computed => computed.clone(),
             Some((written, values)) => {
                 let from_rows = |e: &Expr| match e {
                     Expr::Symbol(n) => values.get(n).cloned(),
@@ -361,9 +354,17 @@ impl<'a> WrittenForm<'a> {
         };
         let inherited: Vec<bool> = differs(asked, exact);
         let rounded_domain = inherited.iter().zip(differs(exact, result)).any(|(i, r)| *i && r);
-        let lost = question.loses_domain(&written, result);
         let divided = question.divided(&written, result);
-        WrittenForm { question, written, displayed, lost, divided, inherited, rounded_domain }
+        WrittenForm {
+            question,
+            written,
+            computed,
+            displayed,
+            lost,
+            divided,
+            inherited,
+            rounded_domain,
+        }
     }
 
     /// Svaret `read` slik det vises, og om det er definisjonen slik den er skrevet, uten avrunding.
@@ -417,8 +418,9 @@ impl<'a> WrittenForm<'a> {
     /// kravet er fjernet (D345 B1). Det samme når en derivert i definisjonen mistet et krav:
     /// `g(x) := f'(x)` med `f(x) := ln(x)` vises som `1/x`, men `g(-1)` er ikke definert.
     pub(super) fn passed(&self, passed: Expr) -> Expr {
+        let computed = self.computed.as_ref().unwrap_or(&self.written);
         if self.lost && states(&self.written) {
-            return self.written.clone();
+            return computed.clone();
         }
         let passed = match &self.divided {
             Some(own) => with_pieces(passed, |pieces| with_own(pieces, own.iter().cloned())),
@@ -430,18 +432,24 @@ impl<'a> WrittenForm<'a> {
             return passed;
         };
         let definitions = self.question.definitions;
-        let loses = written.len() == pieces.len()
-            && (self.lost
-                || engine::derivative_loses_domain(
-                    params.as_deref(),
-                    written,
-                    pieces,
-                    definitions,
-                ));
-        match loses {
-            true => with_pieces(passed, |pieces| self.as_written(written, &pieces)),
-            false => passed,
+        if written.len() != pieces.len() {
+            return passed;
         }
+        // Den deriverte står da som kommando: kravet hører til funksjonen den er derivert av.
+        let own = match computed {
+            _ if engine::derivative_loses_domain(
+                params.as_deref(),
+                written,
+                pieces,
+                definitions,
+            ) =>
+            {
+                written
+            }
+            Expr::Assign { pieces: own, .. } if self.lost => own,
+            _ => return passed,
+        };
+        with_pieces(passed, |pieces| self.as_written(own, &pieces))
     }
 
     fn as_written(&self, written: &[Piece], computed: &[Piece]) -> Vec<Piece> {
@@ -455,6 +463,45 @@ impl<'a> WrittenForm<'a> {
 }
 
 impl Question<'_> {
+    /// `written` med kommandoene som regner noe nytt ut ([`computes`]), regnet ut og resten som
+    /// skrevet, så kravene i resten kan leses. `None` når det ikke er noen, når hele verdien er en
+    /// kommando (den har sin egen regel), og når raden ikke er en definisjon eller en likning.
+    fn computed(&self, written: &Expr) -> Option<Expr> {
+        let within =
+            |e: &Expr, call: &dyn Fn(Expr) -> Expr, value: &dyn Fn(Expr) -> Option<Expr>| {
+                let free = || !e.free_symbols().is_empty();
+                if computes(e) || !has_computation(e) || !free() {
+                    return None;
+                }
+                let failed = Cell::new(false);
+                let computed = rewrite(e, &|e| {
+                    let asked = computes(e).then(|| call(e.clone()))?;
+                    let found = engine::expanded(&asked, self.definitions).and_then(value);
+                    failed.set(failed.get() || found.is_none());
+                    found
+                });
+                (!failed.get()).then_some(computed)
+            };
+        match written {
+            Expr::Assign { name, params, pieces } => {
+                let call = |e| Expr::assign(name.clone(), params.clone(), e);
+                let value = |e: Expr| e.assigned_value().cloned();
+                let computed: Vec<_> =
+                    pieces.iter().map(|p| within(&p.value, &call, &value)).collect();
+                let own = pieces.iter().zip(&computed).map(|(p, c)| {
+                    Piece::new(c.as_ref().unwrap_or(&p.value).clone(), p.condition.clone())
+                });
+                computed.iter().any(Option::is_some).then(|| Expr::Assign {
+                    name: name.clone(),
+                    params: params.clone(),
+                    pieces: own.collect(),
+                })
+            }
+            e if states(e) => within(e, &|e| e, &Some),
+            _ => None,
+        }
+    }
+
     /// Viser `result` ikke alle kravene i `written`? Et navn med en verdi uten definisjon her (en
     /// glider i figuren) er ingen ukjent, så et krav om det teller ikke.
     fn loses_domain(&self, written: &Expr, result: &Expr) -> bool {

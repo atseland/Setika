@@ -10,8 +10,14 @@ use setika_geo::{Construction, ObjectKind};
 /// Kan rad `row` (fra 1) lage et objekt? Prøves på en kopi av figuren, så en skjult rad
 /// (`Retningsfelt(1)` uten øye) er gyldig som en vist (#99).
 pub(super) fn makes_object(rows: &[Row], row: usize, c: &Construction) -> bool {
-    super::source::graphics_source(rows, row, c)
-        .is_ok_and(|expr| c.clone().input_with(expr, setika_geo::Sliders::Reject).is_ok())
+    super::source::graphics_source(rows, row, c).is_ok_and(|expr| {
+        let mut trial = c.clone();
+        let made = trial.input_with(expr, setika_geo::Sliders::Reject);
+        made.is_ok_and(|ids| {
+            let number = |id| trial.get(id).is_some_and(|o| o.kind == ObjectKind::Number);
+            ids.is_empty() || !ids.into_iter().all(number)
+        })
+    })
 }
 
 /// Koden når flyttallene i figuren sier noe annet enn de eksakte tallene om en skjæring i rommet.

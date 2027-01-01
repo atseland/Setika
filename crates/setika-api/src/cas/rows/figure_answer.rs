@@ -646,14 +646,7 @@ pub(super) fn figure_outcome(
     }
     // En mangekant viser arealet sitt; finnes det ikke, sier raden hvorfor.
     if outcome.error.is_none() && outcome.note.is_none() {
-        outcome.note = object.and_then(|o| match &o.value {
-            setika_geo::GeoValue::Space(setika_geo::SpaceValue::Polygon(points)) => {
-                setika_geo::corner_fault(points)
-            }
-            setika_geo::GeoValue::Polygon(points) => setika_geo::geom::crosses_itself(points)
-                .then(|| setika_expr::msg!("geo.polygonCrosses")),
-            _ => None,
-        });
+        outcome.note = object.and_then(polygon_fault);
     }
     if object.is_none()
         && outcome.lines.is_empty()
@@ -720,10 +713,11 @@ fn figure_number(c: &Construction, e: &Expr) -> Option<f64> {
 
 /// Det navnet på figuren `object` står for i regningen (#176, D376 og D377):
 /// det raden som lager figuren, viser, og om det er tilnærmet. Et linjestykke og en bue er
-/// lengden sin, eksakt når den kan avgjøres (D53), ellers figurens flyttall med full presisjon og
-/// merket tilnærmet, så radene som bruker navnet, arver ≈. En sirkel, et kjeglesnitt og en linje er
-/// likningen, og et punkt eller en vektor er koordinatene ([`coordinate_value`]). `None` for
-/// figurene uten ett tall eller én likning (mangekant, stråle, legeme): de kan ikke brukes i
+/// lengden sin, en mangekant og en sektor arealet og et legeme volumet ([`size`](setika_geo::GeoValue::size)), eksakt
+/// når det kan avgjøres (D53), ellers figurens flyttall med full presisjon og merket tilnærmet, så
+/// radene som bruker navnet, arver ≈. En sirkel, et kjeglesnitt og en linje er likningen, og et
+/// punkt eller en vektor er koordinatene ([`coordinate_value`]). `None` for figurene uten ett tall
+/// eller én likning (en stråle, en mangekant der sidene krysser hverandre): de kan ikke brukes i
 /// regning.
 pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Option<(Expr, bool)> {
     if !object.value.is_defined() {
@@ -731,19 +725,12 @@ pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Op
     }
     let cas = SymbolicCas::default();
     match object.kind {
-        ObjectKind::Segment | ObjectKind::Segment3 | ObjectKind::Arc => {
-            if let Some(exact) = exact_length(c, object, &cas) {
+        kind if kind.has_size() => {
+            let measured = object.value.size()?;
+            if let Some(exact) = exact_size(c, object, measured, &cas) {
                 return Some((exact, false));
             }
-            let length = match &object.value {
-                setika_geo::GeoValue::Arc(arc) => arc.length(),
-                setika_geo::GeoValue::Segment { start, end } => start.distance(*end),
-                setika_geo::GeoValue::Space(setika_geo::SpaceValue::Segment { a, b }) => {
-                    a.distance(*b)
-                }
-                _ => return None,
-            };
-            let number = setika_expr::Number::decimal(length).map(Expr::Number)?;
+            let number = setika_expr::Number::decimal(measured).map(Expr::Number)?;
             Some((number, true))
         }
         // En vinkel er vinkelen i vinkelmålet appen står i: i gradmodus regner motoren med antall
@@ -884,31 +871,51 @@ pub(crate) fn name_is_approximate(c: &Construction, name: &str, from_row: bool) 
     c.find(name)
         .and_then(|id| c.get(id))
         .filter(|o| {
-            matches!(
-                o.kind,
-                ObjectKind::Segment
-                    | ObjectKind::Segment3
-                    | ObjectKind::Arc
-                    | ObjectKind::Angle
-                    | ObjectKind::Circle
-                    | ObjectKind::Plane
-                    | ObjectKind::Sphere
-            ) || !from_row
-                && (super::measure::is_point_or_vector(o.kind) && exact_form(c, o.id).is_none()
-                    || matches!(o.kind, ObjectKind::Line | ObjectKind::Conic)
-                        && matches!(
-                            symbolic::lookup(c).binding(name),
-                            Some(symbolic::Binding::Unusable)
-                        ))
+            o.kind.has_size()
+                || matches!(
+                    o.kind,
+                    ObjectKind::Angle | ObjectKind::Circle | ObjectKind::Plane | ObjectKind::Sphere
+                )
+                || !from_row
+                    && (super::measure::is_point_or_vector(o.kind) && exact_form(c, o.id).is_none()
+                        || matches!(o.kind, ObjectKind::Line | ObjectKind::Conic)
+                            && matches!(
+                                symbolic::lookup(c).binding(name),
+                                Some(symbolic::Binding::Unusable)
+                            ))
         })
         .and_then(|o| name_value(c, o))
         .is_some_and(|(_, approximate)| approximate)
 }
 
+/// Målet til figuren ([`size`](setika_geo::GeoValue::size)) eksakt, når det kan avgjøres: lengden ([`exact_length`]), eller arealet og
+/// volumet slik `Areal(p)` og `Volum(p)` gir det. `measured` er tallet figuren målte.
+pub(crate) fn exact_size(
+    c: &Construction,
+    o: &setika_geo::GeoObject,
+    measured: f64,
+    cas: &SymbolicCas,
+) -> Option<Expr> {
+    if let Some(length) = exact_length(c, o, cas) {
+        return Some(length);
+    }
+    let op = match o.kind {
+        ObjectKind::Polygon | ObjectKind::Polygon3 => MeasureOp::Area,
+        ObjectKind::Solid => MeasureOp::Volume,
+        _ => return None,
+    };
+    let name = commands::norwegian(Op::Measure(op));
+    let call = Expr::call(name, vec![Expr::symbol(o.name.clone())]);
+    super::exact_measure(c, &call, measured, cas, &Definitions::new()).or_else(|| match op {
+        MeasureOp::Area => super::exact_polygon_area(c, o, name, measured, cas),
+        _ => None,
+    })
+}
+
 /// Den eksakte lengden til et linjestykke eller en bue: fra endepunktene når de er skrevet med
 /// tall ([`exact_number`](super::figure_exact::exact_number)), ellers målt slik `Lengde(s)` måles,
 /// når den målte lengden er eksakt (endepunkter som `(sqrt(2), 0)` fra `Nullpunkt`, #184).
-pub(crate) fn exact_length(
+fn exact_length(
     c: &Construction,
     object: &setika_geo::GeoObject,
     cas: &SymbolicCas,
@@ -990,9 +997,28 @@ fn measured_length(c: &Construction, object: &setika_geo::GeoObject) -> Expr {
     measured(&call, c, &Definitions::new())
 }
 
+/// Hvorfor mangekanten ikke har noe areal: sidene krysser hverandre, eller hjørnene i rommet ligger
+/// ikke i ett plan. `None` når den har det, og for andre figurer.
+fn polygon_fault(o: &setika_geo::GeoObject) -> Option<Message> {
+    match &o.value {
+        setika_geo::GeoValue::Space(setika_geo::SpaceValue::Polygon(points)) => {
+            setika_geo::corner_fault(points)
+        }
+        setika_geo::GeoValue::Polygon(points) => setika_geo::geom::crosses_itself(points)
+            .then(|| setika_expr::msg!("geo.polygonCrosses")),
+        _ => None,
+    }
+}
+
+/// Feilen når en rad regner med figuren `object`, skrevet `name` (navnet eller `$n`), og den ikke har
+/// noe tall eller noen likning ([`name_value`]).
+pub(super) fn unusable(object: Option<&setika_geo::GeoObject>, name: &str) -> Message {
+    object.and_then(polygon_fault).unwrap_or_else(|| setika_expr::msg!("fn.unusable", name = name))
+}
+
 /// Feilen raden får når et navn i `expr` står for noe motoren ikke regner med, der motorens egen feil
 /// ikke sier hva som er galt (#176): en figur uten ett tall eller én likning, som har kallet som
-/// lager den som definisjon (`m = Mangekant(A, B, C)`, [`name_value`]), og `x(N)` når `N` står for
+/// lager den som definisjon (`r = Stråle(A, B)`, [`name_value`]), og `x(N)` når `N` står for
 /// alle løsningene.
 pub(super) fn name_error(
     expr: &Expr,
@@ -1020,7 +1046,7 @@ pub(super) fn name_error(
                     .is_some_and(|o| o.kind == ObjectKind::Angle && !o.value.is_defined())
             };
             let name = expr.free_symbols().into_iter().find(figure)?;
-            Some(setika_expr::msg!("fn.unusable", name = name))
+            Some(unusable(c.find(&name).and_then(|id| c.get(id)), &name))
         }
         "cas.coordinateOfValue" => {
             let name = coordinate_of(expr, &|n| super::measure::for_solutions(n, c, definitions))?;
@@ -1054,7 +1080,7 @@ pub(super) fn ambiguous_argument(args: &[Expr], c: &Construction) -> Option<Mess
     })
 }
 
-/// Feilen for en rad som bare er navnet på en mangekant, sektor eller stråle figuren selv har gitt
+/// Feilen for en rad som bare er navnet på en figur uten et tall, når figuren selv har gitt den
 /// navn (`Stråle(A, B)` og så `l`): motoren kjenner ikke navnet og ville svart med det (#197).
 pub(super) fn unusable_name(
     expr: &Expr,
@@ -1066,7 +1092,14 @@ pub(super) fn unusable_name(
     use ObjectKind::{Polygon, Polygon3, Ray, Sector, Solid};
     (matches!(object.kind, Ray | Polygon | Sector | Polygon3 | Solid)
         && !definitions.contains_key(name))
-    .then(|| setika_expr::msg!("fn.unusable", name = name))
+    .then(|| unusable(Some(object), name))
+}
+
+/// Feilen for en funksjon som bruker en mangekant uten areal (`f(x) := K*x`): regningen lar navnet
+/// stå, og raden ville vist en funksjon uten verdi noe sted.
+pub(super) fn without_area(result: &Expr, c: &Construction) -> Option<Message> {
+    let Expr::Assign { params: Some(_), .. } = result else { return None };
+    result.free_symbols().iter().find_map(|name| polygon_fault(c.get(c.find(name)?)?))
 }
 
 /// Navnet i det første kallet `x(N)`, `y(N)` eller `z(N)` der `wanted(N)`.

@@ -4,7 +4,7 @@ kommando: Mangekant
 
 ## Svaret
 
-Lager mangekanten i grafikken, og svarlinja viser arealet, for eksempel $trekant1 = 6$. Krysser sidene hverandre, står det en merknad i stedet. Gi mangekanten et navn, for eksempel `poly := Mangekant(A, B, C)`, så kan du regne videre med `Areal(poly)` og `Omkrets(poly)`.
+Lager mangekanten i grafikken, og svarlinja viser arealet, for eksempel $trekant1 = 6$. Krysser sidene hverandre, står det en merknad i stedet. Gi mangekanten et navn, for eksempel `poly := Mangekant(A, B, C)`, så kan du regne videre: i et regnestykke er `poly` arealet, og `Omkrets(poly)` gir omkretsen.
 
 ## Se også
 

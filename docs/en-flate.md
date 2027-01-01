@@ -277,9 +277,11 @@ Orkestratorens valg:
   linje uten eksakt form (`exact_line` i `measure.rs`) er figurens tall, og raden og radene under
   har ≈. Et punkt eller en vektor er koordinatene, med samme regel: eksakt når de har en eksakt
   form, ellers figurens tall med ≈, også når tallene er hele (`Roter(u, A, 90°)`). Svaret er det
-  samme uten navn i raden. En mangekant, stråle eller annen figur uten ett tall gir
-  `fn.unusable`, også en mangekant og en sektor, selv om raden som lager den, viser arealet; appen velger aldri areal eller omkrets for eleven (D368), og `Areal(m)` står
-  som før. `x(N)` der `N` står for alle løsningene (en periodisk funksjon), gir
+  samme uten navn i raden. En mangekant og en sektor er arealet og et legeme volumet, som raden viser
+  (D376). Tallet eies av `GeoValue::size`, så figuren (`f(x) := T*x`, `Sirkel(A, T)`) og regningen
+  bruker det samme. En stråle eller annen figur uten ett tall gir `fn.unusable`, og en mangekant der
+  sidene krysser hverandre, `geo.polygonCrosses`. En kommando som trenger figuren, får figuren
+  (`Areal($1)`, `Prisme(T, 2)`); `v := T` er tallet, så `Areal(v)` er feil bruk. `x(N)` der `N` står for alle løsningene (en periodisk funksjon), gir
   `cas.coordinateOfSolutions`, aldri punktet utsnittet valgte. Verdien kommer fra
   `figure_answer.rs::name_value`, feilene fra `name_error`. `$n` til en rad med en figur er det
   verdien navnet på figuren har, uansett hva radens egne parametre, ukjente og løpevariabler heter
@@ -502,9 +504,9 @@ Orkestratorens valg:
   kulelikning uten løsninger er `∅`, som i planet. En linje svarer med
   `l = (1, 0, 0) + t·[-1, 2, 0]`, en sirkel med sentrum og radius, en mangekant med arealet og et
   legeme med volumet. Raden med navn (`T := Pyramide(…)`) viser det samme som raden uten, med
-  elevens navn foran. `≈` når tallene er avrundet. Et skjæringspunkt (`P := Skjæring(l, p)`) er et punkt radene under regner med. Agentens forslag:
-  linjen, sirkelen, mangekanten og legemet kan ikke stå i et regnestykke (`T + 1` gir
-  `fn.unusable`), som mangekanten i planet (D376); eleven skriver `Volum(T)`. Låst av
+  elevens navn foran. `≈` når tallene er avrundet. Et skjæringspunkt (`P := Skjæring(l, p)`) er et punkt radene under regner med. Mangekanten
+  og legemet er tallet i et regnestykke (D376). Agentens forslag: linjen og sirkelen kan ikke stå der
+  (`fn.unusable`). Låst av
   `tests/it/space_answers.rs`.
 - **«Fra figuren» (B1, agentens funn):** merket står for punkter et verktøy lager uten
   egen rad («Punkter»): `Avstand(A, B)` etter sirkelverktøyet. Testen bruker det tilfellet.

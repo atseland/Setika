@@ -121,6 +121,6 @@ fn fits(kind: ObjectKind, value: &GeoValue) -> bool {
         GeoValue::Number(_) => kind.is_numeric(),
         GeoValue::Point(_) => kind == ObjectKind::Point,
         GeoValue::Undefined => true,
-        _ => !kind.is_numeric() && kind != ObjectKind::Point,
+        _ => !matches!(kind, ObjectKind::Number | ObjectKind::Angle | ObjectKind::Point),
     }
 }

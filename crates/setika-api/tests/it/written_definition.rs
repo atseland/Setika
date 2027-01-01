@@ -67,6 +67,30 @@ fn a_definition_is_shown_as_written_and_keeps_its_requirement() {
     assert_eq!(got[3].1, "g(x) = -3/4*x", "{got:?}");
 }
 
+/// #285: en kommando i definisjonen skjuler ikke kravet resten av den stiller. Kommandoen regnes ut,
+/// og resten står som skrevet.
+#[test]
+fn a_command_beside_a_fraction_does_not_hide_the_requirement() {
+    for (written, shown, at_two) in [
+        ("g(x) := x^2/x + Deriver(x^2)", "g(x) = x^2/x + 2*x", "6"),
+        ("g(x) := Deriver(x^2) - x^2/x", "g(x) = 2*x - x^2/x", "2"),
+        ("g(x) := x^2/x + Integral(2t; t, 0, 1)", "g(x) = x^2/x + 1", "3"),
+        ("g(x) := x^2/x*Deriver(x^2)", "g(x) = x^2/x*(2*x)", "8"),
+    ] {
+        let got =
+            rows(&[written, "g(0)", "g(2)", "h(x) := g(x) + 1", "h(0)", "k(x) := $1", "k(0)"]);
+        assert_eq!(got[0], (None, shown.to_owned()), "{got:?}");
+        assert_eq!(got[2].1, at_two, "{got:?}");
+        for row in [1, 4, 6] {
+            assert_eq!(got[row].1, "ERR cas.undefinedAt", "rad {}: {got:?}", row + 1);
+        }
+    }
+    // Uten tapt krav er svaret som før, også for en derivert av en brøk.
+    let got = rows(&["g(x) := x^2 + Deriver(x^2)", "h(x) := Deriver(x^3)", "x^2/x + Deriver(x^2)"]);
+    let answers: Vec<&str> = got.iter().map(|(_, a)| a.as_str()).collect();
+    assert_eq!(answers, ["g(x) = x^2 + 2*x", "h(x) = 3*x^2", "f(x) = 3*x"]);
+}
+
 /// D345 (Q1a): en likning står som skrevet når forkortingen tar bort et krav, også uten navn, og
 /// `$1` er det raden viser.
 #[test]
@@ -79,8 +103,8 @@ fn an_equation_is_not_cancelled_when_a_requirement_goes() {
         // Kravet i den ene grenen er ikke kravet den andre mister.
         ("x^2/x = 0 eller 1/x = 1", "ul1: x^2/x = 0 ∨ 1/x = 1", "x = 1"),
         // En kommando i likningen skjuler ikke kravet resten av den mister.
-        ("x^2/x = Deriver(x^2)", "x^2/x = Deriver(x^2)", "{}"),
-        ("x^3/x + Deriver(x) = 1", "x^3/x + Deriver(x) = 1", "{}"),
+        ("x^2/x = Deriver(x^2)", "x^2/x = 2*x", "{}"),
+        ("x^3/x + Deriver(x) = 1", "x^3/x + 1 = 1", "{}"),
         ("(x^2-4)/(x-2) = 4 og x > 0", "ul1: (x^2 - 4)/(x - 2) = 4 ∧ x > 0", "{}"),
     ] {
         let direct = format!("Løs({written})");

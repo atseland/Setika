@@ -77,10 +77,11 @@ pub(super) fn numbered_point(full: &Expr, saved: &Row, c: &Construction) -> bool
         && saved.object(c).is_some_and(|o| o.value.as_point().is_some())
 }
 
-/// E132, E138 (g): raden lager et punkt med verdi, og motoren lot kallet stå med verdien av et
-/// figurobjekt i stedet for navnet: lengden av et linjestykke (siden `c` i en mangekant, så
-/// `PunktPå(c, 1)` blir `PunktPå(4, 1)`) eller uttrykket til en funksjon (`PunktPå(f, 1)` blir
-/// `PunktPå(x^2, 1)`), også i rommet (`Skjæring(s, t)` blir `Skjæring(6.9, 6.9)`, #281). Punktet i figuren er svaret. Grafpunktene (`Skjæring(f, g, 1)`) har sin
+/// E132, E138 (g): raden lager et punkt eller en figur med et tall, og motoren lot kallet stå med
+/// verdien av et figurobjekt i stedet for navnet: lengden av et linjestykke (siden `c` i en
+/// mangekant, så `PunktPå(c, 1)` blir `PunktPå(4, 1)`), arealet (`Prisme(T, 2)` blir
+/// `Prisme(1/2, 2)`) eller uttrykket til en funksjon (`PunktPå(f, 1)` blir `PunktPå(x^2, 1)`), også i
+/// rommet (`Skjæring(s, t)` blir `Skjæring(6.9, 6.9)`, #281). Objektet i figuren er svaret. Grafpunktene (`Skjæring(f, g, 1)`) har sin
 /// egen vei i navngivingen.
 pub(super) fn filled_in(saved: &Row, full: &Expr, result: Option<&Expr>, c: &Construction) -> bool {
     let call = |e: &Expr| match e.assigned_value().unwrap_or(e) {
@@ -93,23 +94,16 @@ pub(super) fn filled_in(saved: &Row, full: &Expr, result: Option<&Expr>, c: &Con
     };
     let replaced = before.len() == after.len()
         && before.iter().zip(&after).any(|(b, a)| match b {
-            Expr::Symbol(name) if a != b => {
-                c.find(name).and_then(|id| c.get(id)).is_some_and(|o| {
-                    matches!(
-                        o.kind,
-                        ObjectKind::Segment
-                            | ObjectKind::Segment3
-                            | ObjectKind::Arc
-                            | ObjectKind::Function
-                    )
-                })
-            }
+            Expr::Symbol(name) if a != b => c
+                .find(name)
+                .and_then(|id| c.get(id))
+                .is_some_and(|o| o.kind.has_size() || o.kind == ObjectKind::Function),
             _ => false,
         });
     written == answered
         && replaced
         && saved.object(c).is_some_and(|o| {
-            matches!(o.kind, ObjectKind::Point | ObjectKind::Point3)
+            (matches!(o.kind, ObjectKind::Point | ObjectKind::Point3) || o.kind.has_size())
                 && o.value.is_defined()
                 && c.graph_point_siblings(o.id).is_empty()
         })

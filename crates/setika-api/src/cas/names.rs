@@ -21,11 +21,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use setika_doc::AnswerForm;
-use setika_expr::commands::{self, MeasureOp, Op};
 use setika_expr::{Expr, to_latex, to_text};
 use setika_geo::{Construction, GeoObject, ObjectId, ObjectKind};
 
-use crate::cas::engine::{self, Definitions, SymbolicCas};
+use crate::cas::engine::{self, SymbolicCas};
 use crate::cas::parts;
 use crate::cas::point_answer::{PointAnswer, Told};
 use crate::cas::points::{self, Found};
@@ -462,7 +461,7 @@ fn shown_by<'c>(
         // når sidene krysser.
         .filter(|o| {
             !matches!(o.kind, ObjectKind::Polygon | ObjectKind::Polygon3)
-                || measured_number(o).is_some()
+                || o.value.size().is_some()
         })
         .collect()
 }
@@ -919,6 +918,8 @@ fn prefixed(c: &Construction, o: &GeoObject, value: &ValueDto) -> ValueDto {
             }
         }
         _ if is_equation(&value.text) => (format!("{}: ", o.name), format!("{name}: ")),
+        // `w := $1` for et linjestykke med navn svarer `w = 5` fra før.
+        _ if value.text.starts_with(&format!("{} = ", o.name)) => return value.clone(),
         _ => (format!("{} = ", o.name), format!("{name} = ")),
     };
     ValueDto { text: format!("{text}{}", value.text), latex: format!("{latex}{}", value.latex) }
@@ -1058,14 +1059,14 @@ fn object_line(
     {
         return vec![result::line(ResultSign::Approx, prefixed(c, o, &rounded))];
     }
-    if let Some(measured) = measured_number(o) {
+    if let Some(measured) = o.value.size() {
         // Tallet er regnet med flyttall i figuren. Det er bare vist å være svaret når motoren
         // avgjør at det er lik den eksakte formen; et tall som ser rundt ut, eller som ligger
         // innenfor en toleranse, står med ≈ (#8 (d)). Tallet står med svarrundingen, som andre
         // desimalsvar (D5); de ti sifrene i rommet er for Egenskaper (#8).
         // Har motoren den eksakte lengden, er avrundingen den eksakte lengden avrundet, ikke
         // figurens tall: et linjestykke mellom dårlig betingede punkter kan avvike (K2).
-        let exact = rows::exact_length(c, o, cas).or_else(|| exact_area(c, o, measured, cas));
+        let exact = rows::exact_size(c, o, measured, cas);
         let measured = exact
             .as_ref()
             .and_then(|e| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok())
@@ -1189,38 +1190,6 @@ fn angle_line(c: &Construction, cas: &SymbolicCas, o: &GeoObject) -> Option<Resu
     };
     let sign = if proved { ResultSign::Gives } else { ResultSign::Approx };
     Some(result::line(sign, prefixed(c, o, &value)))
-}
-
-/// Arealet av en mangekant eller volumet av et legeme slik `Areal(p)` og `Volum(p)` gir det, når det
-/// er eksakt.
-fn exact_area(c: &Construction, o: &GeoObject, figure: f64, cas: &SymbolicCas) -> Option<Expr> {
-    let op = match o.kind {
-        ObjectKind::Polygon | ObjectKind::Polygon3 => MeasureOp::Area,
-        ObjectKind::Solid => MeasureOp::Volume,
-        _ => return None,
-    };
-    let area = commands::norwegian(Op::Measure(op));
-    let call = Expr::call(area, vec![Expr::symbol(o.name.clone())]);
-    rows::exact_measure(c, &call, figure, cas, &Definitions::new()).or_else(|| match op {
-        MeasureOp::Area => rows::exact_polygon_area(c, o, area, figure, cas),
-        _ => None,
-    })
-}
-
-/// Tallet figuren måler for objektet, med flyttall: lengden av et linjestykke eller en bue,
-/// arealet av en sektor eller en mangekant, volumet av et legeme.
-fn measured_number(o: &GeoObject) -> Option<f64> {
-    use setika_geo::GeoValue as V;
-    use setika_geo::SpaceValue as S;
-    match &o.value {
-        V::Segment { start, end } => Some(start.distance(*end)),
-        V::Arc(a) => Some(if a.sector { a.area() } else { a.length() }),
-        V::Polygon(points) => setika_geo::geom::polygon_area(points),
-        V::Space(S::Segment { a, b }) => Some(a.distance(*b)),
-        V::Space(S::Polygon(points)) => setika_geo::space_polygon_area(points),
-        V::Space(S::Solid(s)) => Some(s.volume()),
-        _ => None,
-    }
 }
 
 /// Objektet slik navnelappen viser det: `A = (1, 2)`, og `c: x^2 + y^2 = 4` for en likning.

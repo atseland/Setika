@@ -116,13 +116,35 @@ pub(super) fn measured_from(
             // Motoren regner målet selv, slik det er skrevet.
             return (value != *e).then_some(value);
         }
-        let value = measured_value(name, args, c, definitions, used)?;
+        let value = match corners_written(name, args, c) {
+            Some(written) => measured_from(&written, c, definitions, used),
+            None => measured_value(name, args, c, definitions, used)?,
+        };
         used.borrow_mut().names.extend(args.iter().filter_map(|a| match a {
             Expr::Symbol(s) => Some(s.clone()),
             _ => None,
         }));
         Some(value)
     })
+}
+
+/// `Areal(U)` med hjørnene i mangekanten `U` skrevet inn, når hjørnene er kjente tall uten at
+/// arealet kan leses av dem ([`exact_measure`], røtter i hjørnene): motoren regner det da eksakt,
+/// slik raden som lager `U`, viser det ([`exact_polygon_area`](super::exact_polygon_area)).
+fn corners_written(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
+    let [Expr::Symbol(polygon)] = args else { return None };
+    let area = commands::named(name).any(|r| r.op == Op::Measure(MeasureOp::Area));
+    let object = c.get(c.find(polygon)?).filter(|o| area && o.kind == ObjectKind::Polygon)?;
+    if exact_measure(name, args, c).is_some() {
+        return None;
+    }
+    super::exact_polygon_area(
+        c,
+        object,
+        name,
+        object.value.size()?,
+        &engine::SymbolicCas::default(),
+    )
 }
 
 /// Målet `name(args)` av objekter i `c`. Er alt objektene bygger på skrevet inn, regner motoren

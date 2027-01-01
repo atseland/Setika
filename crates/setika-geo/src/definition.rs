@@ -144,7 +144,14 @@ impl ObjectKind {
 
     /// Kan brukes direkte som tall i uttrykk.
     pub fn is_numeric(self) -> bool {
-        matches!(self, ObjectKind::Number | ObjectKind::Angle | ObjectKind::Segment)
+        matches!(self, ObjectKind::Number | ObjectKind::Angle) || self.has_size()
+    }
+
+    /// Har figurer av typen et tall raden viser: en lengde, et areal eller et volum
+    /// ([`GeoValue::size`](crate::GeoValue::size))?
+    pub fn has_size(self) -> bool {
+        use ObjectKind::{Arc, Polygon, Polygon3, Sector, Segment, Segment3, Solid};
+        matches!(self, Segment | Segment3 | Arc | Sector | Polygon | Polygon3 | Solid)
     }
 }
 

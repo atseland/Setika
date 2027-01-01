@@ -205,18 +205,111 @@ fn a_region_with_several_requirements_has_one_line() {
 
 #[test]
 fn a_figure_without_one_number_cannot_be_used_in_arithmetic() {
-    let mut s =
-        rows(&["A = (0, 0)", "B = (3, 0)", "m = Mangekant(A, B, (0, 4))", "r = Stråle(A, B)"]);
-    for text in ["m", "m + 1", "r", "2r"] {
+    let mut s = rows(&[
+        "A = (0, 0)",
+        "B = (3, 0)",
+        "r = Stråle(A, B)",
+        "k = Mangekant(A, (2, 2), (2, 0), (0, 2))",
+    ]);
+    for text in ["r", "2r", "f(x) := r*x", "$3 + 1"] {
         assert_eq!(code(&put(&mut s, text)), Some("fn.unusable"), "{text}");
+    }
+    // Sidene krysser hverandre, så det er ikke noe areal, og raden sier hvorfor.
+    for text in ["k", "k + 1", "g(x) := k*x", "$4", "$4 + 1", "h(x) := $4*x"] {
+        assert_eq!(code(&put(&mut s, text)), Some("geo.polygonCrosses"), "{text}");
     }
     // Også når figuren har satt navnet (`l: Stråle(A, B)`), i stedet for et ekko av navnet.
     let mut unnamed = rows(&["Stråle((0, 0), (3, 2))"]);
     let name = crate::common::names(&unnamed).pop().unwrap();
     assert_eq!(code(&put(&mut unnamed, &name)), Some("fn.unusable"));
-    // Målene velger eleven selv (D368).
-    assert_eq!(answer_of(&mut s, "Areal(m)"), "6");
-    assert_eq!(answer_of(&mut s, "Omkrets(m)"), "12");
+}
+
+/// D376 (eierens valg 2027-01-01): en figur er tallet raden viser, også arealet av en mangekant og en
+/// sektor, i regning, i grafer og som mål i andre figurer.
+#[test]
+fn a_figure_is_the_number_its_row_shows() {
+    for (figure, number, plus_one, graph, circle) in [
+        ("T = Mangekant((0, 0), (3, 0), (0, 4))", "6", "7", "6*x", "36"),
+        ("T = Sektor((0, 0), (4, 0), (0, 4))", "4*π", "1 + 4*π", "4*π*x", "16*π^2"),
+        ("T = Sirkelbue((0, 0), (4, 0), (0, 4))", "2*π", "1 + 2*π", "2*π*x", "4*π^2"),
+        ("T = Linjestykke((0, 0), (3, 4))", "5", "6", "5*x", "25"),
+    ] {
+        for name in ["T", "$1"] {
+            let mut s = rows(&[figure]);
+            assert_eq!(answer(&put(&mut s, name)), number, "{figure}");
+            assert_eq!(answer_of(&mut s, &format!("{name} + 1")), plus_one, "{figure}");
+            // Grafen tegnes, ikke bare svaret: figuren kjenner det samme tallet.
+            let row = put(&mut s, &format!("f(x) := {name}*x"));
+            assert_eq!(answer(&row), format!("f(x) = {graph}"), "{figure}");
+            assert!(row.object.is_some() && row.shown, "{row:?}");
+            let row = put(&mut s, &format!("c = Sirkel((0, 0), {name})"));
+            assert_eq!(answer(&row), format!("x^2 + y^2 = {circle}"), "{figure}");
+            assert!(row.object.is_some(), "{row:?}");
+        }
+    }
+}
+
+/// Kommandoene som trenger figuren, får figuren og ikke tallet, og svaret er like eksakt som raden
+/// som lager den.
+#[test]
+fn a_command_that_takes_a_figure_gets_the_figure() {
+    let mut s = rows(&["T = Mangekant((0, 0), (3, 0), (0, 4))", "s = Linjestykke((0, 0), (3, 4))"]);
+    for (text, shown) in [
+        ("Areal(T)", "6"),
+        ("Areal($1)", "6"),
+        ("Omkrets(T)", "12"),
+        ("Omkrets($1)", "12"),
+        ("Lengde(s)", "5"),
+        ("Lengde($2)", "5"),
+        ("w := $1", "w = 6"),
+        ("v := $2", "v = 5"),
+        ("Areal(w) + 1", "7"),
+    ] {
+        assert_eq!(answer_of(&mut s, text), shown, "{text}");
+    }
+    // `u` er tallet, ikke figuren: et uregnet kall er ikke et svar.
+    for (text, fault) in [("Areal(u)", "cas.usageHelp"), ("2*Areal(u)", "cas.usageHelp")] {
+        put(&mut s, "u := T");
+        assert_eq!(code(&put(&mut s, text)), Some(fault), "{text}");
+    }
+    let mut roots = rows(&["U = Mangekant((0, 0), (sqrt(2), 0), (0, sqrt(3)))"]);
+    for (text, shown) in [
+        ("U", "sqrt(6)/2"),
+        ("Areal(U)", "sqrt(6)/2"),
+        ("2*Areal(U)", "sqrt(6)"),
+        ("Areal($1)", "sqrt(6)/2"),
+    ] {
+        assert_eq!(answer_of(&mut roots, text), shown, "{text}");
+    }
+    let mut space = ten_digits_on(SurfaceKind::Space);
+    put(&mut space, "T = Mangekant((0, 0, 0), (1, 0, 0), (0, 1, 0))");
+    let prism = put(&mut space, "Prisme(T, 2)");
+    assert!(prism.error.is_none() && prism.object.is_some(), "{prism:?}");
+}
+
+/// Arealet følger hjørnene, og radene under får feilen når det ikke finnes lenger.
+#[test]
+fn the_area_in_arithmetic_follows_the_corners() {
+    let mut s = rows(&["B := (3, 0)", "T = Mangekant((0, 0), B, (3, 4), (0, 4))"]);
+    for text in ["T + 1", "f(x) := T*x", "$2/2"] {
+        put(&mut s, text);
+    }
+    assert_eq!(seen(&s)[2..], ["13", "f(x) = 12*x", "6"]);
+    put_at(&mut s, 1, "B := (6, 0)");
+    assert_eq!(seen(&s)[2..], ["19", "f(x) = 18*x", "9"]);
+    put_at(&mut s, 2, "T = Mangekant((0, 0), (2, 2), (2, 0), (0, 2))");
+    assert_eq!(seen(&s)[2..], ["ERR geo.polygonCrosses"; 3]);
+    s.undo();
+    assert_eq!(seen(&s)[2..], ["19", "f(x) = 18*x", "9"]);
+    // Slettes raden, er navnet fritt, grafen går med figuren og `$2` peker på en rad som er borte,
+    // som for et linjestykke.
+    put_at(&mut s, 2, "T = Linjestykke((0, 0), (3, 4))");
+    for _ in 0..2 {
+        assert!(s.cas_delete(2));
+        assert_eq!(seen(&s)[1..], ["T + 1", "ERR cas.rowDeleted"]);
+        s.undo();
+        s.undo();
+    }
 }
 
 #[test]
@@ -956,6 +1049,8 @@ fn a_reference_to_a_figure_is_what_its_name_is() {
         "Ellipse((-3, 0), (3, 0), 5)",
         "Ellipse(A, B, 6)",
         "Parabel(B, y = 1)",
+        "Mangekant(A, B, C)",
+        "Sektor(A, C, (4, 0))",
     ];
     for figure in named {
         let mut s = rows(points);
@@ -977,17 +1072,14 @@ fn a_reference_to_a_figure_is_what_its_name_is() {
             assert_eq!(shown(&by_row), shown(&by_name), "{by_row} for {figure}");
         }
     }
-    for figure in ["Mangekant(A, B, C)", "Stråle(A, B)", "Sektor(A, C, (4, 0))"] {
-        let mut s = rows(points);
-        for text in [figure, "$4", "$4 + 1", "$4 == 3", "m := $4", "$8", "Areal($4)"] {
-            put(&mut s, text);
-        }
-        let seen = seen(&s);
-        for row in [5, 6, 7, 9] {
-            assert_eq!(seen[row - 1], "ERR fn.unusable", "rad {row} for {figure}");
-        }
-        assert!(s.cas_rows()[7].object.is_some(), "m := $4 for {figure}");
+    let mut s = rows(points);
+    for text in ["Stråle(A, B)", "$4", "$4 + 1", "$4 == 3", "m := $4", "$8"] {
+        put(&mut s, text);
     }
+    for row in [5, 6, 7, 9] {
+        assert_eq!(seen(&s)[row - 1], "ERR fn.unusable", "rad {row}");
+    }
+    assert!(s.cas_rows()[7].object.is_some(), "m := $4");
     // To punkter: `$1` er ikke det ene av dem.
     let s = rows(&["Skjæring(x = 0, x^2 + y^2 = 4)", "$1"]);
     assert_eq!(seen(&s)[1], "ERR fn.unusable");
@@ -1033,17 +1125,17 @@ fn a_reference_to_a_figure_in_space_is_what_its_name_is() {
         ("Kule((0, 0, 0), 2)", sphere, "ERR cas.notRelation"),
         ("Plan((0, 0, 0), (1, 0, 0), (0, 1, 0))", "z = 0", "ERR cas.notRelation"),
         ("Linjestykke((0, 0, 0), (1, 2, 2))", "3", "4"),
-        ("Sylinder((0, 0, 0), (0, 0, 2), 1)", "ERR fn.unusable", "ERR fn.unusable"),
-        ("Kjegle((0, 0, 0), (0, 0, 2), 1)", "ERR fn.unusable", "ERR fn.unusable"),
-        ("Mangekant((0, 0, 0), (1, 0, 0), (0, 1, 0))", "ERR fn.unusable", "ERR fn.unusable"),
+        ("Sylinder((0, 0, 0), (0, 0, 2), 1)", "2*π", "1 + 2*π"),
+        ("Kjegle((0, 0, 0), (0, 0, 2), 1)", "2*π/3", "1 + 2*π/3"),
+        ("Mangekant((0, 0, 0), (1, 0, 0), (0, 1, 0))", "1/2", "3/2"),
     ] {
         put_at(&mut s, 1, figure);
         put_at(&mut s, 2, "$1");
         put_at(&mut s, 3, "$1 + 1");
         assert_eq!(seen(&s)[1..], [alone, plus_one], "{figure}");
     }
-    // Navnet figuren har gitt legemet, står ikke som et svar.
+    // Navnet figuren har gitt legemet, er det samme tallet.
     put_at(&mut s, 1, "Sylinder((0, 0, 0), (0, 0, 2), 1)");
     put_at(&mut s, 2, "figur1");
-    assert_eq!(seen(&s)[1], "ERR fn.unusable");
+    assert_eq!(seen(&s)[1], "2*π");
 }
