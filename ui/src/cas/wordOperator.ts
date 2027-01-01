@@ -1,7 +1,7 @@
 // `og` og `eller` skrevet for hånd i mattefeltet (#286). MathLive skriver ikke mellomrom, så
 // `x>0 og y>1` ble `x>0ogy>1`, og motoren leste navnet `ogy`. Mellomrommet etter ordet gjør det til
 // tegnet motoren viser i svaret (`∧`, `∨`). Ordet må stå alene: foran det er enten ingen bokstav
-// (`0og `) eller et mellomrom eleven skrev (`x>a og `), så navn som slutter på «og» røres ikke.
+// (`0og `, men ikke navnet `a1og`) eller et mellomrom eleven skrev (`x>a og `), så navn som slutter på «og» røres ikke.
 // Delt av tastene (`MathField.tsx`) og skjermtastaturet (`keyboard.ts`), testet i
 // `ui/unit/word-operator.test.ts`.
 import type { Spot } from "./exponentExit";
@@ -10,6 +10,7 @@ import type { Spot } from "./exponentExit";
 const WORDS: Record<string, string> = { og: "\\land", and: "\\land", eller: "\\lor", or: "\\lor" };
 
 const LETTER = /^\p{L}$/u;
+const DIGIT = /^\d$/;
 
 /**
  * Ordet som står rett foran `caret`, når det er et av `WORDS` og står alene. `gap` er der eleven
@@ -27,9 +28,13 @@ export function wordBefore(
     word = at(from).latex + word;
     from--;
   }
+  // Tallet foran ordet kan være en del av et navn: `a1og` er et navn, `0og` er det ikke.
+  let name = from;
+  while (name > 0 && name !== gap && at(name).depth === depth && DIGIT.test(at(name).latex)) name--;
+  const inName = name < from && name !== gap && LETTER.test(at(name).latex);
   // Helt først i feltet eller grenen er det ingenting å binde sammen.
   const first = from === 0 || at(from).depth < depth || at(from).latex === "";
-  return !first && Object.hasOwn(WORDS, word) ? { from, latex: WORDS[word] } : undefined;
+  return !first && !inName && Object.hasOwn(WORDS, word) ? { from, latex: WORDS[word] } : undefined;
 }
 
 /** Der eleven sist skrev mellomrom i hvert felt, så lenge hen bare har skrevet bokstaver etterpå. */

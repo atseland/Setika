@@ -21,6 +21,12 @@ describe("og og eller i CAS-feltet", () => {
       ["x>aog", undefined, undefined],
       ["2+blog", undefined, undefined],
       ["2+blog", 2, undefined],
+      // Sifre kan høre til navnet foran. Med mellomrom etter dem er de et helt navn (`a1 og`).
+      ["a1og", undefined, undefined],
+      ["2+ab12og", undefined, undefined],
+      ["a1og", 2, "\\land"],
+      ["x>a10og", 3, "\\land"],
+      ["x>10og", undefined, "\\land"],
       // Ingenting foran, og ord som bare ligner.
       ["og", undefined, undefined],
       ["og", 0, undefined],
