@@ -1,5 +1,5 @@
-//! En definisjon slik den er skrevet: når den vises og gis videre uten forenkling, med kjente verdier
-//! og fortegn satt inn ([`WrittenForm`]). Eier hva som teller som et rent uttrykk, og hvilke krav
+//! En definisjon eller en likning slik den er skrevet: når den vises og gis videre uten forenkling,
+//! med kjente verdier og fortegn satt inn ([`WrittenForm`]). Eier hva som teller som et rent uttrykk, og hvilke krav
 //! forenklingen tok bort, men ikke hvor tallene kommer fra (`origin`).
 
 use super::origin::without_marks;
@@ -171,7 +171,8 @@ const REWRITES: [commands::CasOp; 4] = [
 /// Kravene `question` stiller slik raden er skrevet, som svaret `result` ikke viser (E85 (1)).
 /// Bare for vanlig utregning og kommandoene som skriver om (`REWRITES`); `Løs`, `Deriver` og de
 /// andre har egne regler for definisjonsmengden. En definisjon sammenlignes bit for bit, med
-/// definisjonsmengden som er oppgitt.
+/// definisjonsmengden som er oppgitt. En likning eller ulikhet, med eller uten navn
+/// (`u := x^2/x = 0`), løses i radene under og teller med.
 fn lost_domain(question: &Expr, result: &Expr) -> Vec<Expr> {
     fn has_command(e: &Expr) -> bool {
         matches!(e, Expr::Call { name, .. } if setika_cas::command_op(name).is_some())
@@ -185,19 +186,18 @@ fn lost_domain(question: &Expr, result: &Expr) -> Vec<Expr> {
         };
         !inside
     };
-    let answer = |e: &Expr| {
-        !matches!(e, Expr::Equation { .. } | Expr::Relation { .. } | Expr::Text(_))
+    let answer = |e: &Expr, statement: bool| {
+        (statement || !matches!(e, Expr::Equation { .. } | Expr::Relation { .. }))
+            && !matches!(e, Expr::Text(_))
             && !setika_cas::has_conditions(e)
     };
     match (question, result) {
         (Expr::Assign { params, pieces: written, .. }, Expr::Assign { pieces, .. })
             if written.len() == pieces.len() =>
         {
-            // Et navn for en likning (`u := x^2/x = 0`) løses i radene under.
-            let equation = |e: &Expr| params.is_none() && matches!(e, Expr::Equation { .. });
             let mut lost: Vec<Expr> = Vec::new();
             for (w, a) in written.iter().zip(pieces) {
-                if rewritten(&w.value) && (answer(&a.value) || equation(&a.value)) {
+                if rewritten(&w.value) && answer(&a.value, params.is_none()) {
                     for c in setika_cas::lost_conditions(&w.value, &a.value, w.condition.as_ref()) {
                         if !lost.contains(&c) {
                             lost.push(c);
@@ -208,7 +208,7 @@ fn lost_domain(question: &Expr, result: &Expr) -> Vec<Expr> {
             lost
         }
         (Expr::Assign { .. }, _) | (_, Expr::Assign { .. }) => Vec::new(),
-        (q, r) if rewritten(q) && answer(r) => setika_cas::lost_conditions(q, r, None),
+        (q, r) if rewritten(q) && answer(r, true) => setika_cas::lost_conditions(q, r, None),
         _ => Vec::new(),
     }
 }
@@ -255,6 +255,14 @@ pub(super) struct WrittenForm<'a> {
     rounded_domain: bool,
 }
 
+/// Er `e` en likning, en ulikhet eller flere av dem (`{x^2/x = y, y = 0}`, `x^2/x = 4 og x > 0`)?
+fn states(e: &Expr) -> bool {
+    match e {
+        Expr::List(items) => !items.is_empty() && items.iter().all(states),
+        other => engine::is_statement(other),
+    }
+}
+
 /// `e` med `put` på verdien og vilkåret i hver bit, når det er en definisjon.
 fn each_piece(e: &Expr, put: &dyn Fn(&Expr) -> Expr) -> Expr {
     let one = |w: &Piece| Piece { value: put(&w.value), condition: w.condition.as_ref().map(put) };
@@ -293,14 +301,20 @@ impl<'a> WrittenForm<'a> {
             },
             _ => None,
         };
-        let written = each_piece(inserted, &|e| rewrite(e, &known));
+        // En likning er hele raden, også når raden er skrevet `$1`.
+        let statement = states(inserted);
+        let each = |e: &Expr, put: &dyn Fn(&Expr) -> Expr| match statement {
+            true => put(e),
+            false => each_piece(e, put),
+        };
+        let written = each(inserted, &|e| rewrite(e, &known));
         let shown_from = match question.referenced {
             Some((written, values)) => {
                 let from_rows = |e: &Expr| match e {
                     Expr::Symbol(n) => values.get(n).cloned(),
                     _ => None,
                 };
-                let folded = each_piece(written, &|e| with_signs(e, &from_rows));
+                let folded = each(written, &|e| with_signs(e, &from_rows));
                 engine::inserted(&folded, definitions)
             }
             None => inserted.clone(),
@@ -309,7 +323,7 @@ impl<'a> WrittenForm<'a> {
             true => angles::written_degree_form(&shown_from),
             false => shown_from,
         };
-        let displayed = without_marks(&each_piece(&shown_from, &|e| with_signs(e, &known)));
+        let displayed = without_marks(&each(&shown_from, &|e| with_signs(e, &known)));
         // Definisjonsmengden definisjonen har fått av funksjonene i den, hører med også når
         // uttrykket står som skrevet: `g(x) := f(x)^2` med `f(x) := sqrt(x), x > 1`. En grense som
         // bare er avrundet (`2.5x, x > 1/3`), er elevens egen og står.
@@ -347,6 +361,12 @@ impl<'a> WrittenForm<'a> {
             read = with_pieces(read, |pieces| with_own(pieces, own));
         }
         let mut stands = as_typed;
+        // En likning uten navn står som skrevet når forkortingen tok bort et krav, som med navn:
+        // `x^2/x = 0` er ikke `x = 0` (eierens valg 2027-01-01, D345).
+        if self.lost && states(&self.written) {
+            read = self.displayed.clone();
+            stands |= !result::digits_lost(&read);
+        }
         if let (Expr::Assign { pieces: written, .. }, Expr::Assign { params, pieces, .. }) =
             (&self.written, &read)
             && let Expr::Assign { pieces: displayed, .. } = &self.displayed
@@ -378,6 +398,9 @@ impl<'a> WrittenForm<'a> {
     /// kravet er fjernet (D345 B1). Det samme når en derivert i definisjonen mistet et krav:
     /// `g(x) := f'(x)` med `f(x) := ln(x)` vises som `1/x`, men `g(-1)` er ikke definert.
     pub(super) fn passed(&self, passed: Expr) -> Expr {
+        if self.lost && states(&self.written) {
+            return self.written.clone();
+        }
         let passed = match &self.divided {
             Some(own) => with_pieces(passed, |pieces| with_own(pieces, own.iter().cloned())),
             None => passed,

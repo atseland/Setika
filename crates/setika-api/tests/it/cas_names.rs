@@ -164,7 +164,7 @@ fn a_figure_row_with_an_angle_says_the_angle_name() {
 
 /// V1 (brukerens valg 2026-12-10): navnelappen eksisterer i CAS uansett. Objekter uten navnelapp i
 /// grafikken (linjer, kjeglesnitt, vektorer) får navnet sitt i raden; likninger i kolonformen.
-/// Mangekanten har ingen verdi og sidene holdes utenfor (forslag, godtatt av brukeren).
+/// Mangekanten viser arealet, og sidene holdes utenfor (D25).
 #[test]
 fn objects_without_a_label_are_named_in_the_row_too() {
     for (kind, inputs) in [(Plane, PLANE_UNLABELLED), (Space, SPACE_UNLABELLED)] {
@@ -173,10 +173,6 @@ fn objects_without_a_label_are_named_in_the_row_too() {
             let row = put(&mut s, text);
             assert!(row.error.is_none() && row.shown, "{text}: {row:?}");
             assert_eq!(row.input, *text, "inndataen skrives ikke om");
-            if text.starts_with("Mangekant") {
-                assert_eq!((row.defines.as_deref(), lines(&row).len()), (None, 0), "{text}");
-                continue;
-            }
             let main =
                 s.construction_of(kind).objects().find(|o| Some(o.id.0) == row.object).unwrap();
             assert_eq!(row.defines.as_deref(), Some(main.name.as_str()), "{text}: {row:?}");
@@ -423,8 +419,8 @@ fn f3_a_row_reference_is_classified_by_what_it_computes() {
     assert_eq!(reference.defines, None);
 }
 
-/// F4: en rad uten navn i inndataen sier det første synlige navnet, også når hovedobjektet
-/// (mangekanten) ikke har noen navnelapp.
+/// F4: en rad uten navn i inndataen sier navnet i den første svarlinja: mangekanten med arealet, og
+/// så hjørnene den lagde.
 #[test]
 fn f4_defines_is_the_first_visible_name_of_the_row() {
     let mut s = session_on(Plane);
@@ -433,10 +429,11 @@ fn f4_defines_is_the_first_visible_name_of_the_row() {
     let row = put(&mut s, "RegulærMangekant(A, B, 5)");
     let names: Vec<String> =
         owned(&s, Plane, &row).into_iter().filter(|(_, label)| *label).map(|(n, _)| n).collect();
-    assert!(!names.is_empty());
-    let first = lines(&row)[0].split([' ']).next().unwrap().to_owned();
-    assert_eq!(row.defines.as_deref(), Some(first.as_str()), "{row:?}");
-    assert!(names.contains(&first), "{names:?}");
+    let shown: Vec<String> =
+        lines(&row).iter().map(|l| l.split(' ').next().unwrap().to_owned()).collect();
+    assert_eq!(row.defines.as_deref(), Some("mangekant1"), "{row:?}");
+    assert_eq!(shown, ["mangekant1", "C", "D", "E"]);
+    assert!(shown[1..].iter().all(|n| names.contains(n)), "{names:?}");
 }
 
 /// F5: skrives `Nullpunkt(f)` to ganger, viser hver rad bare punktene den selv tegner.

@@ -193,7 +193,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Mangekanten med hjørne i dei gitte punkta.",
             "The polygon with vertices at the given points.",
         ],
-        &[with(ABC, "Mangekant(A, B, C)")],
+        &[with(ABC, "Mangekant(A, B, C)").gives("→ trekant1 = 6")],
     ),
     command(
         Category::Geometry,
@@ -205,7 +205,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "A regular polygon with a given side.",
         ],
         &[
-            with(AB, "RegulærMangekant(A, B, 6)").gives("→ C = (6 - sqrt(3), 3 + 2*sqrt(3))\n→ D = (4 - 2*sqrt(3), 2 + 4*sqrt(3))\n→ E = (-2*sqrt(3), 4*sqrt(3))\n→ F = (-2 - sqrt(3), 2*sqrt(3) - 1)"),
+            with(AB, "RegulærMangekant(A, B, 6)").gives("→ mangekant1 = 30*sqrt(3)\n→ mangekant1 ≈ 51.962\n→ C = (6 - sqrt(3), 3 + 2*sqrt(3))\n→ D = (4 - 2*sqrt(3), 2 + 4*sqrt(3))\n→ E = (-2*sqrt(3), 4*sqrt(3))\n→ F = (-2 - sqrt(3), 2*sqrt(3) - 1)"),
         ],
     ),
     command(

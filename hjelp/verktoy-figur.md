@@ -21,6 +21,7 @@ A = (0, 0)
 B = (2, 0)
 → B = (2, 0)
 RegulærMangekant(A, B, 4)
+→ mangekant1 = 4
 → C = (2, 2)
 → D = (0, 2)
 ```

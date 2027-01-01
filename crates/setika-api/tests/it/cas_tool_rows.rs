@@ -446,10 +446,10 @@ fn a_circle_through_three_points_is_exact_when_the_points_are() {
 }
 
 #[test]
-fn a_polygon_row_has_no_answer_and_a_point_row_has_one() {
+fn a_polygon_row_answers_with_the_area_and_a_point_row_with_the_point() {
     let mut s = crate::common::ten_digits();
     cas(&mut s, "polygon", &[(0.0, 0.0), (4.0, 0.0), (1.0, 3.0), (0.0, 0.0)]);
-    assert!(s.cas_rows()[0].result.is_empty());
+    assert_eq!(answer(&s.cas_rows()[0]).as_deref(), Some("trekant1 = 6"));
     let mut s = crate::common::ten_digits();
     cas(&mut s, "point", &[(1.0, 2.0)]);
     assert!(!s.cas_rows()[0].result.is_empty());

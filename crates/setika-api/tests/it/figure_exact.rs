@@ -345,7 +345,11 @@ fn more_figure_points_of_written_points_are_exact() {
         (&hexagon, "Hjørne(m, 3)", &["→ G = (3, sqrt(3))"]),
         (&abc, "Innsenter(A, B, C)", &["→ D = (2 - sqrt(2), 2 - sqrt(2))"]),
         (&[], "Hjørne(RegulærMangekant((1.5, 2), (2.5, 0), 4), 3)", &["→ A = (4.5, 1)"]),
-        (&square, "RegulærMangekant(A, B, 4)", &["→ C = (5, 2)", "→ D = (3, 4)"]),
+        (
+            &square,
+            "RegulærMangekant(A, B, 4)",
+            &["→ mangekant1 = 8", "→ C = (5, 2)", "→ D = (3, 4)"],
+        ),
         (&parabola, "Brennpunkt(p)", &["→ A = (1, 2)"]),
         (&parabola, "Aksepunkt(p)", &["→ A = (1, 1)"]),
         (&[], "Aksepunkt(Parabel((1.5, 2), y = 0))", &["→ A = (1.5, 1)"]),

@@ -39,7 +39,6 @@ z | z(P) | svar bare med 3D-flaten valgt
 # Grafikk: raden lager eller endrer et objekt og har ingen svarlinje.
 Farge | Farge(A, "rød") | endrer fargen på et objekt, ingen svarlinje
 Farge | Farge(A, a, 0, 1 - a) | endrer fargen på et objekt, ingen svarlinje
-Mangekant | Mangekant(A, B, C) | lager en figur i Grafikk, ingen svarlinje
 SettVerdi | SettVerdi(A, (1, 1)) | flytter et punkt, ingen svarlinje
 Skjul | Skjul(A) | skjuler et objekt, ingen svarlinje
 Vis | Vis(A, B) | viser objekter, ingen svarlinje

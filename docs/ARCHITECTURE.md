@@ -152,9 +152,8 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
   vises i grafikken (raden ser ikke på `style.label_visible`; brukerens valg 2026-12-10, «navnelappen
   eksisterer i CAS uansett»). En rad uten navn som lager synlige, tegnbare objekter (hovedobjektet og
   objektene den lager i tillegg, `cas/rows/groups.rs`) svarer `→ A = (1, 2)` og setter `defines`; inndataen skrives ikke om. Ligninger
-  (linjer, kjeglesnitt, funksjoner) bruker kolonformen: `c: x^2 + y^2 = 4`, `g: y = 2x - 2`. Sidene i
-  en mangekant og selve mangekanten holdes utenfor raden (forslag fra implementøren, godtatt av
-  brukeren 2026-12-10). I en trekant heter sidene etter hjørnet overfor (`a` overfor A, `b`, `c`; er navnet tatt, `a_1`), og navnene vises i figuren; mangekanter med flere hjørner beholder tegnerekkefølgen (`Construction::insert_sides`, `setika-geo/src/input/shape.rs`, brukerens valg 2026-12-15, B22 A6). Navnene settes ved lesing i `Session::rows_of` etter `row_memo`, så
+  (linjer, kjeglesnitt, funksjoner) bruker kolonformen: `c: x^2 + y^2 = 4`, `g: y = 2x - 2`. En
+  mangekant svarer med arealet, og sidene holdes utenfor raden (D25). I en trekant heter sidene etter hjørnet overfor (`a` overfor A, `b`, `c`; er navnet tatt, `a_1`), og navnene vises i figuren; mangekanter med flere hjørner beholder tegnerekkefølgen (`Construction::insert_sides`, `setika-geo/src/input/shape.rs`, brukerens valg 2026-12-15, B22 A6). Navnene settes ved lesing i `Session::rows_of` etter `row_memo`, så
   hurtigbufferen er fortsatt innholdsbasert. Gjelder begge flater og raden `cas_move_to_space` flytter.
 - Skjæringspunkter, nullpunkter og ekstremalpunkter i 2D får eksakt svar i CAS-raden
   (`setika-api/src/cas/points.rs`, brukerens valg 2026-12-10): ligningene bygges fra definisjonene

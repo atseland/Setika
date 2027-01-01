@@ -67,6 +67,30 @@ fn a_definition_is_shown_as_written_and_keeps_its_requirement() {
     assert_eq!(got[3].1, "g(x) = -3/4*x", "{got:?}");
 }
 
+/// D345 (Q1a): en likning står som skrevet når forkortingen tar bort et krav, også uten navn, og
+/// `$1` er det raden viser.
+#[test]
+fn an_equation_is_not_cancelled_when_a_requirement_goes() {
+    for (written, shown, solved) in [
+        ("(x^2-4)/(x-2) = 4", "(x^2 - 4)/(x - 2) = 4", "{}"),
+        ("x^2/x = 0", "x^2/x = 0", "{}"),
+        ("(x^3-x)/x = 0", "(x^3 - x)/x = 0", "x = -1 ∨ x = 1"),
+        ("(x^2-4)/(x-2) < 5", "(x^2 - 4)/(x - 2) < 5", "x < 2 ∨ 2 < x < 3"),
+        ("(x^2-4)/(x-2) = 4 og x > 0", "ul1: (x^2 - 4)/(x - 2) = 4 ∧ x > 0", "{}"),
+    ] {
+        let direct = format!("Løs({written})");
+        let got = rows(&[written, "$1", "Løs($1)", &direct]);
+        assert_eq!(got[0].1, shown, "{got:?}");
+        assert_eq!(got[1].1, shown.trim_start_matches("ul1: "), "{got:?}");
+        assert_eq!(got[2].1, got[3].1, "{got:?}");
+        assert_eq!(got[2].1, solved, "{got:?}");
+    }
+    // Uten tapt krav er likningen som før, og et uttrykk uten navn forkortes (Q1b).
+    let got = rows(&["2x + 4 = x + 1", "(2x+4)/2 = 3", "(x^2-1)/(x-1)", "$3 = 2", "Løs($4)"]);
+    let answers: Vec<&str> = got.iter().map(|(_, a)| a.as_str()).collect();
+    assert_eq!(answers, ["2*x + 4 = x + 1", "x + 2 = 3", "x + 1", "x + 1 = 2", "x = 1"]);
+}
+
 /// R4: en brøk i en definisjon forkortes ikke, heller ikke når ingen krav forsvinner. Kjente
 /// verdier settes inn og ledd samles som før; en brøk forenklingen lar stå, står som før.
 #[test]

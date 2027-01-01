@@ -9024,7 +9024,7 @@
       "description": "Mangekanten med hjørner i de gitte punktene.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ trekant1 = 6",
           "fields": [
             "cas"
           ],
@@ -9034,7 +9034,18 @@
             "A = (0, 0)",
             "B = (4, 0)",
             "C = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{trekant1} = 6",
+                "sign": "→",
+                "text": "trekant1 = 6"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": "kommandoer/mangekant.md",
@@ -9058,7 +9069,7 @@
       "description": "En regulær mangekant med en gitt side.",
       "examples": [
         {
-          "answer": "→ C = (6 - sqrt(3), 3 + 2*sqrt(3))\n→ D = (4 - 2*sqrt(3), 2 + 4*sqrt(3))\n→ E = (-2*sqrt(3), 4*sqrt(3))\n→ F = (-2 - sqrt(3), 2*sqrt(3) - 1)",
+          "answer": "→ mangekant1 = 30*sqrt(3)\n→ mangekant1 ≈ 51.962\n→ C = (6 - sqrt(3), 3 + 2*sqrt(3))\n→ D = (4 - 2*sqrt(3), 2 + 4*sqrt(3))\n→ E = (-2*sqrt(3), 4*sqrt(3))\n→ F = (-2 - sqrt(3), 2*sqrt(3) - 1)",
           "fields": [
             "cas"
           ],
@@ -9070,6 +9081,16 @@
           ],
           "shown": {
             "answer": [
+              {
+                "latex": "\\mathrm{mangekant1} = 30 \\sqrt{3}",
+                "sign": "→",
+                "text": "mangekant1 = 30*sqrt(3)"
+              },
+              {
+                "latex": "\\mathrm{mangekant1} \\approx 51.962",
+                "sign": "→",
+                "text": "mangekant1 ≈ 51.962"
+              },
               {
                 "latex": "C = (6 - \\sqrt{3}, 3 + 2 \\sqrt{3})",
                 "sign": "→",
@@ -20420,6 +20441,11 @@
             "input": "RegulærMangekant(A, B, 4)",
             "shown": {
               "answer": [
+                {
+                  "latex": "\\mathrm{mangekant1} = 4",
+                  "sign": "→",
+                  "text": "mangekant1 = 4"
+                },
                 {
                   "latex": "C = (2, 2)",
                   "sign": "→",

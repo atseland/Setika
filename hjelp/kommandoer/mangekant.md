@@ -4,7 +4,7 @@ kommando: Mangekant
 
 ## Svaret
 
-Lager mangekanten i grafikken. I planet har raden ingen svarlinje; i rommet viser den arealet, for eksempel $poly = 4$. Gi den et navn, for eksempel `poly := Mangekant(A, B, C)`, så kan du regne videre med `Areal(poly)` og `Omkrets(poly)`.
+Lager mangekanten i grafikken, og svarlinja viser arealet, for eksempel $trekant1 = 6$. Krysser sidene hverandre, står det en merknad i stedet. Gi mangekanten et navn, for eksempel `poly := Mangekant(A, B, C)`, så kan du regne videre med `Areal(poly)` og `Omkrets(poly)`.
 
 ## Se også
 

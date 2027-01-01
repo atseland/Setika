@@ -139,10 +139,7 @@ fn an_undefined_name_where_the_figure_takes_a_fixed_number_is_unknown() {
         // Også navnene i et uttrykk på plassen.
         (&["RegulærMangekant((0, 0), (1, 0), n + 1)"], "ERR unknownName"),
         (&["f(x) := x^2", "g(x) := 2x", "GrafSkjæring(f, g, k - 1)"], "ERR unknownName"),
-        (
-            &["n = 4", "RegulærMangekant((0, 0), (1, 0), n + 1)"],
-            "RegulærMangekant((0, 0), (1, 0), n + 1)",
-        ),
+        (&["n = 4", "RegulærMangekant((0, 0), (1, 0), n + 1)"], "mangekant1 ≈ 1.720477401"),
         (&["f(x) := x^2", "b = 1", "PunktPå(f, b)"], "A = (1, 1)"),
         (&["f(x) := x^2", "g(x) := 2x", "k = 2", "GrafSkjæring(f, g, k)"], "A = (2, 4)"),
         // Bare variantene med så mange argumenter: punktet på en implisitt kurve.

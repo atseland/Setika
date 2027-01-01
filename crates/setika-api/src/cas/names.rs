@@ -25,7 +25,7 @@ use setika_expr::commands::{self, MeasureOp, Op};
 use setika_expr::{Expr, to_latex, to_text};
 use setika_geo::{Construction, GeoObject, ObjectId, ObjectKind};
 
-use crate::cas::engine::{Definitions, SymbolicCas};
+use crate::cas::engine::{self, Definitions, SymbolicCas};
 use crate::cas::parts;
 use crate::cas::point_answer::{PointAnswer, Told};
 use crate::cas::points::{self, Found};
@@ -306,7 +306,8 @@ fn name_lines(dto: &mut CasRowDto, row: &NamedRow) {
     // (#104, #8): `s = Linjestykke(A, B)` svarer med lengden, som raden uten navn, og navnet er
     // lengden i regning (#176). En sektor svarer med arealet, også med navn (#272). Likeså vinkelen når raden ellers ikke viser noe
     // (`v = Vinkel(B, A, (1, 0))`); motoren svarer selv på `α := Vinkel(A, B, C)`. En linje, sirkel,
-    // mangekant eller et legeme i rommet med navn svarer også som uten navn (D399).
+    // mangekant eller et legeme i rommet med navn svarer også som uten navn (D399), og en mangekant i
+    // planet viser arealet (D25).
     let unanswered = dto.result.is_empty();
     let named: Vec<&GeoObject> = shown
         .iter()
@@ -319,6 +320,7 @@ fn name_lines(dto: &mut CasRowDto, row: &NamedRow) {
                         | ObjectKind::Segment3
                         | ObjectKind::Arc
                         | ObjectKind::Sector
+                        | ObjectKind::Polygon
                 )
                 || ((o.kind == ObjectKind::Angle || o.kind.is_space()) && unanswered)
         })
@@ -454,15 +456,14 @@ fn shown_by<'c>(
         .chain(companions.iter().copied())
         .filter_map(|id| c.get(id))
         .filter(|o| named(o) && o.value.is_defined() && rows::drawable(o))
-        // Mangekanten har ingen verdi å vise, og sidene står i grafikken uten navn: raden sier
-        // hjørnene, ikke dem (forslaget fra implementøren, godtatt av brukeren).
+        // Sidene til en mangekant står i grafikken, ikke i raden (D25).
+        .filter(|o| o.kind != ObjectKind::Segment || main.kind != ObjectKind::Polygon)
+        // En mangekant viser arealet, i planet og i rommet (eierens valg 2027-01-01), og har ikke noe
+        // når sidene krysser.
         .filter(|o| {
-            !matches!(o.kind, ObjectKind::Polygon | ObjectKind::Segment) || {
-                !matches!(main.kind, ObjectKind::Polygon) && o.kind != ObjectKind::Polygon
-            }
+            !matches!(o.kind, ObjectKind::Polygon | ObjectKind::Polygon3)
+                || measured_number(o).is_some()
         })
-        // En mangekant i rommet viser arealet, og har ikke noe når sidene krysser.
-        .filter(|o| o.kind != ObjectKind::Polygon3 || measured_number(o).is_some())
         .collect()
 }
 
@@ -870,8 +871,10 @@ fn answers_value(c: &Construction, o: &GeoObject, text: &str) -> bool {
         | ObjectKind::Conic
         | ObjectKind::Circle
         | ObjectKind::Equation
-        | ObjectKind::Inequality
         | ObjectKind::Line => statement,
+        // Et område kan være flere krav (`x > 0 ∧ y > 1`). To tangenter (`y = 1 ∨ y = 2`) er ikke én
+        // linje.
+        ObjectKind::Inequality => engine::is_statement(&expr),
         ObjectKind::List => matches!(expr, Expr::List(_)),
         _ => !statement && !matches!(expr, Expr::Tuple(_) | Expr::List(_)),
     }
@@ -922,9 +925,7 @@ fn prefixed(c: &Construction, o: &GeoObject, value: &ValueDto) -> ValueDto {
 }
 
 fn is_equation(text: &str) -> bool {
-    text == "∅"
-        || setika_expr::parse(text)
-            .is_ok_and(|e| matches!(e, Expr::Equation { .. } | Expr::Relation { .. }))
+    text == "∅" || setika_expr::parse(text).is_ok_and(|e| engine::is_statement(&e))
 }
 
 /// Svaret for `o` slik CAS-radene viser det, uten navnet foran. Viser ingen rad verdien (sidene i en
@@ -1200,7 +1201,10 @@ fn exact_area(c: &Construction, o: &GeoObject, figure: f64, cas: &SymbolicCas) -
     };
     let area = commands::norwegian(Op::Measure(op));
     let call = Expr::call(area, vec![Expr::symbol(o.name.clone())]);
-    rows::exact_measure(c, &call, figure, cas, &Definitions::new())
+    rows::exact_measure(c, &call, figure, cas, &Definitions::new()).or_else(|| match op {
+        MeasureOp::Area => rows::exact_polygon_area(c, o, area, figure, cas),
+        _ => None,
+    })
 }
 
 /// Tallet figuren måler for objektet, med flyttall: lengden av et linjestykke eller en bue,

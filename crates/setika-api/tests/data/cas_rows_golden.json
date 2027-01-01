@@ -18648,16 +18648,21 @@
         "status": "ok"
       },
       {
+        "defines": "trekant1",
         "error": null,
         "figure": true,
+        "form": {
+          "next": null,
+          "now": "exact"
+        },
         "input": "Mangekant(A, B, M)",
         "inputLatex": "Mangekant(A,B,M)",
         "inputViewLatex": "\\operatorname{Mangekant}(A, B, M)",
         "mode": "exact",
         "object": 8,
         "output": {
-          "latex": "\\operatorname{Mangekant}(A, B, M)",
-          "text": "Mangekant(A, B, M)"
+          "latex": "\\mathrm{trekant1} = 0",
+          "text": "trekant1 = 0"
         },
         "owns": [
           8,
@@ -18666,7 +18671,30 @@
           1,
           2
         ],
-        "result": [],
+        "result": [
+          {
+            "insert": "trekant1 = 0",
+            "parts": [
+              {
+                "latex": "\\mathrm{trekant1} = "
+              },
+              {
+                "latex": "0",
+                "pick": {
+                  "at": 11,
+                  "kind": "value",
+                  "said": "0",
+                  "text": "0"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "\\mathrm{trekant1} = 0",
+              "text": "trekant1 = 0"
+            }
+          }
+        ],
         "row": 7,
         "shown": true,
         "status": "ok"
@@ -19759,16 +19787,21 @@
         "status": "ok"
       },
       {
+        "defines": "trekant1",
         "error": null,
         "figure": true,
+        "form": {
+          "next": null,
+          "now": "exact"
+        },
         "input": "Mangekant(A, B, M)",
         "inputLatex": "Mangekant(A,B,M)",
         "inputViewLatex": "\\operatorname{Mangekant}(A, B, M)",
         "mode": "exact",
         "object": 7,
         "output": {
-          "latex": "\\operatorname{Mangekant}(A, B, M)",
-          "text": "Mangekant(A, B, M)"
+          "latex": "\\mathrm{trekant1} = 0",
+          "text": "trekant1 = 0"
         },
         "owns": [
           7,
@@ -19777,14 +19810,37 @@
           1,
           2
         ],
-        "result": [],
+        "result": [
+          {
+            "insert": "trekant1 = 0",
+            "parts": [
+              {
+                "latex": "\\mathrm{trekant1} = "
+              },
+              {
+                "latex": "0",
+                "pick": {
+                  "at": 11,
+                  "kind": "value",
+                  "said": "0",
+                  "text": "0"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "\\mathrm{trekant1} = 0",
+              "text": "trekant1 = 0"
+            }
+          }
+        ],
         "row": 7,
         "shown": true,
         "status": "ok"
       },
       {
         "alternate": true,
-        "defines": "C",
+        "defines": "mangekant1",
         "error": null,
         "figure": true,
         "form": {
@@ -19797,8 +19853,8 @@
         "mode": "exact",
         "object": 10,
         "output": {
-          "latex": "\\text{RegulærMangekant}(A, M, 4)",
-          "text": "RegulærMangekant(A, M, 4)"
+          "latex": "\\mathrm{mangekant1} = \\frac{5}{4}",
+          "text": "mangekant1 = 5/4"
         },
         "owns": [
           10,
@@ -19807,6 +19863,50 @@
           1
         ],
         "result": [
+          {
+            "insert": "mangekant1 = 5/4",
+            "parts": [
+              {
+                "latex": "\\mathrm{mangekant1} = "
+              },
+              {
+                "latex": "\\frac{5}{4}",
+                "pick": {
+                  "at": 13,
+                  "kind": "value",
+                  "said": "5/4",
+                  "text": "5/4"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "\\mathrm{mangekant1} = \\frac{5}{4}",
+              "text": "mangekant1 = 5/4"
+            }
+          },
+          {
+            "insert": "mangekant1 = 1.25",
+            "parts": [
+              {
+                "latex": "\\mathrm{mangekant1} = "
+              },
+              {
+                "latex": "1.25",
+                "pick": {
+                  "at": 13,
+                  "kind": "value",
+                  "said": "1.25",
+                  "text": "1.25"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "\\mathrm{mangekant1} = 1.25",
+              "text": "mangekant1 = 1.25"
+            }
+          },
           {
             "insert": "C = (5/2, 5/2)",
             "parts": [
@@ -20721,29 +20821,57 @@
         "status": "ok"
       },
       {
+        "defines": "mangekant1",
         "error": null,
         "figure": true,
+        "form": {
+          "next": null,
+          "now": "exact"
+        },
         "input": "Mangekant(A, B, (2, 3))",
         "inputLatex": "Mangekant(A,B,(2,3))",
         "inputViewLatex": "\\operatorname{Mangekant}(A, B, (2, 3))",
         "mode": "exact",
         "object": 3,
         "output": {
-          "latex": "\\operatorname{Mangekant}(A, B, (2, 3))",
-          "text": "Mangekant(A, B, (2, 3))"
+          "latex": "\\mathrm{mangekant1} = 6",
+          "text": "mangekant1 = 6"
         },
         "owns": [
           3,
           1,
           2
         ],
-        "result": [],
+        "result": [
+          {
+            "insert": "mangekant1 = 6",
+            "parts": [
+              {
+                "latex": "\\mathrm{mangekant1} = "
+              },
+              {
+                "latex": "6",
+                "pick": {
+                  "at": 13,
+                  "kind": "value",
+                  "said": "6",
+                  "text": "6"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "\\mathrm{mangekant1} = 6",
+              "text": "mangekant1 = 6"
+            }
+          }
+        ],
         "row": 3,
         "shown": true,
         "status": "ok"
       },
       {
-        "defines": "C",
+        "defines": "mangekant2",
         "error": null,
         "figure": true,
         "form": {
@@ -20761,8 +20889,8 @@
         "mode": "exact",
         "object": 4,
         "output": {
-          "latex": "\\text{RegulærMangekant}(A, B, 5)",
-          "text": "RegulærMangekant(A, B, 5)"
+          "latex": "\\mathrm{mangekant2} \\approx 27.52763841",
+          "text": "mangekant2 ≈ 27.52763841"
         },
         "owns": [
           4,
@@ -20773,6 +20901,28 @@
           2
         ],
         "result": [
+          {
+            "insert": "mangekant2 = 27.52763841",
+            "parts": [
+              {
+                "latex": "\\mathrm{mangekant2} \\approx "
+              },
+              {
+                "latex": "27.52763841",
+                "pick": {
+                  "at": 13,
+                  "kind": "value",
+                  "said": "27.52763841",
+                  "text": "27.52763841"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "\\mathrm{mangekant2} \\approx 27.52763841",
+              "text": "mangekant2 ≈ 27.52763841"
+            }
+          },
           {
             "insert": "C = (5.236067977, 3.804226065)",
             "parts": [
@@ -20893,21 +21043,71 @@
         "status": "ok"
       },
       {
+        "defines": "mangekant3",
         "error": null,
         "figure": true,
+        "form": {
+          "next": null,
+          "now": "exact"
+        },
         "input": "Mangekant((0, 0), (1, 0), (0, 1))",
         "inputLatex": "Mangekant((0,0),(1,0),(0,1))",
         "inputViewLatex": "\\operatorname{Mangekant}((0, 0), (1, 0), (0, 1))",
         "mode": "exact",
         "object": 9,
         "output": {
-          "latex": "\\operatorname{Mangekant}((0, 0), (1, 0), (0, 1))",
-          "text": "Mangekant((0, 0), (1, 0), (0, 1))"
+          "latex": "\\mathrm{mangekant3} = \\frac{1}{2}",
+          "text": "mangekant3 = 1/2"
         },
         "owns": [
           9
         ],
-        "result": [],
+        "result": [
+          {
+            "insert": "mangekant3 = 1/2",
+            "parts": [
+              {
+                "latex": "\\mathrm{mangekant3} = "
+              },
+              {
+                "latex": "\\frac{1}{2}",
+                "pick": {
+                  "at": 13,
+                  "kind": "value",
+                  "said": "1/2",
+                  "text": "1/2"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "\\mathrm{mangekant3} = \\frac{1}{2}",
+              "text": "mangekant3 = 1/2"
+            }
+          },
+          {
+            "insert": "mangekant3 = 0.5",
+            "parts": [
+              {
+                "latex": "\\mathrm{mangekant3} = "
+              },
+              {
+                "latex": "0.5",
+                "pick": {
+                  "at": 13,
+                  "kind": "value",
+                  "said": "0.5",
+                  "text": "0.5"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "\\mathrm{mangekant3} = 0.5",
+              "text": "mangekant3 = 0.5"
+            }
+          }
+        ],
         "row": 6,
         "shown": true,
         "status": "ok"
@@ -21017,23 +21217,51 @@
       },
       {
         "row": {
+          "defines": "mangekant1",
           "error": null,
           "figure": true,
+          "form": {
+            "next": null,
+            "now": "exact"
+          },
           "input": "Mangekant(A, B, (2, 3))",
           "inputLatex": "Mangekant(A,B,(2,3))",
           "inputViewLatex": "\\operatorname{Mangekant}(A, B, (2, 3))",
           "mode": "exact",
           "object": 3,
           "output": {
-            "latex": "\\operatorname{Mangekant}(A, B, (2, 3))",
-            "text": "Mangekant(A, B, (2, 3))"
+            "latex": "\\mathrm{mangekant1} = 6",
+            "text": "mangekant1 = 6"
           },
           "owns": [
             3,
             1,
             2
           ],
-          "result": [],
+          "result": [
+            {
+              "insert": "mangekant1 = 6",
+              "parts": [
+                {
+                  "latex": "\\mathrm{mangekant1} = "
+                },
+                {
+                  "latex": "6",
+                  "pick": {
+                    "at": 13,
+                    "kind": "value",
+                    "said": "6",
+                    "text": "6"
+                  }
+                }
+              ],
+              "sign": "gives",
+              "value": {
+                "latex": "\\mathrm{mangekant1} = 6",
+                "text": "mangekant1 = 6"
+              }
+            }
+          ],
           "row": 3,
           "shown": true,
           "status": "ok"
@@ -21042,7 +21270,7 @@
       },
       {
         "row": {
-          "defines": "C",
+          "defines": "mangekant2",
           "error": null,
           "figure": true,
           "form": {
@@ -21060,8 +21288,8 @@
           "mode": "exact",
           "object": 4,
           "output": {
-            "latex": "\\text{RegulærMangekant}(A, B, 5)",
-            "text": "RegulærMangekant(A, B, 5)"
+            "latex": "\\mathrm{mangekant2} \\approx 27.52763841",
+            "text": "mangekant2 ≈ 27.52763841"
           },
           "owns": [
             4,
@@ -21072,6 +21300,28 @@
             2
           ],
           "result": [
+            {
+              "insert": "mangekant2 = 27.52763841",
+              "parts": [
+                {
+                  "latex": "\\mathrm{mangekant2} \\approx "
+                },
+                {
+                  "latex": "27.52763841",
+                  "pick": {
+                    "at": 13,
+                    "kind": "value",
+                    "said": "27.52763841",
+                    "text": "27.52763841"
+                  }
+                }
+              ],
+              "sign": "gives",
+              "value": {
+                "latex": "\\mathrm{mangekant2} \\approx 27.52763841",
+                "text": "mangekant2 ≈ 27.52763841"
+              }
+            },
             {
               "insert": "C = (5.236067977, 3.804226065)",
               "parts": [
@@ -21198,21 +21448,71 @@
       },
       {
         "row": {
+          "defines": "mangekant3",
           "error": null,
           "figure": true,
+          "form": {
+            "next": null,
+            "now": "exact"
+          },
           "input": "Mangekant((0, 0), (1, 0), (0, 1))",
           "inputLatex": "Mangekant((0,0),(1,0),(0,1))",
           "inputViewLatex": "\\operatorname{Mangekant}((0, 0), (1, 0), (0, 1))",
           "mode": "exact",
           "object": 9,
           "output": {
-            "latex": "\\operatorname{Mangekant}((0, 0), (1, 0), (0, 1))",
-            "text": "Mangekant((0, 0), (1, 0), (0, 1))"
+            "latex": "\\mathrm{mangekant3} = \\frac{1}{2}",
+            "text": "mangekant3 = 1/2"
           },
           "owns": [
             9
           ],
-          "result": [],
+          "result": [
+            {
+              "insert": "mangekant3 = 1/2",
+              "parts": [
+                {
+                  "latex": "\\mathrm{mangekant3} = "
+                },
+                {
+                  "latex": "\\frac{1}{2}",
+                  "pick": {
+                    "at": 13,
+                    "kind": "value",
+                    "said": "1/2",
+                    "text": "1/2"
+                  }
+                }
+              ],
+              "sign": "gives",
+              "value": {
+                "latex": "\\mathrm{mangekant3} = \\frac{1}{2}",
+                "text": "mangekant3 = 1/2"
+              }
+            },
+            {
+              "insert": "mangekant3 = 0.5",
+              "parts": [
+                {
+                  "latex": "\\mathrm{mangekant3} = "
+                },
+                {
+                  "latex": "0.5",
+                  "pick": {
+                    "at": 13,
+                    "kind": "value",
+                    "said": "0.5",
+                    "text": "0.5"
+                  }
+                }
+              ],
+              "sign": "gives",
+              "value": {
+                "latex": "\\mathrm{mangekant3} = 0.5",
+                "text": "mangekant3 = 0.5"
+              }
+            }
+          ],
           "row": 6,
           "shown": true,
           "status": "ok"
@@ -25310,21 +25610,71 @@
         "status": "ok"
       },
       {
+        "defines": "mangekant1",
         "error": null,
         "figure": true,
+        "form": {
+          "next": null,
+          "now": "exact"
+        },
         "input": "Mangekant((5, 5), (6, 5), (5, 6))",
         "inputLatex": "Mangekant((5,5),(6,5),(5,6))",
         "inputViewLatex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
         "mode": "exact",
         "object": 7,
         "output": {
-          "latex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
-          "text": "Mangekant((5, 5), (6, 5), (5, 6))"
+          "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+          "text": "mangekant1 = 1/2"
         },
         "owns": [
           7
         ],
-        "result": [],
+        "result": [
+          {
+            "insert": "mangekant1 = 1/2",
+            "parts": [
+              {
+                "latex": "\\mathrm{mangekant1} = "
+              },
+              {
+                "latex": "\\frac{1}{2}",
+                "pick": {
+                  "at": 13,
+                  "kind": "value",
+                  "said": "1/2",
+                  "text": "1/2"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+              "text": "mangekant1 = 1/2"
+            }
+          },
+          {
+            "insert": "mangekant1 = 0.5",
+            "parts": [
+              {
+                "latex": "\\mathrm{mangekant1} = "
+              },
+              {
+                "latex": "0.5",
+                "pick": {
+                  "at": 13,
+                  "kind": "value",
+                  "said": "0.5",
+                  "text": "0.5"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "\\mathrm{mangekant1} = 0.5",
+              "text": "mangekant1 = 0.5"
+            }
+          }
+        ],
         "row": 7,
         "shown": true,
         "status": "ok"
@@ -25607,21 +25957,71 @@
       },
       {
         "row": {
+          "defines": "mangekant1",
           "error": null,
           "figure": true,
+          "form": {
+            "next": null,
+            "now": "exact"
+          },
           "input": "Mangekant((5, 5), (6, 5), (5, 6))",
           "inputLatex": "Mangekant((5,5),(6,5),(5,6))",
           "inputViewLatex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
           "mode": "exact",
           "object": 7,
           "output": {
-            "latex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
-            "text": "Mangekant((5, 5), (6, 5), (5, 6))"
+            "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+            "text": "mangekant1 = 1/2"
           },
           "owns": [
             7
           ],
-          "result": [],
+          "result": [
+            {
+              "insert": "mangekant1 = 1/2",
+              "parts": [
+                {
+                  "latex": "\\mathrm{mangekant1} = "
+                },
+                {
+                  "latex": "\\frac{1}{2}",
+                  "pick": {
+                    "at": 13,
+                    "kind": "value",
+                    "said": "1/2",
+                    "text": "1/2"
+                  }
+                }
+              ],
+              "sign": "gives",
+              "value": {
+                "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+                "text": "mangekant1 = 1/2"
+              }
+            },
+            {
+              "insert": "mangekant1 = 0.5",
+              "parts": [
+                {
+                  "latex": "\\mathrm{mangekant1} = "
+                },
+                {
+                  "latex": "0.5",
+                  "pick": {
+                    "at": 13,
+                    "kind": "value",
+                    "said": "0.5",
+                    "text": "0.5"
+                  }
+                }
+              ],
+              "sign": "gives",
+              "value": {
+                "latex": "\\mathrm{mangekant1} = 0.5",
+                "text": "mangekant1 = 0.5"
+              }
+            }
+          ],
           "row": 7,
           "shown": true,
           "status": "ok"
@@ -25956,21 +26356,71 @@
             "status": "ok"
           },
           {
+            "defines": "mangekant1",
             "error": null,
             "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
             "input": "Mangekant((5, 5), (6, 5), (5, 6))",
             "inputLatex": "Mangekant((5,5),(6,5),(5,6))",
             "inputViewLatex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
             "mode": "exact",
             "object": 7,
             "output": {
-              "latex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
-              "text": "Mangekant((5, 5), (6, 5), (5, 6))"
+              "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+              "text": "mangekant1 = 1/2"
             },
             "owns": [
               7
             ],
-            "result": [],
+            "result": [
+              {
+                "insert": "mangekant1 = 1/2",
+                "parts": [
+                  {
+                    "latex": "\\mathrm{mangekant1} = "
+                  },
+                  {
+                    "latex": "\\frac{1}{2}",
+                    "pick": {
+                      "at": 13,
+                      "kind": "value",
+                      "said": "1/2",
+                      "text": "1/2"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+                  "text": "mangekant1 = 1/2"
+                }
+              },
+              {
+                "insert": "mangekant1 = 0.5",
+                "parts": [
+                  {
+                    "latex": "\\mathrm{mangekant1} = "
+                  },
+                  {
+                    "latex": "0.5",
+                    "pick": {
+                      "at": 13,
+                      "kind": "value",
+                      "said": "0.5",
+                      "text": "0.5"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{mangekant1} = 0.5",
+                  "text": "mangekant1 = 0.5"
+                }
+              }
+            ],
             "row": 7,
             "shown": true,
             "status": "ok"
@@ -26324,21 +26774,71 @@
             "status": "ok"
           },
           {
+            "defines": "mangekant1",
             "error": null,
             "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
             "input": "Mangekant((5, 5), (6, 5), (5, 6))",
             "inputLatex": "Mangekant((5,5),(6,5),(5,6))",
             "inputViewLatex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
             "mode": "exact",
             "object": 7,
             "output": {
-              "latex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
-              "text": "Mangekant((5, 5), (6, 5), (5, 6))"
+              "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+              "text": "mangekant1 = 1/2"
             },
             "owns": [
               7
             ],
-            "result": [],
+            "result": [
+              {
+                "insert": "mangekant1 = 1/2",
+                "parts": [
+                  {
+                    "latex": "\\mathrm{mangekant1} = "
+                  },
+                  {
+                    "latex": "\\frac{1}{2}",
+                    "pick": {
+                      "at": 13,
+                      "kind": "value",
+                      "said": "1/2",
+                      "text": "1/2"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+                  "text": "mangekant1 = 1/2"
+                }
+              },
+              {
+                "insert": "mangekant1 = 0.5",
+                "parts": [
+                  {
+                    "latex": "\\mathrm{mangekant1} = "
+                  },
+                  {
+                    "latex": "0.5",
+                    "pick": {
+                      "at": 13,
+                      "kind": "value",
+                      "said": "0.5",
+                      "text": "0.5"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{mangekant1} = 0.5",
+                  "text": "mangekant1 = 0.5"
+                }
+              }
+            ],
             "row": 7,
             "shown": true,
             "status": "ok"
@@ -26693,21 +27193,71 @@
             "status": "ok"
           },
           {
+            "defines": "mangekant1",
             "error": null,
             "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
             "input": "Mangekant((5, 5), (6, 5), (5, 6))",
             "inputLatex": "Mangekant((5,5),(6,5),(5,6))",
             "inputViewLatex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
             "mode": "exact",
             "object": 7,
             "output": {
-              "latex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
-              "text": "Mangekant((5, 5), (6, 5), (5, 6))"
+              "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+              "text": "mangekant1 = 1/2"
             },
             "owns": [
               7
             ],
-            "result": [],
+            "result": [
+              {
+                "insert": "mangekant1 = 1/2",
+                "parts": [
+                  {
+                    "latex": "\\mathrm{mangekant1} = "
+                  },
+                  {
+                    "latex": "\\frac{1}{2}",
+                    "pick": {
+                      "at": 13,
+                      "kind": "value",
+                      "said": "1/2",
+                      "text": "1/2"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+                  "text": "mangekant1 = 1/2"
+                }
+              },
+              {
+                "insert": "mangekant1 = 0.5",
+                "parts": [
+                  {
+                    "latex": "\\mathrm{mangekant1} = "
+                  },
+                  {
+                    "latex": "0.5",
+                    "pick": {
+                      "at": 13,
+                      "kind": "value",
+                      "said": "0.5",
+                      "text": "0.5"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{mangekant1} = 0.5",
+                  "text": "mangekant1 = 0.5"
+                }
+              }
+            ],
             "row": 7,
             "shown": true,
             "status": "ok"
@@ -27042,21 +27592,71 @@
             "status": "ok"
           },
           {
+            "defines": "mangekant1",
             "error": null,
             "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
             "input": "Mangekant((5, 5), (6, 5), (5, 6))",
             "inputLatex": "Mangekant((5,5),(6,5),(5,6))",
             "inputViewLatex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
             "mode": "exact",
             "object": 7,
             "output": {
-              "latex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
-              "text": "Mangekant((5, 5), (6, 5), (5, 6))"
+              "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+              "text": "mangekant1 = 1/2"
             },
             "owns": [
               7
             ],
-            "result": [],
+            "result": [
+              {
+                "insert": "mangekant1 = 1/2",
+                "parts": [
+                  {
+                    "latex": "\\mathrm{mangekant1} = "
+                  },
+                  {
+                    "latex": "\\frac{1}{2}",
+                    "pick": {
+                      "at": 13,
+                      "kind": "value",
+                      "said": "1/2",
+                      "text": "1/2"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+                  "text": "mangekant1 = 1/2"
+                }
+              },
+              {
+                "insert": "mangekant1 = 0.5",
+                "parts": [
+                  {
+                    "latex": "\\mathrm{mangekant1} = "
+                  },
+                  {
+                    "latex": "0.5",
+                    "pick": {
+                      "at": 13,
+                      "kind": "value",
+                      "said": "0.5",
+                      "text": "0.5"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{mangekant1} = 0.5",
+                  "text": "mangekant1 = 0.5"
+                }
+              }
+            ],
             "row": 7,
             "shown": true,
             "status": "ok"
@@ -27411,21 +28011,71 @@
             "status": "ok"
           },
           {
+            "defines": "mangekant1",
             "error": null,
             "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
             "input": "Mangekant((5, 5), (6, 5), (5, 6))",
             "inputLatex": "Mangekant((5,5),(6,5),(5,6))",
             "inputViewLatex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
             "mode": "exact",
             "object": 7,
             "output": {
-              "latex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
-              "text": "Mangekant((5, 5), (6, 5), (5, 6))"
+              "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+              "text": "mangekant1 = 1/2"
             },
             "owns": [
               7
             ],
-            "result": [],
+            "result": [
+              {
+                "insert": "mangekant1 = 1/2",
+                "parts": [
+                  {
+                    "latex": "\\mathrm{mangekant1} = "
+                  },
+                  {
+                    "latex": "\\frac{1}{2}",
+                    "pick": {
+                      "at": 13,
+                      "kind": "value",
+                      "said": "1/2",
+                      "text": "1/2"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+                  "text": "mangekant1 = 1/2"
+                }
+              },
+              {
+                "insert": "mangekant1 = 0.5",
+                "parts": [
+                  {
+                    "latex": "\\mathrm{mangekant1} = "
+                  },
+                  {
+                    "latex": "0.5",
+                    "pick": {
+                      "at": 13,
+                      "kind": "value",
+                      "said": "0.5",
+                      "text": "0.5"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{mangekant1} = 0.5",
+                  "text": "mangekant1 = 0.5"
+                }
+              }
+            ],
             "row": 7,
             "shown": true,
             "status": "ok"
@@ -27761,21 +28411,71 @@
             "status": "ok"
           },
           {
+            "defines": "mangekant1",
             "error": null,
             "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
             "input": "Mangekant((5, 5), (6, 5), (5, 6))",
             "inputLatex": "Mangekant((5,5),(6,5),(5,6))",
             "inputViewLatex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
             "mode": "exact",
             "object": 7,
             "output": {
-              "latex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
-              "text": "Mangekant((5, 5), (6, 5), (5, 6))"
+              "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+              "text": "mangekant1 = 1/2"
             },
             "owns": [
               7
             ],
-            "result": [],
+            "result": [
+              {
+                "insert": "mangekant1 = 1/2",
+                "parts": [
+                  {
+                    "latex": "\\mathrm{mangekant1} = "
+                  },
+                  {
+                    "latex": "\\frac{1}{2}",
+                    "pick": {
+                      "at": 13,
+                      "kind": "value",
+                      "said": "1/2",
+                      "text": "1/2"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+                  "text": "mangekant1 = 1/2"
+                }
+              },
+              {
+                "insert": "mangekant1 = 0.5",
+                "parts": [
+                  {
+                    "latex": "\\mathrm{mangekant1} = "
+                  },
+                  {
+                    "latex": "0.5",
+                    "pick": {
+                      "at": 13,
+                      "kind": "value",
+                      "said": "0.5",
+                      "text": "0.5"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{mangekant1} = 0.5",
+                  "text": "mangekant1 = 0.5"
+                }
+              }
+            ],
             "row": 7,
             "shown": true,
             "status": "ok"
@@ -28111,21 +28811,71 @@
             "status": "ok"
           },
           {
+            "defines": "mangekant1",
             "error": null,
             "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
             "input": "Mangekant((5, 5), (6, 5), (5, 6))",
             "inputLatex": "Mangekant((5,5),(6,5),(5,6))",
             "inputViewLatex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
             "mode": "exact",
             "object": 7,
             "output": {
-              "latex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
-              "text": "Mangekant((5, 5), (6, 5), (5, 6))"
+              "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+              "text": "mangekant1 = 1/2"
             },
             "owns": [
               7
             ],
-            "result": [],
+            "result": [
+              {
+                "insert": "mangekant1 = 1/2",
+                "parts": [
+                  {
+                    "latex": "\\mathrm{mangekant1} = "
+                  },
+                  {
+                    "latex": "\\frac{1}{2}",
+                    "pick": {
+                      "at": 13,
+                      "kind": "value",
+                      "said": "1/2",
+                      "text": "1/2"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+                  "text": "mangekant1 = 1/2"
+                }
+              },
+              {
+                "insert": "mangekant1 = 0.5",
+                "parts": [
+                  {
+                    "latex": "\\mathrm{mangekant1} = "
+                  },
+                  {
+                    "latex": "0.5",
+                    "pick": {
+                      "at": 13,
+                      "kind": "value",
+                      "said": "0.5",
+                      "text": "0.5"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{mangekant1} = 0.5",
+                  "text": "mangekant1 = 0.5"
+                }
+              }
+            ],
             "row": 7,
             "shown": true,
             "status": "ok"
@@ -28461,21 +29211,71 @@
             "status": "ok"
           },
           {
+            "defines": "mangekant1",
             "error": null,
             "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
             "input": "Mangekant((5, 5), (6, 5), (5, 6))",
             "inputLatex": "Mangekant((5,5),(6,5),(5,6))",
             "inputViewLatex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
             "mode": "exact",
             "object": 7,
             "output": {
-              "latex": "\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6))",
-              "text": "Mangekant((5, 5), (6, 5), (5, 6))"
+              "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+              "text": "mangekant1 = 1/2"
             },
             "owns": [
               7
             ],
-            "result": [],
+            "result": [
+              {
+                "insert": "mangekant1 = 1/2",
+                "parts": [
+                  {
+                    "latex": "\\mathrm{mangekant1} = "
+                  },
+                  {
+                    "latex": "\\frac{1}{2}",
+                    "pick": {
+                      "at": 13,
+                      "kind": "value",
+                      "said": "1/2",
+                      "text": "1/2"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{mangekant1} = \\frac{1}{2}",
+                  "text": "mangekant1 = 1/2"
+                }
+              },
+              {
+                "insert": "mangekant1 = 0.5",
+                "parts": [
+                  {
+                    "latex": "\\mathrm{mangekant1} = "
+                  },
+                  {
+                    "latex": "0.5",
+                    "pick": {
+                      "at": 13,
+                      "kind": "value",
+                      "said": "0.5",
+                      "text": "0.5"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{mangekant1} = 0.5",
+                  "text": "mangekant1 = 0.5"
+                }
+              }
+            ],
             "row": 7,
             "shown": true,
             "status": "ok"

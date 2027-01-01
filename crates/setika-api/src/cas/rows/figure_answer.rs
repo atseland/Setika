@@ -644,15 +644,16 @@ pub(super) fn figure_outcome(
         // En sirkel med negativ radius har ingen likning (`x^2 + y^2 = 1` for radius −1).
         (outcome.lines, outcome.output, outcome.decimal) = Default::default();
     }
-    // En mangekant i rommet viser arealet sitt; finnes det ikke, sier raden hvorfor.
-    if outcome.error.is_none()
-        && outcome.note.is_none()
-        && let Some(points) = object.and_then(|o| match &o.value {
-            setika_geo::GeoValue::Space(setika_geo::SpaceValue::Polygon(points)) => Some(points),
+    // En mangekant viser arealet sitt; finnes det ikke, sier raden hvorfor.
+    if outcome.error.is_none() && outcome.note.is_none() {
+        outcome.note = object.and_then(|o| match &o.value {
+            setika_geo::GeoValue::Space(setika_geo::SpaceValue::Polygon(points)) => {
+                setika_geo::corner_fault(points)
+            }
+            setika_geo::GeoValue::Polygon(points) => setika_geo::geom::crosses_itself(points)
+                .then(|| setika_expr::msg!("geo.polygonCrosses")),
             _ => None,
-        })
-    {
-        outcome.note = setika_geo::corner_fault(points);
+        });
     }
     if object.is_none()
         && outcome.lines.is_empty()

@@ -314,6 +314,30 @@ pub(crate) fn exact_measure(
     in_written_form(call, exact)
 }
 
+/// Arealet `area(mangekant)` slik `Areal(Mangekant(…))` med de skrevne hjørnene svarer: eksakt med
+/// røtter i hjørnene, og med desimaler når hjørnene har det og ingen siffer faller bort (D45).
+pub(crate) fn exact_polygon_area(
+    c: &Construction,
+    polygon: &GeoObject,
+    area: &str,
+    figure: f64,
+    cas: &engine::SymbolicCas,
+) -> Option<Expr> {
+    let written = c.definition_expr(polygon.id).ok()?;
+    let corners = written.assigned_value().unwrap_or(&written).clone();
+    let is_polygon =
+        |name: &str| commands::named(name).any(|r| r.op == Op::Space(commands::SpaceOp::Polygon));
+    matches!(&corners, Expr::Call { name, .. } if is_polygon(name)).then_some(())?;
+    if super::measure::found_numerically(c, polygon.id) {
+        return None;
+    }
+    let call = Expr::call(area, vec![corners]);
+    let formula = super::measure::measured(&call, c, &engine::Definitions::new());
+    let exact = super::figure_answer::unrounded(&formula, cas)?;
+    close(c, &exact, figure).then_some(())?;
+    in_written_form(&formula, exact)
+}
+
 /// Medianen fra det første hjørnet til midtpunktet av de to andre.
 pub(super) fn median(points: &[Expr]) -> Option<(Expr, Expr)> {
     let [p, b, c] = points else { return None };

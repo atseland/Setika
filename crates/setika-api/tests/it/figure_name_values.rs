@@ -159,6 +159,50 @@ fn the_name_of_a_conic_follows_the_row_and_its_form() {
     assert_eq!(seen(&s)[1], "k");
 }
 
+/// D25: raden som lager en mangekant, viser arealet, med og uten navn, eksakt som `Areal(…)`.
+#[test]
+fn a_polygon_row_shows_the_area() {
+    for (corners, area) in [
+        ("(0, 0), (3, 0), (0, 4)", "6"),
+        ("(0, 0), (1.5, 0), (0, 3)", "2.25"),
+        ("(0, 0), (sqrt(2), 0), (0, 3)", "3*sqrt(2)/2"),
+        ("(0, 0), (1, 1), (2, 2)", "0"),
+    ] {
+        let mut s = rows(&[]);
+        assert_eq!(answer_of(&mut s, &format!("T := Mangekant({corners})")), format!("T = {area}"));
+        let row = put(&mut s, &format!("Mangekant({corners})"));
+        assert_eq!(answer(&row), format!("mangekant1 = {area}"));
+        assert_eq!(answer_of(&mut s, &format!("Areal(Mangekant({corners}))")), area);
+    }
+    // Arealet følger hjørnene, og er borte når mangekanten er slettet.
+    let mut s = rows(&["P := (3, 0)", "T := Mangekant((0, 0), P, (0, 4))"]);
+    put_at(&mut s, 1, "P := (6, 0)");
+    assert_eq!(seen(&s)[1], "T = 12");
+    assert_eq!(answer_of(&mut s, "Speil(T, (0, 0))"), "T' = 12");
+}
+
+/// Krysser sidene hverandre, finnes det ikke noe areal, og raden sier hvorfor, som i rommet.
+#[test]
+fn a_polygon_with_crossing_sides_says_why_it_has_no_area() {
+    for name in ["", "K := "] {
+        let mut s = rows(&[]);
+        let row = put(&mut s, &format!("{name}Mangekant((0, 0), (2, 2), (2, 0), (0, 2))"));
+        assert!(row.result.is_empty() && row.shown, "{row:?}");
+        assert_eq!(row.note.unwrap().code, "geo.polygonCrosses");
+    }
+}
+
+/// En rad med flere krav har én svarlinje med navnet, som én ulikhet.
+#[test]
+fn a_region_with_several_requirements_has_one_line() {
+    for text in ["x > 0 og y > 1", "x > 0 eller y > 1", "1 < x < 3"] {
+        let mut s = rows(&[]);
+        let row = put(&mut s, text);
+        assert_eq!(row.result.len(), 1, "{row:?}");
+        assert!(row.result[0].value.text.starts_with("ul1: "), "{row:?}");
+    }
+}
+
 #[test]
 fn a_figure_without_one_number_cannot_be_used_in_arithmetic() {
     let mut s =
