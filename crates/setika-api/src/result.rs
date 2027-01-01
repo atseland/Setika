@@ -588,7 +588,7 @@ pub(crate) fn decimal_lines(
 /// Desimalformen av et svar med frie navn eller betingelser (E85 (3)): `sqrt(2)*a` blir
 /// `1.414213562*a`, og `x = sqrt(2)/a når a ≠ 0` får tallene som desimaltall og beholder
 /// betingelsen. En funksjonsdefinisjon har ingen slik
-/// form; `None` også når ingen tall endres (`x = sqrt(a)`).
+/// form; `None` også når ingen tall endres (`x = sqrt(a)`), og når et krav ville gått tapt.
 fn symbolic_decimal(read: &Expr, degrees: bool) -> Option<Vec<ResultLine>> {
     if read.free_symbols().is_empty() || matches!(read, Expr::Assign { params: Some(_), .. }) {
         return None;
@@ -596,6 +596,12 @@ fn symbolic_decimal(read: &Expr, degrees: bool) -> Option<Vec<ResultLine>> {
     let decimal = rounded_expr(&engine::decimal_of(degrees, read).ok()?);
     // Bare når et tall faktisk er blitt desimaltall; `x/2 + a` som `a + x/2` er samme svar.
     if decimals(&decimal) <= decimals(read) {
+        return None;
+    }
+    // Desimalformen er regnet ut på nytt. Forkortet den bort et krav (`x^2/x = sqrt(2)*x` som
+    // `x = 1.414*x`), er den ikke det samme svaret, og raden har bare den eksakte formen (D345).
+    let part = |e: &Expr| e.assigned_value().unwrap_or(e).clone();
+    if !setika_cas::lost_conditions(&part(read), &part(&decimal), None).is_empty() {
         return None;
     }
     let value = shown(&decimal);

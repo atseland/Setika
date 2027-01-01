@@ -76,6 +76,11 @@ fn an_equation_is_not_cancelled_when_a_requirement_goes() {
         ("x^2/x = 0", "x^2/x = 0", "{}"),
         ("(x^3-x)/x = 0", "(x^3 - x)/x = 0", "x = -1 ∨ x = 1"),
         ("(x^2-4)/(x-2) < 5", "(x^2 - 4)/(x - 2) < 5", "x < 2 ∨ 2 < x < 3"),
+        // Kravet i den ene grenen er ikke kravet den andre mister.
+        ("x^2/x = 0 eller 1/x = 1", "ul1: x^2/x = 0 ∨ 1/x = 1", "x = 1"),
+        // En kommando i likningen skjuler ikke kravet resten av den mister.
+        ("x^2/x = Deriver(x^2)", "x^2/x = Deriver(x^2)", "{}"),
+        ("x^3/x + Deriver(x) = 1", "x^3/x + Deriver(x) = 1", "{}"),
         ("(x^2-4)/(x-2) = 4 og x > 0", "ul1: (x^2 - 4)/(x - 2) = 4 ∧ x > 0", "{}"),
     ] {
         let direct = format!("Løs({written})");
@@ -89,6 +94,27 @@ fn an_equation_is_not_cancelled_when_a_requirement_goes() {
     let got = rows(&["2x + 4 = x + 1", "(2x+4)/2 = 3", "(x^2-1)/(x-1)", "$3 = 2", "Løs($4)"]);
     let answers: Vec<&str> = got.iter().map(|(_, a)| a.as_str()).collect();
     assert_eq!(answers, ["2*x + 4 = x + 1", "x + 2 = 3", "x + 1", "x + 1 = 2", "x = 1"]);
+}
+
+/// Med desimalsvar har en slik likning ingen desimalform: den er regnet ut på nytt, uten kravet.
+#[test]
+fn the_decimal_form_does_not_lose_a_requirement() {
+    let mut s = crate::common::ten_digits();
+    let mut settings = s.settings();
+    settings.answer_form = setika_doc::AnswerForm::Decimal;
+    s.set_settings(settings);
+    for (at, (text, shown)) in [
+        ("x^2/x = sqrt(2)*x", "x^2/x = sqrt(2)*x"),
+        ("Løs($1)", "{}"),
+        ("u := x^2/x = sqrt(2)*x", "u: x^2/x = sqrt(2)*x"),
+        ("a*x = 1/4", "a*x = 0.25"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        s.cas_eval(at + 1, text, CasMode::Exact);
+        assert_eq!(s.cas_rows().remove(at).output.unwrap().text, shown, "{text}");
+    }
 }
 
 /// R4: en brøk i en definisjon forkortes ikke, heller ikke når ingen krav forsvinner. Kjente

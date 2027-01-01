@@ -453,8 +453,28 @@ pub(crate) fn computed_range(expr: &Expr, var: &str, out: &mut Vec<Constraint>) 
 /// svaret også. Et krav som alltid holder (`x^2 + 1 ≥ 0`), eller som følger av kravene svaret
 /// fortsatt har, er ikke tapt; det prøves i nullpunktene til kravet (og like ved dem) når de kan
 /// finnes eksakt, ellers med stikkprøver (kvarte tall fra -4 til 4). Gir
-/// ulikhetene (`x ≥ 0`, `x ≠ 1`) som betingelser.
+/// ulikhetene (`x ≥ 0`, `x ≠ 1`) som betingelser. Grenene i `eller` og elementene i en liste gjelder
+/// hver for seg: kravet i `1/x = 1` er ikke kravet `x^2/x = 0` mistet.
 pub fn lost_conditions(written: &Expr, answer: &Expr, domain: Option<&Expr>) -> Vec<Expr> {
+    let parts: Option<(Vec<&Expr>, Vec<&Expr>)> = match (written, answer) {
+        (
+            Expr::Binary { op: BinaryOp::Or, lhs: w1, rhs: w2 },
+            Expr::Binary { op: BinaryOp::Or, lhs: a1, rhs: a2 },
+        ) => Some((vec![w1, w2], vec![a1, a2])),
+        (Expr::List(w), Expr::List(a)) if w.len() == a.len() => {
+            Some((w.iter().collect(), a.iter().collect()))
+        }
+        _ => None,
+    };
+    if let Some((written, answer)) = parts {
+        let mut lost = Vec::new();
+        for c in written.iter().zip(answer).flat_map(|(w, a)| lost_conditions(w, a, domain)) {
+            if !lost.contains(&c) {
+                lost.push(c);
+            }
+        }
+        return lost;
+    }
     let vars: Vec<String> = written.free_symbols().into_iter().collect();
     if vars.is_empty() {
         return Vec::new();

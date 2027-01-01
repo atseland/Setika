@@ -191,14 +191,33 @@ fn lost_domain(question: &Expr, result: &Expr) -> Vec<Expr> {
             && !matches!(e, Expr::Text(_))
             && !setika_cas::has_conditions(e)
     };
+    // En kommando i likningen (`x^2/x = Deriver(x^2)`) skjuler ikke kravet resten av den mister.
+    fn lost_in(
+        w: &Expr,
+        a: &Expr,
+        domain: Option<&Expr>,
+        rewritten: &dyn Fn(&Expr) -> bool,
+    ) -> Vec<Expr> {
+        match rewritten(w) {
+            true => setika_cas::lost_conditions(w, a, domain),
+            false if matches!(w, Expr::Call { name, .. } if setika_cas::command_op(name).is_some()) => {
+                Vec::new()
+            }
+            false => {
+                let parts = w.children().into_iter();
+                parts.flat_map(|part| lost_in(part, a, domain, rewritten)).collect()
+            }
+        }
+    }
     match (question, result) {
         (Expr::Assign { params, pieces: written, .. }, Expr::Assign { pieces, .. })
             if written.len() == pieces.len() =>
         {
             let mut lost: Vec<Expr> = Vec::new();
             for (w, a) in written.iter().zip(pieces) {
-                if rewritten(&w.value) && answer(&a.value, params.is_none()) {
-                    for c in setika_cas::lost_conditions(&w.value, &a.value, w.condition.as_ref()) {
+                let whole = rewritten(&w.value) || states(&w.value);
+                if whole && answer(&a.value, params.is_none()) {
+                    for c in lost_in(&w.value, &a.value, w.condition.as_ref(), &rewritten) {
                         if !lost.contains(&c) {
                             lost.push(c);
                         }
@@ -208,7 +227,7 @@ fn lost_domain(question: &Expr, result: &Expr) -> Vec<Expr> {
             lost
         }
         (Expr::Assign { .. }, _) | (_, Expr::Assign { .. }) => Vec::new(),
-        (q, r) if rewritten(q) && answer(r, true) => setika_cas::lost_conditions(q, r, None),
+        (q, r) if (rewritten(q) || states(q)) && answer(r, true) => lost_in(q, r, None, &rewritten),
         _ => Vec::new(),
     }
 }
