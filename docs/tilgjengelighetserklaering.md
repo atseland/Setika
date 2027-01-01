@@ -62,9 +62,9 @@ Arkiv-menyen), eller e-post til setika@lektorseland.no. Vi svarer innen 14 dager
 1. Svarfristen er 14 dager, og landingssiden på https://cas.lektorseland.no/ lenker til erklæringen (eierens valg
    2026-12-24, #4). Kontaktpunktet er skjemaet på https://cas.lektorseland.no/tilbakemelding/ og
    setika@lektorseland.no; noen må lese den innboksen. Skjemaet lagrer meldingene på VPS-en, og macen henter dem hver
-   fjerde time (`deploy/README.md` i Math-RAG). «Om Setika» lenker også til denne fila i det offentlige repoet (en
-   linje i `NOTICE`, som vises rett under personvernet; skallet åpner bare adresser derfra og skjemaet). Flyttes
-   erklæringen (for eksempel til uustatus.no), byttes adressen i `NOTICE` og på landingssiden.
+   fjerde time (`deploy/README.md` i Math-RAG). «Om Setika» lenker også til denne fila i det offentlige repoet, rett
+   under personvernet. Flyttes erklæringen (for eksempel til uustatus.no), byttes adressen (`STATEMENT_URL`) i
+   `AboutDialog.tsx` og `src-tauri/src/lib.rs`, og på landingssiden.
 2. Be Tilsynet om tilgang til leverandørportalen (organisasjonsnummer, ID-porten) og legge inn
    leverandørvurderingen.
 3. La et menneske gå gjennom sjekklista i [universell-utforming.md](universell-utforming.md) med

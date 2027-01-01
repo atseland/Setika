@@ -1,23 +1,29 @@
 # Navn, ikon og kreditering
 
-Koden i Setika er lisensiert under [Apache License 2.0](LICENSE). Lisensen gjelder koden. Den gir
-ingen rett til å bruke navnene **Setika** og **Lektor Seland**, appikonet eller annet som kjennetegner
-Setika (se avsnitt 6 i lisensen). Navnene og ikonet tilhører Aleksander Trovum Seland, registrert eller
-ikke.
+Innholdet i repoet er lisensiert under [Apache License 2.0](LICENSE), unntatt appikonet, logoen og deler
+med egen lisens (se [skriftene](docs/lisenser-skrifter.md), [Python-delen](docs/lisenser-python.md) og
+[lisenstekstene](docs/lisenser)). Navnene **Setika** og **Lektor Seland**, appikonet og logoen tilhører
+Aleksander Trovum Seland, registrert eller ikke.
 
-## Kopier og videreutvikling
+## Dette kan du gjøre uten å spørre
 
-Du kan kopiere, endre, dele og selge koden etter vilkårene i lisensen. Lager du en egen versjon, gjelder
-dette:
+- Installere og dele ut Setika uendret, med navn og ikon, for eksempel på elevmaskiner.
+- Omtale Setika ved navn, for eksempel i undervisning, artikler og anmeldelser.
+- Skrive at din versjon er basert på Setika.
 
-- **Gi den eget navn og ikon.** Den kan ikke hete Setika eller bruke appikonet.
-- **Krediter originalen** med teksten **«Basert på Setika»** og en lenke til
-  <https://github.com/atseland/Setika>, der versjonen viser opphav og lisenser (for eksempel i et
-  Om-vindu) og i README eller dokumentasjonen. Fila [NOTICE](NOTICE) må følge med etter avsnitt 4(d) i
-  lisensen.
+## Lager du en egen versjon
+
+Du kan endre, dele og selge koden etter vilkårene i lisensen. Da gjelder dette:
+
+- **Gi den eget navn og ikon.** Den kan ikke hete Setika eller bruke appikonet eller logoen.
+- **Ta med teksten i [NOTICE](NOTICE)**, slik avsnitt 4(d) i lisensen krever.
 - **Ikke gi inntrykk av at den er den offisielle Setika**, eller at den er laget eller godkjent av
   Lektor Seland.
 
-## Offisiell kilde
+Vi setter pris på «Basert på Setika» med lenke til <https://github.com/atseland/Setika> i Om-vinduet og
+README.
 
-Den offisielle Setika finnes bare på <https://github.com/atseland/Setika> og i utgivelsene der.
+## Offisielle kilder
+
+- Kode og utgivelser: <https://github.com/atseland/Setika>
+- Webappen: <https://cas.lektorseland.no/app/>. Den flytter senere til setika.no.

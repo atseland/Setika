@@ -58,6 +58,12 @@ export const ALLOWED = [
     why: "«Send tilbakemelding» i Arkiv (src/shared/feedback.ts): en lenke eleven velger, aldri hentet av appen",
   },
   {
+    host: "github.com",
+    url: /^https:\/\/github\.com\/atseland\/Setika\/blob\/main\/docs\/tilgjengelighetserklaering\.md$/,
+    file: /^assets\/AboutDialog-[\w-]+\.js$/,
+    why: "lenken til tilgjengelighetserklæringen i «Om Setika»: en lenke eleven velger, aldri hentet av appen",
+  },
+  {
     host: "example.com",
     file: /^assets\/run-[\w-]+\.js$/,
     why: "selvtesten (src/selftest/run.ts) viser at et kall ut av domenet blir stoppet",

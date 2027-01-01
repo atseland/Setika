@@ -50,6 +50,10 @@ function parts(table: string): Part[] {
   });
 }
 
+/** Adressen skallet godtar; den samme står i `src-tauri/src/lib.rs` (`STATEMENT_URL`). */
+const STATEMENT_URL =
+  "https://github.com/atseland/Setika/blob/main/docs/tilgjengelighetserklaering.md";
+
 const groups = [
   { title: "about.fonts", parts: parts(fontsTable) },
   { title: "about.python", parts: parts(pythonTable) },
@@ -67,7 +71,7 @@ const groups = [
   },
 ] as const;
 
-/** En adresse fra NOTICE. Under eksamen og i eksamensprofilen bare som tekst; i appen åpner skallet den i nettleseren. */
+/** En adresse. Under eksamen og i eksamensprofilen bare som tekst; i appen åpner skallet den i nettleseren. */
 function Link(props: { href: string }) {
   return (
     <Show when={!examLocked()} fallback={<span class="about-url">{props.href}</span>}>
@@ -139,6 +143,12 @@ export default function AboutDialog(props: { onClose: () => void }) {
           <Show when={updates()?.configured}>
             <p>{t("privacy.update")}</p>
           </Show>
+        </section>
+        <section>
+          <h3>{t("about.accessibility")}</h3>
+          <p>
+            {t("about.statement")} <Link href={STATEMENT_URL} />
+          </p>
         </section>
         <section class="about-notice" aria-label={t("about.notice")}>
           <For each={lines}>{(line) => <NoticeLine line={line} />}</For>

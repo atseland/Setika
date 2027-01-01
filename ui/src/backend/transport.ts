@@ -411,8 +411,8 @@ export function setZoom(factor: number) {
   else document.documentElement.style.zoom = factor === 1 ? "" : String(factor);
 }
 
-/** Åpne en lenke i nettleseren. Skallet åpner bare adressene i NOTICE og tilbakemeldingsskjemaet,
- * og ingen under eksamen. Utenfor appen er lenken en vanlig lenke, så dette kalles bare i appen. */
+/** Åpne en lenke i nettleseren. Skallet åpner bare adressene i «Om Setika» og
+ * tilbakemeldingsskjemaet, og ingen under eksamen. Utenfor appen er lenken en vanlig lenke, så dette kalles bare i appen. */
 export const openLink = (url: string): Promise<void> => invoke<void>("open_link", { url });
 
 /** Automatisk oppdatering i appen (KR16, `src-tauri/src/update.rs`). `configured` er usann i bygg

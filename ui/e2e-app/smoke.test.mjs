@@ -213,7 +213,7 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
     );
   });
 
-  it("viser «Om Setika» med NOTICE fra Arkiv, og skallet åpner bare lenkene i NOTICE og skjemaet", async () => {
+  it("viser «Om Setika» med NOTICE fra Arkiv, og skallet åpner bare lenkene der og skjemaet", async () => {
     const notice = readFileSync(new URL("../../NOTICE", import.meta.url), "utf8");
     await (await b.$("button.filknapp")).click();
     await (await b.$('//*[@role="menuitem"][contains(normalize-space(), "Om Setika")]')).click();

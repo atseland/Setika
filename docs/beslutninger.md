@@ -2,7 +2,7 @@
 
 Fila sier hva eieren har bestemt om hvordan Setika skal oppføre seg. Et valg som står her, er tatt, og bare eieren kan endre det. Søk her før du spør.
 Endres et valg, skrives raden om i samme commit som endringen. Det legges ingen ny rad med «ERSTATTER», og historikken står i git.
-Et nytt valg får neste ledige D-nummer, nå D408. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
+Et nytt valg får neste ledige D-nummer, nå D410. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
 Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begynner med `e6019582:`, er en fil eller linje slik den var på den commiten (`git show e6019582:docs/…`); fila er slettet eller skrevet om siden. Sier kildene forskjellige ting om et valg, tas motstriden med eieren.
 
 ## Produkt og teknikk
@@ -391,7 +391,9 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | Kode | Dato | Beslutning | Kilde | Merknad |
 |---|---|---|---|---|
 | D290 | 2026-12-16 | Identifikatoren `no.setika.*` er godkjent. | issue #3 |  |
-| D291 | 2026-12-16 | B31: brukeren leser navnebyttet i `TRADEMARK.md` og `NOTICE` før notarisering; det gamle navnet i `maskin` og `claude-code-harness` tas senere; hook-stiene til `~/ATSeland/SkoleCAS` beholdes (Q52). | issue #3 | Delvis ikke gjort ((1) og (4) senere) [docs]. |
+| D291 | 2026-12-16 | B31: det gamle navnet i `maskin` og `claude-code-harness` tas senere; hook-stiene til `~/ATSeland/SkoleCAS` beholdes (Q52). `TRADEMARK.md` og `NOTICE` er lest og godkjent av eieren 2027-01-02. | issue #3 |  |
+| D408 | 2027-01-02 | Alle kan installere og dele ut Setika uendret, med navn og ikon. En egen versjon må ha eget navn og ikon og ta med teksten i `NOTICE`; «Basert på Setika» er et ønske, ikke et krav. Lenken til tilgjengelighetserklæringen står i «Om Setika», ikke i `NOTICE`. | samtalen 2027-01-02; TRADEMARK.md |  |
+| D409 | 2027-01-02 | Domenet til Setika blir `setika.no`. Til flyttingen er gjort, gjelder `cas.lektorseland.no`. | samtalen 2027-01-02 |  |
 | D292 | ? | Clean room: ingen kode, tekst, ikoner eller ressurser kopieres fra GeoGebra. | AGENTS.md «Det som aldri forhandles»; docs/ARCHITECTURE.md:14 |  |
 
 ### Tester og kvalitet

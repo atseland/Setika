@@ -363,19 +363,25 @@ fn set_zoom(window: tauri::WebviewWindow, factor: f64) -> Result<(), ErrorDto> {
     window.set_zoom(factor).map_err(foreign)
 }
 
-/// Opphavsteksten Om-visningen viser. Lenkene i den og [`FEEDBACK_URL`] er de eneste appen åpner.
+/// Opphavsteksten Om-visningen viser. Lenkene i den, [`STATEMENT_URL`] og [`FEEDBACK_URL`] er de eneste
+/// appen åpner.
 const NOTICE: &str = include_str!("../../NOTICE");
+
+/// Tilgjengelighetserklæringen, fra Om-visningen (`ui/src/components/app/AboutDialog.tsx`).
+const STATEMENT_URL: &str =
+    "https://github.com/atseland/Setika/blob/main/docs/tilgjengelighetserklaering.md";
 
 /// Tilbakemeldingsskjemaet, fra «Send tilbakemelding» i Arkiv (`ui/src/shared/feedback.ts`).
 const FEEDBACK_URL: &str = "https://cas.lektorseland.no/tilbakemelding/?fra=app";
 
-/// Om adressen kan åpnes: aldri under eksamen, og bare adresser som står i [`NOTICE`], og
-/// [`FEEDBACK_URL`].
+/// Om adressen kan åpnes: aldri under eksamen, og bare adresser som står i [`NOTICE`],
+/// [`STATEMENT_URL`] og [`FEEDBACK_URL`].
 fn allowed_link(exam: bool, url: &str) -> Result<(), setika_api::Message> {
     if exam {
         return Err(msg!("exam.noLinks"));
     }
-    let listed = url == FEEDBACK_URL || NOTICE.split_whitespace().any(|word| word == url);
+    let listed = [STATEMENT_URL, FEEDBACK_URL].contains(&url)
+        || NOTICE.split_whitespace().any(|word| word == url);
     if !(url.starts_with("https://") && listed) {
         return Err(msg!("app.badLink"));
     }
@@ -889,10 +895,10 @@ mod tests {
     }
 
     #[test]
-    fn only_the_links_in_notice_and_the_feedback_form_open_and_never_during_an_exam() {
+    fn only_the_links_in_the_about_view_and_the_feedback_form_open_and_never_during_an_exam() {
         let repo = "https://github.com/atseland/Setika";
         assert!(NOTICE.contains(repo), "NOTICE har lenken til repoet");
-        for url in [repo, FEEDBACK_URL] {
+        for url in [repo, STATEMENT_URL, FEEDBACK_URL] {
             assert_eq!(allowed_link(false, url), Ok(()), "{url}");
             assert_eq!(allowed_link(true, url), Err(msg!("exam.noLinks")), "{url}");
         }

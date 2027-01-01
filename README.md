@@ -87,6 +87,6 @@ Endre tegningen i skriptet, ikke i filene det skriver (D359).
 ## Lisens
 
 Setika av Lektor Seland. Koden er lisensiert under Apache License 2.0, se [LICENSE](LICENSE).
-Kopier og videreutviklinger skal krediteres med «Basert på Setika» og lenke til dette repoet, og
-kan ikke bruke navnet Setika eller appikonet, se [NOTICE](NOTICE) og [TRADEMARK.md](TRADEMARK.md).
+Du kan dele ut Setika uendret, med navn og ikon. En egen versjon må ha eget navn og ikon og ta med
+teksten i [NOTICE](NOTICE), se [TRADEMARK.md](TRADEMARK.md).
 Versjoner som er hentet før 2026-12-10, er under MIT. Skriftene som følger med har egne lisenser, se [docs/lisenser-skrifter.md](docs/lisenser-skrifter.md) og [docs/lisenser-python.md](docs/lisenser-python.md).
