@@ -19,10 +19,9 @@ use crate::cas::points::{self, Found};
 /// Løsningene i svaret, regnet ut med raden (`rows/compute.rs`) og lest av navngivingen.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct PointAnswer {
-    /// Punktet for hver løsning, og hvor det ligger i figuren.
+    /// Punktet for hver løsning slik motoren regner videre med det ([`as_calculated`]), og hvor det
+    /// ligger i figuren.
     solutions: Vec<(Expr, (f64, f64))>,
-    /// Punktene slik motoren regner videre med dem ([`as_calculated`]), i samme rekkefølge.
-    calculated: Vec<Expr>,
     /// Svaret sier hvilken type hvert punkt er (`Ekstremalpunkt`).
     typed: bool,
     /// Svaret er tilnærmet og står med ≈: punktene trenger ikke å være eksakte for å si det samme.
@@ -34,25 +33,22 @@ pub(crate) struct PointAnswer {
 impl PointAnswer {
     /// Løsningene i svaret `result` på raden `full` (`Nullpunkt(f)` eller `N = Nullpunkt(f)`).
     /// `None` når raden ikke er en slik kommando, eller en løsning ikke er et punkt.
-    pub(crate) fn read(full: &Expr, result: Option<&Expr>, degrees: bool) -> Option<PointAnswer> {
+    pub(crate) fn read(full: &Expr, result: Option<&Expr>) -> Option<PointAnswer> {
         let Expr::Call { name, args } = full.assigned_value().unwrap_or(full) else { return None };
         let op = point_command(name).filter(|_| args.len() == 1)?;
         let result = result?;
         let Expr::List(listed) = result.assigned_value().unwrap_or(result) else { return None };
-        let calculated = solution_points(op, &as_calculated(listed))?;
-        let solutions = calculated
-            .iter()
-            .cloned()
+        let solutions = solution_points(op, &as_calculated(listed))?
+            .into_iter()
             .map(|point| {
                 let Expr::Tuple(parts) = &point else { return None };
                 let number = |e: &Expr| eval_f64(e, &EmptyEnv).ok().filter(|v| v.is_finite());
                 let at = (number(parts.first()?)?, number(parts.get(1)?)?);
-                Some((if degrees { angles::degree_form(&point) } else { point }, at))
+                Some((point, at))
             })
             .collect::<Option<Vec<_>>>()?;
         Some(PointAnswer {
             solutions,
-            calculated,
             typed: op == CasOp::Extremum,
             approximate: false,
             searched: false,
@@ -73,7 +69,7 @@ impl PointAnswer {
         let at: Vec<(f64, f64)> = self.solutions.iter().map(|(_, at)| *at).collect();
         points::link_at(&at, owned)
             .into_iter()
-            .map(|(id, i)| (id, self.calculated[i].clone()))
+            .map(|(id, i)| (id, self.solutions[i].0.clone()))
             .filter(|(_, point)| !setika_cas::has_decimal(point))
             .collect()
     }
@@ -190,7 +186,7 @@ mod tests {
 
     fn answer(call: &str, solutions: &str) -> PointAnswer {
         let parse = |t: &str| setika_expr::parse(t).unwrap();
-        PointAnswer::read(&parse(call), Some(&parse(solutions)), false).expect("punkter")
+        PointAnswer::read(&parse(call), Some(&parse(solutions))).expect("punkter")
     }
 
     fn told(answer: &PointAnswer, at: &[(f64, f64)]) -> (Told, usize) {
@@ -257,7 +253,7 @@ mod tests {
             ("Nullpunkt(f, 1)", "{x = 1}"),
             ("Skjæring(f)", "{x = 1}"),
         ] {
-            assert_eq!(PointAnswer::read(&parse(call), Some(&parse(solutions)), false), None);
+            assert_eq!(PointAnswer::read(&parse(call), Some(&parse(solutions))), None);
         }
     }
 }

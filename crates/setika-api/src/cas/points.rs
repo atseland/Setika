@@ -35,7 +35,7 @@ use setika_cas::{CasError, Solution};
 use setika_expr::commands::{self, CasOp, Op};
 use setika_expr::{BinaryOp, Expr, RelOp};
 use setika_geo::symbolic::{self, Lookup};
-use setika_geo::{Construction, GeoObject, ObjectId, ObjectKind, angles};
+use setika_geo::{Construction, GeoObject, ObjectId, ObjectKind};
 
 use crate::cas::{engine, rows};
 
@@ -100,7 +100,9 @@ impl Found {
 /// De eksakte punktene kommandoen bak `main` gir, koblet til `objects`. Tomt når `main` ikke er
 /// laget av en av kommandoene over, eller motoren ikke gir eksakte svar.
 pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObject]) -> Found {
-    let Ok(definition) = c.definition_expr(main.id) else { return Found::default() };
+    let Ok(definition) = c.definition_expr(main.id).map(|e| rows::defined(c, &e)) else {
+        return Found::default();
+    };
     let Some(Expr::Call { name, args }) = rows::value_of(&definition, &main.name) else {
         return Found::default();
     };
@@ -501,7 +503,9 @@ fn curve(cx: &Ctx, arg: &Expr) -> Option<Vec<Part>> {
 /// `Skjæring(Parallell(l, A), m)`), lest som linjen med navn: den lages på en kopi av figuren.
 fn written_line(c: &Construction, call: &Expr) -> Option<Expr> {
     let mut scratch = c.clone();
-    let made = scratch.input_with(call.clone(), setika_geo::Sliders::Reject).ok()?;
+    let made = scratch
+        .input_with(rows::as_read(c, call).into_owned(), setika_geo::Sliders::Reject)
+        .ok()?;
     let [line] = made.as_slice() else { return None };
     rows::exact_line(&scratch, scratch.get(*line)?, &engine::SymbolicCas::default())
 }
@@ -514,7 +518,7 @@ fn domain_of(cx: &Ctx, name: &str) -> Option<Expr> {
         return None;
     };
     let ([param], [piece]) = (params.as_slice(), pieces.as_slice()) else { return None };
-    let domain = read(cx, piece.condition.as_ref()?)?;
+    let domain = read(cx, &rows::defined(cx.c, piece.condition.as_ref()?))?;
     setika_cas::substitute(&domain, param, &Expr::symbol("x")).ok()
 }
 
@@ -540,20 +544,15 @@ fn exactly<T>(cx: &Ctx, f: impl FnOnce(&dyn Lookup) -> Option<T>) -> Option<T> {
     (!lookup.1.get()).then_some(found)
 }
 
-/// Det som er skrevet i gradmodus, leses i grader (motoren regner i radianer, som for funksjoner).
-fn in_radians(cx: &Ctx, e: &Expr) -> Expr {
-    if cx.c.degrees() { angles::radian_form(e) } else { e.clone() }
-}
-
-/// Uttrykket slik motoren skal regne det, med definisjonene satt inn.
+/// Uttrykket, i motorens form ([`rows::defined`]), med definisjonene satt inn.
 fn read(cx: &Ctx, e: &Expr) -> Option<Expr> {
-    exactly(cx, |lookup| symbolic::expand(&in_radians(cx, e), lookup).ok())
+    exactly(cx, |lookup| symbolic::expand(e, lookup).ok())
 }
 
 /// En kurve skrevet som likning, eller som uttrykk i `x` (`y = uttrykk`).
 fn written_curve(cx: &Ctx, e: &Expr) -> Option<Vec<Part>> {
     // `f + 1` er grafen til `f(x) + 1`, også når `f` er skrevet i en annen variabel.
-    let e = in_radians(cx, &symbolic::named_functions_in("x", e, cx.lookup));
+    let e = symbolic::named_functions_in("x", e, cx.lookup);
     let allowed =
         |e: &Expr, names: &[&str]| e.free_symbols().iter().all(|s| names.contains(&s.as_str()));
     exactly(cx, |lookup| {
@@ -628,7 +627,7 @@ fn object_curve(cx: &Ctx, o: &GeoObject) -> Option<Vec<Part>> {
     if let Some(circle) = rows::circle::of_object(cx.c, o) {
         return circle_equation(cx, &circle).map(Part::whole);
     }
-    let definition = cx.c.definition_expr(o.id).ok()?;
+    let definition = rows::defined(cx.c, &cx.c.definition_expr(o.id).ok()?);
     let value = rows::value_of(&definition, &o.name).unwrap_or(&definition);
     match value {
         Expr::Equation { .. } => written_curve(cx, value),
@@ -712,8 +711,7 @@ fn simplified(e: &Expr) -> Option<Expr> {
 fn circle_equation(cx: &Ctx, circle: &rows::circle::Circle) -> Option<Expr> {
     // Radien kan være et mål (`Sirkel(A, Avstand(B, C))`), som er eksakt når punktene er det.
     let squared = circle.radius_squared()?;
-    let squared =
-        read(cx, &squared).or_else(|| rows::exact_input(cx.c, &in_radians(cx, &squared)))?;
+    let squared = read(cx, &squared).or_else(|| rows::exact_input(cx.c, &squared))?;
     // `(0 - 1)^2 + (0 - 1)^2` er 2: med tallet regnet ut løser motoren systemet eksakt.
     let squared = simplified(&squared)?;
     let (mx, my) = point(cx, &circle.center)?;

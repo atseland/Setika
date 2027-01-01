@@ -12,7 +12,7 @@ use setika_expr::msg;
 use setika_geo::{GeoValue, ObjectId, SpaceClick, SpaceToolSession, SpaceValue, ToolOutcome};
 use setika_space::{AxisOptions, Grid, Item3, Quality, Scene3, Style3, Vec3, ViewBox, axes};
 
-use crate::cas::rows::Dragged;
+use crate::cas::rows::{Dragged, readable};
 use crate::format::{Value, decimal_text, pixel_coordinate, tidy_coordinates};
 use crate::render::labels;
 use crate::toolbox;
@@ -473,6 +473,7 @@ pub(crate) fn equation(
     decimal: bool,
 ) -> Option<(ValueDto, bool)> {
     if !decimal && let Some((exact, false)) = crate::cas::rows::exact_equation(c, o) {
+        let exact = readable(&exact, c);
         let text = setika_expr::to_text(&exact).replace('*', "");
         return Some((ValueDto { text, latex: setika_expr::to_latex(&exact) }, true));
     }
@@ -499,6 +500,7 @@ pub(crate) fn exact_circle_text(
     o: &setika_geo::GeoObject,
 ) -> Option<ValueDto> {
     let (center, radius) = crate::cas::rows::exact_space_circle(c, o)?;
+    let (center, radius) = (readable(&center, c), readable(&radius, c));
     let (text, latex) = (setika_expr::to_text, setika_expr::to_latex);
     Some(ValueDto {
         text: format!("M = {}, r = {}", text(&center), text(&radius)),
@@ -510,6 +512,7 @@ pub(crate) fn exact_circle_text(
 /// ([`crate::cas::rows::exact_space_line`]).
 fn exact_line_text(c: &setika_geo::Construction, o: &setika_geo::GeoObject) -> Option<ValueDto> {
     let (point, direction) = crate::cas::rows::exact_space_line(c, o)?;
+    let (point, direction) = (readable(&point, c), readable(&direction, c));
     let (text, latex) = (setika_expr::to_text, setika_expr::to_latex);
     Some(ValueDto {
         text: format!("{} + t·{}", text(&point), text(&direction)),

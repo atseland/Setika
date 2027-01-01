@@ -5,7 +5,7 @@
 //! [`super::figure_exact`] formlene ellers, og den som bruker delene, kontrollerer svaret mot figuren.
 
 use super::circle::{self, Circle};
-use super::exact_input::exact_input;
+use super::exact_input::{as_read, defined, exact_input};
 use super::figure_answer::unrounded;
 use super::figure_exact::{
     Focal, Pair, Parabola, at_distance, bin, circumcenter, close, conic_center, coordinates,
@@ -81,7 +81,7 @@ pub(super) fn shape(c: &Construction, arg: &Expr) -> Option<Shape> {
         // Figuren står i kallet: den lages på en kopi og leses som en med navn.
         Expr::Call { .. } | Expr::Equation { .. } => {
             let mut scratch = c.clone();
-            let made = scratch.input_with(arg.clone(), Sliders::Reject).ok()?;
+            let made = scratch.input_with(as_read(c, arg).into_owned(), Sliders::Reject).ok()?;
             shape_of(&scratch, scratch.get(*made.first()?)?)
         }
         _ => None,
@@ -172,8 +172,8 @@ pub(super) fn moves(definition: &Built) -> bool {
 /// Kommandoen som laget figuren, med figurene den bygger på som navn: `Roter(c, P, 90°)`.
 fn made_by(c: &Construction, object: &GeoObject) -> Option<(String, Vec<Expr>)> {
     let definition = c.definition_expr(object.id).ok()?;
-    match definition.assigned_value().unwrap_or(&definition) {
-        Expr::Call { name, args } => Some((name.clone(), args.clone())),
+    match defined(c, definition.assigned_value().unwrap_or(&definition)) {
+        Expr::Call { name, args } => Some((name, args)),
         _ => None,
     }
 }

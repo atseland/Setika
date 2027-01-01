@@ -1,6 +1,7 @@
 //! Svaret til rader figuren eier: kjeglesnitt og sirkler (`conic_answer`, `circle_answer`), gradervisning
 //! og om en rad er en figurrad. Eier ikke den vanlige utregningen (`run`).
 
+use super::exact_input::{as_read, defined, defined_args, exact_input};
 use super::figure_notes::left_as_written;
 use super::locals::Locals;
 use super::measure::{exact_form, measured};
@@ -278,7 +279,7 @@ fn exact_point(
     object: &setika_geo::GeoObject,
     cas: &SymbolicCas,
 ) -> Option<Expr> {
-    let form = super::exact_input::exact_input(c, &exact_form(c, object.id)?)?;
+    let form = exact_input(c, &exact_form(c, object.id)?)?;
     let Expr::Tuple(parts) = &form else { return None };
     let items = parts
         .iter()
@@ -297,7 +298,7 @@ fn exact_written(
     object: &setika_geo::GeoObject,
     cas: &SymbolicCas,
 ) -> Option<Expr> {
-    let with_values = |e: &Expr| super::exact_input::exact_input(c, e);
+    let with_values = |e: &Expr| exact_input(c, &defined(c, e));
     let named = |id| Some(Expr::symbol(c.get(id)?.name.clone()));
     let between = commands::norwegian(Op::Vector(commands::VectorOp::Position));
     // Punktene i `Vektor(A, B)` hver for seg: hele kallet ville figuren målt med flyttall.
@@ -486,7 +487,7 @@ pub(super) fn figure_outcome(
         // Midtpunkt og sentrum av skrevne punkter står eksakt. Når raden viser desimaltall
         // (regnet numerisk, eller desimalsvar i dokumentet), står et punkt med desimaler, med →
         // bare når ingen siffer er avrundet bort; ellers med ≈ under.
-        let value = shown(&exact);
+        let value = shown(&super::run::readable(&exact, c));
         // Radene under regner med punktet, ikke med kallet motoren ikke kunne regne ut
         // (`Tangent(A, f)` med `A := Midtpunkt(…)`, E138 (g)). Et punkt med desimaler står i
         // figuren som før: radene under regner med figurens punkt.
@@ -541,14 +542,14 @@ pub(super) fn figure_outcome(
         && !decimal
         && let Some(exact) = super::figure_exact::exact_eccentricity(
             c,
-            full.assigned_value().unwrap_or(full),
+            &defined(c, full.assigned_value().unwrap_or(full)),
             v,
             cas,
         )
     {
         // `Eksentrisitet(k)` av et kjeglesnitt skrevet med tall er eksakt (#8 (a)), med tallet
         // under når det ikke er det samme.
-        let value = shown(&named_value(full, exact.clone()));
+        let value = shown(&named_value(full, as_read(c, &exact).into_owned()));
         let decimal = format::Value::Number(v).dto();
         outcome.lines = vec![result::line(ResultSign::Gives, value.clone())];
         if !result::same_value(&exact, &decimal.text) {
@@ -572,7 +573,7 @@ pub(super) fn figure_outcome(
         && v.is_finite()
         && let Some(exact) = super::figure_exact::exact_measure(
             c,
-            full.assigned_value().unwrap_or(full),
+            &defined(c, full.assigned_value().unwrap_or(full)),
             v,
             cas,
             definitions,
@@ -582,13 +583,14 @@ pub(super) fn figure_outcome(
         // en figur med navn (#106), og desimaltallet er den andre svarformen. Regnet numerisk
         // står desimaltallet, og radene under regner med det eksakte, som ellers i numerisk modus.
         let exact = named_value(full, exact);
-        let value = shown(&exact);
+        let read = as_read(c, &exact);
+        let value = shown(&read);
         let sign = match full {
             Expr::Assign { .. } => ResultSign::Gives,
             _ => ResultSign::Equals,
         };
         let lines = vec![result::line(sign, value)];
-        let decimal = result::decimal_lines(CasMode::Exact, &exact, &lines, c.degrees());
+        let decimal = result::decimal_lines(CasMode::Exact, &read, &lines, c.degrees());
         (outcome.lines, outcome.decimal) = match decimal {
             Some(decimal) if saved.mode == CasMode::Numeric => (decimal, None),
             decimal => (lines, decimal),
@@ -972,12 +974,10 @@ pub(crate) fn exact_angle(
         Built::Angle { a, vertex, c: end } => {
             [*a, *vertex, *end].into_iter().map(form).collect::<Option<_>>()?
         }
-        Built::Inline(inline) if inline.tool() == "Angle" => match object.definition.expr() {
-            Some(Expr::List(args)) if args.len() == 3 => {
-                args.iter().map(point).collect::<Option<_>>()?
-            }
-            _ => return None,
-        },
+        Built::Inline(inline) if inline.tool() == "Angle" => {
+            let args = defined_args(c, object).filter(|args| args.len() == 3)?;
+            args.iter().map(point).collect::<Option<_>>()?
+        }
         _ => return None,
     };
     if forms.iter().any(setika_cas::has_decimal) {
@@ -1191,7 +1191,7 @@ fn sphere_form(object: &setika_geo::GeoObject, c: &Construction) -> Option<(Valu
         Some(super::Degenerate::Empty) => {
             ValueDto { text: "∅".to_owned(), latex: r"\emptyset".to_owned() }
         }
-        Some(super::Degenerate::Point(equation)) => shown(&equation),
+        Some(super::Degenerate::Point(equation)) => shown(&super::run::readable(&equation, c)),
         None => return surface_form(object, c, false),
     };
     Some((value, ResultSign::Gives))
@@ -1245,7 +1245,7 @@ fn conic_value(c: &Construction, object: &setika_geo::GeoObject) -> Option<(Expr
     };
     match conic::exact(object) {
         Some(exact) if conic::as_written(&exact, c, object.id) == Some(true) => {
-            let exact = equation(exact)?;
+            let exact = defined(c, &equation(exact)?);
             let decimal = setika_cas::has_decimal(&written);
             Some((if decimal { from_decimals(&exact) } else { exact }, false))
         }
@@ -1383,7 +1383,7 @@ fn circle_answer(
             } else {
                 None
             };
-            let shown = shown(display.as_ref().unwrap_or(&answer));
+            let shown = shown(&as_read(c, display.as_ref().unwrap_or(&answer)));
             Ok::<_, Message>((shown, if decimals { from_decimals(&answer) } else { answer }))
         };
         let inner = |name: &str, at: Expr| {

@@ -368,7 +368,7 @@ fn parameterized(expr: &Expr, own_call: Option<&Definition>, answer: &Expr) -> O
 
 /// `e` slik eleven leser det: radene regnes i radianer, og i gradmodus skrives svaret tilbake i
 /// grader.
-fn readable(e: &Expr, c: &Construction) -> Expr {
+pub(crate) fn readable(e: &Expr, c: &Construction) -> Expr {
     if c.degrees() { angles::degree_form(e) } else { e.clone() }
 }
 

@@ -121,7 +121,7 @@ impl Walk<'_> {
             as_definition(run(CasMode::Keep, full.clone(), c, cas, definitions))
         } else {
             let outcome = in_degrees(saved, parameter_line_answer(saved, parameter, outcome, c), c);
-            work.points = PointAnswer::read(full, outcome.result.as_ref(), c.degrees());
+            work.points = PointAnswer::read(full, outcome.result.as_ref());
             root_point(saved, full, outcome, c, cas, definitions)
         }
     }

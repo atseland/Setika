@@ -2,6 +2,7 @@
 //! og eksakt form for punkter og mangekanter. Eier ikke utregningen av raden (`run`).
 
 use super::circle::Circle;
+use super::exact_input::{as_read, defined, defined_args, exact_input, in_figure};
 use super::exact_plane;
 use super::origin::from_decimals;
 use super::references::rewrite;
@@ -159,10 +160,13 @@ fn measured_value(
     let Some(exact) = exact_measure(name, args, c) else {
         let call = Expr::call(name, args.to_vec());
         used.borrow_mut().from_figure = true;
-        return Some(kept_decimals(name, args, c, symbolic::number(c.eval(&call).ok()?).ok()?));
+        return Some(kept_decimals(name, args, c, symbolic::number(in_figure(c, &call)?).ok()?));
     };
-    // Koordinatene ble hentet etter at selve CAS-raden ble gjort om til radianer.
-    let exact = if c.degrees() { angles::radian_form(&exact) } else { exact };
+    // Motoren gir vinkelen i radianer; raden regner i vinkelmålet appen står i.
+    let exact = match c.degrees() {
+        true => angles::measure_in_degrees(&exact),
+        false => exact,
+    };
     // Figurens parametre tilhører konstruksjonen, også når en CAS-rad skygger for dem.
     // Behold frie glidere i Løs og la CAS regne røtter eksakt.
     use symbolic::{Binding, Lookup};
@@ -263,7 +267,9 @@ pub(super) fn written_figures_named(
             if !figure(a) {
                 return Some(a.clone());
             }
-            let ids = copy.input_with(from_rows(a), setika_geo::Sliders::Reject).ok()?;
+            let ids = copy
+                .input_with(as_read(c, &from_rows(a)).into_owned(), setika_geo::Sliders::Reject)
+                .ok()?;
             let object = copy.get(*ids.first()?)?;
             // En mangekant kommer med sidene sine. Flere punkter er ikke ett objekt å måle.
             let one =
@@ -392,7 +398,7 @@ pub(super) fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
         Built::Expression(pair @ Expr::Tuple(items))
             if items.len() == 2 && engine::written_all_the_way(c, object) =>
         {
-            Some(pair.clone())
+            Some(defined(c, pair))
         }
         Built::Polygon { points } => {
             let corners = points.iter().map(|p| exact_form(c, *p)).collect::<Option<Vec<_>>>()?;
@@ -671,7 +677,7 @@ fn point_on_graph(
         .filter(written_numbers_or_roots)
         .or_else(|| super::figure_answer::written(x))?;
     let y = Expr::call(graph.name.clone(), vec![x.clone()]);
-    Some(Expr::Tuple(vec![x, super::exact_input::exact_input(c, &y)?]))
+    Some(Expr::Tuple(vec![x, exact_input(c, &y)?]))
 }
 
 /// `(x, uttrykket i x)` for `PunktPå(x^2/3, 1)`, med grafen og `x`-verdien slik de er skrevet.
@@ -686,7 +692,7 @@ fn point_on_written_graph(c: &Construction, graph: &Expr, x: &Expr) -> Option<Ex
         return None;
     }
     let y = rewrite(graph, &|e| matches!(e, Expr::Symbol(n) if n == "x").then(|| x.clone()));
-    Some(Expr::Tuple(vec![x.clone(), super::exact_input::exact_input(c, &y)?]))
+    Some(Expr::Tuple(vec![x.clone(), exact_input(c, &y)?]))
 }
 
 /// Sentrum i sirkelen eller midtpunktet på linjestykket `id`, som uttrykk.
@@ -702,7 +708,8 @@ fn center_form(c: &Construction, id: ObjectId) -> Option<Expr> {
         Built::Expression(equation @ Expr::Equation { .. }) => {
             let center = commands::of(commands::Owner::Construction)
                 .find(|r| matches!(r.op, Op::Construction { tag: "Center", .. }))?;
-            setika_cas::space_measure(center.name(), std::slice::from_ref(equation)).ok().flatten()
+            let equation = defined(c, equation);
+            setika_cas::space_measure(center.name(), std::slice::from_ref(&equation)).ok().flatten()
         }
         _ => exact_plane::center(exact_plane::shape_of(c, object)?),
     }
@@ -732,7 +739,7 @@ fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> 
             bisector_form(&exact_form(c, *a)?, &exact_form(c, *b)?)
         }
         Built::Inline(def) => {
-            let Some(Expr::List(args)) = object.definition.expr() else { return None };
+            let args = defined_args(c, object)?;
             let point = |i: usize| plane_point(c, args.get(i)?);
             match def.tool() {
                 "Midpoint" => midpoint_form(&point(0)?, &point(1)?),
@@ -753,7 +760,7 @@ fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> 
                 && commands::named(name)
                     .any(|r| matches!(r.op, Op::Construction { tag: "Center", .. })) =>
         {
-            let point = |e: &Expr| match space_form(c, e, 8)? {
+            let point = |e: &Expr| match space_form(c, &defined(c, e), 8)? {
                 tuple @ Expr::Tuple(_) => Some(tuple),
                 _ => None,
             };
@@ -764,7 +771,7 @@ fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> 
         Built::PointAtDistance { from, length, angle } if *angle == 0.0 => {
             let Expr::Tuple(start) = exact_form(c, *from)? else { return None };
             let [x, y] = start.as_slice() else { return None };
-            let length = super::exact_input::exact_input(c, length)?;
+            let length = exact_input(c, &defined(c, length))?;
             let x = Expr::binary(setika_expr::BinaryOp::Add, x.clone(), length);
             Some(Expr::Tuple(vec![x, y.clone()]))
         }
@@ -780,7 +787,7 @@ fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> 
             if matches!(object.kind, ObjectKind::Line | ObjectKind::Circle | ObjectKind::Conic)
                 && equation.free_symbols().iter().all(|n| n == "x" || n == "y") =>
         {
-            Some(equation.clone())
+            Some(defined(c, equation))
         }
         _ => None,
     }
@@ -809,7 +816,7 @@ fn beside_form(
         Built::Parallel { line, point } => Some((of(*line)?, exact_form(c, *point)?, false)),
         Built::Perpendicular { line, point } => Some((of(*line)?, exact_form(c, *point)?, true)),
         Built::Inline(def) if matches!(def.tool(), "Parallel" | "Perpendicular") => {
-            let Some(Expr::List(args)) = object.definition.expr() else { return None };
+            let args = defined_args(c, object)?;
             let line = match args.first()? {
                 Expr::Symbol(name) => of(c.find(name)?)?,
                 // `Vinkelrett(Linje((0, 0), (1, 2)), (0, 1))`: linjen står i kallet (#12 (c)).
@@ -919,7 +926,7 @@ fn graph_tangent(c: &Construction, object: &setika_geo::GeoObject) -> Option<Exp
         }
         e => matches!(e, Expr::Tuple(_)),
     };
-    let call = call.try_map_children(|arg| match point(arg) {
+    let call = defined(c, call).try_map_children(|arg| match point(arg) {
         true => plane_point(c, arg).ok_or(()),
         false => Ok(arg.clone()),
     });
@@ -1186,7 +1193,7 @@ pub(super) fn space_form(c: &Construction, arg: &Expr, depth: u8) -> Option<Expr
         let written = match &object.definition {
             // Midtpunktet av to rompunkter er et tuppel av brøker.
             Built::Expression(e) if object.kind.is_space() => {
-                plane_form(c, object).or_else(|| space_form(c, e, depth))
+                plane_form(c, object).or_else(|| space_form(c, &defined(c, e), depth))
             }
             // Punkter, linjer og sirkler i planet står som tallpar og likninger; motoren regner dem
             // i rommet med `z = 0`.
@@ -1268,7 +1275,9 @@ pub(super) fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Opti
                 return None;
             }
             match &object.definition {
-                Built::Expression(equation @ Expr::Equation { .. }) => of_equation(equation),
+                Built::Expression(equation @ Expr::Equation { .. }) => {
+                    of_equation(&defined(c, equation))
+                }
                 // En sirkel gjennom fem punkter.
                 _ if object.kind == ObjectKind::Conic => {
                     of_equation(&Expr::equation(c.exact_conic_equation(object.id)?, Expr::int(0)))
@@ -1286,7 +1295,7 @@ pub(super) fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Opti
 fn sphere_gap(name: &str, args: &[Expr], forms: &[Expr], c: &Construction) -> Option<Expr> {
     use setika_expr::BinaryOp::{Add, Pow, Sub};
     let [a, b] = forms else { return None };
-    let value = |e: &Expr| c.eval(e).ok().filter(|v| v.is_finite());
+    let value = |e: &Expr| in_figure(c, e).filter(|v| v.is_finite());
     let gap = value(&Expr::call(name, args.to_vec()))?;
     let (sphere, other) = match (sphere_parts(a), sphere_parts(b)) {
         (Some(s), _) => (s, b.clone()),
@@ -1453,7 +1462,7 @@ fn measure_form(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
     if is(MeasureOp::Angle)
         && let [a, b] = args
         // Uten en hel linje kan den spisse vinkelen være feil hjørne (T4-C-2); figuren sier nei.
-        && c.eval(&Expr::call(name, args.to_vec())).is_ok()
+        && in_figure(c, &Expr::call(name, args.to_vec())).is_some()
         && let Some(exact) = super::figure_exact::plane_directions(c, a, b)
     {
         return Some(Expr::call(name, exact.to_vec()));
@@ -1518,7 +1527,7 @@ fn plane_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
     ];
     // Figuren finner formen, men sier også hva som har et slikt mål.
     let op = measures.into_iter().find(|op| is(*op))?;
-    let figure = c.eval(&Expr::call(name, args.to_vec())).ok()?;
+    let figure = in_figure(c, &Expr::call(name, args.to_vec()))?;
     let shapes = args.iter().map(|a| exact_plane::shape(c, a)).collect::<Option<Vec<_>>>()?;
     let distance = |p, q| {
         let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
@@ -1695,9 +1704,10 @@ fn round_in_params(name: &str, args: &[Expr], params: &[String], c: &Constructio
 fn round_measure(name: &str, arg: &Expr, c: &Construction) -> Option<Expr> {
     use setika_expr::BinaryOp::{Mul, Pow};
     let is = |op: MeasureOp| commands::named(name).any(|row| row.op == Op::Measure(op));
-    let target = c.eval(&Expr::call(name, vec![arg.clone()])).ok().filter(|v| v.is_finite())?;
-    let measured =
-        |e: &Expr| c.eval(e).is_ok_and(|v| (v - target).abs() <= 1e-9 * (1.0 + target.abs()));
+    let target = in_figure(c, &Expr::call(name, vec![arg.clone()])).filter(|v| v.is_finite())?;
+    let measured = |e: &Expr| {
+        in_figure(c, e).is_some_and(|v| (v - target).abs() <= 1e-9 * (1.0 + target.abs()))
+    };
     let space = c.dimension() == setika_geo::Dimension::Space;
     let sizes = [
         MeasureOp::Volume,

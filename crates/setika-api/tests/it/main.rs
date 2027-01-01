@@ -41,6 +41,7 @@ mod curve_functions;
 mod curve_graphics;
 mod curve_labels;
 mod decimals;
+mod degree_figures;
 mod deleted_rows;
 mod delivery;
 mod derivative_domain;

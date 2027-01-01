@@ -6,7 +6,7 @@
 //! Figuren regner med flyttall. Et svar herfra er bare eksakt når det også stemmer med figuren;
 //! det sjekker den som bruker det ([`matches_figure`]).
 
-use super::exact_input::exact_input;
+use super::exact_input::{as_read, defined, exact_input};
 use super::figure_answer::unrounded;
 use super::measure::{decimal_form, exact_form};
 use super::{from_decimals, rewrite};
@@ -20,7 +20,8 @@ use setika_geo::exact_space::{
 };
 use setika_geo::{Construction, Direction, GeoObject, GeoValue, SpaceValue};
 
-/// Tallene i figuren, med mål og konstruksjoner i planet regnet eksakt.
+/// Tallene i figuren, med mål og konstruksjoner i planet regnet eksakt. Leseren får uttrykkene slik
+/// de er skrevet, og tallene den gir, er i motorens form.
 struct Rows<'c>(&'c Construction);
 
 impl Source for Rows<'_> {
@@ -29,13 +30,13 @@ impl Source for Rows<'_> {
     }
 
     fn value(&self, e: &Expr) -> Option<(Expr, bool)> {
-        let written = exact_input(self.0, e)?;
+        let written = exact_input(self.0, &defined(self.0, e))?;
         let value = unrounded(&written, &SymbolicCas::default())?;
         Some((value, setika_cas::has_decimal(&written)))
     }
 
     fn planar(&self, object: &GeoObject) -> Option<Expr> {
-        exact_form(self.0, object.id)
+        Some(as_read(self.0, &exact_form(self.0, object.id)?).into_owned())
     }
 }
 
@@ -238,7 +239,7 @@ fn canonical(thing: &Thing) -> Option<Expr> {
 
 /// Argumentet `arg` til et mål som uttrykk, regnet ut til tall ([`canonical`]).
 pub(super) fn space_shape(c: &Construction, arg: &Expr) -> Option<Expr> {
-    canonical(&reader(c).read(arg)?)
+    canonical(&reader(c).read(&as_read(c, arg))?)
 }
 
 /// Målet `op` av figuren `arg` i rommet, for målene motoren ikke har selv: volum og overflate av
@@ -247,7 +248,7 @@ pub(super) fn space_size(c: &Construction, op: MeasureOp, arg: &Expr) -> Option<
     let pi = || Expr::Constant(setika_expr::Constant::Pi);
     let times = |k: Expr, e: Expr| Expr::binary(Mul, k, e);
     let power = |r: &Expr, n: i64| Expr::binary(Pow, r.clone(), Expr::int(n));
-    let size = match (op, reader(c).read(arg)?) {
+    let size = match (op, reader(c).read(&as_read(c, arg))?) {
         (MeasureOp::Volume, Thing::Solid(s)) => volume(&s)?,
         (MeasureOp::SurfaceArea, Thing::Solid(s)) => surface(&s)?,
         (MeasureOp::Volume, Thing::Sphere(_, r)) => {
@@ -272,7 +273,7 @@ pub(super) fn space_size(c: &Construction, op: MeasureOp, arg: &Expr) -> Option<
 pub(super) fn point_to_segment(c: &Construction, a: &Expr, b: &Expr) -> Option<Expr> {
     let reader = reader(c);
     let ((Thing::Point(p), Thing::Segment(q, r)) | (Thing::Segment(q, r), Thing::Point(p))) =
-        (reader.read(a)?, reader.read(b)?)
+        (reader.read(&as_read(c, a))?, reader.read(&as_read(c, b))?)
     else {
         return None;
     };
@@ -345,11 +346,7 @@ pub(super) fn exact_coordinates(c: &Construction, object: &GeoObject) -> Option<
 
 /// Tallet `e`, slik det står i en definisjon i figuren, regnet ut uten avrunding.
 pub(super) fn exact_number(c: &Construction, e: &Expr) -> Option<Expr> {
-    let e = match c.degrees() {
-        true => setika_geo::angles::radian_form(e),
-        false => e.clone(),
-    };
-    Rows(c).value(&e).map(|(value, _)| value)
+    Rows(c).value(e).map(|(value, _)| value)
 }
 
 /// Retningen til figuren `arg` med alle sifrene som er skrevet, og om den er normalen til et plan. Et
@@ -362,7 +359,7 @@ pub(super) fn exact_direction(c: &Construction, arg: &Expr) -> Option<Direction>
     let in_plane = id.and_then(|id| super::figure_exact::plane_direction(c, id));
     let found = match in_plane {
         Some((x, y)) => ([x, y, Expr::int(0)], false),
-        None => match reader(c).read(arg)? {
+        None => match reader(c).read(&as_read(c, arg))? {
             Thing::Point(p) if id.is_some() => (p, false),
             thing => setika_geo::direction_of(thing)?,
         },

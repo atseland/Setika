@@ -59,7 +59,7 @@ pub(crate) use alone::{Alone, Question, alone};
 pub(crate) use curve_points::{
     curve_point, follow_ranges, is_curve_function, place_slider, slider_ranges,
 };
-pub(crate) use exact_input::exact_input;
+pub(crate) use exact_input::{as_read, defined, exact_input};
 use exact_space::{Degenerate, degenerate_sphere};
 pub(crate) use exact_space::{exact_equation, exact_space_circle, exact_space_line};
 pub(crate) use field::{
@@ -97,6 +97,7 @@ pub(crate) use row::{Row, RowError, RowSlider};
 pub(crate) use row_sliders::{
     Display, drop_unused_sliders, make_sliders, slider_rows, undefined_in, use_values_text,
 };
+pub(crate) use run::readable;
 pub(crate) use source::{
     follows_text, graphics_source, graphics_source_over, graphics_sources, same_command,
 };

@@ -2,6 +2,7 @@
 //! viser likningen, `Areal`, `Avstand`, `Sentrum` og `Skjæring` leser alle sirkelen her, så de kan
 //! ikke ha hver sin eksakte form. Eier ikke utregningen eller visningen.
 
+use super::exact_input::{defined, defined_args};
 use super::exact_plane;
 use super::figure_answer::written;
 use super::figure_exact::{circumcenter, close, distance_squared};
@@ -114,7 +115,7 @@ pub(crate) fn of_object(c: &Construction, object: &GeoObject) -> Option<Circle> 
         }
         Built::CircleCenterRadius { center, radius } => {
             let mut args = named(&[*center])?;
-            args.push(radius.clone());
+            args.push(defined(c, radius));
             ("CircleCenterRadius", args)
         }
         Built::CircleThreePoints { a, b, c: third } => {
@@ -124,10 +125,7 @@ pub(crate) fn of_object(c: &Construction, object: &GeoObject) -> Option<Circle> 
         Built::Shape(ShapeDef::CompassSegment { segment, center }) => {
             ("CompassSegment", named(&[*segment, *center])?)
         }
-        Built::Inline(def) => {
-            let Some(Expr::List(args)) = object.definition.expr() else { return None };
-            (def.tool(), args.clone())
-        }
+        Built::Inline(def) => (def.tool(), defined_args(c, object)?),
         _ => return None,
     };
     let circle = made_by(c, tag, &args)?;

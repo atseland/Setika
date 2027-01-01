@@ -308,7 +308,7 @@ fn chosen(
 
 /// Navnene kallet binder selv, hvert med den siste plassen det gjelder i. Grensene etter en
 /// løpevariabel står utenfor, og i `Bytt(…; p = 3)` gjelder `p` bare uttrykket.
-fn bound_in(name: &str, args: &[Expr]) -> Vec<(usize, String)> {
+pub(super) fn bound_in(name: &str, args: &[Expr]) -> Vec<(usize, String)> {
     let mut own: Vec<(usize, String)> =
         own_names(name, args).into_iter().map(|(at, name)| (at, name.to_owned())).collect();
     if is_substitute(name) {

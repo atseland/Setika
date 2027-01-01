@@ -6,16 +6,14 @@
 
 use std::collections::BTreeSet;
 
-use setika_expr::{BinaryOp, EmptyEnv, Expr, Piece, UnaryOp, eval_f64, to_latex, to_text};
+use setika_expr::{BinaryOp, Expr, Piece, UnaryOp, to_latex, to_text};
 
 use crate::calculus;
 use crate::condition::WHEN;
 use crate::convert;
-use crate::decimal;
 use crate::error::Result;
 use crate::funcs::{self, TRIG};
 use crate::node::{self, Node};
-use crate::numeric;
 use crate::placeholder;
 use crate::simplify::{expand, simplify};
 use crate::solve::{self, Solution};
@@ -196,32 +194,58 @@ fn only_angle(e: &Expr, var: &str) -> bool {
 }
 
 /// Verdien slik den leses i gradmodus. Motoren regner med radianer, så en vinkel i grader som
-/// inneholder `asin(c)` står som `180·asin(c)/π`; i gradmodus er det `asin(c)`.
+/// inneholder `asin(c)` står som `180·asin(c)/π`; i gradmodus er det `asin(c)`. Og `sin(π/9)` er
+/// `sin(20)`.
 fn degree_value(e: &Expr) -> Option<Expr> {
-    if has_call(e, &TRIG) {
-        return None;
-    }
-    if !has_call(e, &INVERSE) {
+    if !has_call(e, &TRIG) && !has_call(e, &INVERSE) {
         return Some(e.clone());
     }
-    let mut n = convert::from_expr(e).ok()?;
-    let mut found: Vec<Node> = Vec::new();
-    collect_inverses(&n, &mut found);
-    for (i, f) in found.iter().enumerate() {
-        let name = node::sym(&placeholder::inverse(i));
-        let radians = node::mul(vec![node::ratio(1, 180), node::pi(), name]);
-        n = n.replace(f, &radians);
-    }
-    let mut n = simplify(&n).ok()?;
-    for (i, f) in found.iter().enumerate() {
-        n = n.replace(&node::sym(&placeholder::inverse(i)), f);
-    }
-    convert::to_expr(&n).ok()
+    convert::to_expr(&degree_node(&convert::from_expr(e).ok()?)?).ok()
 }
 
-fn collect_inverses(n: &Node, out: &mut Vec<Node>) {
+fn degree_node(n: &Node) -> Option<Node> {
+    let mut found: Vec<Node> = Vec::new();
+    collect_angle_functions(n, &mut found);
+    let held = |i| node::sym(&placeholder::inverse(i));
+    let mut bare = n.clone();
+    for (i, f) in found.iter().enumerate() {
+        let value = match f {
+            Node::Func(name, _) if INVERSE.contains(&name.as_str()) => {
+                node::mul(vec![node::ratio(1, 180), node::pi(), held(i)])
+            }
+            _ => held(i),
+        };
+        bare = bare.replace(f, &value);
+    }
+    let mut read = simplify(&bare).ok()?;
+    for (i, f) in found.iter().enumerate() {
+        read = read.replace(&held(i), &degree_function(f)?);
+    }
+    Some(read)
+}
+
+/// `asin(c)` og `sin(v)` slik de leses i gradmodus: argumentet til `sin` er en vinkel.
+fn degree_function(f: &Node) -> Option<Node> {
+    let Node::Func(name, args) = f else { return None };
+    let angle = TRIG.contains(&name.as_str());
+    let args = args
+        .iter()
+        .map(|a| match angle {
+            true => degree_node(&node::mul(vec![
+                a.clone(),
+                node::ratio(180, 1),
+                node::pow(node::pi(), node::ratio(-1, 1)),
+            ])),
+            false => degree_node(a),
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some(Node::Func(name.clone(), args))
+}
+
+/// De ytterste vinkelfunksjonene i `n`.
+fn collect_angle_functions(n: &Node, out: &mut Vec<Node>) {
     if let Node::Func(name, _) = n
-        && INVERSE.contains(&name.as_str())
+        && (INVERSE.contains(&name.as_str()) || TRIG.contains(&name.as_str()))
     {
         if !out.contains(n) {
             out.push(n.clone());
@@ -229,7 +253,7 @@ fn collect_inverses(n: &Node, out: &mut Vec<Node>) {
         return;
     }
     for c in n.children() {
-        collect_inverses(c, out);
+        collect_angle_functions(c, out);
     }
 }
 
@@ -326,22 +350,6 @@ pub fn degree_solutions(question: &Expr, answer: &Expr) -> Option<Expr> {
     }
 }
 
-/// `asin(c)` o.l. lest som grader, som desimaltall.
-fn inverses_in_degrees(e: &Expr) -> Result<Expr> {
-    Ok(match e {
-        Expr::Call { name, .. } if INVERSE.contains(&name.as_str()) => {
-            let radians = eval_f64(e, &EmptyEnv)?;
-            decimal::decimal_expr(radians.to_degrees(), 15)?
-        }
-        other => other.try_map_children(inverses_in_degrees)?,
-    })
-}
-
-fn has_degree_marker(e: &Expr) -> bool {
-    matches!(e, Expr::Call { name, .. } if name == DEGREES)
-        || e.children().into_iter().any(has_degree_marker)
-}
-
 /// Løsningen i en gren fra [`degree_solutions`] (`x = asin(2/3)` i `Når(x = asin(2/3), Grader())`)
 /// når gradmerket er den eneste betingelsen.
 pub fn degree_marked(e: &Expr) -> Option<&Expr> {
@@ -358,11 +366,6 @@ pub fn degree_marked(e: &Expr) -> Option<&Expr> {
 /// Ledd med `asin` o.l. er alt vinkler og står uten gradtegn, som i løsningene.
 pub fn degree_mark(value: Expr) -> Expr {
     Expr::call(WHEN, vec![value, Expr::call(DEGREES, Vec::new())])
-}
-
-/// Desimalformen av et svar fra [`degree_solutions`]. `None` for svar uten gradmerke.
-pub fn degree_decimal(read: &Expr, digits: u8) -> Option<Result<Expr>> {
-    has_degree_marker(read).then(|| inverses_in_degrees(read).and_then(|e| numeric(&e, digits)))
 }
 
 // Visning.

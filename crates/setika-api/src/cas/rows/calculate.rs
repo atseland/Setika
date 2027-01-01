@@ -6,6 +6,7 @@ use super::carried::{self, Carried};
 use super::compute::{Walk, carries, given_by_row};
 use super::conditions::Conditions;
 use super::curve_points::{Seen, tangent_at_point};
+use super::exact_input::defined;
 use super::figure_answer::{
     FIGURE_ERRORS, answered_by_cas, figure_outcome, figure_row, name_error, unusable,
     unusable_name, without_area,
@@ -564,7 +565,7 @@ impl Walk<'_> {
         let trace = self.traces.get(placeholder(row)?.checked_sub(1)?).filter(|t| t.inexact)?;
         let object = trace.saved.object(self.c).filter(|o| o.kind == ObjectKind::Conic)?;
         let written = self.c.definition_expr(object.id).ok()?;
-        Some(written.assigned_value().unwrap_or(&written).clone())
+        Some(defined(self.c, written.assigned_value().unwrap_or(&written)))
     }
 
     /// Kallet som laget figuren på rad `$n`, når raden ga den et navn og viser tallet den måler
@@ -574,7 +575,7 @@ impl Walk<'_> {
         let object = trace.saved.object(self.c).filter(|o| o.kind.has_size())?;
         let made = self.c.definition_expr(object.id).ok()?;
         let made = made.assigned_value().unwrap_or(&made);
-        draws(made).then(|| made.clone())
+        draws(made).then(|| defined(self.c, made))
     }
 
     /// Raden `$n` i `asked` når den er en figur motoren ikke kan regne med (`$4 + 1` for en

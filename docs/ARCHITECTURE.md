@@ -161,7 +161,7 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
   radene som viser dem (`rows/circle.rs`, `rows::exact_line`, `rows::plane_point`), ikke fra
   f64-verdiene: er likningen i raden eksakt, er skjæringen det også. Bare et punkt uten eksakt form
   gir ≈. I gradmodus leses alt som er skrevet
-  (ligninger, koordinater, radius) i grader (`angles::radian_form`). Hver løsning vurderes for seg:
+  (ligninger, koordinater, radius) i grader (`rows::defined`). Hver løsning vurderes for seg:
   bare `Solution::Values { exact: true, conditions: [] }` uten desimaltall teller som eksakt, vist
   tekst tolkes aldri, og de andre får ≈. Et punkt kobles til nærmeste eksakte løsning når den ligger
   innenfor f64-avrundingen pluss `1e-6` (ikke relativt til størrelsen) og høyst en fjerdedel av
@@ -1130,6 +1130,8 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   `radians` viser også vinklene i radianer; `degrees` regner i grader. Den symbolske motoren
   regner alltid i radianer, og oversettingen ligger bare i `setika_geo::angles`
   (`radian_form` inn, `read_back` og `decimal` ut).
+  Det en figur er laget av, leses gjennom `rows::defined` én gang, og de eksakte formene i
+  `cas/rows` er i radianer til de vises (`rows::readable`) eller gis tilbake til figuren (`rows::as_read`).
   En vinkel i **Grader overalt** vises alltid med gradtegn (brukerens valg D360 Q2, E146): `asin(1/2)` gir
   `30°`, også `30°` skrevet inn, `Vinkel(…)` og svar fra `Løs`. Om svaret er en vinkel, avgjøres av det
   eleven skrev (`cas::degree_answer`; agentens forslag, presisert av PL i rettingsrunden): det ytterste

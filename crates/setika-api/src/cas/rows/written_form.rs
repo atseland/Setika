@@ -2,6 +2,9 @@
 //! med kjente verdier og fortegn satt inn ([`WrittenForm`]). Eier hva som teller som et rent uttrykk, og hvilke krav
 //! forenklingen tok bort, men ikke hvor tallene kommer fra (`origin`).
 
+use super::conditions::bound_in;
+use super::exact_input::as_read;
+use super::figure_refs::map_places;
 use super::origin::without_marks;
 use super::references::rewrite;
 use crate::cas::engine::{self, Definition, Definitions, SymbolicCas};
@@ -292,6 +295,25 @@ fn with_own(computed: Vec<Piece>, own: impl Iterator<Item = Option<Piece>>) -> V
     computed.into_iter().zip(own).map(|(c, o)| o.unwrap_or(c)).collect()
 }
 
+/// Verdien `e` har fra radene over når det er et navn (`value_of`), utenom `own`: parametrene i
+/// definisjonen og navnene en kommando binder selv. En slik kommando (`Sum(x^k; k, 1, 3)` med
+/// `k := 2` over) kommer tilbake med verdiene satt inn der navnet ikke er dens eget.
+fn known_in(e: &Expr, value_of: &dyn Fn(&str) -> Option<Expr>, own: &[String]) -> Option<Expr> {
+    match e {
+        Expr::Symbol(n) if !own.contains(n) => value_of(n),
+        Expr::Call { name, args } => {
+            let bound = bound_in(name, args);
+            let put = |place: usize, arg: &Expr| {
+                let here = bound.iter().filter(|(last, _)| place <= *last).map(|(_, n)| n);
+                let own: Vec<String> = own.iter().chain(here).cloned().collect();
+                rewrite(arg, &|e| known_in(e, value_of, &own))
+            };
+            (!bound.is_empty()).then(|| Expr::call(name.clone(), map_places(args, &put)))
+        }
+        _ => None,
+    }
+}
+
 impl<'a> WrittenForm<'a> {
     /// `exact`: svaret bak `result` når tallene i det er skrevet som desimaltall.
     pub(super) fn new(question: &'a Question<'a>, result: &Expr, exact: Option<&Expr>) -> Self {
@@ -300,15 +322,13 @@ impl<'a> WrittenForm<'a> {
             Expr::Assign { params: Some(p), .. } => p,
             _ => &[],
         };
-        let known = |e: &Expr| match e {
-            Expr::Symbol(n) if !bound.contains(n) => match definitions.get(n)? {
-                Definition { params: None, sequence: None, pieces, .. } if pieces.len() == 1 => {
-                    Some(pieces[0].value.clone())
-                }
-                _ => None,
-            },
+        let value_of = |n: &str| match definitions.get(n)? {
+            Definition { params: None, sequence: None, pieces, .. } if pieces.len() == 1 => {
+                Some(pieces[0].value.clone())
+            }
             _ => None,
         };
+        let known = |e: &Expr| known_in(e, &value_of, bound);
         // En likning er hele raden, også når raden er skrevet `$1`.
         let statement = states(inserted);
         let each = |e: &Expr, put: &dyn Fn(&Expr) -> Expr| match statement {
@@ -316,7 +336,9 @@ impl<'a> WrittenForm<'a> {
             false => each_piece(e, put),
         };
         let written = each(inserted, &|e| rewrite(e, &known));
-        let computed = question.computed(&written);
+        // Kommandoene regnes ut med navnene eleven skrev: i `Integral(t; t, 0, 1)` er `t` ikke
+        // verdien fra raden over.
+        let computed = question.computed(inserted).map(|own| each(&own, &|e| rewrite(e, &known)));
         let lost = question.loses_domain(computed.as_ref().unwrap_or(&written), result);
         let computed = computed.filter(|_| lost);
         let shown_from = match question.referenced {
@@ -335,6 +357,9 @@ impl<'a> WrittenForm<'a> {
             true => angles::written_degree_form(&shown_from),
             false => shown_from,
         };
+        // Verdiene fra radene over er i motorens form, og skrives som resten.
+        let read_value = |n: &str| value_of(n).map(|v| as_read(c, &v).into_owned());
+        let known = |e: &Expr| known_in(e, &read_value, bound);
         let displayed = without_marks(&each(&shown_from, &|e| with_signs(e, &known)));
         // Definisjonsmengden definisjonen har fått av funksjonene i den, hører med også når
         // uttrykket står som skrevet: `g(x) := f(x)^2` med `f(x) := sqrt(x), x > 1`. En grense som

@@ -11,10 +11,41 @@ use crate::cas::engine::SymbolicCas;
 use setika_expr::commands::{self, MeasureOp, Op};
 use setika_expr::{EmptyEnv, Expr, eval_f64};
 use setika_geo::symbolic::{self, Binding, Lookup};
-use setika_geo::{Construction, ObjectKind};
+use setika_geo::{Construction, GeoObject, ObjectKind, angles};
+use std::borrow::Cow;
 use std::cell::Cell;
 
-/// `e` med navnene satt inn. `None` når et av dem står for et mål uten eksakt verdi, eller når en
+/// `e`, slik det står i definisjonen til en figur, i motorens form: i gradmodus er `sin(60)` i et
+/// punkt `sin(60°)`. Alt som leses fra en definisjon, går gjennom denne én gang, så de eksakte
+/// formene her og i modulene ved siden av alltid er i motorens form (radianer). De skrives tilbake
+/// i grader når de vises ([`as_read`]).
+pub(crate) fn defined(c: &Construction, e: &Expr) -> Expr {
+    if c.degrees() { angles::figure_form(e) } else { e.clone() }
+}
+
+/// `e` i motorens form, skrevet slik figuren og eleven leser det (i grader i gradmodus), uten å
+/// forenkle.
+pub(crate) fn as_read<'e>(c: &Construction, e: &'e Expr) -> Cow<'e, Expr> {
+    match c.degrees() {
+        true => Cow::Owned(angles::written_degree_form(e)),
+        false => Cow::Borrowed(e),
+    }
+}
+
+/// Tallet figuren får for `e` i motorens form.
+pub(super) fn in_figure(c: &Construction, e: &Expr) -> Option<f64> {
+    c.eval(&as_read(c, e)).ok()
+}
+
+/// Argumentene til kommandoen `object` er laget med, i motorens form ([`defined`]).
+pub(super) fn defined_args(c: &Construction, object: &GeoObject) -> Option<Vec<Expr>> {
+    match object.definition.expr()? {
+        Expr::List(args) => Some(args.iter().map(|a| defined(c, a)).collect()),
+        _ => None,
+    }
+}
+
+/// `e` i motorens form med navnene satt inn. `None` når et av dem står for et mål uten eksakt verdi, eller når en
 /// ukjent er igjen: da er svaret tallene i figuren, med ≈.
 pub(crate) fn exact_input(c: &Construction, e: &Expr) -> Option<Expr> {
     let lookup = Exact { c, figure: symbolic::lookup(c), measured: Cell::new(false) };

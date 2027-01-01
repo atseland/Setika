@@ -82,6 +82,24 @@ pub fn radian_form(expr: &Expr) -> Expr {
     }
 }
 
+/// Definisjonen til en figur skrevet i gradmodus, i motorens form, som [`radian_form`]. `Vinkel(…)`
+/// står: den måles for seg, i grader ([`with_measured_angles`]).
+pub fn figure_form(expr: &Expr) -> Expr {
+    match expr {
+        Expr::Call { .. } if is_angle_call(expr) => expr.map_children(figure_form),
+        Expr::Unary { op: UnaryOp::Degree, expr } => figure_form(expr),
+        Expr::Call { name, args } if takes_angle(name) && args.len() == 1 => {
+            Expr::call(name.clone(), vec![Expr::unary(UnaryOp::Degree, figure_form(&args[0]))])
+        }
+        Expr::Call { .. } if angle_valued(expr) => Expr::binary(
+            BinaryOp::Mul,
+            expr.map_children(figure_form),
+            Expr::binary(BinaryOp::Div, half_turn(), pi()),
+        ),
+        other => other.map_children(figure_form),
+    }
+}
+
 /// Er dette `Vinkel(…)`, uansett hva argumentene er (navn, `$n`, linjer, plan)?
 pub fn is_angle_call(expr: &Expr) -> bool {
     matches!(expr, Expr::Call { name, args } if vectors::is_angle_command(name, args.len()))
@@ -111,6 +129,21 @@ pub fn with_measured_angles(expr: &Expr, value_of: &dyn Fn(&str) -> Option<Expr>
             }
         }
         _ => inside,
+    }
+}
+
+/// Et mål fra motoren (`Vinkel((1, 0), (0, 1))`, eller vinkelen mellom to linjer som `acos(…)`), i
+/// vinkelmålet raden regner i. Inni står alt som i [`figure_form`]; er hele målet en vinkel, er den i
+/// radianer og regnes om her.
+pub fn measure_in_degrees(exact: &Expr) -> Expr {
+    let read = |e: &Expr| with_measured_angles(e, &|_| None);
+    match angle_valued(exact) {
+        true => Expr::binary(
+            BinaryOp::Mul,
+            exact.map_children(read),
+            Expr::binary(BinaryOp::Div, half_turn(), pi()),
+        ),
+        false => read(exact),
     }
 }
 
@@ -346,8 +379,23 @@ pub fn decimal(degrees: bool, read: &Expr, digits: u8) -> setika_cas::Result<Exp
     if !degrees {
         return setika_cas::numeric(read, digits);
     }
-    setika_cas::degree_decimal(read, digits)
-        .unwrap_or_else(|| setika_cas::numeric(&radian_form(read), digits))
+    // I en familie (`asin(1/3) + k·360`) blir vinkelen et tall først. Ellers sto `π` fra
+    // omregningen igjen i en felles brøk med `k`.
+    let read = match read.free_symbols().is_empty() {
+        true => read.clone(),
+        false => constant_angles(read)?,
+    };
+    setika_cas::numeric(&radian_form(&read), digits)
+}
+
+/// `e` med hver vinkel uten ukjente (`asin(c)`) som et tall i grader.
+fn constant_angles(e: &Expr) -> setika_cas::Result<Expr> {
+    match e {
+        Expr::Call { .. } if angle_valued(e) && e.free_symbols().is_empty() => {
+            setika_cas::numeric(&radian_form(e), 15)
+        }
+        other => other.try_map_children(constant_angles),
+    }
 }
 
 #[cfg(test)]
@@ -416,5 +464,27 @@ mod tests {
             let written = parse(text).unwrap();
             assert_eq!(to_text(&degree_form(&radian_form(&written))), to_text(&written), "{text}");
         }
+    }
+
+    /// Vinkelfunksjonen inni `asin` er også i grader, alene og i en familie av løsninger.
+    #[test]
+    fn decimals_of_nested_angles_are_in_degrees() {
+        let value = |text: &str| to_text(&decimal(true, &parse(text).unwrap(), 6).unwrap());
+        assert_eq!(value("asin(3*sin(40)/5)"), "22.6855");
+        assert_eq!(value("atan(2*sin(50))"), "56.8674");
+        assert_eq!(value("x = asin(sin(20)/2) + k*360"), "x = 360*k + 9.84655");
+        assert_eq!(value("a*sin(20)"), "a*0.34202");
+    }
+
+    /// Et mål fra motoren er i radianer bare når det selv er en vinkel.
+    #[test]
+    fn a_measured_angle_becomes_degrees_once() {
+        let read = |text: &str| {
+            let e = measure_in_degrees(&parse(text).unwrap());
+            (eval_f64(&e, &EmptyEnv).unwrap() * 1e6).round() / 1e6
+        };
+        assert_eq!(read("acos(1/2)"), 60.0);
+        assert_eq!(read("atan(1)*(180/pi)"), 45.0);
+        assert_eq!(read("2*sin(pi/6)"), 1.0);
     }
 }

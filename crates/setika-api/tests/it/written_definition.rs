@@ -335,3 +335,27 @@ fn a_definition_with_a_number_from_above_shows_the_number_as_written() {
     s.cas_delete(1);
     assert_eq!(out(&s, 1).0, "m(x) = a*x + 1");
 }
+
+/// Navnet en kommando binder selv (`t` i `Deriver(t; t)`), er ikke tallet fra raden over, og en
+/// parameter er heller ikke det. Kravet `x ≠ 0` står når verdiene settes inn.
+#[test]
+fn a_name_bound_by_a_command_is_not_the_number_above() {
+    let got = rows(&[
+        "t := 3",
+        "g(x) := x^2/x + Deriver(t; t)",
+        "g(2)",
+        "h(x) := x^2/x + Integral(t; t, 0, 1)",
+        "h(0)",
+        "q(x) := x^2/x + Sum(t*x; t, 1, 2) + t",
+        "q(2)",
+        "q(0)",
+        "p(t) := t^2/t + Deriver(x^2; x)*0 + 1",
+        "p(5)",
+    ]);
+    assert_eq!(got[1].1, "g(x) = x^2/x + 1");
+    assert_eq!(got[2].1, "3");
+    assert_eq!(got[4].1, "ERR cas.undefinedAt");
+    assert_eq!(got[6].1, "11");
+    assert_eq!(got[7].1, "ERR cas.undefinedAt");
+    assert_eq!(got[9].1, "6");
+}

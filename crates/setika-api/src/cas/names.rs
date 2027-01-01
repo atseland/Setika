@@ -375,7 +375,8 @@ fn has_two_forms(c: &Construction, cas: &SymbolicCas, o: &GeoObject, found: &Fou
         })
 }
 
-/// Den eksakte verdien til objektet, og hvor den ligger når den kommer fra motorens løsninger.
+/// Den eksakte verdien til objektet i motorens form, og hvor den ligger når den kommer fra motorens
+/// løsninger. Den vises med [`rows::readable`].
 fn exact_value(
     c: &Construction,
     cas: &SymbolicCas,
@@ -669,7 +670,7 @@ fn point_lines(
 /// Den eksakte verdien `value` for objektet først. For et punkt står ≈-linjen under bare når den
 /// eksakte verdien er uhåndterlig ([`result::unwieldy`]); ellers gir knappen i raden desimaltallet
 /// (D383). For andre objekter står den når den er en annen enn den eksakte. `at` er hvor den eksakte
-/// verdien ligger når den er lest i dokumentets vinkelenhet (`asin(3/5)` i grader).
+/// verdien ligger i figuren, når motorens løsninger sier det.
 fn exact_first(
     c: &Construction,
     cas: &SymbolicCas,
@@ -679,7 +680,8 @@ fn exact_first(
     at: Option<(f64, f64)>,
 ) -> Vec<ResultLine> {
     let exact = value;
-    let value = ValueDto { text: to_text(value), latex: to_latex(value) };
+    let read = rows::readable(exact, c);
+    let value = ValueDto { text: to_text(&read), latex: to_latex(&read) };
     let line = result::line(ResultSign::Gives, prefixed(c, o, &value));
     // ≈-linjen under et eksakt punkt er det eksakte punktet avrundet, ikke figurens flyttall: nær
     // asymptoten kan de skille seg i tredje desimal (#7).
@@ -711,8 +713,8 @@ fn exact_first(
     lines
 }
 
-/// Det eksakte punktet `exact` avrundet. `at` er hvor det ligger når verdien er lest i dokumentets
-/// vinkelenhet. `None` for noe annet enn et punkt med tall.
+/// Det eksakte punktet `exact` avrundet. `at` er hvor det ligger når motorens løsninger sier det.
+/// `None` for noe annet enn et punkt med tall.
 fn rounded_point(exact: &Expr, at: Option<(f64, f64)>) -> Option<ValueDto> {
     let Expr::Tuple(items) = exact else { return None };
     let coordinates = match at {
@@ -1082,6 +1084,7 @@ fn object_line(
         let sign = if proved { ResultSign::Gives } else { ResultSign::Approx };
         let line = result::line(sign, value);
         if let Some(exact) = exact.filter(|_| !decimal_first) {
+            let exact = rows::as_read(c, &exact);
             let exact = ValueDto { text: to_text(&exact), latex: to_latex(&exact) };
             let exact = result::line(ResultSign::Gives, prefixed(c, o, &exact));
             return if exact.value.text == line.value.text {
@@ -1202,6 +1205,7 @@ fn object_value(
     // Midtpunkt, sentrum og linje gjennom skrevne punkter står eksakt (`(5/2, 4)`, `y = -x/2 - 3/2`),
     // men ikke når svaret skal ha desimaler (numerisk modus).
     if !decimal_first && let Some(exact) = rows::plane_exact_value(c, o, cas) {
+        let exact = rows::readable(&exact, c);
         let value = ValueDto { text: to_text(&exact), latex: to_latex(&exact) };
         return prefixed(c, o, &value);
     }

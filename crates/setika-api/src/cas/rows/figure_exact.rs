@@ -8,7 +8,7 @@
 //! svaret gjelder bare når det stemmer med objektet i figuren, så en formel som ikke passer gir
 //! `None` (og desimaltall med ≈), aldri et galt `=`. Eier ikke visningen av svaret.
 
-use super::exact_input::exact_input;
+use super::exact_input::{as_read, defined, defined_args, exact_input, in_figure};
 use super::exact_plane::{self, Shape};
 use super::measure::{
     exact_form, in_written_form, only_written_numbers, plane_point, written_numbers_or_roots,
@@ -89,7 +89,7 @@ fn candidates(
             vec![known.or_else(|| exact.map(Expr::Tuple))?]
         }
         Built::Inline(def) => {
-            let Some(Expr::List(args)) = object.definition.expr() else { return None };
+            let args = defined_args(c, object)?;
             let points = args
                 .iter()
                 .map(|a| plane_point(c, a).filter(only_written_numbers))
@@ -108,12 +108,12 @@ fn candidates(
                             regular_corners(
                                 a,
                                 coordinates(&written_point(c, b)?)?,
-                                c.eval(n).ok()?,
+                                in_figure(c, n)?,
                             )?
                         }
                         _ => corners(c, arg(0)?.id(c)?)?,
                     };
-                    let n = usize::try_from(c.eval(args.get(1)?).ok()? as i64).ok()?;
+                    let n = usize::try_from(in_figure(c, args.get(1)?)? as i64).ok()?;
                     vec![corners.get(n.checked_sub(1)?)?.clone()]
                 }
                 // `Sentrum(Sirkel(A, B))`, `Midtpunkt(Linjestykke(A, B))`: figuren kan stå i kallet.
@@ -121,7 +121,7 @@ fn candidates(
                 "ArcMiddle" => {
                     vec![exact_plane::arc_middle(exact_plane::shape(c, args.first()?)?)?]
                 }
-                "PointAtDistance" => vec![at_distance(c, args, cas)?],
+                "PointAtDistance" => vec![at_distance(c, &args, cas)?],
                 "Centroid" => vec![centroid(&points?)],
                 "Circumcenter" => vec![circumcenter(&points?)?],
                 "Incenter" => vec![incenter(&points?)?],
@@ -130,7 +130,9 @@ fn candidates(
                 tool @ ("ConicFocus" | "ConicVertex" | "ConicAxis" | "ConicAsymptote"
                 | "ConicDirectrix") => {
                     let mut scratch = c.clone();
-                    let made = scratch.input_with(args.first()?.clone(), Sliders::Reject).ok()?;
+                    let made = scratch
+                        .input_with(as_read(c, args.first()?).into_owned(), Sliders::Reject)
+                        .ok()?;
                     on_conic(&scratch, tool, *made.first()?)?
                 }
                 // `Tyngdepunkt(Mangekant(A, B, C))`: mangekanten står i kallet.
@@ -205,7 +207,8 @@ fn written_at_distance(
     cas: &engine::SymbolicCas,
 ) -> Option<Expr> {
     let shown = c.shown_definition_expr(object.id).ok()?;
-    let Expr::Call { args, .. } = shown.assigned_value().unwrap_or(&shown) else { return None };
+    let shown = defined(c, shown.assigned_value().unwrap_or(&shown));
+    let Expr::Call { args, .. } = &shown else { return None };
     if args.get(2).is_none_or(setika_cas::has_decimal) {
         return None;
     }
@@ -324,7 +327,7 @@ pub(crate) fn exact_polygon_area(
     cas: &engine::SymbolicCas,
 ) -> Option<Expr> {
     let written = c.definition_expr(polygon.id).ok()?;
-    let corners = written.assigned_value().unwrap_or(&written).clone();
+    let corners = defined(c, written.assigned_value().unwrap_or(&written));
     let is_polygon =
         |name: &str| commands::named(name).any(|r| r.op == Op::Space(commands::SpaceOp::Polygon));
     matches!(&corners, Expr::Call { name, .. } if is_polygon(name)).then_some(())?;
@@ -377,7 +380,9 @@ fn fitted(
             let unit = l.dir.unit()?;
             let on_line = |e: &Expr| {
                 let Expr::Tuple(items) = e else { return false };
-                let (Ok(x), Ok(y)) = (c.eval(&items[0]), c.eval(&items[1])) else { return false };
+                let (Some(x), Some(y)) = (in_figure(c, &items[0]), in_figure(c, &items[1])) else {
+                    return false;
+                };
                 let away = (x - l.origin.x) * unit.y - (y - l.origin.y) * unit.x;
                 away.abs() <= 1e-9 * (1.0 + x.abs() + y.abs())
             };
@@ -393,7 +398,7 @@ fn fitted(
 
 /// Er tallet `e` lik `want`, med plass til avrundingen i flyttallene figuren regner med?
 pub(super) fn close(c: &Construction, e: &Expr, want: f64) -> bool {
-    c.eval(e).is_ok_and(|got| (got - want).abs() <= 1e-9 * (1.0 + want.abs()))
+    in_figure(c, e).is_some_and(|got| (got - want).abs() <= 1e-9 * (1.0 + want.abs()))
 }
 
 pub(super) fn bin(op: setika_expr::BinaryOp, a: Expr, b: Expr) -> Expr {
@@ -423,7 +428,7 @@ pub(super) fn corners(c: &Construction, id: ObjectId) -> Option<Vec<Expr>> {
     let polygon = c.get(id)?;
     let corners = match &polygon.definition {
         Built::Inline(def) if def.tool() == "Polygon" => {
-            let Some(Expr::List(args)) = polygon.definition.expr() else { return None };
+            let args = defined_args(c, polygon)?;
             args.iter().map(|a| written_point(c, a)).collect::<Option<Vec<_>>>()?
         }
         // Hjørnene kan ha røtter; punktene de regnes fra, er skrevet med tall.
@@ -431,10 +436,10 @@ pub(super) fn corners(c: &Construction, id: ObjectId) -> Option<Vec<Expr>> {
             return regular_corners(point_of(c, *a)?, point_of(c, *b)?, f64::from(*n));
         }
         Built::Inline(def) if def.tool() == "RegularPolygon" => {
-            let Some(Expr::List(args)) = polygon.definition.expr() else { return None };
+            let args = defined_args(c, polygon)?;
             let [a, b, n] = args.as_slice() else { return None };
             let a = coordinates(&written_point(c, a)?)?;
-            return regular_corners(a, coordinates(&written_point(c, b)?)?, c.eval(n).ok()?);
+            return regular_corners(a, coordinates(&written_point(c, b)?)?, in_figure(c, n)?);
         }
         _ => match exact_form(c, id)? {
             Expr::Call { args, .. } => args,
@@ -503,7 +508,7 @@ pub(super) fn vector_of(c: &Construction, id: ObjectId) -> Option<Pair> {
             Some(between(named(from)?, named(to)?))
         }
         Built::Expression(e) => {
-            let e = exact_input(c, e)?;
+            let e = exact_input(c, &defined(c, e))?;
             let items = |e: &Expr| match e {
                 Expr::Tuple(items) => Some(items.clone()),
                 other => other.vector_items().map(<[Expr]>::to_vec),
@@ -520,7 +525,7 @@ pub(super) fn vector_of(c: &Construction, id: ObjectId) -> Option<Pair> {
         }
         // `Vektor((0, 0), (1, 2))`: punktene står i kallet.
         Built::Inline(def) if def.tool() == "Vector" => {
-            let Some(Expr::List(args)) = object.definition.expr() else { return None };
+            let args = defined_args(c, object)?;
             let [a, b] = args.as_slice() else { return None };
             Some(between(point(a)?, point(b)?))
         }
@@ -572,7 +577,7 @@ pub(super) fn line_of(c: &Construction, id: ObjectId) -> Option<[Expr; 3]> {
     }
     match &object.definition {
         Built::Expression(e @ Expr::Equation { .. }) if engine::written_all_the_way(c, object) => {
-            equation_line(e)
+            equation_line(&defined(c, e))
         }
         _ => match exact_form(c, id) {
             Some(Expr::Call { args, .. }) => match args.as_slice() {
@@ -848,9 +853,9 @@ pub(super) fn circumcenter(points: &[Expr]) -> Option<Expr> {
 /// punkt mot figuren.
 fn equation_vertices(c: &Construction, id: ObjectId) -> Option<Vec<Expr>> {
     let conic = c.get(id)?;
-    let Built::Expression(equation @ Expr::Equation { lhs, rhs }) = &conic.definition else {
-        return None;
-    };
+    let Built::Expression(written) = &conic.definition else { return None };
+    let equation = defined(c, written);
+    let Expr::Equation { lhs, rhs } = &equation else { return None };
     let names = equation.free_symbols();
     if !engine::written_all_the_way(c, conic) || !names.iter().all(|n| n == "x" || n == "y") {
         return None;
@@ -892,7 +897,7 @@ fn equation_vertices(c: &Construction, id: ObjectId) -> Option<Vec<Expr>> {
             };
             // Løsningen har brøker; med desimaltall i likningen skrives punktet med desimaler.
             let point = Expr::Tuple(vec![point.0, point.1]);
-            let point = match setika_cas::has_decimal(equation) {
+            let point = match setika_cas::has_decimal(&equation) {
                 true => super::measure::decimal_form(point),
                 false => Some(point),
             };
@@ -939,8 +944,8 @@ pub(super) fn focal(c: &Construction, id: ObjectId) -> Option<Focal> {
         }
         // `Ellipse((-3, 0), (3, 0), 5)`: brennpunktene står i kallet.
         Built::Inline(def) => {
-            let Some(Expr::List(args)) = conic.definition.expr() else { return None };
-            return focal_from(c, def.tool(), args).or_else(|| equation_focal(c, id));
+            let args = defined_args(c, conic)?;
+            return focal_from(c, def.tool(), &args).or_else(|| equation_focal(c, id));
         }
         _ => return equation_focal(c, id),
     };
@@ -955,7 +960,7 @@ fn equation_terms(c: &Construction, id: ObjectId) -> Option<[Expr; 6]> {
     let left = match &conic.definition {
         Built::Expression(Expr::Equation { lhs, rhs }) => {
             engine::written_all_the_way(c, conic).then_some(())?;
-            bin(Sub, (**lhs).clone(), (**rhs).clone())
+            defined(c, &bin(Sub, (**lhs).clone(), (**rhs).clone()))
         }
         _ => c.exact_conic_equation(id)?,
     };
@@ -996,7 +1001,7 @@ pub(super) fn conic_center(c: &Construction, id: ObjectId) -> Option<Expr> {
     let times = |u: &Expr, v: &Expr| bin(Mul, u.clone(), v.clone());
     let four = bin(Mul, Expr::int(4), times(&a, &cc));
     let determinant = bin(Sub, four, times(&b, &b));
-    if c.eval(&determinant).ok()? == 0.0 {
+    if in_figure(c, &determinant)? == 0.0 {
         return None;
     }
     let cross = |u: &Expr, v: &Expr, w: &Expr| {
@@ -1027,7 +1032,7 @@ fn slanted_parabola(c: &Construction, [a, b, cc, d, e, f]: [Expr; 6]) -> Option<
     let norm = bin(Add, square(&u), square(&b));
     let m = simplified(bin(Div, norm.clone(), four_a))?;
     let along = simplified(bin(Add, times(&away, &d), times(&u, &e)))?;
-    if c.eval(&along).ok()? == 0.0 {
+    if in_figure(c, &along)? == 0.0 {
         return None;
     }
     let sum = bin(Add, square(&d), square(&e));
@@ -1045,12 +1050,12 @@ fn slanted_parabola(c: &Construction, [a, b, cc, d, e, f]: [Expr; 6]) -> Option<
 /// i `y` er den `(y - k)² = 4p(x - h)`, med brennpunktet `(h + p, k)` og styrelinjen `x = h - p`.
 fn equation_parabola(c: &Construction, id: ObjectId) -> Option<Parabola> {
     let terms = equation_terms(c, id)?;
-    if c.eval(&terms[1]).is_ok_and(|b| b != 0.0) {
+    if in_figure(c, &terms[1]).is_some_and(|b| b != 0.0) {
         return slanted_parabola(c, terms);
     }
     let [a, _, cc, dx, dy, f] = terms;
     let simplified = |e: Expr| setika_cas::simplify(&e).ok();
-    let is_zero = |e: &Expr| c.eval(e).is_ok_and(|v| v == 0.0);
+    let is_zero = |e: &Expr| in_figure(c, e).is_some_and(|v| v == 0.0);
     // `sq` er kvadratets koeffisient, `lin` og `other` de lineære leddene i samme og den andre
     // ukjente.
     let (sq, lin, other, in_y) = match (is_zero(&a), is_zero(&cc)) {
@@ -1080,11 +1085,11 @@ fn equation_parabola(c: &Construction, id: ObjectId) -> Option<Parabola> {
 /// brøker; [`fitted`] kontrollerer svaret mot figuren.
 fn equation_focal(c: &Construction, id: ObjectId) -> Option<Focal> {
     let [a, b, cc, dx, dy, f] = equation_terms(c, id)?;
-    if c.eval(&b).is_ok_and(|b| b != 0.0) {
+    if in_figure(c, &b).is_some_and(|b| b != 0.0) {
         return slanted_focal(c, id, [a, b, cc, dx, dy, f]);
     }
     // En parabel har bare ett kvadrat ([`equation_parabola`]).
-    if [&a, &cc].iter().any(|e| c.eval(e).is_ok_and(|v| v == 0.0)) {
+    if [&a, &cc].iter().any(|e| in_figure(c, e).is_some_and(|v| v == 0.0)) {
         return None;
     }
     let centre = |lin: &Expr, sq: &Expr| {
@@ -1096,7 +1101,7 @@ fn equation_focal(c: &Construction, id: ObjectId) -> Option<Focal> {
         bin(Sub, bin(Add, bin(Mul, a.clone(), square(&h)), bin(Mul, cc.clone(), square(&k))), f);
     let simplified = |e: Expr| setika_cas::simplify(&e).ok();
     let (p, q) = (simplified(bin(Div, g.clone(), a))?, simplified(bin(Div, g, cc))?);
-    let (pv, qv) = (c.eval(&p).ok()?, c.eval(&q).ok()?);
+    let (pv, qv) = (in_figure(c, &p)?, in_figure(c, &q)?);
     // Hovedaksen er vannrett når `p` er den store (ellipse) eller den positive (hyperbel).
     let (ellipse, along_x) = match (pv > 0.0, qv > 0.0) {
         (true, true) => (true, pv > qv),
@@ -1142,7 +1147,7 @@ fn slanted_focal(c: &Construction, id: ObjectId, [a, b, cc, d, e, f]: [Expr; 6])
     let (l1, l2) = (along(Add)?, along(Sub)?);
     let (p, q) =
         (simplified(bin(Div, g.clone(), l1.clone()))?, simplified(bin(Div, g, l2.clone()))?);
-    let (pv, qv) = (c.eval(&p).ok()?, c.eval(&q).ok()?);
+    let (pv, qv) = (in_figure(c, &p)?, in_figure(c, &q)?);
     let (ellipse, first) = match (pv > 0.0, qv > 0.0) {
         (true, true) => (true, pv > qv),
         (true, false) if qv < 0.0 => (false, true),
@@ -1219,8 +1224,8 @@ pub(super) fn parabola_of(c: &Construction, id: ObjectId) -> Option<Parabola> {
             directrix: line_arg(c, Arg::Object(*directrix))?,
         }),
         Built::Inline(def) if def.tool() == "ParabolaFocus" => {
-            let Some(Expr::List(args)) = conic.definition.expr() else { return None };
-            written_parabola(c, args)
+            let args = defined_args(c, conic)?;
+            written_parabola(c, &args)
         }
         _ => equation_parabola(c, id),
     }
@@ -1281,7 +1286,7 @@ impl Focal {
             &Focal::point(f1.0.clone(), f1.1.clone()),
             &Focal::point(f2.0.clone(), f2.1.clone()),
         )?;
-        if c.eval(&gap).ok()? <= 0.0 {
+        if in_figure(c, &gap)? <= 0.0 {
             return None;
         }
         Some(Focal { f1, f2, a, ellipse })
