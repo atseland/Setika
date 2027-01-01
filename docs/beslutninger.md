@@ -2,7 +2,7 @@
 
 Fila sier hva eieren har bestemt om hvordan Setika skal oppføre seg. Et valg som står her, er tatt, og bare eieren kan endre det. Søk her før du spør.
 Endres et valg, skrives raden om i samme commit som endringen. Det legges ingen ny rad med «ERSTATTER», og historikken står i git.
-Et nytt valg får neste ledige D-nummer, nå D410. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
+Et nytt valg får neste ledige D-nummer, nå D411. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
 Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begynner med `e6019582:`, er en fil eller linje slik den var på den commiten (`git show e6019582:docs/…`); fila er slettet eller skrevet om siden. Sier kildene forskjellige ting om et valg, tas motstriden med eieren.
 
 ## Produkt og teknikk
@@ -385,6 +385,7 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | D371 | 2026-12-24 | Svarfristen i tilgjengelighetserklæringen er 14 dager, og erklæringen lenkes fra landingssiden. | issue #4; docs/tilgjengelighetserklaering.md |  |
 | D381 | 2026-12-27 | I CAS leser pil opp og ned radnummeret og svaret. En rad som får nytt svar uten Enter, kunngjøres med radnummeret. Settes en rad inn mens en lesing venter, faller lesingen bort. | samtalen 2026-12-28; samtalen 2026-12-27; issue #116, #118 |  |
 | D392 | 2026-12-28 | Skjermleseren kaller delene av en formel «tallverdien», «cellen» og «funksjonsnavnet», i tillegg til teller, nevner, rot og de andre navnene. | samtalen 2026-12-28; issue #36 |  |
+| D410 | 2027-01-02 | Den nordsamiske versjonen bruker de norske kommandonavnene (`Løs`, `RegLin`). Alt rundt dem oversettes: grensesnittet, hjelpetekstene, parameterordene og feilmeldingene. | samtalen 2027-01-02; issue #40 (Q1) |  |
 
 ### Navn og lisens
 
