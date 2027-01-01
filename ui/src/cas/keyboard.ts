@@ -7,6 +7,7 @@ import { asText, inputToLatex } from "./latexBridge";
 import { leaveFractions } from "./fractionExit";
 import { deleteFromExponent, forgetHop, powerInExponent, typeInExponent } from "./exponentExit";
 import { deleteEmptyPair, typeParen } from "./parens";
+import { typeWord } from "./wordOperator";
 import { track } from "../backend/transport";
 import { watchAnswerPicking } from "./answerPick";
 
@@ -138,11 +139,14 @@ export function insert(text: string, back = 0) {
       changed(input);
     },
     (field) => {
-      // Mellomrom skrives ikke i feltet; det går ut av brøken eller potensen (F5, valg e).
+      // Mellomrom skrives ikke i feltet; det går ut av brøken eller potensen (F5, valg e), eller
+      // gjør `og` og `eller` til tegnet, som fra tastaturet (#286).
       if (text === " ") {
         forgetHop(field);
+        if (typeWord(field, text)) return void changed(field);
         return void field.executeCommand("moveAfterParent");
       }
+      for (const key of text) typeWord(field, key);
       // Komma og `)` går ut av nevneren som fra tastaturet (#75, `fractionExit.ts`).
       if (field.selectionIsCollapsed) leaveFractions(field, text);
       // Eksponenten følger samme regel som fra tastaturet (#130, D101 og D92): et siffer i tom

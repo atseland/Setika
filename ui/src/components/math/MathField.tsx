@@ -20,6 +20,7 @@ import {
   typeInExponent,
 } from "../../cas/exponentExit";
 import { deleteEmptyPair, typeParen } from "../../cas/parens";
+import { forgetGap, typeWord } from "../../cas/wordOperator";
 
 /** Taster som bare holdes nede sammen med andre, og ikke er et tegn. */
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
@@ -227,6 +228,14 @@ export default function MathField(props: {
       element.insert("\\,", { format: "latex", selectionMode: "after" });
       return;
     }
+    // `og` og `eller` blir tegnet med mellomrommet etter (#286). En skifttast alene teller ikke.
+    if (!MODIFIERS.has(event.key) && typeWord(element, plain ? event.key : "")) {
+      forgetHop(element);
+      event.preventDefault();
+      event.stopPropagation();
+      changed(element);
+      return;
+    }
     // Et komma på nevnerens øverste nivå og en `)` uten partner i nevneren går ut av brøken før
     // MathLive skriver tegnet (#75, eierens valg Q7). Ellers blir eleven i brøken (B15).
     if (plain && element.selectionIsCollapsed) leaveFractions(element, event.key);
@@ -316,7 +325,10 @@ export default function MathField(props: {
       element.addEventListener("input", () => changed(element));
       speakValue = speakFieldValue(element, convertLatexToSpeakableText);
       // Et klikk eller fokus bort: et siffer etterpå står der det skrives (#60).
-      element.addEventListener("pointerdown", () => forgetHop(element));
+      element.addEventListener("pointerdown", () => {
+        forgetHop(element);
+        forgetGap(element);
+      });
       // Fokus til skjermtastaturet (tastaturbrukere) glemmer ikke hoppet: tastene skriver i feltet.
       element.addEventListener("focusout", (event) => {
         const to = event.relatedTarget;

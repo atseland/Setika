@@ -358,6 +358,7 @@ hoppet ut av en tom eksponent inn igjen (`3^14`, `2^1.5`), og en `)` som lukker 
 eksponenten startet med, går ut (`5^(11)+2`). Har eleven flyttet markøren etter hoppet, står
 sifferet der det skrives, og `3^1` fulgt av `4` gir `latex.exponentDigit`; leseren gjetter ikke.
 Regelen står i `cas/exponentExit.ts`, og skjermtastaturet bruker bare `)`-regelen.
+Mellomrom etter `og` eller `eller` gjør ordet til `∧` eller `∨` (`cas/wordOperator.ts`, #286).
 Ved kanten av eksponent, indeks, rot og absoluttverdi går pilen ut av boksen.
 Høyrepil går fra slutten av telleren til nevneren og fra slutten av nevneren ut av brøken.
 Opp og ned bytter mellom teller og nevner. Innlimt tekst og tekst fra motoren følger vanlig regnerekkefølge.

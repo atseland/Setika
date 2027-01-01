@@ -457,6 +457,44 @@ describe("mattefeltet i CAS", () => {
     await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
   });
 
+  it("og og eller skrevet for hånd blir tegnene motoren leser, også fra skjermtastaturet (#286)", async () => {
+    await t.casOpen();
+    const latex = () =>
+      t.page.evaluate((selector) => document.querySelector(selector).getValue("latex"), COMPOSER);
+    const fresh = async () => {
+      const row = (await t.casRows()).length + 1;
+      await t.casSet(row, "");
+      await t.field().focus();
+      return row;
+    };
+    for (const [text, want] of [
+      ["x>0 og y>1", "x>0\\land y>1"],
+      ["x>a og y>1", "x>a\\land y>1"],
+      ["x<1 eller x>3", "x<1\\lor x>3"],
+      ["x^a or x>3", "x^{a}\\lor x>3"],
+      // Navn som slutter på ordet, og ordet uten noe foran, står.
+      ["2+blog +1", "2+blog+1"],
+      ["og +1", "og+1"],
+    ]) {
+      const row = await fresh();
+      for (const key of text) await t.page.keyboard.press(key === " " ? "Space" : key);
+      await t.idle();
+      assert.equal(await latex(), want, text);
+      await t.page.keyboard.press("Enter");
+      await t.idle();
+      if (/land|lor x>3$/.test(want) && !want.includes("^"))
+        assert.equal(await t.casError(row).count(), 0, text);
+    }
+    await fresh();
+    for (const key of "x>a") await t.page.keyboard.press(key);
+    await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
+    const keyboard = t.page.getByRole("region", { name: "Matematisk tastatur" });
+    const key = (name) => t.press(keyboard.getByRole("button", { name, exact: true }));
+    await t.press(keyboard.getByRole("tab", { name: "ABC" }));
+    for (const name of ["Mellomrom", "o", "g", "Mellomrom", "y"]) await key(name);
+    assert.equal(await latex(), "x>a\\land y");
+  });
+
   it("e-notasjon tast for tast står som skrevet og leses som en tierpotens (#167, B18)", async () => {
     await t.casOpen();
     const latex = () =>
