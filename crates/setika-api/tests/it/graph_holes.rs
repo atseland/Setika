@@ -87,3 +87,55 @@ fn the_hole_lies_on_the_graph_in_degrees() {
     s.cas_eval(1, "f(x) := sin(x)/x", CasMode::Exact);
     same(&drawn(&s), &[[0.0, std::f64::consts::PI / 180.0]], "sin(x)/x");
 }
+
+/// #290: en kommando i definisjonen forkorter ikke bort kravet resten av den stiller.
+#[test]
+fn a_command_in_the_definition_does_not_hide_the_hole() {
+    let (f, origin) = ("f(x) := x^2", [0.0, 0.0]);
+    for (rows, want) in [
+        (vec!["g(x) := x^2/x + Deriver(x^2)"], vec![origin]),
+        (vec!["y = x^2/x + Deriver(x^2)"], vec![origin]),
+        (vec!["g(x) := x^2/x + Deriver(x^2)", "h(x) := g(x) + 1"], vec![origin, [0.0, 1.0]]),
+        (vec!["g(x) := Deriver(x^2)/x"], vec![[0.0, 2.0]]),
+        (vec![f, "g(x) := f'(x)/x"], vec![[0.0, 2.0]]),
+        (vec!["g(x) := Hvis(x < 2, x^2/x + Deriver(x^2), 1)"], vec![origin, [2.0, 6.0]]),
+        (vec!["g(x) := x^2/x + Deriver(x^2), x < 2; 1, x >= 2"], vec![origin, [2.0, 6.0]]),
+        // Kommandoen som forenkler, er det eleven ba om.
+        (vec!["g(x) := Forenkle(x^2/x)"], vec![]),
+    ] {
+        same(&rings(&rows), &want, &format!("{rows:?}"));
+    }
+    let mut s = crate::common::ten_digits();
+    let mut settings = s.settings();
+    settings.angle_unit = setika_doc::AngleUnit::Degrees;
+    s.set_settings(settings);
+    s.cas_eval(1, "g(x) := x*sin(x)/x + Deriver(x^2)", CasMode::Exact);
+    same(&drawn(&s), &[origin], "grader");
+}
+
+/// #290: `sqrt(x)^2` er bare definert for x ≥ 0, også ved siden av en kommando.
+#[test]
+fn a_command_in_the_definition_does_not_widen_the_graph() {
+    let mut s = crate::common::ten_digits();
+    s.cas_eval(1, "g(x) := sqrt(x)^2 + Deriver(x^2)", CasMode::Exact);
+    let view = Viewport {
+        xmin: -4.0,
+        xmax: 4.0,
+        ymin: -4.0,
+        ymax: 4.0,
+        width_px: 800.0,
+        height_px: 800.0,
+    };
+    let drawn: Vec<[f64; 2]> = s
+        .draw_list("graphics", &view)
+        .items
+        .into_iter()
+        .filter_map(|i| match i {
+            DrawItem::Polyline { points, object: Some(_), .. } => Some(points),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert!(drawn.iter().any(|p| p[0] > 1.0), "{drawn:?}");
+    assert!(drawn.iter().all(|p| p[0] >= 0.0), "{drawn:?}");
+}

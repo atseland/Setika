@@ -133,6 +133,42 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<expression::Checked, G
     Ok(expression::Checked { kind, parents: found.parents.into_iter().collect() })
 }
 
+/// Svaret `result` på definisjonen `asked` der en bit som mistet et krav i forenklingen, står som
+/// skrevet med kommandoene regnet ut, så grafen holder seg innenfor kravet (D345, #290):
+/// `x^2/x + Deriver(x^2)` er `x^2/x + 2x`, med hull i 0, ikke `3x`. Er hele definisjonen én
+/// kommando, er svaret dens eget.
+fn with_demands(asked: &Expr, result: Expr, lookup: &dyn Lookup) -> Expr {
+    if is_single_command(asked, lookup) {
+        return result;
+    }
+    let lost = |written: &Expr, answer: &Expr, domain: Option<&Expr>| {
+        // Et svar som bare gjelder på et vilkår, har egne regler.
+        !cas::has_conditions(written) && !cas::lost_conditions(written, answer, domain).is_empty()
+    };
+    match (asked, result) {
+        (Expr::Assign { params: Some(_), .. }, Expr::Assign { name, params, mut pieces }) => {
+            let written = match expand(asked, lookup) {
+                Ok(Expr::Assign { pieces: written, .. }) if written.len() == pieces.len() => {
+                    Some(written)
+                }
+                // `Hvis` og delte funksjoner gir flere biter enn det er skrevet.
+                _ => divided(asked, lookup).filter(|written| written.len() == pieces.len()),
+            };
+            for (piece, own) in pieces.iter_mut().zip(written.into_iter().flatten()) {
+                if lost(&own.value, &piece.value, piece.condition.as_ref()) {
+                    piece.value = own.value;
+                }
+            }
+            Expr::Assign { name, params, pieces }
+        }
+        (Expr::Equation { .. }, result @ Expr::Equation { .. }) => match expand(asked, lookup) {
+            Ok(written) if lost(&written, &result, None) => written,
+            _ => result,
+        },
+        (_, result) => result,
+    }
+}
+
 /// Svaret på en symbolsk definisjon, regnet ut mot gjeldende verdier.
 pub(crate) fn derive(state: &State, definition: &Definition) -> Option<Result<Expr, Message>> {
     let Definition::Expression(expr) = definition else { return None };
@@ -142,9 +178,11 @@ pub(crate) fn derive(state: &State, definition: &Definition) -> Option<Result<Ex
     let lookup = StateLookup(state);
     contains(expr, &lookup).then(|| {
         let result = if !state.degrees {
-            evaluate(expr, &lookup)
+            evaluate(expr, &lookup).map(|r| with_demands(expr, r, &lookup))
         } else {
-            evaluate(&angles::radian_form(expr), &lookup)
+            let asked = angles::radian_form(expr);
+            evaluate(&asked, &lookup)
+                .map(|r| with_demands(&asked, r, &lookup))
                 .map(|r| angles::read_back(true, &with_functions(expr, &lookup), &r))
         };
         if matches!(transformed(state, expr), Some(ObjectKind::Vector3)) {
