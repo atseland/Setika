@@ -430,3 +430,40 @@ fn a_derivative_in_a_figure_command_keeps_its_requirement() {
     assert_eq!((&got[2].1, &got[3].1), (none, none));
     assert_eq!(got[4].1, "A = (1, 1)");
 }
+
+/// Kravet gjelder biten kommandoen står i, i svaret og i figuren.
+#[test]
+fn a_rewriting_command_keeps_the_requirement_in_each_piece() {
+    for f in [
+        "f(x) := Hvis(x > -3, Forenkle(x^2/x), 1)",
+        "f(x) := Forenkle(Hvis(x > -3, x^2/x, 1))",
+        "f(x) := Forenkle(x^2/x), x > -3; 1, x <= -3",
+    ] {
+        let got = rows(&[f, "f(0)", "Løs(f(x) = 0)", "Skjæring(f, 0)", "g(x) := f(x) + 1", "g(0)"]);
+        assert!(got[1].1.starts_with("ERR"), "{f}: {:?}", got[1]);
+        assert_eq!(got[2].1, "{}", "{f}");
+        assert!(got[3].1.starts_with("ERR"), "{f}: {:?}", got[3]);
+        assert!(got[5].1.starts_with("ERR"), "{f}: {:?}", got[5]);
+        let got = rows(&[f, "g(x) := f(x) + 1", "Skjæring(g, 1)", "Skjæring(g, 3)", "f(-4)"]);
+        assert!(got[2].1.starts_with("ERR"), "{f}: {:?}", got[2]);
+        assert_eq!((got[3].1.as_str(), got[4].1.as_str()), ("A = (2, 3)", "1"), "{f}");
+    }
+    for f in
+        ["f(x) := Hvis(x > -3, Deriver(ln(x)), 5)", "f(x) := Deriver(ln(x)), x > -3; 5, x <= -3"]
+    {
+        let got =
+            rows(&[f, "f(-1)", "Løs(f(x) = -1)", "Skjæring(f, -1)", "Skjæring(f, 1)", "f(-4)"]);
+        assert!(got[1].1.starts_with("ERR"), "{f}: {:?}", got[1]);
+        assert_eq!(got[2].1, "{}", "{f}");
+        assert!(got[3].1.starts_with("ERR"), "{f}: {:?}", got[3]);
+        assert_eq!((got[4].1.as_str(), got[5].1.as_str()), ("A = (1, 1)", "5"), "{f}");
+    }
+}
+
+/// `Forenkle(x/x)` er ikke tallet 1 i figuren.
+#[test]
+fn a_rewriting_to_a_number_keeps_the_requirement_in_a_figure() {
+    let got = rows(&["Skjæring(Forenkle(x/x), x + 1)", "Skjæring(Forenkle(x/x), x - 1)"]);
+    assert!(got[0].1.starts_with("ERR"), "{:?}", got[0]);
+    assert_eq!(got[1].1, "A = (2, 1)");
+}

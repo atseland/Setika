@@ -138,7 +138,10 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<expression::Checked, G
 /// `x^2/x + Deriver(x^2)` er `x^2/x + 2x`, med hull i 0, ikke `3x`. Er hele definisjonen én
 /// kommando, er svaret dens eget.
 fn with_demands(asked: &Expr, result: Expr, lookup: &dyn Lookup) -> Expr {
-    if is_single_command(asked, lookup) {
+    // `Forenkle(Hvis(…))` er omskrivingen av hver bit.
+    let each_piece = matches!(&result, Expr::Assign { pieces, .. } if pieces.len() > 1)
+        && matches!(asked.assigned_value(), Some(Expr::Call { name, .. }) if cas::rewrites(name));
+    if is_single_command(asked, lookup) && !each_piece {
         return result;
     }
     let lost = |written: &Expr, answer: &Expr, domain: Option<&Expr>| {
@@ -146,19 +149,33 @@ fn with_demands(asked: &Expr, result: Expr, lookup: &dyn Lookup) -> Expr {
         !cas::has_conditions(written) && !cas::lost_conditions(written, answer, domain).is_empty()
     };
     match (asked, result) {
-        (Expr::Assign { params: Some(_), .. }, Expr::Assign { name, params, mut pieces }) => {
-            let written = match expand(asked, lookup) {
-                Ok(Expr::Assign { pieces: written, .. }) if written.len() == pieces.len() => {
-                    Some(written)
-                }
-                // `Hvis` og delte funksjoner gir flere biter enn det er skrevet.
-                _ => divided(asked, lookup).filter(|written| written.len() == pieces.len()),
+        (
+            Expr::Assign { params: Some(own), pieces: typed, .. },
+            Expr::Assign { name, params, pieces },
+        ) => {
+            // `Hvis` og delte funksjoner gir flere biter enn det er skrevet.
+            let written = match typed.len() == pieces.len() {
+                true => Some(typed.clone()),
+                false => divided(asked, lookup).filter(|written| written.len() == pieces.len()),
             };
-            for (piece, own) in pieces.iter_mut().zip(written.into_iter().flatten()) {
-                if lost(&own.value, &piece.value, piece.condition.as_ref()) {
-                    piece.value = own.value;
+            let Some(written) = written else { return Expr::Assign { name, params, pieces } };
+            let split = pieces.len() > 1;
+            let read = pieces.into_iter().zip(written).flat_map(|(mut piece, typed)| {
+                let typed = without_rewrites(&typed.value);
+                let plain = Expr::assign(name.clone(), Some(own.clone()), typed.clone());
+                if let Ok(Expr::Assign { pieces: expanded, .. }) = expand(&plain, lookup)
+                    && let [expanded] = expanded.as_slice()
+                    && lost(&expanded.value, &piece.value, piece.condition.as_ref())
+                {
+                    piece.value = expanded.value.clone();
                 }
-            }
+                // Med én bit står kravet til en derivert på objektet ([`lost_in`]).
+                match own.as_slice() {
+                    [param] if split => within_own(&typed, piece, param, lookup),
+                    _ => vec![piece],
+                }
+            });
+            let pieces = read.collect();
             Expr::Assign { name, params, pieces }
         }
         // `y = Forenkle(x^2/x)` har ingen plass til kravet, så grafen leser uttrykket kommandoen skrev

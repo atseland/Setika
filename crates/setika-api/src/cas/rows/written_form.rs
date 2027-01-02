@@ -394,7 +394,8 @@ impl<'a> WrittenForm<'a> {
             };
             let own = own
                 .iter()
-                .map(|o| o.as_ref().map(|p| Piece::new(readable(&p.value), p.condition.clone())));
+                .map(|o| o.as_ref().filter(|p| !has_computation(&p.value)))
+                .map(|o| o.map(|p| Piece::new(readable(&p.value), p.condition.clone())));
             read = with_pieces(read, |pieces| with_own(pieces, own));
         }
         let mut stands = as_typed;
@@ -549,7 +550,13 @@ impl Question<'_> {
         let kept: Vec<_> = own
             .into_iter()
             .zip(pieces)
-            .map(|(o, r)| self.loses_domain(&one(&o), &one(r)).then_some(o))
+            .map(|(o, r)| {
+                let by_command = || {
+                    let own = std::slice::from_ref(&o);
+                    engine::command_loses_domain(params.as_deref(), own, own, self.definitions)
+                };
+                (self.loses_domain(&one(&o), &one(r)) || by_command()).then_some(o)
+            })
             .collect();
         kept.iter().any(Option::is_some).then_some(kept)
     }

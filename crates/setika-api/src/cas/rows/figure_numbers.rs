@@ -32,9 +32,15 @@ pub(super) fn number_from_cas(c: &Construction, expr: &Expr) -> Option<Expr> {
 /// Se [`number_from_cas`]. `degrees`: vinklene i `expr` står i grader, som eleven skrev dem.
 fn number(c: &Construction, expr: &Expr, degrees: bool) -> Option<Expr> {
     let answer = remembered(c, expr, &functions(c, expr), degrees);
-    // Et svar med `x` er en graf, ikke et tall: figuren regner kommandoen ut selv og beholder kravene
-    // den mister (`Skjæring(Forenkle((x^2-4)/(x-2)), 4)`).
-    let answer = answer.filter(|number| !number.free_symbols().contains("x"));
+    // Et svar med `x`, eller et som har mistet et krav om `x` (`Forenkle(x/x)`), er en graf, ikke et
+    // tall: figuren regner kommandoen ut selv og beholder kravene
+    // (`Skjæring(Forenkle((x^2-4)/(x-2)), 4)`).
+    let graph = |number: &Expr| {
+        number.free_symbols().contains("x")
+            || free_names(expr).contains("x")
+                && loses_by_command(expr, &["x".to_owned()], &functions(c, expr))
+    };
+    let answer = answer.filter(|number| !graph(number));
     answer.filter(|number| match c.eval(number) {
         Ok(_) => true,
         Err(e) => {
@@ -92,16 +98,16 @@ pub(super) fn answer_without_demands(c: &Construction, written: &Expr) -> Option
     let radians = |e: &Expr| if c.degrees() { angles::radian_form(e) } else { e.clone() };
     let asked = radians(written);
     let whole = symbolic::without_rewrites(&engine::inserted(&asked, &definitions));
-    let plain = |e: &Expr| vec![Piece::plain(e.clone())];
     let lost = !setika_cas::has_conditions(&answer)
         && (!setika_cas::lost_conditions(&whole, &radians(&answer), None).is_empty()
-            || engine::command_loses_domain(
-                Some(&variables),
-                &plain(&asked),
-                &plain(&asked),
-                &definitions,
-            ));
+            || loses_by_command(&asked, &variables, &definitions));
     lost.then_some(answer)
+}
+
+/// Står det en kommando i uttrykket `e` som har mistet et krav om `variables`?
+fn loses_by_command(e: &Expr, variables: &[String], definitions: &Definitions) -> bool {
+    let own = [Piece::plain(e.clone())];
+    engine::command_loses_domain(Some(variables), &own, &own, definitions)
 }
 
 fn holds_figure(e: &Expr) -> bool {

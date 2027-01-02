@@ -108,6 +108,13 @@ fn a_command_in_the_definition_does_not_hide_the_hole() {
         (vec![f, "g(x) := Utvid(f(x)/x)"], vec![origin]),
         // Kravet til en derivert følger med i neste funksjon (#293).
         (vec!["g(x) := Deriver(x^3/x)", "h(x) := g(x) + 1"], vec![origin, [0.0, 1.0]]),
+        // Delte forskrifter, bit for bit.
+        (vec!["g(x) := Hvis(x > -3, Forenkle(x^2/x), 1)"], vec![origin, [-3.0, -3.0]]),
+        (vec!["g(x) := Forenkle(Hvis(x > -3, x^2/x, 1))"], vec![origin, [-3.0, -3.0]]),
+        (
+            vec!["g(x) := Forenkle(x^2/x), x > -3; 1, x <= -3", "h(x) := g(x) + 1"],
+            vec![origin, [-3.0, -3.0], [0.0, 1.0], [-3.0, -2.0]],
+        ),
         // `$n` er svaret raden viser, uten skjulte krav, i grafen som i regning.
         (vec!["Forenkle(x^2/x)", "g(x) := $1"], vec![]),
         (vec!["x^2/x", "g(x) := $1"], vec![]),

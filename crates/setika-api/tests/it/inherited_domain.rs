@@ -150,6 +150,9 @@ fn an_expression_with_a_bounded_function_keeps_its_domain() {
         (&["g(x) := Deriver(ln(x))", "y = g(x) + Deriver(x^2)"], "ERR fn.equationDomain"),
         (&["g(x) := Deriver(ln(x))", "y = g(x)"], "eq1: y = 1/x"),
         (&["y = Deriver(sqrt(x))"], "eq1: y = 1/(2*sqrt(x))"),
+        // Logaritmen i svaret stiller kravet selv.
+        (&["f(x) := ln(x)", "y = f'(x) + f(x)"], "eq1: y = (x*ln(x) + 1)/x"),
+        (&["f(x) := ln(x)", "y = f'(t)*(x - t) + f(t)"], "y = (t*ln(t) - t + x)/t"),
         (&["f(x) := ln(x)", "y = f'(3)*(x - 3) + f(3)"], "l: y = x/3 + ln(3) - 1"),
         (&[F, "f(x) = 1/2"], "x^2 = 1/2, 0 <= x <= 1"),
         (&[F, "Løs(f(x) = 1/4)"], "x = 1/2"),

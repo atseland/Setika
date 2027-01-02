@@ -37,6 +37,7 @@ mod inverse;
 mod kinds;
 mod piecewise;
 mod scan;
+mod sealed;
 mod sequence;
 mod state;
 mod watched;
@@ -52,6 +53,7 @@ pub(crate) use kinds::{
 };
 pub use kinds::{derivative_form, without_rewrites};
 pub(crate) use scan::scan;
+use sealed::Sealed;
 use sequence::Tables;
 pub use sequence::{MAX_INDEX, Sequence};
 pub use state::lookup;
@@ -285,10 +287,10 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
     // Kravet til en derivert (`y = Deriver(ln(x))`, #293). Uttrykket i `y = Forenkle(x^2/x)` har kravet
     // i seg, og `y = g(x)` uten kommando leser kravet i `g`. Leses når de deriverte er glemt, som i
     // [`lost_by_command`].
+    let asked = || without_rewrites(&written_out(expr, lookup));
     if relates(&result)
         && contains(expr, lookup)
-        && !lost_by_command(&without_rewrites(&written_out(expr, lookup)), &[], None, lookup)
-            .is_empty()
+        && !lost_in_answer(&asked(), &[], None, Some(&result), lookup).is_empty()
     {
         return Err(msg!("fn.equationDomain"));
     }
@@ -309,6 +311,18 @@ pub fn lost_by_command(
     body: &Expr,
     params: &[String],
     domain: Option<&Expr>,
+    lookup: &dyn Lookup,
+) -> Vec<Expr> {
+    lost_in_answer(body, params, domain, None, lookup)
+}
+
+/// Som [`lost_by_command`], når hele svaret er `answer`: `y = f'(x) + f(x)` med `f(x) := ln(x)` har
+/// kravet til `f'` i logaritmen.
+fn lost_in_answer(
+    body: &Expr,
+    params: &[String],
+    domain: Option<&Expr>,
+    answer: Option<&Expr>,
     lookup: &dyn Lookup,
 ) -> Vec<Expr> {
     fn loses(e: &Expr, lookup: &dyn Lookup) -> bool {
@@ -334,7 +348,8 @@ pub fn lost_by_command(
     });
     // Sammenlignes når de er glemt: ellers leses kravene til funksjonen i svaret også.
     let mut lost = Vec::new();
-    let conditions = |d: &cas::Derived| cas::lost_conditions(&d.function, &d.answer, domain);
+    let conditions =
+        |d: &cas::Derived| cas::lost_conditions(&d.function, answer.unwrap_or(&d.answer), domain);
     for condition in derived.iter().flat_map(conditions) {
         if !lost.contains(&condition) {
             lost.push(condition);
@@ -357,6 +372,14 @@ pub(crate) fn within_lost(function: &Expr, lost: &[Expr], lookup: &dyn Lookup) -
         params: Some(params.clone()),
         pieces: somewhere(pieces).ok()?,
     })
+}
+
+/// Biten `computed` innenfor kravene en derivert i `asked`, biten slik den er skrevet, har mistet.
+/// Kan de ikke skrives som intervaller, står biten som den er.
+fn within_own(asked: &Expr, computed: Piece, param: &str, lookup: &dyn Lookup) -> Vec<Piece> {
+    let params = [param.to_owned()];
+    let lost = lost_by_command(asked, &params, computed.condition.as_ref(), lookup);
+    carried(vec![computed.clone()], &lost, Some(&params), lookup).unwrap_or_else(|_| vec![computed])
 }
 
 fn evaluated(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
@@ -611,17 +634,21 @@ fn lifted_pieces(param: &String, split: Vec<Piece>, lookup: &dyn Lookup) -> Vec<
     if !split.iter().any(|p| splits(&p.value, lookup)) {
         return split;
     }
-    let mut evaluator = Evaluator::new(lookup);
+    let sealed = Sealed::new(lookup);
+    let mut evaluator = Evaluator::new(&sealed);
     let bound = Names::from([param.clone()]);
     let mut out = Vec::new();
     for piece in &split {
-        match evaluator.lift(&piece.value, &bound, &Names::new(), 0) {
+        match evaluator.lift(&sealed.seal(&piece.value, param), &bound, &Names::new(), 0) {
             Ok(None) => out.push(piece.clone()),
             Ok(Some(lifted)) if lifted.var == *param => {
-                out.extend(lifted.pieces.into_iter().filter_map(|p| {
-                    let condition = piecewise::both(piece.condition.clone(), p.condition, param)?;
-                    Some(Piece::new(p.value, condition))
-                }));
+                for p in lifted.pieces {
+                    let both = piecewise::both(piece.condition.clone(), p.condition, param);
+                    let Some(condition) = both else { continue };
+                    let asked = without_rewrites(&sealed.open(&p.value));
+                    let value = expand(&asked, lookup).unwrap_or_else(|_| p.value.clone());
+                    out.extend(within_own(&asked, Piece::new(value, condition), param, lookup));
+                }
             }
             _ => return split,
         }
@@ -754,20 +781,22 @@ fn unfold(expr: &Expr, lookup: &dyn Lookup, variables: usize, bound: &Names, dep
 
 /// Bitene i definisjonen `expr` av én variabel når forskriften er delt (`Hvis(x < 5, x/x, 7)`, eller
 /// `f(x)` med en delt `f`), med definisjonene satt inn og uten forenkling, så kravene i hver bit kan
-/// leses. `None` når forskriften ikke er delt.
+/// leses. En kommando som mister et krav, står som skrevet. `None` når forskriften ikke er delt.
 pub fn divided(expr: &Expr, lookup: &dyn Lookup) -> Option<Vec<Piece>> {
     let Expr::Assign { params: Some(params), pieces, .. } = expr else { return None };
     let ([param], [Piece { value, condition }]) = (params.as_slice(), pieces.as_slice()) else {
         return None;
     };
     let bound = Names::from([param.clone()]);
-    let lifted = Evaluator::new(lookup).lift(value, &bound, &Names::new(), 0).ok()??;
+    let sealed = Sealed::new(lookup);
+    let value = sealed.seal(value, param);
+    let lifted = Evaluator::new(&sealed).lift(&value, &bound, &Names::new(), 0).ok()??;
     if lifted.var != *param {
         return None;
     }
     let within = |p: Piece| {
         let common = piecewise::both(condition.clone(), p.condition, param)?;
-        Some(Piece::new(p.value, common))
+        Some(Piece::new(sealed.open(&p.value), common))
     };
     Some(lifted.pieces.into_iter().filter_map(within).collect())
 }
