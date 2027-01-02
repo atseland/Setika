@@ -710,6 +710,7 @@
   "error.fn.notOneVariable": "«{name}» er ikke en funksjon av én variabel.",
   "error.fn.notOneToOne": "«{name}» finnes ikke for funksjonen: to x-verdier gir samme funksjonsverdi.",
   "error.fn.domainNotCarried": "Definisjonsmengden til en funksjon i uttrykket kan ikke skrives som intervaller for variabelen, så svaret regnes ikke ut.",
+  "error.fn.equationDomain": "Likningen kan ikke ta med definisjonsmengden til funksjonen. Skriv den som en funksjon i stedet, for eksempel g(x) := f(x).",
   "error.fn.inverseUnknown": "Setika kan ikke avgjøre om funksjonen har en omvendt funksjon, så «{name}» regnes ikke ut.",
   "error.fn.secondVariable": "Det andre argumentet til «{name}» må være en variabel.",
   "error.fn.integerBounds": "Grensene i «{name}» må være hele tall.",

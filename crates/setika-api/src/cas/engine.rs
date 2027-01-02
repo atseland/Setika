@@ -261,10 +261,10 @@ pub(crate) fn divided(definition: &Expr, definitions: &Definitions) -> Option<Ve
     pieces
 }
 
-/// Mister en derivert i definisjonen `written` av `params` et krav funksjonen den er derivert av,
-/// stiller? `computed` er de utregnede bitene, med definisjonsmengden de har fått. Uten parametere
+/// Mister en derivert eller omskriving i definisjonen `written` av `params` et krav funksjonen den er
+/// laget av, stiller? `computed` er de utregnede bitene, med definisjonsmengden de har fått. Uten parametere
 /// (`g := Deriver(f)`) er variabelen den som står i svaret.
-pub(crate) fn derivative_loses_domain(
+pub(crate) fn command_loses_domain(
     params: Option<&[String]>,
     written: &[Piece],
     computed: &[Piece],
@@ -283,13 +283,13 @@ pub(crate) fn derivative_loses_domain(
     };
     let scope = Scope::new(definitions);
     written.iter().zip(computed).any(|(w, c)| {
-        !symbolic::lost_by_derivative(&w.value, &params, c.condition.as_ref(), &scope).is_empty()
+        !symbolic::lost_by_command(&w.value, &params, c.condition.as_ref(), &scope).is_empty()
     })
 }
 
-/// Står det en derivert i `definition` som har mistet et krav ([`derivative_loses_domain`])?
-pub(crate) fn loses_by_derivative(definition: &Definition, definitions: &Definitions) -> bool {
-    derivative_loses_domain(
+/// Står det en kommando i `definition` som har mistet et krav ([`command_loses_domain`])?
+pub(crate) fn loses_by_command(definition: &Definition, definitions: &Definitions) -> bool {
+    command_loses_domain(
         definition.params.as_deref(),
         &definition.pieces,
         &definition.pieces,

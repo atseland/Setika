@@ -318,6 +318,17 @@ pub(super) fn substitute<'a>(
     }))
 }
 
+/// Plassholdernavnene i `expr` med radnummeret (fra 1) de viser til.
+pub(super) fn referenced(expr: &Expr) -> Vec<(String, usize)> {
+    let mut symbols = expr.free_symbols();
+    if let Expr::Assign { pieces, .. } = expr {
+        for piece in pieces {
+            symbols.extend(piece.value.free_symbols());
+        }
+    }
+    symbols.into_iter().filter_map(|s| placeholder(&s).map(|n| (s, n))).collect()
+}
+
 /// Svaret hver `$n` i `expr` står for, etter plassholdernavnet. `None` når en av dem mangler.
 pub(super) fn reference_values<'a>(
     expr: &Expr,
@@ -325,15 +336,8 @@ pub(super) fn reference_values<'a>(
 ) -> Option<BTreeMap<String, Expr>> {
     // `result` får radens plass fra 0, så ingen må bygge en liste over alle svarene per rad.
     let found = |n: usize| n.checked_sub(1).and_then(&result);
-    let mut symbols = expr.free_symbols();
-    if let Expr::Assign { pieces, .. } = expr {
-        for piece in pieces {
-            symbols.extend(piece.value.free_symbols());
-        }
-    }
-    symbols
+    referenced(expr)
         .into_iter()
-        .filter_map(|s| placeholder(&s).map(|n| (s, n)))
         .map(|(s, n)| {
             let value = match found(n)? {
                 // En funksjon med definisjonsmengde eller delt forskrift settes inn som kallet,

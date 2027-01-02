@@ -439,14 +439,17 @@ fn holes(state: &State, body: &Expr, var: &str, env: &GeoEnv<'_>) -> Vec<(f64, f
         pieces: vec![Piece::plain(body)],
     };
     let written = symbolic::written_out(&bound, &symbolic::StateLookup(state));
-    let Some(body) = written.assigned_value() else { return Vec::new() };
+    // `g(x) + 1` med `g(x) := Forenkle(x^2/x)` har hullet til `x^2/x`.
+    let Some(body) = written.assigned_value().map(symbolic::without_rewrites) else {
+        return Vec::new();
+    };
     let mut values = Vec::new();
     for name in body.free_symbols().into_iter().filter(|n| n != var) {
         let Ok(value) = eval_f64(&Expr::Symbol(name.clone()), env) else { return Vec::new() };
         let Some(number) = setika_expr::Number::decimal(value) else { return Vec::new() };
         values.push((name, Expr::Number(number)));
     }
-    let known = symbolic::substitute(body, &values);
+    let known = symbolic::substitute(&body, &values);
     let key = (setika_expr::to_text(&known), var.to_owned(), setika_cas::time_limit());
     if let Some(found) = HOLES.with(|h| h.borrow().get(&key).cloned()) {
         return found;

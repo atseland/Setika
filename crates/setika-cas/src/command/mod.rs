@@ -14,6 +14,7 @@ pub use run::{curve_is_second as tangent_curve_is_second, nothing_found};
 
 use crate::angle;
 use crate::condition::Assumptions;
+use crate::constraint::Origin;
 use crate::decimal;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::matrix::{self, Operation};
@@ -144,6 +145,26 @@ pub fn is_command(name: &str) -> bool {
 /// Operasjonen navnet står for, hvis det er en CAS-kommando.
 pub fn command_op(name: &str) -> Option<CasOp> {
     lookup(name).map(|(op, _)| op)
+}
+
+/// Skriver operasjonen om uttrykket uten å regne noe nytt ut av det? Svaret har samme verdi som
+/// argumentet der argumentet er definert, og kravene i argumentet gjelder for det også (D345).
+fn is_rewrite(op: CasOp) -> bool {
+    matches!(
+        op,
+        CasOp::Simplify
+            | CasOp::Expand
+            | CasOp::Factor
+            | CasOp::ComplexFactor
+            | CasOp::PartialFractions
+            | CasOp::Numeric
+    )
+}
+
+/// Er `name` en kommando som bare skriver om uttrykket (`Forenkle`, `Utvid`, `Faktoriser`,
+/// `Delbrøk`, `Numerisk`)?
+pub fn rewrites(name: &str) -> bool {
+    command_op(name).is_some_and(is_rewrite)
 }
 
 /// Tar kommandoen `name` en funksjon som første argument og leser variabelen fra parameteren hvis
@@ -731,7 +752,12 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
         })
     };
     match (command(op), args.first()) {
-        (Command::Derivative, Some(function)) => crate::constraint::derivative_scope(function, run),
+        (Command::Derivative, Some(function)) => {
+            crate::constraint::derived_scope(function, Origin::Derivative, run)
+        }
+        (_, Some(function)) if is_rewrite(op) => {
+            crate::constraint::derived_scope(function, Origin::Rewritten, run)
+        }
         _ => crate::constraint::computed_scope(run),
     }
 }

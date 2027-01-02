@@ -43,7 +43,7 @@ pub(crate) fn evaluate_fresh(
 /// punktet `C`, en funksjon med en definisjonsmengde som ikke kan føres videre). Feilene om navnet
 /// selv (`cas.alreadyDefined`, `cas.nameTaken`), en rad som venter på et navn eller en glider, og
 /// en funksjon under radglidere (#181) eier fortsatt navnet slik de gjorde.
-pub(crate) const REFUSING: [&str; 12] = [
+pub(crate) const REFUSING: [&str; 13] = [
     "cas.notPoint",
     "cas.notVector",
     "cas.pointDifference",
@@ -55,6 +55,7 @@ pub(crate) const REFUSING: [&str; 12] = [
     "cas.pointProduct",
     "cas.pointSum",
     "fn.domainNotCarried",
+    "fn.equationDomain",
     "geo.scalarPlusVector",
 ];
 

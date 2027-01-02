@@ -9,8 +9,8 @@ use super::references::rewrite;
 use super::surface::names_in;
 use crate::cas::engine::{self, Definitions, SymbolicCas};
 use setika_expr::commands::{self, Op};
-use setika_expr::{EmptyEnv, Expr, Number, eval_f64};
-use setika_geo::{Construction, GeoError, ObjectKind, angles};
+use setika_expr::{BinaryOp, EmptyEnv, Expr, Number, Piece, eval_f64};
+use setika_geo::{Construction, GeoError, ObjectKind, angles, symbolic};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 
@@ -31,21 +31,10 @@ pub(super) fn number_from_cas(c: &Construction, expr: &Expr) -> Option<Expr> {
 
 /// Se [`number_from_cas`]. `degrees`: vinklene i `expr` står i grader, som eleven skrev dem.
 fn number(c: &Construction, expr: &Expr, degrees: bool) -> Option<Expr> {
-    let definitions = functions(c, expr);
-    let mut read: Vec<_> = definitions.iter().map(|(n, d)| format!("{n}={d:?}")).collect();
-    read.sort();
-    let key = format!("{}|{expr:?}|{}|{degrees}", c.degrees(), read.join("|"));
-    let known = KNOWN.with_borrow(|known| known.get(&key).cloned());
-    let answer = known.unwrap_or_else(|| {
-        let answer = answer(c, expr, &definitions, degrees);
-        KNOWN.with_borrow_mut(|known| {
-            if known.len() >= REMEMBERED {
-                known.clear();
-            }
-            known.insert(key, answer.clone());
-        });
-        answer
-    });
+    let answer = remembered(c, expr, &functions(c, expr), degrees);
+    // Et svar med `x` er en graf, ikke et tall: figuren regner kommandoen ut selv og beholder kravene
+    // den mister (`Skjæring(Forenkle((x^2-4)/(x-2)), 4)`).
+    let answer = answer.filter(|number| !number.free_symbols().contains("x"));
     answer.filter(|number| match c.eval(number) {
         Ok(_) => true,
         Err(e) => {
@@ -55,11 +44,68 @@ fn number(c: &Construction, expr: &Expr, degrees: bool) -> Option<Expr> {
     })
 }
 
+/// [`answer`], husket etter uttrykket og definisjonene det leser.
+fn remembered(
+    c: &Construction,
+    expr: &Expr,
+    definitions: &Definitions,
+    degrees: bool,
+) -> Option<Expr> {
+    let mut read: Vec<_> = definitions.iter().map(|(n, d)| format!("{n}={d:?}")).collect();
+    read.sort();
+    let key = format!("{}|{expr:?}|{}|{degrees}", c.degrees(), read.join("|"));
+    let known = KNOWN.with_borrow(|known| known.get(&key).cloned());
+    known.unwrap_or_else(|| {
+        let answer = answer(c, expr, definitions, degrees);
+        KNOWN.with_borrow_mut(|known| {
+            if known.len() >= REMEMBERED {
+                known.clear();
+            }
+            known.insert(key, answer.clone());
+        });
+        answer
+    })
+}
+
 fn answer(c: &Construction, expr: &Expr, definitions: &Definitions, degrees: bool) -> Option<Expr> {
     let asked = if degrees { angles::radian_form(expr) } else { expr.clone() };
     let question = Question { text: "", written: expr, asked: &asked, angle: false };
     let cas = SymbolicCas::default();
     alone(&question, c, &cas, definitions, &|_| false, &|_| false).ok().map(|found| found.read)
+}
+
+/// Svaret raden `written` viser, når forenklingen tok bort et krav. `$n` i en figur er svaret, uten
+/// skjulte krav, som i regning (D345): `g(x) := $1` med `x^2/x` på rad 1 er `x`, uten hull. En likning
+/// og en definisjon viser kravet selv. `None` når raden kan brukes slik den er skrevet.
+pub(super) fn answer_without_demands(c: &Construction, written: &Expr) -> Option<Expr> {
+    let stands = match written {
+        Expr::Binary { op, .. } => matches!(op, BinaryOp::And | BinaryOp::Or),
+        Expr::Unary { .. } | Expr::Call { .. } => false,
+        _ => true,
+    };
+    let variables: Vec<String> = written.free_symbols().into_iter().collect();
+    if stands || variables.is_empty() || holds_figure(written) {
+        return None;
+    }
+    let definitions = functions(c, written);
+    let answer = remembered(c, written, &definitions, c.degrees())?;
+    let radians = |e: &Expr| if c.degrees() { angles::radian_form(e) } else { e.clone() };
+    let asked = radians(written);
+    let whole = symbolic::without_rewrites(&engine::inserted(&asked, &definitions));
+    let plain = |e: &Expr| vec![Piece::plain(e.clone())];
+    let lost = !setika_cas::has_conditions(&answer)
+        && (!setika_cas::lost_conditions(&whole, &radians(&answer), None).is_empty()
+            || engine::command_loses_domain(
+                Some(&variables),
+                &plain(&asked),
+                &plain(&asked),
+                &definitions,
+            ));
+    lost.then_some(answer)
+}
+
+fn holds_figure(e: &Expr) -> bool {
+    is_figure(e) || e.children().into_iter().any(holds_figure)
 }
 
 /// Navnene og funksjonene `e` leser, uten variabelen en kommando får oppgitt: `k` i `Sum(k; k, 1, 3)`

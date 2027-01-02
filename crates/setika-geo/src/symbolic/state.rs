@@ -63,8 +63,8 @@ impl StateLookup<'_> {
         };
         let derived = object.derived.is_some();
         let binding = match (object.kind, object.effective_expr()) {
-            // Den deriverte har mistet et krav i svaret: definisjonen regnes ut der den brukes, så
-            // `f'(-1)` med `f(x) := ln(x)` ikke er `1/x` i -1.
+            // En kommando (`Deriver`, `Forenkle`) har mistet et krav i svaret: definisjonen regnes ut
+            // der den brukes, så `f'(-1)` med `f(x) := ln(x)` ikke er `1/x` i -1.
             (
                 ObjectKind::Function | ObjectKind::Curve | ObjectKind::Curve3,
                 Some(Expr::Assign { params: Some(p), .. }),
@@ -171,7 +171,7 @@ impl Lookup for StateLookup<'_> {
     }
 }
 
-/// Kravene en derivert i den utregnede funksjonen `object` har mistet ([`lost_by_derivative`]).
+/// Kravene en kommando i den utregnede funksjonen `object` har mistet ([`lost_by_command`]).
 pub(crate) fn lost_in(state: &State, object: &crate::GeoObject) -> Vec<Expr> {
     let Some(Ok(Expr::Assign { params: Some(params), pieces, .. })) = &object.derived else {
         return Vec::new();
@@ -180,7 +180,7 @@ pub(crate) fn lost_in(state: &State, object: &crate::GeoObject) -> Vec<Expr> {
     let Some(written) = object.definition.expr() else { return Vec::new() };
     let body = written.assigned_value().unwrap_or(written);
     let body = if state.degrees { angles::radian_form(body) } else { body.clone() };
-    lost_by_derivative(&body, params, computed.condition.as_ref(), &StateLookup(state))
+    lost_by_command(&body, params, computed.condition.as_ref(), &StateLookup(state))
 }
 
 /// Definisjonene i konstruksjonen, slik den symbolske motoren ser dem.

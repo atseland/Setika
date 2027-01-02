@@ -497,7 +497,7 @@ fn run_rounded(
         let whole = |pieces| Expr::Assign { name: name.clone(), params: d.params.clone(), pieces };
         let result = whole(d.pieces.clone());
         // En derivert som mistet et krav, står som skrevet i definisjonen, men vises regnet ut.
-        let result = match engine::loses_by_derivative(d, definitions) {
+        let result = match engine::loses_by_command(d, definitions) {
             true => match cas.evaluate(mode, &result, definitions) {
                 Ok(Expr::Assign { pieces, .. }) => whole(pieces),
                 _ => result,

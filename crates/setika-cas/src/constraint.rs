@@ -140,8 +140,8 @@ pub(crate) fn broken_between(conditions: &[Constraint], var: &str, low: f64, hig
 thread_local! {
     /// Svarene fra kommandoer inni det som løses (`Integral(…)` i `Løs(Integral(…) = 12; m)`).
     static COMPUTED: std::cell::RefCell<Vec<Expr>> = const { std::cell::RefCell::new(Vec::new()) };
-    /// Deriverte inni det som løses, med funksjonen de er derivert av (`(1/x, ln(x))`).
-    static DERIVED: std::cell::RefCell<Vec<(Expr, Expr)>> =
+    /// Deriverte og omskrevne uttrykk inni det som løses, med funksjonen de er laget av.
+    static DERIVED: std::cell::RefCell<Vec<Derived>> =
         const { std::cell::RefCell::new(Vec::new()) };
     /// Funksjonene fra [`DERIVED`] som [`as_written`] leser nå.
     static READING: std::cell::RefCell<Vec<Expr>> = const { std::cell::RefCell::new(Vec::new()) };
@@ -149,6 +149,24 @@ thread_local! {
     static RUNNING: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// Er en utregning i gang som skal huske deriverte utenfor kommandoer også?
     static REMEMBERING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Et svar som bare er definert der funksjonen det er laget av, er: den deriverte `1/x` av `ln(x)`,
+/// og `x`, som er `x^2/x` forenklet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Derived {
+    pub answer: Expr,
+    pub function: Expr,
+    /// Hva svaret er: den deriverte av funksjonen, eller funksjonen skrevet om.
+    pub origin: Origin,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Origin {
+    /// `x^x` har en verdi i -2, men ingen derivert.
+    Derivative,
+    /// Funksjonen selv, skrevet på en annen måte ([`crate::rewrites`]).
+    Rewritten,
 }
 
 /// Kjør en kommando. Svaret huskes som utregnet (ikke skrevet av brukeren) så lenge kommandoen
@@ -159,19 +177,20 @@ pub fn computed_scope<E>(
     scope(None, run)
 }
 
-/// Kjør en derivasjon av `function`. Den deriverte er bare definert der funksjonen er, så
+/// Kjør en derivasjon eller omskriving av `function`. Svaret er bare definert der funksjonen er, så
 /// [`as_written`] leser betingelsene både i svaret og i `function`: `Løs(Deriver(x² ln x) = 0)`
 /// skal ikke gi `x = 0`, og `Løs(Deriver(ln x) = -1)` ikke `x = -1` selv om `1/x` er definert der
-/// (KR12, G3).
-pub fn derivative_scope<E>(
+/// (KR12, G3). `Løs(Forenkle(x^2/x) = 0)` har ingen løsning, som uten `Forenkle` (D345).
+pub fn derived_scope<E>(
     function: &Expr,
+    origin: Origin,
     run: impl FnOnce() -> std::result::Result<Expr, E>,
 ) -> std::result::Result<Expr, E> {
-    scope(Some(function), run)
+    scope(Some((function, origin)), run)
 }
 
 fn scope<E>(
-    derived_from: Option<&Expr>,
+    derived_from: Option<(&Expr, Origin)>,
     run: impl FnOnce() -> std::result::Result<Expr, E>,
 ) -> std::result::Result<Expr, E> {
     let nested = RUNNING.with(|r| r.replace(r.get() + 1)) > 0;
@@ -190,10 +209,11 @@ fn scope<E>(
     if let Ok(answer) = &result {
         match derived_from {
             None if nested => COMPUTED.with(|c| c.borrow_mut().push(answer.clone())),
-            Some(f) if nested || REMEMBERING.get() => DERIVED.with(|c| {
+            Some((f, origin)) if nested || REMEMBERING.get() => DERIVED.with(|c| {
                 let mut c = c.borrow_mut();
-                c.extend(inner.into_iter().filter(|(d, _)| d == answer));
-                c.push((answer.clone(), f.assigned_value().unwrap_or(f).clone()));
+                c.extend(inner.into_iter().filter(|d| d.answer == *answer));
+                let function = f.assigned_value().unwrap_or(f).clone();
+                c.push(Derived { answer: answer.clone(), function, origin });
             }),
             _ => {}
         }
@@ -201,9 +221,9 @@ fn scope<E>(
     result
 }
 
-/// Kjør en utregning som husker de deriverte den regner ut ([`derived_since`]), også de som ikke
-/// står i en kommando (`f'(-1)`). De glemmes når utregningen er ferdig.
-pub fn remembering_derivatives<T>(run: impl FnOnce() -> T) -> T {
+/// Kjør en utregning som husker de deriverte og omskrevne uttrykkene i den ([`derived_since`]), også
+/// de som ikke står i en kommando (`f'(-1)`). De glemmes når utregningen er ferdig.
+pub fn remembering_derived<T>(run: impl FnOnce() -> T) -> T {
     let outer = REMEMBERING.replace(true);
     let mark = derived_mark();
     let result = run();
@@ -212,7 +232,7 @@ pub fn remembering_derivatives<T>(run: impl FnOnce() -> T) -> T {
     result
 }
 
-/// `derivative` er den deriverte av `function`, regnet ut uten [`derivative_scope`] (`f'(x)`).
+/// `derivative` er den deriverte av `function`, regnet ut uten [`derived_scope`] (`f'(x)`).
 /// Kommandoen den står i, leser betingelsene i begge. Koordinatene i en vektor huskes hver for seg:
 /// en likning mellom vektorer løses koordinat for koordinat.
 pub fn remember_derivative(derivative: &Expr, function: &Expr) {
@@ -221,28 +241,30 @@ pub fn remember_derivative(derivative: &Expr, function: &Expr) {
     }
     let coordinates = derivative.coordinates().unwrap_or_default();
     DERIVED.with(|c| {
-        c.borrow_mut().extend(
-            std::iter::once(derivative).chain(coordinates).map(|d| (d.clone(), function.clone())),
-        );
+        c.borrow_mut().extend(std::iter::once(derivative).chain(coordinates).map(|d| Derived {
+            answer: d.clone(),
+            function: function.clone(),
+            origin: Origin::Derivative,
+        }));
     });
 }
 
-/// Hvor mange deriverte som huskes nå, til [`derived_since`].
+/// Hvor mange [`Derived`] som huskes nå, til [`derived_since`].
 pub fn derived_mark() -> usize {
     DERIVED.with(|c| c.borrow().len())
 }
 
-/// De deriverte som er husket etter `mark`, med funksjonen de er derivert av.
-pub fn derived_since(mark: usize) -> Vec<(Expr, Expr)> {
+/// De som er husket etter `mark`.
+pub fn derived_since(mark: usize) -> Vec<Derived> {
     DERIVED.with(|c| c.borrow().get(mark..).unwrap_or_default().to_vec())
 }
 
-/// De deriverte som er husket etter `mark`, byttes med `pairs`: argumentet er satt inn.
-pub fn replace_derived(mark: usize, pairs: Vec<(Expr, Expr)>) {
+/// De som er husket etter `mark`, byttes med `derived`: argumentet er satt inn.
+pub fn replace_derived(mark: usize, derived: Vec<Derived>) {
     DERIVED.with(|c| {
         let mut c = c.borrow_mut();
         c.truncate(mark);
-        c.extend(pairs);
+        c.extend(derived);
     });
 }
 
@@ -343,20 +365,18 @@ fn collect(expr: &Expr, var: &str, values: Option<&[(String, Expr)]>, out: &mut 
     if COMPUTED.with(|c| c.borrow().contains(expr)) {
         return;
     }
-    // Funksjonene som er derivert til `expr`. En som allerede leses lenger ute hoppes over: den
+    // Funksjonene `expr` er laget av. En som allerede leses lenger ute hoppes over: den
     // deriverte av `e^x` er `e^x`, og den ville ellers lest seg selv uten ende.
-    let functions: Vec<Expr> = DERIVED.with(|c| {
-        let c = c.borrow();
-        c.iter().filter(|(d, _)| d == expr).map(|(_, f)| f.clone()).collect()
-    });
+    let sources: Vec<Derived> =
+        DERIVED.with(|c| c.borrow().iter().filter(|d| d.answer == *expr).cloned().collect());
     // De huskes til den ytterste er lest: med `e^x + 1`, `e^x + 2`, … står `e^x` i dem alle.
     let outermost = READING.with(|r| r.borrow().is_empty());
-    for function in functions {
+    for Derived { function, origin, .. } in sources {
         if READING.with(|r| r.borrow().contains(&function)) {
             continue;
         }
         READING.with(|r| r.borrow_mut().push(function.clone()));
-        collect(&function, var, None, out);
+        collect(&function, var, values.filter(|_| origin == Origin::Rewritten), out);
     }
     if outermost {
         READING.with(|r| r.borrow_mut().clear());
@@ -542,6 +562,11 @@ pub fn holes(expr: &Expr, var: &str) -> Vec<(f64, f64)> {
     }
     let mut required = Vec::new();
     as_written(expr, var, &mut required);
+    // `Deriver(x^3/x) + 1` er ikke definert der `x^3/x` ikke er det.
+    for function in differentiated(expr) {
+        as_written(function, var, &mut required);
+    }
+    let value = with_derivatives(expr);
     let finite =
         |e: &Expr| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok().filter(|v| v.is_finite());
     let mut out: Vec<(f64, f64)> = Vec::new();
@@ -570,7 +595,7 @@ pub fn holes(expr: &Expr, var: &str) -> Vec<(f64, f64)> {
             if matches!(c, Constraint::Positive(_)) && !both_sides(c.argument(), x) {
                 continue;
             }
-            let Some(y) = crate::limit(expr, var, &at).ok().as_ref().and_then(finite) else {
+            let Some(y) = crate::limit(&value, var, &at).ok().as_ref().and_then(finite) else {
                 continue;
             };
             if !out.iter().any(|&(a, _)| (a - x).abs() <= 1e-12 * x.abs().max(1.0)) {
@@ -579,6 +604,30 @@ pub fn holes(expr: &Expr, var: &str) -> Vec<(f64, f64)> {
         }
     }
     out
+}
+
+/// Funksjonene som deriveres i `expr`.
+fn differentiated(expr: &Expr) -> Vec<&Expr> {
+    let own = match expr {
+        Expr::Call { name, args } if is_derivative(name) => args.first(),
+        _ => None,
+    };
+    own.into_iter().chain(expr.children().into_iter().flat_map(differentiated)).collect()
+}
+
+/// `expr` med de deriverte regnet ut. En som ikke lar seg regne ut, blir stående.
+fn with_derivatives(expr: &Expr) -> Expr {
+    match expr.map_children(with_derivatives) {
+        Expr::Call { name, args } if is_derivative(&name) => {
+            crate::eval_command(&name, &args, crate::Mode::Exact)
+                .unwrap_or(Expr::Call { name, args })
+        }
+        other => other,
+    }
+}
+
+fn is_derivative(name: &str) -> bool {
+    crate::command_op(name) == Some(setika_expr::commands::CasOp::Derivative)
 }
 
 fn zeros_around(argument: &Node, var: &str) -> Vec<Node> {

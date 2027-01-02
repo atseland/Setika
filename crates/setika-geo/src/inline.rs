@@ -166,12 +166,30 @@ pub(crate) fn add_temporary(
 
 /// Et skrevet uttrykk som definisjon: et punkt, en likning, et tall – eller en funksjon av `x`.
 fn expression_definition(state: &State, arg: &Expr) -> Definition {
+    let x = ["x".to_owned()];
+    let lookup = symbolic::StateLookup(state);
+    // `y = Forenkle(x^2/x)`: en likning har ingen definisjonsmengde, så når kommandoen har mistet et
+    // krav, er den funksjonen på høyre side. I rommet er likningen et plan.
+    let height = symbolic::line_function(Some(&x), arg.clone());
+    if state.dimension != crate::Dimension::Space
+        && height != *arg
+        && !symbolic::lost_by_command(&height, &x, None, &lookup).is_empty()
+    {
+        return Definition::Expression(Expr::assign(String::new(), Some(x.to_vec()), height));
+    }
     let structural = crate::space::is_space_value(state, arg)
         || expression::is_region(arg)
         || expression::curve_parts(arg).is_some()
         || matches!(arg, Expr::List(_) | Expr::Text(_) | Expr::Tuple(_));
     if structural {
         return Definition::Expression(arg.clone());
+    }
+    // `Deriver(f)` nevner ikke `x`, men svaret er en graf.
+    if symbolic::contains(arg, &lookup)
+        && !lists::uses_x(arg)
+        && let Ok(Some(param)) = symbolic::result_parameter(state, arg, &BTreeSet::new())
+    {
+        return Definition::Expression(Expr::assign(String::new(), Some(vec![param]), arg.clone()));
     }
     // `f + 1` med `f` gitt ved navn er grafen til `f(x) + 1`, som i kommandoene i CAS.
     let arg = symbolic::named_functions_in("x", arg, &symbolic::StateLookup(state));

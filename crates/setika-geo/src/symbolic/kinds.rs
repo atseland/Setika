@@ -161,11 +161,25 @@ fn with_demands(asked: &Expr, result: Expr, lookup: &dyn Lookup) -> Expr {
             }
             Expr::Assign { name, params, pieces }
         }
-        (Expr::Equation { .. }, result @ Expr::Equation { .. }) => match expand(asked, lookup) {
-            Ok(written) if lost(&written, &result, None) => written,
-            _ => result,
-        },
+        // `y = Forenkle(x^2/x)` har ingen plass til kravet, så grafen leser uttrykket kommandoen skrev
+        // om.
+        (Expr::Equation { .. }, result @ Expr::Equation { .. }) => {
+            match expand(&without_rewrites(&written_out(asked, lookup)), lookup) {
+                Ok(written) if lost(&written, &result, None) => written,
+                _ => result,
+            }
+        }
         (_, result) => result,
+    }
+}
+
+/// `expr` med uttrykket kommandoene som bare skriver om, fikk, der de står ([`cas::rewrites`]).
+pub fn without_rewrites(expr: &Expr) -> Expr {
+    match expr {
+        Expr::Call { name, args } if cas::rewrites(name) && !args.is_empty() => {
+            without_rewrites(&args[0])
+        }
+        other => other.map_children(without_rewrites),
     }
 }
 

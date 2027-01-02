@@ -4,12 +4,12 @@
 use super::above::Above;
 use super::conditions::with_decided_conditions;
 use super::curve_points::{Seen, tangent_at_point};
-use super::figure_numbers::with_numbers;
+use super::figure_numbers::{answer_without_demands, with_numbers};
 use super::figure_refs::{map_places, own_names, with_names};
 use super::locals::{Locals, advance, defines, is_number_value};
 use super::parse::parse_row;
 use super::reading::{name_taken, statement_of};
-use super::references::{placeholder, rewrite, substitute};
+use super::references::{placeholder, referenced, rewrite, substitute};
 use super::row::Row;
 use super::surface::names_in;
 use super::sync::complex_point;
@@ -603,7 +603,15 @@ impl Walk {
         let at_point = tangent_at_point(&expr, rows, index + 1, c, true, &seen);
         let asked = at_point.as_ref().map_or(&expr, |(written, _)| written);
         let asked = sizes_by_name(asked, rows, c);
-        let full = substitute(&asked, |i| self.built.get(i)?.as_ref()).map(|full| match full {
+        let answers: HashMap<usize, Expr> = referenced(&asked)
+            .into_iter()
+            .filter_map(|(_, n)| {
+                let i = n.checked_sub(1)?;
+                Some((i, answer_without_demands(c, self.built.get(i)?.as_ref()?)?))
+            })
+            .collect();
+        let above = |i: usize| answers.get(&i).or_else(|| self.built.get(i)?.as_ref());
+        let full = substitute(&asked, above).map(|full| match full {
             Expr::Assign { name, params, pieces } => {
                 // Parametrene skygger for definisjoner med samme navn.
                 let hidden = |n: &str| params.iter().flatten().any(|p| p == n);

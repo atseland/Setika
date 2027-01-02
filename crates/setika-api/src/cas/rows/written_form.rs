@@ -164,17 +164,9 @@ fn without_minus(value: &Expr) -> Option<Expr> {
     }
 }
 
-/// Kommandoene som skriver om et uttrykk uten å regne noe nytt ut av det.
-const REWRITES: [commands::CasOp; 4] = [
-    commands::CasOp::Simplify,
-    commands::CasOp::Expand,
-    commands::CasOp::Factor,
-    commands::CasOp::PartialFractions,
-];
-
-/// Er `e` et kall av en av kommandoene i [`REWRITES`]?
+/// Er `e` et kall av en kommando som bare skriver om uttrykket?
 fn rewrites(e: &Expr) -> bool {
-    REWRITES.iter().any(|op| engine::calls(e, *op))
+    matches!(e, Expr::Call { name, .. } if setika_cas::rewrites(name))
 }
 
 /// Er `e` et kall av en kommando som regner noe nytt ut av argumentene (`Deriver`, `Integral`)?
@@ -188,7 +180,7 @@ fn has_computation(e: &Expr) -> bool {
 }
 
 /// Kravene `question` stiller slik raden er skrevet, som svaret `result` ikke viser (E85 (1)).
-/// Bare for vanlig utregning og kommandoene som skriver om (`REWRITES`); `Løs`, `Deriver` og de
+/// Bare for vanlig utregning og kommandoene som skriver om ([`setika_cas::rewrites`]); `Løs`, `Deriver` og de
 /// andre har egne regler for definisjonsmengden. Står de ved siden av noe annet, er de regnet ut i
 /// `question` ([`Question::computed`]). En definisjon sammenlignes bit for bit, med
 /// definisjonsmengden som er oppgitt. En likning eller ulikhet, med eller uten navn
@@ -462,13 +454,7 @@ impl<'a> WrittenForm<'a> {
         }
         // Den deriverte står da som kommando: kravet hører til funksjonen den er derivert av.
         let own = match computed {
-            _ if engine::derivative_loses_domain(
-                params.as_deref(),
-                written,
-                pieces,
-                definitions,
-            ) =>
-            {
+            _ if engine::command_loses_domain(params.as_deref(), written, pieces, definitions) => {
                 written
             }
             Expr::Assign { pieces: own, .. } if self.lost => own,

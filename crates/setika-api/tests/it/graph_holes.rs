@@ -100,8 +100,17 @@ fn a_command_in_the_definition_does_not_hide_the_hole() {
         (vec![f, "g(x) := f'(x)/x"], vec![[0.0, 2.0]]),
         (vec!["g(x) := Hvis(x < 2, x^2/x + Deriver(x^2), 1)"], vec![origin, [2.0, 6.0]]),
         (vec!["g(x) := x^2/x + Deriver(x^2), x < 2; 1, x >= 2"], vec![origin, [2.0, 6.0]]),
-        // Kommandoen som forenkler, er det eleven ba om.
-        (vec!["g(x) := Forenkle(x^2/x)"], vec![]),
+        // D345: kravet følger definisjonen også når kommandoen skriver om hele uttrykket.
+        (vec!["g(x) := Forenkle(x^2/x)"], vec![origin]),
+        (vec!["y = Forenkle(x^2/x)"], vec![origin]),
+        (vec!["g(x) := Faktoriser(x^2/x)", "h(x) := g(x) + 1"], vec![origin, [0.0, 1.0]]),
+        (vec!["g(x) := Numerisk(x^2/x)"], vec![origin]),
+        (vec![f, "g(x) := Utvid(f(x)/x)"], vec![origin]),
+        // Kravet til en derivert følger med i neste funksjon (#293).
+        (vec!["g(x) := Deriver(x^3/x)", "h(x) := g(x) + 1"], vec![origin, [0.0, 1.0]]),
+        // `$n` er svaret raden viser, uten skjulte krav, i grafen som i regning.
+        (vec!["Forenkle(x^2/x)", "g(x) := $1"], vec![]),
+        (vec!["x^2/x", "g(x) := $1"], vec![]),
     ] {
         same(&rings(&rows), &want, &format!("{rows:?}"));
     }

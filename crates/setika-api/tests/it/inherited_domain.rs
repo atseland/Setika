@@ -143,7 +143,14 @@ fn an_expression_with_a_bounded_function_keeps_its_domain() {
         (&[F, "f(x) + x"], "x^2 + x, 0 <= x <= 1"),
         // En likning i to ukjente blir et objekt med navn, som ikke kan ha mengden: feil, aldri
         // `eq1: y = x^2` uten den (kontroll S23 F2). Med én ukjent står den med mengden (#274).
-        (&[F, "y = f(x)"], "ERR fn.domainNotCarried"),
+        (&[F, "y = f(x)"], "ERR fn.equationDomain"),
+        // Det samme gjelder kravet til en derivert (#293). `y = g(x)` leser det i `g`.
+        (&["y = Deriver(ln(x))"], "ERR fn.equationDomain"),
+        (&["f(x) := ln(x)", "y = f'(x)"], "ERR fn.equationDomain"),
+        (&["g(x) := Deriver(ln(x))", "y = g(x) + Deriver(x^2)"], "ERR fn.equationDomain"),
+        (&["g(x) := Deriver(ln(x))", "y = g(x)"], "eq1: y = 1/x"),
+        (&["y = Deriver(sqrt(x))"], "eq1: y = 1/(2*sqrt(x))"),
+        (&["f(x) := ln(x)", "y = f'(3)*(x - 3) + f(3)"], "l: y = x/3 + ln(3) - 1"),
         (&[F, "f(x) = 1/2"], "x^2 = 1/2, 0 <= x <= 1"),
         (&[F, "Løs(f(x) = 1/4)"], "x = 1/2"),
         (&["S(r) := Areal(Sirkel((0, 0), r))", "S(r) = 4"], "π*r^2 = 4, r > 0"),
@@ -230,7 +237,7 @@ fn the_domain_is_never_dropped_silently() {
 fn an_equation_with_a_bounded_function_is_drawn_on_its_domain() {
     let mut s = with(Plane, F);
     let row = put(&mut s, "y = f(x)");
-    assert_eq!(code(&row), Some("fn.domainNotCarried"), "{row:?}");
+    assert_eq!(code(&row), Some("fn.equationDomain"), "{row:?}");
     let (low, high) = x_range(&s, "eq1");
     assert!(low.abs() < 0.01 && (high - 1.0).abs() < 0.01, "{low} {high}");
 }

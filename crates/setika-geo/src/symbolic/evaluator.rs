@@ -17,6 +17,9 @@ pub(super) struct Evaluator<'a> {
     pub(super) ode_names: Names,
     /// Spørres det etter punktene på en graf, legges svaret på `Nullpunkt`/`Ekstremalpunkt` her.
     pub(super) graph: Option<GraphQuery>,
+    /// Dybden argumentene til en `Bytt` som regnes ut, leses på. Definisjonene som settes inn, leses
+    /// dypere.
+    substituting: Option<u32>,
 }
 
 /// Definisjonene med parameterne til en funksjon bundet til tallene den kalles med.
@@ -273,6 +276,7 @@ impl<'a> Evaluator<'a> {
             restrictions: Vec::new(),
             ode_names: Names::new(),
             graph: None,
+            substituting: None,
         }
     }
 }
@@ -422,16 +426,21 @@ impl Evaluator<'_> {
         };
         for mut point in points {
             point.retain(|(_, value)| value.free_symbols().is_empty());
-            for (_, function) in &derived {
-                let at = cas::undefined_where(function, &point, true);
+            for d in &derived {
+                let slope = d.origin == cas::Origin::Derivative;
+                let at = cas::undefined_where(&d.function, &point, slope);
                 if let Some(error) = cas::undefined_message(&at) {
                     return Err(error);
                 }
             }
         }
         let placed = |e: &Expr| substitute(e, values);
-        let pairs = derived.iter().map(|(d, f)| (placed(d), placed(f))).collect();
-        cas::replace_derived(mark, pairs);
+        let derived = derived.into_iter().map(|d| cas::Derived {
+            answer: placed(&d.answer),
+            function: placed(&d.function),
+            ..d
+        });
+        cas::replace_derived(mark, derived.collect());
         Ok(())
     }
 
@@ -773,7 +782,7 @@ impl Evaluator<'_> {
                     depth,
                 )?;
                 // Bare biten som gjelder i punktet, stiller krav der.
-                let own = cas::derived_since(mark).into_iter().filter(|(d, _)| *d == p.value);
+                let own = cas::derived_since(mark).into_iter().filter(|d| d.answer == p.value);
                 cas::replace_derived(mark, own.collect());
                 let values = [(param, argument.clone())];
                 Self::within_derived(mark, &values)?;
@@ -897,6 +906,7 @@ impl Evaluator<'_> {
             restrictions: Vec::new(),
             ode_names: self.ode_names.clone(),
             graph: None,
+            substituting: None,
         };
         let keep = keep.iter().filter(|k| values.iter().all(|(v, _)| v != *k)).cloned().collect();
         let (out, broken) = watched::aside(|| inner.walk(body, &Names::new(), &keep, depth + 1));
@@ -932,14 +942,26 @@ impl Evaluator<'_> {
                 return Ok(Expr::unary(UnaryOp::Factorial, n));
             }
         }
-        // Den deriverte beholder betingelsene sine i det som løses (KR12, G3).
+        // Den deriverte og det omskrevne beholder betingelsene sine i det som løses (KR12, G3). I
+        // `Bytt(Forenkle(f(x)); x, 2)` er det omskrevne selv det eleven regner på: ren algebra.
+        let outer = self.substituting;
+        let rewrites = cas::rewrites(name);
+        let algebra = rewrites && outer == Some(depth);
+        if !rewrites {
+            self.substituting = (kind == Family::Substitute).then_some(depth);
+        }
         let run = || self.run_command(kind, name, args, bound, keep, depth);
-        match args.first() {
+        let result = match args.first() {
             Some(function) if cas::command_op(name) == Some(CasOp::Derivative) => {
-                cas::derivative_scope(function, run)
+                cas::derived_scope(function, cas::Origin::Derivative, run)
+            }
+            Some(function) if rewrites && !algebra => {
+                cas::derived_scope(function, cas::Origin::Rewritten, run)
             }
             _ => cas::computed_scope(run),
-        }
+        };
+        self.substituting = outer;
+        result
     }
 
     /// `written` med verdiene til navnene i rekkegrensene satt inn: `m*n` med `m := 12` blir

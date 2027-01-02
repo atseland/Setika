@@ -359,3 +359,74 @@ fn a_name_bound_by_a_command_is_not_the_number_above() {
     assert_eq!(got[7].1, "ERR cas.undefinedAt");
     assert_eq!(got[9].1, "6");
 }
+
+/// D345 (eierens valg 2027-01-02): i en definert funksjon og i det som løses, gjelder kravene i
+/// uttrykket også når en kommando har skrevet det om. Svaret er det samme som uten kommandoen.
+#[test]
+fn a_rewriting_command_keeps_the_requirement_in_functions_and_equations() {
+    for command in ["Forenkle", "Faktoriser", "Utvid", "Delbrøk", "Numerisk"] {
+        let asked = |e: &str| {
+            let g = format!("g(x) := {e}");
+            let b = format!("b := {e}");
+            let solve = format!("Løs({e} = 4)");
+            let inequality = format!("Løs({e} > 4)");
+            let roots = format!("Nullpunkt({e} - 4)");
+            let crossing = format!("Skjæring({e}, 4)");
+            let line = format!("Skjæring(y = {e}, y = 4)");
+            let others = ["g(2)", "g(3)", "Løs(g(x) = 4)", "h(x) := g(x) + 1", "h(2)"];
+            let more = ["Skjæring(g, 4)", "Løs(b = 4)", "Tangent(2, g)", "Grense(g(x); x, 2)"];
+            let written = [&g, &b, &solve, &inequality, &roots, &crossing, &line];
+            let texts: Vec<&str> =
+                written.into_iter().map(String::as_str).chain(others).chain(more).collect();
+            let found = rows_in(setika_doc::AngleUnit::Radians, &texts);
+            // Definisjonene selv vises slik de er skrevet.
+            texts
+                .iter()
+                .zip(found)
+                .filter(|(t, _)| !t.contains(":="))
+                .map(|(t, (_, answer))| (t.replace(e, "…"), answer))
+                .collect::<Vec<_>>()
+        };
+        let bare = "(x^2 - 4)/(x - 2)";
+        let want = asked(bare);
+        assert_eq!(want[0], ("Løs(… = 4)".to_owned(), "{}".to_owned()));
+        assert_eq!(asked(&format!("{command}({bare})")), want, "{command}");
+    }
+}
+
+/// Ren algebra mister ikke noe: svaret er det forenklede uttrykket, også når det settes inn i
+/// eller hentes inn i en annen rad.
+#[test]
+fn a_rewritten_expression_alone_is_plain_algebra() {
+    let got = rows(&[
+        "Forenkle((x^2 - 4)/(x - 2))",
+        "Bytt(Forenkle((x^2 - 4)/(x - 2)); x, 2)",
+        "Løs($1 = 4)",
+        "h(x) := $1",
+        "h(2)",
+        "Skjæring(h, 4)",
+        "Skjæring($1, 4)",
+    ]);
+    let answers: Vec<&str> = got.iter().map(|(_, a)| a.as_str()).collect();
+    assert_eq!(answers, ["x + 2", "4", "x = 2", "h(x) = x + 2", "4", "A = (2, 4)", "B = (2, 4)"]);
+    // Uten kommando viser raden det samme svaret, og `$1` er det.
+    let got = rows(&["sqrt(x)^2", "h(x) := $1", "h(-1)", "Skjæring(h, -1)"]);
+    let answers: Vec<&str> = got.iter().map(|(_, a)| a.as_str()).collect();
+    assert_eq!(answers, ["x", "h(x) = x", "-1", "A = (-1, -1)"]);
+}
+
+/// Kravet følger også en kommando som står rett i en figurkommando.
+#[test]
+fn a_derivative_in_a_figure_command_keeps_its_requirement() {
+    let got = rows(&[
+        "f(x) := ln(x)",
+        "Skjæring(Deriver(ln(x)), -1)",
+        "Skjæring(Deriver(f), -1)",
+        "Skjæring(f'(x), -1)",
+        "Skjæring(Deriver(f), 1)",
+    ]);
+    let none = &got[1].1;
+    assert!(none.starts_with("ERR"), "{none}");
+    assert_eq!((&got[2].1, &got[3].1), (none, none));
+    assert_eq!(got[4].1, "A = (1, 1)");
+}

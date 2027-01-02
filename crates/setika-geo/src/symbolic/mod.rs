@@ -47,10 +47,10 @@ pub(crate) use evaluator::undefined_at;
 pub(crate) use families::calls_engine;
 pub use families::contains;
 pub(crate) use families::is_solution;
-pub use kinds::derivative_form;
 pub(crate) use kinds::{
     check, computed_curve, derive, figure, matrix_value, result_parameter, takes_over,
 };
+pub use kinds::{derivative_form, without_rewrites};
 pub(crate) use scan::scan;
 use sequence::Tables;
 pub use sequence::{MAX_INDEX, Sequence};
@@ -281,41 +281,61 @@ fn in_own_parameter(value: &Expr, params: Option<&[String]>, lookup: &dyn Lookup
 
 /// Sett inn definisjonene, regn ut kommandoene og forenkle.
 pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
-    cas::remembering_derivatives(|| evaluated(expr, lookup))
+    let result = cas::remembering_derived(|| evaluated(expr, lookup))?;
+    // Kravet til en derivert (`y = Deriver(ln(x))`, #293). Uttrykket i `y = Forenkle(x^2/x)` har kravet
+    // i seg, og `y = g(x)` uten kommando leser kravet i `g`. Leses når de deriverte er glemt, som i
+    // [`lost_by_command`].
+    if relates(&result)
+        && contains(expr, lookup)
+        && !lost_by_command(&without_rewrites(&written_out(expr, lookup)), &[], None, lookup)
+            .is_empty()
+    {
+        return Err(msg!("fn.equationDomain"));
+    }
+    Ok(result)
 }
 
-/// Kravene en derivert i funksjonen `body` av `params` har mistet: `1/x`, den deriverte av `ln(x)`,
-/// mister `x > 0`. Er det noen, må den som bruker funksjonen, regne med `body` slik den er skrevet.
-/// `domain` er den oppgitte definisjonsmengden.
-pub fn lost_by_derivative(
+/// En likning i to ukjente (`y = f(x)`) blir et objekt med navn (`eq1`), som ikke kan ha en
+/// definisjonsmengde: feil, ikke en likning uten den (kontroll S23 F2).
+fn relates(result: &Expr) -> bool {
+    matches!(result, Expr::Equation { .. }) && result.free_symbols().len() != 1
+}
+
+/// Kravene en derivert eller omskriving i funksjonen `body` av `params` har mistet: `1/x`, den
+/// deriverte av `ln(x)`, mister `x > 0`, og `Forenkle(x^2/x)` mister `x ≠ 0`. Er det noen, må den
+/// som bruker funksjonen, regne med `body` slik den er skrevet. `domain` er den oppgitte
+/// definisjonsmengden.
+pub fn lost_by_command(
     body: &Expr,
     params: &[String],
     domain: Option<&Expr>,
     lookup: &dyn Lookup,
 ) -> Vec<Expr> {
-    fn derives(e: &Expr, lookup: &dyn Lookup) -> bool {
-        let derivative = match e {
+    fn loses(e: &Expr, lookup: &dyn Lookup) -> bool {
+        let here = match e {
             Expr::Symbol(name) => derived_parameter(name, lookup).is_some(),
             Expr::Call { name, .. } => {
                 family(name) == Some(Family::Derivative)
+                    || cas::rewrites(name)
                     || derived_parameter(name, lookup).is_some()
             }
             _ => false,
         };
-        derivative || e.children().into_iter().any(|c| derives(c, lookup))
+        here || e.children().into_iter().any(|c| loses(c, lookup))
     }
-    if !derives(body, lookup) {
+    if !loses(body, lookup) {
         return Vec::new();
     }
-    let derived = cas::remembering_derivatives(|| {
+    let derived = cas::remembering_derived(|| {
         let mark = cas::derived_mark();
         let bound: Names = params.iter().cloned().collect();
         let walked = Evaluator::new(lookup).walk(body, &bound, &Names::new(), 0);
         walked.map(|_| cas::derived_since(mark)).unwrap_or_default()
     });
-    // Sammenlignes når de er glemt: ellers leses kravene til funksjonen i den deriverte også.
+    // Sammenlignes når de er glemt: ellers leses kravene til funksjonen i svaret også.
     let mut lost = Vec::new();
-    for condition in derived.iter().flat_map(|(d, f)| cas::lost_conditions(f, d, domain)) {
+    let conditions = |d: &cas::Derived| cas::lost_conditions(&d.function, &d.answer, domain);
+    for condition in derived.iter().flat_map(conditions) {
         if !lost.contains(&condition) {
             lost.push(condition);
         }
@@ -323,7 +343,7 @@ pub fn lost_by_derivative(
     lost
 }
 
-/// Den utregnede funksjonen `function` slik grafen skal leses, når deriverte i den har mistet
+/// Den utregnede funksjonen `function` slik grafen skal leses, når en kommando i den har mistet
 /// kravene `lost`: `1/x` tegnes bare for `x > 0` når den er den deriverte av `ln(x)`. `None` når
 /// kravene ikke kan skrives som intervaller.
 pub(crate) fn within_lost(function: &Expr, lost: &[Expr], lookup: &dyn Lookup) -> Option<Expr> {
@@ -395,11 +415,9 @@ fn evaluated(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
             if found.is_empty() {
                 return Ok(result);
             }
-            // En likning i to ukjente (`y = f(x)`) blir et objekt med navn (`eq1`), som ikke kan ha
-            // mengden: feil, ikke en likning uten den (kontroll S23 F2). Er det én ukjent
-            // (`S(r) = 4`), står likningen med mengden, som en ulikhet.
-            if matches!(result, Expr::Equation { .. }) && result.free_symbols().len() != 1 {
-                return Err(msg!("fn.domainNotCarried"));
+            // Er det én ukjent (`S(r) = 4`), står likningen med mengden, som en ulikhet.
+            if relates(&result) {
+                return Err(msg!("fn.equationDomain"));
             }
             // `f(x) + x` med `f` på en mengde: svaret står med mengden, som en funksjon uten navn.
             match result {
