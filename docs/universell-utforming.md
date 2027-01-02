@@ -195,8 +195,7 @@ verktøy finnes i språkfilene for bokmål, nynorsk og engelsk.
 
 - VoiceOver i WKWebView er prøvd automatisk, ikke av et menneske (se under). NVDA er prøvd automatisk
   mot webappen i Edge (2026-12-19, se «NVDA»); JAWS og NVDA mot Windows-appen er ikke prøvd.
-- Mønstervalget gjelder ikke 3D eller
-  eksporterte bilder.
+- Mønstervalget gjelder ikke eksporterte bilder.
 - Utskriftsvisningens bilde har bare
   en kort alternativ tekst, men objektene står som tekst under.
 - Egne objektfarger og bakgrunnsfarger brukeren velger fritt, kontrolleres ikke for kontrast (brukerens valg D358 Q3); fargene i paletten gjør det.
